@@ -1,0 +1,14 @@
+{
+  "config": {
+    "default": true,
+    // Prose is wrapped by hand at ~100 columns; long tables, URLs and code spans exceed it.
+    "MD013": false,
+    // Decision numbers are stable IDs cited elsewhere, not list positions.
+    "MD029": false,
+    // Bold lead-in lines are used as labels, not as headings.
+    "MD036": false,
+    // The pull request template starts with a second-level heading.
+    "MD041": false
+  },
+  "ignores": ["**/node_modules/**", "chlorofil-os/test/e2e/out/**", "tmp/**"]
+}

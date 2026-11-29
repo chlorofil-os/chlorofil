@@ -1,0 +1,28 @@
+name: Feature request
+description: Propose a framework capability, contract, provision or API.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The framework stays domain-free: tasks, projects, due dates, assignees and other
+        domain features belong to applications built on it. A framework item is generic over all card
+        types and domains, or is a contract, provision or API.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do and what is missing or hard today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The behaviour or API you suggest; spec sections it would change, if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

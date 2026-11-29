@@ -1,0 +1,41 @@
+name: Bug report
+description: Something in the framework or a shell does not work as specified.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Steps to reproduce, expected result, actual result.
+      placeholder: |
+        1. Mount the React shell with …
+        2. Open the card menu on …
+        Expected: …
+        Actual: …
+    validations:
+      required: true
+  - type: dropdown
+    id: shell
+    attributes:
+      label: Shell
+      multiple: true
+      options: [react, wc (Web Components), vue, svelte, solid, lit, not shell-specific]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "@chlorofil-os/core 0.1.0, or a commit on main"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 158, macOS 15
+  - type: textarea
+    id: extra
+    attributes:
+      label: Logs, screenshots, spec reference
+      description: Console output, a screenshot, or the spec section the behaviour contradicts (e.g. spec 03-views §1.4).

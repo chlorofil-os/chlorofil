@@ -1,0 +1,15 @@
+# Scratch files, probe scripts and saved output
+tmp/
+
+# Environment
+.env
+.env.*
+
+.DS_Store
+*.log
+
+# Local compose overrides
+docker-compose.override.yml
+
+__pycache__/
+
