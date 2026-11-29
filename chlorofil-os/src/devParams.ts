@@ -62,7 +62,7 @@ export async function loadWorkspaceIfAsked(): Promise<void> {
     await localStorageAdapter.save({ tree: parsed.tree, ui });
     localAuditStorage.clear();
   } catch (error) {
-    console.warn(`ChloroFilOS: workspace "${name}" not loaded.`, error);
+    console.warn("ChloroFilOS: workspace not loaded.", name, error);
   }
 }
 
