@@ -127,13 +127,19 @@ const rows = (page) =>
 const running = (page) =>
   page.locator(ASIDE).getByRole("button", { name: "Stop", exact: true }).count();
 
-/** Types `text` into the panel and sends it; waits until `done(page)` holds and no turn runs. */
+/**
+ * Types `text` into the panel and sends it, once more if the composer kept the text; waits until
+ * `done(page)` holds and no turn runs.
+ */
 async function ask(page, text, done = async () => true, timeout = 10000) {
   const input = page.locator(`${ASIDE} textarea`);
   await input.waitFor({ state: "visible" });
-  await until(async () => input.isEnabled(), 5000);
-  await input.fill(text);
-  await input.press("Enter");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await until(async () => input.isEnabled(), 5000);
+    await input.fill(text);
+    await input.press("Enter");
+    if (await until(async () => (await input.inputValue()) === "", 2000)) break;
+  }
   await until(async () => (await running(page)) === 0 && (await done(page)), timeout);
   await frames(page, 2);
 }
