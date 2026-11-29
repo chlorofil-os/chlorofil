@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" style="margin: 0; width: 100%; height: 100%">
+  <head>
+    <meta charset="UTF-8" />
+    <title>ChloroFilOS sandbox proxy</title>
+  </head>
+  <body style="margin: 0; width: 100%; height: 100%">
+    <script>
+      /*
+       * MCP Apps sandbox proxy (ChloroFilOS spec 02-card-types §5.3), served from the sandbox origin, never the
+       * shell's. Announces itself to the host, takes the app document from
+       * `ui/notifications/sandbox-resource-ready` (the host already put its CSP in an inline one),
+       * loads it into an inner frame with the sandbox the host names (never same-origin with this
+       * page), and relays every other JSON-RPC message between the host and the app unchanged.
+       * Keys are relayed by the app itself: the inner document is opaque to this page.
+       */
+      (() => {
+        let host = null;
+        let inner = null;
+        const RESOURCE_READY = "ui/notifications/sandbox-resource-ready";
+        window.addEventListener("message", (event) => {
+          const message = event.data;
+          if (event.source === window.parent) {
+            if (host === null) host = event.origin;
+            if (event.origin !== host) return;
+            if (message && message.method === RESOURCE_READY && inner === null) {
+              const params = message.params || {};
+              inner = document.createElement("iframe");
+              inner.setAttribute("sandbox", String(params.sandbox || "allow-scripts").replace(/allow-same-origin/g, ""));
+              inner.referrerPolicy = "no-referrer";
+              inner.style.cssText = "display: block; width: 100%; height: 100%; border: 0; margin: 0";
+              if (typeof params.html === "string") inner.srcdoc = params.html;
+              else if (typeof params.src === "string" && /^https:\/\//i.test(params.src)) inner.src = params.src;
+              document.body.append(inner);
+              return;
+            }
+            if (inner && inner.contentWindow) inner.contentWindow.postMessage(message, "*");
+          } else if (inner && event.source === inner.contentWindow && host !== null) {
+            window.parent.postMessage(message, host);
+          }
+        });
+        window.parent.postMessage(
+          { jsonrpc: "2.0", method: "ui/notifications/sandbox-proxy-ready", params: {} },
+          "*",
+        );
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Provision app</title>
+  </head>
+  <body>
+    <p>Tools: <span id="tools"></span></p>
+    <button id="notify">Schedule</button>
+    <button id="del">Delete own card</button>
+    <button id="outside">Notify about another card</button>
+    <button id="people">People</button>
+    <output id="r-notify"></output>
+    <output id="r-del"></output>
+    <output id="r-outside"></output>
+    <output id="r-people"></output>
+    <script>
+      /*
+       * Phase 8e: an app frame calls the provision allow-list through the appHost bridge
+       * (decision 111). The page sets `window.deliverAt` and `window.otherCard` before clicking.
+       */
+      const $ = (id) => document.getElementById(id);
+      const pending = new Map();
+      let seq = 0;
+      const send = (m) => parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
+      const request = (method, params = {}) =>
+        new Promise((resolve) => {
+          const id = `fxnt-${++seq}`;
+          pending.set(id, resolve);
+          send({ id, method, params });
+        });
+      const call = (name, args) => request("tools/call", { name, arguments: args });
+      const show = (id) => (m) =>
+        ($(id).textContent = JSON.stringify(
+          m.error
+            ? { error: m.error.message }
+            : {
+                isError: !!m.result?.isError,
+                text: m.result?.content?.[0]?.text,
+                data: m.result?.structuredContent ?? null,
+              },
+        ));
+      window.addEventListener("message", (e) => {
+        if (e.source !== parent) return;
+        const m = e.data;
+        if (!m || m.jsonrpc !== "2.0") return;
+        if (m.id !== undefined && m.method === undefined) {
+          pending.get(m.id)?.(m);
+          pending.delete(m.id);
+          return;
+        }
+        if (m.method === "ui/resource-teardown") send({ id: m.id, result: {} });
+      });
+      $("notify").addEventListener("click", () =>
+        call("workspace.notify", {
+          recipients: { principals: ["b"] },
+          kind: "e2e.app",
+          level: "info",
+          text: "From the app",
+          deliverAt: document.body.dataset.deliverAt,
+          key: "app-k1",
+        }).then(show("r-notify")),
+      );
+      $("del").addEventListener("click", () =>
+        call("workspace.card.delete", {}).then(show("r-del")),
+      );
+      $("outside").addEventListener("click", () =>
+        call("workspace.notify", {
+          recipients: { principals: ["b"] },
+          kind: "e2e.app",
+          level: "info",
+          text: "Elsewhere",
+          cardId: document.body.dataset.other,
+        }).then(show("r-outside")),
+      );
+      $("people").addEventListener("click", () =>
+        call("workspace.people.list", {}).then(show("r-people")),
+      );
+      (async () => {
+        await request("ui/initialize", {
+          protocolVersion: "2026-01-26",
+          appInfo: { name: "fxnt-provisions", version: "1.0.0" },
+          appCapabilities: {},
+        });
+        send({ method: "ui/notifications/initialized", params: {} });
+        const list = await request("tools/list");
+        $("tools").textContent = (list.result?.tools ?? []).map((t) => t.name).join(" ");
+        document.body.dataset.ready = "true";
+      })();
+    </script>
+  </body>
+</html>

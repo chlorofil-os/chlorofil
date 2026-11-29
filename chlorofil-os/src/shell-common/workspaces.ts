@@ -1,0 +1,150 @@
+/**
+ * What all shells do with more than one workspace (decisions 107, 108): the hash
+ * sync's workspaces, opening a card in its workspace (inbox items, push targets), the "Opened
+ * <title>" announcement, and the Manage workspaces dialog's rows. Every switch is the registry's
+ * `workspace.directory.open` with caller `ui`.
+ */
+import {
+  type CardId,
+  type CommandRegistry,
+  watch,
+  type WorkspaceId,
+  type WorkspacesHandle,
+} from "@/core";
+import { type AppInbox, createAppInbox } from "@/core/assistant/appInbox";
+import type { HashWorkspaces } from "@/core/browser/history";
+import type { ShareApi } from "@/core/browser/shareClient";
+import { toolReason } from "./controls";
+import { fill, type ShellStrings } from "./strings";
+
+/** Opens workspace `id` (a registry call); true once it is the active one. */
+export async function openWorkspace(registry: CommandRegistry, id: WorkspaceId): Promise<boolean> {
+  const result = await registry.callTool("workspace.directory.open", { workspaceId: id }, "ui");
+  return !result.isError;
+}
+
+/**
+ * The hash sync's workspaces (core/browser/history.ts): `onNotFound` says "Workspace not found".
+ */
+export function hashWorkspaces(
+  handle: WorkspacesHandle,
+  registry: CommandRegistry,
+  onNotFound: () => void,
+): HashWorkspaces {
+  return {
+    active: () => handle.root.getState().active,
+    known: handle.known,
+    open: (id) => openWorkspace(registry, id),
+    onNotFound,
+  };
+}
+
+/**
+ * Focuses `cardId` in workspace `workspaceId` (an inbox item, a push target; spec 05-shell
+ * §5): that workspace is opened first when it is another listed one; an unlisted one, or
+ * without workspaces one other than `current`, is ignored.
+ */
+export async function focusIn(
+  registry: CommandRegistry,
+  handle: WorkspacesHandle | null,
+  target: { readonly cardId?: CardId; readonly workspaceId?: WorkspaceId },
+  current?: WorkspaceId,
+): Promise<void> {
+  const { cardId, workspaceId } = target;
+  if (!cardId) return;
+  if (handle && workspaceId !== undefined && workspaceId !== handle.root.getState().active) {
+    if (!handle.known(workspaceId) || !(await openWorkspace(registry, workspaceId))) return;
+  } else if (!handle && workspaceId && current !== undefined && workspaceId !== current) {
+    return;
+  }
+  await registry.callTool("workspace.nav.focus", { cardId }, "ui");
+}
+
+/** Calls `announce` with "Opened <title>" after each switch (decision 108); the unsubscribe. */
+export function announceSwitches(
+  handle: WorkspacesHandle,
+  strings: ShellStrings,
+  announce: (text: string) => void,
+): () => void {
+  return watch(
+    handle.root,
+    (state) => state.active,
+    (id, _previous, state) => {
+      const title = state.directory.find((entry) => entry.id === id)?.title ?? "";
+      announce(fill(strings.openedWorkspace, { title }));
+    },
+  );
+}
+
+/** One row of the Manage workspaces dialog. */
+export interface WorkspaceRow {
+  readonly id: WorkspaceId;
+  readonly title: string;
+  readonly active: boolean;
+  /** Changes not taken by the backend yet (decision 105). */
+  readonly pending: boolean;
+  /** Why Delete is disabled ("The last workspace cannot be deleted"), else null. */
+  readonly deleteReason: string | null;
+}
+
+/** The Manage workspaces dialog's rows (decision 108), in the directory's order. */
+export function workspaceRows(
+  handle: WorkspacesHandle,
+  registry: CommandRegistry,
+  strings: ShellStrings,
+): readonly WorkspaceRow[] {
+  const { active, directory } = handle.root.getState();
+  return directory.map((entry) => ({
+    id: entry.id,
+    title: entry.title,
+    active: entry.id === active,
+    pending: entry.pending === true,
+    deleteReason: toolReason(registry, strings, "workspace.directory.delete", {
+      workspaceId: entry.id,
+    }),
+  }));
+}
+
+/**
+ * The share API of whichever workspace is active (spec 06-persistence-sync §9.3): each call goes to
+ * the active workspace's adapter, so a shell that wires share once follows a switch; null when
+ * the workspaces have none (local).
+ */
+export function activeShare(handle: WorkspacesHandle): ShareApi | null {
+  const current = () => handle.storage.get().workspace.share;
+  const first = current();
+  if (!first) return null;
+  const share = () => current() ?? first;
+  return {
+    available: () => share().available(),
+    permissions: (cardId) => share().permissions(cardId),
+    grants: (cardId) => share().grants(cardId),
+    grant: (cardId, principal, role) => share().grant(cardId, principal, role),
+    revokeGrant: (cardId, grantId) => share().revokeGrant(cardId, grantId),
+    links: (cardId) => share().links(cardId),
+    createLink: (cardId, role, expiresAt) => share().createLink(cardId, role, expiresAt),
+    revokeLink: (cardId, linkId) => share().revokeLink(cardId, linkId),
+    redeem: handle.redeem,
+  };
+}
+
+/**
+ * The app inbox (spec 02-card-types §5.2) of the active workspace: one per workspace, since card
+ * ids are unique per workspace only (decision 108); without workspaces, one.
+ */
+export function workspaceAppInbox(handle: WorkspacesHandle | null | undefined): AppInbox {
+  if (!handle) return createAppInbox();
+  const inboxes = new Map<WorkspaceId, AppInbox>();
+  const current = () => {
+    const id = handle.root.getState().active;
+    const found = inboxes.get(id) ?? createAppInbox();
+    inboxes.set(id, found);
+    return found;
+  };
+  return {
+    post: (assistant, input) => current().post(assistant, input),
+    forget: (app) => current().forget(app),
+    contexts: (assistant) => current().contexts(assistant),
+    takeMessages: (assistant) => current().takeMessages(assistant),
+  };
+}

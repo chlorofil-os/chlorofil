@@ -1,0 +1,49 @@
+{
+  "name": "@chlorofil-os/solid",
+  "version": "0.1.0",
+  "description": "ChloroFilOS Solid shell, binding, adapter and <ChlorofilWorkspace> wrapper.",
+  "keywords": [
+    "chlorofil",
+    "cards",
+    "workspace",
+    "solid-js"
+  ],
+  "license": "MIT",
+  "author": "Siba Maharana",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chlorofil-os/chlorofil.git",
+    "directory": "chlorofil-os/packages/solid"
+  },
+  "homepage": "https://github.com/chlorofil-os/chlorofil#readme",
+  "bugs": {
+    "url": "https://github.com/chlorofil-os/chlorofil/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "dependencies": {
+    "@chlorofil-os/core": "0.1.0",
+    "@chlorofil-os/elements": "0.1.0"
+  },
+  "peerDependencies": {
+    "solid-js": "^1.9.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24.18"
+  }
+}

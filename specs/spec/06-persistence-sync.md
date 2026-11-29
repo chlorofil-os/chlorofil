@@ -1,0 +1,456 @@
+# 06 Persistence, sync and backend contract
+
+Storage adapters, load, export / import, offline shell, the backend contract, access, attachments
+and server-side history. Model: [01-model](01-model.md); tools: [07-commands](07-commands.md).
+
+## 1 Storage adapter
+
+### 1.1 Interface
+
+```ts
+export interface PersistedState { tree: CardNode; ui: UiState }
+export interface StorageAdapter {
+  load(): Promise<PersistedState | null>;                // null = nothing stored
+  save(state: PersistedState): Promise<void>;            // rejects on failure
+  subscribe?(listener: (state: PersistedState) => void): () => void;
+  setLive?(live: boolean): void;                         // stop / restart the live connection
+  replace?(state: PersistedState): Promise<void>;        // import (§3.3)
+  share?: ShareClient;                                   // L4 (§9.3)
+  services?: BackendServices;                            // §8
+}
+```
+
+The shell picks one at startup: backend config (§8) → `HttpStorageAdapter`
+(`core/browser/http.ts`), else `localStorageAdapter` (`core/browser/storage.ts`). Both are core,
+framework-free, driven by a store subscription; the shell renders a blank frame until `load()`
+resolves.
+
+- **Local**: key `chlorofil:workspace`; `subscribe` on the `storage` event dispatches
+  `replaceWorkspace` when the value passes §2.2. The tab takes the other tab's tree, keeps its own
+  `ui` pruned of missing cards (pins included, decision 66) except `ui.theme`, which it takes
+  (decision 68). Reports only `saved` and `error`.
+- **HTTP**: `GET /capabilities` picks the mode. L0/L1 **document mode**: `load` = `GET
+  …/document` (ETag), `save` = `PUT` with `If-Match` (`If-None-Match: *` first), `subscribe`
+  polls with `If-None-Match` every `max(pollSeconds, limits.pollMinSeconds)` while visible; a 200
+  or a 412 merges (§7.3). L2/L3 **sync mode**: `save` diffs into the outbox, the engine pushes,
+  pulls and (L3) streams (§7). `ui` travels in the document at L0/L1, stays per device in sync
+  mode.
+- **Cache**: `chlorofil:cache:<origin-hash>:<ws>[:<principal>]` (sync mode `…:sync`: shadow,
+  checkpoint, outbox, device `ui`); `load` resolves offline, pending edits survive reload.
+  `<principal>` = `u<hash of /me id>`, else `t<hash of bearer token>`, none for cookie auth
+  without `/me` or no auth; resolved after `/capabilities`, recorded under `…:<ws>:principal` and
+  reused when unresolvable. Other principals' caches and audit logs for that origin and workspace
+  are deleted.
+
+### 1.2 Debounced persistence
+
+(decisions 43, 54.) No action saves synchronously. One trailing timer per loop: 300ms after the
+last change, max wait 2s; only the latest state is saved. Flush now on `visibilitychange` →
+hidden, `pagehide`, before import, before Export and before applying any external state. Sync
+mode: the debounce times the diff into the outbox; `save` writes the outbox before resolving, so
+local edits rebase on top of remote state. Local `storage` event: flush first; if that write
+lands, ignore the event, else apply the value now stored (last write wins). Audit and undo record
+at dispatch. Exposure: ≤ 2s of edits on a crash.
+
+### 1.3 Save failure and sync status
+
+Save failure (quota, disabled storage): persistent `role="alert"` banner "Not saved — storage
+full or unavailable. Export your workspace." under the stage title bar (`cards`) or in the top bar
+(`classic`); `<html data-save-failed>`. HTTP: network failure is `offline`; 4xx other than
+409/412 is `error` with the Problem `title`.
+
+```ts
+export interface SyncStatus {         // WorkspaceState.sync, not persisted; absent = saved
+  state: "saved" | "syncing" | "offline" | "conflict" | "error";
+  pending: number;
+  conflicts: { id: CardId; title: string; fields: string[] }[]; // MERGE_FIELDS names + place
+  lastSyncedAt?: string;
+  message?: string;                   // Problem title for "error"
+  loginUrl?: string;                  // after a 401
+  rejected?: { id: CardId; title: string; code: string; message: string }[]; // one-shot, §7.1
+  dropped?: { id: CardId; title: string }[];                                // one-shot, §7.3
+  access?: { roles: Record<CardId, Role | null> };                          // L4, §9.1
+}
+```
+
+`setSyncStatus` is dispatched only by the persistence loop, which saves only on `tree` / `ui`
+changes. The adapter exposes `onStatus(listener)` and `resolveConflict(id, "mine" | "theirs")`;
+`createPersistence(store, adapter)` forwards both. Events: `chlorofil-sync-status` on every
+change, `chlorofil-save-error` on entering `error`. Indicator (workspace menu, `classic` top bar):
+`Check` "Saved", `RefreshCw` "Syncing…", `CloudOff` "Offline — N changes pending",
+`AlertTriangle` "N conflicts" (opens the conflict dialog), the banner for `error` (with "Sign in"
+on `loginUrl`). The polite live region announces `offline`, `conflict` and `error` only.
+
+### 1.4 More than one workspace
+
+(decisions 105–108, 143.) Keys: `chlorofil:workspaces` (directory),
+`chlorofil:workspaces:active`, `chlorofil:workspace:<id>`, `chlorofil:audit:<id>`,
+`chlorofil:device`; `chlorofil:workspace` is not read. `WorkspaceDirectory` (`list`, `create`,
+`rename`, `remove`, `adapterFor`, `lastActive`, `setLastActive`, `subscribe`) is local or the
+backend's (§5.5); each backend workspace has its own adapter, audit stays local; only the active
+one is live. A switch flushes the active slice and is refused `notSaved` when that fails. Another
+tab's directory and device prefs apply (theme rule included); each tab keeps its own active
+workspace.
+
+## 2 Load
+
+### 2.1 Shape changes
+
+No stored version, no migrations (decisions 60, 61): a shape change resets stored data to the
+initial workspace. Dev builds (`src/main.tsx`, parameter removed after use): `?reset` removes
+every `chlorofil:*` key; `?workspace=<name>` loads `/test/e2e/out/workspaces/<name>.json` checked as an
+import, UI state and audit cleared (missing or invalid → console warning, normal boot).
+
+### 2.2 Load checks
+
+Missing → initial workspace. Not JSON or not the current shape (every required `PersistedState`,
+`CardNode`, `UiState` field with its type, §3.1 tree rules, no defaults filled) → initial
+workspace and one `console.warn`. `getItem` throws → initial workspace and the save banner. Then:
+`data` per type; `ui.dismissedActions` must be a string array (unknown ids dropped); `ui.singleKeys`
+only `false`; `ui.debugModes` an array of debug modes (decision 216); a second trash card fails; `binned` `{ bin, from, index ≥ 0, at: ISO }` exactly on bin
+items (01-model §4: `"trash"` on the trash's direct children, `"archive"` on an archive owner's
+binned children; `from` need not exist). Purge runs after load. Placement rules are not load checks
+(decision 95). Multi-workspace: each slice loads on first open with the root-type check, the seed
+rule (first workspace of an empty directory) and its purge.
+
+## 3 Export and import
+
+### 3.1 JSON
+
+- **Export** (`Download`): `chlorofil-workspace-YYYY-MM-DD.json` (multi-workspace
+  `chlorofil-<title slug>-YYYY-MM-DD.json`) = `{ format: "chlorofil.workspace", exportedAt, tree }`;
+  no `ui`, no version; flushed first; a file result (decision 167) the shell downloads for caller
+  `ui`. Blobs export as references (§10).
+- **Import** (`Upload`, root empty state): `importNotJson`, `format` check, `parseTree` (unique
+  ids, root `"root"`, complete nodes); root type ≠ `BootOptions.rootType` refused; a non-object
+  `file` is `invalidImport`; failures show the first error (`importFailed`). Confirm "Replace the
+  current workspace (N cards) with the imported one (M cards)?" → flush → `replaceWorkspace` with
+  fresh UI state (focus root, nothing recent / pinned / expanded but root), device prefs kept,
+  undo cleared. Replace, never merge (decision 14); placement rules unchecked (decision 95).
+- Multi-workspace (decision 108): `into: "new" | "current"` (default `new`, "Import as new
+  workspace"): a new workspace titled by the file's root, ids kept.
+
+### 3.2 Markdown
+
+`workspace.export.markdown` (decision 100): whole workspace as one outline
+`chlorofil-workspace-YYYY-MM-DD.md`, a file result (decision 167): downloaded for caller `ui` only,
+the text in `structuredContent.file.text` for all. Card = heading at its depth (root `#`), past depth 6 a list item `- title: text`;
+then `describe(data)`. Titles escape `[`, `]`, `\`, leading `#`. Link cards become links to the
+target heading's GitHub-style anchor (repeats `-1`, `-2`), plain text when not exported. Bins and
+the templates card are left out. No subtree export.
+
+### 3.3 With a backend
+
+Export stays client-side. Import calls `StorageAdapter.replace`: with `features.import`, `POST
+…/import` with `If-Match` (document mode on its ETag, then `PUT` for `ui`; sync mode reads the
+ETag from `GET …/document`, imports, rereads from no checkpoint); else the normal save path.
+
+## 4 Offline shell and Web Push
+
+The framework registers no service worker and ships no manifest (decision 147). Against the
+host's worker: `push` (`{ title, body, cardId?, workspaceId? }`) → `showNotification`;
+`notificationclick` posts `{ type: "chlorofil:open", cardId, workspaceId }` to an open window
+(`onNotificationOpen` → `workspace.nav.focus`), else opens `#/c/<id>`. `subscribePush`
+(`core/browser/push.ts`, `capabilities.notifications.webPush.vapidPublicKey`) runs only from the
+settings' "Turn on push".
+
+## 5 Backend contract
+
+### 5.1 Conventions
+
+No backend technology is chosen (decision 33). `contract/openapi.yaml` (OpenAPI 3.1),
+`contract/asyncapi.yaml` (AsyncAPI 3), `contract/README.md`. The YAML wins for wire shapes, this
+file for client behaviour. Unversioned (decision 61; `info.version` `"0.0.0"`). Clients ignore
+unknown fields, events and features.
+
+| Concern | Rule |
+| --- | --- |
+| Errors | RFC 9457, `type` = `urn:chlorofil:problem:<slug>`; clients branch on `type` only |
+| Auth | declared, not mandated; `capabilities.auth`: `none`, `bearer` (`loginUrl`), `cookie` (`cookieName`, `csrf: { cookie, header }`); `/capabilities` is public |
+| Concurrency | strong `ETag: "<rev>"`; `If-Match` on writes; stale 412 `precondition-failed` (`currentRev`, `null` when missing); absent 428 |
+| Patch | JSON Merge Patch on `PATCH …/cards/{id}`; `data` holds no null-valued members |
+| Ids | client UUIDs; retried create: same content 200, different 409 `id-conflict` |
+
+Code: `src/core/contract/` (generated types + hand-written CloudEvent types), `src/core/sync/`
+(pure: flatten, orderKey, diff, merge, outbox, connection, engine, `createDocumentMode`; I/O only
+through `SyncTransport` / `DocumentTransport` / `BackendLink` and `CacheStore`),
+`src/core/browser/` (transports, `httpClient`, `shareClient`, `services`).
+
+### 5.2 Capability levels
+
+Paths under `/workspaces/{ws}/…` (decision 37). Each operation has `x-chlorofil-level`; an
+unadvertised one is 501 `not-implemented`. The client uses only advertised levels and features.
+
+| Level | Requires | Operations |
+| --- | --- | --- |
+| L0 Document | — | `GET /capabilities`; `GET`/`PUT …/document` |
+| L1 Tree | L0 | `GET`/`POST /workspaces`; `GET`/`DELETE /workspaces/{ws}`; `GET …/cards/{id}?depth`; `POST …/cards`; `PATCH`/`DELETE …/cards/{id}`; `POST …/cards/{id}/move`; `GET …/schemas` |
+| L2 Sync | L1 | `GET …/sync/pull?checkpoint&limit` → `{ changes, checkpoint, hasMore }`; `POST …/sync/push` → `{ applied, conflicts, rejected }` |
+| L3 Stream | L2 | `GET …/sync/stream` (SSE); `POST …/sync/stream-ticket` |
+| L4 Share | L1 | grants, links, `POST /links/{token}`, `GET …/cards/{id}/permissions`, `GET …/people` (§9) |
+| L5 Blobs | L0 | `POST …/blobs`, `GET`/`DELETE …/blobs/{blobId}` (§10) |
+
+`GET /capabilities` → `levels`, `features`, `auth`, `conflictPolicy` (`client` | `server-lww`),
+`limits` (`maxDocumentBytes`, `maxCardDataBytes`, `maxPushMutations`, `maxPullLimit`, `maxDepth`,
+`tombstoneRetentionSeconds`, `mutationIdRetentionSeconds`, `streamMaxSeconds`, `pollMinSeconds`;
+`assistantMaxRequestBytes`, `assistantMaxTools`; L5 `maxBlobBytes`; `history`
+`historyRetentionSeconds`). Features: `schemasWrite`, `export`, `import` (replace, `If-Match`),
+`importAsync` (202 + `GET /jobs/{id}`), `streamTicket`, `assistant` (08-assistant §5), `activity`,
+`notifications`, `history` (§11). `GET /me` needs an auth scheme other than `none`.
+
+**Schemas**: `GET …/schemas` returns per type `acceptsChildren`, `allowedParents`, `maxChildren`,
+`maxPerParent`, `singleton`, `privatePaths` (§9.4) and `actions` (`title`, `description`,
+`inputSchema`, `outputSchema?`, `annotations`) as published by `PUT …/schemas`; stored, never
+run. Published once per capabilities fetch; network, 5xx, 429, 412 retry 1s → 60s ±20% until it
+lands; other refusals are final (decision 125).
+
+### 5.3 Activity, notifications, watches
+
+Wire details in `contract/README.md`. `activity` (L1+, auth ≠ `none`): `GET
+…/activity?cursor&limit&cardId&actor&since`, entries `{ id, at, actor: { id?, name?, kind: user |
+assistant | external | app | system }, operation: create | update | move | delete | replace,
+tool?, auditId?, cardIds, summary, undoable }`, newest first, readable cards only;
+`activity.appended` on the stream. Push mutations carry `meta: { tool, auditId?, caller }`
+(`noteWrite`), one entry per `auditId`; a `PUT …/document` carries `meta` only when exactly one
+audited tool call wrote cards since the last save (decision 127). `notifications` (auth ≠
+`none`): connectors in `capabilities.notifications`, inbox `/me/notifications`, user stream `GET
+/me/stream` with replay or `user.reset` (decision 128), `POST …/notifications` with `deliverAt` /
+`key` (scheduled, `…/notifications/scheduled[/{key}]`), user and workspace channels, preferences
+(`digest`, `quietHours`; decision 131), push subscriptions, watches `/me/watches` (decisions 103,
+130). Server kinds: `share.granted`, `link.redeemed`, `sync.conflict`, `sync.rejected`,
+`card.changed`, `card.deleted`; others are the application's.
+
+### 5.4 Problems and server tree rules
+
+| Status | Slugs |
+| --- | --- |
+| 400 / 401 / 403 | `validation-failed` (`errors: [{ pointer, detail }]`) / `unauthenticated` / `forbidden` |
+| 404 / 405 | `not-found` (tombstones, unknown blobs) / `method-not-allowed` (`Allow`) |
+| 409 | `id-conflict`, `parent-not-found`, `move-cycle`, `type-not-accepted`, `card-immovable`, `card-undeletable`, `root-immutable`, `last-owner`, `card-kept`, `parent-closed`, `parent-full`, `singleton-exists` |
+| 410 / 412 / 428 | `checkpoint-expired`, `link-expired` / `precondition-failed` / `precondition-required` |
+| 413 / 415 / 429 / 500 / 501 | `payload-too-large` / `unsupported-media-type` / `rate-limited` / `server-error` / `not-implemented` |
+
+Enforced on create, move (a reorder is a move) and push (decision 95). Cycle, root, `canMove`,
+`canDelete` and record flags always; type rules only for types published by `PUT …/schemas`
+(else the client reducer guards). `card-kept`: card `canMoveOut: false` or parent
+`canMoveChildrenOut: false` on a leave. `card-immovable`: parent `canMoveChildren: false`.
+`parent-closed`: into a `canAddChildren: false` or locked card. `parent-full`: `maxChildren` /
+`maxPerParent`. `singleton-exists`: `singleton`. `type-not-accepted`: `allowedParents`,
+`acceptsChildren`. `canCopy` is not a server rule.
+
+### 5.5 More than one workspace
+
+Needs L1 (decision 107): `GET /workspaces` (every page), `POST /workspaces` `{ id, title }`,
+rename by `PATCH …/cards/root`, `DELETE /workspaces/{ws}` (`If-Match` optional; root `owner` at
+L4, else any writer; cards tombstoned). L0 keeps its configured workspace (one `console.info`).
+Card ids are unique per workspace; a cross-workspace move refuses a taken id (`id-conflict`).
+
+## 6 Wire model
+
+### 6.1 Card record
+
+(decision 36.)
+
+```ts
+interface CardRecord {
+  id: CardId; parentId: CardId | null;  // null only for "root"
+  orderKey: string;                     // §6.3
+  type: string; title: string; autoTitle: boolean;
+  data: unknown;                        // opaque JSON
+  capabilities: Partial<CardCapabilities>;
+  binned?: { bin: "trash" | "archive"; from: CardId; index: number; at: string }; // 01-model §4
+  rev: string;                          // server-assigned, new on every write
+  createdAt: string; createdBy?: string; // server-assigned on create (decision 150)
+  updatedAt: string; updatedBy?: string; // server-assigned on every write
+  deleted?: true;                       // tombstone: id, rev, updatedAt only
+}
+```
+
+- **Meta** (decision 150): the four meta fields are read-only on the wire (sent values ignored);
+  `*By` is the server principal id, absent without identity. Pulled values replace the client's
+  local stamps (01-model). In document mode meta rides each `CardNode` as the client stamped it.
+  Meta is not a merge field.
+- **`data`**: size-checked (`limits.maxCardDataBytes`) and private-path stripped (§9.4) only. A
+  client whose type rejects it renders it invalid and never writes it.
+- **References** (decision 151): `{ ref: CardId }` values inside `data`; the server neither parses
+  nor rewrites them; ids survive moves, so references need no write. Grants: §9.5.
+- **Flatten / unflatten** (pure): depth-first, `children` dropped, `orderKey` from the shadow;
+  back: drop tombstones, sort siblings by `(orderKey, id)` in UTF-16 units, attach from `root`,
+  orphans dropped (hung under the synthetic root at L4); unchanged subtrees keep their objects.
+- **Shadow**: `Map<CardId, { parentId, orderKey, rev, record }>`, the last acknowledged state.
+- **Tombstones**: one per deleted card and descendant, kept ≥ `tombstoneRetentionSeconds`; an
+  older checkpoint gets 410 / `workspace.reset`; ids never reused.
+
+### 6.2 Stream
+
+SSE, one CloudEvents 1.0 structured envelope per event, `id` = checkpoint (decision 34):
+`card.upserted`, `card.deleted`, `card.moved`, `workspace.reset`, `activity.appended`. Bearer
+backends issue single-use tickets (`?ticket=`); a new `EventSource` resumes with
+`?lastEventId=<checkpoint>`.
+
+### 6.3 Order keys
+
+Base-62 fraction strings, alphabet `0-9A-Za-z`, never ending in `0`; ties by `id`.
+`keyBetween(a, b)`: both null → `"V"`; append: strip leading `z`s from `a` (n), empty → `a + "1"`,
+else `"z".repeat(n) + next(rest[0])`; prepend: strip leading `0`s from `b` (n), first digit `d ≥
+2` → `"0".repeat(n) + prev(d)`, more digits → `"0".repeat(n) + "1"`, else `"0".repeat(n + 1) +
+"z"`; between: over the common prefix (`a` padded with `0`s), `db − da > 1` → `⌊(da + db) / 2⌋`,
+`b` longer → `b[0]`, else `digit(da) + mid(a.slice(1), +∞)`. A key over 64 characters, or no room
+between equal kept keys, re-keys the parent's children evenly from `"V"` in one batch. Per changed
+parent the kept children are the longest run already in order (ties: earlier children); the rest
+get keys between neighbours, so one `move` writes one record. Server: opaque, binary collation.
+
+## 7 Sync
+
+### 7.1 Engine
+
+Checkpoint replication in core, no library (decision 35).
+
+1. **Start**: load cache, pull until `hasMore: false`, tree = shadow + outbox, open the stream.
+2. **Edit**: `save` appends `{ mutationId, baseRev, record, meta? }`; mutations of a card not in
+   flight coalesce (latest record, first `baseRev`); a sent mutation never coalesces again.
+3. **Push**: one batch in flight, ≤ `maxPushMutations`, stopping before a card's second mutation;
+   retries reuse `mutationId`s. `applied` → shadow, `alsoDeleted` → tombstones, later mutations
+   take the new `rev`. `conflicts` → §7.2. `rejected` → drop it and creates queued under it,
+   restore from shadow, `SyncStatus.rejected`, error toast: `move-cycle` "Moved elsewhere:
+   {title}", `parent-not-found` / `not-found` "Card was deleted: {title}", other "{title} was not
+   synced: {Problem title}", several "{n} changes could not be synced." (`syncRejected*`).
+4. **Lost workspace** (push or pull 404): the next push recreates it by `PUT …/document`
+   `If-None-Match: *` from the local tree and pulls from none (decision 79).
+5. **Pull / stream**: records replace shadow entries; own and late echoes skipped; unsent edits of
+   a tombstoned card dropped with the delete notice; rebuilt tree delivered with the outbox on
+   top. Without L3: pull per poll interval while visible, on `online` and `visibilitychange`.
+6. **Reconnect**: errors → `offline`, backoff 1s → 60s ±20%, at once on `online`; pull, then push.
+7. **Reset** (`workspace.reset`, 410): drop shadow and checkpoint, pull from none, re-push.
+8. **One trash**: on every client the smallest-id trash stays, the others' items move to its end
+   keeping `binned`, the others are deleted; a direct child without `binned` gets `{ bin: "trash",
+   from: root, index: 0, at }` (`at` the latest in the tree or `1970-01-01T00:00:00.000Z`); queued
+   as mutations; no `onDelete`. A cross-client move cycle shows the server place until rejected.
+
+### 7.2 Conflicts
+
+Per card and field in the client (decision 38); `server-lww` backends never return conflicts.
+Three-way merge of base (shadow at `baseRev`), local, current over `MERGE_FIELDS` (`title`,
+`autoTitle`, `data` as a whole, `capabilities`, `binned`) plus place. One side changed → it wins;
+equal → none; both differ → server value applied, card in `SyncStatus.conflicts`, dialog "Keep
+mine" (re-queue with `baseRev = current.rev`) or "Keep theirs" (default). Current tombstoned or
+null → delete wins. `mergeRecord` (`core/sync/outbox.ts`, place = `(parentId, orderKey)`) and
+`mergeTrees` (`core/sync/merge.ts`, place = parent + sibling order).
+
+### 7.3 Document mode
+
+On 412 or a changed poll: flatten base, local and current, merge, `PUT` with the new ETag. Sibling
+order follows the side that reordered, the other side's additions after their predecessor; a merged
+cycle takes the server parent; orphans dropped; a result failing §2.2 → server's. Into the trash
+without `binned` → `{ bin: "trash", from: root, index: 0, at: now }`; out → removed. Overridden
+local edits go to `SyncStatus.dropped` (warning toast "`<title>` was deleted on another device; your
+change to it was not kept."). A 4xx other than 409/412 is a sticky `error` until the next save; 5xx
+and 429 back off. A save during delivery merges onto it and is redelivered; a GET 404 keeps the last
+document as base and the next save recreates it (decision 77). Co-editing inside one card's `data`
+(CRDT) is out of scope.
+
+## 8 Client
+
+- Config (mount option `backend`): `{ baseUrl, workspaceId, credentials?: "include" }` or
+  `getToken()`, and `pollSeconds` (default 30, ≥ `pollMinSeconds`, ≥ 1; decision 82). Audit under
+  `chlorofil:audit:<workspaceId>[:<principal>]`. 401 → `error` "Sign in required" + `loginUrl`.
+- Types: `openapi-typescript` → `src/core/contract/openapi.ts` (`contract:types`; drift fails
+  `contract:check`); no `openapi-fetch` (decision 39).
+- `services` (`core/browser/services.ts`): `me`, `people`, `activity` / `onActivity`,
+  `noteWrite` / `metaFor`, `takeSaveMeta`, `notifications` (inbox, channels, preferences, push,
+  `watches`, `onEvent`), `history` (§11), `blobs` (§10), `capsVersion` / `onCapabilities`
+  (decision 129; React `useBackendCapsVersion`). Provision tools check availability per call.
+
+## 9 Access
+
+### 9.1 Roles
+
+`viewer` (read), `editor` (+ write, create, delete, move), `owner` (+ share). A grant covers the
+subtree; effective role = highest of grants on the card and its ancestors and redeemed links.
+Pull, stream and `GET …/cards` return readable cards only. Without a role on the root the client
+builds a synthetic root (`core/sync/synthetic.ts`: id `root`, `container`, all capabilities
+false, title from `GET /workspaces/{ws}`, never sent). Document mode: `GET …/document` is 403
+without a role on the root.
+
+`SyncStatus.access` (decision 80): `GET …/cards/{id}/permissions`, cached, for the root and its
+children, the focused card and its children, and a redeemed link's card; the focused card again on
+focus, poll, `visibilitychange`, `online`. Cards are read-only until answered. A lost role (none,
+403, 404) or a push rejected `forbidden` / `not-found` → forget roles, ask again, reread from no
+checkpoint.
+
+### 9.2 Read-only
+
+With roles (no role = `viewer`), the registry runs the reducer on the side and refuses `readOnly`
+any change to a view-only card at its old or new place, any tool; purge and Empty trash skip such
+items. The refusal precedes `canCall` for non-UI tools' card arguments. `effectiveCapabilities`
+feeds titles, tile drag, `ui.card.beginRename`, `ui.movePicker.open` (Copy mode stays on).
+`ctx.setData` returns `readOnly`; `FullContext.readOnly` exposes it.
+
+### 9.3 Share
+
+(decisions 19, 40.) Below L4: Share copies `origin + pathname + "#/c/<uuid>"`; "Link copied"
+tooltip / `aria-label` for 2s, announced; without the clipboard API a "Copy link" `Modal` (local:
+"works only in a browser profile holding this workspace"); card-menu row 3 is Copy link. L4:
+`ui.share.open` and `workspace.share.*`; the Share dialog shows title, path and role (read-only
+without `actions.share`), **People** (grants, role select, Remove; inherited rows "from `<ancestor
+title>`"; add by email; `last-owner` inline), **Link access** (role, expiry, Revoke; "Create link"
+viewer / editor → `#/s/<token>` copied, shown once), **Copy link**; it dispatches nothing to the
+store. `ShareClient`: `available`, `permissions`, `grants`, `grant` (upsert), `revokeGrant`,
+`links`, `createLink(card, role, expiresAt | null)`, `revokeLink`, `redeem(token)` → `{ cardId } |
+"expired" | "elsewhere"`. `#/s/<token>` (`createHashSync`, L4): redeem, focus the card once loaded
+(≤ 10s), replace the hash with `#/c/<uuid>`; 404 / 410 → root + "This link has expired"; another
+`workspaceId` → redeem there when listed, else "Card not found". `GET …/people?cardId`: `user`
+principals with access, groups expanded, by name; 403 without read (decision 110).
+
+### 9.4 Private paths
+
+(decision 165.) `privatePaths: { path: JSON Pointer; level: "editor" | "owner" }[]` (01-model),
+published by `PUT …/schemas`, enforced at L4 for published types. For a caller whose effective
+role is below `level` the backend removes the value at `path` from every answer (`GET …/cards`,
+pull, stream, `GET …/document`, `GET …/export`, history) and keeps the stored value on that
+caller's writes (a value sent there is ignored); the merge sees the stripped value on every side.
+No roles → no stripping. Summaries and facts never derive from private paths.
+
+### 9.5 References and grants
+
+(decisions 151, 153.) The store holds exactly the readable cards: a reference reads a target
+outside the reader's scope only with a grant on it. With roles (L4) a target absent from the store
+resolves `noAccess`; without roles, `missing` (04-facts-query §4).
+Backlinks are computed over readable cards.
+
+## 10 Attachments
+
+(decision 164.) L5 Blobs: immutable bytes per workspace. `POST /workspaces/{ws}/blobs` (raw body,
+`Content-Type`; > `limits.maxBlobBytes` → 413) → 201 `BlobInfo { id, mime, size }`, server UUID.
+`GET …/blobs/{blobId}` → bytes, strong `ETag`, immutable caching. `DELETE` → 204; unknown → 404. At
+L4 any role in the workspace may read, `editor` anywhere in it may write. The leaf type `file` holds
+`{ blob: BlobInfo, name }` (02-card-types §4), is created after the upload lands and is offered only
+while L5 is advertised (never with the local adapter); without it existing `file` cards show the
+blob unavailable. Copies share the blob id. The client deletes a blob once it is orphaned (decision
+200): no card in its store holds it (a type's `blobs(data)`, 02-card-types §2.1; live, binned and
+archived cards alike) and no snapshot in this device's undo history (07-commands §7) holds it. It
+checks when a purge removes cards (a permanent delete while the workspace has a trash, Empty trash
+or the expiry purge): their blobs and those their undo entries recorded (the file a Replace swapped
+out), the purged cards' own snapshots no longer counting; and when undo entries leave the history
+(the cap or size limit, a coalesced `setData`, the log cleared by an import): the blobs only they
+held. An undoable delete or a Replace deletes nothing at once. The local adapter has no blob store.
+Export / import carry references, not bytes. `services.blobs`: `upload`, `read`, `url`, `remove`;
+full views reach it as `ctx.blobs` (03-views §1.1). An upload over `maxBlobBytes` is refused
+`fileTooLarge` before it is sent.
+
+## 11 History
+
+(decision 162.) Feature `history` (L1+): `GET …/cards/{id}/history?subtree&cursor&limit` → `{
+items: CardVersion[], next? }`, newest first, kept ≥ `historyRetentionSeconds`; `CardVersion = {
+rev, at, actor, operation, fields, record }` (`actor`, `operation` as in activity; `fields` the
+changed merge fields; `record` stripped per §9.4); `subtree` covers descendants at write time.
+Without it (or locally) `workspace.card.history` reads the local audit log (this device only).
+`workspace.card.history.restore` (07-commands §7.3) writes a version's `title`, `autoTitle`,
+`data`, `capabilities` to the live card as a new audited, undoable write; place stays; tombstoned
+cards are not restorable.
+
+## 12 Tooling
+
+Dev-only (decisions 85, 86): `openapi-typescript` (types), `@redocly/cli` (lint),
+`@asyncapi/parser` (validate), Schemathesis Docker image (conformance, also the fake), openapi-generator (external stubs). Scripts `contract:types`,
+`contract:lint`, `contract:check` (in `check`), `contract:fuzz`.

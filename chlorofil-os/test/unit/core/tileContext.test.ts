@@ -1,0 +1,74 @@
+/**
+ * `ctx.tile` (decision 215, spec 03-views §1.1) through `contextBuilderFor`: a thumbnail gets the
+ * host's tile box frozen, the same `ctx` while every value stays, a new one when any changes; no
+ * `tile` without the host hook, when it gives none, or at the other sizes.
+ */
+import { describe, expect, it } from "vitest";
+import { createAuditLog } from "@/core/audit";
+import { createCommandRegistry } from "@/core/commands";
+import { type ContextHost, contextBuilderFor } from "@/core/context";
+import { createStore } from "@/core/store";
+import type { TileBox } from "@/core/view";
+import { reducer } from "@/core/workspace";
+import { build, registerTestTypes } from "./fixtures";
+
+registerTestTypes();
+
+/** A host for card `a` whose `tile` hook reads `box.current`, and its store. */
+function hostOf(box: { current: TileBox | undefined }, hook = true) {
+  const store = createStore(reducer, build(["a", "root"]));
+  const registry = createCommandRegistry(store, { audit: createAuditLog() });
+  const host: ContextHost = {
+    store,
+    registry,
+    mountLayout: () => ({ unmount: () => undefined }),
+    mountChildIcons: () => ({ unmount: () => undefined }),
+    ...(hook ? { tile: () => box.current } : {}),
+  };
+  return { host, store };
+}
+
+describe("ctx.tile", () => {
+  it("gives a thumbnail the host's box, frozen, and keeps the ctx while it stays", () => {
+    const box = { current: { cols: 2, rows: 1, width: 542, height: 87 } as TileBox | undefined };
+    const { host, store } = hostOf(box);
+    const builder = contextBuilderFor(host, "a", "thumbnail");
+    const first = builder.build(store.getState());
+    expect(first?.tile).toEqual({ cols: 2, rows: 1, width: 542, height: 87 });
+    expect(Object.isFrozen(first?.tile)).toBe(true);
+    expect(first?.tile).not.toBe(box.current);
+    box.current = { cols: 2, rows: 1, width: 542, height: 87 };
+    expect(builder.build(store.getState())).toBe(first);
+  });
+
+  it("builds a new ctx when the span or the box changes", () => {
+    const box = { current: { cols: 1, rows: 2, width: 254, height: 245 } as TileBox | undefined };
+    const { host, store } = hostOf(box);
+    const builder = contextBuilderFor(host, "a", "thumbnail");
+    const first = builder.build(store.getState());
+    box.current = { cols: 1, rows: 3, width: 254, height: 417 };
+    const taller = builder.build(store.getState());
+    expect(taller).not.toBe(first);
+    expect(taller?.tile).toEqual({ cols: 1, rows: 3, width: 254, height: 417 });
+    box.current = { cols: 1, rows: 3, width: 250, height: 417 };
+    const narrower = builder.build(store.getState());
+    expect(narrower).not.toBe(taller);
+    expect(narrower?.tile?.width).toBe(250);
+  });
+
+  it("drops `tile` when the host gives none, has no hook, or the size is not a thumbnail", () => {
+    const box = { current: { cols: 1, rows: 2, width: 254, height: 245 } as TileBox | undefined };
+    const { host, store } = hostOf(box);
+    const builder = contextBuilderFor(host, "a", "thumbnail");
+    expect(builder.build(store.getState())?.tile).toBeDefined();
+    box.current = undefined;
+    const none = builder.build(store.getState());
+    expect(none && "tile" in none).toBe(false);
+    const bare = hostOf(box, false);
+    box.current = { cols: 1, rows: 2, width: 254, height: 245 };
+    const plain = contextBuilderFor(bare.host, "a", "thumbnail").build(bare.store.getState());
+    expect(plain && "tile" in plain).toBe(false);
+    const full = contextBuilderFor(host, "a", "full").build(store.getState());
+    expect(full && "tile" in full).toBe(false);
+  });
+});

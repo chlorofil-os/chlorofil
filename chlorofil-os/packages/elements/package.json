@@ -1,0 +1,49 @@
+{
+  "name": "@chlorofil-os/elements",
+  "version": "0.1.0",
+  "description": "ChloroFilOS Web Components shell: <chlorofil-workspace> and <chlorofil-card>, with the optional theme.css.",
+  "keywords": [
+    "chlorofil",
+    "cards",
+    "workspace",
+    "web-components",
+    "custom-elements"
+  ],
+  "license": "MIT",
+  "author": "Siba Maharana",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chlorofil-os/chlorofil.git",
+    "directory": "chlorofil-os/packages/elements"
+  },
+  "homepage": "https://github.com/chlorofil-os/chlorofil#readme",
+  "bugs": {
+    "url": "https://github.com/chlorofil-os/chlorofil/issues"
+  },
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./theme.css": "./dist/theme.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "dependencies": {
+    "@chlorofil-os/core": "0.1.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24.18"
+  }
+}

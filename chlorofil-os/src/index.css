@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* The theme tokens (spec 05-shell §8): shadcn/ui names, HSL channels without `hsl()`. Light on :root,
+   dark on .dark (the class on <html>). Nothing else belongs in this file (spec 05-shell §9). */
+@layer base {
+  :root {
+    --background: 210 40% 98%;
+    --foreground: 222.2 47.4% 11.2%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 47.4% 11.2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 47.4% 11.2%;
+    --primary: 243.4 75.4% 58.6%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 72.2% 50.6%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 212.7 26.8% 83.9%;
+    --ring: 243.4 75.4% 58.6%;
+    --radius: 0.75rem;
+
+    /* Optional; each has a shadcn fallback in the preset. --chlorofil-font-sans and
+       --chlorofil-font-mono are left unset: the preset falls back to the system stacks. */
+    --chlorofil-desktop: 210 40% 96.1%;
+    --chlorofil-success: 142.4 71.8% 29.2%;
+    --chlorofil-warning: 26 90.5% 37.1%;
+    --chlorofil-info: 201.3 96.3% 32.2%;
+  }
+
+  .dark {
+    --background: 222.2 47.4% 11.2%;
+    --foreground: 210 40% 98%;
+    --card: 217.2 32.6% 17.5%;
+    --card-foreground: 210 40% 98%;
+    --popover: 217.2 32.6% 17.5%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 229.7 93.5% 81.8%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 215.3 25% 26.7%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 215.3 25% 26.7%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 215.3 25% 26.7%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 90.6% 70.8%;
+    --destructive-foreground: 228.6 84% 4.9%;
+    --border: 217.2 32.6% 22%;
+    --input: 215.3 19.3% 34.5%;
+    --ring: 229.7 93.5% 81.8%;
+
+    --chlorofil-desktop: 222.2 47.4% 11.2%;
+    --chlorofil-success: 141.9 69.2% 58%;
+    --chlorofil-warning: 43.3 96.4% 56.3%;
+    --chlorofil-info: 198.4 93.2% 59.6%;
+  }
+}

@@ -1,0 +1,199 @@
+<script lang="ts">
+  /**
+   * "Manage workspaces…" (spec 05-shell §1.2, decision 108), as the React shell's
+   * `ManageWorkspacesDialog`: one row per workspace (`data-workspace-row`) to open, rename and
+   * delete it, and "New workspace…". Delete asks first and is disabled with the tool's reason on
+   * the last workspace. The dialog stays open on a rename or delete; opening or creating a
+   * workspace closes it. The title form replaces "New workspace…" while open and takes focus (also
+   * when opened with `create`); Cancel brings the button back with focus. State and calls:
+   * dialogs.svelte.ts `useManageWorkspaces`.
+   */
+  import { tick } from "svelte";
+  import {
+    fieldInput,
+    workspaceActiveBadge,
+    workspaceRow,
+    workspaceRowDelete,
+    workspaceRowName,
+    workspaceRowRename,
+  } from "@/shell-common/classes";
+  import { fill } from "@/shell-common/strings";
+  import type { WorkspaceRow } from "@/shell-common/workspaces";
+  import { inputValue, textButton, useManageWorkspaces } from "./dialogs.svelte";
+  import { watch } from "./reactive.svelte";
+  import type { SvelteShell } from "./shell";
+  import ConfirmDialog from "./ConfirmDialog.svelte";
+  import Icon from "./Icon.svelte";
+  import ModalDialog from "./ModalDialog.svelte";
+
+  let {
+    shell,
+    create = false,
+    onclose,
+  }: { shell: SvelteShell; create?: boolean; onclose?: () => void } = $props();
+  const { strings } = shell.context.config;
+  const close = () => onclose?.();
+  const manage = useManageWorkspaces(shell, create, close);
+  const uid = $props.id();
+  const titleId = `${uid}-title`;
+  let titleInput: HTMLInputElement | undefined = $state();
+  let newButton: HTMLButtonElement | undefined = $state();
+  let renameInput: HTMLInputElement | undefined = $state();
+  const focusTitle = () => (create ? titleInput : null);
+  let refocusNew = false;
+  watch(
+    () => manage.creating,
+    async (now) => {
+      await tick();
+      if (now) titleInput?.focus();
+      else if (refocusNew) newButton?.focus();
+      refocusNew = false;
+    },
+  );
+  watch(
+    () => manage.editing?.id,
+    async (id) => {
+      if (id === undefined) return;
+      await tick();
+      renameInput?.focus();
+    },
+  );
+  const cancelCreate = () => {
+    refocusNew = true;
+    manage.newTitle = "";
+    manage.creating = false;
+  };
+  const setRenameTitle = (row: WorkspaceRow, event: Event) => {
+    manage.editing = { id: row.id, title: inputValue(event) };
+  };
+  const setNewTitle = (event: Event) => {
+    manage.newTitle = inputValue(event);
+  };
+  const onRenameKey = (event: KeyboardEvent) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      manage.saveRename();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      manage.cancelRename();
+    }
+  };
+  const submitCreate = (event: SubmitEvent) => {
+    event.preventDefault();
+    manage.submitCreate();
+  };
+</script>
+
+<ModalDialog
+  labelledBy={titleId}
+  initialFocus={focusTitle}
+  panelClass="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-2xl"
+  ondismiss={close}
+>
+  <div class="flex items-center justify-between gap-2">
+    <h2 id={titleId} class="text-lg font-semibold text-foreground">
+      {strings.manageWorkspacesTitle}
+    </h2>
+    {#if !manage.creating}
+      <button
+        bind:this={newButton}
+        type="button"
+        class={textButton("secondary", "inline-flex shrink-0 items-center gap-1.5")}
+        onclick={() => {
+          manage.creating = true;
+        }}
+      >
+        <Icon icon={{ name: "plus" }} resolver={shell.iconResolver} iconClass="h-4 w-4" />
+        {strings.newWorkspace}
+      </button>
+    {/if}
+  </div>
+  {#if manage.creating}
+    <form class="flex gap-2" onsubmit={submitCreate}>
+      <input
+        bind:this={titleInput}
+        type="text"
+        class={fieldInput}
+        aria-label={strings.newWorkspacePlaceholder}
+        placeholder={strings.newWorkspacePlaceholder}
+        value={manage.newTitle}
+        oninput={setNewTitle}
+      />
+      <button type="submit" class={textButton("primary")}>{strings.addWorkspace}</button>
+      <button type="button" class={textButton("ghost")} onclick={cancelCreate}>
+        {strings.cancel}
+      </button>
+    </form>
+  {/if}
+  <ul class="flex max-h-80 flex-col gap-2 overflow-y-auto">
+    {#each manage.rows as row (row.id)}
+      <li data-workspace-row={row.id} class={workspaceRow}>
+        <div class="flex min-w-0 flex-1 items-center gap-2">
+          {#if manage.editing?.id === row.id}
+            <input
+              bind:this={renameInput}
+              type="text"
+              class={fieldInput}
+              aria-label={strings.rename}
+              value={manage.editing.title}
+              oninput={(event) => setRenameTitle(row, event)}
+              onblur={() => manage.saveRename()}
+              onkeydown={onRenameKey}
+            />
+          {:else}
+            <button type="button" class={workspaceRowName} onclick={() => manage.open(row)}>
+              {row.title}
+            </button>
+          {/if}
+          {#if row.active}
+            <span class={workspaceActiveBadge}>{strings.activeWorkspaceBadge}</span>
+          {/if}
+          {#if row.pending}
+            <span class="text-xs text-muted-foreground">{strings.workspacePending}</span>
+          {/if}
+        </div>
+        <div class="flex shrink-0 items-center gap-1">
+          {#if manage.editing?.id !== row.id}
+            <button
+              type="button"
+              class={textButton("ghost", workspaceRowRename)}
+              onclick={() => manage.startRename(row)}
+            >
+              {strings.rename}
+            </button>
+          {/if}
+          <button
+            type="button"
+            aria-label={strings.deleteWorkspace}
+            disabled={row.deleteReason !== null}
+            title={row.deleteReason ?? strings.deleteWorkspace}
+            aria-description={row.deleteReason ?? undefined}
+            class={textButton("ghost", workspaceRowDelete)}
+            onclick={() => {
+              manage.pendingDelete = { id: row.id, title: row.title };
+            }}
+          >
+            <Icon icon={{ name: "trash-2" }} resolver={shell.iconResolver} iconClass="h-4 w-4" />
+          </button>
+        </div>
+      </li>
+    {/each}
+  </ul>
+  <div class="flex justify-end pt-2">
+    <button type="button" class={textButton()} onclick={close}>{strings.close}</button>
+  </div>
+  {#if manage.pendingDelete}
+    <ConfirmDialog
+      destructive
+      title={strings.deleteWorkspace}
+      message={fill(strings.deleteWorkspaceConfirm, { title: manage.pendingDelete.title })}
+      confirmLabel={strings.deleteWorkspace}
+      cancelLabel={strings.cancel}
+      oncancel={() => {
+        manage.pendingDelete = null;
+      }}
+      onconfirm={() => manage.confirmDelete()}
+    />
+  {/if}
+</ModalDialog>

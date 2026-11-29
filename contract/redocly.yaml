@@ -1,0 +1,16 @@
+# Redocly CLI lint configuration for openapi.yaml (`npm run contract:lint`, plan decision 85).
+# The recommended ruleset, minus three rules that misread this contract:
+# - no-required-schema-properties-undefined: CardRecord and CardWrite name required members in an
+#   `if/else` next to `allOf: [CardFields]`, which defines them; the rule looks only inside the
+#   subschema.
+# - operation-4xx-response: `GET /capabilities` has no parameters, body or auth, so it has no 4xx
+#   answer to document.
+# - no-ambiguous-paths: `…/notification-channels/connect/{kind}` and
+#   `…/notification-channels/{channelId}/test` differ only when a channel id is
+#   `connect`, which `ChannelId` reserves.
+extends:
+  - recommended
+rules:
+  no-required-schema-properties-undefined: off
+  operation-4xx-response: off
+  no-ambiguous-paths: off

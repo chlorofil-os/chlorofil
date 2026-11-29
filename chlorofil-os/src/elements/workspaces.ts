@@ -1,0 +1,199 @@
+/**
+ * The Web Components shell's "Manage workspaces…" dialog (spec 05-shell §1.2, decision 108
+ * (f)), as the React shell's: one row per workspace (shell-common/workspaces.ts `workspaceRows`) to
+ * open, rename and delete it, and "New workspace…" with a title field. Every action is a
+ * `workspace.directory.*` registry call with caller `ui`; Delete asks first and is disabled with
+ * the tool's reason on the last workspace. The rows follow the directory while the dialog is open.
+ * The title form replaces the "New workspace…" button while it is open and takes focus; Cancel
+ * brings the button back with focus. Rows and buttons take shell-common's classes as the React
+ * dialog: a ghost Rename, a trash icon button named "Delete workspace", the form's submit Add
+ * `primary` (DS §2.9: a form's commit action).
+ */
+import { type CommandRegistry, watch, type WorkspacesHandle } from "@/core";
+import { cn } from "@/lib/cn";
+import {
+  buttonBase,
+  buttonVariant,
+  fieldInput,
+  workspaceActiveBadge,
+  workspaceRow,
+  workspaceRowDelete,
+  workspaceRowName,
+  workspaceRowRename,
+} from "@/shell-common/classes";
+import { fill, type ShellStrings } from "@/shell-common/strings";
+import { workspaceRows } from "@/shell-common/workspaces";
+import { confirmDialog, dialogId, openModal, textButton } from "@/shell-common/dialog";
+import { h, iconElement, type IconResolver } from "@/shell-common/dom";
+
+/** Opens the dialog in `host`; `create` shows the new workspace's title field first. */
+export function openManageWorkspaces(
+  host: Element,
+  handle: WorkspacesHandle,
+  registry: CommandRegistry,
+  strings: ShellStrings,
+  create: boolean,
+  resolver: IconResolver | undefined,
+): void {
+  const call = (tool: string, args: Record<string, string>) =>
+    void registry.callTool(tool, args, "ui");
+  const titleId = dialogId("workspaces-title");
+  const list = h("ul", { class: "flex max-h-80 flex-col gap-2 overflow-y-auto" });
+  const titleField = h("input", {
+    type: "text",
+    class: fieldInput,
+    "aria-label": strings.newWorkspacePlaceholder,
+    placeholder: strings.newWorkspacePlaceholder,
+  });
+  const add = textButton(strings.addWorkspace, "primary", { type: "submit" });
+  const cancel = textButton(strings.cancel, "ghost");
+  const form = h("form", { class: "mt-4 gap-2" }, titleField, add, cancel);
+  const newButton = textButton(
+    strings.newWorkspace,
+    "secondary",
+    {},
+    "inline-flex shrink-0 items-center gap-1.5",
+  );
+  newButton.prepend(iconElement({ name: "plus" }, resolver, 16));
+  const showForm = (open: boolean) => {
+    form.classList.toggle("flex", open);
+    form.classList.toggle("hidden", !open);
+    newButton.hidden = open;
+    newButton.classList.toggle("hidden", open);
+  };
+  showForm(create);
+  const close = textButton(strings.close);
+
+  const draw = () => {
+    list.replaceChildren(
+      ...workspaceRows(handle, registry, strings).map((row) => {
+        const name = h("button", { type: "button", class: workspaceRowName }, row.title);
+        name.addEventListener("click", () => {
+          if (!row.active) call("workspace.directory.open", { workspaceId: row.id });
+          modal.close();
+        });
+        const rename = textButton(strings.rename, "ghost", {}, workspaceRowRename);
+        const remove = h(
+          "button",
+          {
+            type: "button",
+            "aria-label": strings.deleteWorkspace,
+            title: row.deleteReason ?? strings.deleteWorkspace,
+            "aria-disabled": row.deleteReason === null ? null : "true",
+            "aria-description": row.deleteReason,
+            class: cn(buttonBase, buttonVariant.ghost, workspaceRowDelete),
+          },
+          iconElement({ name: "trash-2" }, resolver, 16),
+        );
+        const label = h("div", { class: "flex min-w-0 flex-1 items-center gap-2" }, name);
+        if (row.active) {
+          label.append(h("span", { class: workspaceActiveBadge }, strings.activeWorkspaceBadge));
+        }
+        if (row.pending) {
+          label.append(
+            h("span", { class: "text-xs text-muted-foreground" }, strings.workspacePending),
+          );
+        }
+        rename.addEventListener("click", () => {
+          const field = h("input", {
+            type: "text",
+            class: fieldInput,
+            "aria-label": strings.rename,
+            value: row.title,
+          });
+          let done = false;
+          const finish = (save: boolean) => {
+            if (done) return;
+            done = true;
+            const title = field.value.trim();
+            if (save && title && title !== row.title) {
+              call("workspace.directory.rename", { workspaceId: row.id, title });
+            }
+            draw();
+          };
+          field.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              finish(true);
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              finish(false);
+            }
+          });
+          field.addEventListener("blur", () => finish(true));
+          label.replaceChildren(field);
+          rename.hidden = true;
+          field.focus();
+          field.select();
+        });
+        remove.addEventListener("click", () => {
+          if (row.deleteReason !== null) return;
+          confirmDialog(
+            host,
+            {
+              title: strings.deleteWorkspace,
+              message: fill(strings.deleteWorkspaceConfirm, { title: row.title }),
+              confirmLabel: strings.deleteWorkspace,
+            },
+            {
+              name: "delete-workspace",
+              cancelLabel: strings.cancel,
+              destructive: true,
+              onConfirm: () => call("workspace.directory.delete", { workspaceId: row.id }),
+            },
+          );
+        });
+        return h(
+          "li",
+          {
+            "data-workspace-row": row.id,
+            class: workspaceRow,
+          },
+          label,
+          h("div", { class: "flex shrink-0 items-center gap-1" }, rename, remove),
+        );
+      }),
+    );
+  };
+
+  const modal = openModal(host, {
+    name: "workspaces",
+    labelledBy: titleId,
+    className: "max-w-lg",
+    ...(create ? { initialFocus: titleField } : {}),
+    content: [
+      h(
+        "div",
+        { class: "flex items-center justify-between gap-2" },
+        h(
+          "h2",
+          { id: titleId, class: "text-lg font-semibold text-foreground" },
+          strings.manageWorkspacesTitle,
+        ),
+        newButton,
+      ),
+      form,
+      h("div", { class: "mt-4" }, list),
+      h("div", { class: "mt-6 flex justify-end" }, close),
+    ],
+    onClose: () => stop(),
+  });
+  const stop = watch(handle.root, (state) => state.directory, draw);
+  draw();
+  newButton.addEventListener("click", () => {
+    showForm(true);
+    titleField.focus();
+  });
+  cancel.addEventListener("click", () => {
+    titleField.value = "";
+    showForm(false);
+    newButton.focus();
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const title = titleField.value.trim();
+    void registry.callTool("workspace.directory.create", title ? { title } : {}, "ui");
+    modal.close();
+  });
+  close.addEventListener("click", modal.close);
+}
