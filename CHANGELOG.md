@@ -11,6 +11,14 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-29
+
+No functional change. The first release published through npm trusted publishing: the release
+workflow authenticates by its identity, with no token, and a maintainer approves the staged
+packages.
+
+## [0.1.0] - 2026-11-29
+
 First public release of the seven packages: `@chlorofil-os/core`, `react`, `elements`, `vue`,
 `svelte`, `solid` and `lit`.
 

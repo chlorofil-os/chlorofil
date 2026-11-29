@@ -1,6 +1,6 @@
 {
   "name": "@chlorofil-os/lit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ChloroFilOS Lit shell (mountChlorofilLit), binding, adapter and <chlorofil-lit-workspace> element.",
   "keywords": [
     "chlorofil",
@@ -35,8 +35,8 @@
     "THIRD-PARTY-NOTICES.md"
   ],
   "dependencies": {
-    "@chlorofil-os/core": "0.1.0",
-    "@chlorofil-os/elements": "0.1.0"
+    "@chlorofil-os/core": "0.1.1",
+    "@chlorofil-os/elements": "0.1.1"
   },
   "peerDependencies": {
     "lit": "^3.0.0"
