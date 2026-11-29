@@ -1,6 +1,6 @@
 {
   "name": "@chlorofil-os/elements",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ChloroFilOS Web Components shell: <chlorofil-workspace> and <chlorofil-card>, with the optional theme.css.",
   "keywords": [
     "chlorofil",
@@ -38,7 +38,7 @@
     "THIRD-PARTY-NOTICES.md"
   ],
   "dependencies": {
-    "@chlorofil-os/core": "0.1.0"
+    "@chlorofil-os/core": "0.1.1"
   },
   "publishConfig": {
     "access": "public"

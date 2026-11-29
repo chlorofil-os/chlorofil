@@ -1,6 +1,6 @@
 {
   "name": "@chlorofil-os/vue",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ChloroFilOS Vue 3 shell, binding, adapter and <ChlorofilWorkspace> wrapper.",
   "keywords": [
     "chlorofil",
@@ -34,8 +34,8 @@
     "THIRD-PARTY-NOTICES.md"
   ],
   "dependencies": {
-    "@chlorofil-os/core": "0.1.0",
-    "@chlorofil-os/elements": "0.1.0"
+    "@chlorofil-os/core": "0.1.1",
+    "@chlorofil-os/elements": "0.1.1"
   },
   "peerDependencies": {
     "vue": "^3.5.0"

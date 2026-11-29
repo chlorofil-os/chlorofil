@@ -124,8 +124,9 @@ jobs:
           retention-days: 14
 
   # Release: on a `v*` tag only, once check, fuzz and e2e passed, build the seven
-  # packages and publish them to npm (public, with provenance), core first. Needs the repository
-  # secret NPM_TOKEN: an npm automation token for the @chlorofil-os scope.
+  # packages and stage them on npm, core first, through trusted publishing (the packages trust
+  # this workflow, so no token; provenance is automatic). A maintainer approves the staged
+  # versions on npmjs.com.
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [check, fuzz, e2e]
@@ -161,10 +162,8 @@ jobs:
             fi
           done
 
-      - name: Publish to npm
+      - name: Stage on npm
         run: |
           for name in core react elements vue svelte solid lit; do
-            npm publish -w "packages/$name" --provenance --access public
+            (cd "packages/$name" && npm stage publish --access public)
           done
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

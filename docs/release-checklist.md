@@ -29,9 +29,12 @@ git push origin main vX.Y.Z
 
 The `publish` job in [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on a `v*` tag
 once `check`, `contract fuzz` and `e2e` passed: it builds the packages, refuses a tag that does
-not match every package version, and publishes to npm (public, with provenance), `core` first. It
-needs the repository secret `NPM_TOKEN`: an npm automation token that can publish to the
-`@chlorofil-os` scope.
+not match every package version, and stages them on npm, `core` first. It uses npm trusted
+publishing: each package trusts the `ci.yml` workflow of this repository (package settings on
+npmjs.com, "Trusted Publisher"), so no token is stored and provenance is attached automatically.
+
+- [ ] Approve the seven staged versions on npmjs.com (Staged Packages), `core` first; each asks
+      for a two-factor code. They are installable once approved.
 
 ## After the publish
 

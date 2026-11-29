@@ -359,7 +359,7 @@ export function appFullView<D>(
             banner.style.display = "none";
             return {
               protocolVersion: PROTOCOL_VERSION,
-              hostInfo: { name: "ChloroFilOS", version: "0.1.0" },
+              hostInfo: { name: "ChloroFilOS", version: "0.1.1" },
               hostCapabilities: { openLinks: {}, serverTools: {}, serverResources: {} },
               hostContext: hostContext(),
             };

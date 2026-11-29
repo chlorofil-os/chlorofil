@@ -1,6 +1,6 @@
 {
   "name": "@chlorofil-os/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "ChloroFilOS core: model, store, command registry, card-type registry and browser modules; framework-free, no dependencies.",
   "keywords": [
     "chlorofil",
