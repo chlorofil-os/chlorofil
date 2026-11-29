@@ -1,0 +1,91 @@
+{
+  "name": "@chlorofil-os/core",
+  "version": "0.1.0",
+  "description": "ChloroFilOS core: model, store, command registry, card-type registry and browser modules; framework-free, no dependencies.",
+  "keywords": [
+    "chlorofil",
+    "cards",
+    "workspace",
+    "framework-free",
+    "command-registry"
+  ],
+  "license": "MIT",
+  "author": "Siba Maharana",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chlorofil-os/chlorofil.git",
+    "directory": "chlorofil-os/packages/core"
+  },
+  "homepage": "https://github.com/chlorofil-os/chlorofil#readme",
+  "bugs": {
+    "url": "https://github.com/chlorofil-os/chlorofil/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./a2ui.js": "./dist/a2ui.js",
+    "./access.js": "./dist/access.js",
+    "./assistant/appInbox.js": "./dist/assistant/appInbox.js",
+    "./assistant/limits.js": "./dist/assistant/limits.js",
+    "./assistant/loop.js": "./dist/assistant/loop.js",
+    "./assistant/provider.js": "./dist/assistant/provider.js",
+    "./browser/appBridge.js": "./dist/browser/appBridge.js",
+    "./browser/appHost.js": "./dist/browser/appHost.js",
+    "./browser/blobs.js": "./dist/browser/blobs.js",
+    "./browser/download.js": "./dist/browser/download.js",
+    "./browser/history.js": "./dist/browser/history.js",
+    "./browser/http.js": "./dist/browser/http.js",
+    "./browser/inbound.js": "./dist/browser/inbound.js",
+    "./browser/keys.js": "./dist/browser/keys.js",
+    "./browser/outbound.js": "./dist/browser/outbound.js",
+    "./browser/panel.js": "./dist/browser/panel.js",
+    "./browser/providers/available.js": "./dist/browser/providers/available.js",
+    "./browser/providers/http.js": "./dist/browser/providers/http.js",
+    "./browser/push.js": "./dist/browser/push.js",
+    "./browser/runtimeConfig.js": "./dist/browser/runtimeConfig.js",
+    "./browser/services.js": "./dist/browser/services.js",
+    "./browser/shareClient.js": "./dist/browser/shareClient.js",
+    "./browser/storage.js": "./dist/browser/storage.js",
+    "./browser/theme.js": "./dist/browser/theme.js",
+    "./browser/wake.js": "./dist/browser/wake.js",
+    "./browser/webmcp.js": "./dist/browser/webmcp.js",
+    "./browser/workspaces.js": "./dist/browser/workspaces.js",
+    "./callerPolicy.js": "./dist/callerPolicy.js",
+    "./dock.js": "./dist/dock.js",
+    "./exportImport.js": "./dist/exportImport.js",
+    "./flags.js": "./dist/flags.js",
+    "./jsonSchema.js": "./dist/jsonSchema.js",
+    "./model.js": "./dist/model.js",
+    "./notifications.js": "./dist/notifications.js",
+    "./pluginApi.js": "./dist/pluginApi.js",
+    "./refusal.js": "./dist/refusal.js",
+    "./registry.js": "./dist/registry.js",
+    "./rules.js": "./dist/rules.js",
+    "./search.js": "./dist/search.js",
+    "./selectors.js": "./dist/selectors.js",
+    "./sync/cacheKey.js": "./dist/sync/cacheKey.js",
+    "./sync/problem.js": "./dist/sync/problem.js",
+    "./toolResults.js": "./dist/toolResults.js",
+    "./tools/cardTools.js": "./dist/tools/cardTools.js",
+    "./tools/common.js": "./dist/tools/common.js",
+    "./tools/templateTools.js": "./dist/tools/templateTools.js",
+    "./tools/trashTools.js": "./dist/tools/trashTools.js",
+    "./sandbox-proxy.html": "./dist/sandbox-proxy.html",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24.18"
+  }
+}

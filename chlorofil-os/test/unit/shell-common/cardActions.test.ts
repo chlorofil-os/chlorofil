@@ -1,0 +1,223 @@
+/**
+ * The card actions' controller (spec 05-shell §4.1 – §4.6, plan decisions 222, 229): the calls a
+ * card's controls make, Delete with its confirmation and focus after, Plus's reveal of the card it
+ * added, the title targets of `ui.card.beginRename`, the card menu's entry points, and whether
+ * Share opens the Share dialog.
+ */
+import { describe, expect, it, vi } from "vitest";
+import type { CardId } from "@/core";
+import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID } from "@/core/model";
+import { createPanelState } from "@/core/panel";
+import {
+  type CardActionDialogs,
+  type CardActionsPage,
+  createCardActionsController,
+} from "@/shell-common/cardActionsController";
+import { createDragController } from "@/shell-common/dragController";
+import type { ShellContext } from "@/shell-common/controller";
+import { createCardMenuController } from "@/shell-common/menuController";
+import { shellConfigOf } from "@/shell-common/strings";
+import { registerShareTools } from "@/shell-common/tools/shareTools";
+import { build, harness, registerTestTypes } from "../core/fixtures";
+import { flush } from "./fixtures";
+
+registerTestTypes();
+
+/**
+ * Card actions over root > a > (a1, a2), b with a page that runs a frame at once, records its
+ * focus moves and shows a tile for every card in `tiles`.
+ */
+function actionsOf(tiles: CardId[] = []) {
+  const { store, registry } = harness(
+    build(["a", ROOT_ID], ["a1", "a"], ["a2", "a"], ["b", ROOT_ID]),
+  );
+  const layout = DEFAULT_LAYOUT_OPTIONS;
+  const shell: ShellContext = { store, registry, layout, config: shellConfigOf() };
+  const focus: string[] = [];
+  let lost = true;
+  const page: CardActionsPage = {
+    frame: (run) => run(),
+    focusLost: () => lost,
+    focusHeading: () => focus.push("heading"),
+    focusNeighbour: (id) => tiles.includes(id) && focus.push(`tile ${id}`) > 0,
+    focusAdded: (id) => tiles.includes(id) && focus.push(`tile ${id}`) > 0,
+    focusAddedIcon: (id) => tiles.includes(`icon ${id}`) && focus.push(`icon ${id}`) > 0,
+  };
+  const dialogs: CardActionDialogs = {
+    confirmDelete: vi.fn(),
+    emptyTrash: vi.fn(),
+    shareFallback: vi.fn(),
+    history: vi.fn(),
+  };
+  const stage = { open: vi.fn(), zoomOut: vi.fn(), navigate: vi.fn() };
+  const announce = vi.fn();
+  const cardMenu = createCardMenuController<string>(shell, { anchor: () => undefined });
+  const actions = createCardActionsController<string>(shell, {
+    panel: createPanelState(store, layout, true),
+    stage,
+    drag: createDragController({ store, registry }),
+    cardMenu,
+    announce,
+    page,
+    dialogs,
+    links: { copy: () => Promise.resolve(true), deepLink: (id) => `#/c/${id}` },
+  });
+  registry.onToolCalled((call) => void actions.toolCalled(call));
+  const ids = (id: CardId) =>
+    store
+      .getState()
+      .tree.children.find((child) => child.id === id)
+      ?.children.map((child) => child.id) ?? [];
+  return {
+    shell,
+    store,
+    registry,
+    actions,
+    dialogs,
+    stage,
+    announce,
+    focus,
+    ids,
+    setLost: (value: boolean) => {
+      lost = value;
+    },
+  };
+}
+
+describe("card actions controller", () => {
+  it("hands Open, Zoom out and Navigate to the stage", () => {
+    const { actions, stage } = actionsOf();
+    actions.open("a");
+    actions.zoomOut();
+    actions.navigate("b");
+    expect(stage.open).toHaveBeenCalledWith("a");
+    expect(stage.zoomOut).toHaveBeenCalled();
+    expect(stage.navigate).toHaveBeenCalledWith("b", undefined);
+  });
+
+  it("renames, focuses and copies through ui calls", async () => {
+    const { actions, store, registry } = actionsOf();
+    const calls: string[] = [];
+    registry.onToolCalled(({ detail }) => calls.push(`${detail.caller} ${detail.tool}`));
+    actions.rename("a", "Alpha");
+    actions.focus("b");
+    actions.duplicate("b");
+    await flush();
+    const { tree, ui } = store.getState();
+    expect(ui.focusId).toBe("b");
+    expect(tree.children.map((child) => child.title)).toEqual(["Alpha", "Card 2", "Card 3"]);
+    expect(calls).toEqual([
+      "ui workspace.card.rename",
+      "ui workspace.nav.focus",
+      "ui workspace.card.copy",
+    ]);
+  });
+
+  it("deletes a fresh leaf at once and focuses its next sibling's tile", async () => {
+    const { actions, ids, focus } = actionsOf(["a2"]);
+    actions.requestDelete("a1");
+    await flush();
+    expect(ids("a")).toEqual(["a2"]);
+    expect(focus).toEqual(["tile a2"]);
+  });
+
+  it("asks before deleting a card with children, and focuses the heading when no tile shows", async () => {
+    const { actions, dialogs, ids, focus } = actionsOf();
+    actions.requestDelete("a");
+    expect(dialogs.confirmDelete).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }));
+    expect(ids("a")).toEqual(["a1", "a2"]);
+    actions.remove("a");
+    await flush();
+    expect(focus).toEqual(["heading"]);
+  });
+
+  it("Empty trash and History open the shell's dialogs", () => {
+    const { actions, dialogs } = actionsOf();
+    actions.requestEmptyTrash();
+    actions.openHistory("a");
+    expect(dialogs.emptyTrash).toHaveBeenCalled();
+    expect(dialogs.history).toHaveBeenCalledWith("a");
+  });
+
+  it("Plus reveals the added card's tile with its title in edit mode", async () => {
+    const { actions, ids, focus, setLost } = actionsOf(["id-2"]);
+    setLost(false);
+    const startEditing = vi.fn(() => true);
+    const unbind = actions.bindTitle("id-2", () => ({ startEditing }));
+    actions.addChild("a");
+    await flush();
+    expect(ids("a")).toContain("id-2");
+    expect(focus).toEqual(["tile id-2"]);
+    expect(startEditing).toHaveBeenCalledTimes(1);
+    unbind();
+    expect(actions.hasTitle("id-2")).toBe(false);
+  });
+
+  it("an add from elsewhere moves focus only when it was lost, then to the icon or the heading", async () => {
+    const kept = actionsOf();
+    kept.setLost(false);
+    await kept.registry.callTool("workspace.card.create", { parentId: "a" }, "ui");
+    await flush();
+    expect(kept.focus).toEqual([]);
+    const icon = actionsOf(["icon id-2"]);
+    await icon.registry.callTool("workspace.card.create", { parentId: "a" }, "ui");
+    await flush();
+    expect(icon.focus).toEqual(["icon id-2"]);
+    const heading = actionsOf();
+    await heading.registry.callTool("workspace.card.create", { parentId: "a" }, "ui");
+    await flush();
+    expect(heading.focus).toEqual(["heading"]);
+  });
+
+  it("toolCalled reports only ui adds", () => {
+    const { actions } = actionsOf();
+    const call = (tool: string, caller: "ui" | "assistant") =>
+      actions.toolCalled({
+        detail: { tool, caller, isError: true },
+        result: { content: [], isError: true },
+        args: {},
+      });
+    expect(call("workspace.card.create", "ui")).toBe(true);
+    expect(call("workspace.card.create", "assistant")).toBe(false);
+    expect(call("workspace.card.rename", "ui")).toBe(false);
+  });
+
+  it("binds titles as rename targets; the last binding wins and only its own unbind removes it", () => {
+    const { actions } = actionsOf();
+    const first = vi.fn(() => true);
+    const second = vi.fn(() => false);
+    const unbindFirst = actions.bindTitle("a", () => ({ startEditing: first }));
+    const unbindSecond = actions.bindTitle("a", () => ({ startEditing: second }));
+    unbindFirst();
+    expect(actions.hasTitle("a")).toBe(true);
+    expect(actions.startRename("a")).toBe(false);
+    expect(second).toHaveBeenCalled();
+    unbindSecond();
+    expect(actions.hasTitle("a")).toBe(false);
+    expect(actions.startRename("a")).toBe(false);
+  });
+
+  it("Share copies the link until ui.share.open exists, then the snapshot follows the registry", () => {
+    const { actions, registry } = actionsOf();
+    const stop = actions.start();
+    expect(actions.snapshot().shareOpens).toBe(false);
+    expect(actions.shareTool()).toBe("workspace.share.copyLink");
+    const off = registerShareTools(registry, {
+      open: () => undefined,
+      grant: () => Promise.resolve({ id: "g", role: "viewer" }),
+      revoke: () => Promise.resolve(),
+      createLink: () => Promise.resolve({ id: "l", role: "viewer", url: "", expiresAt: null }),
+    });
+    expect(actions.snapshot().shareOpens).toBe(true);
+    expect(actions.shareTool()).toBe("ui.share.open");
+    off();
+    expect(actions.snapshot().shareOpens).toBe(false);
+    stop();
+  });
+
+  it("reason and code read the registry's refusal", () => {
+    const { actions } = actionsOf();
+    expect(actions.reason("workspace.card.rename", { cardId: "a", title: "x" })).toBeNull();
+    expect(actions.code("workspace.card.rename", { cardId: "gone", title: "x" })).toBe("notFound");
+  });
+});

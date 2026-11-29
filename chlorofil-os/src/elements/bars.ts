@@ -1,0 +1,679 @@
+/**
+ * The bar controls of the Web Components shell (spec 05-shell §1.2, §2.2): the breadcrumb, the
+ * workspace menu `[⋯]`, the `classic` top bar's workspace actions and the storage banner (save
+ * failure, size warning), in vanilla DOM on core. Placed by the workspace in the stage card's title
+ * bar (layout `cards`) or the top bar (`classic`).
+ */
+import {
+  ASSISTANT_TYPE,
+  type CardNode,
+  type CommandRegistry,
+  type JsonObject,
+  type LayoutOptions,
+  type PageHolds,
+  type PanelState,
+  selectChildren,
+  selectCurrentPath,
+  selectOversize,
+  selectShellLayout,
+  selectSyncStatus,
+  selectThemeMode,
+  watch,
+  type WorkspacesStore,
+  type WorkspaceStore,
+} from "@/core";
+import { cn } from "@/lib/cn";
+import { modKeyShortcut } from "@/lib/dom";
+import type { ZoomTo } from "@/shell-common/cardDrag";
+import type { DragController } from "@/shell-common/dragController";
+import {
+  crumb as crumbClass,
+  crumbCurrent,
+  crumbForward,
+  crumbList,
+  crumbNav,
+  crumbMore,
+  crumbSeparator,
+  focusRing,
+  hoverSurface,
+  menuAnchored,
+  menuFitBelow,
+  menuGroupLabel,
+  menuNote,
+  menuPopup,
+  menuSeparator,
+  menuSyncStatus,
+  pageHoldBanner,
+  saveFailureBanner,
+  sizeWarningBanner,
+  syncStatusLine,
+  workspaceMenuGrid,
+  workspaceMenuNextColumn,
+  workspaceMenuWidth,
+} from "@/shell-common/classes";
+import {
+  crumbBase,
+  crumbItems,
+  crumbsOverflow,
+  type CrumbTrail,
+  forwardTrail,
+  watchCrumbSpace,
+} from "@/shell-common/breadcrumb";
+import { typeIconRef } from "@/shell-common/icons";
+import {
+  fill,
+  jumpLabel,
+  type ShellConfig,
+  storageBanner,
+  syncStatusText,
+} from "@/shell-common/strings";
+import { toolReason } from "@/shell-common/controls";
+import { pageHoldText } from "@/shell-common/pageHold";
+import { anchorMenu, captureExit, finishExits, focusMenuItemAt } from "@/shell-common/overlays";
+import {
+  SYNC_STATUS_ICONS,
+  type WorkspaceMenuGroup,
+  assistantDocked,
+  workspaceMenuColumns,
+  workspaceMenuGroups,
+} from "@/shell-common/workspaceMenu";
+import { dialogId } from "@/shell-common/dialog";
+import { h, iconButton, iconElement, type IconResolver, setAttrs } from "@/shell-common/dom";
+import { itemElement, openListMenu } from "./menu";
+import { dropOnCrumb } from "./drag";
+import type { Part } from "./panel";
+
+/** What the bar controls work with. */
+export interface BarSources {
+  readonly store: WorkspaceStore;
+  readonly registry: CommandRegistry;
+  readonly panel: PanelState;
+  readonly layout: LayoutOptions;
+  readonly config: ShellConfig;
+  readonly iconResolver: IconResolver | undefined;
+  /** The workspace's drag state: crumbs are drop targets (spec 03-views §4); absent = none. */
+  readonly drag?: DragController | undefined;
+  /**
+   * A crumb focuses its card as a zoom (the stage card's `zoomTo`; `update`: dragReturn.ts
+   * `ZoomTo`); absent = `workspace.nav.focus`.
+   */
+  readonly navigate?: ZoomTo | undefined;
+  /**
+   * More than one workspace: the root store, and "Manage workspaces…" (`create`:
+   * with the new workspace's title field, "New workspace…").
+   */
+  readonly workspaces?:
+    | { readonly root: WorkspacesStore; readonly manage: (create: boolean) => void }
+    | undefined;
+}
+
+const call = (registry: CommandRegistry, tool: string, args: JsonObject = {}) =>
+  void registry.callTool(tool, args, "ui");
+
+/**
+ * The card path (spec 05-shell §2.2): ancestors as buttons, the current card as plain text
+ * (`aria-current="page"`). Every separator is a crumb menu of the preceding card's children (a
+ * sibling switcher for the level after it, the one on the path checked); above 5 items the middle
+ * folds into "…" (shell-common/breadcrumb.ts), a menu of the hidden ancestors. Never wraps: crumbs
+ * truncate to min(text, 3rem), then fold one more ancestor into the "…" at a time, re-fitted from
+ * the 5-item collapse when the space around the path changes. Every crumb, the current one
+ * included, is a drop target that appends the dropped card to that card, ringed while it would
+ * (spec 03-views §4); every crumb but the current one is spring-loaded: a card drag resting on it
+ * zooms there (decision 192). With `chrome.crumbTrail`, the forward trail (decision 186) after the
+ * current card as dimmed crumbs, this part's own. The browser's own context menu stays (spec
+ * 05-shell §3).
+ */
+export function breadcrumb({
+  store,
+  registry,
+  config,
+  iconResolver,
+  drag,
+  navigate,
+}: BarSources): Part {
+  const { strings } = config;
+  const list = h("ol", { class: crumbList });
+  const nav = h(
+    "nav",
+    { "aria-label": strings.cardPath, "data-native-menu": "", class: crumbNav },
+    list,
+  );
+  const focus: ZoomTo = (id, update) => {
+    if (navigate) navigate(id, update);
+    else if (update) void update();
+    else call(registry, "workspace.nav.focus", { cardId: id });
+  };
+  let folded = 0;
+  const trail: CrumbTrail = { end: null };
+  const drops: (() => void)[] = [];
+  const target = (el: HTMLElement, id: string, focusId: string) => {
+    if (drag) drops.push(dropOnCrumb(drag, el, id, focusId, focus));
+  };
+  /** The separator before the item whose first path index is `at`: the menu of path[at - 1]. */
+  const separator = (path: readonly CardNode[], at: number) => {
+    const owner = path[at - 1];
+    const onPath = path[at];
+    if (!owner || !onPath) return null;
+    const label = fill(strings.cardsIn, { title: owner.title });
+    const button = h(
+      "button",
+      {
+        type: "button",
+        "aria-label": label,
+        title: label,
+        "aria-haspopup": "menu",
+        "aria-expanded": "false",
+        class: crumbSeparator,
+      },
+      iconElement({ name: "chevron-right" }, iconResolver, 12),
+    );
+    button.addEventListener("click", () => {
+      const children = selectChildren(store.getState().tree, owner.id);
+      const items = children.map((child) => ({
+        label: child.title,
+        icon: typeIconRef(child),
+        current: child.id === onPath.id,
+        onSelect: () => focus(child.id),
+      }));
+      openListMenu(button, label, items, iconResolver, { align: "start" });
+    });
+    return button;
+  };
+  const draw = (path: readonly CardNode[]) => {
+    for (const off of drops.splice(0)) off();
+    const current = path.at(-1);
+    if (!current) {
+      list.replaceChildren();
+      return;
+    }
+    const forward = config.chrome.crumbTrail
+      ? forwardTrail(trail, store.getState().tree, current.id)
+      : [];
+    const full = [...path, ...forward];
+    const base = crumbBase(path.length);
+    const items = crumbItems(path, base - Math.min(folded, base)).map((item) => {
+      const li = h("li", {
+        class: cn("flex min-w-0 items-center", item.kind === "more" ? "shrink-0" : "shrink-[4]"),
+      });
+      li.append(separator(full, item.at) ?? "");
+      if (item.kind === "more") {
+        const more = h(
+          "button",
+          {
+            type: "button",
+            "aria-label": strings.showHiddenPath,
+            title: strings.showHiddenPath,
+            "aria-haspopup": "menu",
+            "aria-expanded": "false",
+            class: crumbMore,
+          },
+          "…",
+        );
+        more.addEventListener("click", () =>
+          openListMenu(
+            more,
+            strings.hiddenPath,
+            item.hidden.map((crumb) => ({ label: crumb.title, onSelect: () => focus(crumb.id) })),
+            iconResolver,
+            { align: "start" },
+          ),
+        );
+        li.append(more);
+        return li;
+      }
+      const crumb = h(
+        "button",
+        {
+          type: "button",
+          "data-crumb": "",
+          title: item.crumb.title,
+          class: crumbClass,
+        },
+        item.crumb.title,
+      );
+      const id = item.crumb.id;
+      crumb.addEventListener("click", () => focus(id));
+      target(crumb, id, current.id);
+      li.append(crumb);
+      return li;
+    });
+    const last = h("li", { class: "flex min-w-0 shrink items-center" });
+    last.append(separator(full, path.length - 1) ?? "");
+    const here = h(
+      "span",
+      {
+        "aria-current": "page",
+        title: current.title,
+        class: crumbCurrent,
+      },
+      current.title,
+    );
+    target(here, current.id, current.id);
+    last.append(here);
+    const next = forward.map((node, i) => {
+      const li = h("li", { class: "flex min-w-0 shrink-[8] items-center" });
+      const crumb = h(
+        "button",
+        { type: "button", title: node.title, class: crumbForward },
+        node.title,
+      );
+      crumb.addEventListener("click", () => focus(node.id));
+      target(crumb, node.id, current.id);
+      li.append(separator(full, path.length + i) ?? "", crumb);
+      return li;
+    });
+    list.replaceChildren(...items, last, ...next);
+  };
+  /** Draws, then folds one more ancestor at a time while the row overflows (spec 05-shell §2.2). */
+  const fit = () => {
+    const path = selectCurrentPath(store.getState());
+    draw(path);
+    const base = crumbBase(path.length);
+    while (folded < base && nav.isConnected && crumbsOverflow(list)) {
+      folded += 1;
+      draw(path);
+    }
+    if (nav.isConnected) crumbsOverflow(list);
+  };
+  const refit = () => {
+    folded = 0;
+    fit();
+  };
+  refit();
+  let stopSpace = (): void => undefined;
+  let watched: Element | null = null;
+  const placed = new ResizeObserver(() => {
+    if (nav.parentElement === watched) return;
+    watched = nav.parentElement;
+    stopSpace();
+    stopSpace = watched ? watchCrumbSpace(nav, refit) : () => undefined;
+    refit();
+  });
+  placed.observe(nav);
+  const offPath = watch(store, selectCurrentPath, refit);
+  const offTree = config.chrome.crumbTrail
+    ? watch(store, (state) => state.tree, refit)
+    : () => undefined;
+  return {
+    element: nav,
+    dispose: () => {
+      offPath();
+      offTree();
+      placed.disconnect();
+      stopSpace();
+      for (const off of drops.splice(0)) off();
+    },
+  };
+}
+
+/**
+ * The workspace menu `[⋯]` (spec 05-shell §1.2), or with `header` the navigation panel's workspace
+ * header that opens the same menu under it (spec 05-shell §2.3): a menu button and its popup
+ * (`role="menu"`) drawn from shell-common's model (`workspaceMenuGroups`) as the React shell's:
+ * icons, Ctrl/Cmd hints, radio items (`menuitemradio`) checked at the right end, groups in
+ * shell-common's two columns with a rule between groups, and the save status as a non-focusable
+ * line under both columns (the popup's `aria-describedby`, following the status while open). A
+ * manual popover anchored under the button (decision 184), as tall as the room below it allows
+ * (`menuFitBelow`), scrolling only beyond that; it fades in and leaves an exit copy that fades out.
+ * ↑/↓, Home and End move between items, and a pointer move focuses the item under it (focus is the
+ * one highlight); Escape and Tab close it (Escape is consumed, so the shell does not also zoom out,
+ * spec 05-shell §2.4); a press outside closes it.
+ */
+export function workspaceMenu(sources: BarSources, { header = false } = {}): Part {
+  const { store, registry, panel, layout, workspaces, iconResolver } = sources;
+  const { strings } = sources.config;
+  const statusId = dialogId("workspace-status");
+  const popup = h("div", {
+    role: "menu",
+    "aria-label": strings.workspaceMenu,
+    "aria-describedby": statusId,
+    hidden: true,
+    popover: "manual",
+    class: cn(
+      menuPopup,
+      menuAnchored(header ? "start" : "end"),
+      menuFitBelow,
+      "w-max",
+      workspaceMenuWidth,
+    ),
+  });
+  let release = (): void => undefined;
+  const onToggle = () => {
+    if (popup.hidden) openMenu();
+    else closeMenu(true);
+  };
+  const toggle = header
+    ? headerTrigger(sources, onToggle)
+    : {
+        element: iconButton(
+          {
+            icon: "ellipsis",
+            label: strings.workspaceMenu,
+            attrs: { "aria-haspopup": "menu", "aria-expanded": "false" },
+            onClick: onToggle,
+          },
+          iconResolver,
+        ).element,
+        dispose: () => undefined,
+      };
+  const items = () => [...popup.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+  const closeMenu = (refocus: boolean) => {
+    if (popup.hidden) return;
+    const play = captureExit(popup, true);
+    if (popup.matches(":popover-open")) popup.hidePopover();
+    popup.hidden = true;
+    release();
+    play?.();
+    toggle.element.setAttribute("aria-expanded", "false");
+    if (refocus) toggle.element.focus();
+  };
+  const status = h("div", { id: statusId, class: menuSyncStatus });
+  const drawStatus = () => {
+    const sync = selectSyncStatus(store.getState());
+    const alert = sync.state === "error" || sync.state === "conflict";
+    status.replaceChildren(
+      iconElement(
+        { name: SYNC_STATUS_ICONS[sync.state] },
+        iconResolver,
+        14,
+        alert ? "text-primary" : "",
+      ),
+      syncStatusText(strings, sync),
+    );
+  };
+  const groups = () => {
+    const state = store.getState();
+    const root = workspaces?.root.getState();
+    return workspaceMenuGroups({
+      registry,
+      strings,
+      theme: state.ui.theme,
+      layout: selectShellLayout(state, layout),
+      layoutOptions: layout,
+      panelOpen: panel.get().open,
+      assistantOpen: assistantDocked(state, ASSISTANT_TYPE),
+      tree: () => store.getState().tree,
+      workspaces:
+        root && workspaces
+          ? { directory: root.directory, active: root.active, manage: workspaces.manage }
+          : null,
+    });
+  };
+  const openMenu = () => {
+    const columns = workspaceMenuColumns(groups(), (group) => group.key).map((column, i) =>
+      h(
+        "div",
+        { role: "none", class: cn("min-w-0", i > 0 && workspaceMenuNextColumn) },
+        ...column.flatMap((group, at) => [
+          at > 0 ? h("div", { role: "separator", class: menuSeparator }) : null,
+          groupBox(group),
+        ]),
+      ),
+    );
+    drawStatus();
+    popup.replaceChildren(
+      h("div", { role: "none", class: workspaceMenuGrid }, ...columns),
+      h("div", { role: "separator", class: menuSeparator }),
+      h("div", { role: "presentation", class: menuNote }, status),
+    );
+    finishExits();
+    popup.hidden = false;
+    release = anchorMenu(popup, toggle.element);
+    popup.showPopover();
+    toggle.element.setAttribute("aria-expanded", "true");
+    items()[0]?.focus();
+  };
+  const groupBox = (group: WorkspaceMenuGroup) => {
+    const box = h(
+      "div",
+      { role: "group", "aria-label": group.label },
+      h("div", { role: "presentation", class: menuGroupLabel }, group.label),
+    );
+    for (const item of group.items) {
+      const button = itemElement(
+        {
+          kind: "item",
+          key: item.key,
+          label: item.label,
+          ...(item.icon ? { icon: item.icon } : {}),
+          ...(item.checked === undefined
+            ? {}
+            : {
+                role: item.checkbox ? "menuitemcheckbox" : "menuitemradio",
+                checked: item.checked,
+              }),
+          ...(item.modKey ? { modKey: item.modKey } : {}),
+          disabledReason: item.disabledReason,
+          onSelect: item.onSelect,
+        },
+        iconResolver,
+      );
+      button.addEventListener("click", () => {
+        if (item.disabledReason !== null) return;
+        closeMenu(true);
+        item.onSelect();
+      });
+      box.append(button);
+    }
+    return box;
+  };
+  popup.addEventListener("pointermove", (event) => focusMenuItemAt(event.target));
+  popup.addEventListener("keydown", (event) => {
+    const all = items();
+    const at = all.findIndex((item) => item === event.target);
+    const move = (index: number) => all[(index + all.length) % all.length]?.focus();
+    if (event.key === "ArrowDown") move(at + 1);
+    else if (event.key === "ArrowUp") move(at - 1);
+    else if (event.key === "Home") move(0);
+    else if (event.key === "End") move(all.length - 1);
+    else if (event.key === "Escape") closeMenu(true);
+    else if (event.key === "Tab") {
+      closeMenu(false);
+      return;
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  const wrapper = h(
+    "div",
+    { class: header ? "flex min-w-0 flex-1" : "relative shrink-0" },
+    toggle.element,
+    popup,
+  );
+  const onPointerDown = (event: PointerEvent) => {
+    if (!popup.hidden && !event.composedPath().includes(wrapper)) closeMenu(false);
+  };
+  document.addEventListener("pointerdown", onPointerDown, true);
+  const offStatus = watch(store, selectSyncStatus, () => {
+    if (!popup.hidden) drawStatus();
+  });
+  return {
+    element: wrapper,
+    dispose: () => {
+      offStatus();
+      toggle.dispose();
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    },
+  };
+}
+
+/**
+ * The navigation panel's workspace header (spec 05-shell §2.3): the root card's title as the menu
+ * button of the workspace menu, named "Workspace menu: <title>", with `ChevronsUpDown`; follows the
+ * title.
+ */
+function headerTrigger(
+  { store, config, iconResolver }: BarSources,
+  onClick: () => void,
+): { readonly element: HTMLButtonElement; readonly dispose: () => void } {
+  const title = h("span", { class: "min-w-0 truncate" });
+  const element = h(
+    "button",
+    {
+      type: "button",
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      "data-workspace-header": "",
+      class: cn(
+        "flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-sm font-semibold text-foreground transition-colors",
+        hoverSurface,
+        focusRing,
+      ),
+    },
+    title,
+    iconElement({ name: "chevrons-up-down" }, iconResolver, 14, "text-muted-foreground"),
+  );
+  element.addEventListener("click", onClick);
+  const draw = (root: string) => {
+    title.textContent = root;
+    setAttrs(element, {
+      "aria-label": fill(config.strings.workspaceMenuOf, { title: root }),
+      title: root,
+    });
+  };
+  draw(store.getState().tree.title);
+  return { element, dispose: watch(store, (state) => state.tree.title, draw) };
+}
+
+/** The tool behind the Assistant action (spec 08-assistant §1): offered while it is registered. */
+const ASSISTANT_TOOL = "ui.assistant.open";
+
+/**
+ * The workspace actions of the `classic` top bar (spec 05-shell §1.2), as the React shell's: Jump
+ * to card (`Search`), Theme (names and shows the theme it switches to), Export, Import, the save
+ * and sync status (spec 06-persistence-sync §1.1, text only) and Assistant while
+ * `ui.assistant.open` is offered; each action disabled with its tool's reason while it is refused.
+ * A `display: contents` box, so the items sit in the bar's own row.
+ */
+export function topBarActions({ store, registry, config, iconResolver }: BarSources): Part {
+  const { strings } = config;
+  const reason = (tool: string, args: JsonObject = {}) => toolReason(registry, strings, tool, args);
+  const action = (icon: string, label: string, tool: string, attrs = {}) =>
+    iconButton(
+      {
+        icon,
+        label,
+        className: "shrink-0",
+        attrs,
+        onClick: () => call(registry, tool),
+      },
+      iconResolver,
+    );
+  const jump = action("search", jumpLabel(strings), "ui.switcher.open", {
+    "aria-keyshortcuts": modKeyShortcut("K"),
+    "data-top-bar-action": "jump",
+  });
+  const nextTheme = () => (selectThemeMode(store.getState()) === "dark" ? "light" : "dark");
+  const theme = iconButton(
+    {
+      icon: "sun",
+      label: strings.switchToLight,
+      className: "shrink-0",
+      attrs: { "data-top-bar-action": "theme" },
+      onClick: () => call(registry, "ui.theme.set", { mode: nextTheme() }),
+    },
+    iconResolver,
+  );
+  const exporter = action("download", strings.exportLabel, "workspace.export", {
+    "data-top-bar-action": "export",
+  });
+  const importer = action("upload", strings.importLabelShort, "workspace.import", {
+    "data-top-bar-action": "import",
+  });
+  const assistant = action("sparkles", strings.assistant, ASSISTANT_TOOL, {
+    "data-top-bar-action": "assistant",
+  });
+  const status = h("div", {
+    "data-sync-indicator": "",
+    class: cn(syncStatusLine, "shrink-0 gap-1.5"),
+  });
+  let shownTheme = "";
+  let shownStatus: unknown;
+  const draw = () => {
+    const state = store.getState();
+    const next = nextTheme();
+    if (next !== shownTheme) {
+      shownTheme = next;
+      theme.setLabel(
+        next === "light" ? strings.switchToLight : strings.switchToDark,
+        next === "light" ? "sun" : "moon",
+      );
+    }
+    theme.setReason(reason("ui.theme.set", { mode: next }));
+    exporter.setReason(reason("workspace.export"));
+    importer.setReason(reason("workspace.import"));
+    const offered = registry.listTools("ui").some((t) => t.name === ASSISTANT_TOOL);
+    assistant.element.hidden = !offered;
+    if (offered) assistant.setReason(reason(ASSISTANT_TOOL));
+    const sync = selectSyncStatus(state);
+    if (sync === shownStatus) return;
+    shownStatus = sync;
+    const alert = sync.state === "error" || sync.state === "conflict";
+    status.replaceChildren(
+      iconElement(
+        { name: SYNC_STATUS_ICONS[sync.state] },
+        iconResolver,
+        14,
+        alert ? "text-primary" : "",
+      ),
+      syncStatusText(strings, sync),
+    );
+  };
+  draw();
+  const offStore = store.subscribe(draw);
+  const offTools = registry.onListChanged(draw);
+  return {
+    element: h(
+      "div",
+      { class: "contents" },
+      jump.element,
+      theme.element,
+      exporter.element,
+      importer.element,
+      status,
+      assistant.element,
+    ),
+    dispose: () => {
+      offStore();
+      offTools();
+    },
+  };
+}
+
+/**
+ * The storage banner (spec 06-persistence-sync §1.1, 05-shell §10), one at a time: "Not saved"
+ * (`role="alert"`) while the save status is `error`, else the persisted size warning
+ * (`role="status"`) while the serialised workspace is over 4MB. Not dismissable. Under it the
+ * page-hold indicator (spec 05-shell §1.5): the newest hold's reason while `holds` has any.
+ */
+export function saveBanner({ store, config }: BarSources, holds: PageHolds): Part {
+  const failure = h("div", { role: "alert", class: saveFailureBanner });
+  const size = h("div", { role: "status", class: sizeWarningBanner });
+  const held = h("div", { role: "status", "data-page-hold": "", class: pageHoldBanner });
+  const drawHeld = () => {
+    const text = pageHoldText(config.strings, holds.get());
+    held.hidden = !text;
+    held.textContent = text;
+  };
+  drawHeld();
+  const offHolds = holds.subscribe(drawHeld);
+  const draw = () => {
+    const state = store.getState();
+    const banner = storageBanner(config.strings, selectSyncStatus(state), selectOversize(state));
+    failure.hidden = banner?.kind !== "error";
+    failure.textContent = banner?.kind === "error" ? banner.text : "";
+    size.hidden = banner?.kind !== "size";
+    size.textContent = banner?.kind === "size" ? banner.text : "";
+  };
+  draw();
+  const offStatus = watch(store, selectSyncStatus, draw);
+  const offSize = watch(store, selectOversize, draw);
+  return {
+    element: h("div", { class: "shrink-0" }, failure, size, held),
+    dispose: () => {
+      offStatus();
+      offSize();
+      offHolds();
+    },
+  };
+}

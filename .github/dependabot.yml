@@ -1,0 +1,19 @@
+# Dependabot: security updates only (enabled in the repository settings). The `npm` entry exists
+# for its `ignore` rules, which security updates also honour; `open-pull-requests-limit: 0` keeps
+# version-update PRs off. Tailwind stays on 3 (`@chlorofil-os/react` peers `tailwindcss ^3.4.16`),
+# so its major bumps are ignored. The workflow pins its actions by commit SHA; the `github-actions`
+# entry keeps those pins current.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: npm
+    directory: /chlorofil-os
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: tailwindcss
+        update-types: ["version-update:semver-major"]

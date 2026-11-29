@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChloroFilOS — vanilla host (Phase 9d)</title>
+    <link rel="stylesheet" href="./node_modules/@chlorofil-os/elements/dist/theme.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "@chlorofil-os/core": "./node_modules/@chlorofil-os/core/dist/index.js",
+          "@chlorofil-os/core/": "./node_modules/@chlorofil-os/core/dist/",
+          "@chlorofil-os/elements": "./node_modules/@chlorofil-os/elements/dist/index.js"
+        }
+      }
+    </script>
+  </head>
+  <body style="margin: 0">
+    <chlorofil-workspace style="display: block; height: 100vh"></chlorofil-workspace>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

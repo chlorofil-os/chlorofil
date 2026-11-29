@@ -1,0 +1,3597 @@
+openapi: 3.1.0
+info:
+  title: ChloroFilOS Backend API contract
+  version: "0.0.0"
+  summary: Backend-agnostic HTTP contract for ChloroFilOS workspaces.
+  description: |
+    Contract any backend implements, in any language, to store and sync a ChloroFilOS workspace
+    (specs/spec/06-persistence-sync.md §5). The client is `HttpStorageAdapter` in the
+    framework-free core (06-persistence-sync §1.1, §8).
+
+    Capability levels. Each operation carries `x-chlorofil-level`. A backend advertises the
+    levels it implements in `GET /capabilities` and answers every operation of a level it does
+    not implement with 501 `urn:chlorofil:problem:not-implemented`.
+
+    | Level | Name     | Requires | Operations |
+    |-------|----------|----------|------------|
+    | L0    | Document | —        | capabilities, document GET/PUT |
+    | L1    | Tree     | L0       | workspaces, cards CRUD, move |
+    | L2    | Sync     | L1       | sync pull, sync push |
+    | L3    | Stream   | L2       | SSE stream (see asyncapi.yaml), stream ticket |
+    | L4    | Share    | L1       | grants, link tokens, effective permissions |
+    | L5    | Blobs    | L0       | blob upload, read, delete |
+
+    Optional features, independent of level, are flagged by `x-chlorofil-feature` and
+    advertised in `capabilities.features`: `schemasWrite`, `export`, `import`, `importAsync`,
+    `streamTicket`, `assistant`, `activity`, `notifications`, `history`. `GET
+    /workspaces/{ws}/schemas` is part of L1.
+
+    `activity` (06-persistence-sync §5.3, plan decision 101) needs L1 and an auth scheme other than `none`: a
+    per-workspace feed of the writes the server applied (`GET /workspaces/{ws}/activity`,
+    `activity.appended` on the workspace stream). `notifications` needs an auth scheme other than
+    `none`: a per-user inbox and stream (`/me/notifications`, `GET /me/stream`), notifications
+    created per workspace with scheduled delivery (`deliverAt`, `key`), card watches
+    (`/me/watches`: `card.changed` / `card.deleted` to the watchers of the cards a write
+    touches), delivery channels made from the connectors the backend declares in
+    `capabilities.notifications.connectors`, preferences and Web Push subscriptions. The contract names channel kinds and connector
+    config, never providers. `GET /me` (the signed-in principal) needs only an auth scheme other
+    than `none`; the people directory `GET /workspaces/{ws}/people` is L4.
+
+    `assistant` (08-assistant §5) is a stateless model proxy: the backend holds the model key and
+    vendor choice and streams one model turn as Server-Sent Events. It never executes tools and
+    reads or writes no workspace state; tools run in the client through the command registry
+    (07-commands).
+
+    L5 Blobs (06-persistence-sync §10, plan decision 164): immutable bytes per workspace, stored
+    with `POST /workspaces/{ws}/blobs` (the raw body, its required `Content-Type` kept as the MIME
+    type, at most `limits.maxBlobBytes`), read and deleted by the server-assigned id. Cards hold a
+    `BlobInfo` in their `data`; the server never parses `data` for it.
+
+    Conventions:
+    - Errors are RFC 9457 Problem Details (`application/problem+json`). Known `type` URIs are
+      listed in `x-chlorofil-problem-types`; clients branch on `type`, never on `title`.
+    - Concurrency: every mutable resource returns a strong `ETag` (`"<rev>"`). Writes require
+      `If-Match`; a stale value gives 412, a missing one 428 (RFC 9110, RFC 6585). Creating an
+      L0 document uses `If-None-Match: *` instead.
+    - Partial updates use JSON Merge Patch (RFC 7396, `application/merge-patch+json`). Because
+      merge patch cannot set a member to `null`, card `data` objects never contain
+      null-valued members; optional fields are absent keys.
+    - `rev`, `checkpoint` and link tokens are opaque strings. Clients compare them only for
+      equality and never parse them.
+    - Clients generate card and workspace ids (UUID v4), so creates are idempotent. The root
+      card's id is the literal `root` in every workspace, which is why card paths are scoped
+      by workspace.
+    - `data` is stored opaquely. The server validates only JSON well-formedness and size.
+    - The contract is unversioned while the packages are 0.x (plan decision 61).
+      `info.version` is a fixed placeholder that OpenAPI requires; it carries no meaning. There
+      is no version in paths, headers or bodies and no version negotiation.
+    - Authentication is not mandated. `securitySchemes` lists examples; a backend declares the
+      schemes it accepts in `capabilities.auth`. An anonymous single-user backend is valid.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: "{baseUrl}"
+    description: |
+      Deployment base URL, e.g. `https://example.com/api/chlorofil`.
+    variables:
+      baseUrl:
+        default: http://127.0.0.1:4010
+        description: Local development default.
+security:
+  - {}
+  - bearerAuth: []
+  - cookieAuth: []
+tags:
+  - name: capabilities
+    description: "L0. Backend discovery: levels, auth, limits."
+  - name: document
+    description: "L0. Whole-workspace load/save with optimistic concurrency."
+  - name: workspaces
+    description: "L1. List and create workspaces."
+  - name: cards
+    description: "L1. Card tree CRUD and move."
+  - name: sync
+    description: "L2/L3. Checkpoint pull, mutation push, SSE change stream."
+  - name: share
+    description: "L4. Grants, link tokens, effective permissions."
+  - name: schemas
+    description: "Per-type metadata: accepted child types and card actions."
+  - name: transfer
+    description: "Export and import in the chlorofil.workspace format."
+  - name: assistant
+    description: "Optional feature `assistant`. Model turn proxy for the in-app assistant (spec 08-assistant §5)."
+  - name: identity
+    description: "The signed-in principal and the people directory (L4)."
+  - name: activity
+    description: "Optional feature `activity`. Per-workspace feed of applied writes."
+  - name: notifications
+    description: "Optional feature `notifications`. Inbox, per-user stream, scheduled notifications, card watches, channels, preferences, Web Push."
+  - name: blobs
+    description: "L5. Immutable bytes per workspace that file cards reference."
+x-chlorofil-problem-types:
+  - type: urn:chlorofil:problem:validation-failed
+    status: 400
+    meaning: Body, query or path value violates the schema or a contract rule. `errors[]` lists JSON Pointers.
+  - type: urn:chlorofil:problem:unauthenticated
+    status: 401
+    meaning: No or invalid credentials for a backend that requires them.
+  - type: urn:chlorofil:problem:forbidden
+    status: 403
+    meaning: Authenticated, but the effective role does not allow the action (L4).
+  - type: urn:chlorofil:problem:not-found
+    status: 404
+    meaning: Workspace, card (including a tombstoned card), grant, link, job or blob does not exist or is not visible to the caller.
+  - type: urn:chlorofil:problem:method-not-allowed
+    status: 405
+    meaning: The path exists but not with this method; the `Allow` header lists the methods it takes (RFC 9110).
+  - type: urn:chlorofil:problem:id-conflict
+    status: 409
+    meaning: Create with an id that already exists with different content, or a document or import tree that uses an id twice.
+  - type: urn:chlorofil:problem:parent-not-found
+    status: 409
+    meaning: Target parent does not exist or is tombstoned.
+  - type: urn:chlorofil:problem:move-cycle
+    status: 409
+    meaning: Move into the card itself or one of its descendants.
+  - type: urn:chlorofil:problem:type-not-accepted
+    status: 409
+    meaning: Parent type does not accept the card's type, or the card's type does not allow the parent's type (`allowedParents`); only enforced for types the server knows via PUT /schemas.
+  - type: urn:chlorofil:problem:card-immovable
+    status: 409
+    meaning: Card has `capabilities.canMove` false, or its parent has `canMoveChildren` false (a reorder — same parent, new `orderKey` — or a move out).
+  - type: urn:chlorofil:problem:card-kept
+    status: 409
+    meaning: Move to another parent of a card with `canMoveOut` false, or of a child of a card with `canMoveChildrenOut` false.
+  - type: urn:chlorofil:problem:parent-closed
+    status: 409
+    meaning: Create or move into a card with `canAddChildren` false.
+  - type: urn:chlorofil:problem:parent-full
+    status: 409
+    meaning: The parent's type `maxChildren` or the card's type `maxPerParent` is reached (types published via PUT /schemas).
+  - type: urn:chlorofil:problem:singleton-exists
+    status: 409
+    meaning: A second card outside the trash of a `singleton` type (published via PUT /schemas).
+  - type: urn:chlorofil:problem:card-undeletable
+    status: 409
+    meaning: Card has `capabilities.canDelete` false.
+  - type: urn:chlorofil:problem:root-immutable
+    status: 409
+    meaning: Delete, move or re-parent of the root card.
+  - type: urn:chlorofil:problem:last-owner
+    status: 409
+    meaning: Revoking or downgrading the last owner grant of a workspace.
+  - type: urn:chlorofil:problem:checkpoint-expired
+    status: 410
+    meaning: Checkpoint is older than tombstone retention. Client discards its shadow and resyncs from the document or from an empty checkpoint.
+  - type: urn:chlorofil:problem:link-expired
+    status: 410
+    meaning: Link token expired or revoked.
+  - type: urn:chlorofil:problem:precondition-failed
+    status: 412
+    meaning: If-Match does not match the current ETag. Body carries `currentRev`.
+  - type: urn:chlorofil:problem:payload-too-large
+    status: 413
+    meaning: Body exceeds a limit in `capabilities.limits` (`maxDocumentBytes`, `maxPushMutations`, a blob over `maxBlobBytes`, or a card's `data` over `maxCardDataBytes`, with its `cardId`; in a push that mutation is rejected with it).
+  - type: urn:chlorofil:problem:unsupported-media-type
+    status: 415
+    meaning: Wrong Content-Type (e.g. PATCH without application/merge-patch+json).
+  - type: urn:chlorofil:problem:precondition-required
+    status: 428
+    meaning: Write without If-Match (or If-None-Match for document create).
+  - type: urn:chlorofil:problem:rate-limited
+    status: 429
+    meaning: Too many requests; honour Retry-After.
+  - type: urn:chlorofil:problem:server-error
+    status: 500
+    meaning: Unhandled server failure. Client retries idempotent requests with backoff.
+  - type: urn:chlorofil:problem:not-implemented
+    status: 501
+    meaning: Operation belongs to a level or feature the backend does not advertise.
+
+paths:
+  /capabilities:
+    get:
+      operationId: getCapabilities
+      tags: [capabilities]
+      summary: Discover levels, features, auth schemes, limits and conflict policy.
+      description: Must be reachable without credentials so the client can learn how to authenticate.
+      x-chlorofil-level: L0
+      security:
+        - {}
+      responses:
+        "200":
+          description: Capabilities of this backend.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Capabilities"
+              examples:
+                minimal:
+                  summary: L0-only blob store, no auth
+                  value:
+                    levels: [L0]
+                    features: { schemasWrite: false, export: false, import: false, importAsync: false, streamTicket: false, assistant: false }
+                    auth: [{ type: none }]
+                    conflictPolicy: client
+                    limits: { maxDocumentBytes: 4194304, pollMinSeconds: 30 }
+                full:
+                  summary: Full backend
+                  value:
+                    levels: [L0, L1, L2, L3, L4, L5]
+                    features: { schemasWrite: true, export: true, import: true, importAsync: true, streamTicket: true, assistant: true, activity: true, notifications: true }
+                    auth:
+                      - { type: bearer, loginUrl: "https://example.com/login" }
+                      - { type: cookie, cookieName: session, csrf: { cookie: XSRF-TOKEN, header: X-XSRF-TOKEN } }
+                    conflictPolicy: client
+                    limits:
+                      maxDocumentBytes: 20971520
+                      maxCardDataBytes: 1048576
+                      maxPushMutations: 200
+                      maxPullLimit: 1000
+                      maxDepth: 64
+                      tombstoneRetentionSeconds: 2592000
+                      mutationIdRetentionSeconds: 604800
+                      streamMaxSeconds: 300
+                      pollMinSeconds: 15
+                      assistantMaxRequestBytes: 262144
+                      assistantMaxTools: 128
+                      maxBlobBytes: 10485760
+                    notifications:
+                      connectors:
+                        - { kind: inApp, title: In app, connect: none, targets: [user] }
+                        - { kind: webPush, title: Browser push, connect: none, targets: [user] }
+                        - kind: webhook
+                          title: Webhook
+                          connect: form
+                          configSchema:
+                            type: object
+                            properties:
+                              url: { type: string, format: uri, pattern: "^https://", title: Endpoint URL }
+                              secret: { type: string, minLength: 16, title: Signing secret }
+                            required: [url, secret]
+                            additionalProperties: false
+                          secretFields: [secret]
+                          targets: [user, workspace]
+                        - { kind: slack, title: Slack, connect: oauth, targets: [user, workspace] }
+                      webPush: { vapidPublicKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" }
+                    server: { name: example-backend }
+
+  /workspaces/{ws}/document:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: getDocument
+      tags: [document]
+      summary: Whole workspace state (maps to StorageAdapter.load).
+      x-chlorofil-level: L0
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatchGet"
+      responses:
+        "200":
+          description: Current document.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceDocument"
+              examples:
+                small:
+                  $ref: "#/components/examples/Document"
+        "304":
+          description: Not modified since the ETag in If-None-Match (used for L0 polling).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: putDocument
+      tags: [document]
+      summary: Replace the whole workspace state (maps to StorageAdapter.save).
+      description: |
+        Requires `If-Match` with the current ETag, or `If-None-Match: *` to create a workspace
+        that does not exist yet. At L1+ the server derives card records from `tree`, tombstones
+        cards missing from the new tree, and emits `workspace.reset` on the stream. `ui` is stored opaquely (per caller where the backend has identities).
+        `meta` (optional, never stored or returned) names the client tool call behind the save
+        when exactly one made it, as a sync push mutation's does: with feature `activity` the
+        save's activity entry keeps its tool, `auditId` and actor kind; without it the entry is
+        the operation `replace` with no tool.
+      x-chlorofil-level: L0
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+        - $ref: "#/components/parameters/IfNoneMatchCreate"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceDocument"
+            examples:
+              small:
+                $ref: "#/components/examples/Document"
+      responses:
+        "200":
+          description: Saved. New ETag returned.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevResult"
+        "201":
+          description: Created (with If-None-Match *).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevResult"
+          links:
+            GetWorkspace:
+              operationId: getWorkspace
+              description: Read the created workspace.
+              parameters:
+                ws: "$request.path.ws"
+            DeleteWorkspace:
+              operationId: deleteWorkspace
+              description: Delete the created workspace.
+              parameters:
+                ws: "$request.path.ws"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/TreeConflict" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+
+  /workspaces:
+    get:
+      operationId: listWorkspaces
+      tags: [workspaces]
+      summary: Workspaces visible to the caller.
+      x-chlorofil-level: L1
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Page of workspaces.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Workspace" }
+                  next:
+                    type: [string, "null"]
+                    description: Cursor for the next page; null or absent on the last page.
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    post:
+      operationId: createWorkspace
+      tags: [workspaces]
+      summary: Create a workspace with an empty root card. Idempotent on `id`.
+      x-chlorofil-level: L1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceCreate"
+            example:
+              id: 2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10
+              title: ChloroFilOS Workspace
+      responses:
+        "201":
+          description: Created.
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workspace" }
+        "200":
+          description: Replay of an identical create; existing workspace returned.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workspace" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/TreeConflict" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: getWorkspace
+      tags: [workspaces]
+      summary: Workspace metadata.
+      x-chlorofil-level: L1
+      responses:
+        "200":
+          description: Workspace.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workspace" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    delete:
+      operationId: deleteWorkspace
+      tags: [workspaces]
+      summary: Delete a workspace and tombstone its cards.
+      x-chlorofil-level: L1
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      responses:
+        "204":
+          description: Deleted.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/cards:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    post:
+      operationId: createCard
+      tags: [cards]
+      summary: Create a card. Idempotent on `id`.
+      description: |
+        Same id with identical content returns 200 with the existing record; different content
+        returns 409 id-conflict. Placement rules (spec 06-persistence-sync): a parent with `canAddChildren`
+        false → parent-closed; for published types, `allowedParents` → type-not-accepted,
+        `maxChildren` / `maxPerParent` → parent-full, `singleton` → singleton-exists.
+      x-chlorofil-level: L1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CardCreate" }
+            example:
+              id: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33
+              parentId: root
+              orderKey: V
+              type: note
+              title: Note 1
+              autoTitle: true
+              data: { text: "" }
+      responses:
+        "201":
+          description: Created.
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardRecord" }
+          links:
+            PatchCard:
+              operationId: patchCard
+              description: Patch the created card.
+              parameters:
+                ws: "$request.path.ws"
+                id: "$response.body#/id"
+                header.If-Match: "$response.header.ETag"
+            MoveCard:
+              operationId: moveCard
+              description: Move the created card.
+              parameters:
+                ws: "$request.path.ws"
+                id: "$response.body#/id"
+                header.If-Match: "$response.header.ETag"
+              requestBody:
+                newParentId: root
+                orderKey: W
+            DeleteCard:
+              operationId: deleteCard
+              description: Delete the created card.
+              parameters:
+                ws: "$request.path.ws"
+                id: "$response.body#/id"
+                header.If-Match: "$response.header.ETag"
+        "200":
+          description: Replay of an identical create.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardRecord" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TreeConflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/cards/{id}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/CardId"
+    get:
+      operationId: getCard
+      tags: [cards]
+      summary: A card and its live descendants down to `depth`, as flat records.
+      x-chlorofil-level: L1
+      parameters:
+        - $ref: "#/components/parameters/Depth"
+      responses:
+        "200":
+          description: The card first, then descendants in depth-first order by (orderKey, id).
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardSubtree" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    patch:
+      operationId: patchCard
+      tags: [cards]
+      summary: JSON Merge Patch of title, autoTitle, data, capabilities, tile, binned.
+      description: |
+        `id`, `type`, `parentId`, `orderKey`, `rev`, `updatedAt` and `deleted` are not patchable
+        (400 validation-failed). Use move for parentId/orderKey and DELETE for deletion.
+      x-chlorofil-level: L1
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: "#/components/schemas/CardPatch" }
+            examples:
+              rename:
+                value: { title: Acme Ltd, autoTitle: false }
+              editNote:
+                value: { data: { text: "Call Acme on Monday" } }
+      responses:
+        "200":
+          description: Updated record.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardRecord" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    delete:
+      operationId: deleteCard
+      tags: [cards]
+      summary: Delete the card and its subtree; writes a tombstone per removed card.
+      description: |
+        Deleting an already tombstoned card returns 200 with an empty `deleted` list regardless
+        of If-Match, so retries are safe.
+      x-chlorofil-level: L1
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: Ids tombstoned, the card first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeleteResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TreeConflict" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/cards/{id}/move:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/CardId"
+    post:
+      operationId: moveCard
+      tags: [cards]
+      summary: Re-parent and/or reorder a card.
+      description: |
+        A new `orderKey` under the same parent is a reorder. Placement rules (spec 06-persistence-sync): the
+        card's `canMove` false or its parent's `canMoveChildren` false → card-immovable; to
+        another parent, the card's `canMoveOut` false or its parent's `canMoveChildrenOut` false →
+        card-kept, a destination with `canAddChildren` false → parent-closed, and for published
+        types type-not-accepted (`acceptsChildren`, `allowedParents`) and parent-full.
+      x-chlorofil-level: L1
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MoveRequest" }
+            example:
+              newParentId: 5b1c4f7e-0a2d-4c9b-8e3f-1a2b3c4d5e6f
+              orderKey: Vk
+      responses:
+        "200":
+          description: Moved.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardRecord" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TreeConflict" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/cards/{id}/history:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/CardId"
+    get:
+      operationId: getHistory
+      tags: [cards]
+      summary: The card's versions (with subtree, also its descendants'), newest first, cursor-paginated.
+      description: |
+        Feature `history` (spec 06-persistence-sync §11, decision 162): one version per write the
+        server applied, kept at least `limits.historyRetentionSeconds`. `subtree` covers the cards
+        that were descendants at write time. Each `record` is stripped of the private paths the
+        caller may not see (L4). A tombstoned card answers its versions until they expire; an
+        unknown card is 404.
+      x-chlorofil-level: L1
+      x-chlorofil-feature: history
+      parameters:
+        - name: subtree
+          in: query
+          required: false
+          schema: { type: boolean, default: false }
+        - name: cursor
+          in: query
+          required: false
+          description: '`next` of the previous page; any other value is 400.'
+          schema: { type: string, maxLength: 256 }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Page of versions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CardHistoryPage" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/blobs:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    post:
+      operationId: uploadBlob
+      tags: [blobs]
+      summary: Store bytes; the server assigns the blob id.
+      description: |
+        L5 (06-persistence-sync §10, plan decision 164). The raw body is stored as is; its
+        `Content-Type` (required; without parameters) becomes the blob's `mime`. A request without
+        one is 400; a body over `limits.maxBlobBytes` is 413. At L4 the caller needs `editor` on some card of the
+        workspace. Blobs are immutable: a changed file is a new blob.
+      x-chlorofil-level: L5
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "201":
+          description: Stored.
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BlobInfo" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/blobs/{blobId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/BlobId"
+    get:
+      operationId: getBlob
+      tags: [blobs]
+      summary: The blob's bytes.
+      description: |
+        L5. The bytes with the blob's `mime` as `Content-Type`, a strong `ETag` and immutable
+        caching; `If-None-Match` with that ETag is 304. Any role in the workspace may read at L4.
+        An unknown or deleted blob is 404.
+      x-chlorofil-level: L5
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatchGet"
+      responses:
+        "200":
+          description: The bytes.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control:
+              description: '`private, max-age=31536000, immutable`'
+              schema: { type: string }
+          content:
+            "*/*":
+              schema: { type: string, format: binary }
+        "304":
+          description: Not modified (the ETag matched).
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    delete:
+      operationId: deleteBlob
+      tags: [blobs]
+      summary: Delete the blob.
+      description: |
+        L5. The client deletes a blob when a purge removes the last card it holds that references
+        it (06-persistence-sync §10). At L4 the caller needs `editor` on some card of the
+        workspace. An unknown blob is 404.
+      x-chlorofil-level: L5
+      responses:
+        "204":
+          description: Deleted.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/sync/pull:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: syncPull
+      tags: [sync]
+      summary: Changes after a checkpoint, oldest first.
+      description: |
+        Without `checkpoint`, returns every live record (tombstones may be omitted). Each change
+        is the full current record or a tombstone; a card changed several times since the
+        checkpoint appears once, at its latest position in the change order. The returned
+        `checkpoint` is the position after the last change in this page; when `changes` is empty
+        it equals the request checkpoint.
+      x-chlorofil-level: L2
+      parameters:
+        - $ref: "#/components/parameters/Checkpoint"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Page of changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PullResponse" }
+              example:
+                changes:
+                  - id: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33
+                    parentId: root
+                    orderKey: V
+                    type: note
+                    title: Note 1
+                    autoTitle: true
+                    data: { text: hello }
+                    capabilities: {}
+                    rev: "r42"
+                    createdAt: "2026-10-06T09:10:00Z"
+                    createdBy: u_7
+                    updatedAt: "2026-10-06T09:15:00Z"
+                    updatedBy: u_7
+                  - id: 0d6f1c2a-9b8e-4f7a-a1b2-c3d4e5f60718
+                    rev: "r43"
+                    updatedAt: "2026-10-06T09:16:00Z"
+                    deleted: true
+                checkpoint: "c43"
+                hasMore: false
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/sync/push:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    post:
+      operationId: syncPush
+      tags: [sync]
+      summary: Apply a batch of mutations; report applied, conflicting and rejected ones.
+      description: |
+        Mutations are applied in array order, each atomically on its own (not the batch).
+        A mutation is a full card record (`deleted: true` for deletion; a changed
+        `parentId`/`orderKey` for a move). Rules per mutation:
+        - `mutationId` already processed within `mutationIdRetentionSeconds` → the original
+          outcome is returned again; nothing is re-applied.
+        - conflictPolicy `client`: if `baseRev` differs from the stored rev (or `baseRev` is null
+          and a different record with that id exists) → `conflicts[]` with `current` (the stored
+          record, a tombstone, or null if never existed).
+        - conflictPolicy `server-lww`: `baseRev` is ignored; the mutation is applied in arrival
+          order; `conflicts` is always empty.
+        - Tree rule violations → `rejected[]` with a Problem (move-cycle, type-not-accepted,
+          card-immovable, card-kept, parent-closed, parent-full, singleton-exists,
+          card-undeletable, root-immutable, parent-not-found, validation-failed, forbidden). A
+          changed `orderKey` under the same parent is a reorder, checked as a move.
+        - A delete tombstones the whole subtree; the extra tombstones appear in pull and stream.
+        A 2xx response means every mutation is in exactly one of the three arrays.
+      x-chlorofil-level: L2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushRequest" }
+            example:
+              mutations:
+                - mutationId: 3e1f2a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b
+                  baseRev: "r42"
+                  record:
+                    id: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33
+                    parentId: root
+                    orderKey: V
+                    type: note
+                    title: Note 1
+                    autoTitle: true
+                    data: { text: "hello world" }
+                    capabilities: {}
+      responses:
+        "200":
+          description: Outcome per mutation.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushResponse" }
+              examples:
+                applied:
+                  value:
+                    applied: [{ mutationId: 3e1f2a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b, id: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33, rev: "r44" }]
+                    conflicts: []
+                    rejected: []
+                conflict:
+                  value:
+                    applied: []
+                    conflicts:
+                      - mutationId: 3e1f2a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b
+                        current:
+                          id: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33
+                          parentId: root
+                          orderKey: V
+                          type: note
+                          title: Renamed elsewhere
+                          autoTitle: false
+                          data: { text: hello }
+                          capabilities: {}
+                          rev: "r43"
+                          createdAt: "2026-10-06T09:10:00Z"
+                          updatedAt: "2026-10-06T09:16:30Z"
+                    rejected: []
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/sync/stream:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: syncStream
+      tags: [sync]
+      summary: Server-Sent Events stream of changes (events defined in asyncapi.yaml).
+      description: |
+        `text/event-stream`. Each event: `id:` = checkpoint, `event:` = CloudEvents `type`,
+        `data:` = one CloudEvent in structured JSON mode. Resume with `Last-Event-ID` (sent by
+        EventSource on its own reconnects) or `lastEventId` (for a newly created EventSource,
+        which cannot set headers); the header wins. Without either, the stream starts at the
+        current head. A checkpoint older than retention yields one `workspace.reset` event.
+        The server sends a comment line at least every 25 s and may close the response after
+        `limits.streamMaxSeconds`; the client reconnects. EventSource cannot send an
+        Authorization header, so bearer-auth backends accept `ticket` (feature `streamTicket`).
+      x-chlorofil-level: L3
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          required: false
+          schema: { $ref: "#/components/schemas/Checkpoint" }
+        - name: lastEventId
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/Checkpoint" }
+        - name: ticket
+          in: query
+          required: false
+          description: Single-use ticket from POST .../sync/stream-ticket.
+          schema: { type: string }
+      responses:
+        "200":
+          description: Event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: SSE framing; see asyncapi.yaml.
+              example: |
+                id: c44
+                event: card.upserted
+                data: {"specversion":"1.0","id":"c44","source":"/workspaces/2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10","type":"card.upserted","subject":"7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33","time":"2026-10-06T09:17:00Z","datacontenttype":"application/json","data":{"id":"7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33","parentId":"root","orderKey":"V","type":"note","title":"Note 1","autoTitle":true,"data":{"text":"hello world"},"capabilities":{},"rev":"r44","updatedAt":"2026-10-06T09:17:00Z"}}
+
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/sync/stream-ticket:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    post:
+      operationId: createStreamTicket
+      tags: [sync]
+      summary: Short-lived single-use ticket so EventSource can authenticate without a header.
+      x-chlorofil-level: L3
+      x-chlorofil-feature: streamTicket
+      responses:
+        "201":
+          description: Ticket.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreamTicket" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/cards/{id}/permissions:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/CardId"
+    get:
+      operationId: getEffectivePermissions
+      tags: [share]
+      summary: The caller's effective role and allowed actions on this card.
+      x-chlorofil-level: L4
+      responses:
+        "200":
+          description: Effective permissions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EffectivePermissions" }
+              example:
+                role: editor
+                source: { kind: grant, cardId: 5b1c4f7e-0a2d-4c9b-8e3f-1a2b3c4d5e6f }
+                actions: { read: true, write: true, create: true, delete: true, move: true, share: false }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/cards/{id}/grants:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/CardId"
+    get:
+      operationId: listGrants
+      tags: [share]
+      summary: Grants on this card, including those inherited from ancestors.
+      x-chlorofil-level: L4
+      responses:
+        "200":
+          description: Grants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Grant" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    post:
+      operationId: createGrant
+      tags: [share]
+      summary: Grant a role on this card's subtree. Upserts on (card, principal).
+      x-chlorofil-level: L4
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GrantCreate" }
+            example:
+              principal: { kind: email, email: pm@example.com }
+              role: editor
+      responses:
+        "201":
+          description: Grant created or updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Grant" }
+          links:
+            DeleteGrant:
+              operationId: deleteGrant
+              description: Revoke the created grant.
+              parameters:
+                ws: "$request.path.ws"
+                id: "$request.path.id"
+                grantId: "$response.body#/id"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TreeConflict" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/cards/{id}/grants/{grantId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/CardId"
+      - name: grantId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      operationId: deleteGrant
+      tags: [share]
+      summary: Revoke a direct grant (inherited grants are revoked on the card that holds them).
+      x-chlorofil-level: L4
+      responses:
+        "204": { description: Revoked. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TreeConflict" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/cards/{id}/links:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/CardId"
+    get:
+      operationId: listLinkTokens
+      tags: [share]
+      summary: Active link tokens on this card (token values are not returned).
+      x-chlorofil-level: L4
+      responses:
+        "200":
+          description: Links.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/LinkToken" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    post:
+      operationId: createLinkToken
+      tags: [share]
+      summary: Create a link token granting a role on this subtree to whoever redeems it.
+      x-chlorofil-level: L4
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LinkTokenCreate" }
+            example: { role: viewer, expiresAt: "2026-11-06T00:00:00Z" }
+      responses:
+        "201":
+          description: Created. `token` is returned only in this response.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LinkToken" }
+          links:
+            RevokeLinkToken:
+              operationId: revokeLinkToken
+              description: Revoke the created link.
+              parameters:
+                ws: "$request.path.ws"
+                id: "$request.path.id"
+                linkId: "$response.body#/id"
+            RedeemLinkToken:
+              operationId: redeemLinkToken
+              description: Redeem the created link.
+              parameters:
+                token: "$response.body#/token"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/cards/{id}/links/{linkId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/CardId"
+      - name: linkId
+        in: path
+        required: true
+        schema: { type: string }
+    delete:
+      operationId: revokeLinkToken
+      tags: [share]
+      summary: Revoke a link token.
+      x-chlorofil-level: L4
+      responses:
+        "204": { description: Revoked. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /links/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: redeemLinkToken
+      tags: [share]
+      summary: Redeem a link token for the caller; returns where it points.
+      description: |
+        For an authenticated caller the backend may convert the redemption into a grant; for an
+        anonymous caller it may issue a session (backend-specific, e.g. a cookie). The response
+        tells the client which workspace and card to open.
+      x-chlorofil-level: L4
+      responses:
+        "200":
+          description: Resolved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LinkResolution" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/schemas:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: getSchemas
+      tags: [schemas]
+      summary: Per-type metadata the client published (accepted child types, card actions).
+      x-chlorofil-level: L1
+      responses:
+        "200":
+          description: Schema info.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SchemaInfo" }
+              example:
+                types:
+                  container: { acceptsChildren: any }
+                  note:
+                    acceptsChildren: false
+                    actions:
+                      append:
+                        title: Append text
+                        description: Append text to the end of the note.
+                        inputSchema:
+                          type: object
+                          properties: { cardId: { type: string }, text: { type: string, maxLength: 100000 } }
+                          required: [cardId, text]
+                          additionalProperties: false
+                        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }
+                  client: { acceptsChildren: [project, note, files, container, link] }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    put:
+      operationId: putSchemas
+      tags: [schemas]
+      summary: Optional. Publish type metadata so the server can enforce the type placement rules.
+      x-chlorofil-level: L1
+      x-chlorofil-feature: schemasWrite
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SchemaInfo" }
+      responses:
+        "200":
+          description: Stored.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SchemaInfo" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/export:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: exportWorkspace
+      tags: [transfer]
+      summary: Export in the `chlorofil.workspace` file format (spec 06-persistence-sync §3).
+      x-chlorofil-level: L0
+      x-chlorofil-feature: export
+      responses:
+        "200":
+          description: Export file.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Content-Disposition:
+              description: '`attachment; filename="chlorofil-workspace-YYYY-MM-DD.json"`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportFile" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/import:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    post:
+      operationId: importWorkspace
+      tags: [transfer]
+      summary: Replace the workspace with an export file. Requires If-Match (document ETag).
+      description: |
+        Replace, not merge (spec 06-persistence-sync §3). The client has already validated the file;
+        the server re-checks structure (unique ids, root id `root`). Emits `workspace.reset`.
+        With feature `importAsync` the server may answer 202 with a job.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: import
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExportFile" }
+      responses:
+        "200":
+          description: Imported synchronously.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RevResult" }
+        "202":
+          description: Accepted; poll the job.
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+          links:
+            GetJob:
+              operationId: getJob
+              description: Poll the import job.
+              parameters:
+                id: "$response.body#/id"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/TreeConflict" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/assistant/turns:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    post:
+      operationId: createAssistantTurn
+      tags: [assistant]
+      summary: Run one model turn and stream it as Server-Sent Events (optional feature `assistant`).
+      description: |
+        Stateless model proxy for the in-app assistant (spec 08-assistant §5). The client sends the whole
+        conversation, the tool descriptors it is willing to run and the per-turn context; the
+        backend calls its configured model and streams events. The backend never executes tools:
+        a turn that wants tools ends with `RUN_FINISHED` and `outcome: tool-calls`; the client
+        runs them through its command registry and posts a new request with the results appended.
+
+        Response: `text/event-stream`. Each SSE event has `event:` = the event `type` and
+        `data:` = one `AssistantEvent` JSON object. The request needs no
+        `If-Match` (it changes no resource). The workspace id scopes authorization and quotas
+        only. Message and context content is untrusted user data; the backend must not treat it
+        as instructions to itself.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantTurnRequest" }
+            example:
+              messages:
+                - { role: user, content: "Add a task 'Send invoice' to this sprint's task list." }
+              tools:
+                - name: card__task-list__add
+                  description: Add a task to a task list card.
+                  inputSchema:
+                    type: object
+                    properties: { cardId: { type: string }, title: { type: string }, due: { type: string, format: date } }
+                    required: [cardId, title]
+                    additionalProperties: false
+              context:
+                focus: { id: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33, title: Sprint 1, type: sprint, number: "1.1.1" }
+      responses:
+        "200":
+          description: Event stream of one model turn.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: SSE framing; each `data:` line is one AssistantEvent.
+                contentMediaType: text/event-stream
+                contentSchema: { $ref: "#/components/schemas/AssistantEvent" }
+              example: |
+                event: RUN_STARTED
+                data: {"type":"RUN_STARTED","runId":"run_1"}
+
+                event: TOOL_CALL_START
+                data: {"type":"TOOL_CALL_START","toolCallId":"call_1","toolCallName":"card__task-list__add"}
+
+                event: TOOL_CALL_ARGS
+                data: {"type":"TOOL_CALL_ARGS","toolCallId":"call_1","delta":"{\"cardId\":\"9a0e…\",\"title\":\"Send invoice\"}"}
+
+                event: TOOL_CALL_END
+                data: {"type":"TOOL_CALL_END","toolCallId":"call_1"}
+
+                event: RUN_FINISHED
+                data: {"type":"RUN_FINISHED","runId":"run_1","outcome":"tool-calls"}
+
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429":
+          description: urn:chlorofil:problem:rate-limited
+          headers:
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example: { type: "urn:chlorofil:problem:rate-limited", title: Assistant quota exceeded, status: 429 }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /jobs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getJob
+      tags: [transfer]
+      summary: Status of an asynchronous job (import).
+      x-chlorofil-level: L0
+      x-chlorofil-feature: importAsync
+      responses:
+        "200":
+          description: Job.
+          headers:
+            Retry-After: { $ref: "#/components/headers/RetryAfter" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me:
+    get:
+      operationId: getMe
+      tags: [identity]
+      summary: The signed-in principal (the `user` principal grants name, spec 06-persistence-sync).
+      description: |
+        Needs an auth scheme other than `none`; a backend that accepts only `none` answers 501.
+      x-chlorofil-level: L0
+      responses:
+        "200":
+          description: The caller.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+              example: { id: "u_42", name: Ada Lovelace, email: ada@example.com }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/people:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: listPeople
+      tags: [identity]
+      summary: People directory (provision, plan decision 110) of the workspace or of one card.
+      description: |
+        The `user` principals with access to the workspace, or with `cardId` to that card
+        (grants on it and on its ancestors, and redeemed links), groups expanded to their users,
+        the owner included, each once. Readable by any role that can read the card (or, without
+        `cardId`, any card of the workspace); 403 otherwise. Email invitations not yet accepted
+        are not people. Order: by `name`, then `id`.
+      x-chlorofil-level: L4
+      parameters:
+        - name: cardId
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/CardId" }
+      responses:
+        "200":
+          description: The people.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Person" }
+              example:
+                items:
+                  - { id: "u_42", name: Ada Lovelace }
+                  - { id: "u_7", name: Grace Hopper, avatarUrl: "https://example.com/a/u_7.png" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/activity:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: listActivity
+      tags: [activity]
+      summary: The writes the server applied to the workspace, newest first, cursor-paginated.
+      description: |
+        One entry per client tool call where the write carried `meta` (sync push mutations with
+        the same `meta.auditId` form one entry), else one per write. Only entries touching a card
+        the caller can read are listed (L4), with `cardIds` cut to those cards. New entries are
+        also sent as `activity.appended` on the workspace stream (asyncapi.yaml).
+      x-chlorofil-level: L1
+      x-chlorofil-feature: activity
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: '`next` of the previous page; any other value is 400.'
+          schema: { type: string, maxLength: 256 }
+        - $ref: "#/components/parameters/Limit"
+        - name: cardId
+          in: query
+          required: false
+          description: Only entries that touched this card.
+          schema: { $ref: "#/components/schemas/CardId" }
+        - name: actor
+          in: query
+          required: false
+          description: Only entries of this principal id.
+          schema: { type: string, maxLength: 200 }
+        - name: since
+          in: query
+          required: false
+          description: Only entries at or after this time.
+          schema: { $ref: "#/components/schemas/Timestamp" }
+      responses:
+        "200":
+          description: Page of entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ActivityEntry" }
+                  next:
+                    type: [string, "null"]
+                    description: Cursor for the next (older) page; null or absent on the last page.
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: The caller's inbox across workspaces, newest first.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: '`next` of the previous page; any other value is 400.'
+          schema: { type: string, maxLength: 256 }
+        - $ref: "#/components/parameters/Limit"
+        - name: unread
+          in: query
+          required: false
+          description: true = unread only.
+          schema: { type: boolean }
+        - name: workspace
+          in: query
+          required: false
+          description: Only notifications of this workspace.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Page of notifications and the total unread count.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, unread]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Notification" }
+                  next:
+                    type: [string, "null"]
+                  unread:
+                    type: integer
+                    minimum: 0
+                    description: Unread notifications of the caller (with `workspace`, of that workspace).
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/notifications/read:
+    post:
+      operationId: markNotificationsRead
+      tags: [notifications]
+      summary: Marks notifications read, by id or all created at or before a time.
+      description: |
+        Idempotent: an id already read or unknown to the caller is ignored. Each notification
+        that changed is announced as `notification.read` on the caller's stream.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationReadRequest" }
+            example: { ids: ["n_1", "n_2"] }
+      responses:
+        "200":
+          description: The ids now marked read by this request.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ids]
+                properties:
+                  ids:
+                    type: array
+                    items: { type: string }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/notifications/{notificationId}:
+    parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema: { type: string, maxLength: 128 }
+    delete:
+      operationId: deleteNotification
+      tags: [notifications]
+      summary: Removes a notification from the caller's inbox (`notification.deleted` on the stream).
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/notifications:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    post:
+      operationId: createNotification
+      tags: [notifications]
+      summary: Notifies principals of the workspace, now or at `deliverAt`.
+      description: |
+        The server fans the notification out per recipient and their preferences: the inbox
+        (`notification.created` on each recipient's stream), Web Push and their channels; a
+        notification to `recipients.workspace` also goes to the workspace's channels. Recipients
+        must have access to the workspace (L4; 400 otherwise); `recipients.workspace` means every
+        principal with access, the sender included. The sender needs a role that can read
+        `cardId` (or any card without it).
+
+        Scheduled delivery (provision, plan decision 110): `deliverAt` holds the notification
+        until that time and the server then delivers it through the same fan-out, with no client
+        open; a `deliverAt` in the past delivers at once. `key` names a pending one, unique per
+        workspace: posting the same key again replaces it (time, text, recipients). A key is free
+        again once its notification was delivered or cancelled.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationCreate" }
+            example:
+              recipients: { principals: ["u_7"] }
+              kind: reminder
+              level: info
+              text: Send the invoice
+              cardId: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33
+              deliverAt: "2026-11-02T08:00:00Z"
+              key: "task:7c0e2d0b:due"
+      responses:
+        "201":
+          description: Delivered, or scheduled (a new key or a replaced one).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationReceipt" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/notifications/scheduled:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: listScheduledNotifications
+      tags: [notifications]
+      summary: Pending scheduled notifications of the workspace, soonest first.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: '`next` of the previous page; any other value is 400.'
+          schema: { type: string, maxLength: 256 }
+      responses:
+        "200":
+          description: Page of pending notifications.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/ScheduledNotification" }
+                  next:
+                    type: [string, "null"]
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/notifications/scheduled/{key}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - name: key
+        in: path
+        required: true
+        schema: { $ref: "#/components/schemas/ScheduleKey" }
+    delete:
+      operationId: cancelScheduledNotification
+      tags: [notifications]
+      summary: Cancels the pending notification under `key`.
+      description: |
+        404 when nothing is pending under the key (never scheduled, delivered or cancelled). With
+        `cardId` only a pending notification about that card is cancelled (a card's own calls,
+        caller `card:<id>`, spec 07-commands); another is 404.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      parameters:
+        - name: cardId
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/CardId" }
+      responses:
+        "204": { description: Cancelled. }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/stream:
+    get:
+      operationId: userStream
+      tags: [notifications]
+      summary: Server-Sent Events of the caller's notifications across workspaces (asyncapi.yaml).
+      description: |
+        `text/event-stream`, framed as the workspace stream: `id:` = a position in the caller's
+        event feed (opaque), `event:` = the CloudEvents `type`, `data:` = one CloudEvent. Events
+        `notification.created`, `notification.read`, `notification.deleted`, `watch.changed`,
+        `watch.deleted` and `user.reset`. Resume with `Last-Event-ID` or `lastEventId`: the
+        server replays every event of the caller after that position, in order, then follows the
+        feed. A position it cannot replay from (unknown, from before a restart, or older than the
+        events it keeps) gets one `user.reset` first, then the stream continues from the head; the
+        client then re-reads `GET /me/notifications` and `GET /me/watches`, as it does on a
+        connect without a position. Comment heartbeat at least every 25 s; may close after
+        `limits.streamMaxSeconds`. Bearer-auth backends accept `ticket` from
+        `POST /me/stream-ticket`.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          required: false
+          description: The `id:` of the last event received (EventSource's own reconnects); wins over `lastEventId`.
+          schema: { type: string, maxLength: 256 }
+        - name: lastEventId
+          in: query
+          required: false
+          description: The same for a newly created EventSource, which cannot set the header.
+          schema: { type: string, maxLength: 256 }
+        - name: ticket
+          in: query
+          required: false
+          description: Single-use ticket from POST /me/stream-ticket.
+          schema: { type: string }
+      responses:
+        "200":
+          description: Event stream.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: SSE framing; see asyncapi.yaml channel userStream.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/stream-ticket:
+    post:
+      operationId: createUserStreamTicket
+      tags: [notifications]
+      summary: Short-lived single-use ticket for `GET /me/stream` (EventSource sends no header).
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      responses:
+        "201":
+          description: Ticket.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StreamTicket" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/notification-channels:
+    get:
+      operationId: listChannels
+      tags: [notifications]
+      summary: The caller's delivery channels (target `user`).
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      responses:
+        "200":
+          description: Channels.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChannelList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    post:
+      operationId: createChannel
+      tags: [notifications]
+      summary: Creates a channel from a `connect` `none` or `form` connector.
+      description: |
+        `config` is validated against the connector's `configSchema` (spec 07-commands §10 subset; 400
+        `validation-failed` with pointers into `/config`). An unknown kind, a connector without
+        target `user` or one with `connect: oauth` is 400.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChannelCreate" }
+            example: { kind: webhook, title: CI hook, config: { url: "https://hooks.example.com/c", secret: "0123456789abcdef" } }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Channel" }
+          links:
+            UpdateChannel:
+              operationId: updateChannel
+              description: Update the created channel.
+              parameters:
+                channelId: "$response.body#/id"
+            DeleteChannel:
+              operationId: deleteChannel
+              description: Delete the created channel.
+              parameters:
+                channelId: "$response.body#/id"
+            TestChannel:
+              operationId: testChannel
+              description: Test the created channel.
+              parameters:
+                channelId: "$response.body#/id"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/notification-channels/{channelId}:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    patch:
+      operationId: updateChannel
+      tags: [notifications]
+      summary: Renames, reconfigures, enables or disables a channel.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChannelPatch" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Channel" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    delete:
+      operationId: deleteChannel
+      tags: [notifications]
+      summary: Removes a channel.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/notification-channels/{channelId}/test:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      operationId: testChannel
+      tags: [notifications]
+      summary: Sends a test delivery through the channel.
+      description: |
+        A webhook delivery is a JSON `POST` signed with HMAC-SHA256 of the raw body under the
+        channel's signing secret, hex, in `X-Chlorofil-Signature: sha256=<hex>`.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      responses:
+        "202": { description: Sent (delivery is asynchronous). }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/notification-channels/connect/{kind}:
+    parameters:
+      - $ref: "#/components/parameters/ConnectorKind"
+    post:
+      operationId: connectChannel
+      tags: [notifications]
+      summary: 'Starts the backend-owned OAuth flow of a `connect: oauth` connector.'
+      description: |
+        The client navigates to `redirectUrl`; the backend completes the flow, creates the channel
+        and sends the browser back to `returnUrl` (the app with `#/settings/channels`).
+        A kind without a `connect: oauth` connector of target `user` is 400.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConnectRequest" }
+      responses:
+        "200":
+          description: Where to send the browser.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectRedirect" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/notification-channels:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    get:
+      operationId: listWorkspaceChannels
+      tags: [notifications]
+      summary: The workspace's channels (connectors with target `workspace`); needs `share` on the root.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      responses:
+        "200":
+          description: Channels.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChannelList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    post:
+      operationId: createWorkspaceChannel
+      tags: [notifications]
+      summary: Creates a workspace channel (as `createChannel`, connector target `workspace`).
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChannelCreate" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Channel" }
+          links:
+            UpdateWorkspaceChannel:
+              operationId: updateWorkspaceChannel
+              description: Update the created channel.
+              parameters:
+                ws: "$request.path.ws"
+                channelId: "$response.body#/id"
+            DeleteWorkspaceChannel:
+              operationId: deleteWorkspaceChannel
+              description: Delete the created channel.
+              parameters:
+                ws: "$request.path.ws"
+                channelId: "$response.body#/id"
+            TestWorkspaceChannel:
+              operationId: testWorkspaceChannel
+              description: Test the created channel.
+              parameters:
+                ws: "$request.path.ws"
+                channelId: "$response.body#/id"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/notification-channels/{channelId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ChannelId"
+    patch:
+      operationId: updateWorkspaceChannel
+      tags: [notifications]
+      summary: As `updateChannel`, for a workspace channel.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChannelPatch" }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Channel" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    delete:
+      operationId: deleteWorkspaceChannel
+      tags: [notifications]
+      summary: Removes a workspace channel.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/notification-channels/{channelId}/test:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      operationId: testWorkspaceChannel
+      tags: [notifications]
+      summary: Sends a test delivery through a workspace channel.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      responses:
+        "202": { description: Sent. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /workspaces/{ws}/notification-channels/connect/{kind}:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+      - $ref: "#/components/parameters/ConnectorKind"
+    post:
+      operationId: connectWorkspaceChannel
+      tags: [notifications]
+      summary: As `connectChannel`, for a workspace channel.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConnectRequest" }
+      responses:
+        "200":
+          description: Where to send the browser.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectRedirect" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/notification-preferences:
+    get:
+      operationId: getNotificationPreferences
+      tags: [notifications]
+      summary: The caller's preferences; defaults (everything on, instant) when never set.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      responses:
+        "200":
+          description: Preferences.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPreferences" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    put:
+      operationId: putNotificationPreferences
+      tags: [notifications]
+      summary: Replaces the caller's preferences.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationPreferences" }
+            example:
+              matrix: { "share.granted": { email: "off" }, "*": { webPush: "on" } }
+              digest: instant
+              quietHours: { start: "22:00", end: "07:00", tz: Europe/Berlin }
+      responses:
+        "200":
+          description: Stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPreferences" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/push-subscriptions:
+    post:
+      operationId: createPushSubscription
+      tags: [notifications]
+      summary: Registers this browser's Web Push subscription (`PushSubscription.toJSON()`).
+      description: |
+        Upserts on `endpoint`. The browser subscribed with the backend's
+        `capabilities.notifications.webPush.vapidPublicKey`; the backend sends the push payload
+        as JSON `{ title, body, cardId?, workspaceId?, url? }`.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushSubscription" }
+      responses:
+        "201":
+          description: Registered.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    delete:
+      operationId: deletePushSubscription
+      tags: [notifications]
+      summary: Removes the subscription with this endpoint (unsubscribing this browser).
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      parameters:
+        - name: endpoint
+          in: query
+          required: true
+          schema: { type: string, format: uri, maxLength: 2048 }
+      responses:
+        "204": { description: Removed (also when it was not registered). }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/watches:
+    get:
+      operationId: listWatches
+      tags: [notifications]
+      summary: The caller's card watches, newest first (plan decisions 103, 110).
+      description: |
+        A watch on a card the caller can no longer read stays listed with `inaccessible: true`
+        and delivers nothing until access returns. Every change to the caller's watches (a post,
+        a delete, the removal after the card's permanent delete, `inaccessible` turning on or
+        off) is also sent on `GET /me/stream` as `watch.changed` (the watch as listed here) or
+        `watch.deleted` (asyncapi.yaml), so a client keeps its list without reading it again.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      parameters:
+        - name: workspace
+          in: query
+          required: false
+          description: Only watches in this workspace.
+          schema: { type: string, format: uuid }
+        - name: cursor
+          in: query
+          required: false
+          description: '`next` of the previous page; any other value is 400.'
+          schema: { type: string, maxLength: 256 }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Page of watches.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Watch" }
+                  next:
+                    type: [string, "null"]
+                    description: Cursor for the next (older) page; null or absent on the last page.
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    post:
+      operationId: putWatch
+      tags: [notifications]
+      summary: Watches a card, or with `subtree` the card and every descendant (idempotent per workspace and card).
+      description: |
+        The caller follows the card: each write the server applies (one per activity entry)
+        whose cards include the card, or with `subtree` any card under it at the time of
+        the write, gives the caller one `card.changed` notification through the notification
+        fan-out (inbox, stream, Web Push, channels, preferences, digest); never for the caller's
+        own writes. The permanent delete of the watched card gives one last `card.deleted` and
+        removes the watch. Needs read access to the card (403). A second post for the same
+        workspace and card updates `subtree` and answers 200 with the same watch.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WatchCreate" }
+            example: { workspaceId: "7c9e6679-7425-40de-944b-e07fc1f90ae7", cardId: root, subtree: true }
+      responses:
+        "200":
+          description: The existing watch, `subtree` updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Watch" }
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Watch" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /me/watches/{watchId}:
+    parameters:
+      - name: watchId
+        in: path
+        required: true
+        schema: { type: string, maxLength: 128 }
+    delete:
+      operationId: deleteWatch
+      tags: [notifications]
+      summary: Stops watching.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      responses:
+        "204": { description: Removed. }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Example. Opaque or JWT bearer token; how it is issued is backend-specific.
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: chlorofil_session
+      description: |
+        Example. Session cookie; actual name in `capabilities.auth[].cookieName`. Unsafe methods
+        must carry the CSRF header named in `capabilities.auth[].csrf.header`.
+
+  parameters:
+    WorkspaceId:
+      name: ws
+      in: path
+      required: true
+      description: Workspace id (client-generated UUID).
+      schema: { type: string, format: uuid }
+    CardId:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/CardId" }
+    BlobId:
+      name: blobId
+      in: path
+      required: true
+      description: The id the server assigned on upload.
+      schema: { type: string, minLength: 1, maxLength: 128 }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Current ETag of the resource. Missing → 428; stale → 412.
+      schema: { type: string }
+      example: '"r42"'
+    IfMatchOptional:
+      name: If-Match
+      in: header
+      required: false
+      description: Required unless If-None-Match is `*`. Neither → 428.
+      schema: { type: string }
+      example: '"r42"'
+    IfNoneMatchCreate:
+      name: If-None-Match
+      in: header
+      required: false
+      description: '`*` to create a workspace document that must not exist yet (412 if it does).'
+      schema: { type: string, enum: ["*"] }
+    IfNoneMatchGet:
+      name: If-None-Match
+      in: header
+      required: false
+      description: ETag from a previous GET; matching → 304.
+      schema: { type: string }
+    Checkpoint:
+      name: checkpoint
+      in: query
+      required: false
+      description: Opaque checkpoint from a previous pull or stream event id. Absent = from the beginning.
+      schema: { $ref: "#/components/schemas/Checkpoint" }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size; the server caps it at `limits.maxPullLimit`.
+      schema: { type: integer, minimum: 1, default: 200 }
+    ChannelId:
+      name: channelId
+      in: path
+      required: true
+      description: A channel id; never `connect` (reserved for `…/notification-channels/connect/{kind}`).
+      schema: { type: string, maxLength: 128 }
+    ConnectorKind:
+      name: kind
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/ConnectorKindName" }
+    Depth:
+      name: depth
+      in: query
+      required: false
+      description: 0 = the card only; n = descendants n levels down; capped at `limits.maxDepth`.
+      schema: { type: integer, minimum: 0, default: 1 }
+
+  headers:
+    ETag:
+      description: Strong entity tag, `"<rev>"`.
+      schema: { type: string }
+      example: '"r42"'
+    Location:
+      description: URL of the created resource or job.
+      schema: { type: string, format: uri-reference }
+    RetryAfter:
+      description: Seconds to wait before retrying or polling again.
+      schema: { type: integer, minimum: 0 }
+
+  responses:
+    ValidationFailed:
+      description: urn:chlorofil:problem:validation-failed
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/ValidationProblem" }
+          example:
+            type: urn:chlorofil:problem:validation-failed
+            title: Request is invalid
+            status: 400
+            detail: title must be at most 200 characters
+            errors: [{ pointer: /title, detail: maxLength 200 }]
+    Unauthenticated:
+      description: urn:chlorofil:problem:unauthenticated
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:unauthenticated", title: Authentication required, status: 401 }
+    Forbidden:
+      description: urn:chlorofil:problem:forbidden
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:forbidden", title: Not allowed, status: 403, detail: Role viewer cannot write }
+    NotFound:
+      description: urn:chlorofil:problem:not-found
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:not-found", title: Not found, status: 404 }
+    TreeConflict:
+      description: |
+        One of urn:chlorofil:problem:id-conflict, parent-not-found, move-cycle, type-not-accepted,
+        card-immovable, card-kept, parent-closed, parent-full, singleton-exists, card-undeletable,
+        root-immutable, last-owner.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          examples:
+            cycle:
+              value: { type: "urn:chlorofil:problem:move-cycle", title: Move would create a cycle, status: 409, cardId: 5b1c4f7e-0a2d-4c9b-8e3f-1a2b3c4d5e6f }
+            typeNotAccepted:
+              value: { type: "urn:chlorofil:problem:type-not-accepted", title: Parent does not accept this type, status: 409, detail: "note does not accept client" }
+            immovable:
+              value: { type: "urn:chlorofil:problem:card-immovable", title: Card cannot be moved, status: 409 }
+            parentFull:
+              value: { type: "urn:chlorofil:problem:parent-full", title: Parent is full, status: 409, detail: "board holds at most 3 cards" }
+    PreconditionFailed:
+      description: urn:chlorofil:problem:precondition-failed
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/PreconditionFailedProblem" }
+          example: { type: "urn:chlorofil:problem:precondition-failed", title: Resource changed, status: 412, currentRev: "r43" }
+    PreconditionRequired:
+      description: urn:chlorofil:problem:precondition-required
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:precondition-required", title: If-Match required, status: 428 }
+    Gone:
+      description: urn:chlorofil:problem:checkpoint-expired or urn:chlorofil:problem:link-expired
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:checkpoint-expired", title: Checkpoint expired, status: 410 }
+    PayloadTooLarge:
+      description: urn:chlorofil:problem:payload-too-large
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:payload-too-large", title: Payload too large, status: 413, detail: maxCardDataBytes is 1048576 }
+    UnsupportedMediaType:
+      description: urn:chlorofil:problem:unsupported-media-type
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:unsupported-media-type", title: Use application/merge-patch+json, status: 415 }
+    NotImplemented:
+      description: urn:chlorofil:problem:not-implemented
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:not-implemented", title: Level L2 not implemented, status: 501 }
+
+  examples:
+    Document:
+      value:
+        tree:
+          id: root
+          title: ChloroFilOS Workspace
+          autoTitle: false
+          type: container
+          data: {}
+          capabilities: { canDelete: false, canMove: false, canResize: false }
+          children:
+            - id: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33
+              title: Note 1
+              autoTitle: true
+              type: note
+              data: { text: hello }
+              capabilities: {}
+              children: []
+        ui: { focusId: root, panelVisible: true, expandedRows: [], recent: [], pinned: [], theme: dark }
+
+  schemas:
+    CardId:
+      type: string
+      description: '`root` or a UUID.'
+      pattern: '^(root|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$'
+    Rev:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Opaque revision; changes on every write. ETag is `"<rev>"`.
+    Checkpoint:
+      type: string
+      minLength: 1
+      maxLength: 256
+      description: Opaque, server-issued position in the change feed. Also the SSE event id.
+    OrderKey:
+      type: string
+      description: |
+        Fractional index (spec 06-persistence-sync): digits `0-9A-Za-z` compared by byte (ASCII) order, never
+        ending in `0`. Siblings sort by (orderKey, id). Stored with binary collation.
+      pattern: '^[0-9A-Za-z]*[1-9A-Za-z]$'
+      maxLength: 256
+    Timestamp:
+      type: string
+      format: date-time
+    Role:
+      type: string
+      enum: [viewer, editor, owner]
+    CardCapabilities:
+      type: object
+      description: Missing keys default to true (spec 01-model).
+      properties:
+        canRename: { type: boolean }
+        canDelete: { type: boolean }
+        canResize: { type: boolean }
+        canMove: { type: boolean }
+        canDock: { type: boolean }
+        canMoveOut: { type: boolean }
+        canCopy: { type: boolean }
+        canAddChildren: { type: boolean }
+        canMoveChildren: { type: boolean }
+        canMoveChildrenOut: { type: boolean }
+      additionalProperties: false
+
+    BlobInfo:
+      type: object
+      description: A stored blob (L5, plan decision 164), as a card's `data` holds it.
+      required: [id, mime, size]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 128, description: Server-assigned (a UUID in the fake). }
+        mime: { type: string, maxLength: 255, description: "The upload's `Content-Type`." }
+        size: { type: integer, minimum: 0, description: Bytes. }
+      additionalProperties: false
+    Capabilities:
+      type: object
+      required: [levels, auth, conflictPolicy, limits]
+      properties:
+        levels:
+          type: array
+          description: Implemented levels. Must contain L0; L1 requires L0, L2 requires L1, L3 requires L2, L4 requires L1, L5 requires L0.
+          items: { type: string, enum: [L0, L1, L2, L3, L4, L5] }
+          minItems: 1
+          uniqueItems: true
+        features:
+          type: object
+          properties:
+            schemasWrite: { type: boolean, default: false }
+            export: { type: boolean, default: false }
+            import: { type: boolean, default: false }
+            importAsync: { type: boolean, default: false }
+            streamTicket: { type: boolean, default: false }
+            assistant:
+              type: boolean
+              default: false
+              description: '`POST /workspaces/{ws}/assistant/turns` is available (spec 08-assistant §5).'
+            activity:
+              type: boolean
+              default: false
+              description: '`GET /workspaces/{ws}/activity` and `activity.appended` (needs L1 and an auth scheme other than `none`).'
+            notifications:
+              type: boolean
+              default: false
+              description: The inbox, per-user stream, scheduled notifications, channels, preferences and Web Push (needs an auth scheme other than `none`); `notifications` below lists the connectors.
+            history:
+              type: boolean
+              default: false
+              description: '`GET /workspaces/{ws}/cards/{id}/history` (needs L1; spec 06-persistence-sync §11, decision 162); versions kept at least `limits.historyRetentionSeconds`.'
+          additionalProperties: { type: boolean }
+        auth:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/AuthScheme" }
+        conflictPolicy:
+          type: string
+          enum: [client, server-lww]
+          description: '`client` = push returns conflicts and the client resolves; `server-lww` = server applies in arrival order.'
+        limits: { $ref: "#/components/schemas/Limits" }
+        notifications: { $ref: "#/components/schemas/NotificationsInfo" }
+        server:
+          type: object
+          description: Informative only.
+          properties:
+            name: { type: string }
+      additionalProperties: true
+    AuthScheme:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [none, bearer, cookie]
+        loginUrl:
+          type: string
+          format: uri
+          description: Where the client sends the user to sign in (backend-specific flow).
+        cookieName: { type: string }
+        csrf:
+          type: object
+          required: [header]
+          properties:
+            cookie: { type: string, description: Cookie the client reads the token from. }
+            header: { type: string, description: Header the client echoes it in on unsafe methods. }
+      additionalProperties: true
+    Limits:
+      type: object
+      properties:
+        maxDocumentBytes: { type: integer, minimum: 1 }
+        maxCardDataBytes: { type: integer, minimum: 1 }
+        maxPushMutations: { type: integer, minimum: 1 }
+        maxPullLimit: { type: integer, minimum: 1 }
+        maxDepth: { type: integer, minimum: 1 }
+        tombstoneRetentionSeconds: { type: integer, minimum: 0 }
+        mutationIdRetentionSeconds: { type: integer, minimum: 0 }
+        streamMaxSeconds: { type: integer, minimum: 1 }
+        pollMinSeconds: { type: integer, minimum: 1, description: Minimum interval for L0 polling. }
+        assistantMaxRequestBytes: { type: integer, minimum: 1, description: Maximum body size of an assistant turn request. }
+        assistantMaxTools: { type: integer, minimum: 1, description: Maximum number of tool descriptors per assistant turn request. }
+        historyRetentionSeconds: { type: integer, minimum: 0, description: "With feature `history`: card versions are kept at least this long." }
+        maxBlobBytes: { type: integer, minimum: 1, description: "At L5: the largest blob `POST /workspaces/{ws}/blobs` stores, in bytes." }
+      additionalProperties: { type: integer }
+
+    WorkspaceDocument:
+      type: object
+      description: Same shape as `PersistedState` (spec 06-persistence-sync §2). Stored opaquely at L0.
+      required: [tree]
+      properties:
+        tree: { $ref: "#/components/schemas/RootCardNode" }
+        ui:
+          type: object
+          description: '`UiState` (spec 01-model §1.3); opaque to the server.'
+          additionalProperties: true
+        meta:
+          allOf:
+            - $ref: "#/components/schemas/WriteMeta"
+          description: '`PUT` only: the one client tool call behind this save (activity); never stored or returned.'
+    CardNode:
+      type: object
+      description: |
+        In-memory nested card (spec 01-model §1.2). Unknown members are preserved. Ids are unique in
+        the tree (a duplicate is 409 id-conflict). In document mode the meta stamps ride each node as
+        the client stamped them (spec 06-persistence-sync §6, decision 150); a node without them
+        gets the server's.
+      required: [id, title, autoTitle, type, data, children]
+      properties:
+        id: { $ref: "#/components/schemas/CardId" }
+        title: { type: string, maxLength: 200 }
+        autoTitle: { type: boolean }
+        type: { type: string, minLength: 1, maxLength: 64 }
+        data: { description: "Opaque, type-owned." }
+        capabilities: { $ref: "#/components/schemas/CardCapabilities" }
+        tile: { $ref: "#/components/schemas/TileSpan" }
+        binned: { $ref: "#/components/schemas/Binned" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        createdBy: { type: string, description: Principal id that created the card. }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedBy: { type: string, description: Principal id that last changed the card. }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/CardNode" }
+      additionalProperties: true
+    RootCardNode:
+      description: The root of a document or export file; its id is always `root`.
+      allOf:
+        - $ref: "#/components/schemas/CardNode"
+        - type: object
+          properties:
+            id: { type: string, const: root }
+    RevResult:
+      type: object
+      required: [rev]
+      properties:
+        rev: { $ref: "#/components/schemas/Rev" }
+
+    Workspace:
+      type: object
+      required: [id, title, rev, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, maxLength: 200, description: Title of the root card. }
+        rev: { $ref: "#/components/schemas/Rev" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        role:
+          $ref: "#/components/schemas/Role"
+          description: Caller's role on the root (L4 only).
+    WorkspaceCreate:
+      type: object
+      required: [id, title]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string, maxLength: 200, description: Title of the root card. }
+
+    TileSpan:
+      type: object
+      description: |
+        A card's own tile span in its parent's grid (decision 214): columns × row units, each 1–6.
+        Absent = the parent's or the type's default. Rides the record like `title`.
+      required: [cols, rows]
+      properties:
+        cols: { type: integer, minimum: 1, maximum: 6 }
+        rows: { type: integer, minimum: 1, maximum: 6 }
+      additionalProperties: false
+    Binned:
+      type: object
+      description: |
+        Set only on a bin item (spec 01-model §4, decision 159): `trash` on a direct child of the
+        trash card, `archive` on a child an archive owner (a type with `archive: true`) keeps in its
+        archive. Where the card came from (`from` need not exist; `index` among its live children)
+        and when it entered the bin. Rides the record like `title`.
+      required: [bin, from, index, at]
+      properties:
+        bin: { type: string, enum: [trash, archive] }
+        from: { $ref: "#/components/schemas/CardId" }
+        index: { type: integer, minimum: 0 }
+        at: { $ref: "#/components/schemas/Timestamp" }
+      additionalProperties: false
+    CardFields:
+      type: object
+      description: Writable fields of a card record.
+      properties:
+        id: { $ref: "#/components/schemas/CardId" }
+        parentId:
+          oneOf:
+            - { $ref: "#/components/schemas/CardId" }
+            - { type: "null" }
+          description: null only for the root.
+        orderKey: { $ref: "#/components/schemas/OrderKey" }
+        type: { type: string, minLength: 1, maxLength: 64 }
+        title: { type: string, maxLength: 200 }
+        autoTitle: { type: boolean }
+        data: { description: Opaque JSON value owned by the card type; no null-valued object members. }
+        capabilities: { $ref: "#/components/schemas/CardCapabilities" }
+        tile: { $ref: "#/components/schemas/TileSpan" }
+        binned: { $ref: "#/components/schemas/Binned" }
+        deleted:
+          type: boolean
+          default: false
+          description: true = tombstone. A tombstone needs only id (and rev/updatedAt when read).
+    CardRecord:
+      description: |
+        Flat wire form of one card (spec 06-persistence-sync §6). The meta stamps (decision 150) are
+        read-only and server-assigned: `createdAt` / `createdBy` on create, `updatedAt` /
+        `updatedBy` on every write; `*By` is absent without identities. A tombstone carries id, rev
+        and updatedAt only.
+      allOf:
+        - $ref: "#/components/schemas/CardFields"
+        - type: object
+          required: [id, rev, updatedAt]
+          properties:
+            id: { $ref: "#/components/schemas/CardId" }
+            rev: { $ref: "#/components/schemas/Rev" }
+            createdAt:
+              allOf:
+                - $ref: "#/components/schemas/Timestamp"
+              readOnly: true
+              description: When the card was created.
+            createdBy:
+              type: string
+              readOnly: true
+              description: Opaque principal id that created the card, if the backend has identities.
+            updatedAt:
+              allOf:
+                - $ref: "#/components/schemas/Timestamp"
+              readOnly: true
+              description: When the card was last written.
+            updatedBy:
+              type: string
+              readOnly: true
+              description: Opaque principal id of the last write, if the backend has identities.
+          if:
+            properties:
+              deleted: { const: true }
+            required: [deleted]
+          then: {}
+          else:
+            required: [parentId, orderKey, type, title, autoTitle, data, createdAt]
+    CardWrite:
+      description: |
+        A record as sent by the client in a push. `rev` and the meta stamps (`createdAt`,
+        `createdBy`, `updatedAt`, `updatedBy`) are ignored if present.
+      allOf:
+        - $ref: "#/components/schemas/CardFields"
+        - type: object
+          required: [id]
+          properties:
+            id: { $ref: "#/components/schemas/CardId" }
+          if:
+            properties:
+              deleted: { const: true }
+            required: [deleted]
+          then: {}
+          else:
+            required: [parentId, orderKey, type, title, autoTitle, data]
+    CardCreate:
+      allOf:
+        - $ref: "#/components/schemas/CardFields"
+        - type: object
+          required: [id, parentId, orderKey, type, title, autoTitle, data]
+          properties:
+            parentId: { $ref: "#/components/schemas/CardId" }
+            deleted: { const: false }
+    CardPatch:
+      type: object
+      description: RFC 7396 merge patch. Only these members are allowed.
+      minProperties: 1
+      properties:
+        title: { type: string, maxLength: 200 }
+        autoTitle: { type: boolean }
+        data:
+          not: { type: "null" }
+          description: Merged into the stored data per RFC 7396; null is refused (a card always has data).
+        capabilities: { $ref: "#/components/schemas/CardCapabilities" }
+        tile:
+          oneOf:
+            - { $ref: "#/components/schemas/TileSpan" }
+            - { type: "null" }
+          description: null removes it (the type's or the parent's default size again).
+        binned:
+          oneOf:
+            - { $ref: "#/components/schemas/Binned" }
+            - { type: "null" }
+          description: null removes it (a restore, spec 01-model §4).
+      additionalProperties: false
+    MoveRequest:
+      type: object
+      required: [newParentId, orderKey]
+      properties:
+        newParentId: { $ref: "#/components/schemas/CardId" }
+        orderKey: { $ref: "#/components/schemas/OrderKey" }
+      additionalProperties: false
+    CardSubtree:
+      type: object
+      required: [records, truncated]
+      properties:
+        records:
+          type: array
+          items: { $ref: "#/components/schemas/CardRecord" }
+        truncated:
+          type: boolean
+          description: true if descendants exist below `depth`.
+    DeleteResult:
+      type: object
+      required: [deleted]
+      properties:
+        deleted:
+          type: array
+          items: { $ref: "#/components/schemas/CardId" }
+        checkpoint: { $ref: "#/components/schemas/Checkpoint" }
+
+    PullResponse:
+      type: object
+      required: [changes, checkpoint, hasMore]
+      properties:
+        changes:
+          type: array
+          items: { $ref: "#/components/schemas/CardRecord" }
+        checkpoint: { $ref: "#/components/schemas/Checkpoint" }
+        hasMore: { type: boolean }
+    PushRequest:
+      type: object
+      required: [mutations]
+      properties:
+        mutations:
+          type: array
+          minItems: 1
+          description: At most `limits.maxPushMutations`.
+          items: { $ref: "#/components/schemas/Mutation" }
+    Mutation:
+      type: object
+      required: [mutationId, baseRev, record]
+      properties:
+        mutationId:
+          type: string
+          format: uuid
+          description: Client-generated; the same id is reused on retry.
+        baseRev:
+          oneOf:
+            - { $ref: "#/components/schemas/Rev" }
+            - { type: "null" }
+          description: Rev the client last saw for this card; null for a create.
+        record: { $ref: "#/components/schemas/CardWrite" }
+        meta: { $ref: "#/components/schemas/WriteMeta" }
+    PushResponse:
+      type: object
+      required: [applied, conflicts, rejected]
+      properties:
+        applied:
+          type: array
+          items:
+            type: object
+            required: [mutationId, id, rev]
+            properties:
+              mutationId: { type: string, format: uuid }
+              id: { $ref: "#/components/schemas/CardId" }
+              rev: { $ref: "#/components/schemas/Rev" }
+              alsoDeleted:
+                type: array
+                description: Descendants tombstoned by a delete.
+                items: { $ref: "#/components/schemas/CardId" }
+        conflicts:
+          type: array
+          items:
+            type: object
+            required: [mutationId, current]
+            properties:
+              mutationId: { type: string, format: uuid }
+              current:
+                oneOf:
+                  - { $ref: "#/components/schemas/CardRecord" }
+                  - { type: "null" }
+        rejected:
+          type: array
+          items:
+            type: object
+            required: [mutationId, problem]
+            properties:
+              mutationId: { type: string, format: uuid }
+              problem: { $ref: "#/components/schemas/Problem" }
+    StreamTicket:
+      type: object
+      required: [ticket, expiresAt]
+      properties:
+        ticket: { type: string }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+
+    Principal:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [user, email, group] }
+        id: { type: string, description: "Opaque backend id (user, group)." }
+        email: { type: string, format: email, description: For invites to people without an account. }
+        displayName: { type: string, readOnly: true }
+      if:
+        properties:
+          kind: { const: email }
+      then:
+        required: [email]
+      else:
+        required: [id]
+    Grant:
+      type: object
+      required: [id, cardId, principal, role]
+      properties:
+        id: { type: string }
+        cardId: { $ref: "#/components/schemas/CardId" }
+        principal: { $ref: "#/components/schemas/Principal" }
+        role: { $ref: "#/components/schemas/Role" }
+        inheritedFrom:
+          description: Set when listed on a descendant; the card holding the grant.
+          $ref: "#/components/schemas/CardId"
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    GrantCreate:
+      type: object
+      required: [principal, role]
+      properties:
+        principal: { $ref: "#/components/schemas/Principal" }
+        role: { $ref: "#/components/schemas/Role" }
+    LinkToken:
+      type: object
+      required: [id, cardId, role]
+      properties:
+        id: { type: string }
+        cardId: { $ref: "#/components/schemas/CardId" }
+        role:
+          type: string
+          enum: [viewer, editor]
+        token:
+          type: string
+          description: Secret; present only in the create response.
+        expiresAt:
+          oneOf:
+            - { $ref: "#/components/schemas/Timestamp" }
+            - { type: "null" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    LinkTokenCreate:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [viewer, editor]
+        expiresAt:
+          oneOf:
+            - { $ref: "#/components/schemas/Timestamp" }
+            - { type: "null" }
+    LinkResolution:
+      type: object
+      required: [workspaceId, cardId, role]
+      properties:
+        workspaceId: { type: string, format: uuid }
+        cardId: { $ref: "#/components/schemas/CardId" }
+        role: { $ref: "#/components/schemas/Role" }
+    EffectivePermissions:
+      type: object
+      required: [role, actions]
+      properties:
+        role:
+          oneOf:
+            - { $ref: "#/components/schemas/Role" }
+            - { type: "null" }
+        source:
+          type: object
+          properties:
+            kind: { type: string, enum: [grant, link, workspace-owner, anonymous] }
+            cardId: { $ref: "#/components/schemas/CardId" }
+        actions:
+          type: object
+          required: [read, write, create, delete, move, share]
+          properties:
+            read: { type: boolean }
+            write: { type: boolean, description: rename and setData }
+            create: { type: boolean }
+            delete: { type: boolean }
+            move: { type: boolean }
+            share: { type: boolean }
+
+    SchemaInfo:
+      type: object
+      required: [types]
+      properties:
+        types:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              acceptsChildren:
+                oneOf:
+                  - { type: boolean, const: false }
+                  - { type: string, const: any }
+                  - { type: array, items: { type: string } }
+              allowedParents:
+                type: array
+                items: { type: string }
+                description: Parent types a card of this type may live under (spec 02-card-types §2.1); absent = any.
+              maxChildren:
+                type: integer
+                minimum: 1
+                description: At most this many direct children under a card of this type.
+              maxPerParent:
+                type: integer
+                minimum: 1
+                description: At most this many cards of this type under one parent.
+              singleton:
+                type: boolean
+                const: true
+                description: At most one card of this type in the workspace outside the bins.
+              privatePaths:
+                type: array
+                description: |
+                  Data paths visible only to a grant level (spec 01-model §8, decision 165): for a
+                  caller whose effective role is below `level` (L4) the server removes the value at
+                  `path` from every record it answers with (cards, pull, stream, document, export,
+                  history) and keeps the stored value when that caller writes the card.
+                items:
+                  type: object
+                  required: [path, level]
+                  properties:
+                    path:
+                      type: string
+                      pattern: '^(/([^~/]|~[01])*)+$'
+                      maxLength: 512
+                      description: JSON Pointer into the card's data.
+                    level: { type: string, enum: [editor, owner] }
+                  additionalProperties: false
+              actions:
+                type: object
+                description: |
+                  The type's card actions (spec 07-commands §6), keyed by action name; exposed in the
+                  client as tools `card.<type>.<name>`. Published by the client with
+                  `PUT …/schemas`; the server stores and returns them and never runs them.
+                additionalProperties: { $ref: "#/components/schemas/CardActionSchema" }
+    CardActionSchema:
+      type: object
+      required: [title, description, inputSchema, annotations]
+      properties:
+        title: { type: string }
+        description: { type: string, maxLength: 500 }
+        inputSchema:
+          type: object
+          description: JSON Schema (2020-12 subset, spec 07-commands §10) of the arguments, including `cardId`.
+        outputSchema:
+          type: object
+          description: JSON Schema of `structuredContent`.
+        annotations: { $ref: "#/components/schemas/ToolAnnotations" }
+    ToolAnnotations:
+      type: object
+      description: MCP tool annotation hints (spec 07-commands).
+      properties:
+        readOnlyHint: { type: boolean }
+        destructiveHint: { type: boolean }
+        idempotentHint: { type: boolean }
+      additionalProperties: true
+    AssistantTool:
+      type: object
+      description: Tool descriptor offered to the model. Names are already mapped for the model API (`.` → `__`, spec 07-commands §3).
+      required: [name, description, inputSchema]
+      properties:
+        name: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+        title: { type: string }
+        description: { type: string }
+        inputSchema: { type: object }
+        annotations: { $ref: "#/components/schemas/ToolAnnotations" }
+    AssistantToolCall:
+      type: object
+      required: [id, name, arguments]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        arguments: { type: string, description: JSON-encoded arguments as produced by the model. }
+    AssistantMessage:
+      type: object
+      required: [role, content]
+      properties:
+        role: { type: string, enum: [user, assistant, tool] }
+        content: { type: string, description: 'Text. For role `tool`, the JSON-encoded tool result.' }
+        toolCalls:
+          type: array
+          description: Role `assistant` only.
+          items: { $ref: "#/components/schemas/AssistantToolCall" }
+        toolCallId: { type: string, description: Role `tool` only. }
+    AssistantTurnRequest:
+      type: object
+      required: [messages, tools]
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/AssistantMessage" }
+        tools:
+          type: array
+          items: { $ref: "#/components/schemas/AssistantTool" }
+        context:
+          type: object
+          description: Per-turn context built by the client (spec 08-assistant §3); untrusted data. The backend places it in the model input as data, not instructions.
+          additionalProperties: true
+        model:
+          type: string
+          description: Optional model hint; the backend may ignore it.
+    AssistantEvent:
+      type: object
+      description: One streamed event.
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [RUN_STARTED, TEXT_MESSAGE_START, TEXT_MESSAGE_CONTENT, TEXT_MESSAGE_END, TOOL_CALL_START, TOOL_CALL_ARGS, TOOL_CALL_END, RUN_FINISHED, RUN_ERROR]
+        runId: { type: string, description: 'RUN_STARTED, RUN_FINISHED.' }
+        messageId: { type: string, description: TEXT_MESSAGE_*. }
+        toolCallId: { type: string, description: TOOL_CALL_*. }
+        toolCallName: { type: string, description: TOOL_CALL_START. }
+        delta: { type: string, description: 'TEXT_MESSAGE_CONTENT text, or TOOL_CALL_ARGS JSON fragment.' }
+        outcome: { type: string, enum: [stop, tool-calls, length], description: RUN_FINISHED. }
+        problem: { $ref: "#/components/schemas/Problem" }
+      additionalProperties: true
+    ExportFile:
+      type: object
+      description: '`chlorofil.workspace` file (spec 06-persistence-sync §3).'
+      required: [format, exportedAt, tree]
+      properties:
+        format: { type: string, const: chlorofil.workspace }
+        exportedAt: { $ref: "#/components/schemas/Timestamp" }
+        tree: { $ref: "#/components/schemas/RootCardNode" }
+    Job:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [queued, running, succeeded, failed] }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        result: { $ref: "#/components/schemas/RevResult" }
+        problem: { $ref: "#/components/schemas/Problem" }
+
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details. Extension members allowed.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: One of x-chlorofil-problem-types, or a backend-specific URI.
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        cardId: { $ref: "#/components/schemas/CardId" }
+      additionalProperties: true
+    ValidationProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          properties:
+            errors:
+              type: array
+              items:
+                type: object
+                required: [pointer, detail]
+                properties:
+                  pointer: { type: string, description: JSON Pointer (RFC 6901) into the body. }
+                  detail: { type: string }
+    PreconditionFailedProblem:
+      allOf:
+        - $ref: "#/components/schemas/Problem"
+        - type: object
+          required: [currentRev]
+          properties:
+            currentRev:
+              oneOf:
+                - { $ref: "#/components/schemas/Rev" }
+                - { type: "null" }
+              description: null when the resource does not exist (If-Match on a missing document).
+
+    Me:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, description: "The `user` principal id grants use (spec 06-persistence-sync)." }
+        name: { type: string }
+        email: { type: string, format: email }
+        avatarUrl: { type: string, format: uri }
+    Person:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, description: "A `user` principal id." }
+        name: { type: string }
+        avatarUrl: { type: string, format: uri }
+
+    WriteMeta:
+      type: object
+      description: |
+        The client's tool call behind a write (spec 07-commands), so an activity entry keeps it: the
+        tool name, this device's audit entry id and the caller (`ui`, `assistant`, `external`,
+        `iframe:<cardId>`, `card:<cardId>`).
+      required: [tool, caller]
+      properties:
+        tool: { type: string, maxLength: 60 }
+        auditId: { type: string, maxLength: 128 }
+        caller: { type: string, maxLength: 128 }
+      additionalProperties: false
+    ActivityActor:
+      type: object
+      required: [kind]
+      properties:
+        id: { type: string, description: Principal id; absent for `system`. }
+        name: { type: string }
+        kind:
+          type: string
+          enum: [user, assistant, external, app, system]
+          description: From the write's `meta.caller` (`ui` = user, `iframe:`/`card:` = app); `system` for the server's own writes.
+    ActivityEntry:
+      type: object
+      required: [id, at, actor, operation, cardIds, summary, undoable]
+      properties:
+        id: { type: string }
+        at: { $ref: "#/components/schemas/Timestamp" }
+        actor: { $ref: "#/components/schemas/ActivityActor" }
+        operation:
+          type: string
+          enum: [create, update, move, delete, replace]
+          description: '`replace` = a whole-document PUT or an import; an entry of several kinds of write is `update`.'
+        tool: { type: string, description: "`meta.tool` of the write." }
+        auditId: { type: string, description: "`meta.auditId`: the writing device's audit entry." }
+        cardIds:
+          type: array
+          items: { $ref: "#/components/schemas/CardId" }
+        summary: { type: string, description: "Server wording; clients may show the tool's own title instead." }
+        undoable:
+          type: boolean
+          description: The entry carries an `auditId` (its device may undo it); a client offers Undo only for its own audit entries.
+
+    CardVersion:
+      type: object
+      description: |
+        One version of a card (spec 06-persistence-sync §11, decision 162): the write that made it,
+        who made it (`actor` as in activity), the merge fields it changed (`title`, `autoTitle`,
+        `data`, `capabilities`, `binned`, `place`) and the record as it stood after it, stripped of
+        private paths per the caller's role (L4).
+      required: [rev, at, actor, operation, fields, record]
+      properties:
+        rev: { $ref: "#/components/schemas/Rev" }
+        at: { $ref: "#/components/schemas/Timestamp" }
+        actor: { $ref: "#/components/schemas/ActivityActor" }
+        operation:
+          type: string
+          enum: [create, update, move, delete, replace]
+        fields:
+          type: array
+          items: { type: string, enum: [title, autoTitle, data, capabilities, tile, binned, place] }
+        record: { $ref: "#/components/schemas/CardRecord" }
+    CardHistoryPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CardVersion" }
+        next:
+          type: [string, "null"]
+          description: Cursor for the next (older) page; null or absent on the last page.
+
+    NotificationKind:
+      type: string
+      description: |
+        Server-originated: `share.granted`, `link.redeemed`, `sync.conflict`, `sync.rejected`,
+        `card.changed` and `card.deleted` (card watches, `/me/watches`). Any other kind is the
+        application's (plan decision 110).
+      pattern: '^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$'
+      maxLength: 64
+    NotificationLevel:
+      type: string
+      enum: [info, success, warning, error]
+    NotificationAction:
+      type: object
+      description: A registry call the recipient's client offers (spec 05-shell); made as caller `external` (every mutating call is confirmed).
+      required: [label, tool]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 40 }
+        tool: { type: string, minLength: 1, maxLength: 60 }
+        args: { type: object }
+      additionalProperties: false
+    ScheduleKey:
+      type: string
+      description: An application-chosen name of a pending scheduled notification, unique per workspace.
+      pattern: '^[A-Za-z0-9._:-]{1,128}$'
+    Notification:
+      type: object
+      required: [id, kind, level, text, createdAt, readAt]
+      properties:
+        id: { type: string }
+        workspaceId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/NotificationKind" }
+        level: { $ref: "#/components/schemas/NotificationLevel" }
+        text: { type: string, maxLength: 500 }
+        cardId: { $ref: "#/components/schemas/CardId" }
+        action: { $ref: "#/components/schemas/NotificationAction" }
+        actor:
+          type: object
+          description: Who sent it; absent for the server's own kinds.
+          required: [id]
+          properties:
+            id: { type: string }
+            name: { type: string }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        readAt:
+          oneOf:
+            - { $ref: "#/components/schemas/Timestamp" }
+            - { type: "null" }
+    NotificationRecipients:
+      type: object
+      minProperties: 1
+      properties:
+        principals:
+          type: array
+          minItems: 1
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 200 }
+          description: '`user` principal ids (`GET /workspaces/{ws}/people`).'
+        workspace:
+          type: boolean
+          const: true
+          description: Everyone with access to the workspace, and the workspace's channels.
+      additionalProperties: false
+    NotificationCreate:
+      type: object
+      required: [recipients, kind, level, text]
+      properties:
+        recipients: { $ref: "#/components/schemas/NotificationRecipients" }
+        kind: { $ref: "#/components/schemas/NotificationKind" }
+        level: { $ref: "#/components/schemas/NotificationLevel" }
+        text: { type: string, minLength: 1, maxLength: 500 }
+        cardId: { $ref: "#/components/schemas/CardId" }
+        action: { $ref: "#/components/schemas/NotificationAction" }
+        deliverAt: { $ref: "#/components/schemas/Timestamp" }
+        key: { $ref: "#/components/schemas/ScheduleKey" }
+      additionalProperties: false
+    NotificationReceipt:
+      type: object
+      required: [status, recipients]
+      properties:
+        status:
+          type: string
+          enum: [delivered, scheduled]
+        id: { type: string, description: The pending notification's id (scheduled). }
+        key: { $ref: "#/components/schemas/ScheduleKey" }
+        deliverAt: { $ref: "#/components/schemas/Timestamp" }
+        replaced: { type: boolean, description: "The key named a pending notification, now replaced." }
+        recipients: { type: integer, minimum: 0, description: Principals it was (or will be) delivered to. }
+    ScheduledNotification:
+      type: object
+      required: [id, deliverAt, kind, level, text, recipients]
+      properties:
+        id: { type: string }
+        key: { $ref: "#/components/schemas/ScheduleKey" }
+        deliverAt: { $ref: "#/components/schemas/Timestamp" }
+        kind: { $ref: "#/components/schemas/NotificationKind" }
+        level: { $ref: "#/components/schemas/NotificationLevel" }
+        text: { type: string }
+        cardId: { $ref: "#/components/schemas/CardId" }
+        recipients: { $ref: "#/components/schemas/NotificationRecipients" }
+        createdBy: { type: string }
+    NotificationReadRequest:
+      oneOf:
+        - type: object
+          required: [ids]
+          properties:
+            ids:
+              type: array
+              minItems: 1
+              maxItems: 500
+              items: { type: string, maxLength: 128 }
+          additionalProperties: false
+        - type: object
+          required: [before]
+          properties:
+            before: { $ref: "#/components/schemas/Timestamp" }
+          additionalProperties: false
+
+    ConnectorKindName:
+      type: string
+      description: |
+        Open string. Well-known kinds: `inApp`, `email`, `webPush`, `mobilePush` (FCM / APNs
+        device tokens), `sms`, `slack`, `teams`, `discord`, `webhook` (HTTPS endpoint +
+        HMAC-SHA256 signing secret, `X-Chlorofil-Signature`). A backend adds a kind by declaring a
+        connector; clients render its form from `configSchema`.
+      pattern: '^[a-zA-Z][a-zA-Z0-9-]{1,39}$'
+    Connector:
+      type: object
+      required: [kind, title, connect, targets]
+      properties:
+        kind: { $ref: "#/components/schemas/ConnectorKindName" }
+        title: { type: string }
+        icon: { type: string, description: A lucide icon name or an `https:` image URL. }
+        connect:
+          type: string
+          enum: [none, form, oauth]
+          description: '`none`: built in (in-app, Web Push), no channel to create; `form`: created from `configSchema`; `oauth`: `POST …/connect/{kind}`.'
+        configSchema:
+          type: object
+          description: JSON Schema of `Channel.config` (the spec 07-commands §10 subset, an object at the top level).
+        secretFields:
+          type: array
+          items: { type: string }
+          description: Config members entered once and never returned (shown masked).
+        targets:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { type: string, enum: [user, workspace] }
+    NotificationsInfo:
+      type: object
+      description: With `features.notifications`.
+      required: [connectors]
+      properties:
+        connectors:
+          type: array
+          items: { $ref: "#/components/schemas/Connector" }
+        webPush:
+          type: object
+          required: [vapidPublicKey]
+          properties:
+            vapidPublicKey: { type: string, description: "The application server key (base64url, uncompressed P-256 point)." }
+    Channel:
+      type: object
+      required: [id, kind, title, target, config, enabled, status]
+      properties:
+        id: { type: string }
+        kind: { $ref: "#/components/schemas/ConnectorKindName" }
+        title: { type: string, maxLength: 100 }
+        target: { type: string, enum: [user, workspace] }
+        workspaceId: { type: string, format: uuid }
+        config:
+          type: object
+          description: The connector config without its `secretFields`.
+        enabled: { type: boolean }
+        status:
+          type: string
+          enum: [active, pending, error]
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    ChannelList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Channel" }
+    ChannelCreate:
+      type: object
+      required: [kind, config]
+      properties:
+        kind: { $ref: "#/components/schemas/ConnectorKindName" }
+        title: { type: string, maxLength: 100 }
+        config: { type: object }
+      additionalProperties: false
+    ChannelPatch:
+      type: object
+      minProperties: 1
+      properties:
+        title: { type: string, maxLength: 100 }
+        config: { type: object, description: Replaces the config; omitted secret fields keep their value. }
+        enabled: { type: boolean }
+      additionalProperties: false
+    ConnectRequest:
+      type: object
+      required: [returnUrl]
+      properties:
+        returnUrl: { type: string, format: uri, maxLength: 2048 }
+        title: { type: string, maxLength: 100 }
+      additionalProperties: false
+    ConnectRedirect:
+      type: object
+      required: [redirectUrl]
+      properties:
+        redirectUrl: { type: string, format: uri }
+    PreferenceState:
+      type: string
+      enum: ["on", "off"]
+    NotificationPreferences:
+      type: object
+      required: [matrix, digest]
+      properties:
+        matrix:
+          type: object
+          description: |
+            Kind → channel → on / off. Channels are channel ids, plus `inApp` (the inbox) and
+            `webPush` (every push subscription). Kind `*` is the default of kinds not listed;
+            absent entries are `on`.
+          additionalProperties:
+            type: object
+            additionalProperties: { $ref: "#/components/schemas/PreferenceState" }
+        digest:
+          type: string
+          enum: [instant, hourly, daily]
+          description: |
+            How the user's channels other than `inApp` and `webPush` batch deliveries: `instant`
+            sends each notification; `hourly` / `daily` send one delivery per channel holding
+            every notification since the last, at the next full hour / the next midnight (in
+            `quietHours.tz`, else UTC). Workspace channels (target `workspace`) and a channel's
+            test are never batched.
+        quietHours:
+          type: object
+          description: |
+            No Web Push or channel delivery between `start` and `end` (local times in `tz`; a
+            `start` after `end` spans midnight, equal times are no quiet hours); the inbox and the
+            stream still fill. Held deliveries go out when the quiet hours end (a channel's then
+            joins its digest). An unknown `tz` counts as UTC. Workspace channels and a channel's
+            test are not held.
+          required: [start, end, tz]
+          properties:
+            start: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+            end: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+            tz: { type: string, minLength: 1, maxLength: 64, description: IANA time zone. }
+      additionalProperties: false
+    PushSubscription:
+      type: object
+      description: '`PushSubscription.toJSON()` of the browser.'
+      required: [endpoint, keys]
+      properties:
+        endpoint: { type: string, format: uri, maxLength: 2048 }
+        expirationTime:
+          oneOf:
+            - { type: number }
+            - { type: "null" }
+        keys:
+          type: object
+          required: [p256dh, auth]
+          properties:
+            p256dh: { type: string, maxLength: 256 }
+            auth: { type: string, maxLength: 256 }
+    WatchCreate:
+      type: object
+      required: [workspaceId, cardId, subtree]
+      properties:
+        workspaceId: { type: string, format: uuid }
+        cardId: { $ref: "#/components/schemas/CardId" }
+        subtree: { type: boolean, description: Also every descendant of the card at the time of each write. }
+      additionalProperties: false
+    Watch:
+      type: object
+      required: [id, workspaceId, cardId, subtree, createdAt]
+      properties:
+        id: { type: string }
+        workspaceId: { type: string, format: uuid }
+        cardId: { $ref: "#/components/schemas/CardId" }
+        subtree: { type: boolean }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        inaccessible:
+          type: boolean
+          description: The caller can no longer read the card; nothing is delivered while true.

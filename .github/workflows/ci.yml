@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  # A pull request from a branch of this repository is already built by its push; only pull
+  # requests from forks run on `pull_request`.
+  # Parallel jobs, none waiting on another: `check`, the contract fuzz, the browser suites in four
+  # shards (test/e2e/shard.mjs balances them by their last durations, `E2E_SHARD`, three suites at a
+  # time per runner, `E2E_JOBS`) and the shell-generic suites on each native shell's host (Vue, Svelte,
+  # Solid, Lit) in two shards each.
+  check:
+    name: check
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: chlorofil-os
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: chlorofil-os/package-lock.json
+      - run: npm ci
+      - name: Check (lint, prettier, tsc + build, core unit tests, comment audit, packages, contract lint + types)
+        run: npm run check
+
+  # Contract fuzz: Schemathesis (Docker image) against the contract fake.
+  fuzz:
+    name: contract fuzz
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: chlorofil-os
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: chlorofil-os/package-lock.json
+      - run: npm ci
+      - name: Schemathesis against the contract fake
+        run: node scripts/contract-fuzz.mjs
+
+  # The browser suites and, in the `vue`, `svelte`, `solid` and `lit` entries, the shell-generic suites (`SHELL_SUITES`
+  # in test/e2e/suites.mjs) on that native shell's host page (plan phases F3, F5; decisions 222, 228,
+  # 241, 244; spec 10-shell-conformance). React and `wc` run them in the `default` shards, as does
+  # every `<shell>-shell-criteria` suite.
+  e2e:
+    name: e2e ${{ matrix.shell }} (${{ matrix.shard }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shell: default, shard: 1/4, suites: "" }
+          - { shell: default, shard: 2/4, suites: "" }
+          - { shell: default, shard: 3/4, suites: "" }
+          - { shell: default, shard: 4/4, suites: "" }
+          - { shell: vue, shard: 1/2, suites: shell-suites }
+          - { shell: vue, shard: 2/2, suites: shell-suites }
+          - { shell: svelte, shard: 1/2, suites: shell-suites }
+          - { shell: svelte, shard: 2/2, suites: shell-suites }
+          - { shell: solid, shard: 1/2, suites: shell-suites }
+          - { shell: solid, shard: 2/2, suites: shell-suites }
+          - { shell: lit, shard: 1/2, suites: shell-suites }
+          - { shell: lit, shard: 2/2, suites: shell-suites }
+    env:
+      E2E_SHARD: ${{ matrix.shard }}
+      E2E_SUITES: ${{ matrix.suites }}
+      E2E_JOBS: "3"
+      E2E_SHELL: ${{ matrix.shell != 'default' && matrix.shell || '' }}
+    defaults:
+      run:
+        working-directory: chlorofil-os
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          # ~/.npm also serves the packaging suite's Vite host (`npm ci --prefer-offline`).
+          cache-dependency-path: |
+            chlorofil-os/package-lock.json
+            chlorofil-os/test/e2e/fixtures/packaging/vite-host/package-lock.json
+
+      - run: npm ci
+
+      - name: Cache Playwright's Chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('chlorofil-os/package-lock.json') }}
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser suites
+        run: npm run test:e2e
+
+      - name: Upload e2e output
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-out-${{ matrix.shell }}-${{ strategy.job-index }}
+          path: chlorofil-os/test/e2e/out/
+          retention-days: 14
+
+  # Release: on a `v*` tag only, once check, fuzz and e2e passed, build the seven
+  # packages and publish them to npm (public, with provenance), core first. Needs the repository
+  # secret NPM_TOKEN: an npm automation token for the @chlorofil-os scope.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, fuzz, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: chlorofil-os
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: chlorofil-os/package-lock.json
+          registry-url: https://registry.npmjs.org
+          scope: "@chlorofil-os"
+
+      - run: npm ci
+
+      - run: npm run build:packages
+
+      - name: Tag matches every package version
+        run: |
+          for name in core react elements vue svelte solid lit; do
+            version=$(node -p "require('./packages/$name/package.json').version")
+            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::@chlorofil-os/$name is $version, tag is $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+
+      - name: Publish to npm
+        run: |
+          for name in core react elements vue svelte solid lit; do
+            npm publish -w "packages/$name" --provenance --access public
+          done
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

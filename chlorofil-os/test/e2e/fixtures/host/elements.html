@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en" class="dark h-full [color-scheme:light] [&.dark]:[color-scheme:dark] accent-primary">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChloroFilOS — Web Components host</title>
+    <script>
+      try {
+        const multi = new URLSearchParams(location.search).has("workspaces");
+        const stored = JSON.parse(localStorage.getItem(multi ? "chlorofil:device" : "chlorofil:workspace"));
+        const theme = multi ? stored.theme : stored.ui.theme;
+        if (theme === "light" || (theme === "system" && !matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.classList.remove("dark");
+        }
+      } catch {}
+    </script>
+  </head>
+  <body class="h-full bg-background font-sans text-foreground">
+    <chlorofil-workspace class="block h-full"></chlorofil-workspace>
+    <script type="module" src="/test/e2e/fixtures/host/elements.ts"></script>
+  </body>
+</html>

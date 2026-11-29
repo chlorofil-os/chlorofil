@@ -1,0 +1,31 @@
+node_modules
+dist
+dist-ssr
+*.local
+
+.DS_Store
+*.log
+
+.vscode/*
+!.vscode/extensions.json
+.idea
+
+# TypeScript incremental build output
+*.tsbuildinfo
+
+# Browser suite output (screenshots, logs, builds) and Playwright artifacts
+test/e2e/out/
+test-results/
+playwright-report/
+blob-report/
+
+# Schemathesis's run state (`FUZZ_RUNNER=uvx npm run contract:fuzz`)
+.schemathesis/
+playwright/.cache/
+
+# Package build stamps (scripts/packages.mjs)
+packages/*/.dist-stamp
+
+# Repository LICENSE and notices copied into each package at build (scripts/packages.mjs)
+packages/*/LICENSE
+packages/*/THIRD-PARTY-NOTICES.md

@@ -1,0 +1,74 @@
+# Schemathesis configuration for `npm run contract:fuzz` (chlorofil-os/scripts/contract-fuzz.mjs,
+# plan decision 85). Every `{ws}` path parameter is the workspace the script seeds on the fake
+# (but see `deleteWorkspace` below).
+# The expected statuses add what the contract documents for state the generator cannot know: a
+# generated `If-Match` is never the current ETag (412), a write without one is 428 (RFC 6585, not
+# 400), a generated checkpoint or link token has expired (410). Unknown query parameters are not
+# generated: the contract does not forbid them, and servers may ignore them.
+
+[parameters]
+"path.ws" = "5c0ffee0-0000-4000-8000-00000000f022"
+
+[generation]
+allow-extra-parameters = false
+
+[checks.positive_data_acceptance]
+expected-statuses = ["2xx", "401", "403", "404", "409", "410", "412", "428", "429", "5xx"]
+
+[checks.negative_data_rejection]
+expected-statuses = ["400", "401", "403", "404", "405", "406", "409", "410", "412", "415", "422", "428", "429", "5xx"]
+
+[checks.missing_required_header]
+expected-statuses = ["400", "401", "403", "406", "415", "422", "428"]
+
+# `deleteWorkspace` and `putDocument` work on a second workspace that `putDocument` creates
+# (`If-None-Match: *`). A delete of the seeded workspace would leave every later `{ws}` operation
+# a 404, which the stateful phase reports as resources missing after `POST /workspaces` and as
+# undocumented statuses.
+[[operations]]
+include-operation-id = ["deleteWorkspace", "putDocument"]
+
+[operations.parameters]
+"path.ws" = "5c0ffee0-0000-4000-8000-00000000f023"
+
+# Operations whose contract documents a 400 for valid-shaped input the generator cannot know:
+# a cursor the server did not issue (`getHistory` too), a connector kind the backend does not
+# declare, `config` checked against the connector's `configSchema`, recipients without access to
+# the workspace.
+[[operations]]
+include-operation-id = [
+  "listActivity",
+  "getHistory",
+  "listNotifications",
+  "listScheduledNotifications",
+  "listWatches",
+  "createChannel",
+  "updateChannel",
+  "connectChannel",
+  "createWorkspaceChannel",
+  "updateWorkspaceChannel",
+  "connectWorkspaceChannel",
+]
+
+[operations.checks.positive_data_acceptance]
+expected-statuses = ["2xx", "400", "401", "403", "404", "409", "410", "412", "428", "429", "5xx"]
+
+# `createNotification` as above; its 404 is the body's `cardId`, not the workspace just created,
+# so the stateful resource-availability heuristic (`POST /workspaces` then a 404 under it) does
+# not apply.
+[[operations]]
+include-operation-id = ["createNotification"]
+
+[operations.checks.positive_data_acceptance]
+expected-statuses = ["2xx", "400", "401", "403", "404", "409", "410", "412", "428", "429", "5xx"]
+
+[operations.checks.ensure_resource_availability]
+enabled = false
+
+# `getBlob` documents 304 for an `If-None-Match` naming its ETag: a generated `*` matches every
+# stored blob (RFC 9110), so a valid request may answer 304.
+[[operations]]
+include-operation-id = ["getBlob"]
+
+[operations.checks.positive_data_acceptance]
+expected-statuses = ["2xx", "304", "401", "403", "404", "409", "410", "412", "428", "429", "5xx"]

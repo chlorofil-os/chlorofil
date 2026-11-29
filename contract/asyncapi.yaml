@@ -1,0 +1,426 @@
+asyncapi: 3.0.0
+info:
+  title: ChloroFilOS sync and notification streams
+  version: "0.0.0"
+  description: |
+    Server-Sent Events on `GET /workspaces/{ws}/sync/stream` (capability level L3; HTTP side in
+    openapi.yaml, operation `syncStream`) and on `GET /me/stream` (feature `notifications`,
+    operation `userStream`; channel `userStream` below).
+
+    Framing (one SSE event per change):
+
+    ```
+    id: <checkpoint>
+    event: <CloudEvents type>
+    data: <CloudEvent, structured JSON mode, one line>
+
+    ```
+
+    - `id` is the checkpoint after this change. It equals the CloudEvent `id` and is a valid
+      `checkpoint` for `GET /sync/pull`. Resume with `Last-Event-ID` (header) or `lastEventId`
+      (query); the server replays every change after it, in order.
+    - A resume checkpoint older than tombstone retention produces one `workspace.reset` event,
+      then the stream continues from the head.
+    - Events carry the same records as pull: a card changed several times may be coalesced into
+      its latest state.
+    - Heartbeat: a comment line (`: ping`) at least every 25 s. The server may send `retry:` and may
+      close the response after `limits.streamMaxSeconds`; the client reconnects with the last id.
+    - Events for cards the caller cannot read (L4) are not sent.
+    - With feature `activity`, `activity.appended` carries each new activity entry (openapi
+      `ActivityEntry`, `cardIds` cut to the cards the caller can read; not sent when none is
+      left). Its `id` is the checkpoint at the time it is sent (no card change of its own).
+    - `GET /me/stream` uses the same framing for one user's notifications and card watches across
+      workspaces: `notification.created`, `notification.read`, `notification.deleted`,
+      `watch.changed`, `watch.deleted`; `id` is an opaque position in that user's feed. Resume
+      with `Last-Event-ID` (header) or `lastEventId` (query): the server replays every event of
+      the user after it, in order. A position it cannot replay from (unknown, from before a
+      restart, older than the events it keeps) produces one `user.reset` event (its `id` the head),
+      then the stream continues from the head. The client reads the inbox and the watch list on a
+      connect without a position and after `user.reset`; a resumed connect reads nothing.
+    - The client ignores unknown event types.
+    - Unversioned, like openapi.yaml (plan decision 61): `info.version` is a fixed placeholder
+      that AsyncAPI requires and carries no meaning.
+  license:
+    name: MIT
+defaultContentType: application/cloudevents+json
+servers:
+  api:
+    host: 127.0.0.1:4010
+    protocol: http
+    description: Same base URL as the HTTP API (local development default shown).
+channels:
+  workspaceStream:
+    address: /workspaces/{ws}/sync/stream
+    title: Workspace change stream
+    parameters:
+      ws:
+        description: Workspace id (UUID).
+    messages:
+      cardUpserted:
+        $ref: "#/components/messages/cardUpserted"
+      cardDeleted:
+        $ref: "#/components/messages/cardDeleted"
+      cardMoved:
+        $ref: "#/components/messages/cardMoved"
+      workspaceReset:
+        $ref: "#/components/messages/workspaceReset"
+      activityAppended:
+        $ref: "#/components/messages/activityAppended"
+  userStream:
+    address: /me/stream
+    title: Per-user notification stream
+    messages:
+      notificationCreated:
+        $ref: "#/components/messages/notificationCreated"
+      notificationRead:
+        $ref: "#/components/messages/notificationRead"
+      notificationDeleted:
+        $ref: "#/components/messages/notificationDeleted"
+      watchChanged:
+        $ref: "#/components/messages/watchChanged"
+      watchDeleted:
+        $ref: "#/components/messages/watchDeleted"
+      userReset:
+        $ref: "#/components/messages/userReset"
+operations:
+  receiveWorkspaceChanges:
+    action: receive
+    title: Receive workspace changes
+    summary: Client receives card and workspace events over SSE.
+    channel:
+      $ref: "#/channels/workspaceStream"
+    messages:
+      - $ref: "#/channels/workspaceStream/messages/cardUpserted"
+      - $ref: "#/channels/workspaceStream/messages/cardDeleted"
+      - $ref: "#/channels/workspaceStream/messages/cardMoved"
+      - $ref: "#/channels/workspaceStream/messages/workspaceReset"
+      - $ref: "#/channels/workspaceStream/messages/activityAppended"
+  receiveUserNotifications:
+    action: receive
+    title: Receive the user's notifications
+    summary: Client receives notification events over SSE (feature notifications).
+    channel:
+      $ref: "#/channels/userStream"
+    messages:
+      - $ref: "#/channels/userStream/messages/notificationCreated"
+      - $ref: "#/channels/userStream/messages/notificationRead"
+      - $ref: "#/channels/userStream/messages/notificationDeleted"
+      - $ref: "#/channels/userStream/messages/watchChanged"
+      - $ref: "#/channels/userStream/messages/watchDeleted"
+      - $ref: "#/channels/userStream/messages/userReset"
+components:
+  messages:
+    cardUpserted:
+      name: card.upserted
+      title: Card created or changed
+      summary: Full current record. Sent for creates and for changes to title, data, autoTitle or capabilities.
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/CardUpsertedEvent"
+      examples:
+        - name: noteEdited
+          payload:
+            specversion: "1.0"
+            id: c44
+            source: /workspaces/2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10
+            type: card.upserted
+            subject: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33
+            time: "2026-10-06T09:17:00Z"
+            datacontenttype: application/json
+            data:
+              id: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33
+              parentId: root
+              orderKey: V
+              type: note
+              title: Note 1
+              autoTitle: true
+              data: { text: hello world }
+              capabilities: {}
+              rev: r44
+              updatedAt: "2026-10-06T09:17:00Z"
+    cardDeleted:
+      name: card.deleted
+      title: Card tombstoned
+      summary: One event per tombstoned card; a subtree delete emits one per descendant.
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/CardDeletedEvent"
+      examples:
+        - name: deleted
+          payload:
+            specversion: "1.0"
+            id: c45
+            source: /workspaces/2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10
+            type: card.deleted
+            subject: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33
+            time: "2026-10-06T09:18:00Z"
+            datacontenttype: application/json
+            data: { id: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33, rev: r45, updatedAt: "2026-10-06T09:18:00Z", deleted: true }
+    cardMoved:
+      name: card.moved
+      title: Card re-parented or reordered
+      summary: Full current record. Sent when parentId or orderKey changed (other fields may also have changed).
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/CardMovedEvent"
+    workspaceReset:
+      name: workspace.reset
+      title: Workspace replaced or history lost
+      summary: Client discards its shadow state and reloads (document GET at L0/L1, pull from no checkpoint at L2+). Pending outbox mutations are re-pushed and resolved as conflicts.
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/WorkspaceResetEvent"
+      examples:
+        - name: imported
+          payload:
+            specversion: "1.0"
+            id: c90
+            source: /workspaces/2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10
+            type: workspace.reset
+            time: "2026-10-06T10:00:00Z"
+            datacontenttype: application/json
+            data: { reason: import, rev: r90 }
+    activityAppended:
+      name: activity.appended
+      title: Activity entry appended
+      summary: A new entry of the workspace's activity feed (feature activity).
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/ActivityAppendedEvent"
+      examples:
+        - name: renamed
+          payload:
+            specversion: "1.0"
+            id: c46
+            source: /workspaces/2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10
+            type: activity.appended
+            time: "2026-10-06T09:19:00Z"
+            datacontenttype: application/json
+            data:
+              id: a12
+              at: "2026-10-06T09:19:00Z"
+              actor: { id: u_7, name: Grace Hopper, kind: user }
+              operation: update
+              tool: workspace.card.rename
+              auditId: 3e1f2a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b
+              cardIds: [7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33]
+              summary: Renamed Note 1
+              undoable: true
+    notificationCreated:
+      name: notification.created
+      title: Notification delivered to the inbox
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/NotificationCreatedEvent"
+      examples:
+        - name: shared
+          payload:
+            specversion: "1.0"
+            id: "17"
+            source: /me
+            type: notification.created
+            time: "2026-10-06T09:20:00Z"
+            datacontenttype: application/json
+            data:
+              id: n_17
+              workspaceId: 2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10
+              kind: share.granted
+              level: info
+              text: Ada shared Project Y with you (editor)
+              cardId: 5b1c4f7e-0a2d-4c9b-8e3f-1a2b3c4d5e6f
+              createdAt: "2026-10-06T09:20:00Z"
+              readAt: null
+    notificationRead:
+      name: notification.read
+      title: Notifications marked read
+      summary: Sent to every open stream of the user, so other devices update their inbox.
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/NotificationReadEvent"
+    notificationDeleted:
+      name: notification.deleted
+      title: Notification removed from the inbox
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/NotificationDeletedEvent"
+    watchChanged:
+      name: watch.changed
+      title: Card watch created or changed
+      summary: The watch as `GET /me/watches` lists it, after a post (new watch or `subtree` changed) or when `inaccessible` turned on or off. Sent to every open stream of the user.
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/WatchChangedEvent"
+      examples:
+        - name: revoked
+          payload:
+            specversion: "1.0"
+            id: "18"
+            source: /me
+            type: watch.changed
+            time: "2026-10-06T09:21:00Z"
+            datacontenttype: application/json
+            data:
+              id: w_3
+              workspaceId: 2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10
+              cardId: 5b1c4f7e-0a2d-4c9b-8e3f-1a2b3c4d5e6f
+              subtree: true
+              createdAt: "2026-10-06T08:00:00Z"
+              inaccessible: true
+    watchDeleted:
+      name: watch.deleted
+      title: Card watch removed
+      summary: The user stopped watching, or the backend removed the watch after its card's permanent delete.
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/WatchDeletedEvent"
+    userReset:
+      name: user.reset
+      title: Feed position lost
+      summary: The resume position could not be replayed from; the client reads the inbox and the watch list again. The stream continues from the head.
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/UserResetEvent"
+  schemas:
+    CloudEvent:
+      type: object
+      description: CloudEvents 1.0 structured-mode JSON envelope.
+      required: [specversion, id, source, type, time, datacontenttype, data]
+      properties:
+        specversion: { type: string, const: "1.0" }
+        id:
+          type: string
+          description: Checkpoint; same value as the SSE `id:` line.
+        source:
+          type: string
+          format: uri-reference
+          description: "`/workspaces/{ws}`"
+        type: { type: string }
+        subject:
+          type: string
+          description: Card id, for card events.
+        time: { type: string, format: date-time }
+        datacontenttype: { type: string, const: application/json }
+        data: {}
+    CardUpsertedEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          required: [subject]
+          properties:
+            type: { const: card.upserted }
+            data:
+              $ref: "./openapi.yaml#/components/schemas/CardRecord"
+    CardMovedEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          required: [subject]
+          properties:
+            type: { const: card.moved }
+            data:
+              $ref: "./openapi.yaml#/components/schemas/CardRecord"
+    CardDeletedEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          required: [subject]
+          properties:
+            type: { const: card.deleted }
+            data:
+              $ref: "./openapi.yaml#/components/schemas/CardRecord"
+    WorkspaceResetEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type: { const: workspace.reset }
+            data:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  enum: [import, document-replaced, retention, restore]
+                rev:
+                  type: string
+                  description: Workspace rev after the reset.
+    ActivityAppendedEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type: { const: activity.appended }
+            data:
+              $ref: "./openapi.yaml#/components/schemas/ActivityEntry"
+    NotificationCreatedEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type: { const: notification.created }
+            source: { const: /me }
+            data:
+              $ref: "./openapi.yaml#/components/schemas/Notification"
+    NotificationReadEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type: { const: notification.read }
+            source: { const: /me }
+            data:
+              type: object
+              required: [ids, readAt]
+              properties:
+                ids:
+                  type: array
+                  items: { type: string }
+                readAt: { type: string, format: date-time }
+    NotificationDeletedEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type: { const: notification.deleted }
+            source: { const: /me }
+            data:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }
+    WatchChangedEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type: { const: watch.changed }
+            source: { const: /me }
+            data:
+              $ref: "./openapi.yaml#/components/schemas/Watch"
+    WatchDeletedEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type: { const: watch.deleted }
+            source: { const: /me }
+            data:
+              type: object
+              required: [id, workspaceId]
+              properties:
+                id: { type: string }
+                workspaceId: { type: string, format: uuid }
+    UserResetEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type: { const: user.reset }
+            source: { const: /me }
+            data:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  enum: [unknown-position, retention]

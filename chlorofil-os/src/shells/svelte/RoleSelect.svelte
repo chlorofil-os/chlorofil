@@ -1,0 +1,37 @@
+<script lang="ts">
+  /**
+   * A role `<select>` of the Share dialog (spec 06-persistence-sync §9.3), native so keyboard and
+   * screen readers behave as everywhere; `onchange` carries the role picked.
+   */
+  import type { Role } from "@/core";
+  import { fieldSelect } from "@/shell-common/classes";
+  import { roleLabel } from "@/shell-common/share";
+  import type { ShellStrings } from "@/shell-common/strings";
+  import { inputValue } from "./dialogs.svelte";
+
+  let {
+    value,
+    roles,
+    label,
+    disabled = false,
+    strings,
+    onchange,
+  }: {
+    value: Role;
+    roles: readonly Role[];
+    label: string;
+    disabled?: boolean;
+    strings: ShellStrings;
+    onchange?: (role: Role) => void;
+  } = $props();
+  const onChange = (event: Event) => {
+    const next = roles.find((role) => role === inputValue(event));
+    if (next) onchange?.(next);
+  };
+</script>
+
+<select aria-label={label} {value} {disabled} class={fieldSelect} onchange={onChange}>
+  {#each roles as role (role)}
+    <option value={role}>{roleLabel(strings, role)}</option>
+  {/each}
+</select>

@@ -1,0 +1,88 @@
+# Host ports are published on loopback only: 9000 (web) and 4013 (assistant-dev).
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    container_name: chlorofil-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - ./chlorofil-os:/app
+      # Container-only node_modules: the image is Alpine (musl), the host is glibc.
+      - chlorofil-node_modules:/app/node_modules
+    environment:
+      # Vite's file watcher needs polling across the bind mount on Linux
+      # to detect host edits reliably.
+      CHOKIDAR_USEPOLLING: "true"
+      # Bind every interface inside the container; the host port above is loopback only.
+      CHLOROFIL_DEV_HOST: "0.0.0.0"
+      # The dev server's /dev-assistant proxy (?assistant=dev): the assistant-dev service below.
+      CHLOROFIL_DEV_ASSISTANT: ${CHLOROFIL_DEV_ASSISTANT:-http://assistant-dev:4013}
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '2.0'
+
+  # CI on demand (Playwright image, whole repo mounted as CI checks it out):
+  #   docker compose run --rm e2e                          all browser suites
+  #   docker compose run --rm e2e npm run test:e2e -- trash-criteria
+  #   docker compose run --rm e2e npm run check            lint, format, tsc + build, unit tests, comment audit,
+  #                                                      packages, size, contract
+  # Installs its own glibc node_modules when the lockfile is newer; output in chlorofil-os/test/e2e/out/.
+  e2e:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: e2e
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    profiles: ["e2e"]
+    ipc: host
+    working_dir: /repo/chlorofil-os
+    volumes:
+      - .:/repo
+      - chlorofil-e2e-node_modules:/repo/chlorofil-os/node_modules
+    environment:
+      ONLY: ${ONLY:-}
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '4.0'
+
+  # Reference assistant backend for local development (plan decisions 89, 117; never deployed):
+  # contract/dev/assistant.mjs calls a model provider's API with the key from the environment
+  # (the shell's, or the gitignored .env), on the compose network for the web service's
+  # /dev-assistant proxy.
+  #   ANTHROPIC_API_KEY=… docker compose --profile dev-assistant up -d assistant-dev
+  #   OPENAI_API_KEY=… ASSISTANT_MODEL=<id> docker compose --profile dev-assistant up -d assistant-dev
+  assistant-dev:
+    image: node:24-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1
+    container_name: chlorofil-assistant-dev
+    profiles: ["dev-assistant"]
+    user: "${UID:-1000}:${GID:-1000}"
+    command: ["node", "/opt/assistant/assistant.mjs", "--host", "0.0.0.0", "--port", "4013"]
+    ports:
+      - "127.0.0.1:4013:4013"
+    environment:
+      ASSISTANT_PROVIDER: ${ASSISTANT_PROVIDER:-}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-}
+      ASSISTANT_EFFORT: ${ASSISTANT_EFFORT:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+    volumes:
+      - ./contract/dev:/opt/assistant:ro
+
+volumes:
+  chlorofil-node_modules:
+  chlorofil-e2e-node_modules:

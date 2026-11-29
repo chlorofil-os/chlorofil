@@ -1,0 +1,334 @@
+/**
+ * The Vue shell's tiles (decisions 211–215, DS §2.4.2, spec 05-shell §1.6), for `TileGrid.vue`,
+ * `CardThumbnail.vue`, `TileResizeHandle.vue` and `IconGrid.vue`: the grid's measured columns and
+ * the spans `tileSpansIn` resolves, a tile's frame attributes, its resize handle on the tile resize
+ * controller, and a thumbnail's child icons or preview rows (`list`, `table`, decision 189) and
+ * their Open. The rules are shell-common's and core's.
+ */
+import {
+  computed,
+  type ComputedRef,
+  onBeforeUpdate,
+  onScopeDispose,
+  onUpdated,
+  type Ref,
+  type ShallowRef,
+  shallowRef,
+  watch,
+} from "vue";
+import {
+  type CardNode,
+  type CardId,
+  cardTypesRevision,
+  childNumber,
+  childPreviewOf,
+  type ChildPreview,
+  liveIndexOf,
+  onCardTypesChanged,
+  selectRowChildren,
+  selectSummary,
+  type Summary,
+  type ThumbnailSize,
+  type TileBox,
+  type TileGrid,
+  type TileSpan,
+  tileSizeClass,
+} from "@/core";
+import { useWorkspace } from "@/bindings/vue";
+import {
+  type IconGridFold,
+  foldIconGrid,
+  iconGridFit,
+  iconGridStyleOf,
+} from "@/shell-common/icons";
+import { inSelection } from "@/shell-common/selection";
+import { counted, iconTooltip, shownNumber, showsCardId } from "@/shell-common/strings";
+import { attachTileResize, TILE_RESIZE_ATTR } from "@/shell-common/tileResize";
+import {
+  gridFit,
+  gridPacking,
+  gridStyleOf,
+  observeGridColumns,
+  tileGridFor,
+  tileSpanStyleOf,
+  tileSpansIn,
+} from "@/shell-common/tiles";
+import { badgeOf } from "@/shell-common/typeEntries";
+import type { VueShell } from "./shell";
+
+/** The registry's revision as a ref (card types registered or removed), for views and icons. */
+export function useCardTypesRevision(): Readonly<ShallowRef<number>> {
+  const revision = shallowRef(cardTypesRevision());
+  onScopeDispose(
+    onCardTypesChanged(() => {
+      revision.value = cardTypesRevision();
+    }),
+  );
+  return revision;
+}
+
+/**
+ * Card `id`'s summary (spec 04-facts-query §1.2) read live: again on a store change and when card
+ * types are registered or removed (a type registered after the mount gives its cards their facts).
+ */
+export function useSummary(shell: VueShell, id: CardId): ComputedRef<Summary> {
+  const tree = useWorkspace(shell.context.store, (state) => state.tree);
+  const revision = useCardTypesRevision();
+  return computed(() => {
+    void revision.value;
+    return selectSummary(tree.value, id);
+  });
+}
+
+/** A tile grid's state: its attributes and inline style, and the span of each node. */
+export interface TileGridState {
+  readonly packing: ComputedRef<string>;
+  readonly fit: ComputedRef<string>;
+  readonly style: ComputedRef<Record<string, string>>;
+  readonly spans: ComputedRef<readonly TileSpan[]>;
+  /**
+   * The grid as its tiles' resize handles see it (`tileGridFor`), the same object while it keeps.
+   */
+  readonly grid: ComputedRef<TileGrid>;
+}
+
+/**
+ * Keeps keyboard focus on the element focused inside `el` across a re-render (spec 05-shell §2.6:
+ * focus stays on a tile Alt+Shift+←/→ reorders): Vue's keyed diff may move the focused tile's own
+ * node, which drops its focus, so it is focused again once the render is done.
+ */
+export function useKeptFocus(el: Readonly<Ref<HTMLElement | null>>): void {
+  let focused: HTMLElement | null = null;
+  onBeforeUpdate(() => {
+    const active = document.activeElement;
+    focused = active instanceof HTMLElement && el.value?.contains(active) ? active : null;
+  });
+  onUpdated(() => {
+    const was = focused;
+    focused = null;
+    if (was?.isConnected && el.value?.contains(was) && document.activeElement !== was) {
+      was.focus({ preventScroll: true });
+    }
+  });
+}
+
+/**
+ * A grid of child tiles (decisions 211, 212): the container's options over the mount's, each tile
+ * at the span `tileSpansIn` resolves for the columns the grid has (measured on `el`, so `clamp` and
+ * `fit: "row"` follow a resize).
+ */
+export function useTileGrid(
+  shell: VueShell,
+  el: Readonly<Ref<HTMLElement | null | undefined>>,
+  given: () => TileGrid,
+  nodes: () => readonly CardNode[],
+): TileGridState {
+  const { tiles } = shell.context.config;
+  const columns = shallowRef<number | undefined>(undefined);
+  let stop: (() => void) | undefined;
+  watch(
+    el,
+    (grid) => {
+      stop?.();
+      stop = grid
+        ? observeGridColumns(grid, (n) => {
+            columns.value = n;
+          })
+        : undefined;
+    },
+    { immediate: true, flush: "post" },
+  );
+  onScopeDispose(() => stop?.());
+  const grid = computed((previous?: TileGrid) => {
+    const { layout, options, docked } = given();
+    if (
+      previous?.layout === layout &&
+      previous.options === options &&
+      !!previous.docked === !!docked
+    ) {
+      return previous;
+    }
+    return tileGridFor(layout, options, docked);
+  });
+  return {
+    grid,
+    packing: computed(() => gridPacking(tiles, grid.value.options)),
+    fit: computed(() => gridFit(tiles, grid.value.options)),
+    style: computed(() => gridStyleOf(grid.value.options)),
+    spans: computed(() => tileSpansIn(nodes(), tiles, grid.value, columns.value)),
+  };
+}
+
+/**
+ * A tile frame's attributes from its span: its size class, span and the span's custom properties.
+ */
+export function tileSpanAttrs(span: TileSpan): {
+  readonly "data-tile-size": ThumbnailSize;
+  readonly "data-tile-span": string;
+  readonly style: Record<string, string>;
+} {
+  return {
+    "data-tile-size": tileSizeClass(span),
+    "data-tile-span": `${span.cols}x${span.rows}`,
+    style: tileSpanStyleOf(span),
+  };
+}
+
+/** The bar of `node`'s tile, numbered `number`, and whether it is in the multi-selection. */
+export function useTileBar(
+  shell: VueShell,
+  node: () => CardNode,
+  number: () => string,
+): {
+  /** The number shown (by `chrome` and the type's `display`) and the UUID as its tooltip. */
+  readonly bar: ComputedRef<{ readonly number: string; readonly uid: string | undefined }>;
+  readonly summary: ComputedRef<Summary>;
+  readonly selected: Readonly<ShallowRef<boolean>>;
+  /** The rollup count's words ("3 cards"), or "" without children. */
+  readonly countText: (n: number) => string;
+} {
+  const { config } = shell.context;
+  const { store } = shell.context;
+  const id = node().id;
+  const summary = useSummary(shell, id);
+  const selected = useWorkspace(store, (state) => inSelection(state, id));
+  return {
+    bar: computed(() => {
+      const current = node();
+      return {
+        number: shownNumber(config, current, number()),
+        uid: showsCardId(config, current) ? current.id : undefined,
+      };
+    }),
+    summary,
+    selected,
+    countText: (n) =>
+      n > 0 ? counted(n, config.strings.childCountOne, config.strings.childCount) : "",
+  };
+}
+
+/** A summary badge as shown (spec 05-shell §4.11): text and tone, or undefined. */
+export const summaryBadgeOf = badgeOf;
+
+/** The tile resize handle's attributes for `id` at `span` in `grid`, or null when it has none. */
+export function useTileResizeHandle(
+  shell: VueShell,
+  el: Readonly<Ref<HTMLElement | null | undefined>>,
+  id: CardId,
+  span: () => TileSpan,
+  grid: () => TileGrid | undefined,
+): ComputedRef<Record<string, string> | null> {
+  const tree = useWorkspace(shell.context.store, (state) => state.tree);
+  const revision = useCardTypesRevision();
+  const handle = computed(() => {
+    void tree.value;
+    void revision.value;
+    return shell.tileResize.handle(id, span(), grid());
+  });
+  let stop: (() => void) | undefined;
+  watch(
+    [el, () => handle.value !== null],
+    ([handleEl, shown]) => {
+      stop?.();
+      stop = undefined;
+      if (!shown || !handleEl) return;
+      stop = attachTileResize(
+        handleEl,
+        shell.tileResize.session({
+          id,
+          frame: () => handleEl.parentElement,
+          span,
+          grid,
+        }),
+      );
+    },
+    { immediate: true, flush: "post" },
+  );
+  onScopeDispose(() => stop?.());
+  return handle;
+}
+
+/** The attribute that marks a tile's resize handle. */
+export const TILE_RESIZE = TILE_RESIZE_ATTR;
+
+/** One child icon of a thumbnail: the card, its number, Open's name and refusal. */
+export interface ChildIcon {
+  readonly node: CardNode;
+  readonly number: string;
+  readonly label: string;
+  readonly tooltip: string;
+  readonly openWhy: string | null;
+  readonly summary: Summary;
+}
+
+/**
+ * Card `node`'s icon, numbered `number` in the tree (shown by `chrome` and the type's `display`):
+ * "Open <number> <title> <badge>", the tooltip, Open's refusal and the summary.
+ */
+export function childIconOf(
+  shell: VueShell,
+  tree: CardNode,
+  node: CardNode,
+  number: string,
+): ChildIcon {
+  const { config } = shell.context;
+  const shown = shownNumber(config, node, number);
+  const summary = selectSummary(tree, node.id);
+  const badge = badgeOf(summary)?.text ?? "";
+  return {
+    node,
+    number: shown,
+    label: [config.strings.open, shown, node.title, badge].filter(Boolean).join(" "),
+    tooltip: iconTooltip(shown, node.title),
+    openWhy: shell.openWhy(node),
+    summary,
+  };
+}
+
+/**
+ * A click on child `icon`'s Open control (an icon cell, a preview row): zooms in from the clicked
+ * element through the stage controller, unless Open is refused; the click goes no further.
+ */
+export function openChild(shell: VueShell, icon: ChildIcon, event: MouseEvent): void {
+  event.stopPropagation();
+  if (icon.openWhy !== null) return;
+  const from = event.currentTarget instanceof Element ? event.currentTarget : undefined;
+  shell.stage.open(icon.node.id, from);
+}
+
+/** A thumbnail's child preview (decision 189): which, the icons shown and the "+N more". */
+export interface IconGridState {
+  readonly preview: ChildPreview;
+  readonly style: Record<string, string>;
+  readonly fold: IconGridFold<ChildIcon>;
+}
+
+/**
+ * The icons of a thumbnail's children (spec 02-card-types §1): the cells that fit the tile
+ * (`iconGridFit` of its `ctx.tile`; without one, two rows for its size class), "Open <number>
+ * <title> <badge>" each, with Open's refusal.
+ */
+export function useIconGrid(
+  shell: VueShell,
+  parent: () => CardNode,
+  parentNumber: () => string,
+  size: () => ThumbnailSize,
+  tile: () => TileBox | undefined,
+): ComputedRef<IconGridState> {
+  const { store } = shell.context;
+  const tree = useWorkspace(store, (state) => state.tree);
+  return computed(() => {
+    const owner = parent();
+    const preview = childPreviewOf(owner);
+    const fit = iconGridFit(preview, tile(), size());
+    const { shown, more } = foldIconGrid(selectRowChildren(owner), fit.slots);
+    const icons = shown.map((node) =>
+      childIconOf(shell, tree.value, node, childNumber(parentNumber(), liveIndexOf(owner, node))),
+    );
+    return {
+      preview,
+      style: iconGridStyleOf(fit.columns),
+      fold: { shown: icons, more },
+    };
+  });
+}

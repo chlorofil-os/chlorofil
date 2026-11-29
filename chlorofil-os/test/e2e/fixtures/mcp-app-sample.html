@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sample MCP app</title>
+    <style>
+      body {
+        font: 14px system-ui, sans-serif;
+        margin: 12px;
+        background: var(--color-background-primary, #fff);
+        color: var(--color-text-primary, #000);
+      }
+      button, input, #consume { margin: 2px; }
+      #consume { padding: 8px; border: 1px dashed var(--color-border-primary, #888); }
+      output { display: block; font: 12px ui-monospace, monospace; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <p>Theme: <b id="theme">?</b> · read-only <b id="readonly">?</b> · loaded <span id="loaded"></span></p>
+    <p>Count: <b id="count">?</b></p>
+    <p>Tools: <span id="tools"></span></p>
+    <button id="inc">Increment</button>
+    <button id="del">Delete root child</button>
+    <input id="other" placeholder="other card id" />
+    <button id="write-other">Write other card</button>
+    <button id="fetch">Fetch example.com</button>
+    <button id="link">Open link</button>
+    <div id="consume" tabindex="0">Consume Escape</div>
+    <output id="r-del"></output>
+    <output id="r-other"></output>
+    <output id="r-fetch"></output>
+    <output id="r-csp"></output>
+    <output id="r-link"></output>
+    <output id="r-input"></output>
+    <output id="r-partial"></output>
+    <output id="r-cancelled"></output>
+    <script>
+      /*
+       * A sample MCP Apps view for the Phase 8a checks: the handshake, a counter persisted with
+       * `<type>.setState` (summary "Count N"), buttons that attempt forbidden calls, a CSP-blocked
+       * fetch, `ui/open-link`, a tool `reset` the host may call (listed by `tools/list` with a
+       * read-only annotation, `appCapabilities.tools`, for Phase 10), and the ChloroFilOS key
+       * relay (`chlorofil/notifications/key`) for keys nobody in the app claimed.
+       */
+      const $ = (id) => document.getElementById(id);
+      const pending = new Map();
+      let seq = 0;
+      let count = 0;
+      let prefix = "";
+      document.getElementById("loaded").textContent = String(Math.random()).slice(2, 8);
+      const send = (m) => parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
+      const request = (method, params = {}) =>
+        new Promise((resolve) => {
+          const id = `app-${++seq}`;
+          pending.set(id, resolve);
+          send({ id, method, params });
+        });
+      const notify = (method, params = {}) => send({ method, params });
+      const outcome = (m) => JSON.stringify(m.error ? { error: m.error.message } : { isError: !!m.result?.isError, text: m.result?.content?.[0]?.text });
+      const call = (name, args) => request("tools/call", { name, arguments: args });
+      const render = () => ($("count").textContent = String(count));
+      const save = () => call(prefix + "setState", { state: { count }, summary: { text: `Count ${count}` } });
+      const setTheme = (t) => ($("theme").textContent = t);
+
+      window.addEventListener("message", (e) => {
+        if (e.source !== parent) return;
+        const m = e.data;
+        if (!m || m.jsonrpc !== "2.0") return;
+        if (m.id !== undefined && m.method === undefined) {
+          pending.get(m.id)?.(m);
+          pending.delete(m.id);
+          return;
+        }
+        if (m.method === "ui/notifications/host-context-changed" && m.params?.theme) setTheme(m.params.theme);
+        if (m.method === "ui/notifications/tool-input") $("r-input").textContent = JSON.stringify(m.params);
+        if (m.method === "ui/notifications/tool-input-partial") $("r-partial").textContent = JSON.stringify(m.params);
+        if (m.method === "ui/notifications/tool-cancelled") $("r-cancelled").textContent = JSON.stringify(m.params);
+        if (m.method === "ui/resource-teardown") send({ id: m.id, result: {} });
+        if (m.method === "tools/list") {
+          send({
+            id: m.id,
+            result: {
+              tools: [
+                {
+                  name: "reset",
+                  title: "Reset counter",
+                  description: "Sets the counter back to 0.",
+                  inputSchema: { type: "object", properties: {} },
+                  annotations: { readOnlyHint: true },
+                },
+              ],
+            },
+          });
+        }
+        if (m.method === "tools/call") {
+          if (m.params?.name === "reset") {
+            count = 0;
+            render();
+            save().then(() => send({ id: m.id, result: { content: [{ type: "text", text: "reset" }], structuredContent: { count } } }));
+          } else send({ id: m.id, error: { code: -32601, message: "unknown tool" } });
+        }
+      });
+
+      $("inc").addEventListener("click", () => {
+        count += 1;
+        render();
+        save();
+      });
+      $("del").addEventListener("click", async () => {
+        $("r-del").textContent = outcome(await call("workspace.card.delete", { cardId: $("other").value || "root" }));
+      });
+      $("write-other").addEventListener("click", async () => {
+        const m = await call(prefix + "setState", { cardId: $("other").value, state: { count: 999 } });
+        $("r-other").textContent = outcome(m);
+      });
+      $("fetch").addEventListener("click", () => {
+        fetch("https://example.com/").then(
+          () => ($("r-fetch").textContent = "fetched"),
+          (err) => ($("r-fetch").textContent = `blocked: ${err.message}`),
+        );
+      });
+      document.addEventListener("securitypolicyviolation", (e) => {
+        $("r-csp").textContent = `${e.violatedDirective} ${e.blockedURI}`;
+      });
+      $("link").addEventListener("click", async () => {
+        $("r-link").textContent = outcome(await request("ui/open-link", { url: "https://example.com/" }));
+      });
+      $("consume").addEventListener("keydown", (e) => {
+        if (e.key === "Escape") e.preventDefault();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.defaultPrevented || e.target.matches?.("input, textarea, select, [contenteditable]")) return;
+        const mod = e.ctrlKey || e.metaKey;
+        const key = e.key.toLowerCase();
+        if (key !== "escape" && !(mod && (key === "k" || key === "z" || e.code === "Backslash"))) return;
+        notify("chlorofil/notifications/key", {
+          key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, shiftKey: e.shiftKey,
+        });
+      });
+
+      (async () => {
+        const init = await request("ui/initialize", {
+          protocolVersion: "2026-01-26",
+          appInfo: { name: "chlorofil-sample", version: "1.0.0" },
+          appCapabilities: { tools: { listChanged: false } },
+        });
+        setTheme(init.result?.hostContext?.theme ?? "?");
+        $("readonly").textContent = String(init.result?.hostContext?.readOnly ?? "?");
+        notify("ui/notifications/initialized");
+        const list = await request("tools/list");
+        const names = (list.result?.tools ?? []).map((t) => t.name);
+        $("tools").textContent = names.join(" ");
+        prefix = (names.find((n) => n.endsWith(".getState")) ?? "").replace(/getState$/, "");
+        const st = await call(prefix + "getState", {});
+        count = st.result?.structuredContent?.state?.count ?? 0;
+        render();
+        document.body.dataset.ready = "true";
+      })();
+    </script>
+  </body>
+</html>
