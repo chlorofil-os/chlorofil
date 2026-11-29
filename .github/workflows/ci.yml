@@ -124,9 +124,7 @@ jobs:
           retention-days: 14
 
   # Release: on a `v*` tag only, once check, fuzz and e2e passed, build the seven
-  # packages and stage them on npm, core first, through trusted publishing (the packages trust
-  # this workflow, so no token; provenance is automatic). A maintainer approves the staged
-  # versions on npmjs.com.
+  # packages and stage them on npm (trusted publishing), core first.
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [check, fuzz, e2e]

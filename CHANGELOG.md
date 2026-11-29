@@ -13,9 +13,7 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [0.1.1] - 2026-11-29
 
-No functional change. The first release published through npm trusted publishing: the release
-workflow authenticates by its identity, with no token, and a maintainer approves the staged
-packages.
+No functional change. Published through npm trusted publishing.
 
 ## [0.1.0] - 2026-11-29
 
