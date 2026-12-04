@@ -388,7 +388,11 @@ await block("C2", { hash: `#/c/${C2a.id}` }, async ({ page }) => {
         (e) =>
           e.getAttribute("aria-label") ??
           [...e.childNodes]
-            .filter((n) => n.nodeName !== "KBD")
+            .filter(
+              (n) =>
+                n.nodeType === Node.TEXT_NODE ||
+                (n.nodeType === Node.ELEMENT_NODE && n.nodeName !== "KBD"),
+            )
             .map((n) => n.textContent)
             .join("")
             .trim(),
