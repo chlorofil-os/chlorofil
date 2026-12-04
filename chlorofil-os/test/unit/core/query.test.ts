@@ -168,6 +168,42 @@ describe("queryCards", () => {
     expect(cut.total).toBe(3);
   });
 
+  it("pages with offset: items from [offset, offset + limit), the total uncut (decision 269)", () => {
+    const { tree } = workspace();
+    const page = (offset: number, limit?: number) => {
+      const result = queryCards(tree, ROOT_ID, {
+        types: ["todo"],
+        offset,
+        ...(limit === undefined ? {} : { limit }),
+      });
+      if (isRefusal(result)) throw new Error(result.reason);
+      return { items: result.items.map((i) => i.meta.id), total: result.total };
+    };
+    expect(page(0, 2)).toEqual({ items: ["a1", "a2"], total: 3 });
+    expect(page(2, 2)).toEqual({ items: ["b1"], total: 3 });
+    expect(page(1)).toEqual({ items: ["a2", "b1"], total: 3 });
+    expect(page(5, 2)).toEqual({ items: [], total: 3 });
+    const sorted = queryCards(tree, ROOT_ID, {
+      types: ["todo"],
+      sort: [{ meta: "id", dir: "desc" }],
+      offset: 1,
+      limit: 1,
+      group: { fact: "todo.open" },
+    });
+    if (isRefusal(sorted)) throw new Error(sorted.reason);
+    expect(sorted.items.map((i) => i.meta.id)).toEqual(["a2"]);
+    expect(sorted.groups?.map((g) => g.items.map((i) => i.meta.id))).toEqual([["a2"]]);
+  });
+
+  it("refuses an offset that is not a non-negative integer", () => {
+    expect(queryProblem({ offset: 0 })).toBe(true);
+    expect(queryProblem({ offset: 600, limit: 500 })).toBe(true);
+    for (const offset of [-1, 1.5, "2", null]) {
+      const bad = queryProblem({ offset });
+      expect(isRefusal(bad) && bad.code).toBe("invalidArguments");
+    }
+  });
+
   it("checks the query shape", () => {
     expect(queryProblem({ types: ["todo"], where: [{ fact: "x", op: "gt", value: 1 }] })).toBe(
       true,
@@ -374,6 +410,7 @@ describe("ctx.read, ctx.query, ctx.watch", () => {
     if (!own) throw new Error("no ctx");
     expect(ids(own.query({ types: ["todo"] }))).toEqual(["a1", "a2"]);
     expect(ids(own.read("b1") as Refusal)).toBe("outsideScope");
+    expect(ids(ctx.query({ types: ["todo"], offset: 1, limit: 1 }))).toEqual(["a2"]);
   });
 
   it("watch calls back only when the result changes, and stops at unmount", () => {
@@ -409,6 +446,23 @@ describe("workspace.card.query", () => {
       "meta",
       "summary",
     ]);
+  });
+
+  it("takes offset: a later page, the total uncut; a negative offset is refused", () => {
+    const { registry } = setup();
+    const result = registry.callToolSync(
+      "workspace.card.query",
+      { types: ["todo"], offset: 1, limit: 1 },
+      "ui",
+    );
+    const content = result.structuredContent;
+    if (!isPlainObject(content) || !Array.isArray(content["items"])) throw new Error("no items");
+    expect(content["total"]).toBe(3);
+    const first: unknown = content["items"][0];
+    expect(content["items"]).toHaveLength(1);
+    expect(isPlainObject(first) && isPlainObject(first["meta"]) && first["meta"]["id"]).toBe("a2");
+    const bad = registry.callToolSync("workspace.card.query", { offset: -1 }, "ui");
+    expect(bad.isError).toBe(true);
   });
 
   it("keeps the assistant inside its scope", () => {

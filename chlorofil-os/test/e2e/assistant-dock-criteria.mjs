@@ -13,7 +13,8 @@
  * server's `/dev-assistant` proxy and the reference backend (contract/dev/assistant.mjs). F1–F5
  * (dev server, stub): the 64KB limit in `isValid` (F1), no planted history from a caller other
  * than `ui` (F2), the unavailable line over an existing transcript (F3), tool rows named by the
- * target's title now and a create row by the card it made (F4), assistant names per parent (F5).
+ * target's title now and a create row by the card it made (F4), assistant names per parent (F5),
+ * a tool row's target and a `#/c/<id>` link in the text open the card on the stage (F6).
  * G1, G3–G5 (dev server, stub): Stop before any text saves the stopped
  * notice (G1), Send disabled with the composer (G3), the transcript at its bottom once the
  * unavailable line shows (G4), Undo where the history says, the same after a reload (G5).
@@ -121,7 +122,7 @@ const rows = (page) =>
       tool: e.getAttribute("data-tool"),
       status: e.getAttribute("data-status"),
       text: e.innerText.replace(/\s+/g, " ").trim(),
-      undo: !!e.querySelector("button"),
+      undo: !!e.querySelector("button[data-assistant-undo]"),
     })),
   );
 const running = (page) =>
@@ -498,7 +499,7 @@ await criterion("C2", async () => {
   );
   const offered = r.map((x) => x.undo);
   await page
-    .locator(`${ASIDE} li[data-tool="card.note.append"] button`, { hasText: "Undo" })
+    .locator(`${ASIDE} li[data-tool="card.note.append"] button[data-assistant-undo]`)
     .click();
   await until(async () => (await getCard(page, note.meta.id)).data.text === "Task one\nTask two");
   const after = (await getCard(page, note.meta.id)).data;
@@ -941,6 +942,41 @@ await criterion("F5", async () => {
     'F5 default assistant names: "Assistant 1" under root, "Alpha assistant 1" and "… 2" under Alpha (no duplicate across parents)',
     J(titles) === J(["Assistant 1", "Alpha assistant 1", "Alpha assistant 2"]),
     J(titles),
+  );
+  await context.close();
+});
+
+await criterion("F6", async () => {
+  const { context, page } = await fresh();
+  const sprint = await create(page, "root", "Sprint");
+  const x = await create(page, sprint, "Project X");
+  const y = await create(page, sprint, "Project Y");
+  await create(page, x, "X child");
+  await create(page, y, "Y child");
+  await dockAssistant(page, sprint);
+  await useStub(
+    page,
+    `[{ toolCalls: [{ name: "workspace.card.rename", args: { cardId: "${x}", title: "Renamed X" } }] },
+      { text: "Renamed. See [Project Y](#/c/${y}) and [Gone](#/c/00000000-0000-4000-8000-000000000000)." }]`,
+  );
+  await ask(page, "Rename X.", async (p) => (await rows(p)).some((r) => r.status === "done"));
+  const link = page.locator(`${ASIDE} button[data-assistant-card-link="${y}"]`);
+  await until(async () => (await link.count()) === 1);
+  const linkText = (await link.innerText()).trim();
+  await page
+    .locator(`${ASIDE} li[data-tool="workspace.card.rename"] button[data-assistant-open]`)
+    .click();
+  const openedRow = await until(async () => (await stageCard(page)) === x);
+  await link.click();
+  const openedLink = await until(async () => (await stageCard(page)) === y);
+  await page.locator(`${ASIDE} button[data-assistant-card-link^="0000"]`).click();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const stayed = (await stageCard(page)) === y;
+  const dialogs = await page.locator('[role="dialog"], [role="alertdialog"]').count();
+  R.record(
+    "F6 a tool row's target title opens the card on the stage; a #/c/<id> link in the reply shows its label and opens the card without a confirmation; a link to a missing card does nothing",
+    !!openedRow && !!openedLink && linkText === "Project Y" && stayed && dialogs === 0,
+    J({ openedRow, openedLink, linkText, stayed, dialogs, stage: await stageCard(page) }),
   );
   await context.close();
 });

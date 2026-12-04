@@ -21,7 +21,16 @@ import {
   type MetaField,
   type ObjectSchema,
 } from "@/core";
-import { compareValues, fieldName, fieldText, isoDay, parseFieldText, textOf } from "./layouts";
+import {
+  compareValues,
+  fieldName,
+  fieldText,
+  isoDay,
+  isTitleColumn,
+  parseFieldText,
+  textOf,
+  withTitleColumn,
+} from "./layouts";
 import { fill, type ShellStrings } from "./strings";
 
 /** Where a source's value comes from: a fact, a meta field or a runtime field. */
@@ -398,14 +407,15 @@ export function editList<T>(list: readonly T[], edit: ListEdit): T[] {
 }
 
 /**
- * The table's columns as the list editor shows them: `options.columns`, else the table's default
- * (`tableColumns`): the title, every runtime field, the first six facts.
+ * The table's columns as the list editor shows them, as `tableColumns` draws them:
+ * `options.columns` with the title first when they name none (decision 276), else the table's
+ * default: the title, every runtime field, the first six facts.
  */
 export function columnList(
   options: CardLayoutOptions,
   groups: readonly SourceGroup[],
 ): LayoutColumn[] {
-  if (options.columns) return [...options.columns];
+  if (options.columns) return withTitleColumn(options.columns);
   const of = (kind: SourceKind) => groups.find((g) => g.kind === kind)?.options ?? [];
   return [
     { ref: { meta: "title" } },
@@ -426,7 +436,7 @@ export function columnLabel(
   strings: ShellStrings,
 ): string {
   if (column.label) return column.label;
-  if ("meta" in column.ref && column.ref.meta === "title") return strings.layoutTitleColumn;
+  if (isTitleColumn(column)) return strings.layoutTitleColumn;
   return findSource(groups, column.ref)?.label ?? fieldName(column.ref);
 }
 

@@ -487,17 +487,17 @@ async function parityB() {
     const tree = (label) =>
       page
         .locator(`#chlorofil-nav-panel [role=tree][aria-label="${label}"] [role=treeitem]`)
-        .evaluateAll((rows) => rows.map((r) => r.getAttribute("aria-label")));
+        .evaluateAll((rows) => rows.map((r) => r.textContent.trim()));
     const r = {
       pinned: await tree("Pinned"),
       recent: await tree("Recent"),
       jump: await page
         .locator("#chlorofil-nav-panel")
-        .getByRole("button", { name: "Jump to card", exact: true })
+        .getByRole("button", { name: "Jump to…", exact: true })
         .count(),
     };
     await R.check(
-      'PB P1a the panel shows Pinned (Delta, Eta), Recent (Epsilon first; Gamma, the focus, not listed, spec 05-shell §2.9) and a "Jump to card" button',
+      'PB P1a the panel shows Pinned (Delta, Eta), Recent (Epsilon first; Gamma, the focus, not listed, spec 05-shell §2.9) and a "Jump to…" button',
       () => ({
         ok:
           J(r.pinned) === J(["Delta", "Eta"]) &&
@@ -520,7 +520,7 @@ async function parityB() {
     }));
     await page
       .locator("#chlorofil-nav-panel")
-      .getByRole("button", { name: "Jump to card", exact: true })
+      .getByRole("button", { name: "Jump to…", exact: true })
       .click();
     const opened = await switcher(page)
       .waitFor({ timeout: 2000 })

@@ -11,6 +11,7 @@ import type { CardId, Stamp, WorkspaceId, WorkspaceState } from "./model";
 import type { Refusal } from "./refusal";
 import type { ResourceContents, ResourceDescriptor } from "./resources";
 import type { TileConfig, TileOptions } from "./tiles";
+import type { ToolPermissionRow } from "./toolPermissions";
 import type { WorkspaceAction, WorkspaceStore } from "./workspace";
 
 /**
@@ -230,6 +231,11 @@ export interface CommandRegistry {
    * Sorted `<CallerKind>:<tool>` keys or `*` rules configured by the host policy (decision 265).
    */
   readonly policyApprovals: () => readonly string[];
+  /**
+   * The tool permission matrix (spec 07-commands §4.3, decision 273): every tool a non-`ui` caller
+   * sees, with what a call from each caller kind does under the current pre-approvals.
+   */
+  readonly toolPermissions: () => readonly ToolPermissionRow[];
 }
 
 export interface RegistryOptions {

@@ -30,7 +30,10 @@ type CardRef = { ref: CardId };                     // a reference value (01-mod
   context.
 - Rollups reach any depth: each summary already holds its children's rolled-up facts.
 - `container` sums number facts by key and passes nothing else; a type aggregates other values
-  itself (decision 148).
+  itself (decision 148). A child type's `rollupFacts` (02-card-types §2.1) names the number facts
+  a container may sum from its cards, so a rank or a percentage stays out; absent, every number
+  fact is summed. A container child's facts are already its own sums and pass through (decision
+  277).
 - Children publish only through their summary. No card dispatches `setData` on another card; a
   parent may create (`addChild`) and open children, never edit, move or delete them.
 - Bin contents (trash, archives, decision 159) are not in their owner's rollup.
@@ -118,11 +121,12 @@ interface CardQuery {
   sort?: SortKey[];          // ≤ 3; absent = outline order (`ids`: given order)
   group?: FieldRef;
   limit?: number;            // 1–500, default 100 (QUERY_LIMIT, MAX_QUERY_LIMIT)
+  offset?: number;           // integer ≥ 0, default 0: matches skipped before the page (decision 269)
 }
 interface CardRead { meta: CardMeta; summary: Summary; location: string } // root..parent, " › "
 interface CardQueryResult {
-  items: CardRead[];                                         // cut at limit
-  total: number;                                             // before limit
+  items: CardRead[];                                         // [offset, offset + limit)
+  total: number;                                             // before offset and limit
   groups?: { value: JsonValue | null; items: CardRead[] }[]; // partition of items
 }
 
@@ -141,6 +145,9 @@ interface ReadContext {        // on ThumbnailContext and FullContext, not on ic
 - `query(q)`: cards inside the scope root (or `under`) matching every given field. Bin contents
   (trash, archives) and the templates card's descendants are skipped. `invalidArguments` for a
   query outside the schema; `outsideScope` / `notFound` for `under`.
+- Paging (decision 269): `items` are the ordered matches from `offset` up to `offset + limit`;
+  `total` counts every match; `groups` partition the page's items. `workspace.card.query`
+  (07-commands §5) takes the same `offset`.
 - After unmount `read` and `query` return `unmounted`, `watch` a no-op unsubscribe.
 - `watch` calls back after a workspace change that changes the result, not at once; it ends at
   unmount. Unchanged cards keep their `CardRead` object and an unchanged result its object.

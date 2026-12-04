@@ -12,7 +12,8 @@ conversation. It is not a `leaf: true` type (it opens on the stage and docks).
 
 - **Scope by position**: the card works on its parent's subtree (§3); any number, any depth;
   moving the card moves its scope.
-- **Views**: full view = conversation (messages; per tool call a row with tool title, target,
+- **Views**: full view = conversation (messages; per tool call a row with tool title, target
+  (a button that opens the card, `workspace.nav.focus`, while it is live and out of the bin),
   status and "Undo" for mutating calls; turn notices), input, Send / Stop. Thumbnail and summary:
   the last text; summary also the number of questions. Opened on the stage or docked beside it
   (05-shell "Dock").
@@ -167,7 +168,10 @@ Messages or OpenAI Chat Completions, decision 117), via `/dev-assistant` (`?assi
 - **No planted conversations**: assistant cards created or imported by callers other than `ui`
   start empty (`workspace.card.create` ignores `data`, `workspace.import` resets it).
 - **Output**: plain text with minimal Markdown (emphasis, lists, code); no remote images; links
-  shown with the full URL, opened on click through the `ui/open-link` confirmation.
+  shown with the full URL, opened on click through the `ui/open-link` confirmation. A link to a
+  card of the workspace (`#/c/<id>`, 05-shell §2.5) shows its label and opens the card through
+  `workspace.nav.focus` with no confirmation; a missing or binned card does nothing. The system
+  prompt asks the model to link cards that way.
 - **Private paths** (decision 165): the context and tool results hold only what the store holds,
   i.e. what the backend sent the user.
 - **Audit**: every call is audited with caller `assistant` and undoable.

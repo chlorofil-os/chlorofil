@@ -24,21 +24,16 @@ export interface BackendLink {
    * reconnect publishes once.
    */
   readonly publishSchemas: () => void;
-  /** The bearer scheme's `loginUrl`, for a 401 (spec 06-persistence-sync §8). */
+  /**
+   * The `loginUrl` of the auth scheme the client uses, for a 401 (spec 06-persistence-sync §8,
+   * decision 272).
+   */
   readonly loginUrl: () => string | undefined;
   /**
    * Advertises `features.import`: a replacing import goes to `POST …/import` (spec
    * 06-persistence-sync §8).
    */
   readonly imports: () => boolean;
-}
-
-/**
- * Where a mode keeps its device cache (spec 06-persistence-sync §1.1): one `localStorage` entry.
- */
-export interface CacheStore {
-  readonly read: () => unknown;
-  readonly write: (value: unknown) => void;
 }
 
 /** The standing `error` status (spec 06-persistence-sync §8). */

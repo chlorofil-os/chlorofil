@@ -46,7 +46,6 @@ import { captureExit } from "@/shell-common/overlays";
 import type { PanelFocus, PanelSnapshot } from "@/shell-common/panelController";
 import { attachResizeHandle } from "@/shell-common/resizeHandle";
 import { focusStageHeading } from "@/shell-common/stageHeading";
-import { jumpLabel } from "@/shell-common/strings";
 import { NAV_PANEL_ID, NAV_TREE_IDS, PANEL_TOGGLE_ATTR, PEEK_BLOCKERS } from "@/shell-common/tree";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { iconButton, iconSpan } from "./controls";
@@ -294,7 +293,6 @@ export class LitNavPanel extends ShellElement {
       <div class="shrink-0 px-2 py-2">
         <button
           type="button"
-          aria-label=${jumpLabel(strings)}
           aria-keyshortcuts=${modKeyShortcut("K")}
           class=${JUMP_CLASS}
           @click=${jump}

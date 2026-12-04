@@ -22,6 +22,7 @@ import type { Refusal } from "./refusal";
 import type { CardMeta, ChildSummary, IconRef, Summary } from "./registry";
 import type { ResourceContents } from "./resources";
 import { gridOptionsProblem, type TileFit, type TilePacking, type TileSpan } from "./tiles";
+import type { ToolPermissionRow } from "./toolPermissions";
 import type { BinItem } from "./trash";
 
 /**
@@ -255,12 +256,16 @@ export interface ToolApprovalsList {
 }
 
 /**
- * The tool approvals card's full view tools (decision 265): `list` calls `ui.toolApprovals.list`
- * and `revoke` calls `ui.toolApprovals.set` with `allowed: false` as caller `ui`.
+ * The tool approvals card's full view tools (decision 265, 273): `list` calls
+ * `ui.toolApprovals.list`, `revoke` and `grant` call `ui.toolApprovals.set` with `allowed` false or
+ * true, and `permissions` calls `ui.toolPermissions.list` (spec 07-commands §4.3), all as caller
+ * `ui`.
  */
 export interface ApprovalsSwitch {
   readonly list: () => ToolApprovalsList | Refusal;
   readonly revoke: (key: string, scope: "session" | "always") => true | Refusal;
+  readonly grant: (key: string, scope: "session" | "always") => true | Refusal;
+  readonly permissions: () => readonly ToolPermissionRow[] | Refusal;
 }
 
 /** A bin's items (spec 03-views §1, 01-model §4), newest first. */

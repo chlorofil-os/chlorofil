@@ -16,7 +16,7 @@
  *   (`FRAMEWORK`). So separately built packages and plugins share one core and one copy per
  *   framework, resolved once by the host's bundler or import map.
  * - A package's `externals` (decision 238) name `src` modules another package ships as its entry:
- *   the native wrappers of `vue`, `svelte`, `solid` and `lit` import `<chlorofil-workspace>` from
+ *   the native wrappers of `react`, `vue`, `svelte`, `solid` and `lit` import `<chlorofil-workspace>` from
  *   `@chlorofil-os/elements` (a dependency of theirs) instead of bundling the Web Components shell
  *   (`packageExternal`, and the same specifier in their declarations). `vue` carries the native
  *   Vue shell (`.vue` files, `@vitejs/plugin-vue`), `svelte` the native Svelte shell and its
@@ -26,10 +26,13 @@
  * - `core` also ships `dist/sandbox-proxy.html` (export `./sandbox-proxy.html`), a copy of
  *   `public/sandbox-proxy.html`, the page an app serves at `/sandbox-proxy.html` on its
  *   `sandboxOrigin` (spec 02-card-types §5.3); the dev host serves the `public/` original.
- * - `react` also ships `dist/tailwind.preset.js` (the app's `chlorofil` preset, its
- *   `chlorofilContent` aimed at the package's own `dist/**\/*.js`) and `dist/theme.css`; `elements`
- *   ships `dist/theme.css` (its shadow-root stylesheet is inlined in the bundle, spec
- *   09-architecture §5).
+ * - `react`, `vue`, `svelte`, `solid` and `lit` also ship `dist/tailwind.preset.js` (the app's
+ *   `chlorofil` preset, its `chlorofilContent` aimed at the package's own `dist/**\/*.js`) and
+ *   `dist/theme.css`; `elements` ships `dist/theme.css` (its shadow-root stylesheet is inlined in
+ *   the bundle, spec 09-architecture §5).
+ * - `vue`, `svelte`, `solid` and `lit` also ship `dist/icons.js` with its declarations (export
+ *   `./icons`, decision 282): `src/shell-common/shellIcons.ts` transpiled alone, the SVG markup a
+ *   host hands the native shell as `iconResolver`.
  * - Every package ships `.d.ts` (`declarationsOf`): `tsc`'s declarations of the modules it
  *   contains, their `@/` and extensionless imports rewritten to `.js` paths and core specifiers.
  *   The CLI then type-checks every public entry as a consumer would (`checkPackageTypes`).
@@ -77,6 +80,7 @@ const LICENSE = join(APP, "..", "LICENSE");
 const NOTICES = join(APP, "..", "THIRD-PARTY-NOTICES.md");
 const INDEX_CSS = join(SRC, "index.css");
 const SANDBOX_PROXY = join(APP, "public", "sandbox-proxy.html");
+const SHELL_ICONS = join(SRC, "shell-common", "shellIcons.ts");
 export const PACKAGES_DIR = join(APP, "packages");
 export const CORE = "@chlorofil-os/core";
 
@@ -87,7 +91,7 @@ const FRAMEWORK =
 /** The native Solid shell's JSX files, vite-plugin-solid's alone (vite.config.ts, decision 241). */
 const SOLID_JSX = /[\\/]src[\\/]shells[\\/]solid[\\/][^?]*\.tsx(\?|$)/;
 
-/** The `preset.js` glob that becomes the package's own files in `react`'s copy. */
+/** The `preset.js` glob that becomes the package's own files in a package's copy. */
 const PRESET_GLOB = '"src/**/*.{ts,tsx}"';
 const PACKAGE_GLOB = '"**/*.js"';
 
@@ -95,15 +99,22 @@ const PACKAGE_GLOB = '"**/*.js"';
 const ELEMENTS_EXTERNAL = { "elements/workspace": "@chlorofil-os/elements" };
 
 /**
- * Each package but `core`: the `src` modules its entry re-exports, its extra files, and its
- * `externals` (`src` module without extension → the package specifier it is imported from).
+ * Each package but `core`: the `src` modules its entry re-exports, its extra files (`preset`: the
+ * Tailwind preset; `icons`: the `./icons` module), and its `externals` (`src` module without
+ * extension → the package specifier it is imported from).
  */
 const BUNDLED = {
-  react: { modules: ["mount.tsx", "adapters/react.ts", "bindings/react.ts"], preset: true },
+  react: {
+    modules: ["mount.tsx", "adapters/react.ts", "bindings/react.ts", "wrappers/react.ts"],
+    externals: ELEMENTS_EXTERNAL,
+    preset: true,
+  },
   elements: { modules: ["elements/workspace.ts", "elements/card.ts", "builtins/index.ts"] },
   vue: {
     modules: ["shells/vue/mount.ts", "bindings/vue.ts", "adapters/vue.ts", "wrappers/vue.ts"],
     externals: ELEMENTS_EXTERNAL,
+    preset: true,
+    icons: true,
   },
   svelte: {
     modules: [
@@ -113,6 +124,8 @@ const BUNDLED = {
       "wrappers/svelte.ts",
     ],
     externals: ELEMENTS_EXTERNAL,
+    preset: true,
+    icons: true,
   },
   solid: {
     modules: [
@@ -122,10 +135,14 @@ const BUNDLED = {
       "wrappers/solid.ts",
     ],
     externals: ELEMENTS_EXTERNAL,
+    preset: true,
+    icons: true,
   },
   lit: {
     modules: ["shells/lit/mount.ts", "bindings/lit.ts", "adapters/lit.ts", "wrappers/lit.ts"],
     externals: ELEMENTS_EXTERNAL,
+    preset: true,
+    icons: true,
   },
 };
 
@@ -153,7 +170,7 @@ const BUNDLED_INPUTS = [
 ];
 
 /** Packages that ship the optional default `theme.css` (spec 09-architecture §7). */
-const THEMED = new Set(["react", "elements"]);
+const THEMED = new Set(["react", "elements", "vue", "svelte", "solid", "lit"]);
 
 const ENTRY = "\0chlorofil-package-entry";
 
@@ -323,6 +340,21 @@ function packagePreset() {
   return source.replace(PRESET_GLOB, PACKAGE_GLOB);
 }
 
+/**
+ * Writes `dist/icons.js` and `dist/icons.d.ts` (export `./icons`): `shellIcons.ts`, which imports
+ * nothing, transpiled on its own, and its declarations as `emitDeclarations` gives them.
+ */
+function writeIcons(outDir, declarations) {
+  const { outputText } = ts.transpileModule(readFileSync(SHELL_ICONS, "utf8"), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+    fileName: SHELL_ICONS,
+  });
+  if (ts.preProcessFile(outputText, true, true).importedFiles.length)
+    throw new Error("src/shell-common/shellIcons.ts: expected no imports");
+  writeFileSync(join(outDir, "icons.js"), outputText);
+  writeFileSync(join(outDir, "icons.d.ts"), declarations.get("shell-common/shellIcons"));
+}
+
 /** `diagnostics` as one error, or nothing when there are none. */
 function throwDiagnostics(what, diagnostics) {
   if (!diagnostics.length) return;
@@ -464,7 +496,10 @@ function writeDeclarations(name, outDir, declarations) {
   }
 }
 
-/** The names a built ES module (Rollup output: `export { … }` lists) exports. */
+/**
+ * The names a built ES module exports: Rollup's `export { … }` lists, and the exported `const` and
+ * `function` declarations of a transpiled module (`writeIcons`).
+ */
 function jsExports(file) {
   const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.ES2022);
   const names = [];
@@ -475,6 +510,17 @@ function jsExports(file) {
       names.push(...statement.exportClause.elements.map((element) => element.name.text));
     } else if (ts.isExportDeclaration(statement) || ts.isExportAssignment(statement)) {
       throw new Error(`${file}: unexpected export form`);
+    } else if (
+      ts.canHaveModifiers(statement) &&
+      ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+    ) {
+      if (ts.isFunctionDeclaration(statement) && statement.name) names.push(statement.name.text);
+      else if (
+        ts.isVariableStatement(statement) &&
+        statement.declarationList.declarations.every((d) => ts.isIdentifier(d.name))
+      )
+        names.push(...statement.declarationList.declarations.map((d) => d.name.text));
+      else throw new Error(`${file}: unexpected export form`);
     }
   }
   return names;
@@ -512,14 +558,16 @@ function checkCoreExports(names) {
 }
 
 /**
- * The public entries of the named packages (`@chlorofil-os/<name>`, and core's named deep
- * modules) as a consumer resolves them: `[specifier, built .js file]`.
+ * The public entries of the named packages (`@chlorofil-os/<name>`, core's named deep modules and
+ * the `./icons` module of the packages that ship one) as a consumer resolves them: `[specifier,
+ * built .js file]`.
  */
 function publicEntries(names) {
   const entries = [];
   for (const name of names) {
     const dist = join(PACKAGES_DIR, name, "dist");
     entries.push([`@chlorofil-os/${name}`, join(dist, "index.js")]);
+    if (BUNDLED[name]?.icons) entries.push([`@chlorofil-os/${name}/icons`, join(dist, "icons.js")]);
     if (name !== "core") continue;
     for (const [key, target] of coreDeepExports())
       entries.push([`${CORE}/${key.slice(2)}`, join(PACKAGES_DIR, name, target)]);
@@ -663,6 +711,7 @@ export async function buildPackages(names = PACKAGE_NAMES) {
       } else await buildBundled(name, outDir);
       writeDeclarations(name, outDir, declarations);
       if (BUNDLED[name]?.preset) writeFileSync(join(outDir, "tailwind.preset.js"), packagePreset());
+      if (BUNDLED[name]?.icons) writeIcons(outDir, declarations);
       if (THEMED.has(name)) writeFileSync(join(outDir, "theme.css"), themeCss());
       copyFileSync(LICENSE, join(PACKAGES_DIR, name, "LICENSE"));
       copyFileSync(NOTICES, join(PACKAGES_DIR, name, "THIRD-PARTY-NOTICES.md"));

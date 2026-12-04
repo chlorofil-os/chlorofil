@@ -22,7 +22,7 @@ import {
 import type { AssistantOptions, AssistantSource, ModelProvider } from "@/core/assistant/provider";
 import type { AppHostOptions } from "@/core/browser/appBridge";
 import { assistantSourceOptions } from "./assistantOffer";
-import { type Boot, type BootOptions, createBoot, rootTypeProblem } from "./boot";
+import { type Boot, type BootOptions, createBoot, rootTypeProblem, whenReady } from "./boot";
 import { followDebugModes } from "./debugOverlay";
 import { applyMotionScale } from "./motion";
 import { guardUnload } from "./pageHold";
@@ -47,14 +47,20 @@ export type MountOptions = BootOptions &
 /**
  * What a shell's mount returns (spec 09-architecture §5.1, decision 175), named as
  * `<chlorofil-workspace>`'s members: `store` and `commands` are the booted workspace's store and
- * command registry (undefined until the boot resolves, and after `unmount`), `focusCard(id)` calls
- * `workspace.nav.focus` as caller `ui`, `hold(reason)` holds the page (spec 05-shell §1.5, decision
- * 195: the shell shows `reason` and asks the browser to confirm leaving until it is released; a
- * no-op hold after `unmount`), `unmount()` removes the shell and releases every hold.
+ * command registry (undefined until the boot resolves, and after `unmount`), `ready` resolves once
+ * the boot has attached its persistence loop and the caller's role on the root is known, at once
+ * without access control (decision 267: from then on an application's own writes, such as an
+ * idempotent seed of a backend workspace, are saved and checked against a known role; it never
+ * rejects: a failed boot goes to `onError` and Try again can still boot; after `unmount` it no
+ * longer resolves), `focusCard(id)` calls `workspace.nav.focus` as caller `ui`, `hold(reason)`
+ * holds the page (spec 05-shell §1.5, decision 195: the shell shows `reason` and asks the browser
+ * to confirm leaving until it is released; a no-op hold after `unmount`), `unmount()` removes the
+ * shell and releases every hold.
  */
 export interface ChlorofilMount {
   readonly store: WorkspaceStore | undefined;
   readonly commands: CommandRegistry | undefined;
+  readonly ready: Promise<void>;
   focusCard(id: string): void;
   hold(reason: string): PageHold;
   unmount(): void;
@@ -85,8 +91,9 @@ export interface MountShell {
  * goes on `element` as `--chlorofil-motion-scale` (decision 207), the `tiles` option's geometry as
  * `--chlorofil-tile-column`, `-row` and `-gap` (decision 212; `tiles` also reaches the boot, whose
  * `workspace.card.setTile` enforces it), the thin scrollbar's width as `--chlorofil-scrollbar`
- * (scrollbar.ts). `unmount()` (idempotent) also stops the hourly trash purge of the boot that
- * resolved (never starting a boot itself; one still loading stops when it resolves). The mount
+ * (scrollbar.ts). The first boot that resolves starts the handle's `ready` (`whenReady`).
+ * `unmount()` (idempotent) also stops the hourly trash purge and the persistence loop of the boot
+ * that resolved (never starting a boot itself; one still loading stops when it resolves). The mount
  * guards the page while it holds (`guardUnload`). In dev builds the booted registry is
  * `window.__chlorofil.registry`, the handle `window.__chlorofil.mount`, and
  * `window.__chlorofil.assistant.useStub(script)` sets the assistant's scripted provider
@@ -132,11 +139,25 @@ export function createMountRuntime(
   const taken = new Set<PageHold>();
   const stopGuard = guardUnload(holds);
   let stopDebug: (() => void) | undefined;
+  let markReady = (): void => undefined;
+  const ready = new Promise<void>((resolve) => {
+    markReady = resolve;
+  });
+  let readying = false;
   const boot = () =>
     bootOnce().then((loaded) => {
       booted = loaded;
-      if (unmounted) loaded.dispose();
-      else stopDebug ??= followDebugModes(loaded.store, element, element.ownerDocument.body);
+      if (unmounted) {
+        loaded.dispose();
+        return loaded;
+      }
+      stopDebug ??= followDebugModes(loaded.store, element, element.ownerDocument.body);
+      if (!readying) {
+        readying = true;
+        void whenReady(loaded.store).then(() => {
+          if (!unmounted) markReady();
+        });
+      }
       return loaded;
     });
   const clearMotion = applyMotionScale(element, motionScale);
@@ -149,6 +170,7 @@ export function createMountRuntime(
     get commands() {
       return unmounted ? undefined : booted?.registry;
     },
+    ready,
     focusCard(id) {
       if (!unmounted) void booted?.registry.callTool("workspace.nav.focus", { cardId: id }, "ui");
     },

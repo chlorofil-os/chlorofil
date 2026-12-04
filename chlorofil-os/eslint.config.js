@@ -30,7 +30,7 @@ import tseslint from "typescript-eslint";
  * TypeScript, without the React hooks and refresh rules, which do not apply to Solid components.
  * The native Lit shell (src/shells/lit) is the same with Lit and the Lit binding.
  * The native wrappers (src/wrappers, decision 238) put the Web Components shell in a framework:
- * each `src/wrappers/<framework>.ts` imports that framework alone, core, the element
+ * each `src/wrappers/<framework>.ts` (React, Vue, Svelte, Solid, Lit) imports that framework alone, core, the element
  * (`@/elements/workspace`) and the wrappers' framework-free half (`./workspace`, which imports no
  * framework); the wrapper demo pages (test/e2e/fixtures/host/wrappers) import their own framework,
  * and the Vue, Svelte, Solid and Lit host pages (test/e2e/fixtures/host/vue.ts, svelte.ts, solid.ts, lit.ts) their
@@ -62,12 +62,12 @@ const WRAPPER_IMPORTS = {
 };
 
 /** `src/wrappers/<fw>.ts`: that one framework, and `WRAPPER_IMPORTS`. */
-const wrapperLayers = ["vue", "svelte", "solid", "lit"].map((fw) => ({
+const wrapperLayers = ["react", "vue", "svelte", "solid", "lit"].map((fw) => ({
   files: [`src/wrappers/${fw}.ts`],
   rules: {
     "no-restricted-imports": ["error", { patterns: [
       WRAPPER_IMPORTS,
-      { group: [...REACT,
+      { group: [...(fw === "react" ? [] : REACT),
                 ...Object.entries(FRAMEWORK_PACKAGES)
                   .filter(([name]) => name !== fw)
                   .flatMap(([, packages]) => packages)],

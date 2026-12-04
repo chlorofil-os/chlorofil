@@ -48,8 +48,8 @@ function labelOf(registry: CommandRegistry, node: CardNode, entry: CommandEntry)
 
 /**
  * The entries of `place` for `node` (spec 05-shell §4.11): the type's then the app's, those whose
- * `when` holds for its data and summary (a throwing `when` hides its entry) and whose tool is
- * registered (decision 199), each with its call and `canCall` reason.
+ * `when` holds for its data, summary and id and type (decision 270; a throwing `when` hides its
+ * entry) and whose tool is registered (decision 199), each with its call and `canCall` reason.
  */
 export function typeEntries(
   registry: CommandRegistry,
@@ -60,7 +60,9 @@ export function typeEntries(
 ): TypeEntry[] {
   return commandEntriesOf(node.type, place).flatMap((entry, i): TypeEntry[] => {
     try {
-      if (entry.when && !entry.when(node.data, summary)) return [];
+      if (entry.when && !entry.when(node.data, summary, { id: node.id, type: node.type })) {
+        return [];
+      }
     } catch (error) {
       console.error(error);
       return [];

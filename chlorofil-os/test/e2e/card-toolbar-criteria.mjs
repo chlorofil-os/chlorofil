@@ -10,7 +10,8 @@
  * `disabled`. ui.assistant.open is registered only while a model provider resolves (decision
  * 116), so not on the dev server without one.
  * C2a: EXPECTED_UI_TOOLS is the whole ui tool list (decision 216 added ui.debug.open and
- * ui.debug.set); the check compares the registry against it both ways.
+ * ui.debug.set, decision 273 ui.toolPermissions.list); the check compares the registry against
+ * it both ways.
  * Usage: npm run test:e2e -- card-toolbar-criteria   (env: ONLY=C2,U1,..., E2E_SHELL=<host>)
  */
 import { join } from "node:path";
@@ -331,6 +332,7 @@ const EXPECTED_UI_TOOLS = [
   "ui.approvals.open",
   "ui.toolApprovals.list",
   "ui.toolApprovals.set",
+  "ui.toolPermissions.list",
 ];
 
 await criterion("C2", {}, async ({ page }) => {

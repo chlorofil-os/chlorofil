@@ -49,6 +49,7 @@ import { outsideScope, type Refusal, refuse } from "./refusal";
 import { listResources, readResource, type ResourceContents } from "./resources";
 import { selectDisplayNumber, selectNode } from "./selectors";
 import { createStore } from "./store";
+import { toolPermissionRows } from "./toolPermissions";
 import {
   errorResult,
   fileResult,
@@ -83,6 +84,8 @@ interface Bound {
 interface Entry {
   readonly name: string;
   readonly descriptor: ToolDescriptor;
+  /** The tool has `confirmWhen` (the permission matrix, spec 07-commands §4.3). */
+  readonly confirmWhen: boolean;
   /** Validates `args`; on failure pushes the errors and returns undefined. */
   readonly bind: (args: unknown, env: ToolEnv, errors: SchemaError[]) => Bound | undefined;
 }
@@ -551,6 +554,7 @@ export function createCommandRegistry(
     const entry: Entry = {
       name,
       descriptor,
+      confirmWhen: def.confirmWhen !== undefined,
       bind: (args, env, errors) => {
         if (!conforms(def.inputSchema, args, errors)) return undefined;
         return {
@@ -629,5 +633,11 @@ export function createCommandRegistry(
     sessionApprovalsRevision: () => sessionRevision.getState(),
     onSessionApprovalsChanged: (listener) => sessionRevision.subscribe(() => listener()),
     policyApprovals: () => policyKeys(autoAllow),
+    toolPermissions: () =>
+      toolPermissionRows(tools.values(), {
+        policy: autoAllow,
+        session: sessionAllowed,
+        always: store.getState().ui.toolApprovals ?? [],
+      }),
   };
 }

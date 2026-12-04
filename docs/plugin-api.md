@@ -100,7 +100,7 @@ placed beside the cards it reads), or the nearest ancestor's of a type with
   `alreadyInTrash` / `alreadyArchived` (a card in a bin). A card outside the scope that this card references (`{ ref }` in its data or
   facts) is read when the user holds a grant on it (always without an L4 backend), else
   `outsideScope`.
-- `ctx.query({ types?, ids?, under?, refersTo?, where?, sort?, group?, limit? })` —
+- `ctx.query({ types?, ids?, under?, refersTo?, where?, sort?, group?, limit?, offset? })` —
   `{ items, total, groups? }`, never the scope root or the card itself. `where` (≤ 10, all must
   hold): `{ fact } | { meta }` with `op` `eq` / `ne` / `in` (deep JSON equality, `{ ref }` by id),
   `exists` (`value` false: missing), `lt` / `lte` / `gt` / `gte` (two numbers or two strings: ISO
@@ -109,7 +109,8 @@ placed beside the cards it reads), or the nearest ancestor's of a type with
   outline order; absent = outline order), `group` (`groups: { value, items }[]`, missing values the
   last, `null` group), `refersTo` (backlinks: cards whose data or facts reference that card).
   Meta fields: `id`, `type`, `title`, `number`, `parentId` and the four stamps. `limit` 1–500,
-  default 100. The same object while nothing in it changed.
+  default 100; `offset` (default 0) skips that many matches for paging, `total` stays uncut.
+  The same object while nothing in it changed.
 - `ctx.watch(query, listener)` — calls `listener` with the new result after each change of it;
   returns the unsubscribe (also run at unmount). React: `useCardQuery(ctx, query)` from the React
   adapter.
@@ -283,7 +284,7 @@ a card of a multi-selection) offer it when every selected card is of the type.
 Spec: [02-card-types §2.7](../specs/spec/02-card-types.md), [05-shell §4.11](../specs/spec/05-shell.md).
 
 `commands: { menu?, toolbar?, palette? }`, each entry
-`{ label?, icon?, when?(data, summary), action, args? }` (one of the type's actions, `cardId`
+`{ label?, icon?, when?(data, summary, { id, type }), action, args? }` (one of the type's actions, `cardId`
 filled; the label defaults to its title) or `{ …, tool: { name, args } }`, where `args` is an
 object or `(cardId) => object` to bind the card the entry is shown for (e.g.
 `{ tool: { name: "ui.file.download", args: (cardId) => ({ cardId }) } }`); `registerCommands({

@@ -43,9 +43,9 @@ Everything with behaviour is plain TypeScript written once; each framework only 
 | `cardInfo.ts`, `access.ts`, `search.ts`, `palette.ts`, `panel.ts`, `trash.ts` | plain-data card views; grants; search; palette; panel state; bins (decision 159) |
 | `flags.ts`, `iframeCardType.ts`, `pluginApi.ts`, `a2ui.ts` | feature flags (decision 179); iframe types; plugin API; the declarative UI card's model |
 | `assistant/` | turn loop, context, app inbox, `ModelProvider`; no I/O |
-| `sync/` | pure flatten, order keys, diff, 3-way merge, outbox |
+| `sync/` | pure flatten, order keys, diff, 3-way merge, outbox, cache records |
 | `contract/` | types generated from `contract/openapi.yaml` (types only) |
-| `browser/` | `history`, `keys`, `storage`, `download`, `http` (+ `httpClient`, `documentTransport`, `syncTransport`, `shareClient`), `services`, `workspaces`, `push`, `appHost`, `appBridge`, `inbound`, `outbound`, `theme`, `panel`, `runtimeConfig`, `wake`, `webmcp`, `providers/` |
+| `browser/` | `history`, `keys`, `storage`, `download`, `http` (+ `httpClient`, `cacheDb`, `documentTransport`, `syncTransport`, `shareClient`), `services`, `workspaces`, `push`, `appHost`, `appBridge`, `inbound`, `outbound`, `theme`, `panel`, `runtimeConfig`, `wake`, `webmcp`, `providers/` |
 
 ### 1.2 Shell rules (`shell-common/`)
 
@@ -215,7 +215,7 @@ the native ones included (decision 222), offers and exposes to the e2e suites:
 interface BootOptions {
   storage?: BootStorage;        // { workspace: StorageAdapter; audit }; default chlorofil:* keys
   backend?: HttpStorageConfig;  // absent = local adapter
-  seed?: (registry: CommandRegistry) => Promise<void>; // fresh workspace only; not audited
+  seed?: (registry: CommandRegistry) => Promise<void>; // fresh workspace only (multi: 06 §2.2); not audited
   rootType?: string;            // default "container"
   builtInTypes?: boolean;       // default true
   flags?: Partial<Flags>;       // default all off; external.webmcp, iframe.appTools, assistant.a2ui, assistant.htmlApps
@@ -230,6 +230,7 @@ interface ShellOptions {
   strings?: Partial<ShellStrings>;
   motionScale?: number;         // decision 207: --chlorofil-motion-scale on the container; ≥ 0, 0 = no motion
   tiles?: TileOptions;          // decision 212: tile spans, 05-shell §1.6
+  cardStyleSheets?: readonly CSSStyleSheet[]; // decision 278: WC shell only (§5.4); light-DOM shells need none
   onError?: (error: unknown, info: ErrorInfo) => void; // { phase: "view"|"boot"; cardId?; type?; size? }
 }
 interface AppHostOptions { sandboxOrigin?: string } // serves @chlorofil-os/core/sandbox-proxy.html
@@ -239,12 +240,22 @@ type WorkspacesOption = true | { directory?: WorkspaceDirectory; maxLoaded?: num
 interface ChlorofilMount {      // decision 175; names as <chlorofil-workspace>'s (§5.2)
   readonly store: WorkspaceStore | undefined;      // undefined until booted and after unmount
   readonly commands: CommandRegistry | undefined;  // callTool, listTools, … (07-commands)
+  readonly ready: Promise<void>; // decision 267: booted, saving attached, root's role known
   focusCard(id: string): void;  // workspace.nav.focus, caller ui
   hold(reason: string): PageHold; // page hold, 05-shell §1.5 (decision 195); no-op after unmount
   unmount(): void;              // idempotent; releases the mount's holds, stops the leave guard
 }
 ```
 
+- `ready` (decision 267): the boot attaches the persistence loop (06 §1.2) before it resolves, so
+  a write through `commands` as soon as `store` is set is saved. `ready` resolves once the boot
+  resolved and the caller's role on the root is known: at once without roles (local adapter,
+  backend without L4), else when `SyncStatus.access` answers the root (06 §9.1; cards are
+  read-only until then). It never rejects: a failed boot goes to `onError` and the shell's Try
+  again can still boot it; after `unmount` it no longer resolves. `seed` runs only on a fresh
+  workspace (and in multi-workspace mode on the one the boot creates, 06 §2.2); an application
+  that seeds a backend workspace it did not create awaits `ready` and seeds idempotently itself
+  (the framework does not seed a backend workspace whose root has no children).
 - `hold(reason)`: work that outlives its card view (an upload engine) holds the page: the shell
   shows `reason` in its chrome and a `beforeunload` guard asks the browser to confirm leaving,
   until `release()` (05-shell §1.5). A view's own work uses `ctx.holdPage` (03-views §1.7).
@@ -275,8 +286,9 @@ Whole shell in a shadow root, vanilla DOM on core and shell-common.
 | attribute | `layout`, `layout-user-can-change` | `cards`/`classic`; `true`/`false` |
 | attribute | `workspaces`, `workspace-id` | multi-workspace on; active workspace set by the host |
 | attribute | `motion-scale` | the motion scale on the host (decision 207); wins over `options.motionScale`, applies in place |
-| property | `registry`, `storage`, `options` (`MountOptions`; `options.tiles` puts its geometry on the host, decision 212), `directory` | inputs |
+| property | `registry`, `storage`, `options` (`MountOptions`; `options.tiles` puts its geometry on the host, decision 212; `options.cardStyleSheets` adopted in its and every card's shadow root, §5.4), `directory` | inputs |
 | property | `store`, `commands` | read-only |
+| property | `ready` | read-only `Promise<void>`, as `ChlorofilMount.ready` (§5.1, decision 267); once it resolved, a restart (an input change, a reconnect) hands out a new one |
 | method | `focusCard(id)` | |
 | method | `hold(reason)` | page hold (05-shell §1.5): `{ release() }`; the leave guard runs while connected |
 | event | `error` | `{ error, info }` after `options.onError`; cards dispatch bubbling composed `chlorofil-view-error` |
@@ -295,16 +307,25 @@ standalone card has no `⋮` or card menu); attributes `size` (`full` | `thumbna
 ### 5.4 Icons and styles in the WC shell
 
 - `{ svg }` icons render as given; `{ name }` resolves through the host's `iconResolver`
-  (`(name) => string`). No icon library bundled.
-- The shadow root adopts the Tailwind stylesheet compiled from the `chlorofil` preset without token
-  rules (constructable `CSSStyleSheet`, decision 91). Tokens are inherited custom properties from
-  the host's theme or `theme.css`; the element ships no token values. `dark` is read from the host
-  `<html>`.
-- Frameworks bind custom-element properties and events natively; React 18 needs a `ref`.
+  (`(name) => string`). No icon library bundled. The native shells take the same `iconResolver`;
+  their packages export `./icons` (decision 282): `SHELL_ICONS`, the `<svg>` markup of the names
+  the shells and the built-in types draw, and `shellIconResolver`, the resolver over it. A name
+  outside the table resolves to "" and draws its text glyph.
+- Each shadow root (`<chlorofil-workspace>`'s and every `<chlorofil-card>`'s) adopts the Tailwind
+  stylesheet compiled from the `chlorofil` preset without token rules (constructable
+  `CSSStyleSheet`, decision 91), then the app's `options.cardStyleSheets` in their order (decision
+  278), so an app's card views use its own CSS without a `<style>` per mount; every root adopts
+  the same sheet objects. Tokens are inherited custom properties from the host's theme or
+  `theme.css`; the element ships no token values. `dark` is read from the host `<html>`.
+- `cardStyleSheets` is a `ShellOptions` field of every shell; the light-DOM shells (React, Vue,
+  Svelte, Solid, Lit) draw card views in the page's DOM, where the page's CSS already applies, and
+  adopt nothing.
+- Frameworks bind custom-element properties and events natively; React 18 needs a `ref`, which
+  the React wrapper (§5.5) handles.
 
 ### 5.5 Native wrappers
 
-The Web Components shell (§5.2) as each framework's own component (decisions 222, 238), in that
+The Web Components shell (§5.2) as each framework's own component (decisions 222, 238, 280), in that
 framework's package; the shell, its DOM and behaviour are the element's. A wrapper takes the
 element's inputs as camelCase props (`registry`, `storage`, `directory`, `options`,
 `iconResolver`, `storageKey`, `routing`, `layout`, `layoutUserCanChange`, `workspaces`,
@@ -314,18 +335,19 @@ the shell). The events reach the framework's handlers with the event's `detail`.
 
 | Framework | Package | Export | Events | Element access |
 | --- | --- | --- | --- | --- |
+| React 18 | `@chlorofil-os/react` | `<ChlorofilWorkspace>` (`forwardRef`, no JSX; makes the element, puts the inputs on it in a layout effect, then appends it to a `display: contents` host `<div>`; `StrictMode`'s second mount keeps it connected) | callback props `onFocusChange` … `onWorkspaceChange`, `onError` | `ref` (the element) |
 | Vue 3 | `@chlorofil-os/vue` | `<ChlorofilWorkspace>` (`defineComponent`, render function) | emits `focus-change`, `theme-change`, `save-error`, `sync-status`, `tool-called`, `workspace-change`, `error` | template ref: `element()`, `focusCard(id)`, `hold(reason)` |
 | Svelte 5 | `@chlorofil-os/svelte` | `<ChlorofilWorkspace>` (`.svelte`, typed as `Component`) | callback props `onfocuschange` … `onworkspacechange`, `onerror` | `bind:this`: `element()`, `focusCard(id)`, `hold(reason)` |
 | Solid | `@chlorofil-os/solid` | `<ChlorofilWorkspace>` (no JSX, one render effect per input) | callback props `onFocusChange` … `onWorkspaceChange`, `onError` | `ref` (the element) |
 | Lit | `@chlorofil-os/lit` | `<chlorofil-lit-workspace>` (`ChlorofilLitWorkspace`, `defineChlorofilLitWorkspace()`), reactive properties with the element's attribute names, the element in its light DOM | the outbound events bubble out of it; `error` dispatched again on it | `element`, `store`, `commands`, `focusCard(id)`, `hold(reason)` |
 | Angular | — | `<chlorofil-workspace>` with `CUSTOM_ELEMENTS_SCHEMA` | — | — |
 
-Vue, Svelte and Solid pass `class` to the element; the Lit element adds no styles (the host sizes
+React passes `className`, Vue, Svelte and Solid `class`, to the element; the Lit element adds no styles (the host sizes
 it and the element inside). The wrappers register no card types: the host registers them
 (`registerBuiltInCardTypes` from `@chlorofil-os/elements`, its own) before mounting, or passes
 `registry`. They import the element from `@chlorofil-os/elements` (a dependency of each wrapper
 package), never bundle it. Demo pages: `test/e2e/fixtures/host/wrappers/<framework>.html`, host names
-`wc-vue`, `wc-svelte`, `wc-solid`, `wc-lit` (10-shell-conformance §1).
+`wc-react`, `wc-vue`, `wc-svelte`, `wc-solid`, `wc-lit` (10-shell-conformance §1).
 
 ## 6 Cross-card and shell signals
 
@@ -368,20 +390,27 @@ published from `v*` tags to the npm registry, public, with provenance (decision 
 | Package | Contents | Peer deps |
 | --- | --- | --- |
 | `@chlorofil-os/core` | `src/core`, one file per module (with the type ids `DEFAULT_CARD_TYPE`, `LINK_TYPE`, `TRASH_TYPE`, `TEMPLATES_TYPE`, `ASSISTANT_TYPE`); `sandbox-proxy.html` (02-card-types §5.3) | — |
-| `@chlorofil-os/react` | `mountChlorofil`, `ChlorofilMount`, the built-in type ids core does not name (`NOTE_TYPE`, `QUERY_TYPE`, `FILE_TYPE`) and core's `ASSISTANT_TYPE`, binding, `fromReact`, storage factories, workspace directories, built-in type defs (`containerType`, `noteType`, `trashType`, `linkType`, `appType`, `assistantType`, `queryType`, `templatesType`, `fileType`), `ShellStrings`, `ShellOptions`, `ShellChrome`, `ShellDock`, the view UI types and constant (`ConfirmOptions`, `PickOptions`, `PickItem`, `PickValue`, `PageHold`, `HoldEntry`, `TIP_ATTR`; decision 195), `tailwind-preset`, `theme.css` | `react`, `react-dom`, `tailwindcss` |
-| `@chlorofil-os/vue` | binding + adapter; the native Vue shell `mountChlorofilVue` (`mountChlorofil`'s options and `ChlorofilMount`, plus `iconResolver`; decisions 222, 236); the wrapper `<ChlorofilWorkspace>` (§5.5) on `@chlorofil-os/elements` | `vue` |
-| `@chlorofil-os/svelte` | binding + adapter; the native Svelte shell `mountChlorofilSvelte` (`mountChlorofil`'s options and `ChlorofilMount`, plus `iconResolver`; decisions 222, 240); the wrapper `<ChlorofilWorkspace>` (§5.5) on `@chlorofil-os/elements` | `svelte` |
-| `@chlorofil-os/solid` | binding + adapter; the native Solid shell `mountChlorofilSolid` (`mountChlorofil`'s options and `ChlorofilMount`, plus `iconResolver`; decisions 222, 241, 242); the wrapper `<ChlorofilWorkspace>` (§5.5) on `@chlorofil-os/elements` | `solid-js` |
-| `@chlorofil-os/lit` | binding + adapter; the native Lit shell `mountChlorofilLit` (decisions 222, 242); the wrapper `<chlorofil-lit-workspace>` (§5.5) on `@chlorofil-os/elements` | `lit` |
+| `@chlorofil-os/react` | `mountChlorofil`, `ChlorofilMount`, the built-in type ids core does not name (`NOTE_TYPE`, `QUERY_TYPE`, `FILE_TYPE`) and core's `ASSISTANT_TYPE`, binding, `fromReact`, storage factories, workspace directories, built-in type defs (`containerType`, `noteType`, `trashType`, `linkType`, `appType`, `assistantType`, `queryType`, `templatesType`, `fileType`), `ShellStrings`, `ShellOptions`, `ShellChrome`, `ShellDock`, the view UI types and constant (`ConfirmOptions`, `PickOptions`, `PickItem`, `PickValue`, `PageHold`, `HoldEntry`, `TIP_ATTR`; decision 195), `tailwind-preset`, `theme.css`; the wrapper `<ChlorofilWorkspace>` (§5.5, decision 280) on `@chlorofil-os/elements` | `react`, `react-dom`; optional `tailwindcss` (decision 279), `@tailwindcss/forms` |
+| `@chlorofil-os/vue` | binding + adapter; the native Vue shell `mountChlorofilVue` (`mountChlorofil`'s options and `ChlorofilMount`, plus `iconResolver`; decisions 222, 236); the wrapper `<ChlorofilWorkspace>` (§5.5) on `@chlorofil-os/elements`; the host API, `tailwind-preset`, `theme.css` and `icons` (decision 282) | `vue` |
+| `@chlorofil-os/svelte` | binding + adapter; the native Svelte shell `mountChlorofilSvelte` (`mountChlorofil`'s options and `ChlorofilMount`, plus `iconResolver`; decisions 222, 240); the wrapper `<ChlorofilWorkspace>` (§5.5) on `@chlorofil-os/elements`; the host API, `tailwind-preset`, `theme.css` and `icons` (decision 282) | `svelte` |
+| `@chlorofil-os/solid` | binding + adapter; the native Solid shell `mountChlorofilSolid` (`mountChlorofil`'s options and `ChlorofilMount`, plus `iconResolver`; decisions 222, 241, 242); the wrapper `<ChlorofilWorkspace>` (§5.5) on `@chlorofil-os/elements`; the host API, `tailwind-preset`, `theme.css` and `icons` (decision 282) | `solid-js` |
+| `@chlorofil-os/lit` | binding + adapter; the native Lit shell `mountChlorofilLit` (decisions 222, 242); the wrapper `<chlorofil-lit-workspace>` (§5.5) on `@chlorofil-os/elements`; the host API, `tailwind-preset`, `theme.css` and `icons` (decision 282) | `lit` |
 | `@chlorofil-os/elements` | WC shell, its compiled shadow-root stylesheet (inlined), `theme.css`; every built-in card type with framework-free DOM views and `registerBuiltInCardTypes` (decisions 177, 220); no UI framework (packaging check `scripts/package-frameworks.mjs`) | — |
 
 - No package bundles core, a framework or another package's entry (the wrappers import
-  `@chlorofil-os/elements`, decision 238). `@chlorofil-os/core` is `src/core/index.ts`;
+  `@chlorofil-os/elements`, decisions 238, 280). `@chlorofil-os/core` is `src/core/index.ts`;
   `@chlorofil-os/core/<path>.js` each module, a named `exports` entry; `build:packages` fails on an
   unexported core path. The dev stub provider is not packaged.
 - Every package and every plugin imports core through those specifiers and its framework by bare
   name, so the host resolves one copy of each.
 - Applications import package specifiers only (decision 147).
-- Styles (decision 64): `tailwind-preset` (default export + `chlorofilContent` globs of the
-  package's built files); optional `theme.css` with only the `:root` / `.dark` token blocks; no
-  compiled component CSS in `@chlorofil-os/react` (the host's Tailwind build generates it).
+- Styles (decisions 64, 282): `tailwind-preset` (default export + `chlorofilContent` globs of the
+  package's built files) in `@chlorofil-os/react` and in each native shell package; optional
+  `theme.css` with only the `:root` / `.dark` token blocks; no compiled component CSS in those
+  packages (the host's Tailwind build generates it).
+- Native shell hosts (decision 282): `@chlorofil-os/{vue,svelte,solid,lit}` export from their entry
+  what `@chlorofil-os/react` exports for a host besides its mount, binding and adapter: the storage
+  factories, workspace directories, built-in type definitions and ids, `MountOptions`, the shell
+  option types and the view UI types and constant. With `./tailwind-preset`, `./theme.css` and
+  `./icons` a host of a native shell installs that package, `@chlorofil-os/core`, its framework
+  and Tailwind 3, and neither `@chlorofil-os/react` nor React.

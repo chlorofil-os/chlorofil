@@ -72,7 +72,13 @@ export {
   invalidData,
 } from "./rules";
 export { capTitleDraft, MAX_TITLE_LENGTH, normalizeTitle } from "./naming";
-export { effectiveCapabilities, selectCapabilities, selectReadOnly, selectRole } from "./access";
+export {
+  effectiveCapabilities,
+  selectCapabilities,
+  selectReadOnly,
+  selectRole,
+  selectRootRoleKnown,
+} from "./access";
 export { createStore, createValue, type Store, type Value, watch } from "./store";
 export { type SnapshotSource, type StartableSource, watchSnapshot } from "./snapshot";
 export {
@@ -206,6 +212,17 @@ export {
   type WorkspaceEventMap,
 } from "./events";
 export { approvalKey, callerKind, isApprovalKey } from "./callerPolicy";
+export {
+  AGENT_CALLERS,
+  type AgentCaller,
+  type ToolPermissionCell,
+  type ToolPermissionRow,
+  type ToolPermissionState,
+  TOOL_GROUPS,
+  toolGroup,
+  toolGroupRank,
+  toolPermissionRows,
+} from "./toolPermissions";
 export { DEFAULT_FLAGS, FLAG_NAMES, type FlagName, type Flags, parseFlags } from "./flags";
 export { createCommandRegistry } from "./commands";
 export {

@@ -179,8 +179,6 @@ export interface NavRowView {
   readonly row: TreeRow;
   readonly id: CardId;
   readonly title: string;
-  /** The accessible name: the title, with the bin suffix of a pinned card in a bin. */
-  readonly label: string;
   /** The home path, the row's tooltip. */
   readonly homePath: string;
   /** "In trash" / "Archived" on a pinned card in a bin, else undefined. */
@@ -266,7 +264,6 @@ export function useNavTree(
         row,
         id: node.id,
         title: node.title,
-        label: inBin ? `${node.title}, ${inBin}` : node.title,
         homePath: selectHomePath(root, node.id),
         inBin,
         current: current ? "page" : undefined,

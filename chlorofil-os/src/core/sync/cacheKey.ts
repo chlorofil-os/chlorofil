@@ -1,7 +1,9 @@
 /**
  * The `HttpStorageAdapter` cache keys (spec 06-persistence-sync §1.1) and a backend workspace's
  * audit log key (spec 07-commands §7): one set per base URL, workspace and principal, so a user
- * never boots from another user's cache or undoes their calls in the same browser profile. Pure.
+ * never boots from another user's cache or undoes their calls in the same browser profile. The
+ * caches are IndexedDB scopes (decision 268); `localStorage` holds only the principal record under
+ * the prefix. Pure.
  */
 
 /** A short stable hash of `text` (djb2, base 36). */
@@ -43,7 +45,15 @@ function staleUnder(keys: Iterable<string>, prefix: string, keep: ReadonlySet<st
   return stale;
 }
 
-/** The keys among `keys` that are the prefix's cache entries of another principal. */
+/**
+ * The keys among `keys` under `prefix` other than its principal record: in `localStorage` nothing
+ * else belongs there (decision 268).
+ */
+export function staleLocalKeys(keys: Iterable<string>, prefix: string): string[] {
+  return staleUnder(keys, prefix, new Set([principalKeyOf(prefix)]));
+}
+
+/** The keys among `keys` that are the prefix's cache entries (scopes) of another principal. */
 export function staleCacheKeys(
   keys: Iterable<string>,
   prefix: string,

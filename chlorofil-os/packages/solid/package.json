@@ -1,7 +1,7 @@
 {
   "name": "@chlorofil-os/solid",
-  "version": "0.1.1",
-  "description": "ChloroFilOS Solid shell, binding, adapter and <ChlorofilWorkspace> wrapper.",
+  "version": "0.3.0",
+  "description": "ChloroFilOS Solid shell, binding, adapter and <ChlorofilWorkspace> wrapper, with the chlorofil Tailwind preset, the optional theme.css and the shell icons.",
   "keywords": [
     "chlorofil",
     "cards",
@@ -20,13 +20,21 @@
     "url": "https://github.com/chlorofil-os/chlorofil/issues"
   },
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./icons": {
+      "types": "./dist/icons.d.ts",
+      "default": "./dist/icons.js"
+    },
+    "./tailwind-preset": "./dist/tailwind.preset.js",
+    "./theme.css": "./dist/theme.css",
     "./package.json": "./package.json"
   },
   "files": [
@@ -34,8 +42,8 @@
     "THIRD-PARTY-NOTICES.md"
   ],
   "dependencies": {
-    "@chlorofil-os/core": "0.1.1",
-    "@chlorofil-os/elements": "0.1.1"
+    "@chlorofil-os/core": "0.3.0",
+    "@chlorofil-os/elements": "0.3.0"
   },
   "peerDependencies": {
     "solid-js": "^1.9.0"

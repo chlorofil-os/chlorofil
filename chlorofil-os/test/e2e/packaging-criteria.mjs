@@ -20,12 +20,21 @@
  * C8f–C8g the `ChlorofilMount` handle and `NOTE_TYPE` from the packed react package (decision 175);
  * C8h the same build at `?selective`: `builtInTypes: false`, the host registering the exported
  * `containerType` and `noteType`, the exported type ids (spec 09-architecture §7).
- * The vite-host installs its own dependencies with `npm ci --prefer-offline` from the fixture's
+ * P5 the native shell packages (`vue`, `svelte`, `solid`, `lit`) ship the Tailwind preset aimed at
+ * their own dist, `theme.css` and the `./icons` module, each a named export (decision 282).
+ * C9* = decision 282, tmp/9d/<framework>-host for each of vue, svelte, solid and lit: a Vite +
+ * Tailwind 3 host in TypeScript that installs the core, elements and its framework's tarballs (no
+ * `@chlorofil-os/react`, no React), with the package's preset, `chlorofilContent`, `theme.css` and
+ * `shellIconResolver`, its own storage keys, a seed and a `counter` type whose views are written
+ * in the framework; type-checked (`vue-tsc`, `svelte-check`, `tsc`), built with its own Vite,
+ * then: the seeded workspace renders, the shell's utilities paint the tokens, icons are SVG and
+ * the counter's action runs.
+ * Each Vite host installs its own dependencies with `npm ci --prefer-offline` from the fixture's
  * committed package-lock.json (the npm cache serves them after the first run), then the tarballs
  * with `--no-save`, inside tmp/9d only. tmp/9d sits outside chlorofil-os/ on purpose: there, Node
  * resolution would fall back to the app's node_modules and hide a missing dependency of a packed
  * package (C7b, C8c).
- * Usage: npm run test:e2e -- packaging-criteria   (env: ONLY=P,C7,C8)
+ * Usage: npm run test:e2e -- packaging-criteria   (env: ONLY=P,C7,C8,C9)
  */
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -70,6 +79,9 @@ const PACKS = join(SCRATCH, "packs");
 const VANILLA = join(SCRATCH, "vanilla");
 const HOST = join(SCRATCH, "vite-host");
 const FIXTURE = join(FIXTURES, "packaging");
+
+/** The native shell packages (decision 282) and each one's UI framework package. */
+const NATIVE = { vue: "vue", svelte: "svelte", solid: "solid-js", lit: "lit" };
 
 /** The default theme's light `--chlorofil-desktop` (src/index.css), which the host must not get. */
 const DEFAULT_DESKTOP = "hsl(210 40% 96.1%)";
@@ -307,7 +319,7 @@ if (want("P")) {
   );
 
   await R.check(
-    "P2b frameworks are peers, core a dependency, of every package but core; @tailwindcss/forms an optional peer of react (decision 113)",
+    "P2b frameworks are peers, core a dependency, of every package but core; tailwindcss (decision 279) and @tailwindcss/forms (decision 113) optional peers of react",
     () => {
       const peers = {
         react: ["react", "react-dom", "tailwindcss", "@tailwindcss/forms"],
@@ -322,7 +334,10 @@ if (want("P")) {
         return (
           J(Object.keys(m.peerDependencies ?? {}).sort()) !== J([...expected].sort()) ||
           m.dependencies?.[CORE] !== m.version ||
-          (name === "react" && m.peerDependenciesMeta?.["@tailwindcss/forms"]?.optional !== true)
+          (name === "react" &&
+            ["tailwindcss", "@tailwindcss/forms"].some(
+              (peer) => m.peerDependenciesMeta?.[peer]?.optional !== true,
+            ))
         );
       });
       return { ok: bad.length === 0, detail: `bad: ${J(bad.map(([n]) => n))}` };
@@ -394,6 +409,55 @@ if (want("P")) {
         ok: inTarball && target === "./dist/sandbox-proxy.html" && same,
         detail: `in tarball ${inTarball}, export → ${target}, equal to public/ ${same}`,
       };
+    },
+  );
+
+  await R.check(
+    "P5 vue, svelte, solid and lit ship the preset aimed at their own dist, theme.css and ./icons, each exported (decision 282)",
+    async () => {
+      const problems = [];
+      for (const name of Object.keys(NATIVE)) {
+        const dist = join(PACKAGES_DIR, name, "dist");
+        const exported = manifest(name).exports;
+        const shipped = new Set(
+          packed.find((p) => p.name === `@chlorofil-os/${name}`).files.map((f) => f.path),
+        );
+        const expected = {
+          "./tailwind-preset": "./dist/tailwind.preset.js",
+          "./theme.css": "./dist/theme.css",
+        };
+        for (const [key, target] of Object.entries(expected))
+          if (exported[key] !== target || !shipped.has(target.slice(2)))
+            problems.push(`${name}: ${key}`);
+        const icons = exported["./icons"];
+        if (
+          icons?.default !== "./dist/icons.js" ||
+          icons.types !== "./dist/icons.d.ts" ||
+          !shipped.has("dist/icons.js") ||
+          !shipped.has("dist/icons.d.ts")
+        )
+          problems.push(`${name}: ./icons`);
+        const preset = await import(join(dist, "tailwind.preset.js"));
+        if (J(preset.chlorofilContent) !== J([join(dist, "**/*.js")]))
+          problems.push(`${name}: chlorofilContent ${J(preset.chlorofilContent)}`);
+        const css = readFileSync(join(dist, "theme.css"), "utf8");
+        if (!/:root\s*\{/.test(css) || !/\.dark\s*\{/.test(css) || /@tailwind|@layer/.test(css))
+          problems.push(`${name}: theme.css`);
+        const compiled = readdirSync(dist, { recursive: true })
+          .map(String)
+          .filter((f) => f.endsWith(".css") && f !== "theme.css");
+        if (compiled.length) problems.push(`${name}: compiled css ${J(compiled)}`);
+        const { SHELL_ICONS, shellIconResolver } = await import(join(dist, "icons.js"));
+        if (
+          !shellIconResolver("plus").startsWith("<svg") ||
+          shellIconResolver("no-such-icon") !== "" ||
+          Object.keys(SHELL_ICONS).length < 40
+        )
+          problems.push(`${name}: icons.js`);
+        if ((await bareImports([join(dist, "icons.js")])).length)
+          problems.push(`${name}: icons.js imports`);
+      }
+      return { ok: problems.length === 0, detail: problems.join("; ") || "none" };
     },
   );
 
@@ -607,6 +671,7 @@ if (want("C8")) {
       "--no-fund",
       "--prefer-offline",
       TARBALL.core,
+      TARBALL.elements,
       TARBALL.react,
     ],
     HOST,
@@ -802,6 +867,213 @@ if (want("C8")) {
     server.close();
   }
   consoleCheck(R, log8, "C8 console: no errors or pageerrors");
+}
+
+/* ------------------------------------------------------------------ C9: native shell hosts */
+
+/** A fresh context on `url` with empty storage, the mouse parked mid-viewport (`openSeeded`). */
+async function openFresh(url, log) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  page.on("console", (m) => {
+    if (m.type() === "error" || m.type() === "warning")
+      log.push({ kind: `console.${m.type()}`, text: m.text(), url: page.url() });
+  });
+  page.on("pageerror", (e) => log.push({ kind: "pageerror", text: String(e?.stack ?? e) }));
+  await page.mouse.move(640, 400);
+  await page.goto(url, { waitUntil: "load" });
+  await page.locator("main[data-chlorofil-card]").waitFor({ state: "visible", timeout: 15000 });
+  return { context, page };
+}
+
+if (want("C9")) {
+  for (const [fw, framework] of Object.entries(NATIVE)) {
+    const host = join(SCRATCH, `${fw}-host`);
+    const log9 = [];
+    rmSync(host, { recursive: true, force: true });
+    cpSync(join(FIXTURE, `${fw}-host`), host, { recursive: true });
+    run("npm", ["ci", "--no-audit", "--no-fund", "--prefer-offline"], host);
+    run(
+      "npm",
+      [
+        "install",
+        "--no-save",
+        "--no-audit",
+        "--no-fund",
+        "--prefer-offline",
+        TARBALL.core,
+        TARBALL.elements,
+        TARBALL[fw],
+      ],
+      host,
+    );
+
+    await R.check(
+      `C9a ${fw}: the host installed core, elements and its shell package; no React, no other framework`,
+      () => {
+        const modules = join(host, "node_modules");
+        const scoped = readdirSync(join(modules, "@chlorofil-os")).sort();
+        const foreign = [
+          "react",
+          "react-dom",
+          "lucide-react",
+          ...Object.values(NATIVE).filter((name) => name !== framework),
+        ].filter((name) => existsSync(join(modules, name)));
+        const declared = JSON.parse(readFileSync(join(host, "package.json"), "utf8"));
+        const direct = Object.keys(declared.dependencies);
+        return {
+          ok:
+            J(scoped) === J(["core", "elements", fw].sort()) &&
+            foreign.length === 0 &&
+            J(direct) === J([framework]) &&
+            existsSync(join(modules, framework)),
+          detail: `@chlorofil-os ${J(scoped)}, dependencies ${J(direct)}, foreign ${J(foreign)}`,
+        };
+      },
+    );
+
+    await R.check(
+      `C9b ${fw}: the host type-checks against the packed declarations (entry, ./icons, the adapter, no cast)`,
+      () => {
+        run("npm", ["run", "typecheck"], host);
+        return true;
+      },
+    );
+
+    run(join(host, "node_modules", ".bin", "vite"), ["build", "--logLevel", "warn"], host);
+    const assets = join(host, "dist", "assets");
+    const cssFiles = readdirSync(assets).filter((f) => f.endsWith(".css"));
+    const css = cssFiles.map((f) => readFileSync(join(assets, f), "utf8")).join("\n");
+
+    await R.check(
+      `C9c ${fw}: one stylesheet with one preflight, the shell's utilities, the host's and theme.css's tokens`,
+      () => {
+        const preflights = css.split("-webkit-text-size-adjust:100%").length - 1;
+        const missing = [
+          ".bg-chlorofil-desktop",
+          ".bg-card",
+          ".text-muted-foreground",
+          ".tabular-nums",
+          "--chlorofil-desktop:",
+        ].filter((c) => !css.includes(c));
+        return {
+          ok: cssFiles.length === 1 && preflights === 1 && missing.length === 0,
+          detail: `${cssFiles.length} css file(s), preflight ×${preflights}, missing ${J(missing)}`,
+        };
+      },
+    );
+
+    const server = await serve(join(host, "dist"));
+    try {
+      const { context, page } = await openFresh(server.url, log9);
+      const tiles = page.locator("main article[data-chlorofil-card]");
+      const counterId = () =>
+        page.evaluate(
+          () =>
+            window.__hostMount.store.getState().tree.children.find((c) => c.type === "counter")?.id,
+        );
+
+      await R.check(
+        `C9d ${fw}: the seed's three cards render as tiles; the workspace is stored under the host's key`,
+        async () => {
+          await tiles.nth(2).waitFor({ state: "visible", timeout: 5000 });
+          const count = await tiles.count();
+          const state = await page.evaluate(() => {
+            const { tree } = window.__hostMount.store.getState();
+            return tree.children.map((c) => c.type);
+          });
+          const keys = await page.evaluate(() => Object.keys(localStorage).sort());
+          return {
+            ok:
+              count === 3 &&
+              J(state) === J(["note", "counter", "container"]) &&
+              keys.includes(`${fw}-host:workspace`) &&
+              !keys.includes(V3_KEY),
+            detail: `tiles ${count}, types ${J(state)}, keys ${J(keys)}`,
+          };
+        },
+      );
+
+      await R.check(
+        `C9e ${fw}: styled by the generated utilities on theme.css's tokens (desktop, tile, tile radius)`,
+        async () => {
+          const desktop = await computed(
+            page.locator('[class~="bg-chlorofil-desktop"]').first(),
+            "background-color",
+          );
+          const wantDesktop = await probe(page, "hsl(var(--chlorofil-desktop))");
+          const tile = tiles.first();
+          const card = await computed(tile, "background-color");
+          const wantCard = await probe(page, "hsl(var(--card))");
+          const border = await computed(tile, "border-top-color");
+          const wantBorder = await probe(page, "hsl(var(--border))");
+          const radius = parseFloat(await computed(tile, "border-top-left-radius"));
+          return {
+            ok:
+              desktop === wantDesktop &&
+              desktop !== "rgba(0, 0, 0, 0)" &&
+              card === wantCard &&
+              card !== "rgba(0, 0, 0, 0)" &&
+              border === wantBorder &&
+              radius > 0,
+            detail: `desktop ${desktop} vs ${wantDesktop}; tile ${card} vs ${wantCard}; border ${border} vs ${wantBorder}; radius ${radius}px`,
+          };
+        },
+      );
+
+      await R.check(
+        `C9f ${fw}: icons are the package's SVG (the counter's type icon, the chrome), none a text glyph`,
+        async () => {
+          const id = await counterId();
+          const icons = await page.evaluate((cardId) => {
+            const root = document.getElementById("root");
+            const tile = root.querySelector(`main article[data-chlorofil-card="${cardId}"]`);
+            return {
+              svg: root.querySelectorAll("svg.lucide").length,
+              hash: tile.querySelectorAll("svg.lucide-hash").length,
+              glyphs: root.querySelectorAll('span[aria-hidden="true"].leading-none').length,
+            };
+          }, id);
+          return {
+            ok: icons.svg > 3 && icons.hash >= 1 && icons.glyphs === 0,
+            detail: J(icons),
+          };
+        },
+      );
+
+      await R.check(
+        `C9g ${fw}: the counter's ${framework} view on the stage: Add one calls the action, Count 2 → 3`,
+        async () => {
+          const id = await counterId();
+          await page.evaluate((cardId) => window.__hostMount.focusCard(cardId), id);
+          const stage = page.locator(`main[data-chlorofil-card="${id}"]`);
+          await stage.waitFor({ state: "visible", timeout: 5000 });
+          const output = stage.getByLabel("Count");
+          const before = (await output.textContent())?.trim();
+          const button = stage.getByRole("button", { name: "Add one", exact: true });
+          const background = await computed(button, "background-color");
+          const wantBackground = await probe(page, "hsl(var(--primary))");
+          await button.click();
+          await stage.locator("output", { hasText: "3" }).waitFor({ timeout: 3000 });
+          const stored = await page.evaluate(
+            (cardId) =>
+              window.__hostMount.store.getState().tree.children.find((c) => c.id === cardId)?.data,
+            id,
+          );
+          return {
+            ok: before === "2" && stored?.count === 3 && background === wantBackground,
+            detail: `before ${before}, stored ${J(stored)}, button ${background} vs ${wantBackground}`,
+          };
+        },
+      );
+
+      await page.screenshot({ path: join(OUT, `packaging-c9-${fw}-host.png`) });
+      await context.close();
+    } finally {
+      server.close();
+    }
+    consoleCheck(R, log9, `C9 ${fw} console: no errors or pageerrors`);
+  }
 }
 
 writeFileSync(

@@ -137,6 +137,7 @@ export type WorkspaceAction = (
       id: CardId;
       parentId: CardId;
       cardType?: string;
+      title?: string;
       data?: unknown;
       index?: number;
       stamp: Stamp;
@@ -422,7 +423,9 @@ function withoutDocked(ui: UiState, position: DockPosition): UiState {
  * §2.3); a binned card focuses its bin (the trash, the archive owner) with its bin item as
  * `binItem` (spec 01-model §3), and every other focus clears it (the bin again included). A
  * whitespace-only `rename` reverts (DS §2.2): a blank title is never persisted. A `rename` to the
- * title the card has only turns `autoTitle` off (spec 05-shell §4.3).
+ * title the card has only turns `autoTitle` off (spec 05-shell §4.3). An `addChild` with a
+ * non-blank `title` starts with it (`autoTitle` off) when the type allows renaming, even when its
+ * data is locked; otherwise the card gets its suggested title.
  */
 function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
   const { tree, ui } = state;
@@ -476,7 +479,7 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
     }
 
     case "addChild": {
-      const { id, parentId, cardType, data } = action;
+      const { id, parentId, cardType, title, data } = action;
       if (selectNode(tree, id) || addChildProblem(tree, parentId, cardType, data) !== true) {
         return state;
       }
@@ -485,10 +488,14 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
       const def = getCardType(type);
       if (!def) return state;
       const value = storedData(tree, type, data);
+      const given =
+        title === undefined || def.defaultCapabilities?.canRename === false
+          ? ""
+          : normalizeTitle(title);
       const node: CardNode = {
         id,
-        title: suggestedTitle(state, parentId, def, value),
-        autoTitle: true,
+        title: given === "" ? suggestedTitle(state, parentId, def, value) : given,
+        autoTitle: given === "",
         type,
         data: value === undefined ? def.defaultData() : value,
         capabilities: { ...def.defaultCapabilities },

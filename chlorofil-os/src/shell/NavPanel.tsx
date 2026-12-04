@@ -54,7 +54,7 @@ import { cn } from "@/lib/cn";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { activeFocusTarget, modKeyHint, modKeyShortcut, nothingFocused } from "@/lib/dom";
 import { focusStageHeading } from "@/shell-common/stageHeading";
-import { jumpLabel, type ShellStrings } from "@/shell-common/strings";
+import type { ShellStrings } from "@/shell-common/strings";
 import { NAV_PANEL_ID, NAV_TREE_IDS, PANEL_TOGGLE_ATTR, PEEK_BLOCKERS } from "@/shell-common/tree";
 import { ResizeHandle } from "./ResizeHandle";
 import { WorkspaceHeaderMenu } from "./WorkspaceMenu";
@@ -363,7 +363,6 @@ const PanelContent = memo(function PanelContent({
       <div className="shrink-0 px-2 py-2">
         <button
           type="button"
-          aria-label={jumpLabel(strings)}
           aria-keyshortcuts={modKeyShortcut("K")}
           onClick={() => void call("ui.switcher.open")}
           className={cn(

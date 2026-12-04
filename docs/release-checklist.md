@@ -10,7 +10,8 @@ until 1.0 a minor bump may break the public API, a patch bump does not.
 - [ ] `main` is green in CI: `check`, `contract fuzz` and every `e2e` job.
 - [ ] The version is the same in `chlorofil-os/package.json` and every
       `chlorofil-os/packages/<name>/package.json`, including the `@chlorofil-os/*` versions under
-      `dependencies`; `package-lock.json` regenerated with `npm install`.
+      `dependencies`, and in `hostInfo` in `chlorofil-os/src/core/browser/appHost.ts`;
+      `package-lock.json` regenerated with `npm install`.
 - [ ] `CHANGELOG.md`: the `[Unreleased]` entries moved under `## [x.y.z] - YYYY-MM-DD`, breaking
       changes named as such.
 - [ ] Docs that state a version or status agree with it: `README.md` "Status",

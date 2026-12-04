@@ -8,6 +8,8 @@
  * Components shell does, so the package carries no icon library. App card types register before
  * it is called. The built-in types and the mount runtime are the ones every shell shares
  * (builtins/register.ts, shell-common/mountRuntime.ts).
+ * The package's `./icons` export holds that markup for the names the shells draw, and this
+ * module re-exports the host API of builtins/hostApi.ts (decision 282).
  */
 import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
@@ -21,6 +23,7 @@ import {
 import type { SolidShellOptions } from "./shell";
 import { Shell } from "./Shell";
 
+export * from "@/builtins/hostApi";
 export type { ChlorofilMount } from "@/shell-common/mountRuntime";
 export type { IconResolver } from "@/shell-common/dom";
 

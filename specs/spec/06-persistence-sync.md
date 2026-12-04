@@ -15,7 +15,7 @@ export interface StorageAdapter {
   subscribe?(listener: (state: PersistedState) => void): () => void;
   setLive?(live: boolean): void;                         // stop / restart the live connection
   replace?(state: PersistedState): Promise<void>;        // import (§3.3)
-  share?: ShareClient;                                   // L4 (§9.3)
+  share?: ShareApi;                                      // L4 (§9.3)
   services?: BackendServices;                            // §8
 }
 ```
@@ -35,12 +35,19 @@ resolves.
   or a 412 merges (§7.3). L2/L3 **sync mode**: `save` diffs into the outbox, the engine pushes,
   pulls and (L3) streams (§7). `ui` travels in the document at L0/L1, stays per device in sync
   mode.
-- **Cache**: `chlorofil:cache:<origin-hash>:<ws>[:<principal>]` (sync mode `…:sync`: shadow,
-  checkpoint, outbox, device `ui`); `load` resolves offline, pending edits survive reload.
+- **Cache** (decision 268): IndexedDB, database `chlorofil-cache`, store `records`, keys `[scope,
+  key]`; scope `chlorofil:cache:<origin-hash>:<ws>[:<principal>]` (document mode: records `etag`,
+  `server`, `pending`) or `…:sync` (sync mode: one record per shadow card `s:<id>` and per outbox
+  entry `o:<mutationId>` with its place in the outbox, plus `checkpoint`, `title`, device `ui`). A
+  change writes only the records it touched, the changes of one turn in one transaction. `load`
+  reads the cache before the mode starts and resolves offline; pending edits survive reload. A
+  failed write sets `SyncStatus.cacheFailed` (§1.3) and the next write rewrites the cache whole;
+  the first that succeeds clears it. No IndexedDB (not a browser): the cache lives in memory.
   `<principal>` = `u<hash of /me id>`, else `t<hash of bearer token>`, none for cookie auth
-  without `/me` or no auth; resolved after `/capabilities`, recorded under `…:<ws>:principal` and
-  reused when unresolvable. Other principals' caches and audit logs for that origin and workspace
-  are deleted.
+  without `/me` or no auth; resolved after `/capabilities`, recorded in `localStorage` under
+  `…:<ws>:principal` (the only `localStorage` entry under the prefix) and reused when
+  unresolvable. Other principals' caches and audit logs for that origin and workspace are
+  deleted.
 
 ### 1.2 Debounced persistence
 
@@ -50,14 +57,18 @@ hidden, `pagehide`, before import, before Export and before applying any externa
 mode: the debounce times the diff into the outbox; `save` writes the outbox before resolving, so
 local edits rebase on top of remote state. Local `storage` event: flush first; if that write
 lands, ignore the event, else apply the value now stored (last write wins). Audit and undo record
-at dispatch. Exposure: ≤ 2s of edits on a crash.
+at dispatch. Exposure: ≤ 2s of edits on a crash. The boot attaches the loop before it resolves,
+so every change after load is saved; unmount flushes and stops it (decision 267).
 
 ### 1.3 Save failure and sync status
 
 Save failure (quota, disabled storage): persistent `role="alert"` banner "Not saved — storage
 full or unavailable. Export your workspace." under the stage title bar (`cards`) or in the top bar
 (`classic`); `<html data-save-failed>`. HTTP: network failure is `offline`; 4xx other than
-409/412 is `error` with the Problem `title`.
+409/412 is `error` with the Problem `title`. A backend's device cache that could not be written
+(`cacheFailed`, §1.1; decision 268): `role="status"` banner `cacheFailed` "This device's offline
+copy could not be saved. Changes not yet synced may not survive a reload." in the same place, until
+a cache write succeeds; the save failure outranks it, it outranks the size warning (05-shell §10).
 
 ```ts
 export interface SyncStatus {         // WorkspaceState.sync, not persisted; absent = saved
@@ -66,7 +77,8 @@ export interface SyncStatus {         // WorkspaceState.sync, not persisted; abs
   conflicts: { id: CardId; title: string; fields: string[] }[]; // MERGE_FIELDS names + place
   lastSyncedAt?: string;
   message?: string;                   // Problem title for "error"
-  loginUrl?: string;                  // after a 401
+  loginUrl?: string;                  // after a 401 (§5.1)
+  cacheFailed?: boolean;              // the device cache's last write failed (§1.1)
   rejected?: { id: CardId; title: string; code: string; message: string }[]; // one-shot, §7.1
   dropped?: { id: CardId; title: string }[];                                // one-shot, §7.3
   access?: { roles: Record<CardId, Role | null> };                          // L4, §9.1
@@ -111,7 +123,10 @@ only `false`; `ui.debugModes` an array of debug modes (decision 216); a second t
 items (01-model §4: `"trash"` on the trash's direct children, `"archive"` on an archive owner's
 binned children; `from` need not exist). Purge runs after load. Placement rules are not load checks
 (decision 95). Multi-workspace: each slice loads on first open with the root-type check, the seed
-rule (first workspace of an empty directory) and its purge.
+rule and its purge. The seed runs only on the first workspace, which the boot creates in an empty
+directory: fresh, or stored by the directory with a root without children (a backend's `POST
+/workspaces`), which is seeded in place and saved at once (decision 267). A listed workspace is
+never seeded.
 
 ## 3 Export and import
 
@@ -166,15 +181,16 @@ unknown fields, events and features.
 | Concern | Rule |
 | --- | --- |
 | Errors | RFC 9457, `type` = `urn:chlorofil:problem:<slug>`; clients branch on `type` only |
-| Auth | declared, not mandated; `capabilities.auth`: `none`, `bearer` (`loginUrl`), `cookie` (`cookieName`, `csrf: { cookie, header }`); `/capabilities` is public |
+| Auth | declared, not mandated; `capabilities.auth`: `none`, `bearer`, `cookie` (`cookieName`, `csrf: { cookie, header }`), any with `loginUrl`; the 401 link is the `loginUrl` of the scheme in use (`bearer` with `getToken`, `cookie` with `credentials: "include"`), else of the first scheme that has one (decision 272); `/capabilities` is public |
 | Concurrency | strong `ETag: "<rev>"`; `If-Match` on writes; stale 412 `precondition-failed` (`currentRev`, `null` when missing); absent 428 |
 | Patch | JSON Merge Patch on `PATCH …/cards/{id}`; `data` holds no null-valued members |
 | Ids | client UUIDs; retried create: same content 200, different 409 `id-conflict` |
 
 Code: `src/core/contract/` (generated types + hand-written CloudEvent types), `src/core/sync/`
-(pure: flatten, orderKey, diff, merge, outbox, connection, engine, `createDocumentMode`; I/O only
-through `SyncTransport` / `DocumentTransport` / `BackendLink` and `CacheStore`),
-`src/core/browser/` (transports, `httpClient`, `shareClient`, `services`).
+(pure: flatten, orderKey, diff, merge, outbox, connection, engine, `createDocumentMode`, cache
+records; I/O only through `SyncTransport` / `DocumentTransport` / `BackendLink` and `CacheStore`),
+`src/core/browser/` (transports, `httpClient`, `cacheDb` (IndexedDB), `shareClient`,
+`services`).
 
 ### 5.2 Capability levels
 
@@ -353,7 +369,8 @@ document as base and the next save recreates it (decision 77). Co-editing inside
 
 - Config (mount option `backend`): `{ baseUrl, workspaceId, credentials?: "include" }` or
   `getToken()`, and `pollSeconds` (default 30, ≥ `pollMinSeconds`, ≥ 1; decision 82). Audit under
-  `chlorofil:audit:<workspaceId>[:<principal>]`. 401 → `error` "Sign in required" + `loginUrl`.
+  `chlorofil:audit:<workspaceId>[:<principal>]`. 401 → `error` "Sign in required" + `loginUrl`
+  (§5.1).
 - Types: `openapi-typescript` → `src/core/contract/openapi.ts` (`contract:types`; drift fails
   `contract:check`); no `openapi-fetch` (decision 39).
 - `services` (`core/browser/services.ts`): `me`, `people`, `activity` / `onActivity`,
@@ -374,7 +391,8 @@ without a role on the root.
 
 `SyncStatus.access` (decision 80): `GET …/cards/{id}/permissions`, cached, for the root and its
 children, the focused card and its children, and a redeemed link's card; the focused card again on
-focus, poll, `visibilitychange`, `online`. Cards are read-only until answered. A lost role (none,
+focus, poll, `visibilitychange`, `online`. Cards are read-only until answered; the mount's `ready`
+waits for the root's answer (09-architecture §5.1, decision 267). A lost role (none,
 403, 404) or a push rejected `forbidden` / `not-found` → forget roles, ask again, reread from no
 checkpoint.
 
@@ -395,9 +413,9 @@ tooltip / `aria-label` for 2s, announced; without the clipboard API a "Copy link
 without `actions.share`), **People** (grants, role select, Remove; inherited rows "from `<ancestor
 title>`"; add by email; `last-owner` inline), **Link access** (role, expiry, Revoke; "Create link"
 viewer / editor → `#/s/<token>` copied, shown once), **Copy link**; it dispatches nothing to the
-store. `ShareClient`: `available`, `permissions`, `grants`, `grant` (upsert), `revokeGrant`,
+store. `ShareApi`: `available`, `permissions`, `grants`, `grant` (upsert), `revokeGrant`,
 `links`, `createLink(card, role, expiresAt | null)`, `revokeLink`, `redeem(token)` → `{ cardId } |
-"expired" | "elsewhere"`. `#/s/<token>` (`createHashSync`, L4): redeem, focus the card once loaded
+"expired" | { workspaceId, cardId }` (the last for a link to another workspace). `#/s/<token>` (`createHashSync`, L4): redeem, focus the card once loaded
 (≤ 10s), replace the hash with `#/c/<uuid>`; 404 / 410 → root + "This link has expired"; another
 `workspaceId` → redeem there when listed, else "Card not found". `GET …/people?cardId`: `user`
 principals with access, groups expanded, by name; 403 without read (decision 110).

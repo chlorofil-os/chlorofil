@@ -1,9 +1,9 @@
 /**
  * Architecture checks: worded views only for the built-in definitions (F1), two mounts on
  * one page (F2), non-object imports refused as invalidImport (F3), copy titles numbered among
- * siblings (F5), picker heading not squashed by a long list (F6). F1/F2 replace /src/main.tsx
- * with a scenario module on the dev server's own module URLs (as shell-customisation-criteria
- * does).
+ * siblings (F5), picker heading not squashed by a long list (F6), the mount's `ready` and the
+ * boot's save loop (F7, decision 267). F1/F2/F7 replace /src/main.tsx with a scenario module on
+ * the dev server's own module URLs (as shell-customisation-criteria does).
  * Usage: npm run test:e2e -- architecture-fixes-criteria   (env: ONLY=F1,F2,..., DEBUG=1)
  */
 import {
@@ -62,6 +62,36 @@ const offA = mount(a);
 const offB = mount(b, { storage });
 window.__has = () => ["container", "note", "link"].map((t) => !!getCardType(t));
 window.__offA = () => offA.unmount(); window.__offB = () => offB.unmount();
+`;
+
+const READY_MODULE = `
+import { mountChlorofil } from "{{MOUNT}}";
+import "{{CSS}}";
+const mem = { saves: 0 };
+const status = (roles) => ({ state: "saved", pending: 0, conflicts: [], access: { roles } });
+const storage = {
+  workspace: {
+    load: async () => mem.ws ?? null,
+    save: async (s) => { mem.ws = s; mem.saves += 1; },
+    onStatus: (listener) => {
+      listener(status({}));
+      setTimeout(() => listener(status({ root: "editor" })), 400);
+      return () => {};
+    },
+  },
+  audit: { load: () => [], save: () => {}, clear: () => {} },
+};
+const mount = mountChlorofil(document.getElementById("root"), { storage });
+window.__mem = mem;
+window.__ready = null;
+const t0 = performance.now();
+mount.ready.then(async () => {
+  const at = Math.round(performance.now() - t0);
+  const role = mount.store?.getState().sync?.access?.roles?.root ?? null;
+  const handles = !!mount.store && !!mount.commands;
+  const result = await mount.commands.callTool("workspace.card.create", { parentId: "root", title: "After ready" }, "ui");
+  window.__ready = { at, role, handles, created: !result.isError };
+});
 `;
 
 async function routeMain(context, module) {
@@ -260,6 +290,32 @@ await block("F6", { viewport: { width: 1280, height: 600 } }, async ({ page }) =
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
   }
+});
+
+await block("F7", { module: READY_MODULE }, async ({ page }) => {
+  await page.waitForFunction(() => window.__ready !== null, null, { timeout: 10000 });
+  const ready = await page.evaluate(() => window.__ready);
+  R.record(
+    "F7a ChlorofilMount.ready (decision 267) resolves with store and commands set, only once the root's role is answered",
+    ready.handles && ready.role === "editor" && ready.at >= 350 && ready.created,
+    J(ready),
+  );
+  await page
+    .waitForFunction(
+      () => (window.__mem.ws?.tree.children ?? []).some((c) => c.title === "After ready"),
+      null,
+      { timeout: 4000 },
+    )
+    .catch(() => {});
+  const saved = await page.evaluate(() => ({
+    titles: (window.__mem.ws?.tree.children ?? []).map((c) => c.title),
+    saves: window.__mem.saves,
+  }));
+  R.record(
+    "F7b a card created as soon as ready resolved is saved by the boot's loop, no other change",
+    saved.titles.includes("After ready"),
+    J(saved),
+  );
 });
 
 consoleCheck(

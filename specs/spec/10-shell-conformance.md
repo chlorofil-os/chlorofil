@@ -17,7 +17,7 @@ suites pass on its host page (§1). The contract is what the suites query; it ad
 | `svelte` | `src/shells/svelte/` | `/test/e2e/fixtures/host/svelte.html` (`test/e2e/fixtures/host/svelte.ts`) | full (decision 240) |
 | `solid` | `src/shells/solid/` | `/test/e2e/fixtures/host/solid.html` (`test/e2e/fixtures/host/solid.ts`) | full (decisions 241, 242) |
 | `lit` | `src/shells/lit/` | `/test/e2e/fixtures/host/lit.html` (`test/e2e/fixtures/host/lit.ts`) | full (decision 242) |
-| `wc-vue`, `wc-svelte`, `wc-solid`, `wc-lit` | `src/elements/` through `src/wrappers/<framework>.ts` (09-architecture §5.5) | `/test/e2e/fixtures/host/wrappers/<framework>.html` | the `wc` shell in a wrapper (decision 238) |
+| `wc-react`, `wc-vue`, `wc-svelte`, `wc-solid`, `wc-lit` | `src/elements/` through `src/wrappers/<framework>.ts` (09-architecture §5.5) | `/test/e2e/fixtures/host/wrappers/<framework>.html` | the `wc` shell in a wrapper (decisions 238, 280) |
 
 A host page is what a suite opens, by shell name: `chlorofil-os/test/e2e/hosts.mjs` is the registry
 (name → page path, page file, mount entry; decision 228) and a shell is registered there with its
@@ -148,7 +148,7 @@ defaults (05-shell §11, key in brackets); a suite that overrides `strings` expe
 | `<header>` | `classic` top bar | absent in `cards` |
 | `role="alert"` | save-failure banner | text `notSaved` |
 | `role="status"` + `data-page-hold` | page-hold strip | newest reason (§1.5) |
-| `role="status"` | size warning | `sizeWarning` (§10) |
+| `role="status"` | size warning, failed cache write | `sizeWarning` (05-shell §10), `cacheFailed` (06-persistence-sync §1.3) |
 | `aria-live="polite"` region | once per shell | the announcements of §6.1 |
 | `--chlorofil-tile-column`, `-row`, `-gap`, `--chlorofil-motion-scale`, `--chlorofil-drag-opacity`, `--chlorofil-drag-source-opacity` | workspace root (inline) | only when the matching option is given (§1.6, §4.1, §6.3) |
 | `--chlorofil-desktop`, `--chlorofil-font-sans`, `--chlorofil-font-mono` | read with fallback | §8 |

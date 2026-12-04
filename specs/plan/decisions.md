@@ -171,6 +171,10 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `ui.file.download { cardId }` (with a backend, beside `ui.file.add`) returns the card's first
      declared blob as a file named after its title; the `file` type's card menu offers it as
      Download in all shells — 02-card-types, 05-shell, 07-commands.
+270. **`when` sees its card** (Defaulted; see 161). A command entry's
+     `when(data, summary, card)` gets the id and type of the card the entry is shown for as a third
+     argument, so an app entry can single out the root by `card.id === ROOT_ID`; additive, the
+     shells' one call site (`typeEntries`) passes it — 02-card-types §2.7, 05-shell §4.11.
 166. **Runtime fields.** A card may carry a field schema (JSON Schema subset) for its children of a
     type (`fieldsFor`); generic form and table rendering; values in the child's `data.fields` —
     02-card-types, 03-views.
@@ -546,6 +550,12 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      no tab limit, overflow to a "+N" menu; tab = compact tile ~32px; removing the active tab
      activates the right neighbour, else the left — 03-views §3.1, 10-shell-conformance §3.6, DS §3.12.
 
+276. **Table rows always have a title column** (Defaulted). `layoutOptions.columns` (and a saved
+     view's `columns`) that name no `{ meta: "title" }` column get it first, the rest in the
+     author's order: the title cell's button is a table row's only mouse Open. The Settings columns
+     editor shows the same list and offers no Remove for the title column; moving it stays free —
+     03-views §3.1.
+
 ## 04 Facts and query
 
 9. **Rollups.** Through child summaries only, no cross-card writes; a container sums numeric facts,
@@ -584,6 +594,18 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
 163. **Time.** `summarize` receives `env.now`; a summary may set `wakeAt` (ISO) to be recomputed
      then; a type's `onWake: "<action>"` is called at wake, so a scheduled trigger calls a tool,
      not only notifies — 04-facts-query, 02-card-types, 07-commands.
+269. **Query paging by `offset`.** `CardQuery.offset` (integer ≥ 0, default 0) skips that many
+     ordered matches: `items` are [`offset`, `offset + limit`), `total` stays uncut, `groups`
+     partition the page; on `ctx.query`, `ctx.watch`, `queryCards`, layout sources and
+     `workspace.card.query` (client-only, so no contract change). An offset, not a cursor: a query
+     runs synchronously over one snapshot in a deterministic order — 04-facts-query §3.2,
+     07-commands §5.
+277. **Opt-in rollup facts** (Defaulted; narrows 148). `CardTypeDef.rollupFacts?: string[]` names
+     the number facts a parent `container` sums from that type's cards; absent, every number fact,
+     as before. A rank (1–4) or a percentage summed across children is a meaningless total, and the
+     container cannot tell it from a count. A container child passes its own sums through, and a
+     type with its own `summarize` aggregates as it likes; registration refuses a non-string list —
+     02-card-types §2.1, 04-facts-query §1.2.
 
 ## 05 Shell
 
@@ -881,6 +903,12 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      link's create / delete (undoable), activate not logged. The assistant docks as an ordinary tab.
      Bottom slot in every shell with a dock — 05-shell §1.4,
      07-commands §5.3.
+271. **Lost-focus adds do not rename** (Defaulted; see 83). A `ui` add that is not Plus
+     (`workspace.card.create` / `workspace.template.use` from app code, `ctx.addChild`, inbound
+     events) moves focus to the new tile (else its icon, else the stage heading) only when nothing
+     has focus on the next frame, and never starts title editing; editing starts only for Plus,
+     "New from template" and a recommended action's button, or `addChild { rename: true }` —
+     05-shell §4.2, 03-views §1.
 
 ## 06 Persistence and sync
 
@@ -965,6 +993,21 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      limit, coalescing, clear) orphan the blobs only they held, deleted then. Pure
      `orphanBlobIds(candidates, tree, entries, gone)` in `core/blobs.ts`, deletion by the blob
      service; no local blob store — 06-persistence-sync, 02-card-types, 07-commands.
+268. **Sync cache in IndexedDB.** `HttpStorageAdapter`'s device cache moves from one
+     `localStorage` entry (capped at ~5MB, a whole-blob rewrite per save) to IndexedDB
+     (`core/browser/cacheDb.ts`, database `chlorofil-cache`, keys `[scope, key]`): sync mode one
+     record per shadow card and outbox entry (with its outbox place) plus `checkpoint`, `title`,
+     device `ui`; document mode `etag`, `server`, `pending`. The async `CacheStore` and the record
+     diffing are pure (`core/sync/cache.ts`, `syncCache.ts`); a change writes only its records, one
+     transaction per turn; `load` reads the cache before the mode starts. A failed write sets
+     `SyncStatus.cacheFailed` and the `cacheFailed` banner (`role="status"`) until a whole rewrite
+     succeeds. The 4MB size warning is local storage only (not for an adapter with `onStatus`).
+     `localStorage` keeps only the principal record under the cache prefix; the old entry is not
+     migrated — 06-persistence-sync §1.1, §1.3, 05-shell §10.
+272. **Sign-in link from the active auth scheme.** The 401 banner's `loginUrl` is the one of the
+     scheme the client uses (`bearer` with `getToken`, `cookie` with `credentials: "include"`),
+     else of the first advertised scheme that has one; the contract already allows `loginUrl` on
+     any `AuthScheme` — 06-persistence-sync §5.1, §8.
 
 ## 07 Commands
 
@@ -983,7 +1026,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
     a fresh workspace — 07-commands.
 111. **`ctx.call`.** Fixed allow-list of provision tools (`workspace.notify`, `.notify.cancel`,
      `workspace.people.list`) as caller `card:<id>`, own card only (`outsideScope`); iframe apps
-     get the same list; it grows only by decision — 07-commands.
+     get the same list; it grows only by decision. Reaffirmed 2026-12-03: sign-in and account
+     screens sit outside the card tree, mounted before the workspace — 07-commands.
 114. **Prefs are not undo steps.** Theme, layout and device prefs stay out of the audit log —
      07-commands.
 119. **Open vs `canResize`.** `workspace.nav.focus { open: true }` refused `notResizable` for a
@@ -1040,6 +1084,19 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      scope: per-agent identity, expiry times, remembering a deny — 07-commands §2, §4, §4.1, §5.3,
      §7.1, 01-model §1.3, §9, 02-card-types §4, 05-shell §1.3, §11, 09-architecture §5.1,
      10-shell-conformance §3.5, §3.9.
+273. **Tool permission matrix** (owner 2026-12-03; extends 265). The approvals card answered only
+     "what have I granted"; it now also answers "what may each caller do, and what will it ask
+     me". `registry.toolPermissions()` derives one row per tool a non-`ui` caller sees, with a
+     cell per `AGENT_CALLERS` kind (`hidden`, `runs`, `asks`, `asksSometimes` for `confirmWhen`,
+     `asksEveryTime` for destructive, `policy`, `session`, `always`) from the existing rules
+     (`visibleTo`, `needsConfirmation`, §4.1 order) — no new rule. Rows group by what a tool works
+     on (`toolGroup`, `TOOL_GROUPS`; card types' own actions as `type:<type>`). Exposed as
+     `ui.toolPermissions.list` (`ui` only, `clientOnly`) and `ctx.approvals.permissions()`;
+     `ctx.approvals.grant` pre-approves from the table. The card shows it worded for people, not
+     tool terms (Browser AI, Asks you, Always allow, Ask me again; no alarm colours). Out of
+     scope: switching a tool off for a caller (exposure stays in code),
+     per-argument `confirmWhen` detail — 07-commands §4.3, §5.3, 02-card-types §4, 05-shell §5.6,
+     §11.
 
 ## 08 Assistant
 
@@ -1066,6 +1123,14 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      Completions API with native tool definitions; key and model from the environment
      (`ASSISTANT_PROVIDER`, `ASSISTANT_MODEL`, `ASSISTANT_TIMEOUT` 300 s); dev only, no model
      access in the packages (89) — 08-assistant.
+274. **Assistant panel opens cards** (Defaulted). A tool row's target and a `#/c/<id>` link in
+     the reply open the card with `workspace.nav.focus` as `ui`, no confirmation (a click on an
+     in-app card, like an inline tile); a missing or binned card is plain text or does nothing.
+     The system prompt asks for card links in that form — 08-assistant §1, §6.
+275. **A create titles the card in its `addChild`** (Defaulted). `addChild` takes an optional
+     `title` (the card's first title, `autoTitle` off; ignored for a type with `canRename` false),
+     so `workspace.card.create` and batch-action creates no longer follow with a `rename` that a
+     lock on the initial data refused — 01-model §3, §5.
 122. **Child facts as their own field** in the turn context, inside the untrusted block —
      08-assistant.
 124. **Bulk answer in the transcript.** `{ kind: "bulk", id, changes, approved }` after the asking
@@ -1123,6 +1188,49 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `noteType` with vanilla DOM views (`src/builtins/types.ts`) on the shared view-less definitions
      in `shell-common` (`containerData.ts`, `noteData.ts`), so a Web Components app needs no own
      root type; the element still registers none itself — 09-architecture, 02-card-types.
+267. **Mount ready and boot-owned saving.** The boot attaches the persistence loop before it
+     resolves (one workspace as several), so a write made as soon as the mount has a store is
+     saved; `Boot.dispose` flushes and stops it. `ChlorofilMount.ready` and `<chlorofil-workspace>`'s
+     `ready` resolve once the boot has resolved and the caller's role on the root is known (at once
+     without roles); they never reject (a failed boot goes to `onError`, Try again can still boot)
+     and stay pending after unmount; the element hands out a new one on a restart after it
+     resolved. Multi-workspace seeds the first workspace the boot creates also when the directory
+     stored it with a child-less root (a backend's `POST /workspaces`); a backend workspace the
+     boot did not create is never seeded, an application awaits `ready` and seeds idempotently
+     itself — 09-architecture §5.1, §5.2, 06-persistence-sync §1.2, §2.2, §9.1.
+278. **App stylesheets in the WC shell's shadow roots** (Defaulted; amends 91).
+     `ShellOptions.cardStyleSheets?: readonly CSSStyleSheet[]`: `<chlorofil-workspace>` and every `<chlorofil-card>` adopt the shell
+     sheet, then these in their order, the same shared sheet objects in every root, so an app's card
+     views use its CSS without a `<style>` per mount. The light-DOM shells (React, Vue, Svelte,
+     Solid, and Lit, whose elements render into their light DOM) need none: the page's CSS already
+     reaches their card views — 09-architecture §5.1, §5.2, §5.4, 05-shell §1.2.
+279. **Tailwind an optional peer of `@chlorofil-os/react`** (Defaulted). `peerDependenciesMeta`
+     marks `tailwindcss` optional beside `@tailwindcss/forms` (113): a host that uses only
+     `fromReact`, `useCardQuery` or the React wrapper (280) with the Web Components shell, whose
+     sheet is compiled in, builds no Tailwind. The ranges stay React 18 and Tailwind 3; a host
+     that mounts `mountChlorofil` still needs Tailwind and the preset — 09-architecture §7.
+280. **React wrapper** (extends 238; phase F4 of decision 222). `src/wrappers/react.ts` is
+     `<ChlorofilWorkspace>` for React 18, shipped from `@chlorofil-os/react` (`scripts/packages.mjs`
+     `modules`, `externals`; `@chlorofil-os/elements` a dependency of `react`). React 18 sets a
+     custom element's props as attributes and gives its properties only through a ref after
+     insertion, so the wrapper makes the element (`createWorkspaceElement`), puts the inputs on it
+     in a layout effect and then appends it to a host `<div>` styled `display: contents` inline (no
+     Tailwind needed, 279); it starts once. Callback props `onFocusChange` … `onError`,
+     `className` on the element, the forwarded `ref` the element; the element leaves a microtask
+     after the effect's cleanup unless the effect ran again, so `StrictMode` does not restart it.
+     No JSX `IntrinsicElements` typing: the other wrappers ship no framework template typing for
+     the tag either. Demo page `wrappers/react.html`, host `wc-react`, in `wrappers-criteria` —
+     09-architecture §5.5, §7, 10-shell-conformance §1.
+282. **Native shell hosts on the packages.** `@chlorofil-os/{vue,svelte,solid,lit}` each export
+     `./tailwind-preset` (the `chlorofil` preset, `chlorofilContent` naming the package's own built
+     files), `./theme.css` and `./icons` (`SHELL_ICONS`, `shellIconResolver`: the SVG markup of the
+     icon names the shells and built-in types draw, generated from Lucide's data, for the mount's
+     `iconResolver`), and from their entry the host API `@chlorofil-os/react` exports (storage
+     factories, workspace directories, built-in type definitions and ids, option and view UI
+     types; `src/builtins/hostApi.ts`). A native-shell host installs its shell package, core, its
+     framework and Tailwind 3; no React. The entry bundles no icon table and `iconResolver` is
+     optional; `tailwindcss` is the host's dependency, not a peer of these packages (a wrapper
+     host needs none). Packaging checks P5 and C9 — 09-architecture.
 
 ## Plan and process
 

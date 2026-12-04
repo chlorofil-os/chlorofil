@@ -510,14 +510,12 @@ export function registerCardTools(
           id,
           parentId,
           ...(type === undefined ? {} : { cardType: type }),
+          ...(title === undefined ? {} : { title }),
           ...(data === undefined || planted ? {} : { data }),
           ...(index === undefined ? {} : { index }),
           stamp: env.stamp(),
         };
-        let state = commit(env, add, "The card could not be added");
-        if (title !== undefined) {
-          state = env.dispatch({ type: "rename", id, title, stamp: add.stamp });
-        }
+        const state = commit(env, add, "The card could not be added");
         return { id, number: selectDisplayNumber(state.tree, id) };
       },
       _meta: { "chlorofil/action": "addChild", "chlorofil/operationId": "createCard" },

@@ -35,7 +35,7 @@ export const SUITE_SECONDS = {
   "small-gaps-criteria": 50,
   "core-performance-criteria": 74,
   "tool-registry-criteria": 33,
-  "packaging-criteria": 23,
+  "packaging-criteria": 53,
   "web-components-criteria": 20,
   "web-components-parity-a-criteria": 20,
   "web-components-parity-b-criteria": 39,

@@ -115,8 +115,9 @@ function activeAudit(
 
 /**
  * Boots the workspaces of `options.workspaces` (decisions 105–108). The directory is listed (an
- * empty one gets a first workspace, the only one `seed` runs for, 108); the last active
- * workspace on this device is loaded and active. Each load runs the root-type check, the seed
+ * empty one gets a first workspace, the only one `seed` runs for, 108, also when the directory
+ * created it with an empty root, decision 267); the last active workspace on this device is
+ * loaded and active. Each load runs the root-type check, the seed
  * rule and the trash purge on its slice (spec 09-architecture §5, 05-shell §4.6) and starts its
  * persistence loop, live only while active. The switch (`workspace.directory.open`) flushes the
  * active slice (refused when that fails), stops a running assistant turn, loads the target if
@@ -210,8 +211,10 @@ export async function bootWorkspaces(
     const entry = root.getState().directory.find((e) => e.id === id);
     let ready;
     try {
+      const created = seedFirst && id === firstId;
       ready = await loadReady(storage, options, shell, {
-        seedFresh: seedFirst && id === firstId,
+        seedFresh: created,
+        created,
         ...(entry ? { title: entry.title } : {}),
       });
     } catch (error) {

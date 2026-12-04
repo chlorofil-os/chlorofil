@@ -2,12 +2,14 @@
  * The HTTP side of `HttpStorageAdapter` (spec 06-persistence-sync §5.1, §8), shared by document
  * mode and the sync transport: requests with bearer token and CSRF echo, Problem parsing, `GET
  * /capabilities` (and who hears that they changed), type schema publishing (retried with backoff),
- * and the adapter's `localStorage` cache entries. Platform `fetch` only. Browser module: nothing
- * runs at import time.
+ * the sign-in link of the auth scheme in use (decision 272), and the principal the adapter's cache
+ * is kept under (the cache itself in IndexedDB, core/browser/cacheDb.ts, decision 268). Platform
+ * `fetch` only. Browser module: nothing runs at import time.
  */
 import type { components } from "../contract/openapi";
 import { isPlainObject } from "../jsonSchema";
 import { listCardTypes } from "../registry";
+import type { CacheStore } from "../sync/cache";
 import {
   cacheKeyOf,
   cachePrefix,
@@ -15,12 +17,15 @@ import {
   principalOf,
   staleAuditKeys,
   staleCacheKeys,
+  staleLocalKeys,
 } from "../sync/cacheKey";
-import type { BackendLink, CacheStore } from "../sync/connection";
+import type { BackendLink } from "../sync/connection";
 import { type Problem, ProblemError, retried } from "../sync/problem";
 import { actionInputSchema } from "../tools/cards";
+import { cacheScopes, createIdbCacheStore, deleteCacheScopes } from "./cacheDb";
 
 type Capabilities = components["schemas"]["Capabilities"];
+type AuthScheme = components["schemas"]["AuthScheme"];
 type SchemaInfo = components["schemas"]["SchemaInfo"];
 type CardActionSchema = components["schemas"]["CardActionSchema"];
 
@@ -70,7 +75,7 @@ export interface HttpClient {
     path: string,
     options?: { body?: unknown; headers?: Record<string, string>; signal?: AbortSignal },
   ) => Promise<Response>;
-  /** The bearer scheme's `loginUrl`, for a 401 (spec 06-persistence-sync §8). */
+  /** `loginUrlOf` the capabilities' auth schemes, for a 401 (spec 06-persistence-sync §8). */
   readonly loginUrl: () => string | undefined;
   /**
    * With `features.schemasWrite` at L1: the registered types' metadata (`acceptsChildren`, the
@@ -83,20 +88,30 @@ export interface HttpClient {
   /**
    * Binds the cache to the signed-in principal (spec 06-persistence-sync §1.1), after
    * `fetchCapabilities`: the `GET /me` id, else the bearer token's hash, else none; when that is
-   * unknown (no capabilities, `/me` unreachable or failing) the principal recorded last. Deletes
-   * the other principals' cache entries and audit logs of the workspace. Before it the cache is the
-   * no-principal one.
+   * unknown (no capabilities, `/me` unreachable or failing) the principal recorded last (in
+   * `localStorage`, the only entry under the workspace's cache prefix there). Deletes the other
+   * principals' caches and audit logs of the workspace. Before it the cache is the no-principal
+   * one.
    */
   readonly resolvePrincipal: () => Promise<void>;
   /** The principal part of the keys (core/sync/cacheKey.ts); "" before `resolvePrincipal`. */
   readonly principal: () => string;
-  /**
-   * The adapter's cache entry `suffix` ("" = the document cache), parsed; null when absent or
-   * unreadable.
-   */
-  readonly readCache: (suffix: string) => unknown;
-  /** Writes it; a failure loses offline edits on reload, not the session: warned. */
-  readonly writeCache: (suffix: string, value: unknown) => void;
+  /** The scope of a mode's cache now: `suffix` "" = document mode's, "sync" = the engine's. */
+  readonly cacheKey: (suffix: "" | "sync") => string;
+}
+
+/**
+ * Where to sign in after a 401 (spec 06-persistence-sync §5.1, decision 272): the `loginUrl` of
+ * the scheme the client uses (`bearer` with `getToken`, `cookie` with `credentials: "include"`),
+ * else of the first scheme that has one.
+ */
+export function loginUrlOf(
+  auth: readonly AuthScheme[],
+  config: Pick<HttpStorageConfig, "credentials" | "getToken">,
+): string | undefined {
+  const used = config.getToken ? "bearer" : config.credentials === "include" ? "cookie" : null;
+  const own = auth.find((scheme) => scheme.type === used && scheme.loginUrl);
+  return (own ?? auth.find((scheme) => scheme.loginUrl))?.loginUrl;
 }
 
 /** The Problem of a failed response; a body that is not one becomes `{ type: about:blank }`. */
@@ -160,7 +175,7 @@ function publishRetried(error: unknown): boolean {
 }
 
 /**
- * The client for `config`; cache keys `chlorofil:cache:<djb2 of baseUrl>:<ws>[:<principal>]`
+ * The client for `config`; cache scopes `chlorofil:cache:<djb2 of baseUrl>:<ws>[:<principal>]`
  * (core/sync/cacheKey.ts, spec 06-persistence-sync §1.1).
  */
 export function createHttpClient(config: HttpStorageConfig): HttpClient {
@@ -210,8 +225,6 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
       ...(signal ? { signal } : {}),
     });
   };
-
-  const key = (suffix: string) => cacheKeyOf(prefix, principal, suffix);
 
   /** The principal from the backend; null when it cannot say (offline, `/me` failing). */
   const onlinePrincipal = async (): Promise<string | null> => {
@@ -292,8 +305,7 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
       return () => capsListeners.delete(listener);
     },
     request,
-    loginUrl: () =>
-      caps?.auth.find((scheme) => scheme.type === "bearer" && scheme.loginUrl)?.loginUrl,
+    loginUrl: () => loginUrlOf(caps?.auth ?? [], config),
     async publishSchemas() {
       if (!caps || published === caps) return;
       published = caps;
@@ -311,30 +323,19 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
         const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
         const present = keys.filter((k): k is string => k !== null);
         const stale = [
-          ...staleCacheKeys(present, prefix, principal),
+          ...staleLocalKeys(present, prefix),
           ...staleAuditKeys(present, config.workspaceId, principal),
         ];
         for (const k of stale) localStorage.removeItem(k);
       } catch {
         principal = online ?? "";
       }
+      await cacheScopes(prefix)
+        .then((scopes) => deleteCacheScopes(staleCacheKeys(scopes, prefix, principal)))
+        .catch(() => undefined);
     },
     principal: () => principal,
-    readCache(suffix) {
-      try {
-        const raw = localStorage.getItem(key(suffix));
-        return raw === null ? null : (JSON.parse(raw) as unknown);
-      } catch {
-        return null;
-      }
-    },
-    writeCache(suffix, value) {
-      try {
-        localStorage.setItem(key(suffix), JSON.stringify(value));
-      } catch (error) {
-        console.warn("ChloroFilOS: the sync cache could not be written.", error);
-      }
-    },
+    cacheKey: (suffix) => cacheKeyOf(prefix, principal, suffix),
   };
 }
 
@@ -352,12 +353,10 @@ export function backendLink(client: HttpClient): BackendLink {
 }
 
 /**
- * A mode's cache entry of `client` (spec 06-persistence-sync §1.1): `""` = document mode's
- * (`chlorofil:cache:<hash>:<ws>[:<principal>]`), `"sync"` = the engine's (`…:sync`).
+ * A mode's cache of `client` in IndexedDB (spec 06-persistence-sync §1.1, decision 268): `""` =
+ * document mode's (scope `chlorofil:cache:<hash>:<ws>[:<principal>]`), `"sync"` = the engine's
+ * (`…:sync`).
  */
 export function cacheOf(client: HttpClient, suffix: "" | "sync"): CacheStore {
-  return {
-    read: () => client.readCache(suffix),
-    write: (value) => client.writeCache(suffix, value),
-  };
+  return createIdbCacheStore(() => client.cacheKey(suffix));
 }

@@ -114,6 +114,9 @@ describe("BootOptions.confirm (decision 265)", () => {
 
   it("createBoot with confirm allows matching external calls without a confirm handler", async () => {
     vi.stubGlobal("localStorage", memoryStorage());
+    const page = { addEventListener: () => undefined, removeEventListener: () => undefined };
+    vi.stubGlobal("document", { ...page, visibilityState: "visible" });
+    vi.stubGlobal("window", page);
     const start = build(["a", ROOT_ID]);
     const boot = await createBoot(
       {

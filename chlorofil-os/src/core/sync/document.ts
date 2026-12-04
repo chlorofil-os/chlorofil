@@ -4,14 +4,14 @@
  * document), a 412 or a changed poll result merged per card and field (merge.ts). Polls `GET
  * …/document` with `If-None-Match` on each `tick`. No I/O of its own and no browser globals: the
  * network goes through a `DocumentTransport` (core/browser/documentTransport.ts) and the cache
- * through a `CacheStore`, as the sync engine's do.
+ * through a `CacheStore`, as the sync engine's do: records `etag`, `server` and `pending`, each
+ * written when it changed (decision 268).
  */
-import { isPlainObject } from "../jsonSchema";
 import type { CardId, SyncConflict } from "../model";
 import { parseWorkspace } from "../validate";
+import { type CacheBatch, type CacheStore, createCacheMirror } from "./cache";
 import {
   type BackendLink,
-  type CacheStore,
   createChannel,
   createConnection,
   type SyncMode,
@@ -97,19 +97,29 @@ function fetchedOf({ body, etag }: DocumentAnswer): Fetched {
   return { doc: result.ok ? withoutToolApprovals(result.state) : null, etag };
 }
 
-/** The cached state, or null when there is none. */
-function cachedDocument(value: unknown): Cache | null {
-  if (!isPlainObject(value)) return null;
+/** The cached state of `records`, or null when there is none. */
+function cachedDocument(records: ReadonlyMap<string, unknown>): Cache | null {
+  if (records.size === 0) return null;
   const doc = (key: string) => {
-    const result = value[key] === null ? null : parseWorkspace(value[key]);
+    const value = records.get(key);
+    const result = value === null || value === undefined ? null : parseWorkspace(value);
     return result?.ok ? result.state : null;
   };
-  const tag = value["etag"];
+  const tag = records.get("etag");
   return {
     etag: typeof tag === "string" ? tag : null,
     server: doc("server"),
     pending: doc("pending"),
   };
+}
+
+/** The records of `next` that differ from `prev` (all of them, after a `clear`, without one). */
+function documentBatch(prev: Cache | null, next: Cache): CacheBatch {
+  const put = new Map<string, unknown>();
+  for (const key of ["etag", "server", "pending"] as const) {
+    if (prev?.[key] !== next[key]) put.set(key, next[key]);
+  }
+  return { clear: prev === null, put, remove: new Set() };
 }
 
 /**
@@ -141,12 +151,11 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
     ),
     pending: pending ? 1 : 0,
     conflicts,
+    ...(mirror.failed() ? { cacheFailed: true } : {}),
   }));
+  const mirror = createCacheMirror(cache, documentBatch, () => channel.report());
 
-  const writeCache = () => {
-    const value: Cache = { etag, server, pending };
-    cache.write(value);
-  };
+  const writeCache = () => mirror.sync({ etag, server, pending });
 
   /** `GET …/document` with `If-None-Match` the known ETag; null = 404 (the server has none). */
   const getChanged = async (): Promise<Fetched | "same" | null> => {
@@ -305,8 +314,10 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
   return {
     channel,
     async load(capsError) {
-      const cached = cachedDocument(cache.read());
+      const records = await cache.read().catch(() => null);
+      const cached = records ? cachedDocument(records) : null;
       if (cached) ({ etag, server, pending } = cached);
+      mirror.seed(cached);
       if (transport.ready()) {
         try {
           const got = await getChanged();

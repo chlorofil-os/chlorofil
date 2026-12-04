@@ -21,7 +21,7 @@ import type {
 import { cn } from "@/lib/cn";
 import { buttonBase, buttonVariant, fieldInput, fieldSelect } from "@/shell-common/classes";
 import { LAYOUT_FIELDS } from "@/shell-common/containerData";
-import { fieldText, LAYOUT_CHOICES, parseFieldText } from "@/shell-common/layouts";
+import { fieldText, isTitleColumn, LAYOUT_CHOICES, parseFieldText } from "@/shell-common/layouts";
 import {
   addableColumns,
   columnLabel,
@@ -560,7 +560,7 @@ function laneEditor(
   return fieldset;
 }
 
-/** The table's columns (`columnList`). */
+/** The table's columns (`columnList`); the title column has no Remove (decision 276). */
 function columnEditor(
   options: CardLayoutOptions,
   groups: readonly SourceGroup[],
@@ -580,24 +580,28 @@ function columnEditor(
     const list = h("ol", { class: "flex flex-col gap-1" });
     columns.forEach((column, i) => {
       const name = columnLabel(column, groups, strings);
+      const title = isTitleColumn(column);
+      const buttons = listButtons(
+        "column",
+        name,
+        i,
+        columns.length,
+        strings.layoutColumnRemove,
+        strings,
+        (e) => {
+          if (e.op === "move" && (e.at + e.by < 0 || e.at + e.by >= columns.length)) return;
+          if (e.op === "remove" && title) return;
+          state.focus = focusAfter("column", e, columns.length);
+          commit(editList(columns, e));
+        },
+      );
+      if (title) buttons[2]?.setAttribute("aria-disabled", "true");
       list.append(
         h(
           "li",
           { "data-column-row": fieldText(column.ref), class: "flex items-center gap-1" },
           h("span", { class: "w-40 truncate text-sm text-foreground" }, name),
-          ...listButtons(
-            "column",
-            name,
-            i,
-            columns.length,
-            strings.layoutColumnRemove,
-            strings,
-            (e) => {
-              if (e.op === "move" && (e.at + e.by < 0 || e.at + e.by >= columns.length)) return;
-              state.focus = focusAfter("column", e, columns.length);
-              commit(editList(columns, e));
-            },
-          ),
+          ...buttons,
         ),
       );
     });

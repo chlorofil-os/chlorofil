@@ -88,6 +88,7 @@ import {
 } from "./view";
 import { NO_HOLD, type PageHold } from "./pageHold";
 import { cardFieldSchema } from "./rules";
+import type { ToolPermissionRow } from "./toolPermissions";
 import { CREATE_OUTPUT, createArgs } from "./tools/cardTools";
 import type { WorkspaceStore } from "./workspace";
 
@@ -339,8 +340,28 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
     alive("approvals.revoke")
       ? call("ui.toolApprovals.set", { key, scope, allowed: false })
       : UNMOUNTED;
+  const grantApproval = (key: string, scope: "session" | "always"): true | Refusal =>
+    alive("approvals.grant")
+      ? call("ui.toolApprovals.set", { key, scope, allowed: true })
+      : UNMOUNTED;
+  const listPermissions = (): readonly ToolPermissionRow[] | Refusal => {
+    if (!alive("approvals.permissions")) return UNMOUNTED;
+    const result = callSync("ui.toolPermissions.list", {});
+    if (isRefusal(result)) return result;
+    const outcome = resultOutcome(result);
+    if (outcome !== true) return outcome;
+    const rows = isPlainObject(result.structuredContent)
+      ? result.structuredContent["rows"]
+      : undefined;
+    return Array.isArray(rows) ? rows : refuse("failed", "No tool permissions returned");
+  };
   const approvalsSwitch = (): ApprovalsSwitch =>
-    Object.freeze({ list: listApprovals, revoke: revokeApproval });
+    Object.freeze({
+      list: listApprovals,
+      revoke: revokeApproval,
+      grant: grantApproval,
+      permissions: listPermissions,
+    });
   const notify = (notice: NoticeInput): string | Refusal => {
     if (!alive("notify")) return UNMOUNTED;
     if (!isJsonValue(notice)) return NOT_JSON;

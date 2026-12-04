@@ -142,12 +142,10 @@ function callActions(
       id,
       parentId: card.parentId,
       cardType: card.type,
+      ...(card.title?.trim() ? { title: card.title } : {}),
       ...(card.data === undefined ? {} : { data: card.data }),
       stamp,
     });
-    if (card.title?.trim()) {
-      actions.push({ type: "rename", id, title: card.title, stamp });
-    }
   }
   return { actions, result: outcome.result };
 }
