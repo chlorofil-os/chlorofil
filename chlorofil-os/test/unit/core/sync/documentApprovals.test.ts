@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHttpStorageAdapter } from "@/core/browser/http";
 import { ROOT_ID } from "@/core/model";
-import type { CacheStore } from "@/core/sync/connection";
+import { createMemoryCacheStore } from "@/core/sync/cache";
 import { createDocumentMode, type DocumentTransport } from "@/core/sync/document";
 import type { Persisted } from "@/core/sync/persisted";
 import { apply, build, registerTestTypes } from "../fixtures";
@@ -16,17 +16,6 @@ registerTestTypes();
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-/** Memory-backed `CacheStore` for document-mode tests. */
-function memoryCache(initial: unknown = null): CacheStore {
-  let value = initial;
-  return {
-    read: () => value,
-    write: (next) => {
-      value = next;
-    },
-  };
-}
 
 /** Stubs `localStorage`, `window` and `document` for `HttpStorageAdapter` tests in Node. */
 function stubBrowserGlobals(initialStorage: Record<string, string> = {}) {
@@ -93,11 +82,13 @@ describe("document mode & HttpStorageAdapter toolApprovals isolation (decision 2
       importDocument: () => Promise.resolve({ etag: "e2" }),
     };
 
-    const cache = memoryCache({
-      etag: "e1",
-      server: withLocalApproval,
-      pending: null,
-    });
+    const cache = createMemoryCacheStore(
+      new Map<string, unknown>([
+        ["etag", "e1"],
+        ["server", withLocalApproval],
+        ["pending", null],
+      ]),
+    );
     const mode = createDocumentMode(transport, cache);
 
     currentServer = { body: withServerPlantedApproval, etag: "e2" };

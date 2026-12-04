@@ -463,6 +463,11 @@ export interface SyncStatus {
   readonly message?: string;
   readonly loginUrl?: string;
   /**
+   * The device cache's last write failed (spec 06-persistence-sync §1.1, decision 268): edits not
+   * yet synced may not survive a reload. Cleared by the next write that succeeds.
+   */
+  readonly cacheFailed?: boolean;
+  /**
    * Local edits a server delete overrode (spec 06-persistence-sync §7, "dropped with a notice"):
    * only in the one status reported right after the merge that dropped them.
    */

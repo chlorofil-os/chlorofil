@@ -8,6 +8,8 @@
  * does, so the package carries no icon library. App card types register before it is called. The
  * built-in types and the mount runtime are the ones every shell shares (builtins/register.ts,
  * shell-common/mountRuntime.ts).
+ * The package's `./icons` export holds that markup for the names the shells draw, and this
+ * module re-exports the host API of builtins/hostApi.ts (decision 282).
  */
 import { registerTypesFor } from "@/builtins/register";
 import type { IconResolver } from "@/shell-common/dom";
@@ -20,6 +22,7 @@ import type { LitShellOptions } from "./shell";
 import { defineLitShellElements } from "./register";
 import { createShellElement } from "./ShellRoot";
 
+export * from "@/builtins/hostApi";
 export type { ChlorofilMount } from "@/shell-common/mountRuntime";
 export type { IconResolver } from "@/shell-common/dom";
 

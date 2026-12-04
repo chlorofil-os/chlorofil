@@ -1,8 +1,8 @@
 /**
- * The native wrappers around the Web Components shell (decision 222, phase F4; decision 238): each
- * wrapper's demo page (`hostPage("wc-vue")`, `wc-svelte`, `wc-solid`, `wc-lit`;
- * test/e2e/fixtures/host/wrappers/) mounts `<chlorofil-workspace>` through `<ChlorofilWorkspace>` (Vue,
- * Svelte, Solid) or `<chlorofil-lit-workspace>`. Per page, the check ids end in the host name
+ * The native wrappers around the Web Components shell (decision 222, phase F4; decisions 238, 280):
+ * each wrapper's demo page (`hostPage("wc-react")`, `wc-vue`, `wc-svelte`, `wc-solid`, `wc-lit`;
+ * test/e2e/fixtures/host/wrappers/) mounts `<chlorofil-workspace>` through `<ChlorofilWorkspace>`
+ * (React, under `StrictMode`; Vue, Svelte, Solid) or `<chlorofil-lit-workspace>`. Per page, the check ids end in the host name
  * (`W1 wc-vue`): W1 the page boots: one `<chlorofil-workspace>` (for Lit inside the Lit element),
  * its stage `<main data-chlorofil-card="root">` drawn, its `iconResolver` property a function and
  * `commands` there, the page's framework recorded. W2 the attribute inputs reach the element:
@@ -15,7 +15,10 @@
  * inputs: an init script counts every stage `<main>` added to a shadow root from before the page's
  * scripts run, and one was drawn and is shown (a property set after the first start would restart
  * the shell and draw a second), read before W3/W4 since W4's focus moves the stage to another card
- * (spec 05-shell §1.1). Plus no console errors.
+ * (spec 05-shell §1.1). W6 `options.cardStyleSheets` (decision 278, spec 09-architecture §5.4):
+ * with `?cardSheet` the element's shadow root and every `<chlorofil-card>`'s adopt the shell sheet,
+ * then the page's sheet, the same object in each, and the stage `<main>` reads the custom property
+ * it sets. Plus no console errors.
  * Usage: npm run test:e2e -- wrappers-criteria   (env: ONLY="W1 wc-vue,W3 wc-lit,...", DEBUG=1)
  */
 import {
@@ -36,7 +39,7 @@ const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const want = (id) => !ONLY || ONLY.has(id);
 const until = untilWith({ timeout: 5000 });
 const call = registryCall({ registry: 'document.querySelector("chlorofil-workspace").commands' });
-const HOSTS = ["wc-vue", "wc-svelte", "wc-solid", "wc-lit"];
+const HOSTS = ["wc-react", "wc-vue", "wc-svelte", "wc-solid", "wc-lit"];
 
 const log = [];
 const browser = await launch();
@@ -215,6 +218,47 @@ try {
       } finally {
         await context.close();
       }
+    }
+  }
+
+  for (const name of HOSTS) {
+    const id = `W6 ${name}`;
+    if (!want(id)) continue;
+    const { context, page } = await fresh(name, "?cardSheet");
+    try {
+      const got = await page.evaluate(() => {
+        const sheet = window.__chlorofilWrapper?.cardSheet;
+        const el = document.querySelector("chlorofil-workspace");
+        const cards = Array.from(el.shadowRoot.querySelectorAll("chlorofil-card"));
+        const adopts = (root) =>
+          !!root &&
+          root.adoptedStyleSheets.length === 2 &&
+          root.adoptedStyleSheets[1] === sheet &&
+          root.adoptedStyleSheets[0] === el.shadowRoot.adoptedStyleSheets[0];
+        const main = cards
+          .map((c) => c.shadowRoot?.querySelector("main[data-chlorofil-card]"))
+          .find(Boolean);
+        return {
+          sheet: !!sheet,
+          workspace: adopts(el.shadowRoot),
+          cards: cards.length,
+          cardsAdopting: cards.filter((c) => adopts(c.shadowRoot)).length,
+          probe: main
+            ? getComputedStyle(main).getPropertyValue("--wrapper-card-sheet").trim()
+            : null,
+        };
+      });
+      R.record(
+        `${id} options.cardStyleSheets: the workspace's and every card's shadow root adopt the shell sheet then the page's sheet (same objects), the stage main reads its rule`,
+        got.sheet &&
+          got.workspace &&
+          got.cards > 0 &&
+          got.cardsAdopting === got.cards &&
+          got.probe === "applied",
+        J(got),
+      );
+    } finally {
+      await context.close();
     }
   }
 

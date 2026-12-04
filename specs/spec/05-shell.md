@@ -49,7 +49,8 @@ classic: top bar: [≡] │ breadcrumb │ [jump][theme][export][status][import]
   false, `classic` true); `togglePanel` writes it, `setShellLayout` clears it. Shells read
   `selectShellLayout(state, layout)` / `selectPanelOpen(state, layout)` only.
 - Other mount options: `chrome` (§4.1), `strings: Partial<ShellStrings>` (§11), `locale` (BCP 47,
-  §11; decision 221).
+  §11; decision 221), `cardStyleSheets` (the app's constructable sheets the Web Components shell
+  adopts in its shadow roots; the light-DOM shells need none, 09-architecture §5.4, decision 278).
 
 ### 1.3 Workspace menu
 
@@ -248,11 +249,13 @@ placeholder, a board lane or a bin tile.
   write; hides 400ms after leave unless focus is inside; Hide becomes `keepPanelOpen`
   (`ui.panel.toggle {open: true}`).
 - Contents: workspace header (root title, `ChevronsUpDown`, `workspaceMenuOf`) and Hide; Jump to…
-  (search-styled button, `jumpShort`, hint "Ctrl K" / "⌘K", name "Jump to card",
-  `ui.switcher.open`); then scrolling sections Pinned (`ui.pinned`), Recent (first 5), Cards (tree).
+  (search-styled button, `jumpShort`, hint "Ctrl K" / "⌘K" `aria-hidden`, `aria-keyshortcuts`,
+  named by its text with no `aria-label` (§6.1), `ui.switcher.open`); then scrolling sections
+  Pinned (`ui.pinned`), Recent (first 5), Cards (tree).
   Empty sections hide. Section headings are disclosures; collapse in `ui.collapsedSections`
   (`ui.panel.setSection`).
-- Rows: icon (16), title (`title` = home path), badge (§4.11); no numbers; 32px (44px coarse). The
+- Rows: icon (16), title (`title` = home path), badge (§4.11); no numbers; 32px (44px coarse). Named
+  by their content (title, bin suffix, badge), no `aria-label` (§6.1). The
   focused card's row: `muted` background, `accent` text, `aria-current="page"`. Activation
   `workspace.nav.focus`. Right-click, Shift+F10, ContextMenu, long-press and the hover `⋮`
   (`tabindex="-1"`, `aria-hidden`) open the card menu. Not drag sources or drop targets.
@@ -452,6 +455,11 @@ tile, else previous, else H1).
 
 - Last child, `defaultData()`, auto-named; focus unchanged; the new tile gets focus with its title
   editing (also "New from template").
+- Any other `ui` add (`workspace.card.create`, `workspace.template.use`: app code, `ctx.addChild`,
+  inbound events) leaves focus where it is. When nothing has focus on the next frame, focus moves
+  to the new tile (else its icon one level deeper, else the stage heading) without editing its
+  title; the title edits only for Plus, a recommended action's button (DS §3.9) or an asked
+  rename (03-views §1, decision 271).
 - Addable: types `checkCall` accepts now, `defaultChildType ?? "container"` first, then
   registration order; `assistant` only while a model provider resolves (decision 116). One type:
   Plus adds it; several: a menu. Label `addType` (default child type's label, lower case) or
@@ -713,6 +721,20 @@ under the root first when none is live (02-card-types §4). Its full view calls
 button), **This session**, and **Always** (each row has a Revoke button calling
 `ui.toolApprovals.set` with `allowed: false`).
 
+Below them, the permission table (decision 273) from `ui.toolPermissions.list` via
+`ctx.approvals.permissions()`, worded for the user rather than in tool terms
+(`permissions*` strings): a heading and intro; a **Show** filter (Everyone or one caller, named
+Browser AI, Built-in assistant, Embedded apps, Card add-ons, default Browser AI) and **Only actions
+that change things** (both view-local, not data); for one caller, its hint and "`{total}` actions ·
+asks you before `{asked}`". The table has one `tbody` per group with a heading row (a named group,
+or a card type's own actions under its type name) and its count; each row leads with the tool's
+title, the tool name under it, then what it does (Only looks, Makes changes, Can remove or
+overwrite) and one cell per shown caller: the state's word (Allowed, Asks you, Sometimes asks you,
+Always asks you, Allowed by the app, Allowed this session, Always allowed; `hidden` a dash) with
+its hint as `title`. An `asks` cell offers **Allow this session** and **Always allow**
+(`ctx.approvals.grant`), a `session` or `always` cell **Ask me again** (`revoke`). Only Allowed
+(green) and stored approvals (blue) are coloured.
+
 ## 6 Accessibility and keyboard
 
 ### 6.1 Structure
@@ -720,8 +742,10 @@ button), **This session**, and **Always** (each row has a Revoke button calling
 - `<main aria-labelledby="<stage H1>">`; panel and breadcrumb `<nav>`s; `classic` adds `<header>`.
   The stage card is not a dialog.
 - Thumbnail `<article aria-labelledby>`; icon tile `<button aria-label="Open <number> <title>">`;
-  `IconButton`s have `aria-label` and `title`. Tiles are named by number and title; rows, crumbs,
-  menu items, options by title. Never UUIDs.
+  `IconButton`s have `aria-label` and `title`. Tiles are named by number and title; crumbs, menu
+  items and switcher options by title. Panel tree rows, `list` layout rows and the panel's Jump to…
+  have no `aria-label`: their content names them (WCAG 2.5.3 Label in Name; a title-only label
+  misses the badge, summary line or shortcut hint shown with it). Never UUIDs.
 - APG: tree view, disclosure, menu button, combobox in a modal.
 - Polite live region: `opened`, `linkCopied`, `moved`, `deleted`, `undid`, `pinned`, `unpinned`,
   sibling-end refusals, "N results", `selectedCount`, and "Assistant: `<tool title>` `<target>`"
@@ -897,7 +921,7 @@ Builds target `es2022` (decision 84).
 | `summarize()` | cached per node object |
 | Panel tree | expanded rows only; no virtualisation below 2,000 rows |
 | Note typing | no dropped keys; `setData` per input, saves debounced |
-| Size warning | serialised `{tree, ui}` > 4MB (UTF-16 units), measured at start, save, import, external apply; store-only `oversize` (`setOversize`); `sizeWarning` `role="status"` banner, save failure wins |
+| Size warning | local storage only (not for an adapter with `onStatus`: a backend's cache is in IndexedDB, decision 268); serialised `{tree, ui}` > 4MB (UTF-16 units), measured at start, save, import, external apply; store-only `oversize` (`setOversize`); `sizeWarning` `role="status"` banner, save failure and `cacheFailed` (06-persistence-sync §1.3) win |
 | Framework runtimes | 0 bytes in the main chunk; dynamic `import()` on first need; ≤ 2 per stage view in first-party content (e2e demo exempt, decisions 88, 147) |
 | `listTools` | memoised until registration or `listChanged` |
 | Card motion (decision 190) | ≤ 600 tracked elements per scope (more: none animates), ≤ 150 moving at once (more: no move animates), only elements in the viewport |
@@ -920,7 +944,7 @@ follow them.
 | Workspaces | `workspacesGroup`, `newWorkspace`, `manageWorkspaces`, `manageWorkspacesTitle`, `openedWorkspace`, `workspaceNotFound`, `deleteWorkspace`, `deleteWorkspaceConfirm`, `switchToWorkspace`, `newWorkspacePlaceholder`, `addWorkspace`, `activeWorkspaceBadge`, `workspacePending`, `importIntoNew`, `importIntoCurrent` |
 | Menu, panel | `workspaceMenu`, `workspaceMenuOf`, `navigateGroup`, `themeGroup`, `layoutGroup`, `themeDark`, `themeLight`, `themeSystem`, `switchToDark`, `switchToLight`, `workspaceNav`, `showPanel`, `hidePanel`, `keepPanelOpen`, `resizePanel`, `jumpShort`, `pinnedSection`, `recentSection`, `hiddenPath`, `showHiddenPath`, `layoutCards`, `layoutClassic` |
 | Dock | `dockToSide`, `undock`, `docked`, `showInDock`, `resizeDock` |
-| Save, boot | `saved`, `notSaved`, `saveError` (the `chlorofil-save-error` event keeps core's English), `bootFailed`, `tryAgain`, `sizeWarning` |
+| Save, boot | `saved`, `notSaved`, `saveError` (the `chlorofil-save-error` event keeps core's English), `bootFailed`, `tryAgain`, `sizeWarning`, `cacheFailed` |
 | View prompts, holds | `confirm` "Confirm", `pickLabel` "Choose" (03-views §1.7), `pageHeldMore` "{reason} (+{n} more)" (§1.5) |
 | Switcher | `jumpPlaceholder`, `searchHint`, `noTitleMatches`, `cardsSection`, `cardsIn`, `cardPath` |
 | Dialogs | `deleteTitle`, `deleteBody`, `deleteBodyOne`, `deleteBodyLeaf`, `deleteLinks`, `deleteLinksOne`, `titleLabel`, `resetDataTitle`, `cancel`, `close`, `deleteConfirm`, `undoHint`, `allow` |
@@ -943,4 +967,5 @@ follow them.
 | Activity | `activityTitle`, `activityEmpty`, `activityCount(One)` "{n} recent changes", `activityActors`, `activityCardGone` |
 | Shortcuts | `shortcutsTitle`, `shortcutGroups`, `shortcutLabels`, `shortcutOpenCard`, `shortcutCardMenu`, `shortcutReorderPins`, `shortcutSingleKeys`, `keyNames` (`escape`, `ctrl`, `alt`, `shift`, `enterSpace`) |
 | Tool approvals | `approvalsTitle` "Tool approvals", `approvalsEmpty`, `approvalsGroupPolicy` "Host policy", `approvalsGroupSession` "This session", `approvalsGroupAlways` "Always", `approvalsGroupEmpty`, `approvalsRevoke` "Revoke" |
+| Tool permissions | `permissionsHeading`, `permissionsIntro`, `permissionsShow`, `permissionsEveryone`, `permissionsChangesOnly`, `permissionsAction`, `permissionsEffect`, `permissionsCallers` / `permissionsCallerHints` (per `AgentCaller`), `permissionsKinds`, `permissionsStates` / `permissionsStateHints` (per state), `permissionsAllowSession`, `permissionsAllowAlways`, `permissionsAskAgain`, `permissionsGroups` (per named group), `permissionsSummary` / `permissionsSummaryNone` (`{total}`, `{asked}`) |
 | Tools | `commandTitles` (by tool name; `"<tool>:<type>"` wins for a focused card of that type, decision 83); `refusals` (one function per `RefusalCode`, 07-commands) |

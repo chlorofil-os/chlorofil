@@ -154,8 +154,8 @@ type Stamp = { at: string; by: string };      // set by the tool (07-commands)
 export type WorkspaceAction =
   | { type: "focus"; id: CardId }                                  // updates ui.recent
   | { type: "rename"; id: CardId; title: string; stamp: Stamp }   // sets autoTitle = false
-  | { type: "addChild"; id: CardId; parentId: CardId; cardType?: string; data?: JsonValue;
-      index?: number; stamp: Stamp }                               // index default: append
+  | { type: "addChild"; id: CardId; parentId: CardId; cardType?: string; title?: string;
+      data?: JsonValue; index?: number; stamp: Stamp }             // index default: append
   | { type: "delete"; id: CardId }                                 // removes the subtree
   | { type: "move"; id: CardId; newParentId: CardId; index: number; stamp: Stamp }
   | { type: "copy"; id: CardId; newParentId: CardId; index: number;
@@ -200,7 +200,9 @@ Invariants:
 - `focusId` always resolves; when the focus or an ancestor is removed, focus moves to the nearest
   surviving ancestor.
 - `addChild`, `move`, `copy`, `restore` obey the placement rules (§6); `addChild` stamps
-  `def.defaultCapabilities` on the new card and rejects an id already in the tree.
+  `def.defaultCapabilities` on the new card and rejects an id already in the tree. A non-blank
+  `title` is the card's first title (`autoTitle` false), also when its data is locked (§5); without
+  one, or for a type with `canRename` false, the card gets its suggested title.
 - `copy` deep-copies the subtree at `index`, each card under the id `ids` maps it to. Rejects an
   id missing from `ids`, already in the tree or used twice, and copying root. Copying into the
   card's own subtree is allowed (the source is snapshotted first). All-or-nothing. References to

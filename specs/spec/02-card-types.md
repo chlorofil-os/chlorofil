@@ -144,6 +144,7 @@ interface CardTypeDef<D = unknown> {
   reads?: ("refs" | "query")[];                          // §3
   queryOf?(data: D): CardQuery;                          // with reads "query"; 04-facts-query §3.2
   summarize(data: D, children: readonly ChildSummary[], env: SummaryEnv): Summary;
+  rollupFacts?: string[];                                // number facts a container sums; default all (decision 277)
   onWake?: string;                                       // action run when wakeAt passes, 07-commands §6.2
   provideContext?(data: D): JsonValue;
   readScope?: "subtree" | "parent" | { ancestor: string }; // decision 153
@@ -241,15 +242,19 @@ renders a generic form and table columns from the schema (03-views).
 ### 2.7 Type-defined commands and badges (decision 161)
 
 ```ts
-type CommandEntry = { label?: string; icon?: IconRef; when?(data: unknown, s: Summary): boolean }
-  & ({ action: string; args?: JsonObject }
+type CommandEntry = {
+  label?: string; icon?: IconRef;
+  when?(data: unknown, s: Summary, card: { id: CardId; type: string }): boolean;
+} & ({ action: string; args?: JsonObject }
     | { tool: { name: string; args: JsonObject | ((cardId: CardId) => JsonObject) } });
 type CommandEntries = { menu?: CommandEntry[]; toolbar?: CommandEntry[]; palette?: CommandEntry[] };
 ```
 
 `action` is one of the type's actions (`cardId` filled; label defaults to its `title`). A `tool`
 entry's `args` may be a function of the id of the card the entry is shown for (decision 199);
-`commandEntryCall(card, entry)` resolves either form to the `ui` call. Entries
+`commandEntryCall(card, entry)` resolves either form to the `ui` call. `when` hides the entry
+while it returns false (or throws); its third argument is the card's id and type, so an entry can
+single out the root by comparing with `ROOT_ID` (decision 270). Entries
 run as caller `ui` with normal confirmation; an entry whose tool is not registered is hidden. The app adds entries with
 `registerCommands({ types?, ...CommandEntries })`. Placement in menu, toolbar and palette: 05-shell.
 `Summary.badge` shows on the icon tile, thumbnail header and navigation-tree row.
@@ -305,7 +310,7 @@ definition object.
 | `trash` | `{ retentionDays, layout?, layoutOptions? }` retention 1–365, default 30 | bin | "N items", no facts; tile adds `trashNextPurge` | items (or the shell layout of them, picker in its Settings view), Restore, Delete permanently, Empty, retention |
 | `activity` | `{}` | none | "Recent changes", no facts; tile: count and newest change from `ctx.activity` | newest 50 changes from `ctx.activity`: what, when, who, card links, Undo |
 | `shortcuts` | `{}` | none | "N shortcuts", no facts; tile: count, rows with distinct chords, "+N more" | single-key shortcuts checkbox from `ctx.singleKeys`, then every group of the shortcut rows (05-shell §5.4) |
-| `approvals` | `{}` | none | none; tile: "Tool approvals" | grouped list (Host policy, This session, Always) from `ctx.approvals`, with Revoke on session and always rows (decision 265) |
+| `approvals` | `{}` | none | none; tile: "Tool approvals" | grouped list (Host policy, This session, Always) from `ctx.approvals`, with Revoke on session and always rows (decision 265), then the permission table (decision 273, 05-shell §5.6) |
 | `debug` | `{}` | none | "N debug modes", no facts; tile: count, each mode's label | a checkbox per debug mode from `ctx.debug` with what it draws, then the command runner (05-shell §5.5) |
 | `dock` | `{ position: "side" \| "bottom", layoutOptions? }` | `link` only | none (hidden) | its link children in the `tabs` layout (03-views §3.1) |
 | `file` | `{ blob: BlobInfo; name }` | leaf | "name · size"; facts `{ mime, size }` | image preview, Download, Replace |
@@ -337,8 +342,9 @@ definition object.
 - `approvals` ("Tool approvals", decision 265): singleton, no children, `{ canMoveOut: false,
   canCopy: false }`, never in Plus nor the query type picker; the workspace menu's "Tool
   approvals" (`ui.approvals.open`) focuses it, creating it under the root first when none is live.
-  Its full view reads and revokes pre-approvals through `ctx.approvals` (`ui.toolApprovals.list` /
-  `.set`, 03-views §1), not its data.
+  Its full view reads, grants and revokes pre-approvals and reads the permission matrix through
+  `ctx.approvals` (`ui.toolApprovals.list` / `.set`, `ui.toolPermissions.list`, 03-views §1), not
+  its data.
 - `debug` ("Debug", decision 216): singleton, no children, `{ canMoveOut: false, canCopy: false }`,
   never in Plus nor the query type picker; the workspace menu's "Debug" (`ui.debug.open`) focuses
   it, creating it under the root first when none is live. Its full view reads the device's debug

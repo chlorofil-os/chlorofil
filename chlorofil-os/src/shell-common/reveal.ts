@@ -3,13 +3,30 @@
  * like Plus's, and the card a rename may be asked for before its title is on screen.
  * Framework-free; each shell moves focus in its own DOM.
  */
-import { type CardId, selectParent, type WorkspaceState } from "@/core";
+import { type CardId, type CommandRegistry, selectParent, type WorkspaceState } from "@/core";
 
 /** Tools whose `ui` call adds a card that takes focus like Plus's (spec 05-shell §4.2). */
 export const ADDING_TOOLS: ReadonlySet<string> = new Set([
   "workspace.card.create",
   "workspace.template.use",
 ]);
+
+/** Registries whose next adding `ui` call came from a recommended action's button. */
+const controlAdds = new WeakSet<CommandRegistry>();
+
+/**
+ * Marks `registry`'s next adding `ui` call as made by a shell control other than Plus (a
+ * recommended action, spec 05-shell §4.2), so its card takes focus with the title editing like
+ * Plus's (decision 271).
+ */
+export function markControlAdd(registry: CommandRegistry): void {
+  controlAdds.add(registry);
+}
+
+/** Whether `registry`'s adding call was marked by `markControlAdd`; clears the mark. */
+export function takeControlAdd(registry: CommandRegistry): boolean {
+  return controlAdds.delete(registry);
+}
 
 /**
  * The card a `ui` create or template use just added, until the next frame reveals it (spec 05-shell

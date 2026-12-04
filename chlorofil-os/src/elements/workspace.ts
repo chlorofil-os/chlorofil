@@ -23,8 +23,10 @@
  * `WorkspaceDirectory`: more than one workspace on it), `options` (the boot and shell options of
  * the React mount, spec 09-architecture §5; the attributes win), `iconResolver` (`(name) => string`
  * SVG markup), read-only `store` and `commands` (the command registry, spec 07-commands; undefined
- * until booted). Methods `focusCard(id)` and `hold(reason)` (page holds, spec 05-shell §1.5: the
- * indicator under the bar and the `beforeunload` guard; card views hold through `ctx.holdPage`),
+ * until booted) and `ready` (decision 267: resolves once booted with persistence attached and
+ * the root's role known). Methods `focusCard(id)` and `hold(reason)` (page holds, spec 05-shell
+ * §1.5: the indicator under the bar and the `beforeunload` guard; card views hold through
+ * `ctx.holdPage`),
  * and the page's themed tooltips (spec 05-shell §6.4). The shell has the quick switcher and palette
  * (spec 05-shell §2.7, §7), the panel's Pinned, Recent and "Jump to…" with hover peek (spec
  * 05-shell §2.3), drag and drop (spec 03-views §4), crumb menus and width folding (spec 05-shell
@@ -86,13 +88,18 @@ import {
   type AuditStorage,
   createLocalAuditStorage,
   createLocalStorageAdapter,
-  createPersistence,
   localAuditStorage,
   type StorageAdapter,
 } from "@/core/browser/storage";
 import { createAnnounceController } from "@/shell-common/announceController";
 import { assistantSourceOptions, offerAssistant } from "@/shell-common/assistantOffer";
-import { type Boot, type BootOptions, createBoot, NO_HISTORY } from "@/shell-common/boot";
+import {
+  type Boot,
+  type BootOptions,
+  createBoot,
+  NO_HISTORY,
+  whenReady,
+} from "@/shell-common/boot";
 import { createDragController } from "@/shell-common/dragController";
 import type { ShellContext } from "@/shell-common/controller";
 import { createDialogController, shellToolDialogs } from "@/shell-common/dialogController";
@@ -184,6 +191,30 @@ function exposeDevAssistant(): void {
   });
 }
 
+/** A promise the element resolves itself, and whether it has. */
+interface Pending {
+  readonly promise: Promise<void>;
+  readonly resolve: () => void;
+  readonly settled: boolean;
+}
+
+/** A new unresolved `Pending`. */
+function pending(): Pending {
+  let settle = (): void => undefined;
+  const promise = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  const state = {
+    promise,
+    settled: false,
+    resolve: () => {
+      state.settled = true;
+      settle();
+    },
+  };
+  return state;
+}
+
 /** The root element's classes per layout (spec 05-shell §1.2), as every shell's. */
 const ROOT_CLASS: Readonly<Record<ShellLayout, string>> = shellRoot;
 
@@ -205,6 +236,7 @@ export class ChlorofilWorkspace extends HTMLElement {
   #options: WorkspaceOptions = {};
   #iconResolver: IconResolver | undefined;
   #boot: Boot | undefined;
+  #ready = pending();
   #run = 0;
   #started = false;
   #stops: (() => void)[] = [];
@@ -276,6 +308,15 @@ export class ChlorofilWorkspace extends HTMLElement {
     return this.#boot?.registry;
   }
 
+  /**
+   * Resolves once the workspace has booted with its persistence attached and the caller's role on
+   * the root known (decision 267, spec 09-architecture §5.2); never rejects. After it resolved, a
+   * restart hands out a new one for the next boot.
+   */
+  get ready(): Promise<void> {
+    return this.#ready.promise;
+  }
+
   /** `workspace.nav.focus` on card `id`, caller `ui`. */
   focusCard(id: string): void {
     void this.#boot?.registry.callTool("workspace.nav.focus", { cardId: id }, "ui");
@@ -338,6 +379,7 @@ export class ChlorofilWorkspace extends HTMLElement {
 
   #stop(): void {
     this.#run += 1;
+    if (this.#ready.settled) this.#ready = pending();
     for (const stop of this.#stops.splice(0).reverse()) stop();
     this.#boot = undefined;
     this.#root.replaceChildren();
@@ -355,7 +397,7 @@ export class ChlorofilWorkspace extends HTMLElement {
     const frame = h("div", { class: "h-full bg-chlorofil-desktop" });
     const themed = h("div", { class: "h-full" }, frame);
     this.#stops.push(
-      adoptShellStyles(this.#root, themed),
+      adoptShellStyles(this.#root, themed, this.#options.cardStyleSheets),
       installTooltips({ host: frame, styled: shellStyled }),
       guardUnload(this.#holds),
     );
@@ -386,6 +428,10 @@ export class ChlorofilWorkspace extends HTMLElement {
         this.#stops.push(() => loaded.dispose());
         this.#stops.push(followDebugModes(loaded.store, this.#root, themed));
         this.#shell(loaded, routing === "hash", frame);
+        const ready = this.#ready;
+        void whenReady(loaded.store).then(() => {
+          if (run === this.#run) ready.resolve();
+        });
         const wanted = this.getAttribute("workspace-id");
         if (wanted !== null && loaded.workspaces) void this.#openWorkspace(loaded, wanted);
       },
@@ -476,13 +522,7 @@ export class ChlorofilWorkspace extends HTMLElement {
   #shell(boot: Boot, hash: boolean, frame: HTMLElement): void {
     const { store, registry } = boot;
     const stops = this.#stops;
-    const persistence =
-      boot.persistence ??
-      createPersistence(store, boot.storage.workspace, {
-        unavailable: boot.unavailable,
-        audit: { log: boot.audit, storage: boot.storage.audit },
-      });
-    stops.push(() => persistence.dispose());
+    const { persistence } = boot;
     const layout = this.#layout();
     const config = shellConfigOf(
       this.#options.chrome,
@@ -490,6 +530,7 @@ export class ChlorofilWorkspace extends HTMLElement {
       this.#options.tiles,
       this.#options.locale,
       this.#options.dock,
+      this.#options.cardStyleSheets,
     );
     setShellLocale(config.locale);
     const context: ShellContext = { store, registry, layout, config };

@@ -8,7 +8,8 @@
 
 /**
  * The demo page of the `framework` wrapper around the Web Components shell (decision 238): the
- * `wc` shell through `<ChlorofilWorkspace>` (Vue, Svelte, Solid) or `<chlorofil-lit-workspace>`.
+ * `wc` shell through `<ChlorofilWorkspace>` (React, Vue, Svelte, Solid) or
+ * `<chlorofil-lit-workspace>`.
  */
 function wrapperHost(framework) {
   const path = `test/e2e/fixtures/host/wrappers/${framework}`;
@@ -47,6 +48,7 @@ export const HOSTS = {
     html: "test/e2e/fixtures/host/lit.html",
     entry: "test/e2e/fixtures/host/lit.ts",
   },
+  "wc-react": wrapperHost("react"),
   "wc-vue": wrapperHost("vue"),
   "wc-svelte": wrapperHost("svelte"),
   "wc-solid": wrapperHost("solid"),

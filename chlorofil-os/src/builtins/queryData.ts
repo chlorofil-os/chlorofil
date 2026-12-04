@@ -71,7 +71,7 @@ export function isQueryViewData(data: unknown): data is QueryViewData {
     columns === undefined ||
     (Array.isArray(columns) &&
       columns.length <= 20 &&
-      queryProblem({ sort: columns.map((c: unknown) => c) }) === true)
+      columns.every((column: unknown) => queryProblem({ group: column }) === true))
   );
 }
 

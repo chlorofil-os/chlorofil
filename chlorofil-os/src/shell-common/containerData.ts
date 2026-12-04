@@ -11,6 +11,7 @@ import {
   type ChildSummary,
   DEFAULT_CARD_TYPE,
   fieldSchemaProblems,
+  getCardType,
   isPlainObject,
   LAYOUT_NAMES,
   type LayoutName,
@@ -67,14 +68,17 @@ function isContainerData(data: unknown): data is ContainerData {
 }
 
 /**
- * Children's number facts summed key by key (spec 04-facts-query §1.2, decision 148): a container
- * passes numbers through and nothing else; a type aggregates other values itself.
+ * Children's number facts summed key by key (spec 04-facts-query §1.2, decisions 148, 277): a
+ * container passes numbers through and nothing else, from a child whose type names `rollupFacts`
+ * only those; a type aggregates other values itself. A container child's facts are its own sums.
  */
-function sumFacts(children: readonly ChildSummary[]): Summary["facts"] {
+export function sumFacts(children: readonly ChildSummary[]): Summary["facts"] {
   const facts: Record<string, number> = {};
-  for (const { summary } of children) {
+  for (const { meta, summary } of children) {
+    const only = getCardType(meta.type)?.rollupFacts;
     for (const [key, value] of Object.entries(summary.facts ?? {})) {
-      if (typeof value === "number") facts[key] = (facts[key] ?? 0) + value;
+      if (typeof value !== "number" || (only && !only.includes(key))) continue;
+      facts[key] = (facts[key] ?? 0) + value;
     }
   }
   return facts;

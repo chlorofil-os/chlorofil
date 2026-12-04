@@ -270,7 +270,8 @@ export interface PersistenceOptions {
  * adapter's own (`onStatus`) when it has one, else `saved` or `error` from each save; a rejected
  * save is always `error`. The persisted size warning (spec 05-shell §10) goes to the store as
  * `setOversize`: measured at start, on every save attempt, after an import and after an external
- * state is applied.
+ * state is applied; only for an adapter without `onStatus` (local storage: a backend adapter's
+ * cache is in IndexedDB, decision 268).
  */
 export function createPersistence(
   store: WorkspaceStore,
@@ -293,10 +294,12 @@ export function createPersistence(
   const setStatus = (status: SyncStatus) => store.dispatch({ type: "setSyncStatus", status });
   const failed: SyncStatus = { ...SAVED_STATUS, state: "error" };
   if (unavailable) setStatus(failed);
-  const measure = (state: PersistedState = store.getState()) =>
-    store.dispatch({ type: "setOversize", oversize: isOversize(serialisedSize(state)) });
-  measure();
   const offStatus = adapter.onStatus?.(setStatus);
+  const measure = (state: PersistedState = store.getState()) => {
+    if (offStatus) return;
+    store.dispatch({ type: "setOversize", oversize: isOversize(serialisedSize(state)) });
+  };
+  measure();
 
   const clearTimers = () => {
     clearTimeout(trailing);

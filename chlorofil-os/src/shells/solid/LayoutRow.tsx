@@ -51,7 +51,6 @@ export function LayoutRow(props: {
     <div
       role="option"
       aria-selected={selected() ? "true" : "false"}
-      aria-label={props.item.read.meta.title}
       data-layout-item={props.item.id}
       data-query-item={props.query ? props.item.id : undefined}
       data-chlorofil-card={props.item.id}

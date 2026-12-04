@@ -7,7 +7,9 @@
  * `?tiles`, `?strings`, `?locale`, `?routing=none`, `?layout=`) as the same inputs, the icons of
  * `iconMarkup.ts`, and `html.dark` following the theme-change event. Each event a wrapper hands its
  * page is kept in `window.__chlorofilWrapper.events` (camelCase name and `detail`), for the
- * `wrappers` suite.
+ * `wrappers` suite. `?cardSheet` passes `options.cardStyleSheets` one sheet (decision 278), kept as
+ * `window.__chlorofilWrapper.cardSheet`, that sets `--wrapper-card-sheet: applied` on every stage
+ * `<main>`.
  */
 import { registerBuiltInCardTypes } from "@/builtins";
 import type { ThemeChangeDetail } from "@/core";
@@ -31,6 +33,15 @@ import { registerFixtureTypes } from "../types";
 export interface WrapperRecord {
   readonly framework: string;
   readonly events: { readonly key: WorkspaceEventKey; readonly detail: unknown }[];
+  readonly cardSheet?: CSSStyleSheet;
+}
+
+/** The `?cardSheet` stylesheet: a custom property on every stage `<main>`. */
+function cardSheetAsked(query: URLSearchParams): CSSStyleSheet | undefined {
+  if (!query.has("cardSheet")) return undefined;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("main[data-chlorofil-card] { --wrapper-card-sheet: applied; }");
+  return sheet;
 }
 
 declare global {
@@ -48,8 +59,9 @@ export async function prepareWrapperPage(framework: string): Promise<WorkspaceIn
   await loadWorkspaceIfAsked();
   registerBuiltInCardTypes();
   registerFixtureTypes();
-  window.__chlorofilWrapper = { framework, events: [] };
   const query = new URLSearchParams(location.search);
+  const cardSheet = cardSheetAsked(query);
+  window.__chlorofilWrapper = { framework, events: [], ...(cardSheet ? { cardSheet } : {}) };
   const layout = query.get("layout");
   const motionScale = motionScaleAsked();
   const workspaces = workspacesAsked();
@@ -67,6 +79,7 @@ export async function prepareWrapperPage(framework: string): Promise<WorkspaceIn
     ...(confirm ? { confirm } : {}),
     ...(strings ? { strings } : {}),
     ...(locale ? { locale } : {}),
+    ...(cardSheet ? { cardStyleSheets: [cardSheet] } : {}),
   };
   return {
     ...(query.get("routing") === "none" ? { routing: "none" as const } : {}),

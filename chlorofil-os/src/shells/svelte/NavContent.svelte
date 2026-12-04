@@ -18,7 +18,6 @@
   import { modKeyHint, modKeyShortcut } from "@/lib/dom";
   import { focusRing, scrollArea } from "@/shell-common/classes";
   import { callUi } from "@/shell-common/controller";
-  import { jumpLabel } from "@/shell-common/strings";
   import { cardTypesCurrent, workspaceCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
   import Icon from "./Icon.svelte";
@@ -74,7 +73,6 @@
   <div class="shrink-0 px-2 py-2">
     <button
       type="button"
-      aria-label={jumpLabel(strings)}
       aria-keyshortcuts={modKeyShortcut("K")}
       class={jumpClass}
       onclick={jump}

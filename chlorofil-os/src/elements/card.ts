@@ -736,7 +736,7 @@ export class ChlorofilCard extends HTMLElement {
     const { recommended } = parts;
     this.#frame = frame;
     this.#stops.push(
-      adoptShellStyles(this.#root, frame),
+      adoptShellStyles(this.#root, frame, this.#config.cardStyleSheets),
       installTooltips({ host: frame, styled: shellStyled }),
     );
     this.#frameParent().append(frame);
@@ -1214,7 +1214,7 @@ export class ChlorofilCard extends HTMLElement {
       show,
     );
     this.#frame = frame;
-    this.#stops.push(adoptShellStyles(this.#root, frame));
+    this.#stops.push(adoptShellStyles(this.#root, frame, this.#config.cardStyleSheets));
     this.#root.append(frame);
     const dragging = this.#tileDrop(id, frame, icon, true)?.();
     if (dragging) this.#stops.push(dragging.dispose);

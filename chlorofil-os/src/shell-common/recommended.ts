@@ -11,6 +11,7 @@ import {
   messageOf,
   type RecommendedAction,
 } from "@/core";
+import { ADDING_TOOLS, markControlAdd, takeControlAdd } from "./reveal";
 import { refusalText, resultText, type ShellStrings } from "./strings";
 import { wordedActionsOf } from "./wordedViews";
 
@@ -58,8 +59,10 @@ export function recommendedIntent(
 }
 
 /**
- * Runs `action`: its `tool` call with caller `ui`, or its `onClick` with `ctx`. Resolves to the
- * refusal in the app's words (`strings.refusals`), the thrown error's message, or "".
+ * Runs `action`: its `tool` call with caller `ui`, or its `onClick` with `ctx`. The first card
+ * either adds (an adding tool, or `ctx.addChild` while `onClick` runs) is revealed with its title
+ * editing like Plus's (spec 05-shell §4.2, decision 271). Resolves to the refusal in the app's
+ * words (`strings.refusals`), the thrown error's message, or "".
  */
 export async function runRecommended(
   registry: CommandRegistry,
@@ -69,13 +72,21 @@ export async function runRecommended(
 ): Promise<string> {
   const request = action.tool;
   if (request) {
-    const result = await registry.callTool(request.name, request.args, "ui");
-    return result.isError ? (resultText(strings, result) ?? "") : "";
+    if (ADDING_TOOLS.has(request.name)) markControlAdd(registry);
+    try {
+      const result = await registry.callTool(request.name, request.args, "ui");
+      return result.isError ? (resultText(strings, result) ?? "") : "";
+    } finally {
+      takeControlAdd(registry);
+    }
   }
+  markControlAdd(registry);
   try {
     const refused = action.onClick(ctx);
     return isRefusal(refused) ? refusalText(strings, refused) : "";
   } catch (error) {
     return messageOf(error);
+  } finally {
+    takeControlAdd(registry);
   }
 }

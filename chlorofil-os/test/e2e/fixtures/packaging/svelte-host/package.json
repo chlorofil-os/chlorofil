@@ -1,0 +1,22 @@
+{
+  "name": "chlorofil-9d-svelte-host",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "dependencies": {
+    "svelte": "5.57.1"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "6.2.4",
+    "autoprefixer": "10.6.1",
+    "postcss": "8.5.29",
+    "svelte-check": "4.7.9",
+    "tailwindcss": "3.4.19",
+    "typescript": "5.6.3",
+    "vite": "6.4.5"
+  }
+}

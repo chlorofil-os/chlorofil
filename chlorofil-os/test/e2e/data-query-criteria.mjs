@@ -1,7 +1,7 @@
 /**
  * Phase 13a — data and query (plan decisions 148–153, 160, 163). Exit criteria of
  * plan phase 13a. IDs: C<n> =
- * exit criterion n. The unit side is test/unit/core/{query,refs,functions,rollups,workspace}.test.ts
+ * exit criterion n (C2c: a query table with more than 3 columns). The unit side is test/unit/core/{query,refs,functions,rollups,workspace}.test.ts
  * (in `npm run check`).
  *
  * C1–C8 (local parts) run on the dev server's app: in-page fixture types registered through
@@ -350,6 +350,32 @@ await block("C2", async ({ page }) => {
     async () => ({
       ok: !!first && !!live && chip.join().includes('f.s = "open"'),
       detail: J({ first, live: live ?? (await rows()), chip }),
+    }),
+  );
+  const wide = await call(page, "workspace.card.create", {
+    parentId: P,
+    type: "query",
+    title: "Wide",
+    data: {
+      types: ["fxdq-facts"],
+      where: [],
+      layout: "table",
+      columns: [{ meta: "title" }, { fact: "f.s" }, { fact: "f.due" }, { fact: "f.n" }],
+    },
+  });
+  const sorted = await call(page, "workspace.card.create", {
+    parentId: P,
+    type: "query",
+    data: { types: ["fxdq-facts"], where: [], columns: [{ fact: "f.s", dir: "desc" }] },
+  });
+  await R.check(
+    "C2c a query card's table takes more than 3 columns (spec 04-facts-query §5); a column is a field, not a sort key",
+    () => ({
+      ok: !wide.isError && sorted.isError === true,
+      detail: J({
+        wide: wide.isError ? wide.text : "ok",
+        sorted: sorted.isError ? sorted.text : "ok",
+      }),
     }),
   );
 });

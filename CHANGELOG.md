@@ -9,7 +9,73 @@ migrated between 0.x versions.
 The public API is `@chlorofil-os/<name>` of each package plus the deep modules named in
 `@chlorofil-os/core`'s `exports`; anything else under `dist/` is internal.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-04
+
+Follows 0.1.1; the 0.2 line is not used.
+
+### Changed
+
+- **Breaking:** `@chlorofil-os/react` depends on `@chlorofil-os/elements`, and `tailwindcss` is an
+  optional peer (decisions 279, 280). A host that mounts `mountChlorofil` still needs Tailwind and
+  the preset.
+- **Breaking:** `HttpStorageAdapter` keeps its device cache in IndexedDB (database
+  `chlorofil-cache`), one record per card and outbox entry, instead of one `localStorage` entry
+  capped at about 5 MB (decision 268). The old `localStorage` cache is not migrated, so changes it
+  held that were not yet synced do not carry over. The 4 MB size warning applies to local storage only.
+- **Breaking:** a `table` whose `columns` name no title column gets it first; the Settings columns
+  editor offers no Remove for it (decision 276).
+- The boot owns the persistence loop: a write made as soon as the mount has a store is saved, and
+  `Boot.dispose` flushes and stops it. Multi-workspace seeds the first workspace the boot creates
+  even when a backend stored it with an empty root (decision 267).
+- The 401 banner's sign-in link comes from the auth scheme the client uses (decision 272).
+- A query view's columns are checked one by one as fields (up to 20), not as sort keys capped at 3;
+  a column with `dir` is refused. `batchAction()` sets `batch: true` itself (decision 275).
+
+### Added
+
+- `ChlorofilMount.ready` and `<chlorofil-workspace>`'s `ready`: resolve once the boot has resolved
+  and the caller's role on the root is known; they never reject (decision 267).
+- `<ChlorofilWorkspace>`, a React 18 wrapper over `<chlorofil-workspace>`, from
+  `@chlorofil-os/react`; it starts once under `StrictMode` (decision 280).
+- `CardQuery.offset` (decision 269): skips that many ordered matches for paging on `ctx.query`,
+  `ctx.watch`, `queryCards`, layout sources and `workspace.card.query`; `total` stays uncut.
+- `CommandEntry.when` gets a third argument, the card's `{ id, type }` (decision 270), so an
+  entry can single out the root by comparing with `ROOT_ID`.
+- `addChild` takes an optional `title`, so `workspace.card.create` and batch-action creates title
+  the card in one action (decision 275).
+- `CardTypeDef.rollupFacts`: the number facts a parent `container` sums from that type's cards;
+  absent, every number fact as before (decision 277).
+- `ShellOptions.cardStyleSheets`: stylesheets the Web Components shell adopts in its shadow roots
+  after its own (decision 278).
+- Tool permission matrix: `registry.toolPermissions()`, `ui.toolPermissions.list`,
+  `ctx.approvals.permissions()` and `ctx.approvals.grant`; the Tool approvals card shows what each
+  caller may do and what it will ask (decision 273).
+- `SyncStatus.cacheFailed` and its banner in every shell when the device cache cannot be written
+  (decision 268).
+- The assistant panel opens cards: a tool row's target and a `#/c/<id>` link in a reply focus the
+  card (decision 274).
+- **Native shell hosts** (`@chlorofil-os/vue`, `svelte`, `solid`, `lit`; decision 282): each
+  package exports `./tailwind-preset` (the `chlorofil` Tailwind 3 preset and `chlorofilContent`,
+  the package's own built files), `./theme.css` (the default `:root` / `.dark` tokens) and
+  `./icons` (`SHELL_ICONS` and `shellIconResolver`, the SVG markup of the icon names the shells
+  and built-in card types draw, for the mount option `iconResolver`).
+- The same four packages export from their entry `createLocalStorageAdapter`,
+  `createLocalAuditStorage`, `createLocalWorkspaceDirectory`, `createBackendWorkspaceDirectory`,
+  the built-in type definitions and type ids (`noteType`, `NOTE_TYPE`, …), `TIP_ATTR`, and the
+  types `MountOptions`, `AuditStorage`, `ShellOptions`, `ShellChrome`, `ShellDock`, `ShellStrings`,
+  `ConfirmOptions`, `PickOptions`, `PickItem`, `PickValue`, `PageHold` and `HoldEntry`, as
+  `@chlorofil-os/react` does (decision 282).
+- [Getting started](docs/getting-started.md): a section on mounting a native shell.
+
+### Fixed
+
+- A `ui` add that is not Plus (app code, `ctx.addChild`, inbound events) while nothing has focus
+  moves focus to the new tile without starting title editing; a recommended action's add still
+  edits the title like Plus (decision 271).
+- Accessible names in every shell (WCAG 2.5.3 Label in Name, axe `label-content-name-mismatch`):
+  the navigation panel's Jump to… button, its tree rows and the `list` layout's rows drop their
+  title-only `aria-label` and are named by their content, so a row's name holds its badge count
+  and a list row's its summary line.
 
 ## [0.1.1] - 2026-11-29
 

@@ -37,7 +37,8 @@ const browser = await launch();
  * change on zoom, `chlorofil-focus-change` still fires, Ctrl/Cmd+[ moves no host history);
  * criterion 2 is the file check (C9). 9A S1, S2: the shadow roots adopt the compiled stylesheet, and the
  * `dark` class follows the host's `<html>` through `chlorofil-theme-change`; S3: a workspace
- * stored with a docked card loads docked (the dock, plan decision 136).
+ * stored with a docked card loads docked (the dock, plan decision 136); R1: the element's `ready`
+ * resolves with the store set, and a write right after it is saved (decision 267).
  * Seed: fixtures/baseline-storage.txt in the current shape (lib `seedFromBaseline`), under
  * `chlorofil:workspace`: cards 1–6, 5 with 5.1 and 5.2. Locators pierce the open shadow roots;
  * `document.querySelector` does not, so in-page reads walk `shadowRoot`s.
@@ -716,6 +717,35 @@ async function phase9a() {
       );
     },
   );
+
+  await criterion("R1", {}, async ({ page }) => {
+    const r = await page.evaluate(async () => {
+      const el = document.querySelector("chlorofil-workspace");
+      const ready = el.ready;
+      const isPromise = ready instanceof Promise;
+      if (isPromise) await ready;
+      const handles = !!el.store && !!el.commands;
+      const result = await el.commands?.callTool(
+        "workspace.card.create",
+        { parentId: "root", title: "After ready" },
+        "ui",
+      );
+      return { isPromise, handles, created: !!result && !result.isError };
+    });
+    await R.check(
+      "R1a `ready` (decision 267) is a promise that resolves with `store` and `commands` set",
+      () => ({ ok: r.isPromise && r.handles && r.created, detail: JSON.stringify(r) }),
+    );
+    let saved = false;
+    for (let i = 0; i < 30 && !saved; i++) {
+      await sleep(100);
+      saved = ((await readKey(page, V3_KEY)) ?? "").includes("After ready");
+    }
+    await R.check(
+      "R1b a card created as soon as `ready` resolved is saved by the boot's persistence loop, no other change",
+      () => ({ ok: saved, detail: JSON.stringify({ saved }) }),
+    );
+  });
 
   if (want("C9")) {
     const cmd = `find chlorofil-os/src/elements -name "*.css" -o -name "*.tsx"`;

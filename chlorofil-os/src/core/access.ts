@@ -79,6 +79,16 @@ export function selectRole(state: WorkspaceState, id: CardId): Role | null | und
 }
 
 /**
+ * Whether the caller's role on the root is known (decision 267): always without access control,
+ * else once the adapter has answered one for the root, none included (spec 06-persistence-sync
+ * §9.1: until then every card is read-only).
+ */
+export function selectRootRoleKnown(state: WorkspaceState): boolean {
+  const roles = state.sync?.access?.roles;
+  return !roles || Object.hasOwn(roles, state.tree.id);
+}
+
+/**
  * Whether the caller may only view card `id` (role `viewer` or none, spec 06-persistence-sync
  * §9.3).
  */

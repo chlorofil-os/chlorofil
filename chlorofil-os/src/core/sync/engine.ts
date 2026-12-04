@@ -4,14 +4,15 @@
  * checkpoint pull (each `tick` at L2) or the stream (L3); conflicts merge per field, rejections
  * restore the card with a notice, an expired checkpoint resets. No I/O of its own and no browser
  * globals: the network goes through a `SyncTransport` (core/browser/syncTransport.ts) and the
- * device cache (shadow, checkpoint, outbox, this device's `ui`) through a `CacheStore`.
+ * device cache (shadow, checkpoint, outbox, this device's `ui`) through a `CacheStore`, one record
+ * each (core/sync/syncCache.ts, decision 268).
  */
 import { isPlainObject } from "../jsonSchema";
 import { type CardId, newId, ROOT_ID, type SyncConflict } from "../model";
 import { initialState, initialTree } from "../workspace";
+import { type CacheStore, createCacheMirror } from "./cache";
 import {
   type BackendLink,
-  type CacheStore,
   createChannel,
   createConnection,
   type SyncMode,
@@ -24,9 +25,7 @@ import {
   type ServerRecord,
   treeOf,
   type WireCard,
-  type WireWrite,
   mutationOf,
-  wireOf,
 } from "./diff";
 import { heldParentFits, repairTrash } from "./merge";
 import { keyBetween } from "./orderKey";
@@ -44,6 +43,7 @@ import {
 } from "./outbox";
 import { checked, type Persisted } from "./persisted";
 import { ProblemError, retried } from "./problem";
+import { cachedSync, outboxOrder, syncBatch } from "./syncCache";
 import { withoutSyntheticRoot, withSyntheticRoot } from "./synthetic";
 
 /** Stream callbacks: a card event (`data` JSON and event id), a reset, an error. */
@@ -93,48 +93,6 @@ const PULL_PAGE = 500;
 /** Own revs remembered per card, to skip late echoes of the client's own pushes. */
 const ACKED_PER_CARD = 16;
 
-/** A live card record without its rev (an outbox `base` or `record` from the cache). */
-function cachedCard(raw: unknown): WireCard | null {
-  const record = parseRecord(isPlainObject(raw) ? { ...raw, rev: "" } : raw);
-  return record && !("deleted" in record) ? (wireOf(record) as WireCard) : null;
-}
-
-/** An outbox entry from the cache, or null when it is not one. */
-function cachedPending(raw: unknown): Pending | null {
-  if (!isPlainObject(raw) || typeof raw["mutationId"] !== "string") return null;
-  const { mutationId, baseRev, base, record, sent } = raw;
-  if (baseRev !== null && typeof baseRev !== "string") return null;
-  const card: WireWrite | null =
-    isPlainObject(record) && record["deleted"] === true && typeof record["id"] === "string"
-      ? { id: record["id"], deleted: true }
-      : cachedCard(record);
-  if (!card) return null;
-  return {
-    mutationId,
-    baseRev,
-    base: cachedCard(base),
-    record: card,
-    ...(sent === true ? { sent: true as const } : {}),
-  };
-}
-
-/** The cached sync state, `ui` and workspace title, or null when there is none. */
-function cachedSync(
-  value: unknown,
-): { state: SyncState; ui: unknown; title: string | null } | null {
-  if (!isPlainObject(value)) return null;
-  const shadow = new Map<CardId, ServerRecord>();
-  for (const item of Array.isArray(value["shadow"]) ? value["shadow"] : []) {
-    const record = parseRecord(item);
-    if (record) shadow.set(record.id, record);
-  }
-  const entries = Array.isArray(value["outbox"]) ? value["outbox"] : [];
-  const outbox = entries.map(cachedPending).filter((p): p is Pending => p !== null);
-  const checkpoint = typeof value["checkpoint"] === "string" ? value["checkpoint"] : null;
-  const title = typeof value["title"] === "string" ? value["title"] : null;
-  return { state: { shadow, checkpoint, outbox }, ui: value["ui"], title };
-}
-
 /** A push response body, records parsed (contract `PushResponse`). */
 function outcomeOf(body: unknown): PushOutcome {
   const list = (key: string): Readonly<Record<string, unknown>>[] => {
@@ -178,14 +136,20 @@ function batchOf(outbox: readonly Pending[], max = PUSH_BATCH): Set<string> {
   return ids;
 }
 
-/** Whether `cache` holds a sync-mode state (the mode a reload offline resumes). */
-export const hasSyncCache = (cache: CacheStore) => cachedSync(cache.read()) !== null;
+/**
+ * Whether `cache` holds a sync-mode state (the mode a reload offline resumes); false when it cannot
+ * be read.
+ */
+export const hasSyncCache = (cache: CacheStore): Promise<boolean> =>
+  cache.exists().catch(() => false);
 
 /**
  * The engine. Status (spec 06-persistence-sync §1.1): `error`, `offline` (a network failure or a
  * stream error; retried with backoff), `conflict`, `syncing` while mutations are queued, else
- * `saved`. A `save` that arrives while a state is delivered is diffed against the records it was
- * made from, so the remote changes in between are kept.
+ * `saved`; `cacheFailed` while the last cache write failed (decision 268). A `save` that arrives
+ * while a state is delivered is diffed against the records it was made from, so the remote changes
+ * in between are kept. `load` reads the cache before it asks the backend (an unreadable cache is
+ * none).
  */
 export function createSyncEngine(transport: SyncTransport, cache: CacheStore): SyncMode {
   let sync: SyncState = EMPTY_SYNC;
@@ -203,6 +167,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   let listening = false;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   let title: string | null = null;
+  let order: ReadonlyMap<string, number> = new Map();
 
   const stopStream = () => {
     closeStream?.();
@@ -220,16 +185,21 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     ),
     pending: sync.outbox.length,
     conflicts,
+    ...(mirror.failed() ? { cacheFailed: true } : {}),
   }));
+  const mirror = createCacheMirror(cache, syncBatch, () => channel.report());
 
-  const writeCache = () =>
-    cache.write({
+  const writeCache = () => {
+    order = outboxOrder(order, sync.outbox);
+    mirror.sync({
       checkpoint: sync.checkpoint,
-      shadow: [...sync.shadow.values()],
-      outbox: sync.outbox,
+      title,
       ui: app?.ui,
-      ...(title === null ? {} : { title }),
+      shadow: sync.shadow,
+      outbox: sync.outbox,
+      order,
     });
+  };
 
   /** Records without a root at L4 (spec 06-persistence-sync §5.2): shown under a synthetic root. */
   const partial = (records: ReadonlyMap<CardId, WireCard>) =>
@@ -572,8 +542,13 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   return {
     channel,
     async load(capsError) {
-      const cached = cachedSync(cache.read());
-      if (cached) ({ state: sync, title } = cached);
+      const records = await cache.read().catch(() => null);
+      const cached = records ? cachedSync(records) : null;
+      if (cached) {
+        ({ state: sync, title } = cached);
+        order = cached.image?.order ?? new Map();
+      }
+      mirror.seed(cached?.image ?? null);
       if (transport.ready()) {
         try {
           await pullOnce();

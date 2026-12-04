@@ -21,7 +21,6 @@ import { cn } from "@/lib/cn";
 import { modKeyHint, modKeyShortcut } from "@/lib/dom";
 import { focusRing, scrollArea } from "@/shell-common/classes";
 import { callUi } from "@/shell-common/controller";
-import { jumpLabel } from "@/shell-common/strings";
 import type { VueShell } from "./shell";
 import { useCardTypesRevision } from "./tiles";
 import Icon from "./Icon.vue";
@@ -80,7 +79,6 @@ const jumpClass = cn(
     <div class="shrink-0 px-2 py-2">
       <button
         type="button"
-        :aria-label="jumpLabel(strings)"
         :aria-keyshortcuts="modKeyShortcut('K')"
         :class="jumpClass"
         @click="jump"

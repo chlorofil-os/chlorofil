@@ -1,8 +1,8 @@
 /**
  * The framework-free boot every shell shares (spec 09-architecture §5): load the workspace and the
  * audit log, create the store, the audit log and the command registry with the `workspace.*` and
- * card-type tools, seed a fresh workspace, purge the trash. The React mount (mount.tsx) and
- * `<chlorofil-workspace>` (elements/workspace.ts) both boot through it; with
+ * card-type tools, seed a fresh workspace, purge the trash, attach the persistence loop. The React
+ * mount (mount.tsx) and `<chlorofil-workspace>` (elements/workspace.ts) both boot through it; with
  * `BootOptions.workspaces` it boots more than one workspace (workspacesBoot.ts).
  */
 import {
@@ -22,6 +22,7 @@ import { startWebMcp } from "@/core/browser/webmcp";
 import { createHttpStorageAdapter, type HttpStorageConfig } from "@/core/browser/http";
 import {
   createLocalAuditStorage,
+  createPersistence,
   localAuditStorage,
   localStorageAdapter,
 } from "@/core/browser/storage";
@@ -51,6 +52,7 @@ export {
   type HistorySteps,
   NO_HISTORY,
   rootTypeProblem,
+  whenReady,
 } from "./bootParts";
 
 const APP_STORAGE: BootStorage = { workspace: localStorageAdapter, audit: localAuditStorage };
@@ -122,10 +124,15 @@ async function bootOne(
       console.warn("ChloroFilOS: purged workspace not saved.", error);
     });
   }
+  const persistence = createPersistence(store, storage.workspace, {
+    unavailable,
+    audit: { log: audit, storage: storage.audit },
+  });
   const timer = setInterval(() => void purgeTrash(registry), PURGE_INTERVAL_MS);
   const offWake = startWakeTimer(store, registry);
   const offWebMcp = startWebMcp(registry, registry.flags);
   const dispose = () => {
+    persistence.dispose();
     clearInterval(timer);
     offWake();
     offWebMcp();
@@ -134,7 +141,17 @@ async function bootOne(
     offMeta();
     offOrphans();
   };
-  return { store, registry, audit, storage, unavailable, purged, dispose, assistantScope };
+  return {
+    store,
+    registry,
+    audit,
+    storage,
+    persistence,
+    unavailable,
+    purged,
+    dispose,
+    assistantScope,
+  };
 }
 
 /**
@@ -154,9 +171,10 @@ async function bootOne(
  * 05-shell §1.2 "Dock"): a card another shell docked is undocked in the loaded state, its parent
  * focused, before the store exists.
  *
- * After load the boot purges the trash, saving at once when that removed anything (the
- * persistence loop starts later), then purges hourly until `dispose` (spec 05-shell §4.6); with or
- * without a shell mounted. It registers the provision tools `workspace.notify`, `.notify.cancel`
+ * After load the boot purges the trash, saving at once when that removed anything, then attaches
+ * the persistence loop (spec 06-persistence-sync §1.1), so a write made as soon as the boot
+ * resolves is saved (decision 267), and purges hourly until `dispose` (spec 05-shell §4.6), which
+ * also stops the loop after a last flush; with or without a shell mounted. It registers the provision tools `workspace.notify`, `.notify.cancel`
  * and `workspace.people.list` over the adapter's `services` (none: local), and hands each audited
  * call's cards to them as write meta for the backend's activity feed. With flag `external.webmcp`
  * it registers the `external` tools with WebMCP until `dispose` (core/browser/webmcp.ts). With

@@ -80,7 +80,6 @@ const LayoutRow = memo(function LayoutRow({
     <div
       role="option"
       aria-selected={selected}
-      aria-label={read.meta.title}
       data-layout-item={id}
       data-query-item={query ? id : undefined}
       data-chlorofil-card={id}

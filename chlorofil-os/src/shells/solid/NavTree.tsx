@@ -69,7 +69,6 @@ export function NavTree(props: {
               aria-expanded={r().expanded}
               aria-current={r().current}
               aria-selected={r().selected}
-              aria-label={r().label}
               title={r().homePath}
               tabindex={r().tabindex}
               style={{ "padding-left": r().indent }}

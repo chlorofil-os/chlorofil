@@ -339,7 +339,7 @@ export interface LayoutColumn { ref: LayoutField; label?: string; edit?: string 
 | `grid` | thumbnail tile | the child grid; each tile spans its resolved `cols` × `rows` (decision 211, 02-card-types §1) |
 | `icons` | icon cell | every item (leaves too) as the child icon cell of a thumbnail, auto-fill columns across the width, no "+N more" (decision 209); Open zooms from the cell; menu, drag and drop and selection as a tile |
 | `list` | row: icon, title, summary line | one row per card, outline or `sort` order |
-| `table` | row of cells per column | header sorts; a cell with `edit` edits inline |
+| `table` | row of cells per column | header sorts; a cell with `edit` edits inline; the title cell is the row's mouse Open, so `columns` naming no `{ meta: "title" }` get it first, the rest in the author's order (decision 276); the Settings columns editor lists it there and offers no Remove for it |
 | `board` | thumbnail tile in a lane | lane = value of `by`; cards without it in a trailing "None" lane |
 | `calendar` | icon tile on a day | month grid by the ISO date `date` under a `columnheader` row of locale short weekday names, Monday first; today's date filled `primary`; 3 items a day, then "+N more"; no date → not shown (decision 185) |
 | `timeline` | bar from `start` to `end` | missing `end` → one-day bar; no `start` → not shown |

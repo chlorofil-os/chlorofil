@@ -2,7 +2,6 @@ import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react
 import { createPageHolds, createValue, type ErrorInfo, messageOf, type PageHolds } from "@/core";
 import type { AssistantSource } from "@/core/assistant/provider";
 import { createAppBridges } from "@/core/browser/appBridge";
-import { createPersistence, type Persistence } from "@/core/browser/storage";
 import { WorkspaceContext } from "@/bindings/react";
 import { Button } from "@/components/ui";
 import { appHostWords, DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings";
@@ -15,10 +14,11 @@ import { activityFeed } from "@/shell-common/activity";
 const NO_ASSISTANT: AssistantSource = { options: undefined };
 
 /**
- * Loads the workspace through the storage adapter, creates the store and the command registry
- * once (`boot`, shell-common/boot.ts `createBoot`), then runs the persistence loop for the
- * workspace and the audit log (spec 06-persistence-sync §1.1, 09-architecture §4, 07-commands §7),
- * and the `ctx.app` factory of iframe cards (spec 02-card-types §5). Renders a blank frame until
+ * Loads the workspace through the storage adapter, creating the store, the command registry and
+ * the persistence loop for the workspace and the audit log once (`boot`, shell-common/boot.ts
+ * `createBoot`, which owns and disposes the loop, decision 267; spec 06-persistence-sync §1.1,
+ * 09-architecture §4, 07-commands §7), then marks save failures and gives the `ctx.app` factory of
+ * iframe cards (spec 02-card-types §5). Renders a blank frame until
  * `load()` resolves, and the error with Try again if the boot fails (an unregistered root type, a
  * seed that throws). `boot` must be stable for the life of the mount; Try again bumps `attempt`,
  * which re-runs the boot effect (a failed boot is not kept). Storage that cannot be read runs the
@@ -29,8 +29,8 @@ const NO_ASSISTANT: AssistantSource = { options: undefined };
  * `cancelConfirm` the shell fills in; app cards forward `ui/message` / `ui/update-model-context` to
  * them through one inbox (one per workspace) (spec 02-card-types §5.2), none with `assistant:
  * false`. Activity cards get the feed of recent changes (`activityFeed`, decision 187). With more
- * than one workspace the boot runs the persistence loops, and `share` and `services` are the active
- * workspace's, following a switch.
+ * than one workspace `persistence`, `share` and `services` are the active workspace's, following a
+ * switch.
  */
 export function WorkspaceProvider({
   boot: bootPage,
@@ -60,7 +60,6 @@ export function WorkspaceProvider({
   holds?: PageHolds | undefined;
 }) {
   const [boot, setBoot] = useState<Boot | null>(null);
-  const [persistence, setPersistence] = useState<Persistence | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [cancelConfirm] = useState(() => createValue<() => void>(() => undefined));
@@ -111,30 +110,16 @@ export function WorkspaceProvider({
     [boot, services, gone],
   );
 
-  useEffect(() => {
-    if (!boot) return;
-    const loop =
-      boot.persistence ??
-      createPersistence(boot.store, boot.storage.workspace, {
-        unavailable: boot.unavailable,
-        audit: { log: boot.audit, storage: boot.storage.audit },
-      });
-    setPersistence(loop);
-    const offSaveFailed = markSaveFailed(boot.store);
-    return () => {
-      offSaveFailed();
-      loop.dispose();
-    };
-  }, [boot]);
+  useEffect(() => (boot ? markSaveFailed(boot.store) : undefined), [boot]);
 
   const instances = useMemo(
     () =>
-      boot && persistence && shown && activity
+      boot && shown && activity
         ? {
             store: boot.store,
             ...(boot.workspaces ? { workspaces: boot.workspaces } : {}),
             registry: boot.registry,
-            persistence,
+            persistence: boot.persistence,
             purgedAtBoot: boot.purged,
             apps: createAppBridges(boot.registry, boot.store, {
               sandboxOrigin,
@@ -158,7 +143,6 @@ export function WorkspaceProvider({
         : null,
     [
       boot,
-      persistence,
       shown,
       sandboxOrigin,
       strings,

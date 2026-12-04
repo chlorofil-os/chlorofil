@@ -710,11 +710,38 @@ async function shareSuite() {
     });
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const cacheEntries = (page) =>
-      page.evaluate(() =>
-        Object.keys(localStorage)
+      page.evaluate(async () => {
+        const local = Object.keys(localStorage)
           .filter((k) => k.startsWith("chlorofil:cache:"))
-          .map((k) => ({ key: k, a: (localStorage.getItem(k) ?? "").includes("Client Z") })),
-      );
+          .map((k) => ({ key: k, a: (localStorage.getItem(k) ?? "").includes("Client Z") }));
+        const names = (await indexedDB.databases()).map((d) => d.name);
+        if (!names.includes("chlorofil-cache")) return local;
+        const scopes = await new Promise((resolve) => {
+          const seen = new Map();
+          const open = indexedDB.open("chlorofil-cache");
+          open.onerror = () => resolve(seen);
+          open.onsuccess = () => {
+            const db = open.result;
+            const cursor = db.transaction("records").objectStore("records").openCursor();
+            cursor.onsuccess = () => {
+              const at = cursor.result;
+              if (!at) {
+                db.close();
+                resolve(seen);
+                return;
+              }
+              const a = JSON.stringify(at.value ?? null).includes("Client Z");
+              seen.set(at.key[0], (seen.get(at.key[0]) ?? false) || a);
+              at.continue();
+            };
+            cursor.onerror = () => {
+              db.close();
+              resolve(seen);
+            };
+          };
+        });
+        return [...local, ...[...scopes].map(([key, a]) => ({ key, a }))];
+      });
     const pageA = await openPage(context, "A", "a");
     const sawAll = await waitFor(async () => {
       const ids = (await children(pageA)).map((c) => c.id);

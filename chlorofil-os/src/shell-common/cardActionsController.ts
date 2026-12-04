@@ -30,7 +30,7 @@ import { deleteNeighbour, deleteRequest, type PendingDelete } from "./dialogs";
 import type { ZoomTo } from "./dragReturn";
 import { addFromFile } from "./files";
 import type { CardMenuController, CardMenuRequest } from "./menuController";
-import { ADDING_TOOLS, type NewCard, pendingNewCard } from "./reveal";
+import { ADDING_TOOLS, type NewCard, pendingNewCard, takeControlAdd } from "./reveal";
 import type { ShellConfig } from "./strings";
 import type { PickerRequest } from "./tools/ui";
 
@@ -224,8 +224,10 @@ export interface CardActionsController<O> extends CardActions<O>, Controller<Car
   readonly startRename: (id: CardId) => boolean;
   /**
    * A finished registry call. True when it was a `ui` call of an adding tool: the card it added
-   * is revealed on the next frame when Plus asked for it, a rename was asked for it, or focus was
-   * lost (spec 05-shell §4.2).
+   * is revealed on the next frame when Plus or a recommended action asked for it, a rename was
+   * asked for it, or focus was lost (spec 05-shell §4.2); its title enters edit mode only for
+   * Plus, a recommended action or the asked rename, a lost-focus reveal moves focus only
+   * (decision 271).
    */
   readonly toolCalled: (call: ToolCall) => boolean;
 }
@@ -295,13 +297,13 @@ export function createCardActionsController<O>(
   };
 
   /**
-   * Focus for a card just added (spec 05-shell §4.2): its tile, with the title in edit mode; its
-   * icon when it lies one level deeper; else the stage heading. With `tileOnly`, focus moves only
-   * to a tile.
+   * Focus for a card just added (spec 05-shell §4.2): its tile, with the title in edit mode when
+   * `edit` (Plus or an asked rename, decision 271); its icon when it lies one level deeper; else
+   * the stage heading. With `tileOnly`, focus moves only to a tile.
    */
-  const reveal = (id: CardId, tileOnly: boolean) => {
+  const reveal = (id: CardId, edit: boolean, tileOnly: boolean) => {
     if (page.focusAdded(id)) {
-      startEditing(id);
+      if (edit) startEditing(id);
       return;
     }
     if (tileOnly) return;
@@ -388,7 +390,7 @@ export function createCardActionsController<O>(
     },
     toolCalled: ({ detail, result }) => {
       if (!ADDING_TOOLS.has(detail.tool) || detail.caller !== "ui") return false;
-      const fromPlus = focusNextAdd;
+      const fromPlus = takeControlAdd(registry) || focusNextAdd;
       focusNextAdd = false;
       const id = createdId(result.structuredContent);
       if (detail.isError || id === undefined) return true;
@@ -397,7 +399,8 @@ export function createCardActionsController<O>(
       page.frame(() => {
         if (newCard === added) newCard = null;
         const lost = page.focusLost();
-        if (fromPlus || added.rename || lost) reveal(id, !fromPlus && !lost);
+        const edit = fromPlus || added.rename;
+        if (edit || lost) reveal(id, edit, !fromPlus && !lost);
       });
       return true;
     },

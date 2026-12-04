@@ -2,10 +2,10 @@
  * The storage banner and the page-hold indicator (spec 06-persistence-sync §1.1, 05-shell §1.5,
  * §10), `banners(shell)`, as the Solid shell's `Banners` and banners.ts: "Not saved"
  * (`role="alert"`, the backend's Problem title, Sign in after a 401) while the status is `error`,
- * else the size warning (`role="status"`) while the workspace is over 4MB; then, while the mount's
- * page holds have any, the newest hold's reason (and how many more) as a polite status strip
- * (`data-page-hold`). Neither is dismissable. Under the stage card's title bar in layout `cards`,
- * in the top bar in `classic`.
+ * else (`role="status"`) the failed cache write (decision 268) or the size warning while the
+ * workspace is over 4MB; then, while the mount's page holds have any, the newest hold's reason (and
+ * how many more) as a polite status strip (`data-page-hold`). Neither is dismissable. Under the
+ * stage card's title bar in layout `cards`, in the top bar in `classic`.
  */
 import { html, nothing, type TemplateResult } from "lit";
 import { selectOversize, selectSyncStatus } from "@/core";
@@ -25,7 +25,7 @@ export function banners(shell: LitShell): TemplateResult | typeof nothing {
   if (!banner && !held) return nothing;
   const shown = !banner
     ? nothing
-    : banner.kind === "size"
+    : banner.kind !== "error"
       ? html`<div role="status" class=${sizeWarningBanner}>${banner.text}</div>`
       : html`<div role="alert" class=${saveFailureBanner}>
           ${banner.text}${banner.loginUrl

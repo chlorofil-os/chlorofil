@@ -229,7 +229,6 @@ const NavRow = memo(function NavRow({
       aria-expanded={expanded}
       aria-current={current ? "page" : undefined}
       aria-selected={selected}
-      aria-label={inTrash ? `${node.title}, ${inTrash}` : node.title}
       title={homePath}
       tabIndex={tabbable ? 0 : -1}
       {...menuTriggers}

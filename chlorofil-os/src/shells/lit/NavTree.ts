@@ -259,7 +259,6 @@ export class LitNavTree extends ShellElement {
       aria-expanded=${expanded === undefined ? nothing : expanded ? "true" : "false"}
       aria-current=${current ? "page" : nothing}
       aria-selected=${selected === undefined ? nothing : selected ? "true" : "false"}
-      aria-label=${inBin ? `${node.title}, ${inBin}` : node.title}
       title=${selectHomePath(root, id)}
       tabindex=${id === tabbable ? 0 : -1}
       style=${`padding-left: ${String(treeRowIndent(level))}px`}

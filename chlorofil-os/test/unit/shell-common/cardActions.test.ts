@@ -5,17 +5,20 @@
  * Share opens the Share dialog.
  */
 import { describe, expect, it, vi } from "vitest";
-import type { CardId } from "@/core";
+import type { CardId, FullContext, RecommendedAction } from "@/core";
 import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID } from "@/core/model";
+import { contextBuilderFor } from "@/core/context";
 import { createPanelState } from "@/core/panel";
 import {
   type CardActionDialogs,
   type CardActionsPage,
   createCardActionsController,
 } from "@/shell-common/cardActionsController";
+import { containerActions } from "@/shell-common/containerActions";
 import { createDragController } from "@/shell-common/dragController";
 import type { ShellContext } from "@/shell-common/controller";
 import { createCardMenuController } from "@/shell-common/menuController";
+import { runRecommended } from "@/shell-common/recommended";
 import { shellConfigOf } from "@/shell-common/strings";
 import { registerShareTools } from "@/shell-common/tools/shareTools";
 import { build, harness, registerTestTypes } from "../core/fixtures";
@@ -167,6 +170,71 @@ describe("card actions controller", () => {
     await heading.registry.callTool("workspace.card.create", { parentId: "a" }, "ui");
     await flush();
     expect(heading.focus).toEqual(["heading"]);
+  });
+
+  it("a lost-focus add from elsewhere focuses the new tile without editing its title (decision 271)", async () => {
+    const { actions, registry, focus } = actionsOf(["id-2"]);
+    const startEditing = vi.fn(() => true);
+    actions.bindTitle("id-2", () => ({ startEditing }));
+    await registry.callTool("workspace.card.create", { parentId: "a" }, "ui");
+    await flush();
+    expect(focus).toEqual(["tile id-2"]);
+    expect(startEditing).not.toHaveBeenCalled();
+  });
+
+  it("Plus edits the added card's title when focus was lost too", async () => {
+    const { actions, focus } = actionsOf(["id-2"]);
+    const startEditing = vi.fn(() => true);
+    actions.bindTitle("id-2", () => ({ startEditing }));
+    actions.addChild("a");
+    await flush();
+    expect(focus).toEqual(["tile id-2"]);
+    expect(startEditing).toHaveBeenCalledTimes(1);
+  });
+
+  it("a recommended action's add edits the added card's title like Plus (decision 271)", async () => {
+    const { actions, registry, shell, focus } = actionsOf(["id-2", "id-3"]);
+    const startEditing = vi.fn(() => true);
+    const later = vi.fn(() => true);
+    actions.bindTitle("id-2", () => ({ startEditing }));
+    actions.bindTitle("id-3", () => ({ startEditing: later }));
+    const action: RecommendedAction = {
+      label: "Add note",
+      icon: { name: "plus" },
+      tool: { name: "workspace.card.create", args: { parentId: "a" } },
+    };
+    await runRecommended(registry, shell.config.strings, {} as FullContext, action);
+    await flush();
+    expect(focus).toEqual(["tile id-2"]);
+    expect(startEditing).toHaveBeenCalledTimes(1);
+    await registry.callTool("workspace.card.create", { parentId: "a" }, "ui");
+    await flush();
+    expect(later).not.toHaveBeenCalled();
+  });
+
+  it("the empty container's Add card (onClick, ctx.addChild) edits the added card's title (decision 271)", async () => {
+    const { actions, registry, store, shell, focus } = actionsOf(["id-2", "id-3"]);
+    const startEditing = vi.fn(() => true);
+    const later = vi.fn(() => true);
+    actions.bindTitle("id-2", () => ({ startEditing }));
+    actions.bindTitle("id-3", () => ({ startEditing: later }));
+    const host = {
+      store,
+      registry,
+      mountLayout: () => ({ unmount: () => undefined }),
+      mountChildIcons: () => ({ unmount: () => undefined }),
+    };
+    const ctx = contextBuilderFor(host, "b", "full").build(store.getState());
+    if (!ctx) throw new Error("no context for b");
+    const addCard = containerActions(ctx).find((action) => action.label === "Add card");
+    if (!addCard) throw new Error("no Add card action");
+    expect(await runRecommended(registry, shell.config.strings, ctx, addCard)).toBe("");
+    await flush();
+    expect(focus).toEqual(["tile id-2"]);
+    expect(startEditing).toHaveBeenCalledTimes(1);
+    ctx.addChild();
+    await flush();
+    expect(later).not.toHaveBeenCalled();
   });
 
   it("toolCalled reports only ui adds", () => {

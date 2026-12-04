@@ -835,7 +835,7 @@ await criterion("C10", {}, async ({ page: a, newPage }) => {
     seenAfterMs: seen,
     aTitle,
     noReload: await a.evaluate(() => window.__noReload === 1),
-    aTreeRow: await a.locator(`${CARDS_TREE} [data-tree-id="${ID.c1}"]`).getAttribute("aria-label"),
+    aTreeRow: (await a.locator(`${CARDS_TREE} [data-tree-id="${ID.c1}"]`).textContent())?.trim(),
   };
   await R.check(
     "C10 rename in tab B → tab A shows new title (tile, then tree row in the drawer) without reload",

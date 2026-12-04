@@ -584,7 +584,7 @@ async function desktopJourney(pass, theme) {
     await nav.waitFor({ timeout: 3000 });
     const rows = await page
       .locator("#chlorofil-nav-cards [role=treeitem]")
-      .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+      .evaluateAll((els) => els.map((e) => e.textContent.trim()));
     return {
       ok: [ROOT_TITLE, "Groceries", "Alpha", "Beta", "Gamma"].every((t) => rows.includes(t)),
       detail: J({ rows }),
@@ -626,7 +626,7 @@ async function desktopJourney(pass, theme) {
   await step(pass, "nav-recent", async () => {
     const recent = await page
       .locator("#chlorofil-nav-recent [role=treeitem]")
-      .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+      .evaluateAll((els) => els.map((e) => e.textContent.trim()));
     const docked = await panelDocked(page);
     await page.locator(`#chlorofil-nav-recent [data-tree-id="${ids.note}"]`).click();
     const shown = await waitStage(page, ids.note);

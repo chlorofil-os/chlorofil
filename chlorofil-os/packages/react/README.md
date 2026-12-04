@@ -22,11 +22,13 @@ const mount = mountChlorofil(document.getElementById("root")!, {
 });
 ```
 
-`mountChlorofil` returns a `ChlorofilMount`: `unmount()`, `focusCard(id)`, and `store` and
-`commands`, the booted store and command registry (`undefined` until the boot resolves), named as
-`<chlorofil-workspace>`'s properties. `NOTE_TYPE` is the built-in note type's id:
+`mountChlorofil` returns a `ChlorofilMount`: `unmount()`, `focusCard(id)`, `store` and
+`commands`, the booted store and command registry (`undefined` until the boot resolves), and
+`ready`, a promise that resolves once saving is attached and the caller's role on the root is
+known, named as `<chlorofil-workspace>`'s properties. `NOTE_TYPE` is the built-in note type's id:
 
 ```ts
+await mount.ready;
 await mount.commands?.callTool("workspace.card.create", { parentId: "root", type: NOTE_TYPE }, "ui");
 mount.unmount();
 ```

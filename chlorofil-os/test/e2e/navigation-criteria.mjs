@@ -182,7 +182,7 @@ const row = (page, treeName, title) =>
 const rowNames = (page, treeName) =>
   tree(page, treeName)
     .getByRole("treeitem")
-    .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    .evaluateAll((els) => els.map((e) => e.textContent.trim()));
 const heading = (page, name) =>
   navPanel(page)
     .locator("h2 > button[aria-expanded]")
@@ -382,15 +382,28 @@ await block("C2", { hash: `#/c/${C2a.id}` }, async ({ page }) => {
     navPanel(page).evaluate((nav) =>
       [
         ...nav.querySelectorAll(
-          'button[aria-label^="Workspace menu"], button[aria-label="Jump to card"], h2',
+          'button[aria-label^="Workspace menu"], button[aria-keyshortcuts$="+K"], h2',
         ),
-      ].map((e) => e.getAttribute("aria-label") ?? e.textContent.trim()),
+      ].map(
+        (e) =>
+          e.getAttribute("aria-label") ??
+          [...e.childNodes]
+            .filter((n) => n.nodeName !== "KBD")
+            .map((n) => n.textContent)
+            .join("")
+            .trim(),
+      ),
     );
   const o1 = await order();
   const names = await navPanel(page)
     .getByRole("treeitem")
-    .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    .evaluateAll((els) => els.map((e) => e.textContent.trim()));
   const numbered = names.filter((n) => /^\d+(\.\d+)*\s/.test(n ?? ""));
+  const jumpButton = navPanel(page).locator('button[aria-keyshortcuts$="+K"]');
+  const jumpName = {
+    label: await jumpButton.getAttribute("aria-label"),
+    named: await navPanel(page).getByRole("button", { name: "Jump to…", exact: true }).count(),
+  };
   await page.getByRole("button", { name: "Workspace menu: Workspace", exact: true }).click();
   await waitMenu(page);
   const jump = await menu(page)
@@ -398,14 +411,16 @@ await block("C2", { hash: `#/c/${C2a.id}` }, async ({ page }) => {
     .count();
   await page.keyboard.press("Escape");
   await R.check(
-    'C2a order: "Workspace menu: Workspace", "Jump to card", headings Recent, Cards (no Pinned while no pins); header menu has menuitem "Jump to card…"; no numbered treeitem',
+    'C2a order: "Workspace menu: Workspace", "Jump to…", headings Recent, Cards (no Pinned while no pins); header menu has menuitem "Jump to card…"; Jump to… is named by its text (no aria-label, WCAG 2.5.3); no numbered treeitem',
     () => ({
       ok:
-        o1.join("|") === "Workspace menu: Workspace|Jump to card|Recent|Cards" &&
+        o1.join("|") === "Workspace menu: Workspace|Jump to…|Recent|Cards" &&
         jump === 1 &&
+        jumpName.label === null &&
+        jumpName.named === 1 &&
         numbered.length === 0 &&
         names.length > 0,
-      detail: J({ order: o1, jump, numbered, treeitems: names.length }),
+      detail: J({ order: o1, jump, jumpName, numbered, treeitems: names.length }),
     }),
   );
   await call(page, "ui.pins.add", { cardId: C1.id });
@@ -414,12 +429,12 @@ await block("C2", { hash: `#/c/${C2a.id}` }, async ({ page }) => {
   const o2 = await order();
   const names2 = await navPanel(page)
     .getByRole("treeitem")
-    .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    .evaluateAll((els) => els.map((e) => e.textContent.trim()));
   await R.check(
     "C2b with a pin: headings Pinned, Recent, Cards in that order, after the header and Jump; still no numbered treeitem",
     () => ({
       ok:
-        o2.join("|") === "Workspace menu: Workspace|Jump to card|Pinned|Recent|Cards" &&
+        o2.join("|") === "Workspace menu: Workspace|Jump to…|Pinned|Recent|Cards" &&
         !names2.some((n) => /^\d+(\.\d+)*\s/.test(n ?? "")),
       detail: J({ order: o2 }),
     }),
@@ -1641,7 +1656,7 @@ await block("F1", { mac: true, hash: `#/c/${C2.id}` }, async ({ page }) => {
   }));
   await page.keyboard.press("Meta+Backslash");
   await navPanel(page).waitFor({ state: "visible", timeout: 2000 });
-  const jump = navPanel(page).getByRole("button", { name: "Jump to card", exact: true });
+  const jump = navPanel(page).getByRole("button", { name: "Jump to…", exact: true });
   const hint = (await jump.locator("kbd").textContent())?.trim();
   const aria = {
     jump: await jump.getAttribute("aria-keyshortcuts"),
@@ -1676,7 +1691,7 @@ await block("F1", { mac: true, hash: `#/c/${C2.id}` }, async ({ page }) => {
 });
 await block("F1", {}, async ({ page }) => {
   await openPanel(page);
-  const jump = navPanel(page).getByRole("button", { name: "Jump to card", exact: true });
+  const jump = navPanel(page).getByRole("button", { name: "Jump to…", exact: true });
   const hint = (await jump.locator("kbd").textContent())?.trim();
   const aria = {
     jump: await jump.getAttribute("aria-keyshortcuts"),

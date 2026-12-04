@@ -111,7 +111,7 @@ export function registerQueryTool(registry: CommandRegistry): (() => void)[] {
       name: "workspace.card.query",
       title: "Query cards",
       description:
-        "Cards inside cardId (default: your scope, else the whole workspace; never cardId itself) matching every filter: types, ids, refersTo and where (on a summary fact or a meta field). Outline order unless sort; group partitions the items. Each with meta, summary and location; never data. Bins and the templates card are skipped. At most limit items, the total, the groups. format csv or json returns a file (limit default: the maximum).",
+        "Cards inside cardId (default: your scope, else the whole workspace; never cardId itself) matching every filter: types, ids, refersTo and where (on a summary fact or a meta field). Outline order unless sort; group partitions the items. Each with meta, summary and location; never data. Bins and the templates card are skipped. At most limit items after skipping offset (paging), the total, the groups. format csv or json returns a file (limit default: the maximum).",
       inputSchema: {
         type: "object",
         properties: {

@@ -96,10 +96,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          # ~/.npm also serves the packaging suite's Vite host (`npm ci --prefer-offline`).
+          # ~/.npm also serves the packaging suite's Vite hosts (`npm ci --prefer-offline`).
           cache-dependency-path: |
             chlorofil-os/package-lock.json
-            chlorofil-os/test/e2e/fixtures/packaging/vite-host/package-lock.json
+            chlorofil-os/test/e2e/fixtures/packaging/*-host/package-lock.json
 
       - run: npm ci
 

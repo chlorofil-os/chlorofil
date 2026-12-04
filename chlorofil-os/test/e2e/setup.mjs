@@ -59,10 +59,10 @@ const VARIANTS = {
 
 /**
  * The backend variant (the backend suites): the public mount's `backend` option from the page URL,
- * `?backend=<base URL>&ws=<workspace id>[&token=<bearer token>][&poll=<seconds>][&workspaces]`,
+ * `?backend=<base URL>&ws=<workspace id>[&token=<bearer token>][&cookie][&poll=<seconds>][&workspaces]`,
  * so a suite points it at the contract fake it started (share checks: `token=user:<name>` names
- * the user, L4), shortens the poll interval (`pollSeconds`) and (multi-workspace) turns on more
- * than one workspace (`workspaces: true`).
+ * the user, L4; `cookie` sets `credentials: "include"`), shortens the poll interval
+ * (`pollSeconds`) and (multi-workspace) turns on more than one workspace (`workspaces: true`).
  */
 const BACKEND_MOUNT = `const query = new URLSearchParams(location.search);
 const token = query.get("token");
@@ -72,6 +72,7 @@ mountChlorofil(container, {
     baseUrl: query.get("backend") ?? "",
     workspaceId: query.get("ws") ?? "",
     ...(token ? { getToken: () => Promise.resolve(token) } : {}),
+    ...(query.has("cookie") ? { credentials: "include" } : {}),
     ...(poll ? { pollSeconds: Number(poll) } : {}),
   },
   ...(query.has("workspaces") ? { workspaces: true } : {}),

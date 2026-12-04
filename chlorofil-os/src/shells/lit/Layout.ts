@@ -194,7 +194,6 @@ export class LitLayout extends ShellElement {
     return html`<div
       role="option"
       aria-selected=${selected ? "true" : "false"}
-      aria-label=${item.read.meta.title}
       data-layout-item=${id}
       data-query-item=${query ? id : nothing}
       data-chlorofil-card=${id}

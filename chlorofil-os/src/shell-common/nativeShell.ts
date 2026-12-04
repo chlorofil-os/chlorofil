@@ -9,9 +9,10 @@
  * file and share tools while it runs; the bridges its card views get (app frames, assistant,
  * activity, blobs, page holds, icons, `onError`), what its dialogs talk to (the share API at L4,
  * the notifications API while the backend offers one, the Manage workspaces dialog's state) and
- * `start`, which attaches the rest to the mounted workspace root: persistence, the save-failure
- * mark, theme and hash sync (`#/settings/channels` opens the Notifications settings), the inbound
- * and outbound events, the tooltip layer, the assistant offer and, when the active workspace's
+ * `start`, which attaches the rest to the mounted workspace root (the boot's persistence loop runs
+ * already, decision 267): the save-failure mark, theme and hash sync (`#/settings/channels` opens
+ * the Notifications settings), the inbound and outbound events, the tooltip layer, the assistant
+ * offer and, when the active workspace's
  * backend capabilities arrive late or another workspace becomes active, the inbox's recheck and
  * `capsVersion` bumped, which starts the shell tools again with the offers read anew (as the
  * React shell's `useBackendCapsVersion`, decision 129); late capabilities also start the hash sync
@@ -45,7 +46,6 @@ import { copyText, createHashSync, deepLinkFor, shareLinkFor } from "@/core/brow
 import { connectPanelViewport, isWideViewport } from "@/core/browser/panel";
 import { createInboundEvents } from "@/core/browser/inbound";
 import { createOutboundEvents } from "@/core/browser/outbound";
-import { createPersistence, type Persistence } from "@/core/browser/storage";
 import { createThemeSync } from "@/core/browser/theme";
 import { activityFeed } from "./activity";
 import { type AnnounceController, createAnnounceController } from "./announceController";
@@ -308,7 +308,7 @@ export function createNativeShell(
   const blobs = boot.storage.workspace.services
     ? blobAccessFor(() => activeServices()?.blobs)
     : undefined;
-  let persistence: Persistence | null = boot.persistence ?? null;
+  const { persistence } = boot;
   let shellTools: ShellToolsController | null = null;
   const dialogs = createDialogController(context, {
     remove: (id) => actions?.remove(id),
@@ -378,8 +378,8 @@ export function createNativeShell(
       pick: () => pickFile(),
     },
     persistence: {
-      flush: () => persistence?.flush(),
-      replaced: () => persistence?.replaced(),
+      flush: () => persistence.flush(),
+      replaced: () => persistence.replaced(),
     },
     offers: () => ({
       importAsNew: handle?.importAsNew,
@@ -419,13 +419,6 @@ export function createNativeShell(
 
   const start = (mounted: HTMLElement): Stop => {
     root = mounted;
-    const own =
-      boot.persistence ??
-      createPersistence(store, boot.storage.workspace, {
-        unavailable: boot.unavailable,
-        audit: { log: boot.audit, storage: boot.storage.audit },
-      });
-    persistence = own;
     const notFound = (text: string) => () => toasts.notify("warning", text);
     const syncHash = () =>
       createHashSync(store, {
@@ -466,10 +459,6 @@ export function createNativeShell(
       offersChanged();
     };
     const stops: Stop[] = [
-      () => {
-        if (!boot.persistence) own.dispose();
-        persistence = boot.persistence ?? null;
-      },
       markSaveFailed(store),
       createThemeSync(store, document.documentElement, { quietClass: quietThemeChange }),
       () => stopHash(),
@@ -515,7 +504,7 @@ export function createNativeShell(
     iconResolver: options.iconResolver,
     purged: boot.purged,
     holds: options.holds,
-    resolveConflict: (id, keep) => persistence?.resolveConflict(id, keep),
+    resolveConflict: (id, keep) => persistence.resolveConflict(id, keep),
     reason,
     openWhy: (node) => openRefusal(node, reason),
     start,

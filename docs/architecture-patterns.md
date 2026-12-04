@@ -664,8 +664,7 @@ possible or happens right after):
 
 - Parsed JSON typed at a trust boundary, validated by the caller: `res.json() as …`
   (`core/browser/httpClient.ts`, `shareClient.ts`, `syncTransport.ts`, `documentTransport.ts`,
-  `runtimeConfig.ts`), `JSON.parse(…) as …` (`core/browser/providers/http.ts`, `stub.ts`,
-  `httpClient.ts` `readCache`).
+  `runtimeConfig.ts`), `JSON.parse(…) as …` (`core/browser/providers/http.ts`, `stub.ts`).
 - A typed object handed on as JSON (`as unknown as JsonObject` / `JsonValue`): the MCP Apps
   payloads in `core/browser/appHost.ts`, the assistant card's transcript
   (`builtins/assistantView.ts`), a type definition read as a record for validation

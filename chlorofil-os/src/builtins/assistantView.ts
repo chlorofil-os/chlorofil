@@ -42,7 +42,7 @@ import { DOCK_FOCUS_ATTR } from "@/shell-common/dockFocus";
 import { h, iconElement, reconcile } from "@/shell-common/dom";
 import { fill, refusalText, type ShellStrings } from "@/shell-common/strings";
 import { type Conversation, isConversation } from "./assistantData";
-import { assistantText } from "./assistantText";
+import { assistantText, cardLinkId } from "./assistantText";
 
 /** The icons the view draws, as inline lucide SVG bodies (ISC licence). */
 const ICONS = {
@@ -206,25 +206,29 @@ interface EntryInput {
   readonly running: boolean;
   readonly tree: CardNode;
   readonly onOpenLink: (url: string) => void;
+  readonly onOpenCard: (id: CardId) => void;
 }
 
 /**
- * A tool row's target title now (the recorded one once the card is gone) and whether it offers
- * Undo.
+ * A tool row's target title now (the recorded one once the card is gone), whether the target can
+ * be opened (live, not in a bin) and whether the row offers Undo.
  */
-function toolView(input: EntryInput, item: ToolRow): { target: string; undoable: boolean } {
-  const target = item.target
-    ? (selectNode(input.tree, item.target.id)?.title ?? item.target.title)
-    : "";
+function toolView(
+  input: EntryInput,
+  item: ToolRow,
+): { target: string; openable: boolean; undoable: boolean } {
+  const node = item.target ? selectNode(input.tree, item.target.id) : undefined;
+  const target = item.target ? (node?.title ?? item.target.title) : "";
+  const openable = !!node && !selectInBin(input.tree, node.id);
   const undoable =
     !input.running && item.status === "done" && item.mutating && input.session.canUndo(item);
-  return { target, undoable };
+  return { target, openable, undoable };
 }
 
 /**
  * A transcript entry. A user message is a primary-coloured bubble at the end of the line, the
- * assistant's text plain on the card. A tool row names its target by the card's title now; its
- * Undo is hidden while a turn runs, whose next save would overwrite the row's "Undone". The
+ * assistant's text plain on the card. A tool row names its target by the card's title now, a
+ * button that opens the card while it is live and out of the bin; its Undo is hidden while a turn runs, whose next save would overwrite the row's "Undone". The
  * answer to the bulk confirmation reads as a notice.
  */
 function entry(input: EntryInput): HTMLLIElement {
@@ -273,18 +277,35 @@ function entry(input: EntryInput): HTMLLIElement {
         }),
       );
     case "tool": {
-      const { target, undoable } = toolView(input, item);
+      const { target, openable, undoable } = toolView(input, item);
       let undo: HTMLButtonElement | null = null;
       if (undoable) {
         undo = h(
           "button",
           {
             type: "button",
+            "data-assistant-undo": "",
             class: cn("shrink-0 rounded-sm text-primary hover:underline", focusRing),
           },
           strings.assistantUndo,
         );
         undo.addEventListener("click", () => void input.session.undo(item));
+      }
+      let title: HTMLElement | null = null;
+      if (target && openable && item.target) {
+        const id = item.target.id;
+        title = h(
+          "button",
+          {
+            type: "button",
+            "data-assistant-open": id,
+            class: cn("rounded-sm text-left hover:text-foreground hover:underline", focusRing),
+          },
+          target,
+        );
+        title.addEventListener("click", () => input.onOpenCard(id));
+      } else if (target) {
+        title = h("span", {}, target);
       }
       return h(
         "li",
@@ -301,7 +322,7 @@ function entry(input: EntryInput): HTMLLIElement {
           "span",
           { class: "min-w-0 flex-1 break-words" },
           h("span", { class: "font-medium text-foreground" }, item.title),
-          target ? h("span", { class: "text-muted-foreground" }, ` · ${target}`) : null,
+          title ? h("span", { class: "text-muted-foreground" }, " · ", title) : null,
           h(
             "span",
             { class: "block text-muted-foreground" },
@@ -437,7 +458,17 @@ function conversationView(
     }, 1000);
   };
 
+  const openCard = (cardId: CardId) => {
+    void bridge.registry.callTool("workspace.nav.focus", { cardId }, "ui");
+  };
+
   const openLink = (url: string) => {
+    const cardId = cardLinkId(url);
+    if (cardId !== undefined) {
+      const tree = bridge.store.getState().tree;
+      if (selectNode(tree, cardId) && !selectInBin(tree, cardId)) openCard(cardId);
+      return;
+    }
     if (!/^(https?:|mailto:)/i.test(url)) return;
     void bridge.registry
       .confirm({
@@ -488,11 +519,19 @@ function conversationView(
       });
     } else {
       for (const item of items) {
-        const source: EntryInput = { item, session, strings, running, tree, onOpenLink: openLink };
+        const source: EntryInput = {
+          item,
+          session,
+          strings,
+          running,
+          tree,
+          onOpenLink: openLink,
+          onOpenCard: openCard,
+        };
         const view = item.kind === "tool" ? toolView(source, item) : undefined;
         wanted.push({
           key: `item:${item.id}`,
-          signature: view ? [item, running, view.target, view.undoable] : [item],
+          signature: view ? [item, running, view.target, view.openable, view.undoable] : [item],
           make: () => entry(source),
         });
       }

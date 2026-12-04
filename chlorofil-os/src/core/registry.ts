@@ -327,13 +327,15 @@ export function isBatchAction<D>(action: AnyCardAction<D>): action is BatchActio
 
 /**
  * A batch action whose `run` gets `args` typed from its own `inputSchema`, stored as
- * `BatchActionDef<D>`; arguments that do not conform throw before `run` (`actionFailed`).
+ * `BatchActionDef<D>` with `batch: true` set (the caller may leave it out); arguments that do not
+ * conform throw before `run` (`actionFailed`).
  */
 export function batchAction<D, const S extends ObjectSchema>(
-  def: BatchActionDef<D, S>,
+  def: Omit<BatchActionDef<D, S>, "batch"> & { readonly batch?: true },
 ): BatchActionDef<D> {
   return {
     ...def,
+    batch: true,
     run: (items, args) => {
       if (!conforms(def.inputSchema, args)) throw new Error("The arguments do not fit the action");
       return def.run(items, args);
@@ -345,12 +347,17 @@ export function batchAction<D, const S extends ObjectSchema>(
  * One type-defined command entry (spec 02-card-types §2.7, decisions 161, 199): a type's `action`
  * on the card (`cardId` filled; `label` defaults to the action's title) or any `tool` call, both
  * caller `ui`; a tool's `args` may be a function of the id of the card the entry is shown for.
- * `when` hides it for a card whose data and summary do not call for it.
+ * `when` hides it for a card whose data and summary do not call for it; its third argument is
+ * that card's id and type (decision 270), so an entry can single out the root (`ROOT_ID`).
  */
 export type CommandEntry = {
   readonly label?: string;
   readonly icon?: IconRef;
-  when?(data: unknown, summary: Summary): boolean;
+  when?(
+    data: unknown,
+    summary: Summary,
+    card: { readonly id: CardId; readonly type: string },
+  ): boolean;
 } & (
   | { readonly action: string; readonly args?: JsonObject; readonly tool?: never }
   | {
@@ -513,6 +520,11 @@ export interface CardTypeDef<D = unknown> {
    * references evaluated.
    */
   summarize(data: D, children: readonly ChildSummary[], env: SummaryEnv): Summary;
+  /**
+   * The number facts of this type's cards that a parent `container` sums (spec 04-facts-query
+   * §1.2, decision 277); absent: every number fact. A rank or a percentage stays out of the sum.
+   */
+  readonly rollupFacts?: readonly string[];
   /** `"refs"`: `env.refs`; `"query"`: `env.matches` of `queryOf` (spec 02-card-types §3). */
   readonly reads?: readonly SummaryRead[];
   /**
@@ -660,8 +672,8 @@ function lifecycleProblems(d: Readonly<Record<string, unknown>>): string[] {
 }
 
 /**
- * The `reads`, `queryOf`, `onWake` and `functions` problems of a definition (spec 02-card-types
- * §2.2).
+ * The `reads`, `queryOf`, `onWake`, `functions` and `rollupFacts` problems of a definition (spec
+ * 02-card-types §2.2).
  */
 function readProblems(d: Readonly<Record<string, unknown>>): string[] {
   const reads = d["reads"];
@@ -683,6 +695,7 @@ function readProblems(d: Readonly<Record<string, unknown>>): string[] {
     ...(queryOk ? [] : ["queryOf (reads query)"]),
     ...(wakeOk ? [] : ["onWake (not an action of the type)"]),
     ...(fnsOk ? [] : ["functions"]),
+    ...(isNames(d["rollupFacts"]) ? [] : ["rollupFacts"]),
   ];
 }
 

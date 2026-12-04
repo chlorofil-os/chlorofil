@@ -18,12 +18,25 @@ const LINK = /^(!?)\[([^\]]*)\]\(([^)\s]+)\)$/;
 const BULLET = /^\s*[-*]\s+/;
 const NUMBERED = /^\s*\d+[.)]\s+/;
 
+/** The card a link names (spec 05-shell §2.5, `#/c/<id>`); undefined for any other URL. */
+export function cardLinkId(url: string): string | undefined {
+  const match = /^#\/c\/([^/?#\s]+)$/.exec(url);
+  if (!match?.[1]) return undefined;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * A link as text with its full URL (spec 08-assistant §6): a button that asks before it opens. An
- * image is shown the same way, never loaded.
+ * image is shown the same way, never loaded. A card link shows its label only and opens the card.
  */
 function linkText(label: string, url: string, onOpen: (url: string) => void): HTMLButtonElement {
-  const text = label && label !== url ? `${label} (${url})` : url;
+  const card = cardLinkId(url);
+  const text =
+    card !== undefined && label ? label : label && label !== url ? `${label} (${url})` : url;
   const button = h(
     "button",
     {
@@ -32,6 +45,7 @@ function linkText(label: string, url: string, onOpen: (url: string) => void): HT
     },
     text,
   );
+  if (card !== undefined) button.dataset["assistantCardLink"] = card;
   button.addEventListener("click", () => onOpen(url));
   return button;
 }
@@ -66,8 +80,8 @@ function inline(text: string, onOpen: (url: string) => void): (Node | string)[] 
 
 /**
  * The assistant's text (spec 08-assistant §6): paragraphs, bullet and numbered lists, fenced code,
- * inline code, strong and emphasis. Links and images show their full URL and open only through
- * `onOpen`.
+ * inline code, strong and emphasis. Links and images show their full URL (a card link its label)
+ * and open only through `onOpen`.
  */
 export function assistantText(text: string, onOpen: (url: string) => void): HTMLElement {
   const root = h("div", { class: "space-y-2" });

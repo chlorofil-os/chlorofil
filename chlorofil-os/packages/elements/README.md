@@ -34,7 +34,8 @@ defineChlorofilElements();
 
 Attributes: `storage-key`, `routing` (`hash` | `none`), `layout` (`cards` | `classic`),
 `layout-user-can-change`, `workspaces`, `workspace-id`. Properties: `options` (the React mount's
-options), `storage`, `directory`, `iconResolver`; read-only `store` and `commands`. The shadow-root
+options), `storage`, `directory`, `iconResolver`; read-only `store`, `commands` and `ready` (a
+promise: booted, saving attached, the caller's role on the root known). The shadow-root
 stylesheet is in the bundle; `theme.css` (optional) holds the default tokens.
 
 ## Docs

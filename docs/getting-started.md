@@ -2,8 +2,8 @@
 
 ChloroFilOS ships as seven packages: `@chlorofil-os/core` (framework-free core and plugin API),
 `@chlorofil-os/react` (the React shell `mountChlorofil`, binding, `fromReact`, Tailwind preset),
-`@chlorofil-os/elements` (the Web Components shell), and the `vue`, `svelte`, `solid` and `lit`
-adapters. Every package imports core as `@chlorofil-os/core` and its framework by bare name, so a
+`@chlorofil-os/elements` (the Web Components shell), and `vue`, `svelte`, `solid` and `lit` (each
+a native shell, binding, adapter, Tailwind preset and icons). Every package imports core as `@chlorofil-os/core` and its framework by bare name, so a
 host resolves one core and one copy per framework.
 
 0.x: a minor version may break the API ([CHANGELOG.md](../CHANGELOG.md)).
@@ -22,6 +22,13 @@ Web Components shell:
 
 ```sh
 npm install @chlorofil-os/core @chlorofil-os/elements
+```
+
+A native shell (Vue, Svelte, Solid or Lit; [below](#mount-a-native-shell)):
+
+```sh
+npm install @chlorofil-os/core @chlorofil-os/vue vue
+npm install -D tailwindcss@3 postcss autoprefixer
 ```
 
 Node 24.18+ for the tooling (`engines`); the output targets ES2022 browsers.
@@ -104,6 +111,144 @@ export default {
 `@chlorofil-os/react/theme.css` holds only the default `:root` / `.dark` token blocks (shadcn/ui
 token names plus `--chlorofil-*`). A host with its own shadcn/ui tokens skips it; override any
 token on `:root` / `.dark` to theme. `@tailwindcss/forms` is used when installed (optional).
+
+## Mount a native shell
+
+`@chlorofil-os/vue`, `svelte`, `solid` and `lit` each hold the whole shell written in that
+framework: `mountChlorofilVue`, `mountChlorofilSvelte`, `mountChlorofilSolid`, `mountChlorofilLit`.
+Each takes `(element, options?)` with the React mount's options plus `iconResolver`, returns the
+same `ChlorofilMount` handle, and renders light DOM with the React shell's Tailwind classes. A host
+installs the shell's package, `@chlorofil-os/core`, the framework and Tailwind 3; neither
+`@chlorofil-os/react` nor React.
+
+| Framework | Install | Vite plugin | Mount |
+| --- | --- | --- | --- |
+| Vue 3 | `npm install @chlorofil-os/core @chlorofil-os/vue vue` | `@vitejs/plugin-vue` | `mountChlorofilVue` |
+| Svelte 5 | `npm install @chlorofil-os/core @chlorofil-os/svelte svelte` | `@sveltejs/vite-plugin-svelte` | `mountChlorofilSvelte` |
+| Solid | `npm install @chlorofil-os/core @chlorofil-os/solid solid-js` | `vite-plugin-solid` | `mountChlorofilSolid` |
+| Lit | `npm install @chlorofil-os/core @chlorofil-os/lit lit` | none | `mountChlorofilLit` |
+
+All four also need `npm install -D tailwindcss@3 postcss autoprefixer vite`
+(`@tailwindcss/forms` is used when installed). The Vite plugin compiles the host's own components;
+the shell arrives compiled.
+
+Each package has the same exports under its own name. With `<fw>` one of `vue`, `svelte`, `solid`,
+`lit`:
+
+| Import | What |
+| --- | --- |
+| `@chlorofil-os/<fw>` | the mount, the binding and adapter, and the host API of `@chlorofil-os/react`: `createLocalStorageAdapter`, `createLocalAuditStorage`, the workspace directories, the built-in type definitions and ids (`noteType`, `NOTE_TYPE`, …), `MountOptions` and the shell option types |
+| `@chlorofil-os/<fw>/icons` | `shellIconResolver` (`(name) => svg markup`, "" for an unknown name) and `SHELL_ICONS`, the table it reads: the Lucide icons the shell and the built-in types draw |
+| `@chlorofil-os/<fw>/tailwind-preset` | the `chlorofil` Tailwind 3 preset (default export) and `chlorofilContent`, the package's built files |
+| `@chlorofil-os/<fw>/theme.css` | the default `:root` / `.dark` token blocks |
+
+### Entry file
+
+Card types register before the mount; `storage` puts the workspace under the host's own keys;
+`seed` builds a fresh workspace through registry calls; `iconResolver` draws the icons.
+
+**Vue**
+
+```ts
+// src/main.ts
+import { type CommandRegistry, ROOT_ID } from "@chlorofil-os/core";
+import {
+  createLocalAuditStorage,
+  createLocalStorageAdapter,
+  mountChlorofilVue,
+  NOTE_TYPE,
+} from "@chlorofil-os/vue";
+import { shellIconResolver } from "@chlorofil-os/vue/icons";
+import "@chlorofil-os/vue/theme.css";
+import "./index.css";
+
+function seed(registry: CommandRegistry): void {
+  registry.callToolSync(
+    "workspace.card.create",
+    { parentId: ROOT_ID, type: NOTE_TYPE, title: "Welcome" },
+    "ui",
+  );
+}
+
+const root = document.getElementById("root");
+if (!root) throw new Error("no #root");
+
+const mount = mountChlorofilVue(root, {
+  storage: {
+    workspace: createLocalStorageAdapter("my-app:workspace"),
+    audit: createLocalAuditStorage("my-app:audit"),
+  },
+  seed,
+  iconResolver: shellIconResolver,
+});
+```
+
+**Svelte**, **Solid**, **Lit**: the same file with the package and the mount swapped:
+
+```ts
+import { mountChlorofilSvelte } from "@chlorofil-os/svelte";
+import { shellIconResolver } from "@chlorofil-os/svelte/icons";
+import "@chlorofil-os/svelte/theme.css";
+```
+
+```ts
+import { mountChlorofilSolid } from "@chlorofil-os/solid";
+import { shellIconResolver } from "@chlorofil-os/solid/icons";
+import "@chlorofil-os/solid/theme.css";
+```
+
+```ts
+import { mountChlorofilLit } from "@chlorofil-os/lit";
+import { shellIconResolver } from "@chlorofil-os/lit/icons";
+import "@chlorofil-os/lit/theme.css";
+```
+
+A host with its own icons wraps the resolver; a name neither resolves shows a text glyph:
+
+```ts
+iconResolver: (name) => MY_ICONS[name] ?? shellIconResolver(name),
+```
+
+The mount element needs a height (`h-full` on `html`, `body` and the element, or `100vh`).
+
+### Styles
+
+A native shell ships no compiled CSS: the host's Tailwind 3 build generates it. The preset and
+`chlorofilContent` come from the shell's own package; the host's `content` lists its own files
+with its framework's extensions.
+
+```js
+// tailwind.config.js (Vue)
+import chlorofilPreset, { chlorofilContent } from "@chlorofil-os/vue/tailwind-preset";
+
+export default {
+  presets: [chlorofilPreset],
+  content: ["./index.html", "./src/**/*.{ts,vue}", ...chlorofilContent],
+};
+```
+
+| Framework | Preset import | Host `content` glob |
+| --- | --- | --- |
+| Vue | `@chlorofil-os/vue/tailwind-preset` | `./src/**/*.{ts,vue}` |
+| Svelte | `@chlorofil-os/svelte/tailwind-preset` | `./src/**/*.{ts,svelte}` |
+| Solid | `@chlorofil-os/solid/tailwind-preset` | `./src/**/*.{ts,tsx}` |
+| Lit | `@chlorofil-os/lit/tailwind-preset` | `./src/**/*.ts` |
+
+```js
+// postcss.config.js
+export default { plugins: { tailwindcss: {}, autoprefixer: {} } };
+```
+
+```css
+/* src/index.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+```
+
+`@chlorofil-os/<fw>/theme.css` is the file `@chlorofil-os/react/theme.css` is: a host with its own
+shadcn/ui tokens skips it. Solid hosts set `"jsx": "preserve"` and `"jsxImportSource": "solid-js"`
+in `tsconfig.json`; an entry with top-level `await` needs Vite's `build.target` at `es2022`.
 
 ## Use the Web Components shell
 

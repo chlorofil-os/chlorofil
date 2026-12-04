@@ -309,10 +309,24 @@ function fieldDefsOf(state: WorkspaceState, item: LayoutItem): readonly FieldDef
   return schema ? fieldsOfSchema(schema) : [];
 }
 
+/** Whether `column` is the title column (`{ meta: "title" }`). */
+export function isTitleColumn(column: LayoutColumn): boolean {
+  return "meta" in column.ref && column.ref.meta === "title";
+}
+
 /**
- * The table's columns (spec 03-views §3.1): `options.columns`, else the title, the runtime fields
- * of the items (children sources) and the facts the items publish (up to 6), in first-seen order;
- * then, for a bin's items, its facts From, Deleted (Archived) and Removed for good (decision 198).
+ * `columns` with the title column first when they name none, else as given (spec 03-views §3.1,
+ * decision 276): the title cell is a row's mouse Open.
+ */
+export function withTitleColumn(columns: readonly LayoutColumn[]): LayoutColumn[] {
+  return columns.some(isTitleColumn) ? [...columns] : [{ ref: { meta: "title" } }, ...columns];
+}
+
+/**
+ * The table's columns (spec 03-views §3.1): `options.columns` (the title first when they name
+ * none, decision 276), else the title, the runtime fields of the items (children sources) and the
+ * facts the items publish (up to 6), in first-seen order; then, for a bin's items, its facts From,
+ * Deleted (Archived) and Removed for good (decision 198).
  */
 export function tableColumns(
   state: WorkspaceState,
@@ -323,7 +337,7 @@ export function tableColumns(
 ): TableColumn[] {
   const named = options?.columns;
   const columns: LayoutColumn[] = named
-    ? [...named]
+    ? withTitleColumn(named)
     : [
         { ref: { meta: "title" }, label: strings.layoutTitleColumn },
         ...fieldColumns(state, items, children),
@@ -333,9 +347,7 @@ export function tableColumns(
     key: `${i}:${fieldText(column.ref)}`,
     label:
       column.label ??
-      ("meta" in column.ref && column.ref.meta === "title"
-        ? strings.layoutTitleColumn
-        : fieldLabel(state, items, column.ref)),
+      (isTitleColumn(column) ? strings.layoutTitleColumn : fieldLabel(state, items, column.ref)),
     column,
   }));
   const bin = items.find((item) => item.bin)?.bin;

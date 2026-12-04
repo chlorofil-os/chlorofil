@@ -86,7 +86,7 @@ export type SortKey = FieldRef & { readonly dir?: "asc" | "desc" };
  * scope root, which is never a result itself), of one of `types`, among `ids`, holding a reference
  * to `refersTo`, and passing every `where` filter; absent fields do not filter. Sorted by `sort`
  * (outline order without; `ids` in their order), grouped by `group`, at most `limit` items (default
- * `QUERY_LIMIT`).
+ * `QUERY_LIMIT`) after skipping the first `offset` (default 0, decision 269).
  */
 export interface CardQuery {
   readonly types?: readonly string[];
@@ -97,6 +97,7 @@ export interface CardQuery {
   readonly sort?: readonly SortKey[];
   readonly group?: FieldRef;
   readonly limit?: number;
+  readonly offset?: number;
 }
 
 /** One card as a reader sees it: meta, summary (with `facts`) and root..parent titles. */
@@ -113,7 +114,10 @@ export interface CardQueryGroup {
   readonly items: readonly CardRead[];
 }
 
-/** A query's matches in order, cut at `limit`; `total` uncut; `groups` partition `items`. */
+/**
+ * A query's matches in order, cut to [`offset`, `offset + limit`); `total` uncut; `groups` partition
+ * `items`.
+ */
 export interface CardQueryResult {
   readonly items: readonly CardRead[];
   readonly total: number;
@@ -184,6 +188,12 @@ export const QUERY_PROPERTIES = {
   },
   group: FIELD,
   limit: { type: "integer", minimum: 1, maximum: MAX_QUERY_LIMIT, default: QUERY_LIMIT },
+  offset: {
+    type: "integer",
+    minimum: 0,
+    default: 0,
+    description: "Matches to skip before the first item (paging); total stays uncut.",
+  },
 } as const;
 
 const QUERY_SCHEMA: JsonSchema = {
@@ -558,7 +568,8 @@ export function queryCards(
     : liveChildren(root).flatMap((child) => collect(matcher, tree, child));
   const kept = exclude === undefined ? found : found.filter((id) => id !== exclude);
   const ordered = query.sort?.length ? sorted(tree, kept, query.sort) : kept;
-  const items = ordered.slice(0, query.limit ?? QUERY_LIMIT).flatMap((id) => {
+  const offset = query.offset ?? 0;
+  const items = ordered.slice(offset, offset + (query.limit ?? QUERY_LIMIT)).flatMap((id) => {
     const meta = selectCardMeta(tree, id);
     return meta ? [cardRead(tree, id, meta)] : [];
   });

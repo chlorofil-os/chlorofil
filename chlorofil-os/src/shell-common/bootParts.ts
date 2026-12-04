@@ -27,6 +27,7 @@ import {
   reducer,
   registerCardTypeTools,
   registerWorkspaceTools,
+  selectRootRoleKnown,
   type ServerHistory,
   type Value,
   type WorkspaceDirectory,
@@ -91,15 +92,18 @@ export interface Boot {
   readonly registry: CommandRegistry;
   readonly audit: AuditLog;
   readonly storage: BootStorage;
-  /** The persistence loop the boot runs itself (multi-workspace: the active workspace's). */
-  readonly persistence?: Persistence;
+  /**
+   * The persistence loop the boot attaches before it resolves (multi-workspace: the active
+   * workspace's, decision 267); `dispose` stops it after a last flush.
+   */
+  readonly persistence: Persistence;
   /** Storage could not be read: run with the initial workspace and the save-failure banner. */
   readonly unavailable: boolean;
   /**
    * Trash items the purge after load removed (spec 05-shell §4.6), for the shell's announcement.
    */
   readonly purged: number;
-  /** Stops the hourly purge; the mount's unmount calls it. */
+  /** Stops the hourly purge and the persistence loop; the mount's unmount calls it. */
   readonly dispose: () => void;
   /**
    * The registry's assistant scope root (spec 08-assistant §3): the running assistant card's parent
@@ -353,14 +357,20 @@ export interface ReadyWorkspace {
  * is not of `rootType` is invalid stored data (one warning); a fresh workspace gets a root of
  * `rootType` (titled `title` when given) and its stored audit log cleared, so undo cannot bring
  * back cards of the discarded one; `seed` (when `seedFresh`) builds a fresh one, saved at once
- * unless storage is unreadable or the old audit log is still stored. `shell.dock: false`: a docked
- * card is undocked, its parent focused.
+ * unless storage is unreadable or the old audit log is still stored. `created`: the boot itself
+ * just made this workspace in its directory, so a stored root without children (a backend's
+ * `POST /workspaces`) is seeded too, in place, and saved at once (spec 06-persistence-sync §2.2,
+ * decision 267). `shell.dock: false`: a docked card is undocked, its parent focused.
  */
 export async function loadReady(
   storage: BootStorage,
   { seed, rootType = DEFAULT_CARD_TYPE, flags }: BootOptions,
   shell: { readonly dock?: boolean },
-  { seedFresh, title }: { readonly seedFresh: boolean; readonly title?: string },
+  {
+    seedFresh,
+    created = false,
+    title,
+  }: { readonly seedFresh: boolean; readonly created?: boolean; readonly title?: string },
 ): Promise<ReadyWorkspace> {
   const loaded = await loadWorkspace(storage.workspace);
   const { unavailable } = loaded;
@@ -379,9 +389,10 @@ export async function loadReady(
     state = reducer(state, { type: "rename", id: "root", title, stamp });
   }
   const auditCleared = fresh && !unavailable && clearAudit(storage.audit);
-  if (fresh && seed && seedFresh) {
+  const empty = created && !unavailable && state.tree.children.length === 0;
+  if ((fresh || empty) && seed && seedFresh) {
     state = await seeded(state, seed, flags);
-    if (auditCleared) {
+    if (fresh ? auditCleared : empty) {
       await storage.workspace.save({ tree: state.tree, ui: state.ui }).catch((error: unknown) => {
         console.warn("ChloroFilOS: seeded workspace not saved.", error);
       });
@@ -394,4 +405,24 @@ export async function loadReady(
     }
   }
   return { state, unavailable, fresh };
+}
+
+/**
+ * Resolves once a booted workspace is ready for an application's own writes (decision 267, spec
+ * 09-architecture §5.1): the boot has attached its persistence loop (so once it resolved) and the
+ * caller's role on the root is known (`selectRootRoleKnown`), at once without access control.
+ * Never rejects; the store's later states are not watched once it resolved.
+ */
+export function whenReady(store: WorkspaceStore): Promise<void> {
+  return new Promise((resolve) => {
+    if (selectRootRoleKnown(store.getState())) {
+      resolve();
+      return;
+    }
+    const off = store.subscribe((state) => {
+      if (!selectRootRoleKnown(state)) return;
+      off();
+      resolve();
+    });
+  });
 }

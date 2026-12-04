@@ -10,8 +10,13 @@
  * backend variant built in development mode (test/e2e/out/builds/backend-dev, `?backend=&ws=&poll=`,
  * `window.__chlorofil.registry` for tool calls), served from a loopback port of its own (Chromium
  * local network access). "B offline" is `context.setOffline(true)`; "stop the fake" stops the
- * process (a restarted fake has lost the workspace and every checkpoint).
- * Usage: npm run test:e2e -- sync-criteria   (env: ONLY=E1,E2,..., DEBUG=1)
+ * process (a restarted fake has lost the workspace and every checkpoint). C* = the device cache in
+ * IndexedDB and the 401 link (decisions 268, 272): C1 no size warning with a backend, C2 a reload
+ * offline of a workspace over localStorage's quota resumes its pending outbox, C3 a failed cache
+ * write shows its banner (the page's `IDBObjectStore.put` throws while `window.__refuseCache`), C4
+ * a cookie-auth client links the cookie scheme's `loginUrl` on a 401 (`&cookie`: `credentials:
+ * "include"`; the capabilities and the pull are rewritten by `context.route`).
+ * Usage: npm run test:e2e -- sync-criteria   (env: ONLY=E1,E2,...,C1, DEBUG=1)
  */
 import { spawn } from "node:child_process";
 import { join } from "node:path";
@@ -161,10 +166,12 @@ let n = 0;
  * fake recorded as `{ at, method, path, query, type, status?, req }` (preflights excluded), every
  * `chlorofil-sync-status` detail in `window.__syncLog`. The layout is set to classic so the sync
  * indicator is in the top bar (spec 05-shell §1.2). With `auth` the profile is user `name` (lower
- * case).
+ * case). `setup(context)` runs before the page opens (routes, init scripts); `query` is added to
+ * the page URL.
  */
-async function profile(name) {
+async function profile(name, { setup, query = "" } = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  if (setup) await setup(context);
   await context.addInitScript(() => {
     window.__syncLog = [];
     document.addEventListener(
@@ -196,7 +203,7 @@ async function profile(name) {
   });
   const token = auth ? `&token=user:${name.toLowerCase()}` : "";
   await page.goto(
-    `${app.url}?backend=${encodeURIComponent(FAKE_URL)}&ws=${WS}&poll=${POLL}${token}`,
+    `${app.url}?backend=${encodeURIComponent(FAKE_URL)}&ws=${WS}&poll=${POLL}${token}${query}`,
     {
       waitUntil: "load",
     },
@@ -763,6 +770,183 @@ if (want("E10")) {
         value: (await area.inputValue()).length,
       }),
     }),
+  );
+  await closeAll(A);
+}
+
+/** The sizeWarning and cacheFailed defaults (shell-common/strings.ts). */
+const SIZE_WARNING = "Storage almost full";
+const CACHE_FAILED = "Changes not yet synced may not survive a reload";
+
+/** The device cache in IndexedDB: the record count of database `chlorofil-cache` (-1: none). */
+const cacheRecords = (page) =>
+  page.evaluate(async () => {
+    const names = (await indexedDB.databases()).map((d) => d.name);
+    if (!names.includes("chlorofil-cache")) return -1;
+    return new Promise((resolve) => {
+      const open = indexedDB.open("chlorofil-cache");
+      open.onerror = () => resolve(-1);
+      open.onsuccess = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains("records")) {
+          db.close();
+          resolve(-1);
+          return;
+        }
+        const count = db.transaction("records").objectStore("records").count();
+        count.onsuccess = () => {
+          db.close();
+          resolve(count.result);
+        };
+        count.onerror = () => {
+          db.close();
+          resolve(-1);
+        };
+      };
+    });
+  });
+
+/** The `chlorofil:cache:` keys in localStorage. */
+const localCacheKeys = (page) =>
+  page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("chlorofil:cache:")));
+
+if (want("C1") || want("C2")) {
+  const HEAVY = "00000000-0000-4000-8000-0000000000d1";
+  const text = "0123456789".repeat(10_000);
+  const noteId = (i) => `00000000-0000-4000-8000-0000000d${String(i + 1).padStart(4, "0")}`;
+  const notes = Array.from({ length: 70 }, (_, i) =>
+    card(noteId(i), `Heavy ${i + 1}`, "note", { text }),
+  );
+  const heavy = {
+    tree: {
+      ...SEED.tree,
+      children: [...SEED.tree.children, { ...card(HEAVY, "Heavy"), children: notes }],
+    },
+  };
+  const size = J(heavy).length;
+  await freshFake(["--max-document-bytes", String(64 * 1024 * 1024)], heavy);
+  const A = await profile("A");
+  const loaded = await waitFor(async () => (await tree(A.page)).some((c) => c.id === HEAVY), 20000);
+  await call(A.page, "workspace.card.rename", { cardId: Y, title: "Yankee online" });
+  const saved = await waitFor(async () => (await topBar(A.page)).includes("Saved"), 10000);
+  await sleep(1000);
+  const sizeBanner = await A.page.getByRole("status").filter({ hasText: SIZE_WARNING }).count();
+  if (want("C1")) {
+    await R.check(
+      `C1 a backend workspace over 4MB (${size} chars): no size warning banner after load and a save (decision 268, spec 05-shell §10)`,
+      async () => ({
+        ok: !!loaded && !!saved && size > 4 * 1024 * 1024 && sizeBanner === 0,
+        detail: J({ loaded: !!loaded, saved: !!saved, size, sizeBanner }),
+      }),
+    );
+  }
+  if (want("C2")) {
+    await stopFake();
+    await call(A.page, "workspace.card.rename", { cardId: X, title: "Xray offline" });
+    const pending = await waitFor(
+      async () => (await topBar(A.page)).includes("Offline — 1 change pending"),
+      10000,
+    );
+    await sleep(1000);
+    await A.page.reload({ waitUntil: "load" });
+    await A.page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
+    const kept = await waitFor(async () => {
+      const t = await tree(A.page);
+      return find(t, X)?.title === "Xray offline" && !!find(t, HEAVY) ? t : null;
+    }, 20000);
+    const still = await waitFor(
+      async () => (await topBar(A.page)).includes("Offline — 1 change pending"),
+      10000,
+    );
+    const records = await cacheRecords(A.page);
+    const local = await localCacheKeys(A.page);
+    await R.check(
+      "C2 a workspace over localStorage's quota, fake stopped, rename, reload: the rename and Heavy's notes are shown from the IndexedDB cache, still 1 change pending; localStorage holds no cache entry but the principal (decision 268, spec 06-persistence-sync §1.1)",
+      () => ({
+        ok:
+          !!pending &&
+          !!kept &&
+          !!still &&
+          records > notes.length &&
+          local.every((k) => k.endsWith(":principal")),
+        detail: J({ pending: !!pending, kept: !!kept, still: !!still, records, local }),
+      }),
+    );
+  }
+  await closeAll(A);
+}
+
+if (want("C3")) {
+  await freshFake();
+  const A = await profile("A", {
+    setup: (context) =>
+      context.addInitScript(() => {
+        const put = IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put = function (...args) {
+          if (window.__refuseCache)
+            throw new DOMException("refused by the check", "QuotaExceededError");
+          return put.apply(this, args);
+        };
+      }),
+  });
+  const banner = () => A.page.getByRole("status").filter({ hasText: CACHE_FAILED });
+  const before = await banner().count();
+  await A.page.evaluate(() => (window.__refuseCache = true));
+  await call(A.page, "workspace.card.rename", { cardId: X, title: "Xray refused" });
+  const shown = await waitFor(async () => (await banner().count()) === 1, 5000);
+  const flagged = (await statuses(A.page)).some((s) => s.cacheFailed === true);
+  await A.page.evaluate(() => (window.__refuseCache = false));
+  await call(A.page, "workspace.card.rename", { cardId: X, title: "Xray stored" });
+  const gone = await waitFor(async () => (await banner().count()) === 0, 5000);
+  await R.check(
+    "C3 a cache write the browser refuses: the status carries cacheFailed and a role=status banner says unsynced changes may not survive a reload; the next stored write removes it (decision 268)",
+    () => ({
+      ok: before === 0 && !!shown && flagged && !!gone,
+      detail: J({ before, shown: !!shown, flagged, gone: !!gone }),
+    }),
+  );
+  await closeAll(A);
+}
+
+if (want("C4")) {
+  await freshFake();
+  const BEARER_LOGIN = "https://login.example/bearer";
+  const COOKIE_LOGIN = "https://login.example/cookie";
+  const A = await profile("A", {
+    query: "&cookie",
+    setup: async (context) => {
+      await context.route(`${FAKE_URL}/capabilities`, async (route) => {
+        const response = await route.fetch();
+        const caps = await response.json();
+        caps.auth = [
+          { type: "bearer", loginUrl: BEARER_LOGIN },
+          { type: "cookie", loginUrl: COOKIE_LOGIN },
+        ];
+        await route.fulfill({ response, json: caps });
+      });
+      await context.route(`${FAKE_URL}/workspaces/*/sync/pull**`, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({
+          response,
+          status: 401,
+          contentType: "application/problem+json",
+          body: J({
+            type: "urn:chlorofil:problem:unauthenticated",
+            title: "Sign in required",
+            status: 401,
+          }),
+        });
+      });
+    },
+  });
+  const alert = A.page.getByRole("alert").filter({ hasText: "Sign in required" });
+  const shown = await waitFor(async () => (await alert.count()) === 1, 10000);
+  const href = shown
+    ? await alert.getByRole("link", { name: "Sign in", exact: true }).getAttribute("href")
+    : null;
+  await R.check(
+    "C4 cookie auth (credentials include), the backend advertises bearer and cookie schemes each with a loginUrl, a 401: the banner's Sign in link is the cookie scheme's loginUrl (decision 272, spec 06-persistence-sync §5.1)",
+    () => ({ ok: !!shown && href === COOKIE_LOGIN, detail: J({ shown: !!shown, href }) }),
   );
   await closeAll(A);
 }

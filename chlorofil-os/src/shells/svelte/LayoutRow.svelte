@@ -50,7 +50,6 @@
 <div
   role="option"
   aria-selected={selected ? "true" : "false"}
-  aria-label={item.read.meta.title}
   data-layout-item={item.id}
   data-query-item={query ? item.id : undefined}
   data-chlorofil-card={item.id}

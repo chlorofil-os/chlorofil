@@ -61,7 +61,7 @@ import type { SelectGesture } from "@/shell-common/selection";
 import { extendRowSelection, selectRow } from "@/shell-common/selectionController";
 import { badgeOf } from "@/shell-common/typeEntries";
 import { typeIconRef } from "@/shell-common/icons";
-import { jumpLabel, type ShellConfig } from "@/shell-common/strings";
+import type { ShellConfig } from "@/shell-common/strings";
 import {
   NAV_PANEL_ID,
   NAV_TREE_IDS,
@@ -244,7 +244,6 @@ function section(
       "aria-posinset": data.posInSet,
       "aria-expanded": expanded === undefined ? null : String(expanded),
       "aria-current": current ? "page" : null,
-      "aria-label": inTrash ? `${node.title}, ${inTrash}` : node.title,
       title: selectHomePath(root, node.id),
       tabindex: tab ? 0 : -1,
       class: treeRow(current, selected),
@@ -471,7 +470,6 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
     "button",
     {
       type: "button",
-      "aria-label": jumpLabel(strings),
       "aria-keyshortcuts": modKeyShortcut("K"),
       class: cn(
         "flex w-full items-center gap-2 rounded-sm border border-border bg-background px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:border-input hover:text-foreground",

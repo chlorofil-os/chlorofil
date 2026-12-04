@@ -350,7 +350,6 @@ export function mountLayout(
       update: (item, selected, tabbable) => {
         setAttrs(element, {
           "aria-selected": String(selected),
-          "aria-label": item.read.meta.title,
           "data-leaf": item.leaf,
           tabindex: tabbable ? 0 : -1,
           class: layoutRow(selected),

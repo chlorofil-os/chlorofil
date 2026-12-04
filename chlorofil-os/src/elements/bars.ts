@@ -642,9 +642,10 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
 
 /**
  * The storage banner (spec 06-persistence-sync §1.1, 05-shell §10), one at a time: "Not saved"
- * (`role="alert"`) while the save status is `error`, else the persisted size warning
- * (`role="status"`) while the serialised workspace is over 4MB. Not dismissable. Under it the
- * page-hold indicator (spec 05-shell §1.5): the newest hold's reason while `holds` has any.
+ * (`role="alert"`) while the save status is `error`, else (`role="status"`) the failed device cache
+ * write (decision 268) or the persisted size warning while the serialised workspace is over 4MB.
+ * Not dismissable. Under it the page-hold indicator (spec 05-shell §1.5): the newest hold's reason
+ * while `holds` has any.
  */
 export function saveBanner({ store, config }: BarSources, holds: PageHolds): Part {
   const failure = h("div", { role: "alert", class: saveFailureBanner });
@@ -662,8 +663,9 @@ export function saveBanner({ store, config }: BarSources, holds: PageHolds): Par
     const banner = storageBanner(config.strings, selectSyncStatus(state), selectOversize(state));
     failure.hidden = banner?.kind !== "error";
     failure.textContent = banner?.kind === "error" ? banner.text : "";
-    size.hidden = banner?.kind !== "size";
-    size.textContent = banner?.kind === "size" ? banner.text : "";
+    const warning = banner && banner.kind !== "error" ? banner.text : "";
+    size.hidden = !warning;
+    size.textContent = warning;
   };
   draw();
   const offStatus = watch(store, selectSyncStatus, draw);

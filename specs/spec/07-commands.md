@@ -201,6 +201,31 @@ interface Refusal {
   its `reason`. Controls hide for permanent codes; Plus drops types refused `parentFull` (by
   `maxPerParent`) or `singletonExists`, is disabled for a full `maxChildren`.
 
+### 4.3 Permission matrix
+
+`registry.toolPermissions()` (decision 273) answers "what may each caller do, and what will it ask
+me?" from the rules above, for every tool at least one non-`ui` caller sees. Each row is
+`{ title, tool, group, kind, cells }`: `kind` is `read` (`readOnlyHint`), `destructive`
+(`destructiveHint`) or `write`; `cells` holds one cell per `AGENT_CALLERS` kind (`external`,
+`assistant`, `iframe`, `card`, judged by `visibleTo` and `needsConfirmation`):
+
+| State | When |
+| --- | --- |
+| `hidden` | the caller is not offered the tool |
+| `runs` | no confirmation and no `confirmWhen` |
+| `asksSometimes` | no confirmation by caller and annotations, but the tool has `confirmWhen` |
+| `asksEveryTime` | confirms and `destructiveHint` (never remembered) |
+| `policy` | confirms (or `confirmWhen`) and the host policy allows it, wildcard included |
+| `session` / `always` | confirms and that pre-approval holds `key` |
+| `asks` | confirms, rememberable, no pre-approval; `key` = `approvalKey` |
+
+The lookup order is §4.1's: policy first, then a destructive tool asks every time, then session,
+then always. `group` (`toolGroup`) names what a tool works on, in `TOOL_GROUPS` order: `find`
+(search, watch, get, list, query), `items`, `type:<type>` for a card type's own actions
+(`card.<type>.*`), `trash`, `history`, `templates`, `notices`, `people`, `navigation`, `transfer`,
+`workspaces`, `other`. Rows sort by group, title, then tool name. `ui.toolPermissions.list` (§5.3)
+returns them; the approvals card shows them (05-shell §5.6).
+
 ## 5 Tool catalogue
 
 Ann.: R/D/I = read-only / destructive / idempotent. Exposed: U A F E = ui, assistant, iframe,
@@ -309,6 +334,7 @@ All client-only, exposed U unless noted; none logged.
 | `ui.singleKeys.set` | `on` | I | |
 | `ui.toolApprovals.list` | — | R | `{ policy, session, always }` sorted `<CallerKind>:<tool>` keys (decision 265) |
 | `ui.toolApprovals.set` | `key`, `scope` `session`\|`always`, `allowed` | I | grants or revokes session or `ui.toolApprovals` pre-approval (decision 265) |
+| `ui.toolPermissions.list` | — | R | `{ rows }`: the permission matrix of §4.3, `ui` only, `clientOnly` (decision 273) |
 | `ui.debug.set` | `mode` `grid`, `on` | I | device pref `ui.debugModes` (decision 216) |
 | `ui.card.dock` / `.undock` | `cardId` / — | I | `notDockable`; decision 247: `ui.card.dock {cardId, position?}` adds a link to the slot's dock card and activates it (already docked there: activates; in the other slot: moves); `ui.card.undock {cardId?, position?}` deletes one link: `cardId` (X) wherever docked, else the active tab of `position`'s slot (unnamed: side, else bottom); `notDocked` `{ cardId }`; both logged as the link's create / delete (one entry, undoable) |
 | `ui.dock.activate` | `cardId` | I | makes X's tab active in its slot (the dock card's `layoutOptions.active`), not logged; `notDocked` `{ cardId }` |

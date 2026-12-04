@@ -61,11 +61,16 @@ function flip(): void {
 }
 
 /**
- * Adopts the shared stylesheet in `root` and keeps `frame`'s `dark` class equal to the host
- * document's; returns the function that stops the mirroring. One observer serves every frame.
+ * Adopts the shared stylesheet in `root`, then the app's `cardSheets` (decision 278, spec
+ * 09-architecture §5.4), and keeps `frame`'s `dark` class equal to the host document's; returns
+ * the function that stops the mirroring. One observer serves every frame.
  */
-export function adoptShellStyles(root: ShadowRoot, frame: Element): () => void {
-  root.adoptedStyleSheets = [shellSheet()];
+export function adoptShellStyles(
+  root: ShadowRoot,
+  frame: Element,
+  cardSheets: readonly CSSStyleSheet[] = [],
+): () => void {
+  root.adoptedStyleSheets = [shellSheet(), ...cardSheets];
   frame.classList.add(...controlScheme.split(" "));
   frame.classList.toggle(DARK, hostIsDark());
   frames.add(frame);

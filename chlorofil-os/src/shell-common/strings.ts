@@ -5,6 +5,7 @@
  */
 import {
   type ActorKind,
+  type AgentCaller,
   type AppHostWords,
   type CallerKind,
   type CardNode,
@@ -29,6 +30,9 @@ import {
   type TileFit,
   type TileOptions,
   type TilePacking,
+  type TOOL_GROUPS,
+  type ToolPermissionRow,
+  type ToolPermissionState,
   type ToolResult,
 } from "@/core";
 import type { ShortcutGroup, ShortcutName } from "@/core/browser/keys";
@@ -469,9 +473,15 @@ export interface ShellStrings {
   readonly notSaved: string;
   readonly saveError: string;
   /**
-   * The persisted size warning banner (spec 05-shell §10): the serialised workspace is over 4MB.
+   * The persisted size warning banner (spec 05-shell §10): the serialised workspace is over 4MB
+   * (local storage only).
    */
   readonly sizeWarning: string;
+  /**
+   * The banner while a backend's device cache could not be written (spec 06-persistence-sync §1.3,
+   * decision 268): unsynced edits may not survive a reload.
+   */
+  readonly cacheFailed: string;
   /**
    * Sync status with a backend (spec 06-persistence-sync §1.1, §7): the indicator's states, `{n}` a
    * count; the conflict dialog; the sign-in link of a 401.
@@ -785,6 +795,32 @@ export interface ShellStrings {
   readonly approvalsGroupAlways: string;
   readonly approvalsGroupEmpty: string;
   readonly approvalsRevoke: string;
+  /**
+   * The tool approvals card's permission table (spec 07-commands §4.3, decision 273), worded for
+   * the user: its heading and intro, the caller filter, column heads, caller names and hints, what
+   * a tool does (`kind`), each cell state with its hint, the grant buttons, group headings (a card
+   * type's own group is its type name) and the per-caller summary (`{asked}` of `{total}`).
+   */
+  readonly permissionsHeading: string;
+  readonly permissionsIntro: string;
+  readonly permissionsShow: string;
+  readonly permissionsEveryone: string;
+  readonly permissionsChangesOnly: string;
+  readonly permissionsAction: string;
+  readonly permissionsEffect: string;
+  readonly permissionsCallers: Readonly<Record<AgentCaller, string>>;
+  readonly permissionsCallerHints: Readonly<Record<AgentCaller, string>>;
+  readonly permissionsKinds: Readonly<Record<ToolPermissionRow["kind"], string>>;
+  readonly permissionsStates: Readonly<Record<ToolPermissionState, string>>;
+  readonly permissionsStateHints: Readonly<Record<ToolPermissionState, string>>;
+  readonly permissionsAllowSession: string;
+  readonly permissionsAllowAlways: string;
+  readonly permissionsAskAgain: string;
+  readonly permissionsGroups: Readonly<
+    Record<Exclude<(typeof TOOL_GROUPS)[number], "types">, string>
+  >;
+  readonly permissionsSummary: string;
+  readonly permissionsSummaryNone: string;
   /**
    * The activity card (spec 05-shell §5.2, decision 187): its label, the empty list, the tile's
    * count of recent changes (`{n}`), who made a change (`ui` is "You"). Undo is `undo`.
@@ -1188,6 +1224,8 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   notSaved: "Not saved",
   saveError: "Not saved — storage full or unavailable. Export your workspace.",
   sizeWarning: "Storage almost full — the workspace is over 4MB. Export your workspace.",
+  cacheFailed:
+    "This device's offline copy could not be saved. Changes not yet synced may not survive a reload.",
   syncing: "Syncing…",
   offline: "Offline",
   offlinePending: "Offline — {n} changes pending",
@@ -1431,6 +1469,71 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   approvalsGroupAlways: "Always",
   approvalsGroupEmpty: "None.",
   approvalsRevoke: "Revoke",
+  permissionsHeading: "What assistants and apps may do",
+  permissionsIntro:
+    "Anything that changes your work asks you first, unless you allow it here. Every change they make can be undone.",
+  permissionsShow: "Show",
+  permissionsEveryone: "Everyone",
+  permissionsChangesOnly: "Only actions that change things",
+  permissionsAction: "Action",
+  permissionsEffect: "What it does",
+  permissionsCallers: {
+    external: "Browser AI",
+    assistant: "Built-in assistant",
+    iframe: "Embedded apps",
+    card: "Card add-ons",
+  },
+  permissionsCallerHints: {
+    external:
+      "AI tools in your browser that use this page, such as an assistant panel or extension",
+    assistant: "The assistant inside this workspace",
+    iframe: "Apps embedded in a card",
+    card: "Small helpers built into cards",
+  },
+  permissionsKinds: {
+    read: "Only looks",
+    write: "Makes changes",
+    destructive: "Can remove or overwrite",
+  },
+  permissionsStates: {
+    hidden: "—",
+    runs: "Allowed",
+    asks: "Asks you",
+    asksSometimes: "Sometimes asks you",
+    asksEveryTime: "Always asks you",
+    policy: "Allowed by the app",
+    session: "Allowed this session",
+    always: "Always allowed",
+  },
+  permissionsStateHints: {
+    hidden: "Not available to this helper.",
+    runs: "Runs without asking.",
+    asks: "You're asked each time. You can allow it for now or for good.",
+    asksSometimes:
+      "Runs without asking, except in cases that need your OK, such as notifying everyone.",
+    asksEveryTime: "Removes or overwrites things, so you're always asked first.",
+    policy: "The app allows this by default.",
+    session: "Allowed until you close or reload this tab.",
+    always: "Allowed on this device until you change it.",
+  },
+  permissionsAllowSession: "Allow this session",
+  permissionsAllowAlways: "Always allow",
+  permissionsAskAgain: "Ask me again",
+  permissionsGroups: {
+    find: "Finding things",
+    items: "Adding and organising items",
+    trash: "Trash and archive",
+    history: "History and undo",
+    templates: "Templates",
+    notices: "Reminders and notices",
+    people: "People",
+    navigation: "Moving around the workspace",
+    transfer: "Import and export",
+    workspaces: "Workspaces",
+    other: "Other",
+  },
+  permissionsSummary: "{total} actions · asks you before {asked}",
+  permissionsSummaryNone: "{total} actions",
   activityTitle: "Activity",
   activityEmpty: "No changes on this device yet.",
   activityCount: "{n} recent changes",
@@ -1601,6 +1704,14 @@ export interface ShellOptions {
    */
   readonly locale?: string;
   /**
+   * The app's constructable stylesheets for its card views (spec 09-architecture §5.4, decision
+   * 278). The Web Components shell adopts them after its own sheet in every shadow root it draws:
+   * each `<chlorofil-card>`'s and `<chlorofil-workspace>`'s, the same sheet objects in all.
+   * The light-DOM shells (React, Vue, Svelte, Solid, Lit) need none and take none: the page's
+   * CSS already reaches their card views.
+   */
+  readonly cardStyleSheets?: readonly CSSStyleSheet[];
+  /**
    * Told of every failure the shell shows (spec 09-architecture §5): a card view that threw,
    * reported an error (`ctx.reportError`) or failed to load, and a boot that failed. No telemetry
    * is built in.
@@ -1616,6 +1727,8 @@ export interface ShellConfig {
   readonly tiles: TileConfig;
   /** `ShellOptions.locale`, undefined = the browser's. */
   readonly locale: string | undefined;
+  /** `ShellOptions.cardStyleSheets`, default none. */
+  readonly cardStyleSheets: readonly CSSStyleSheet[];
 }
 
 export function shellConfigOf(
@@ -1624,6 +1737,7 @@ export function shellConfigOf(
   tiles?: TileOptions,
   locale?: string,
   dock?: ShellDock,
+  cardStyleSheets?: readonly CSSStyleSheet[],
 ): ShellConfig {
   const valid = typeof locale === "string" && locale.trim() !== "" ? locale : undefined;
   return {
@@ -1640,6 +1754,7 @@ export function shellConfigOf(
     strings: { ...DEFAULT_SHELL_STRINGS, ...strings },
     tiles: tileConfigOf(tiles),
     locale: valid,
+    cardStyleSheets: cardStyleSheets ?? [],
   };
 }
 
@@ -1732,7 +1847,10 @@ export function fill(template: string, values: Readonly<Record<string, string | 
   );
 }
 
-/** The Jump buttons' and the switcher's name: the placeholder without its ellipsis. */
+/**
+ * The top bar's Jump button's and the switcher's name: the placeholder without its ellipsis. The
+ * panel's Jump button has none: its name is its text (`jumpShort`, spec 05-shell §2.3).
+ */
 export function jumpLabel(strings: ShellStrings): string {
   return strings.jumpPlaceholder.replace(/(…|\.\.\.)$/, "");
 }
@@ -1937,11 +2055,11 @@ export function syncStatusText(strings: ShellStrings, status: SyncStatus): strin
 }
 
 /**
- * What the storage banner shows: the save failure (spec 06-persistence-sync §1.1) or the size
- * warning (spec 05-shell §10).
+ * What the storage banner shows: the save failure (spec 06-persistence-sync §1.1), a failed device
+ * cache write (decision 268) or the size warning (spec 05-shell §10).
  */
 export interface StorageBanner {
-  readonly kind: "error" | "size";
+  readonly kind: "error" | "cache" | "size";
   readonly text: string;
   /** Sign in after a 401 (spec 06-persistence-sync §8); only with `error`. */
   readonly loginUrl?: string;
@@ -1949,8 +2067,9 @@ export interface StorageBanner {
 
 /**
  * The storage banner (spec 06-persistence-sync §1.1, 05-shell §10): the save failure while the
- * status is `error` (the backend's Problem title when there is one), else the size warning while
- * the persisted state is over 4MB, else null. One banner at a time; the save failure wins.
+ * status is `error` (the backend's Problem title when there is one), else `cacheFailed` while the
+ * status says the device cache could not be written (decision 268), else the size warning while
+ * the persisted state is over 4MB, else null. One banner at a time, in that order.
  */
 export function storageBanner(
   strings: ShellStrings,
@@ -1963,6 +2082,7 @@ export function storageBanner(
       ? { kind: "error", text, loginUrl: status.loginUrl }
       : { kind: "error", text };
   }
+  if (status.cacheFailed) return { kind: "cache", text: strings.cacheFailed };
   return oversize ? { kind: "size", text: strings.sizeWarning } : null;
 }
 
