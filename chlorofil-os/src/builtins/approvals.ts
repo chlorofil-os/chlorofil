@@ -94,16 +94,16 @@ interface PermissionFilter {
   readonly changesOnly: boolean;
 }
 
-/** Cell text colour by state: allowed green, stored approvals blue, the rest plain. */
+/** Cell text colour by state: allowed in the success token, stored approvals in info, the rest plain. */
 const STATE_CLASS: Readonly<Record<ToolPermissionCell["state"], string>> = {
   hidden: "text-muted-foreground",
-  runs: "text-emerald-700 dark:text-emerald-400",
+  runs: "text-chlorofil-success",
   asks: "text-foreground",
   asksSometimes: "text-foreground",
   asksEveryTime: "text-foreground",
-  policy: "text-sky-700 dark:text-sky-400",
-  session: "text-sky-700 dark:text-sky-400",
-  always: "text-sky-700 dark:text-sky-400",
+  policy: "text-chlorofil-info",
+  session: "text-chlorofil-info",
+  always: "text-chlorofil-info",
 };
 
 /** A group's heading: a named group, or a card type's own actions under its type name. */
