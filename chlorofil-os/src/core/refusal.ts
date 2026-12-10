@@ -14,6 +14,7 @@ export const REFUSAL_CODES = [
   "invalidArguments",
   "outsideScope",
   "notFound",
+  "idTaken",
   "notRenamable",
   "notMovable",
   "notDockable",
@@ -45,6 +46,7 @@ export const REFUSAL_CODES = [
   "nothingBack",
   "nothingForward",
   "nothingToUndo",
+  "nothingToRedo",
   "undoOutsideScope",
   "changedSince",
   "notPinned",
@@ -134,6 +136,11 @@ export const NOT_FOUND = refuse("notFound", "Card not found");
 export const NOT_MOVABLE = refuse("notMovable", "This card cannot be moved");
 export const NOT_DELETABLE = refuse("notDeletable", "This card cannot be deleted");
 export const NOT_COPYABLE = refuse("notCopyable", "The workspace root cannot be copied");
+
+/** A create naming an id a card of the workspace, a binned one included, has (decision 283). */
+export function idTaken(cardId: string): Refusal {
+  return refuse("idTaken", "A card with this id already exists", { cardId });
+}
 
 /** A card in trash is read-only and stays there until restored or deleted (spec 01-model §4). */
 export function alreadyInTrash(cardId: string): Refusal {

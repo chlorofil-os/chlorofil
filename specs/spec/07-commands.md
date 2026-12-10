@@ -182,11 +182,11 @@ interface Refusal {
 | Group | Codes |
 | --- | --- |
 | registry | `unknownTool`, `notExposed`, `invalidArguments`, `outsideScope`, `declined`, `failed`, `refused`, `rejected`, `unmounted`, `readOnly`, `locked` `{ cardId }` |
-| cards, types | `notFound`, `notRenamable`, `blankTitle`, `notMovable`, `notDockable`, `notCopyable` `{ cardId }`, `intoItself`, `notDeletable`, `unknownParentType`, `unknownType`, `notAccepted`, `acceptsNone`, `invalidData`, `notEditable`, `notResizable` `{ cardId, direction? }`, `wrongType`, `storedDataInvalid`, `noAction`, `actionInvalidResult`, `actionFailed`, `privatePath` (decision 165) |
+| cards, types | `notFound`, `idTaken` `{ cardId }` (decision 283), `notRenamable`, `blankTitle`, `notMovable`, `notDockable`, `notCopyable` `{ cardId }`, `intoItself`, `notDeletable`, `unknownParentType`, `unknownType`, `notAccepted`, `acceptsNone`, `invalidData`, `notEditable`, `notResizable` `{ cardId, direction? }`, `wrongType`, `storedDataInvalid`, `noAction`, `actionInvalidResult`, `actionFailed`, `privatePath` (decision 165) |
 | links, import | `linkTargetMissing`, `linkToSelf`, `invalidImport`, `alreadyThere` |
 | placement (decision 95) | `cannotLeave` `{ cardId }`, `childrenLocked`, `childrenKept`, `childrenClosed` `{ parentId }`, `parentNotAllowed` `{ parent, child }`, `parentFull` `{ parent, max }` / `{ parent, child, max }`, `singletonExists` `{ child }` |
 | bins (decisions 83, 159) | `trashExists`, `alreadyInTrash` `{ cardId }`, `notInTrash` `{ cardId }`, `intoTrash`, `trashNotEmpty`, `alreadyArchived` `{ cardId }`, `intoArchive`, `noArchive` |
-| nav, history, pins, shell | `atTop`, `noSiblings`, `firstSibling`, `lastSibling`, `nothingBack`, `nothingForward`, `nothingToUndo`, `undoOutsideScope`, `changedSince`, `notNewest`, `notPinned`, `alreadyPinned`, `firstPin`, `lastPin`, `layoutFixed`, `titleNotOnScreen`, `notOnScreen`, `clipboardUnavailable`, `notATemplate` `{ cardId }`, `notDocked` `{ cardId }` |
+| nav, history, pins, shell | `atTop`, `noSiblings`, `firstSibling`, `lastSibling`, `nothingBack`, `nothingForward`, `nothingToUndo`, `nothingToRedo`, `undoOutsideScope`, `changedSince`, `notNewest`, `notPinned`, `alreadyPinned`, `firstPin`, `lastPin`, `layoutFixed`, `titleNotOnScreen`, `notOnScreen`, `clipboardUnavailable`, `notATemplate` `{ cardId }`, `notDocked` `{ cardId }` |
 | workspaces | `notSaved`, `lastWorkspace` |
 | files (decision 164) | `blobsUnavailable`, `fileTooLarge` `{ max, limit }` |
 
@@ -248,7 +248,7 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.card.get` | `cardId` | R | — / `getCard` | U A E | meta, summary, `describe()`, `path`; `data` for `ui` only |
 | `workspace.card.list` | `parentId`, `depth?` 1–2 | R | — / `getCard` | U A E | metas and summaries, never `data` |
 | `workspace.card.query` | `cardId?`, 04 §3.2 fields, `format?` `json`\|`csv`, `columns?` | R | — / client | U A E | `{ items: { meta, summary, location }[], total, groups? }`; with `format` a `ToolFile` (decision 167): CSV a header and one row per item, `columns` `{ fact }`\|`{ meta }`\|`{ location: true }` + `label?` (default id, number, type, title, location, then the facts found), JSON the result; `limit` default then 500; not in palette |
-| `workspace.card.create` | `parentId`, `type?`, `title?`, `data?`, `index?` | — | `addChild` / `createCard` | U A E | `isValid` on `data`; a type with `fromFile` needs `data` and L5 (`blobsUnavailable`, decision 164); `CREATE_OUTPUT` |
+| `workspace.card.create` | `parentId`, `type?`, `title?`, `data?`, `index?`, `id?` | — | `addChild` / `createCard` | U A E | `isValid` on `data`; a type with `fromFile` needs `data` and L5 (`blobsUnavailable`, decision 164); `id` (decision 283): a UUID that becomes the card's id, refused `idTaken` `{ cardId }` while a card of the workspace has it (a binned one included), so a repeated create adds nothing; `CREATE_OUTPUT` |
 | `workspace.card.rename` | `cardId`, `title` 1–200 | I | `rename` / `patchCard` | U A E | |
 | `workspace.card.move` | `cardId` \| `cardIds`, `newParentId`, `index?` | I | `move` / `moveCard` | U A E | `MOVE_OUTPUT` (first card) |
 | `workspace.card.copy` | `cardId` \| `cardIds`, `newParentId?`, `index?` | — | `copy` / `createCard` each | U A E | default: source's parent, just after it; `CREATE_OUTPUT` |
@@ -271,6 +271,7 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.export.markdown` | — | R | — / client | U A | `ToolFile` Markdown (decision 167) |
 | `workspace.import` | `file`, `into?` `new`\|`current` | D | `replaceWorkspace` / `importWorkspace` | U A | non-object → `invalidImport`; `ui` without `file` opens the picker (`null`); `{ cards }` |
 | `workspace.undo` | `entryId?` | — | `applyRecords` / client | U A | §7.2 |
+| `workspace.redo` | — | — | `applyRecords` / client | U A | §7.2 (decision 284) |
 | `workspace.history.list` | `limit?` ≤ 50 | R | — / client | U A | entries without snapshots, plus `cards` `{ id, title }[]`, `undoable` |
 | `workspace.template.use` | `templateId`, `parentId`, `index?` | — | `copy` / `createCard` each | U A E | `notATemplate`; one entry under this tool |
 | `workspace.template.list` | `depth?` 1–2 | R | — / `getCard` | U A E | `{ templates: { meta, summary, describe, children? }[] }`; no scope |
@@ -426,8 +427,18 @@ interface AuditEntry {
   `after`, and a card the entry created must not have gained children since, else `changedSince`
   ("Changed since; cannot undo"). Dispatches `applyRecords` with `before` (deleted cards return
   with their ids, created ones are removed).
-- A new forward mutation: persisted, synced, logged as `workspace.undo`, not itself undoable. No
-  redo. Refusals: `nothingToUndo`, `undoOutsideScope`, `changedSince`, `notNewest`.
+- A new forward mutation: persisted, synced, logged as `workspace.undo`, not itself undoable.
+  Refusals: `nothingToUndo`, `undoOutsideScope`, `changedSince`, `notNewest`.
+- `workspace.redo` (Ctrl/Cmd+Shift+Z, decision 284): the newest undo of this device not yet
+  redone, while every entry logged after it is an undo or a redo (any other change ends redo:
+  `nothingToRedo`). Applies the entry that undo reversed again: every touched card's snapshot must
+  equal the entry's `before`, and a card the entry deleted must not have gained children since the
+  undo, else `changedSince` ("Changed since; cannot redo"). Dispatches `applyRecords` with
+  `after`. The undo entry gets `redoneBy`, the entry loses `undoneBy` and is undoable again;
+  repeated redos apply the undone entries in the order they were undone. Logged as
+  `workspace.redo`, itself neither undoable nor redoable. `{ redid: { id, tool, title } }`.
+  Refusals: `nothingToRedo`, `undoOutsideScope`, `changedSince`. Two tabs' logs merge so that a
+  redo in either holds.
 
 ### 7.3 Card history
 

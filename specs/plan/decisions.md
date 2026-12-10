@@ -1021,7 +1021,7 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
 47. **Card actions** pure `(data, args) → { data, result }`, run unmounted via `runCardAction`; views
     use `ctx.callAction` — 07-commands.
 48. **Undo.** Per-device audit log, 200 entries / 1MB, undo as a forward mutation, refused when
-    changed since, no redo — 07-commands.
+    changed since; redo by decision 284 — 07-commands.
 63. **Undo in scope.** Audit-log save failures warn on the console only; the log starts empty with
     a fresh workspace — 07-commands.
 111. **`ctx.call`.** Fixed allow-list of provision tools (`workspace.notify`, `.notify.cancel`,
@@ -1097,6 +1097,26 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      scope: switching a tool off for a caller (exposure stays in code),
      per-argument `confirmWhen` detail — 07-commands §4.3, §5.3, 02-card-types §4, 05-shell §5.6,
      §11.
+283. **A create may name its card's id.** `workspace.card.create { id? }`: a UUID (the contract's
+     `CardId`) that becomes the new card's id instead of one from `newId`; refused `idTaken`
+     `{ cardId }` while a card of the workspace has it, a binned one included, and
+     `invalidArguments` when it is not a UUID. A caller that may repeat a create (an integration
+     run retried after a crash) so adds the card once. An id whose card was deleted for good is
+     free again on the client; a backend refuses it through sync as any stale write — 07-commands
+     §5.1, §2.
+284. **Redo** (amends 48). `workspace.redo` (`ui`, `assistant`; Ctrl/Cmd+Shift+Z) applies the entry
+     the newest undo reversed again, while nothing but undos and redos was logged after that undo:
+     the undo read backwards (`planRedo`: every touched card must equal the entry's `before`, else
+     `changedSince`), one `applyRecords` with `after`. The undo entry gets `redoneBy`, the entry
+     loses `undoneBy` and is undoable again; a new change ends redo (`nothingToRedo`). Logged as
+     `workspace.redo`, not undoable. Merged logs keep a redo made in either tab. Live region
+     "Redid <title>" (`ShellStrings.redid`, `cannotRedo`), shortcut row `redo` — 07-commands §7.2,
+     05-shell §6.2.
+285. **Host API: `dockType`, `STAGE_HEADING_ID`, `focusStageHeading`.** `@chlorofil-os/react` and
+     the native shell packages export `dockType` with the other built-in definitions, so a host
+     with `builtInTypes: false` can register the type the dock slots need, and the stage heading's
+     id with `focusStageHeading(root?)`, so app code that changes the stage moves keyboard focus as
+     the shell does instead of naming the id itself — 09-architecture §7.
 
 ## 08 Assistant
 

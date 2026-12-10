@@ -264,6 +264,7 @@ const EXPECTED_UI_TOOLS = [
   "workspace.nav.zoomOut",
   "workspace.share.copyLink",
   "workspace.undo",
+  "workspace.redo",
   "workspace.history.list",
   "ui.panel.toggle",
   "ui.layout.set",

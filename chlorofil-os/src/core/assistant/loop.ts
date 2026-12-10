@@ -18,6 +18,7 @@
  * the history (`workspace.history.list`), the same before and after a reload. Pure apart from the
  * injected provider, registry and store; no DOM.
  */
+import { REDO_TOOL, UNDO_TOOL } from "../audit";
 import { cardArgs } from "../callerPolicy";
 import type { CommandRegistry, ToolDescriptor, ToolResult } from "../commandTypes";
 import { isPlainObject, type JsonValue, type ObjectSchema } from "../jsonSchema";
@@ -587,7 +588,11 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
       : undefined;
     if (!Array.isArray(entries)) return undefined;
     const newest = (entries as readonly JsonValue[]).find(
-      (e) => isPlainObject(e) && e["undoneBy"] === undefined && e["tool"] !== "workspace.undo",
+      (e) =>
+        isPlainObject(e) &&
+        e["undoneBy"] === undefined &&
+        e["tool"] !== UNDO_TOOL &&
+        e["tool"] !== REDO_TOOL,
     );
     return isPlainObject(newest) ? newest["id"] : undefined;
   };

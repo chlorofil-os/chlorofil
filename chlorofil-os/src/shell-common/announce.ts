@@ -21,6 +21,7 @@ import {
   type ToolCalledDetail,
   type ToolDescriptor,
   type ToolResult,
+  REDO_OUTPUT,
   UNDO_OUTPUT,
   isPlainObject,
   type JsonValue,
@@ -201,6 +202,21 @@ export function undoAnnouncement(
   const content = result.structuredContent;
   const title = conforms(UNDO_OUTPUT, content) ? content.undid.title : "";
   return { text: title ? fill(strings.undid, { title }) : "", refused: false };
+}
+
+/**
+ * After `workspace.redo` (any caller, decision 284): "Redid <title>" for a redo that ran, else the
+ * refusal's text or "Cannot redo" (`refused`).
+ */
+export function redoAnnouncement(
+  strings: ShellStrings,
+  isError: boolean,
+  result: ToolResult,
+): { readonly text: string; readonly refused: boolean } {
+  if (isError) return { text: resultText(strings, result) ?? strings.cannotRedo, refused: true };
+  const content = result.structuredContent;
+  const title = conforms(REDO_OUTPUT, content) ? content.redid.title : "";
+  return { text: title ? fill(strings.redid, { title }) : "", refused: false };
 }
 
 /** "Opened <title>, level n" (spec 05-shell §6.1) for the focused card; "" when it is gone. */

@@ -129,19 +129,26 @@ const running = (page) =>
   page.locator(ASIDE).getByRole("button", { name: "Stop", exact: true }).count();
 
 /**
- * Types `text` into the panel and sends it, once more if the composer kept the text; waits until
- * `done(page)` holds and no turn runs.
+ * Types `text` into the panel and sends it until the transcript holds one more user message (up
+ * to three times: a composer that kept the text, or one the panel remounted under the typing, has
+ * not taken it); waits until `done(page)` holds and no turn runs, and throws when either never
+ * happens.
  */
 async function ask(page, text, done = async () => true, timeout = 10000) {
   const input = page.locator(`${ASIDE} textarea`);
+  const sent = page.locator(`${ASIDE} [data-assistant-item="user"]`);
   await input.waitFor({ state: "visible" });
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const before = await sent.count();
+  let taken = false;
+  for (let attempt = 0; attempt < 3 && !taken; attempt++) {
     await until(async () => input.isEnabled(), 5000);
     await input.fill(text);
     await input.press("Enter");
-    if (await until(async () => (await input.inputValue()) === "", 2000)) break;
+    taken = await until(async () => (await sent.count()) > before, 2000);
   }
-  await until(async () => (await running(page)) === 0 && (await done(page)), timeout);
+  if (!taken) throw new Error(`ask: the panel never took "${text}"`);
+  if (!(await until(async () => (await running(page)) === 0 && (await done(page)), timeout)))
+    throw new Error(`ask: "${text}" sent, its done check never held within ${timeout} ms`);
   await frames(page, 2);
 }
 

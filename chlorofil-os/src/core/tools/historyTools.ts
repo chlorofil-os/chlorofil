@@ -1,6 +1,7 @@
 /**
  * Undo and history tools (spec 07-commands §5, spec 07-commands §7): `workspace.undo` reverses the
  * newest undoable audit entry (with `entryId`, only while that entry is the newest);
+ * `workspace.redo` applies the entry the newest undo reversed again (decision 284);
  * `workspace.history.list` lists entries with the cards they touched and whether Undo would reverse
  * them now. A scoped caller only sees and undoes changes within its scope. Card history (§7.3,
  * decision 162): `workspace.card.history` lists who changed a card (or its subtree), when and what,
@@ -14,9 +15,12 @@ import {
   CHANGED_SINCE,
   type CardHistoryEntry,
   cardHistory,
+  newestRedoable,
   newestUndoable,
+  planRedo,
   planRestore,
   planUndo,
+  REDO_TOOL,
   type VersionFields,
   versionAfter,
 } from "../audit";
@@ -27,7 +31,7 @@ import { isRefusal, NOT_FOUND, type Refusal, refuse } from "../refusal";
 import { dataValid, getCardType } from "../registry";
 import { editProblem, invalidData } from "../rules";
 import { selectNode } from "../selectors";
-import { CARD_ID, commit, MUTATING, READ_ONLY } from "./common";
+import { CARD_ID, commit, MUTATING, NO_ARGS, READ_ONLY } from "./common";
 
 /**
  * The backend's card history (feature `history`, spec 06-persistence-sync §11), as the adapter
@@ -132,8 +136,23 @@ export const UNDO_OUTPUT = {
   required: ["undid"],
 } as const;
 
+/** `structuredContent` of `workspace.redo`: the entry applied again, with its tool's title. */
+export const REDO_OUTPUT = {
+  type: "object",
+  properties: {
+    redid: {
+      type: "object",
+      properties: { id: { type: "string" }, tool: { type: "string" }, title: { type: "string" } },
+      required: ["id", "tool", "title"],
+    },
+  },
+  required: ["redid"],
+} as const;
+
 const NOTHING_TO_UNDO = refuse("nothingToUndo", "Nothing to undo");
+const NOTHING_TO_REDO = refuse("nothingToRedo", "Nothing to redo");
 const CHANGED = refuse("changedSince", CHANGED_SINCE);
+const CHANGED_REDO = refuse("changedSince", "Changed since; cannot redo");
 const NOT_NEWEST = refuse("notNewest", "A newer change must be undone first");
 
 /**
@@ -172,7 +191,7 @@ export function registerHistoryTools(
       name: "workspace.undo",
       title: "Undo",
       description:
-        "Reverses the newest change made on this device that is not undone yet, unless a card it touched changed since. With entryId, only when that history entry is the newest. No redo.",
+        "Reverses the newest change made on this device that is not undone yet, unless a card it touched changed since. With entryId, only when that history entry is the newest. workspace.redo applies it again.",
       inputSchema: {
         type: "object",
         properties: { entryId: { type: "string", minLength: 1, maxLength: 128 } },
@@ -200,6 +219,37 @@ export function registerHistoryTools(
         commit(env, action, CHANGED);
         audit.markUndone(entry.id, env.callId);
         return { undid: { id: entry.id, tool: entry.tool, title: toolTitle(entry.tool) } };
+      },
+      _meta: { "chlorofil/action": "applyRecords", "chlorofil/clientOnly": true },
+    }),
+
+    registry.register({
+      name: REDO_TOOL,
+      title: "Redo",
+      description:
+        "Applies again the change the newest undo of this device reversed, unless a change other than an undo or a redo was made since or a card it touched changed. Repeated, it applies the undone changes again in the order they were undone.",
+      inputSchema: NO_ARGS,
+      outputSchema: REDO_OUTPUT,
+      annotations: MUTATING,
+      exposedTo: ["ui", "assistant"],
+      sync: true,
+      canCall: (_args, env) => {
+        const redoable = newestRedoable(audit.getEntries());
+        if (!redoable) return NOTHING_TO_REDO;
+        if (!entryInScope(redoable.entry, env)) {
+          return refuse("undoOutsideScope", "The undone change touches cards outside scope");
+        }
+        return typeof planRedo(redoable.entry, env.state.tree) === "string" ? CHANGED_REDO : true;
+      },
+      handler: (_args, env) => {
+        const redoable = newestRedoable(audit.getEntries());
+        if (!redoable) throw new ToolError(NOTHING_TO_REDO);
+        const action = planRedo(redoable.entry, env.state.tree);
+        if (typeof action === "string") throw new ToolError(CHANGED_REDO);
+        commit(env, action, CHANGED_REDO);
+        audit.markRedone(redoable.undo.id, env.callId);
+        const { id, tool } = redoable.entry;
+        return { redid: { id, tool, title: toolTitle(tool) } };
       },
       _meta: { "chlorofil/action": "applyRecords", "chlorofil/clientOnly": true },
     }),

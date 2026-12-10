@@ -14,6 +14,8 @@ import {
   createAuditLog,
   limitEntries,
   MAX_AUDIT_ENTRIES,
+  mergeEntries,
+  newestRedoable,
   newestUndoable,
   parseAuditLog,
   planUndo,
@@ -284,6 +286,72 @@ describe("through the command registry (spec 07-commands §7)", () => {
     const undo = registry.callToolSync("workspace.undo", {}, "ui");
     expect(refusalOfResult(undo)?.code).toBe("changedSince");
     expect(card(store.getState(), "n").data).toEqual({ text: "other tab" });
+  });
+
+  it("redo applies an undone change again, and undo reverses it once more (decision 284)", () => {
+    const { store, audit, registry, type } = boot();
+    type("one", 0);
+    expect(refusalOfResult(registry.callToolSync("workspace.redo", {}, "ui"))?.code).toBe(
+      "nothingToRedo",
+    );
+    registry.callToolSync("workspace.undo", {}, "ui");
+    const redo = registry.callToolSync("workspace.redo", {}, "ui");
+    expect(redo.isError).not.toBe(true);
+    expect(redo.structuredContent).toMatchObject({ redid: { tool: "workspace.card.setData" } });
+    expect(card(store.getState(), "n").data).toEqual({ text: "one" });
+    expect(newestRedoable(audit.getEntries())).toBeUndefined();
+    expect(newestUndoable(audit.getEntries())?.tool).toBe("workspace.card.setData");
+    registry.callToolSync("workspace.undo", {}, "ui");
+    expect(card(store.getState(), "n").data).toEqual({ text: "" });
+  });
+
+  it("redoes several undos in the order they were undone", () => {
+    const { store, registry, type } = boot();
+    type("one", 0);
+    type("two", 5000);
+    registry.callToolSync("workspace.undo", {}, "ui");
+    registry.callToolSync("workspace.undo", {}, "ui");
+    expect(card(store.getState(), "n").data).toEqual({ text: "" });
+    registry.callToolSync("workspace.redo", {}, "ui");
+    expect(card(store.getState(), "n").data).toEqual({ text: "one" });
+    registry.callToolSync("workspace.redo", {}, "ui");
+    expect(card(store.getState(), "n").data).toEqual({ text: "two" });
+    expect(refusalOfResult(registry.callToolSync("workspace.redo", {}, "ui"))?.code).toBe(
+      "nothingToRedo",
+    );
+  });
+
+  it("a new change after an undo leaves nothing to redo", () => {
+    const { store, registry, type } = boot();
+    type("one", 0);
+    registry.callToolSync("workspace.undo", {}, "ui");
+    type("other", 5000);
+    expect(refusalOfResult(registry.callToolSync("workspace.redo", {}, "ui"))?.code).toBe(
+      "nothingToRedo",
+    );
+    expect(card(store.getState(), "n").data).toEqual({ text: "other" });
+  });
+
+  it("refuses redo with changedSince after an edit it did not record", () => {
+    const { store, registry, type } = boot();
+    type("one", 0);
+    registry.callToolSync("workspace.undo", {}, "ui");
+    store.dispatch({ type: "setData", id: "n", data: { text: "other tab" }, stamp: STAMP });
+    const redo = registry.callToolSync("workspace.redo", {}, "ui");
+    expect(refusalOfResult(redo)?.code).toBe("changedSince");
+    expect(card(store.getState(), "n").data).toEqual({ text: "other tab" });
+  });
+
+  it("merging two tabs' logs keeps a redo: the entry it applied again is not undone", () => {
+    const { audit, registry, type } = boot();
+    type("one", 0);
+    registry.callToolSync("workspace.undo", {}, "ui");
+    const undone = audit.getEntries();
+    registry.callToolSync("workspace.redo", {}, "ui");
+    const merged = mergeEntries(undone, audit.getEntries());
+    expect(merged.find((e) => e.tool === "workspace.card.setData")?.undoneBy).toBeUndefined();
+    expect(mergeEntries(audit.getEntries(), undone)).toEqual(merged);
+    expect(parseAuditLog(JSON.parse(JSON.stringify(merged)))).toEqual(merged);
   });
 });
 

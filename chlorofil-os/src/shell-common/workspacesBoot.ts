@@ -109,6 +109,7 @@ function activeAudit(
     },
     record: (entry: AuditEntry) => log()?.record(entry),
     markUndone: (id, by) => log()?.markUndone(id, by),
+    markRedone: (undoId, by) => log()?.markRedone(undoId, by),
     clear: () => log()?.clear(),
   };
 }

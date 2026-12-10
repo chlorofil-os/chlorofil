@@ -45,6 +45,7 @@ export {
   containerType,
   DEBUG_TYPE,
   debugType,
+  dockType,
   FILE_TYPE,
   fileType,
   linkType,
@@ -67,6 +68,8 @@ export {
   type PickValue,
   TIP_ATTR,
 } from "./core";
+
+export { focusStageHeading, STAGE_HEADING_ID } from "./shell-common/stageHeading";
 
 export type { ChlorofilMount, MountOptions } from "./shell-common/mountRuntime";
 

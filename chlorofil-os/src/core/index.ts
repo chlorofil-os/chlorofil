@@ -506,6 +506,7 @@ export { createArgs, CREATE_OUTPUT, DELETE_OUTPUT, MOVE_OUTPUT } from "./tools/c
 export {
   CARD_HISTORY_OUTPUT,
   HISTORY_RESTORE_OUTPUT,
+  REDO_OUTPUT,
   type ServerHistory,
   UNDO_OUTPUT,
 } from "./tools/historyTools";
