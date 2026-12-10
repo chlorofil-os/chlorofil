@@ -411,6 +411,8 @@ published from `v*` tags to the npm registry, public, with provenance (decision 
 - Native shell hosts (decision 282): `@chlorofil-os/{vue,svelte,solid,lit}` export from their entry
   what `@chlorofil-os/react` exports for a host besides its mount, binding and adapter: the storage
   factories, workspace directories, built-in type definitions and ids, `MountOptions`, the shell
-  option types and the view UI types and constant. With `./tailwind-preset`, `./theme.css` and
+  option types and the view UI types and constant. Every shell package also exports `dockType`,
+  `STAGE_HEADING_ID` and `focusStageHeading(root?)` (decision 285): the stage heading's element
+  id and the shell's own focus move to it (`root` the shadow root in the Web Components shell). With `./tailwind-preset`, `./theme.css` and
   `./icons` a host of a native shell installs that package, `@chlorofil-os/core`, its framework
   and Tailwind 3, and neither `@chlorofil-os/react` nor React.

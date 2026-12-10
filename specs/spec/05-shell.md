@@ -764,6 +764,7 @@ its hint as `title`. An `asks` cell offers **Allow this session** and **Always a
 | Shift+F10, ContextMenu | tile, row | card menu |
 | F2 | tile | rename |
 | Ctrl/Cmd+Z | shell | `workspace.undo` (browser text undo in editable targets) |
+| Ctrl/Cmd+Shift+Z | shell | `workspace.redo` (decision 284; browser text redo in editable targets) |
 | Alt+Shift+←/→ | tile | reorder |
 | Ctrl/Cmd+D | tile | duplicate |
 | Alt+Shift+↑/↓ | Pinned row | reorder pins |

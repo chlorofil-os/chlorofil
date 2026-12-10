@@ -371,6 +371,9 @@ export interface ShellStrings {
   readonly opened: string;
   readonly undid: string;
   readonly cannotUndo: string;
+  /** After a redo (decision 284): `{title}` the title of the tool applied again. */
+  readonly redid: string;
+  readonly cannotRedo: string;
   readonly deleted: string;
   readonly pinned: string;
   readonly unpinned: string;
@@ -1152,6 +1155,8 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   opened: "Opened {title}, level {n}",
   undid: "Undid {title}",
   cannotUndo: "Cannot undo",
+  redid: "Redid {title}",
+  cannotRedo: "Cannot redo",
   deleted: "Deleted {title}",
   pinned: "Pinned {title}",
   unpinned: "Unpinned {title}",
@@ -1419,6 +1424,7 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
     back: "Back",
     forward: "Forward",
     undo: "Undo the last change on this device",
+    redo: "Redo the change last undone",
     duplicate: "Duplicate the focused card",
     moveBefore: "Move the focused card before its sibling",
     moveAfter: "Move the focused card after its sibling",

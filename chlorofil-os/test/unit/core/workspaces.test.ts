@@ -245,6 +245,7 @@ function boundRegistry(): {
     subscribe: (listener) => activeLog().subscribe(listener),
     record: (e) => activeLog().record(e),
     markUndone: (id, by) => activeLog().markUndone(id, by),
+    markRedone: (undoId, by) => activeLog().markRedone(undoId, by),
     clear: () => activeLog().clear(),
   };
   const registry = createCommandRegistry(createActiveProjection(root), {

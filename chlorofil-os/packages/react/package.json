@@ -1,6 +1,6 @@
 {
   "name": "@chlorofil-os/react",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "ChloroFilOS React shell (mountChlorofil), React binding and fromReact adapter, the chlorofil Tailwind preset and the optional theme.css.",
   "keywords": [
     "chlorofil",
@@ -38,8 +38,8 @@
     "THIRD-PARTY-NOTICES.md"
   ],
   "dependencies": {
-    "@chlorofil-os/core": "0.3.0",
-    "@chlorofil-os/elements": "0.3.0",
+    "@chlorofil-os/core": "0.4.0",
+    "@chlorofil-os/elements": "0.4.0",
     "lucide-react": "^0.468.0"
   },
   "peerDependencies": {

@@ -9,6 +9,25 @@ migrated between 0.x versions.
 The public API is `@chlorofil-os/<name>` of each package plus the deep modules named in
 `@chlorofil-os/core`'s `exports`; anything else under `dist/` is internal.
 
+## [0.4.0] - 2026-12-10
+
+### Changed
+
+- **Breaking:** `AuditLog` has `markRedone`, `ShortcutName` has `redo` (so a full
+  `shortcutLabels` record needs that key) and `RefusalCode` has `idTaken` and `nothingToRedo`
+  (decisions 283, 284). A host that implements `AuditLog` or switches over every code or shortcut
+  name adds them.
+
+### Added
+
+- `workspace.card.create` takes an optional `id`, a UUID that becomes the card's id; a second
+  create with it is refused `idTaken`, so a repeated create adds nothing (decision 283).
+- Redo: `workspace.redo` and Ctrl/Cmd+Shift+Z apply the change the newest undo reversed again,
+  until another change is made; `ShellStrings.redid`, `cannotRedo` and the shortcut row `redo`
+  (decision 284).
+- `@chlorofil-os/react` and the native shell packages export `dockType`, `STAGE_HEADING_ID` and
+  `focusStageHeading` (decision 285).
+
 ## [0.3.0] - 2026-12-04
 
 Follows 0.1.1; the 0.2 line is not used.

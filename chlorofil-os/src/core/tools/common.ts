@@ -32,6 +32,13 @@ export const CARD_ID = {
   description: 'Card id: "root" or a UUID.',
 } as const;
 
+/** The id a create may name for its card (decision 283): a UUID, as the contract's `CardId`. */
+export const NEW_CARD_ID = {
+  type: "string",
+  format: "uuid",
+  description: "Id for the new card: a UUID no card of the workspace has.",
+} as const;
+
 export const INDEX = { type: "integer", minimum: 0, description: "Position, 0 = first." } as const;
 
 export const NO_ARGS = { type: "object", properties: {}, additionalProperties: false } as const;

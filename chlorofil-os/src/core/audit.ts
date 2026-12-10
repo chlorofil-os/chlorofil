@@ -32,13 +32,16 @@ export interface AuditEntry {
   readonly before: readonly CardSnapshot[];
   /** Touched cards after it (absent = deleted). */
   readonly after: readonly CardSnapshot[];
-  /** Id of the `workspace.undo` entry that reversed it. */
+  /** Id of the `workspace.undo` entry that reversed it; cleared when that undo is redone. */
   readonly undoneBy?: string;
+  /** On a `workspace.undo` entry: id of the `workspace.redo` entry that reversed it. */
+  readonly redoneBy?: string;
   /** Pre-approval source when the confirmation dialog was skipped (decision 265). */
   readonly approval?: AuditApproval;
 }
 
 export const UNDO_TOOL = "workspace.undo";
+export const REDO_TOOL = "workspace.redo";
 export const MAX_AUDIT_ENTRIES = 200;
 /**
  * Serialised size limit, counted as `JSON.stringify(entries).length` (spec 07-commands §7: 1MB).
@@ -110,13 +113,37 @@ export function snapshotsOf(tree: CardNode, ids: Iterable<CardId>): CardSnapshot
 /* -------------------------------------------------------------------------- */
 
 /**
- * The newest entry that can still be undone: not undone, and not itself an undo (spec 07-commands
- * §7).
+ * The newest entry that can still be undone: not undone, and not itself an undo or a redo (spec
+ * 07-commands §7).
  */
 export function newestUndoable(entries: readonly AuditEntry[]): AuditEntry | undefined {
   for (let i = entries.length - 1; i >= 0; i--) {
     const entry = entries[i];
-    if (entry && entry.undoneBy === undefined && entry.tool !== UNDO_TOOL) return entry;
+    if (!entry || entry.undoneBy !== undefined) continue;
+    if (entry.tool !== UNDO_TOOL && entry.tool !== REDO_TOOL) return entry;
+  }
+  return undefined;
+}
+
+/** What `workspace.redo` reverses: an undo of this device and the entry it undid. */
+export interface Redoable {
+  readonly undo: AuditEntry;
+  readonly entry: AuditEntry;
+}
+
+/**
+ * The newest undo that can still be redone, with the entry it undid (spec 07-commands §7.2,
+ * decision 284): no change other than undos and redos was recorded after it, and it is not
+ * redone. Undos are redone newest first, so the entries return in the order they were undone.
+ */
+export function newestRedoable(entries: readonly AuditEntry[]): Redoable | undefined {
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const undo = entries[i];
+    if (!undo || undo.tool === REDO_TOOL) continue;
+    if (undo.tool !== UNDO_TOOL) return undefined;
+    if (undo.redoneBy !== undefined) continue;
+    const entry = entries.find((e) => e.undoneBy === undo.id);
+    if (entry) return { undo, entry };
   }
   return undefined;
 }
@@ -143,6 +170,15 @@ export function planUndo(entry: AuditEntry, tree: CardNode): WorkspaceAction | s
   }
   const tops = created.filter((r) => r.parentId === null || !deletes.has(r.parentId));
   return { type: "applyRecords", upserts: entry.before, deletes: tops.map((r) => r.id) };
+}
+
+/**
+ * The action that applies undone `entry` again (decision 284), or `CHANGED_SINCE`: the undo of
+ * the entry read backwards, so every `before` snapshot must still hold, cards the entry created
+ * must still be gone and cards it deleted must not have gained children since the undo.
+ */
+export function planRedo(entry: AuditEntry, tree: CardNode): WorkspaceAction | string {
+  return planUndo({ ...entry, before: entry.after, after: entry.before }, tree);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -301,6 +337,8 @@ export interface AuditLog {
    */
   readonly record: (entry: AuditEntry) => string | undefined;
   readonly markUndone: (id: string, by: string) => void;
+  /** Marks undo entry `undoId` redone by `by`; the entry it undid is undoable again. */
+  readonly markRedone: (undoId: string, by: string) => void;
   /** Empties the log (the workspace it described was replaced). */
   readonly clear: () => void;
 }
@@ -308,6 +346,7 @@ export interface AuditLog {
 type AuditAction =
   | { type: "record"; entry: AuditEntry }
   | { type: "markUndone"; id: string; by: string }
+  | { type: "markRedone"; undoId: string; by: string }
   | { type: "clear" };
 
 /**
@@ -329,9 +368,23 @@ function auditReducer(entries: readonly AuditEntry[], action: AuditAction): read
       if (!entries.some((e) => e.id === action.id && e.undoneBy === undefined)) return entries;
       return entries.map((e) => (e.id === action.id ? { ...e, undoneBy: action.by } : e));
     }
+    case "markRedone": {
+      const undo = entries.find((e) => e.id === action.undoId);
+      if (undo?.tool !== UNDO_TOOL || undo.redoneBy !== undefined) return entries;
+      return entries.map((e) =>
+        e.id === action.undoId ? { ...e, redoneBy: action.by } : withoutUndo(e, action.undoId),
+      );
+    }
     case "clear":
       return entries.length === 0 ? entries : [];
   }
+}
+
+/** `entry` no longer undone when undo `undoId` undid it; the same object otherwise. */
+function withoutUndo(entry: AuditEntry, undoId: string): AuditEntry {
+  if (entry.undoneBy !== undoId) return entry;
+  const { undoneBy: _undoneBy, ...rest } = entry;
+  return rest;
 }
 
 function coalesces(last: AuditEntry, next: AuditEntry): boolean {
@@ -359,6 +412,7 @@ export function createAuditLog(initial: readonly AuditEntry[] = []): AuditLog {
       return store.getState().some((e) => e.id === id) ? id : undefined;
     },
     markUndone: (id, by) => store.dispatch({ type: "markUndone", id, by }),
+    markRedone: (undoId, by) => store.dispatch({ type: "markRedone", undoId, by }),
     clear: () => store.dispatch({ type: "clear" }),
   };
 }
@@ -400,8 +454,10 @@ export function limitEntries(entries: readonly AuditEntry[]): readonly AuditEntr
 
 /**
  * Union of two logs of the same device (two tabs share one key), by id. An entry undone in
- * either copy stays undone. Ordered by time, then limited; entries with the same time keep their
- * recording order (stored first, then this tab's new ones; the sort is stable).
+ * either copy stays undone, and an undo redone in either copy stays redone: the entry it undid
+ * is then not undone, whichever copy it comes from. Ordered by time, then limited; entries with
+ * the same time keep their recording order (stored first, then this tab's new ones; the sort is
+ * stable).
  */
 export function mergeEntries(
   stored: readonly AuditEntry[],
@@ -410,12 +466,20 @@ export function mergeEntries(
   const byId = new Map(stored.map((e) => [e.id, e]));
   for (const entry of mine) {
     const other = byId.get(entry.id);
-    byId.set(
-      entry.id,
-      other?.undoneBy !== undefined && entry.undoneBy === undefined ? other : entry,
-    );
+    const marked =
+      other !== undefined &&
+      ((other.undoneBy !== undefined && entry.undoneBy === undefined) ||
+        (other.redoneBy !== undefined && entry.redoneBy === undefined));
+    byId.set(entry.id, marked ? other : entry);
   }
-  const merged = [...byId.values()].sort((a, b) => a.at.localeCompare(b.at));
+  const redone = new Set(
+    [...byId.values()].filter((e) => e.redoneBy !== undefined).map((e) => e.id),
+  );
+  const merged = [...byId.values()]
+    .map((e) =>
+      e.undoneBy !== undefined && redone.has(e.undoneBy) ? withoutUndo(e, e.undoneBy) : e,
+    )
+    .sort((a, b) => a.at.localeCompare(b.at));
   return limitEntries(merged);
 }
 
@@ -471,7 +535,7 @@ export function parseAuditLog(raw: unknown): AuditEntry[] | string {
   const entries: AuditEntry[] = [];
   for (const item of raw) {
     if (!isPlainObject(item)) return "an audit entry is not an object";
-    const { id, at, caller, tool, args, before, after, undoneBy, approval } = item;
+    const { id, at, caller, tool, args, before, after, undoneBy, redoneBy, approval } = item;
     if (typeof id !== "string" || typeof at !== "string" || typeof tool !== "string") {
       return "an audit entry has no id, time or tool";
     }
@@ -482,6 +546,9 @@ export function parseAuditLog(raw: unknown): AuditEntry[] | string {
     if (!beforeList || !afterList) return `audit entry ${id} has invalid snapshots`;
     if (undoneBy !== undefined && typeof undoneBy !== "string") {
       return `audit entry ${id} has an invalid undoneBy`;
+    }
+    if (redoneBy !== undefined && typeof redoneBy !== "string") {
+      return `audit entry ${id} has an invalid redoneBy`;
     }
     if (approval !== undefined && !APPROVALS.includes(approval)) {
       return `audit entry ${id} has an invalid approval`;
@@ -495,6 +562,7 @@ export function parseAuditLog(raw: unknown): AuditEntry[] | string {
       before: beforeList,
       after: afterList,
       ...(undoneBy === undefined ? {} : { undoneBy }),
+      ...(redoneBy === undefined ? {} : { redoneBy }),
       ...(approval === undefined ? {} : { approval: approval as AuditApproval }),
     });
   }

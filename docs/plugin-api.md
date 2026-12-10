@@ -430,7 +430,8 @@ Read the theme tokens (`THEME_TOKENS`, `CHLOROFIL_TOKENS`) as CSS custom propert
 `createLocalAuditStorage(key?)` for the audit log (default `chlorofil:audit:local`), passed as
 `storage: { workspace, audit }`. It also exports the built-in type definitions an app with
 `builtInTypes: false` registers selectively (`containerType`, `noteType`, `linkType`, `trashType`,
-`templatesType`, `queryType`, `fileType`, `assistantType`, `appType`, `activityType`) and the ids core does not
+`templatesType`, `queryType`, `fileType`, `assistantType`, `appType`, `activityType`, and `dockType`, which a
+mount with a dock needs registered) and the ids core does not
 name (`NOTE_TYPE`, `QUERY_TYPE`, `FILE_TYPE`; core has `DEFAULT_CARD_TYPE`,
 `LINK_TYPE`, `TRASH_TYPE`, `TEMPLATES_TYPE`, `ASSISTANT_TYPE`, which the package re-exports).
 `@chlorofil-os/elements` exports every built-in type with framework-free views (vanilla DOM) and `registerBuiltInCardTypes()` for `<chlorofil-workspace>`. `mountChlorofil` returns a `ChlorofilMount` handle (`unmount()`,

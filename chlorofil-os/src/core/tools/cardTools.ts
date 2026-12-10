@@ -34,7 +34,7 @@ import {
 } from "../tiles";
 import { MAX_TITLE_LENGTH, normalizeTitle } from "../naming";
 import { selectPathEntries } from "../pathContext";
-import { isRefusal, NOT_FOUND, outsideScope, type Refusal, refuse } from "../refusal";
+import { idTaken, isRefusal, NOT_FOUND, outsideScope, type Refusal, refuse } from "../refusal";
 import { dataValid, describeCard, getCardType } from "../registry";
 import { deletedCards, deleteProblem, runDeleteHooks } from "../trash";
 import {
@@ -67,6 +67,7 @@ import {
   idsOf,
   INDEX,
   MUTATING,
+  NEW_CARD_ID,
   planSteps,
   READ_ONLY,
   renamable,
@@ -470,10 +471,17 @@ export function registerCardTools(
       name: "workspace.card.create",
       title: "Create card",
       description:
-        "Adds a card of type (default: the parent type's default child type, else container) under parentId, last unless index is given, with data (default: the type's default data), titled by its type's naming rule unless title is given. Returns its id and number.",
+        "Adds a card of type (default: the parent type's default child type, else container) under parentId, last unless index is given, with data (default: the type's default data), titled by its type's naming rule unless title is given. id, a UUID no card of the workspace has, becomes the card's id, so a repeated create is refused instead of adding a second card. Returns its id and number.",
       inputSchema: {
         type: "object",
-        properties: { parentId: CARD_ID, type: CARD_TYPE, title: TITLE, data: DATA, index: INDEX },
+        properties: {
+          parentId: CARD_ID,
+          type: CARD_TYPE,
+          title: TITLE,
+          data: DATA,
+          index: INDEX,
+          id: NEW_CARD_ID,
+        },
         required: ["parentId"],
         additionalProperties: false,
       },
@@ -482,9 +490,10 @@ export function registerCardTools(
       exposedTo: ["ui", "assistant", "external"],
       sync: true,
       confirmWhen: ({ data }) => inlineAppDomains(data).length > 0,
-      canCall: ({ parentId, type, title, data }, env) => {
+      canCall: ({ parentId, type, title, data, id }, env) => {
         const long = titleProblem(title);
         if (long !== true) return long;
+        if (id !== undefined && selectNode(env.state.tree, id)) return idTaken(id);
         const parent = selectNode(env.state.tree, parentId);
         const childType = childTypeOf(parent && getCardType(parent.type), type);
         const html = htmlAppProblem(env, "workspace.card.create", { type: childType, data });
@@ -496,11 +505,12 @@ export function registerCardTools(
        * A blank title is refused before anything is added, or it would leave an auto-named card
        * behind. An assistant-channel type (`assistant: true`) created by a caller other than `ui`
        * starts with its default data, `data` ignored: a planted conversation would reach the model
-       * as the user's own turns (spec 08-assistant §6).
+       * as the user's own turns (spec 08-assistant §6). `id` (decision 283) names the card instead
+       * of `newId`.
        */
-      handler: ({ parentId, type, title, data, index }, env) => {
+      handler: ({ parentId, type, title, data, index, id: given }, env) => {
         if (title !== undefined && !title.trim()) throw new ToolError(BLANK_TITLE);
-        const id = env.newId();
+        const id = given ?? env.newId();
         const planted =
           env.caller !== "ui" &&
           getCardType(childTypeOf(getCardType(requireCard(env.state, parentId).type), type))

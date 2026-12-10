@@ -363,8 +363,9 @@ what it avoids, and when not to extend it.
     outside scope (a deleted card counts by its nearest recorded ancestor that still exists);
     `workspace.history.list` lists only entries within scope; `workspace.nav.zoomOut` refuses a
     target outside scope, so a focus-derived scope never widens itself.
-- **Do not extend:** no redo ([07-commands §7](../specs/spec/07-commands.md)). Undo entries are logged but never undoable. Not
-  exported, not synced.
+- **Do not extend:** redo is the undo read backwards (`planRedo`, `newestRedoable`, decision 284,
+  [07-commands §7](../specs/spec/07-commands.md)), not a second mechanism. Undo and redo entries are logged but never
+  undoable. Not exported, not synced.
 
 ## 15. Menu button and data-driven menus (WAI-ARIA APG)
 

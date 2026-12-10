@@ -16,6 +16,7 @@ import {
   assistantAnnouncement,
   openedAnnouncement,
   purgedAnnouncement,
+  redoAnnouncement,
   toolAnnouncement,
   undoAnnouncement,
 } from "./announce";
@@ -84,6 +85,12 @@ export function createAnnounceController(
       const undo = undoAnnouncement(strings, detail.isError, result);
       if (undo.refused) notify(registry, "warning", undo.text);
       else announce(undo.text);
+      return;
+    }
+    if (detail.tool === "workspace.redo") {
+      const redo = redoAnnouncement(strings, detail.isError, result);
+      if (redo.refused) notify(registry, "warning", redo.text);
+      else announce(redo.text);
       return;
     }
     const tree = store.getState().tree;

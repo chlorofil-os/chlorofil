@@ -27,6 +27,7 @@ export type ShortcutName =
   | "back"
   | "forward"
   | "undo"
+  | "redo"
   | "duplicate"
   | "moveBefore"
   | "moveAfter"
@@ -104,11 +105,11 @@ export interface KeyContext {
 
 /**
  * The keymap is data (spec 05-shell §2.4 rule 5). Modifiers must match exactly: Alt+↑ is not ↑,
- * Ctrl+Z is not Ctrl+Shift+Z. Escape first clears a multi-selection (spec 05-shell §2.4, decision
+ * Ctrl+Z (undo) is not Ctrl+Shift+Z (redo, decision 284). Escape first clears a multi-selection (spec 05-shell §2.4, decision
  * 157), then closes the non-modal overlay panel (spec 05-shell §2.4); at root `zoomOut` cannot run,
  * so the key is not consumed; nor is it from inside the dock, where Escape and Alt+↑ do nothing
- * (spec 05-shell §1.4). Undo runs outside editable targets only; inside them the browser's own text
- * undo runs (spec 05-shell §6.2). On a focused tile, Ctrl/Cmd+D duplicates its card (and keeps the
+ * (spec 05-shell §1.4). Undo and redo run outside editable targets only; inside them the browser's own text
+ * undo and redo run (spec 05-shell §6.2). On a focused tile, Ctrl/Cmd+D duplicates its card (and keeps the
  * browser's bookmark dialog away) and Alt+Shift+←/→ move it among its siblings (spec 05-shell
  * §4.5). A card that may not be copied (`notCopyable`: `canCopy` off or `controls.copy: "never"`,
  * spec 01-model §3) still consumes Ctrl/Cmd+D, so the bookmark dialog never opens from a tile; a
@@ -210,6 +211,15 @@ export const KEYMAP: readonly KeyBinding[] = [
     key: "z",
     mod: true,
     tool: "workspace.undo",
+    reportRefusal: (refusal) => refusal.code === "changedSince",
+  },
+  {
+    name: "redo",
+    group: "editing",
+    key: "z",
+    mod: true,
+    shift: true,
+    tool: "workspace.redo",
     reportRefusal: (refusal) => refusal.code === "changedSince",
   },
   {
