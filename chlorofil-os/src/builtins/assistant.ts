@@ -17,6 +17,7 @@ import {
   IDEMPOTENT,
   type ThumbnailContext,
 } from "@/core";
+import { conversationBlobs } from "@/core/assistant/parts";
 import { h } from "@/shell-common/dom";
 import type { WordedViews } from "@/shell-common/wordedViews";
 import { DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings";
@@ -140,6 +141,7 @@ export const assistantType: CardTypeDef<Conversation> = {
       return row;
     }),
   }),
+  blobs: conversationBlobs,
   acceptsChildren: false,
   suggestTitle: (ctx) => {
     const parent = ctx.ancestors.length > 1 ? ctx.ancestors.at(-1)?.title : undefined;

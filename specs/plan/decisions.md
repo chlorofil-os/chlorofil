@@ -1173,8 +1173,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `userText` (card parts as card links, file parts as names) — 08-assistant §1.1, §5.
 287. **Pinned context.** The newest user message's card parts resolve at Send into
      `context.pinned` (a child entry plus `describe()`, untrusted), inside the scope; older
-     messages' card parts are links only. Over 16KB: `apps`, children after the first 10, then
-     pinned from the last — 08-assistant §3.
+     messages' card parts are links only. Over 16KB the pinned cards are dropped after everything
+     else, from the last — 08-assistant §3.
 288. **Attachments are blob references.** A file part holds `BlobInfo` and a name; offered only
      with L5 and a provider that takes files. The `assistant` type's `blobs(data)` keeps them
      alive (200). The contract sends `file { blobId, mime, size, name }`; the backend reads the

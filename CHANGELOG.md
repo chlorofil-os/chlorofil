@@ -9,6 +9,23 @@ migrated between 0.x versions.
 The public API is `@chlorofil-os/<name>` of each package plus the deep modules named in
 `@chlorofil-os/core`'s `exports`; anything else under `dist/` is internal.
 
+## [Unreleased]
+
+### Added
+
+- A user message of the assistant may hold parts: `UserPart` (`text`, `card`, `file`) and
+  `UserContent` in `@chlorofil-os/core/assistant/provider.js`, the new
+  `@chlorofil-os/core/assistant/parts.js` (`isUserContent`, `userContent`, `userText`,
+  `cardParts`, `fileParts`, `conversationBlobs`), `MAX_CARD_PARTS` and `MAX_FILE_PARTS`
+  (decision 286). `AssistantSession.send` takes text or parts; the newest message's cards reach
+  the turn context as `pinned` (decision 287); the `assistant` type lists its file parts' blobs
+  (decision 288).
+
+### Changed
+
+- **Breaking:** `AssistantMessage` with role `user` has `content: string | readonly UserPart[]`.
+  A `ModelProvider` that reads `content` as a string calls `userText(content)` instead.
+
 ## [0.4.0] - 2026-12-10
 
 ### Changed

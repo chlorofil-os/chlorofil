@@ -51,8 +51,8 @@ session per card per page).
 
 A user message's content is a string or parts (decision 286): `UserPart` = `{ type: "text", text }`
 | `{ type: "card", cardId }` | `{ type: "file", blob: BlobInfo, name }`; ≤ 10 card parts and ≤ 4
-file parts per message (`core/assistant/limits.ts`; mount options `assistant.maxCardParts`,
-`assistant.maxFileParts`), more is invalid data. Assistant and tool messages are strings. The
+file parts per message (`MAX_CARD_PARTS`, `MAX_FILE_PARTS`, `core/assistant/limits.ts`), more is
+invalid data. A user row of the transcript keeps the message's card and file parts as `parts`. Assistant and tool messages are strings. The
 type's `blobs(data)` lists its file parts' blobs (decision 288), so a blob lives while a message
 holds it and is deleted once orphaned (06-persistence-sync §10): by the 64KB trim, an edit (§1.2)
 or the card's purge.
@@ -135,9 +135,9 @@ assistant itself is left out of its children; `stage` = the stage card while ins
 - `apps`: messages app cards forwarded to this card (02-card-types iframe app), `{ id, method,
   app }` with content untrusted.
 
-Over 16KB the context drops, in order: `apps`, children after the first 10 ("+N more"), then
-`pinned` entries from the last (the chip stays in the message; a notice names the cards left
-out).
+Over 16KB the context drops, in order: children in steps ("+N more"), the `describe()` of the
+scope and stage cards, the path and the type list, `apps`, then `pinned` entries from the last
+(the chip stays in the message; a notice names the cards left out).
 
 **Scope** = the parent's subtree (decision 89): tool calls with a `cardId` outside it return
 `outsideScope`; reads through references follow 04-facts-query read scope (decision 153). Widening

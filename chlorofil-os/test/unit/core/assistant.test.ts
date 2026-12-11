@@ -4,7 +4,7 @@
  * answer is a transcript item of its own (decision 124), approved or declined.
  */
 import { describe, expect, it } from "vitest";
-import { buildContext } from "@/core/assistant/context";
+import { buildContext, MAX_CONTEXT_BYTES, pinnedIn } from "@/core/assistant/context";
 import {
   BULK_AFTER,
   type Conversation,
@@ -12,7 +12,7 @@ import {
   type TranscriptItem,
 } from "@/core/assistant/loop";
 import { toModelName } from "@/core/assistant/names";
-import type { AssistantEvent, ModelProvider } from "@/core/assistant/provider";
+import type { AssistantEvent, ModelProvider, TurnRequest } from "@/core/assistant/provider";
 import { createAuditLog } from "@/core/audit";
 import { createCommandRegistry } from "@/core/commands";
 import type { JsonObject, JsonValue } from "@/core/jsonSchema";
@@ -63,6 +63,50 @@ describe("assistant context (spec 08-assistant §3, decision 122)", () => {
   });
 });
 
+describe("pinned cards in the context (spec 08-assistant §3, decision 287)", () => {
+  it("lists the scope's pinned cards with their describe, each once, in order", () => {
+    const state = apply(
+      build(["a", ROOT_ID], ["self", "a"], ["x", "a"], ["y", "x", "note"], ["z", ROOT_ID]),
+      { type: "setData", id: "y", data: { text: "deep note" }, stamp: STAMP },
+    );
+    const context = buildContext(state, {
+      self: "self",
+      scope: "a",
+      pinned: ["y", "z", "a", "self", "x", "y", "gone"],
+    });
+    expect(pinnedIn(context)).toEqual(["y", "x"]);
+    const y = (context["pinned"] as JsonValue[])[0];
+    expect(((y as JsonObject)["card"] as JsonObject)["untrusted"]).toBe(true);
+    expect(JSON.stringify(content(y))).toContain("deep note");
+  });
+
+  it("has no pinned field without pinned cards of the scope", () => {
+    const state = build(["a", ROOT_ID], ["self", "a"], ["z", ROOT_ID]);
+    expect(buildContext(state, { self: "self", scope: "a", pinned: ["z"] })).not.toHaveProperty(
+      "pinned",
+    );
+  });
+
+  it("drops pinned cards from the last while the context is over its limit", () => {
+    const ids = Array.from({ length: 10 }, (_, i) => `p${String(i)}`);
+    let state = build(
+      ["a", ROOT_ID],
+      ["self", "a"],
+      ...ids.map((id) => [id, "a", "note"] as const),
+    );
+    for (const id of ids)
+      state = apply(state, { type: "setData", id, data: { text: id.repeat(1500) }, stamp: STAMP });
+    const context = buildContext(state, { self: "self", scope: "a", pinned: ids });
+    const kept = pinnedIn(context);
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThan(ids.length);
+    expect(kept).toEqual(ids.slice(0, kept.length));
+    expect(new TextEncoder().encode(JSON.stringify(context)).length).toBeLessThanOrEqual(
+      MAX_CONTEXT_BYTES,
+    );
+  });
+});
+
 /**
  * A session for assistant card `self` under `a`, its conversation in memory, and a provider
  * that proposes `calls` mutating calls in one response, then stops.
@@ -88,11 +132,13 @@ function session(calls: number, approve: boolean) {
     },
   });
   let conversation: Conversation = { messages: [], transcript: [] };
+  const requests: TurnRequest[] = [];
   let responses = 0;
   const provider: ModelProvider = {
     id: "test",
     label: "Test",
-    async *turn(): AsyncIterable<AssistantEvent> {
+    async *turn(request: TurnRequest): AsyncIterable<AssistantEvent> {
+      requests.push(request);
       await Promise.resolve();
       if (responses++ === 0) {
         for (let i = 0; i < calls; i++) {
@@ -132,6 +178,8 @@ function session(calls: number, approve: boolean) {
     store,
     assistant,
     asked,
+    requests,
+    conversation: () => conversation,
     transcript: (): readonly TranscriptItem[] => conversation.transcript,
   };
 }
@@ -165,5 +213,49 @@ describe("bulk confirmation in the transcript (spec 08-assistant §6, decision 1
     await assistant.send("make cards");
     expect(asked).toEqual([]);
     expect(transcript().some((t) => t.kind === "bulk")).toBe(false);
+  });
+});
+
+describe("a user message with parts (spec 08-assistant §1.1, decisions 286, 287)", () => {
+  const blob = { id: "b1", mime: "image/png", size: 12 };
+
+  it("keeps the parts in the history and the row, and pins the cards for the turn", async () => {
+    const { assistant, requests, conversation, transcript } = session(0, true);
+    await assistant.send([
+      { type: "text", text: "  look at this " },
+      { type: "card", cardId: "a" },
+      { type: "card", cardId: "self" },
+      { type: "card", cardId: "a" },
+      { type: "file", blob, name: "shot.png" },
+    ]);
+    const parts = [
+      { type: "card", cardId: "a" },
+      { type: "card", cardId: "self" },
+      { type: "file", blob, name: "shot.png" },
+    ];
+    expect(conversation().messages[0]).toEqual({
+      role: "user",
+      content: [{ type: "text", text: "look at this" }, ...parts],
+    });
+    expect(transcript()[0]).toMatchObject({ kind: "user", text: "look at this", parts });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.messages[0]?.content).toEqual(conversation().messages[0]?.content);
+    expect(requests[0]?.context).not.toHaveProperty("pinned");
+  });
+
+  it("keeps a message of text alone as a string, and sends nothing for an empty one", async () => {
+    const { assistant, requests, conversation, transcript } = session(0, true);
+    await assistant.send([{ type: "text", text: "   " }]);
+    expect(requests).toHaveLength(0);
+    await assistant.send([{ type: "text", text: " hello " }]);
+    expect(conversation().messages[0]).toEqual({ role: "user", content: "hello" });
+    expect(transcript()[0]).toEqual({ kind: "user", id: transcript()[0]?.id, text: "hello" });
+  });
+
+  it("sends a message that only attaches a file", async () => {
+    const { assistant, requests, conversation } = session(0, true);
+    await assistant.send([{ type: "file", blob, name: "shot.png" }]);
+    expect(requests).toHaveLength(1);
+    expect(conversation().messages[0]?.content).toEqual([{ type: "file", blob, name: "shot.png" }]);
   });
 });

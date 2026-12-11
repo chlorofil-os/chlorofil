@@ -17,6 +17,7 @@ import type {
   ModelProvider,
   TurnRequest,
 } from "../../assistant/provider";
+import { userText } from "../../assistant/parts";
 import type { components } from "../../contract/openapi";
 import { isPlainObject, type JsonValue } from "../../jsonSchema";
 import { createHttpClient, problemOf } from "../httpClient";
@@ -28,7 +29,7 @@ type WireMessage = components["schemas"]["AssistantMessage"];
 function wireMessage(message: AssistantMessage): WireMessage {
   switch (message.role) {
     case "user":
-      return { role: "user", content: message.content };
+      return { role: "user", content: userText(message.content) };
     case "assistant":
       return {
         role: "assistant",

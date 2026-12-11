@@ -4,6 +4,7 @@
  */
 import type { Conversation } from "@/core/assistant/loop";
 import { MAX_CONVERSATION_BYTES } from "@/core/assistant/limits";
+import { isUserContent, isUserPart } from "@/core/assistant/parts";
 
 export type { Conversation } from "@/core/assistant/loop";
 
@@ -30,20 +31,32 @@ const optional = (value: unknown, check: (v: unknown) => boolean) =>
 /** A proposed call kept in the history: string id and name, any arguments. */
 const isCall = (c: unknown) => isObject(c) && isString(c["id"]) && isString(c["name"]);
 
-/** One provider message (spec 08-assistant §5 `AssistantMessage`), with the fields of its role. */
+/**
+ * One provider message (spec 08-assistant §5 `AssistantMessage`), with the fields of its role: a
+ * user message's content is text or parts (spec 08-assistant §1.1), any other's text.
+ */
 function isMessage(m: unknown): boolean {
-  if (!isObject(m) || !isString(m["content"])) return false;
+  if (!isObject(m)) return false;
   switch (m["role"]) {
     case "user":
-      return true;
+      return isUserContent(m["content"]);
     case "assistant":
-      return optional(m["toolCalls"], (calls) => Array.isArray(calls) && calls.every(isCall));
+      return (
+        isString(m["content"]) &&
+        optional(m["toolCalls"], (calls) => Array.isArray(calls) && calls.every(isCall))
+      );
     case "tool":
-      return isString(m["toolCallId"]);
+      return isString(m["content"]) && isString(m["toolCallId"]);
     default:
       return false;
   }
 }
+
+/** A user row's parts: the cards and files of its message, within the message's limits. */
+const isRowParts = (parts: unknown) =>
+  Array.isArray(parts) &&
+  parts.every((part) => isUserPart(part) && part.type !== "text") &&
+  isUserContent(parts);
 
 /** A tool row's target: the card's id, number and title. */
 const isTarget = (t: unknown) =>
@@ -58,6 +71,7 @@ function isItem(t: unknown): boolean {
   if (!isObject(t) || !isString(t["id"])) return false;
   switch (t["kind"]) {
     case "user":
+      return isString(t["text"]) && optional(t["parts"], isRowParts);
     case "assistant":
       return isString(t["text"]);
     case "notice":

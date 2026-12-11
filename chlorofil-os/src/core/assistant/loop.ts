@@ -33,7 +33,15 @@ import type { AppInbox } from "./appInbox";
 import { buildContext, untrusted } from "./context";
 import { MAX_CONVERSATION_BYTES } from "./limits";
 import { fromModelName, toModelName } from "./names";
-import type { AssistantMessage, ModelProvider, ModelTool, ProposedCall } from "./provider";
+import { cardParts, typedText, userContent } from "./parts";
+import type {
+  AssistantMessage,
+  ModelProvider,
+  ModelTool,
+  ProposedCall,
+  UserContent,
+  UserPart,
+} from "./provider";
 
 /** Spec 05-shell §10, 08-assistant §2. */
 export const MAX_TOOL_CALLS = 25;
@@ -114,8 +122,16 @@ export interface BulkItem {
   readonly approved: boolean;
 }
 
+/** A user turn's row: the typed text and the cards and files sent with it (no text parts). */
+export interface UserItem {
+  readonly kind: "user";
+  readonly id: string;
+  readonly text: string;
+  readonly parts?: readonly UserPart[];
+}
+
 export type TranscriptItem =
-  | { readonly kind: "user"; readonly id: string; readonly text: string }
+  | UserItem
   | AssistantItem
   | ToolRow
   | BulkItem
@@ -167,8 +183,11 @@ export interface AssistantSession {
    * the end of a response or `STREAM_IDLE_MS` without a delta.
    */
   readonly streaming: Value<boolean>;
-  /** One user turn; blank text is ignored, a second turn while one runs anywhere is `busy`. */
-  send(text: string): Promise<void>;
+  /**
+   * One user turn: text, or parts (spec 08-assistant §1.1). A message with no text, card or file
+   * is ignored, a second turn while one runs anywhere is `busy`.
+   */
+  send(input: UserContent): Promise<void>;
   stop(): void;
   /** Whether the row's Undo may run: its change is the newest one Undo reverses. */
   canUndo(row: ToolRow): boolean;
@@ -310,10 +329,12 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
   const descriptorOf = (name: string): ToolDescriptor | undefined =>
     registry.listTools("assistant").find((tool) => tool.name === name);
 
-  const send = async (input: string) => {
-    const text = input.trim();
+  const send = async (input: UserContent) => {
+    const content = userContent(typedText(input), typeof input === "string" ? [] : input);
+    const text = typedText(content);
+    const sent = typeof content === "string" ? [] : content.filter((part) => part.type !== "text");
     const saved = host.read();
-    if (!text || running.get() || !saved) return;
+    if ((!text && sent.length === 0) || running.get() || !saved) return;
     let transcript: TranscriptItem[] = [...saved.transcript];
     const messages: AssistantMessage[] = [...saved.messages];
     let counter = transcript.length;
@@ -331,7 +352,7 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
       add({ kind: "notice", id: nextId(), notice: kind, ...(message ? { message } : {}) });
     const save = () => host.write(trimConversation({ messages, transcript }));
 
-    add({ kind: "user", id: nextId(), text });
+    add({ kind: "user", id: nextId(), text, ...(sent.length > 0 ? { parts: sent } : {}) });
     const provider = host.provider();
     if (!provider || activeTurn) {
       notice(provider ? "busy" : "unavailable");
@@ -339,7 +360,8 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
       live.set(null);
       return;
     }
-    messages.push({ role: "user", content: text });
+    messages.push({ role: "user", content });
+    const pinned = cardParts(content);
     const forwarded = host.apps?.takeMessages(cardId) ?? [];
     const turn = new AbortController();
     controller = turn;
@@ -455,6 +477,7 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
           self: cardId,
           scope: root,
           apps: [...(host.apps?.contexts(cardId) ?? []), ...forwarded],
+          pinned,
         }),
         signal,
       });

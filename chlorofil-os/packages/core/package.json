@@ -33,6 +33,7 @@
     "./assistant/appInbox.js": "./dist/assistant/appInbox.js",
     "./assistant/limits.js": "./dist/assistant/limits.js",
     "./assistant/loop.js": "./dist/assistant/loop.js",
+    "./assistant/parts.js": "./dist/assistant/parts.js",
     "./assistant/provider.js": "./dist/assistant/provider.js",
     "./browser/appBridge.js": "./dist/browser/appBridge.js",
     "./browser/appHost.js": "./dist/browser/appHost.js",

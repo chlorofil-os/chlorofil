@@ -6,6 +6,7 @@
  */
 import type { CommandRegistry, ToolAnnotations } from "../commandTypes";
 import type { AppInbox } from "./appInbox";
+import type { BlobInfo } from "../blobs";
 import type { JsonObject, JsonValue, ObjectSchema } from "../jsonSchema";
 import type { CardId } from "../model";
 import type { Value } from "../store";
@@ -19,11 +20,23 @@ export interface ProposedCall {
 }
 
 /**
+ * One part of a user message (spec 08-assistant §1.1, decision 286): typed text, a card of the
+ * scope pinned as context, or an attached file held as a blob.
+ */
+export type UserPart =
+  | { readonly type: "text"; readonly text: string }
+  | { readonly type: "card"; readonly cardId: CardId }
+  | { readonly type: "file"; readonly blob: BlobInfo; readonly name: string };
+
+/** A user message's content: text alone, or parts (`userText` in parts.ts gives their text). */
+export type UserContent = string | readonly UserPart[];
+
+/**
  * The conversation as the provider sees it. `tool` content is the JSON of the tool result,
  * wrapped as untrusted data (spec 08-assistant §6).
  */
 export type AssistantMessage =
-  | { readonly role: "user"; readonly content: string }
+  | { readonly role: "user"; readonly content: UserContent }
   | {
       readonly role: "assistant";
       readonly content: string;
