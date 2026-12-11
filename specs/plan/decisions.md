@@ -1167,6 +1167,30 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `userAction` (`ui` only, `lastAction`), React views only. HTML apps: a create with inline
      `html` and any domains confirms (`confirmWhen`); without domains none — 08-assistant,
      07-commands, 02-card-types.
+286. **User messages have parts.** A user message's content is `string | UserPart[]`: `text`,
+     `card { cardId }`, `file { blob, name }`; ≤ 10 card and ≤ 4 file parts a message. A string
+     stays valid; assistant and tool messages stay strings. A provider that reads only text gets
+     `userText` (card parts as card links, file parts as names) — 08-assistant §1.1, §5.
+287. **Pinned context.** The newest user message's card parts resolve at Send into
+     `context.pinned` (a child entry plus `describe()`, untrusted), inside the scope; older
+     messages' card parts are links only. Over 16KB: `apps`, children after the first 10, then
+     pinned from the last — 08-assistant §3.
+288. **Attachments are blob references.** A file part holds `BlobInfo` and a name; offered only
+     with L5 and a provider that takes files. The `assistant` type's `blobs(data)` keeps them
+     alive (200). The contract sends `file { blobId, mime, size, name }`; the backend reads the
+     bytes, names what it takes in `limits.assistantAttachmentMimes`, `assistantMaxAttachments`,
+     `assistantMaxAttachmentBytes`, and refuses others `unsupported-attachment` (422). The client
+     loop never reads attachment bytes — 08-assistant §1.1, §1.2, §5, 06-persistence-sync §5.
+289. **The composer stays a textarea; mentions are chips.** No `contenteditable` editor: `@`
+     inserts `@<title>` as text and adds a card chip; "Add context" and "Add selection" add
+     chips; a Context disclosure shows what the turn sends. ArrowUp in an empty composer recalls
+     earlier user messages; the draft lives per card per page — 08-assistant §1.2.
+290. **Edit and resend truncates, undoes nothing.** Editing the newest user message drops it and
+     what followed from the conversation and runs the turn again; the dropped turn's changes stay
+     in the workspace and the audit log. Retry resends after an error — 08-assistant §1.2.
+291. **Voice.** Dictation through the browser's `SpeechRecognition` behind mount option
+     `assistant.dictation` (default off); an audio message is a recorded `audio/webm` file part.
+     No speech output and no transcription endpoint in the contract — 08-assistant §1.2.
 
 ## 09 Architecture
 

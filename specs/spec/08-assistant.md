@@ -14,9 +14,9 @@ conversation. It is not a `leaf: true` type (it opens on the stage and docks).
   moving the card moves its scope.
 - **Views**: full view = conversation (messages; per tool call a row with tool title, target
   (a button that opens the card, `workspace.nav.focus`, while it is live and out of the bin),
-  status and "Undo" for mutating calls; turn notices), the composer (§1.2), Send / Stop. Thumbnail and summary:
-  the last text; summary also the number of questions. Opened on the stage or docked beside it
-  (05-shell "Dock").
+  status and "Undo" for mutating calls; turn notices), the composer (§1.2), Send / Stop.
+  Thumbnail and summary: the last text; summary also the number of questions. Opened on the
+  stage or docked beside it (05-shell "Dock").
 - **Entry**: `ui.assistant.open` (workspace menu "Assistant" `Sparkles`, `classic` top bar,
   palette) docks the nearest assistant with `canDock` (the focused card or first in its subtree,
   breadth first, bins skipped; else a child of the nearest ancestor holding one), or adds one under
