@@ -1,6 +1,6 @@
 {
   "name": "@chlorofil-os/vue",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "ChloroFilOS Vue 3 shell, binding, adapter and <ChlorofilWorkspace> wrapper, with the chlorofil Tailwind preset, the optional theme.css and the shell icons.",
   "keywords": [
     "chlorofil",
@@ -42,8 +42,8 @@
     "THIRD-PARTY-NOTICES.md"
   ],
   "dependencies": {
-    "@chlorofil-os/core": "0.4.0",
-    "@chlorofil-os/elements": "0.4.0"
+    "@chlorofil-os/core": "0.4.1",
+    "@chlorofil-os/elements": "0.4.1"
   },
   "peerDependencies": {
     "vue": "^3.5.0"

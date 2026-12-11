@@ -9,7 +9,7 @@ migrated between 0.x versions.
 The public API is `@chlorofil-os/<name>` of each package plus the deep modules named in
 `@chlorofil-os/core`'s `exports`; anything else under `dist/` is internal.
 
-## [Unreleased]
+## [0.4.1] - 2026-12-11
 
 ### Fixed
 
