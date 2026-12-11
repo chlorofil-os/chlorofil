@@ -223,6 +223,7 @@ import {
 import { type DropHighlight, dropInto, tileDrag } from "./drag";
 import { previewBody, previewRow } from "./preview";
 import { fieldsFormInto } from "./fields";
+import { ElementBase } from "./elementBase";
 import { inlineTileInto, type LayoutIconCell, mountLayout } from "./layout";
 import { adoptShellStyles, shellStyled } from "./styles";
 import { EditableTitle, NO_TITLE_TARGETS, type TitleTargets } from "./title";
@@ -302,7 +303,7 @@ async function settled(
   await task();
 }
 
-export class ChlorofilCard extends HTMLElement {
+export class ChlorofilCard extends ElementBase {
   static readonly observedAttributes = ["card-id", "size", "stage", "dock", "dock-card-id"];
 
   /**
