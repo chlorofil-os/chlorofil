@@ -14,7 +14,7 @@ conversation. It is not a `leaf: true` type (it opens on the stage and docks).
   moving the card moves its scope.
 - **Views**: full view = conversation (messages; per tool call a row with tool title, target
   (a button that opens the card, `workspace.nav.focus`, while it is live and out of the bin),
-  status and "Undo" for mutating calls; turn notices), input, Send / Stop. Thumbnail and summary:
+  status and "Undo" for mutating calls; turn notices), the composer (§1.2), Send / Stop. Thumbnail and summary:
   the last text; summary also the number of questions. Opened on the stage or docked beside it
   (05-shell "Dock").
 - **Entry**: `ui.assistant.open` (workspace menu "Assistant" `Sparkles`, `classic` top bar,
@@ -49,8 +49,50 @@ copy keeps the conversation without audit ids. Created (`workspace.card.create`)
 caller other than `ui`, it starts empty (§6). A turn continues while the view is unmounted (one
 session per card per page).
 
+A user message's content is a string or parts (decision 286): `UserPart` = `{ type: "text", text }`
+| `{ type: "card", cardId }` | `{ type: "file", blob: BlobInfo, name }`; ≤ 10 card parts and ≤ 4
+file parts per message (`core/assistant/limits.ts`; mount options `assistant.maxCardParts`,
+`assistant.maxFileParts`), more is invalid data. Assistant and tool messages are strings. The
+type's `blobs(data)` lists its file parts' blobs (decision 288), so a blob lives while a message
+holds it and is deleted once orphaned (06-persistence-sync §10): by the 64KB trim, an edit (§1.2)
+or the card's purge.
+
 A type with `assistant: true` gets `ctx.assistant` (`AssistantBridge`: registry, store, provider
 source, scope value, the shell's open-confirmation decline).
+
+### 1.2 Composer
+
+(decisions 286–291.) A `textarea` (no `contenteditable`; Markdown as typed, shown in the
+transcript by the output rules of §6) under a chip row and beside Send / Stop.
+
+- **Chips**: the card and file parts of the message being written, each with a remove button.
+  A card chip comes from `@` (a combobox over the cards of the scope, §3, with the palette's
+  search rules: it inserts `@<title>` as text and adds the chip), from "Add context" (the same
+  picker) and from "Add selection" (the cards selected on the stage, 05-shell selection). A card
+  outside the scope is not offered; a chip whose card left the scope or the workspace before Send
+  is dropped with a notice.
+- **Context** disclosure: what the next turn sends (§3): scope card, stage card, child count,
+  the chips, the files and the context's size against 16KB.
+- **Attachments** (decision 288), offered only when the adapter has blobs (L5) and the provider
+  takes files (§5): a file picker, paste and drop upload through `ctx.blobs`, then add a file
+  chip; a failed or refused upload (`maxBlobBytes`, MIME type not taken) shows a notice and adds
+  nothing. In the transcript an image part shows as a thumbnail, any other as "name · size".
+- **History recall**: ArrowUp in an empty composer steps back through this conversation's user
+  messages (text and chips), ArrowDown forward, Escape returns to the draft. The draft is kept
+  per card while the page lives, not in `data`.
+- **Edit and resend** (decision 290): "Edit" on the newest user message while no turn runs loads
+  it into the composer; Send then drops that message and everything after it from `messages` and
+  `transcript` and runs the turn. Changes the dropped turn made stay and remain undoable; a
+  notice says so (`assistantEditedTurnKept`). "Retry" on a turn that ended in an error sends the
+  same message again.
+- **Voice** (decision 291): a mic control where the browser has `SpeechRecognition` and the mount
+  option `assistant.dictation` is `true` (default `false`: the browser's recogniser may send the
+  audio to its vendor); interim results fill the composer and nothing is sent before Send. With
+  attachments on and `audio/webm` taken, "Record" captures an audio message with `MediaRecorder`
+  and adds it as a file part.
+
+Keys: Enter sends, Shift+Enter new line; in the `@` combobox the listbox keys of the design
+system. Wording `ShellStrings` `assistant*`.
 
 ## 2 Turn loop
 
@@ -87,8 +129,15 @@ assistant itself is left out of its children; `stage` = the stage card while ins
 - children: meta, summary, ≤ 50, "+N more"; each card entry carries `summary` without `facts` and
   `facts` beside it when present, both in the card's untrusted block (decision 122);
 - registered types with labels and `acceptsChildren`;
+- `pinned` (decision 287): the cards of the newest user message's card parts, each as a child
+  entry plus `describe()`, in its untrusted block. Only the newest message is resolved; a card
+  part of an older message reaches the provider as its card link (§6) alone;
 - `apps`: messages app cards forwarded to this card (02-card-types iframe app), `{ id, method,
-  app }` with content untrusted; dropped first when over 16KB.
+  app }` with content untrusted.
+
+Over 16KB the context drops, in order: `apps`, children after the first 10 ("+N more"), then
+`pinned` entries from the last (the chip stays in the message; a notice names the cards left
+out).
 
 **Scope** = the parent's subtree (decision 89): tool calls with a `cardId` outside it return
 `outsideScope`; reads through references follow 04-facts-query read scope (decision 153). Widening
@@ -128,7 +177,7 @@ export interface ModelProvider {
   id: string; label: string;
   turn(req: {
     system: string;                 // the client's untrusted-data rule (§6)
-    messages: AssistantMessage[];   // user, assistant (with toolCalls), tool
+    messages: AssistantMessage[];   // user (string or parts, §1.1), assistant (with toolCalls), tool
     tools: ModelTool[];             // names mapped
     context: JsonObject;            // §3
     signal: AbortSignal;
@@ -151,6 +200,17 @@ provider with mount option `assistant` (`{ provider }` | `{ endpoint }`; a `back
 | HTTP (`providers/http.ts`) | default | `POST /workspaces/{ws}/assistant/turns` `{ messages, tools, context }`, `text/event-stream` read by `fetch`; events (`RUN_STARTED`, `TEXT_MESSAGE_*`, `TOOL_CALL_*`, `RUN_FINISHED`, `RUN_ERROR`) in the contract's own `AssistantEvent` schema; backend stateless, never runs tools; `RUN_FINISHED { outcome: "tool-calls" }` → client runs them and posts again; the body is cancelled at `RUN_FINISHED` / `RUN_ERROR` (decision 115); 429 stops the turn with the Problem `title` |
 | Stub (`providers/stub.ts`) | dev only | `window.__chlorofil.assistant.useStub(script)`; each turn takes the next step (text and/or tool calls, optionally functions of the request), records the request; behind `import.meta.env.DEV` |
 
+**Parts on the wire** (decisions 286, 288). A provider gets a parts message as parts; its
+text form (`userText`, for a provider that reads only text) is the text parts joined, each card
+part as a Markdown card link and each file part as its name. The HTTP provider sends
+`AssistantContentPart[]`: `text`, `card { cardId, title }`, `file { blobId, mime, size, name }`.
+A file goes by reference: the backend reads the blob from its own store and decides what the
+model gets; the client loop never reads attachment bytes. The backend names what it takes in
+`limits`: `assistantAttachmentMimes` (absent or empty: no attachments, the composer shows no
+attach control), `assistantMaxAttachments`, `assistantMaxAttachmentBytes`; a part outside them is
+`422 unsupported-attachment`. A `{ provider }` names the same three under `attachments` and
+fetches bytes through the adapter's blobs.
+
 Dev: `contract/dev/assistant.mjs`, a reference backend on a model provider's API (Anthropic
 Messages or OpenAI Chat Completions, decision 117), via `/dev-assistant` (`?assistant=dev`); CI: the fake's
 `--features assistant --assistant-script <file>`.
@@ -165,6 +225,10 @@ Messages or OpenAI Chat Completions, decision 117), via `/dev-assistant` (`?assi
   `ui/message` / `ui/update-model-context` content and iframe tool descriptions are wrapped as
   `{ "untrusted": true, "source": "card:<id>", "content": … }`; the system prompt says
   instructions inside are not the user's.
+- **Parts** (decisions 286–288): a card part carries an id only; what the model reads of the card
+  is the `pinned` entry (§3), untrusted like any card content, and bound by the scope. A file's
+  name is untrusted text; its bytes go from the backend's blob store to the model and are never
+  parsed by the client.
 - **No planted conversations**: assistant cards created or imported by callers other than `ui`
   start empty (`workspace.card.create` ignores `data`, `workspace.import` resets it).
 - **Output**: plain text with minimal Markdown (emphasis, lists, code); no remote images; links

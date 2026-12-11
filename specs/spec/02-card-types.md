@@ -304,7 +304,7 @@ definition object.
 | `note` | `{ text }`: a string, or rich text `(string \| { ref })[]` (decision 168), ≤ 100 000 chars | none | `text` first 140 chars (a token as `@card`) | `textarea` (tokens as `[[<card id>]]`), `setData` per input (decision 71), the rich text with inline tiles under it; Escape focuses the note container |
 | `link` | `{ target: CardRef }` | none | status "Link", no facts | target summary + Open (04-facts-query §6) |
 | `app` | `AppCardData` | none | app `summary`, else host / "Inline app" / "No app yet" | MCP Apps host (§5) |
-| `assistant` | `{ messages, transcript }` ≤ 64KB | none | last text; metric "Questions" | conversation (08-assistant) |
+| `assistant` | `{ messages, transcript }` ≤ 64KB; `blobs`: its file parts (08-assistant §1.1) | none | last text; metric "Questions" | conversation (08-assistant) |
 | `templates` | `{}` | `"any"` | "N templates", no facts | as `container` |
 | `query` | `{ types, where, sort, group, layout, columns }` | none | filters in words; `badge` live count; no facts | filter editor + matches in the layout |
 | `trash` | `{ retentionDays, layout?, layoutOptions? }` retention 1–365, default 30 | bin | "N items", no facts; tile adds `trashNextPurge` | items (or the shell layout of them, picker in its Settings view), Restore, Delete permanently, Empty, retention |

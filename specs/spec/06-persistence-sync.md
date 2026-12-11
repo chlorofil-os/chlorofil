@@ -209,7 +209,8 @@ unadvertised one is 501 `not-implemented`. The client uses only advertised level
 `GET /capabilities` → `levels`, `features`, `auth`, `conflictPolicy` (`client` | `server-lww`),
 `limits` (`maxDocumentBytes`, `maxCardDataBytes`, `maxPushMutations`, `maxPullLimit`, `maxDepth`,
 `tombstoneRetentionSeconds`, `mutationIdRetentionSeconds`, `streamMaxSeconds`, `pollMinSeconds`;
-`assistantMaxRequestBytes`, `assistantMaxTools`; L5 `maxBlobBytes`; `history`
+`assistantMaxRequestBytes`, `assistantMaxTools`, `assistantAttachmentMimes`,
+`assistantMaxAttachments`, `assistantMaxAttachmentBytes` (08-assistant §5); L5 `maxBlobBytes`; `history`
 `historyRetentionSeconds`). Features: `schemasWrite`, `export`, `import` (replace, `If-Match`),
 `importAsync` (202 + `GET /jobs/{id}`), `streamTicket`, `assistant` (08-assistant §5), `activity`,
 `notifications`, `history` (§11). `GET /me` needs an auth scheme other than `none`.
