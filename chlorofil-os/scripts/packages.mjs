@@ -49,6 +49,7 @@
  * packaging-criteria reuse the `npm run build:packages` output and never measure or test a stale
  * `dist`.
  */
+import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -576,6 +577,32 @@ function publicEntries(names) {
 }
 
 /**
+ * The public entries Node cannot load: Solid's server build, which Node resolves `solid-js/web`
+ * to, throws on the client-only calls a compiled component makes when its module loads.
+ */
+const BROWSER_ONLY = new Set(["@chlorofil-os/solid"]);
+
+/**
+ * Every public entry of the named packages but the `BROWSER_ONLY` ones loads in Node, where there
+ * is no DOM (a headless host imports the built-in type definitions from a shell package): one
+ * child process imports them all through `node_modules/@chlorofil-os/*`. Throws with that
+ * process's error output; returns the number of entries loaded.
+ */
+export function checkNodeImport(names = PACKAGE_NAMES) {
+  const entries = publicEntries(names).filter(([specifier]) => !BROWSER_ONLY.has(specifier));
+  const code = entries
+    .map(([specifier]) => `await import(${JSON.stringify(specifier)});`)
+    .join("\n");
+  const run = spawnSync(process.execPath, ["--input-type=module", "-e", code], {
+    cwd: APP,
+    encoding: "utf8",
+  });
+  if (run.status !== 0)
+    throw new Error(`packages: a public entry does not load in Node\n${run.stderr}`);
+  return entries.length;
+}
+
+/**
  * The consumer check of the named packages' declarations: an in-memory module in the app
  * directory imports every public entry through `node_modules/@chlorofil-os/*` (the package's
  * `exports`, no `paths`), type-checked with the declarations' own errors (`skipLibCheck` off) under
@@ -746,5 +773,8 @@ if (import.meta.main) {
   const built = names.length ? names : PACKAGE_NAMES;
   await buildPackages(built);
   const checked = checkPackageTypes(built);
-  console.log(`packages: built ${built.join(", ")}; types of ${checked} public entries checked`);
+  const loaded = checkNodeImport(built);
+  console.log(
+    `packages: built ${built.join(", ")}; types of ${checked} public entries checked, ${loaded} loaded in Node`,
+  );
 }

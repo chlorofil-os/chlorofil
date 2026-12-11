@@ -9,6 +9,16 @@ migrated between 0.x versions.
 The public API is `@chlorofil-os/<name>` of each package plus the deep modules named in
 `@chlorofil-os/core`'s `exports`; anything else under `dist/` is internal.
 
+## [0.4.1] - 2026-12-11
+
+### Fixed
+
+- `@chlorofil-os/react` and `@chlorofil-os/elements` load in Node again. Since 0.3.0 importing
+  either threw `HTMLElement is not defined`, because the Web Components shell's element classes
+  were defined at load; a headless host that imports the built-in type definitions (`noteType`,
+  `containerType`, …) could not start. The package build now loads every public entry in Node
+  (`@chlorofil-os/solid` excepted: Solid's server build refuses a compiled component).
+
 ## [0.4.0] - 2026-12-10
 
 ### Changed

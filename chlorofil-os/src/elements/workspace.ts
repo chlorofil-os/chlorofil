@@ -118,6 +118,7 @@ import { guardUnload } from "@/shell-common/pageHold";
 import { installTooltips } from "@/shell-common/tooltips";
 import { shellRoot } from "@/shell-common/classes";
 import { textButton } from "@/shell-common/dialog";
+import { ElementBase } from "./elementBase";
 import { popupMenuOpen } from "./menu";
 import { activityFeed } from "@/shell-common/activity";
 import { activeShare, hashWorkspaces, workspaceAppInbox } from "@/shell-common/workspaces";
@@ -218,7 +219,7 @@ function pending(): Pending {
 /** The root element's classes per layout (spec 05-shell §1.2), as every shell's. */
 const ROOT_CLASS: Readonly<Record<ShellLayout, string>> = shellRoot;
 
-export class ChlorofilWorkspace extends HTMLElement {
+export class ChlorofilWorkspace extends ElementBase {
   static readonly observedAttributes = [
     "storage-key",
     "routing",
