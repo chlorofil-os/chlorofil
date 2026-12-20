@@ -73,7 +73,7 @@ const seed = (ui = {}) =>
     },
   });
 
-await suiteShell();
+const host = await suiteShell();
 const R = createReporter("theme-criteria");
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const want = (id) => !ONLY || ONLY.has(id);
@@ -786,6 +786,34 @@ await block("S3", {}, async ({ page, newPage }) => {
     detail: J(p),
   }));
 });
+
+if (host.id === "react") {
+  await block("S4", {}, async ({ page, newPage }) => {
+    const other = await newPage();
+    const heading = "main h1";
+    await page.locator(heading + " button").click();
+    const input = page.locator(heading + " input");
+    await input.fill("Local draft");
+    await other.locator(heading + " button").click();
+    const remote = other.locator(heading + " input");
+    await remote.fill("Remote title");
+    await remote.press("Enter");
+    await page.getByText("Remote title", { exact: true }).first().waitFor();
+    R.record(
+      "S4 cross-tab rename preserves a typed title",
+      (await input.inputValue()) === "Local draft",
+    );
+    for (const key of ["Enter", "Escape"]) {
+      await input.dispatchEvent("keydown", { key, isComposing: true });
+      R.record("S4 composing " + key + " keeps editing", await input.isVisible());
+    }
+    await input.press("Escape");
+    R.record(
+      "S4 cancelling shows the latest remote title",
+      (await page.locator(heading).innerText()) === "Remote title",
+    );
+  });
+}
 
 await browser.close();
 consoleCheck(R, log, "console: no errors or pageerrors in any page");

@@ -108,6 +108,7 @@ export function CardTitleBar({
       <div data-title-column="" className={docked ? "min-w-0 flex-1" : "min-w-32 flex-[1_1_8rem]"}>
         <Heading id={headingId} tabIndex={-1} className="min-w-0 focus:outline-none">
           <EditableText
+            key={node.id}
             ref={titleRef}
             value={node.title}
             onChange={(title) => actions.rename(node.id, title)}
