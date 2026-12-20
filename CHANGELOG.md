@@ -9,6 +9,21 @@ migrated between 0.x versions.
 The public API is `@chlorofil-os/<name>` of each package plus the deep modules named in
 `@chlorofil-os/core`'s `exports`; anything else under `dist/` is internal.
 
+## [Unreleased]
+
+### Changed
+
+- Zooming into a card grows one card into the stage at every depth (decision 292): 320ms with a
+  curve that starts moving at once (other zooms keep 220ms), the moving card's fill, border and
+  corner radii turning from the tile's into the stage body's, and the zoom ending on the whole
+  stage body. Before, the tile's surface dissolved into the page, its corners did not match the
+  card's, and deeper zooms jumped most of the way in the first frames.
+
+### Fixed
+
+- Tiles no longer animate as card moves when a zoom's new stage renders late (the first-paint
+  tile limit lifted in a later render, or a view transition outlasting the settle window).
+
 ## [0.4.1] - 2026-12-11
 
 ### Fixed

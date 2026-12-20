@@ -13,7 +13,7 @@
  * Zoom chrome swap (ID `SWAP Z1`, decision 226): at the motion scale 10 a zoom in opened from a
  * tile carries the stage title bar as its own layer (`chlorofil-swap-stage-bar`), old card shown
  * at 5% and the new one at 50% (pseudo-element opacities with the animations set to that time),
- * and the transition is neither aborted nor cut short (ready to finished at least 90% of 2200ms).
+ * and the transition is neither aborted nor cut short (ready to finished at least 90% of 3200ms, `ZOOM_IN_MS` 320ms times 10, decision 292).
  *
  * Runs on the dev server (BASE_URL). Tool calls go through the page's registry
  * (`window.__chlorofil.registry`, or the element's `commands`). One browser; every block opens a
@@ -319,7 +319,7 @@ for (const shell of SHELLS) {
 }
 
 /**
- * Opens `inner` from its tile on `outer`'s stage (a zoom in at the motion scale 10, 2200ms) and
+ * Opens `inner` from its tile on `outer`'s stage (a zoom in at the motion scale 10, 3200ms) and
  * samples the stage title bar's layer at 5% and 50% of the transition, then waits for its end.
  */
 async function zoomInSwap(page, { outer, inner }) {
@@ -355,7 +355,7 @@ for (const shell of SHELLS) {
   await scaleBlock("SWAP Z1", shell, { query: "motion=10" }, async (page, ids) => {
     const z = await zoomInSwap(page, ids);
     R.record(
-      `${shell.id} SWAP Z1 a zoom in (decision 226): the stage title bar is its own transition layer showing the old card at 5% and the new one at 50% (old image hidden), and the transition plays its full 2200ms`,
+      `${shell.id} SWAP Z1 a zoom in (decisions 226, 292): the stage title bar is its own transition layer showing the old card at 5% and the new one at 50% (old image hidden), and the transition plays its full 3200ms`,
       z.clicked &&
         z.ready &&
         z.arrived &&
@@ -366,7 +366,7 @@ for (const shell of SHELLS) {
         z.mid?.old === 0 &&
         z.mid.new === 1 &&
         z.played !== null &&
-        z.played >= 2200 * 0.9,
+        z.played >= 3200 * 0.9,
       J(z),
     );
   });

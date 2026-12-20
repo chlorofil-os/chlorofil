@@ -197,6 +197,7 @@ export class LitStage extends ShellElement {
     return html`<main
       aria-labelledby=${STAGE_HEADING}
       data-chlorofil-card=${node.id}
+      ?data-zoom-pending=${Number.isFinite(tileLimit)}
       class=${stageFrame}
     >
       <header
