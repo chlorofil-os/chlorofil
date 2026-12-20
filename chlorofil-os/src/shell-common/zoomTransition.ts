@@ -201,17 +201,44 @@ const clear = (color: string): boolean =>
   color === "transparent" || /[,/]\s*0\)$/.test(color.replace(/\s+\)/, ")"));
 
 /**
+ * The element that paints end `el`: `el` itself, or, while it paints nothing (no background, no
+ * border), its child (light or shadow) that fills the same box, as the Web Components shell's
+ * `<chlorofil-card>` host whose `<article>` draws the tile.
+ */
+function paintedOf(el: Element): Element {
+  let at = el;
+  for (;;) {
+    const style = getComputedStyle(at);
+    if (!clear(style.backgroundColor) || (parseFloat(style.borderTopWidth) || 0) > 0) return at;
+    const box = at.getBoundingClientRect();
+    const children = [...(at.shadowRoot?.children ?? []), ...at.children];
+    const fill = children.find((child) => {
+      const r = child.getBoundingClientRect();
+      return (
+        Math.abs(r.left - box.left) <= 1 &&
+        Math.abs(r.top - box.top) <= 1 &&
+        Math.abs(r.width - box.width) <= 1 &&
+        Math.abs(r.height - box.height) <= 1
+      );
+    });
+    if (!fill) return at;
+    at = fill;
+  }
+}
+
+/**
  * The moving card's look at end `el` (the tile, or the stage body), so it starts as the tile it
  * was and arrives as the stage it becomes: `--chlorofil-zoom-surface` (a fill) and
  * `--chlorofil-zoom-edge` (a `box-shadow`) as `el` inherits them, as `--chlorofil-motion-scale`
- * (DS §1.7); unset, `el`'s own background (the `card` surface when it has none) and its border as
- * an inset ring; and the corners it is seen with (`cornersOf`). Read from the ends because the
- * transition's pseudo-elements hang off the document element (or the scope), outside the mount's
- * container where an app sets them.
+ * (DS §1.7); unset, the background of the element that paints `el` (`paintedOf`; the `card`
+ * surface when it has none) and its border as an inset ring; and the corners it is seen with
+ * (`cornersOf`). Read from the ends because the transition's pseudo-elements hang off the document
+ * element (or the scope), outside the mount's container where an app sets them.
  */
 function zoomLook(el: Element | null | undefined): ZoomLook {
   if (!el) return { surface: "hsl(var(--card))", edge: "none", radius: "0px" };
-  const style = getComputedStyle(el);
+  const painted = paintedOf(el);
+  const style = getComputedStyle(painted);
   const read = (name: string): string => style.getPropertyValue(name).trim();
   const background = style.backgroundColor;
   const width = parseFloat(style.borderTopWidth) || 0;
@@ -220,7 +247,7 @@ function zoomLook(el: Element | null | undefined): ZoomLook {
     surface:
       read("--chlorofil-zoom-surface") || (clear(background) ? "hsl(var(--card))" : background),
     edge: read("--chlorofil-zoom-edge") || ring,
-    radius: cornersOf(el),
+    radius: cornersOf(painted),
   };
 }
 

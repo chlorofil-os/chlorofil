@@ -64,8 +64,10 @@ Size follows depth relative to the focused card; it is not stored.
   A zoom in from a tile, at any depth, takes 320ms `cubic-bezier(0.2, 0, 0, 1)`; every other zoom
   220ms `cubic-bezier(0.16, 1, 0.3, 1)`; both times the motion scale (decision 292). The shared
   element morphs as one solid card from one end's box and look to the other's: its fill, edge and
-  corners start as the element zoomed from (its own background, `card` when it has none; its
-  border as an inset ring; its corner radii) and end as the element zoomed to (the stage body: its
+  corners start as the element zoomed from (read from what paints it: the element, or while it
+  paints nothing the child filling its box, as the Web Components shell's `<chlorofil-card>` host
+  and its `<article>`; its background, `card` when it has none; its border as an inset ring; its
+  corner radii) and end as the element zoomed to (the stage body: its
   background, no ring, the stage frame's corners where it sits flush in them), unless
   `--chlorofil-zoom-surface` (a fill) or `--chlorofil-zoom-edge` (a `box-shadow`) is set on an
   ancestor of that end. A zoom in ends on the whole stage body: the tile's image fills the growing
