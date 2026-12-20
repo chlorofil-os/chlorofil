@@ -121,6 +121,7 @@ export function Stage({
       ref={mainRef}
       aria-labelledby={STAGE_HEADING_ID}
       data-chlorofil-card={node.id}
+      data-zoom-pending={settledFocus !== focusId ? "" : undefined}
       className={cn(stageFrame, className)}
     >
       <CardTitleBar

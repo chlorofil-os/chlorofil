@@ -54,27 +54,32 @@ Size follows depth relative to the focused card; it is not stored.
 - Empty state (DS §3.8, §3.9): root "Welcome to ChloroFilOS. This workspace is empty." + Add card,
   Add note, Import workspace…; other containers "This nested card is empty." + Add card, Add note,
   Link to existing card… (while `link` is registered).
-- Motion (decisions 120, 184, 205, 224, 225, 226): Open on a tile or icon, Zoom out (button, Escape, Alt+Up), a
+- Motion (decisions 120, 184, 205, 224, 225, 226, 292): Open on a tile or icon, Zoom out (button, Escape, Alt+Up), a
   breadcrumb crumb, a navigation tree row, a quick-switcher pick and a hash change within the
   workspace (Back, Forward, a pasted URL) run as a view transition where
   `document.startViewTransition` exists and motion is allowed (`zoomTransition`, ends by
   `zoomEnds`): the element zoomed from (the tile or icon, else the stage frame; the stage frame on
   a zoom out) and the one zoomed to (the stage frame; on a zoom out the tile of the card left)
-  share `view-transition-name: chlorofil-zoom`, 220ms `cubic-bezier(0.16, 1, 0.3, 1)`; focus,
-  history and announcements as without it. A zoom in ends on the stage body's content area: inside
-  its padding and scrollbar gutters, down to where the body can be seen, with the stage's image
-  drawn unscaled behind that box, fading in over the first 15%, so the card uncovers the new
-  content as it grows. The stage title bar (and in the React shell the `classic` top bar and
-  navigation panel) is its own layer that swaps from the old state to the new in one frame: at 15%
-  on a zoom in, at once otherwise. The shared element morphs as one solid card, `card` with no
-  edge unless `--chlorofil-zoom-surface` (a fill) and `--chlorofil-zoom-edge` (a `box-shadow`) are
-  set on an ancestor of the element zoomed from: the old image is gone in the first 5% of the time,
-  the new one fades in from 50% to 80%, so neither shows stretched to the other's box; a jump
-  whose ends are the same box (a card with no tile on the stage: a sibling or a card under
-  another parent from the tree, the quick switcher, Back / Forward) slides instead, clipped to
-  the box, in tree order (depth first, as the Cards tree lists them, `slideStep`): to a later
-  card the old image leaves to the left and the new one enters from the right, to an earlier one
-  the reverse, both at full opacity over the whole duration.
+  share `view-transition-name: chlorofil-zoom`; focus, history and announcements as without it.
+  A zoom in from a tile, at any depth, takes 320ms `cubic-bezier(0.2, 0, 0, 1)`; every other zoom
+  220ms `cubic-bezier(0.16, 1, 0.3, 1)`; both times the motion scale (decision 292). The shared
+  element morphs as one solid card from one end's box and look to the other's: its fill, edge and
+  corners start as the element zoomed from (its own background, `card` when it has none; its
+  border as an inset ring; its corner radii) and end as the element zoomed to (the stage body: its
+  background, no ring, the stage frame's corners where it sits flush in them), unless
+  `--chlorofil-zoom-surface` (a fill) or `--chlorofil-zoom-edge` (a `box-shadow`) is set on an
+  ancestor of that end. A zoom in ends on the whole stage body: the tile's image fills the growing
+  card and fades out by 20%, the stage's image, drawn unscaled from the card's top-left corner,
+  fades in from 12% to 50%, so the card uncovers the new content as it grows. The stage title bar
+  (and in the React shell the `classic` top bar and navigation panel) is its own layer that swaps
+  from the old state to the new in one frame: at 30% on a zoom in, at once otherwise. On a zoom
+  out the old image is gone in the first 5% of the time and the new one fades in from 50% to 80%,
+  so neither shows stretched to the other's box; a jump whose ends are the same box (a card with
+  no tile on the stage: a sibling or a card under another parent from the tree, the quick
+  switcher, Back / Forward) slides instead, clipped to the box, in tree order (depth first, as the
+  Cards tree lists them, `slideStep`): to a later card the old image leaves to the left and the
+  new one enters from the right, to an earlier one the reverse, both at full opacity over the
+  whole duration.
   Otherwise (and for every other focus change: `ctx.navigate`) a fresh stage body per focus, none on first render; zoom out from
   104%, zoom in and jumps from 96%, opacity from 0, 220ms, no fill mode (`zoomMotion`,
   `zoomDirection`, `animate-zoom-in` / `-zoom-out` / `-fade-in`); under `motion-reduce:` no view

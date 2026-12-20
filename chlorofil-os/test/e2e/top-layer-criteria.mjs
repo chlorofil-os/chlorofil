@@ -489,10 +489,10 @@ async function zoomCheck(tag, page, t) {
   const z = await zoomInto(page, t.F);
   const live = await liveText(page);
   R.record(
-    `${tag} C4a zooming into a tile runs a view transition with the shared chlorofil-zoom element (220ms), no stage keyframes; focus goes to the H1, the hash and the announcement as before`,
+    `${tag} C4a zooming into a tile runs a view transition with the shared chlorofil-zoom element (320ms), no stage keyframes; focus goes to the H1, the hash and the announcement as before`,
     z.calls === 1 &&
       z.pseudo.some((p) => p.includes("chlorofil-zoom")) &&
-      z.duration === 220 &&
+      z.duration === 320 &&
       !z.animations.some((a) => a.startsWith("chlorofil-zoom")) &&
       z.focus === "H1" &&
       z.hash.includes(t.F) &&

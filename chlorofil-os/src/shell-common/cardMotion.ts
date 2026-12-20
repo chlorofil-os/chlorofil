@@ -19,13 +19,15 @@
  * once, and elements outside the viewport (exits likewise). Under `prefers-reduced-motion: reduce`
  * or the motion scale 0 nothing animates and no copy is held; every duration, and the settle
  * window after a scope change, is scaled by the motion scale (decision 207, `motionMs`).
+ * A zoom can outlast the scaled settle window. The view transition and the paint that lifts
+ * the React or Lit stage's data-zoom-pending tile limit also update positions without motion.
  * Framework-free: all shells call `cardMotion` on their own DOM.
  */
 import { CARD_ATTR, SIZE_ATTR } from "@/core";
 import { cardExitLayer } from "./classes";
 import { inertCopy } from "./inertCopy";
 import { motionAllowed, motionMs, motionScale, reducedMotion } from "./motion";
-import { ZOOM_EASE, ZOOM_MS } from "./zoomTransition";
+import { ZOOM_EASE, ZOOM_MS, zoomSettled } from "./zoomTransition";
 
 /** `transition-enter` (DS §1.7): an element appearing. */
 export const ENTER_MS = 150;
@@ -221,6 +223,8 @@ export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOp
   const moving = new Map<HTMLElement, Animation>();
   let scope = scopeOf();
   let settleUntil = performance.now() + motionMs(SETTLE_MS, box);
+  let zoom: Promise<void> | undefined;
+  let paint = 0;
   let dragged: string | null = null;
   let frame = 0;
 
@@ -385,9 +389,15 @@ export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOp
     const at = performance.now();
     const nextScope = scopeOf();
     const live = [...places.values()].some((p) => !p.gone);
-    if (nextScope !== scope || at < settleUntil || !live) {
+    const deferred = root instanceof Element && root.hasAttribute("data-zoom-pending");
+    if (nextScope !== scope || zoom || deferred || paint || at < settleUntil || !live) {
       if (nextScope !== scope) {
         scope = nextScope;
+        const pending = zoomSettled();
+        zoom = pending;
+        void pending.then(() => {
+          if (zoom === pending) zoom = undefined;
+        });
         settleUntil = at + SETTLE_MS * scale;
         places.clear();
       }
@@ -465,6 +475,12 @@ export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOp
     let tracked = false;
     const leaving: Leaving[] = [];
     for (const record of records) {
+      if (record.type === "attributes" && record.target === root) {
+        cancelAnimationFrame(paint);
+        paint = requestAnimationFrame(() => {
+          paint = 0;
+        });
+      }
       if (!tracked && [...record.addedNodes].some(hasTracked)) tracked = true;
       for (const node of record.removedNodes) {
         if (!hasTracked(node)) continue;
@@ -475,7 +491,11 @@ export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOp
     if (tracked) play(leaving);
     else refresh();
   });
-  observer.observe(root, { childList: true, subtree: true });
+  observer.observe(root, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ["data-zoom-pending"],
+  });
   if (root instanceof Element) root.setAttribute(MOTION_SCOPE_ATTR, "");
 
   const onDragEnd = () => {
@@ -499,6 +519,7 @@ export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOp
 
   return () => {
     observer.disconnect();
+    cancelAnimationFrame(paint);
     if (root instanceof Element) root.removeAttribute(MOTION_SCOPE_ATTR);
     cancelAnimationFrame(frame);
     root.removeEventListener("dragstart", onDragStart, true);

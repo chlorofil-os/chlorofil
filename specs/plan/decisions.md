@@ -361,7 +361,7 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      padding's top, the same inset on the right), down to the lowest point the body can be seen,
      less its bottom padding. The stage's image is drawn unscaled, offset by the padding, inside
      that box. Zoom out and jumps keep the whole body — 02-card-types §1 "Motion".
-226. **Zoom in shows the new card early.** The stage's content fades in over the first 15% of a zoom in (drawn unscaled, so the
+226. **Zoom in shows the new card early** (its 15% timings amended by decision 292). The stage's content fades in over the first 15% of a zoom in (drawn unscaled, so the
      growing card uncovers it without stretching). The
      chrome marked `data-zoom-swap` (React: stage title bar, `classic` top bar, navigation panel;
      Web Components: the stage title bar, inside the scoped transition) is its own layer that swaps
@@ -369,6 +369,15 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      snapshot to the end; no cross-fade (two texts never overlap). The Web Components stage keeps
      its title bar node across the frame's rebuild and refills it, as a scoped transition aborts
      when a named element is removed in its update — 02-card-types §1.
+292. **A zoom in grows one card into the stage.** A zoom in from a tile, at any depth, takes
+     320ms `cubic-bezier(0.2, 0, 0, 1)`, so the card is seen to grow instead of jumping most of
+     the way in the first frames; other zooms keep `transition-state`. The moving card takes
+     each end's look: fill, border ring and corner radii start as the tile and end as the stage
+     body (its background, the stage frame's corners), so it lands as the stage instead of
+     dissolving into it and its corners match the card at both ends. A zoom in ends on the whole
+     stage body, not its content area, so no padding ring snaps in at the end. The tile's image
+     fills the growing card and fades out by 20%, the stage's fades in from 12% to 50%, and the
+     chrome swaps at 30% — 02-card-types §1.
 227. **Shell conformance spec** (phase F0 of decision 222). The feature × shell matrix and the DOM
      contract the e2e suites query (data-* hooks, ids, roles, accessible names, ARIA states) are a
      spec file of their own, `specs/spec/10-shell-conformance.md`, not a section of 05-shell. It is collected from what the suites query in the React and Web

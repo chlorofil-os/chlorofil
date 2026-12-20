@@ -4,11 +4,13 @@
  * allowed; the element zoomed from (the clicked tile, or the stage body on a zoom out) and the one
  * zoomed to (the stage body, or the tile of the card left) share `view-transition-name:
  * chlorofil-zoom`, so the tile morphs into the stage and back. The stage end is the body under the
- * title bar, which stays in place; the morph is a solid `card` box from one box to the other, the
- * page itself does not cross-fade. A document transition sees no names inside shadow trees, so the
+ * title bar, which stays in place; the morph is a solid box from one box to the other, its fill,
+ * edge and corners turning from one end's look to the other's, the page itself does not
+ * cross-fade. A document transition sees no names inside shadow trees, so the
  * Web Components shell passes a `scope` (an element in the same shadow tree as both, connected
  * throughout) and the transition is that element's (`Element.startViewTransition`); without it
- * there, no transition. 220ms `ease-out-expo` times the motion scale (decision 207), set on the
+ * there, no transition. A zoom in from a tile takes `ZOOM_IN_MS` with `ZOOM_IN_EASE`, other
+ * zooms 220ms `ease-out-expo`, both times the motion scale (decision 207), set on the
  * transition's animations themselves, so no document stylesheet is needed; reduced motion or the
  * motion scale 0 runs none. Otherwise the focus changes at once and the stage body plays the
  * `zoomMotion` keyframes; while a transition applies its change, `zoomTransitionRunning()` tells
@@ -50,14 +52,26 @@ function swapParts(owner: Element | Document): Map<string, Element> {
 const swapName = (key: string): string => `chlorofil-swap-${key}`;
 
 /**
- * When, as a share of the time, a zoom in shows the new state: the chrome swaps and the stage's
- * content has faded in (drawn unscaled inside the growing card, so it never shows stretched).
+ * A zoom in's reveal, as shares of its time: the tile's image, filling the growing card, fades out
+ * by `ZOOM_IN_OLD_GONE` while the card keeps growing as a solid surface; the stage's image (drawn unscaled
+ * inside the card, so it never shows stretched) fades in from `ZOOM_IN_NEW_FROM` to
+ * `ZOOM_IN_NEW_SHOWN`; the marked chrome swaps at `ZOOM_IN_SWAP`.
  */
-const ZOOM_IN_SHOWN = 0.15;
+const ZOOM_IN_OLD_GONE = 0.2;
+const ZOOM_IN_NEW_FROM = 0.12;
+const ZOOM_IN_NEW_SHOWN = 0.5;
+const ZOOM_IN_SWAP = 0.3;
 
 /** `transition-state` (DS §1.7): duration, before the motion scale (decision 207), and curve. */
 export const ZOOM_MS = 220;
 export const ZOOM_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
+
+/**
+ * Every zoom in from a tile to the stage, at any depth: a longer duration and a curve that starts
+ * moving at once without the front-loaded jump of `ZOOM_EASE`, so the card is seen to grow.
+ */
+export const ZOOM_IN_MS = 320;
+export const ZOOM_IN_EASE = "cubic-bezier(0.2, 0, 0, 1)";
 
 /**
  * Tasks to wait, after the focus change, for the zoom's target to appear: a shell may mount the new
@@ -123,119 +137,105 @@ interface Box {
   readonly top: number;
   readonly width: number;
   readonly height: number;
-  /**
-   * The end's snapshot when the box is only its inner part (the stage body inside its padding):
-   * its full size and where the box sits in it, so the image is drawn unscaled, offset, and
-   * clipped.
-   */
-  readonly snapshot?: Inset;
 }
 
-/** A snapshot's full size and the offset of the box inside it. */
-interface Inset {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-/**
- * The lowest y at which `el` can be seen: the viewport's bottom or a clipping ancestor's, whichever
- * is higher.
- */
-function visibleBottom(el: Element): number {
-  let bottom = window.innerHeight;
-  for (let node = el.parentElement; node; node = node.parentElement) {
-    if (getComputedStyle(node).overflowY !== "visible") {
-      bottom = Math.min(bottom, node.getBoundingClientRect().bottom);
-    }
-  }
-  return bottom;
-}
-
-/**
- * Marks the stage body; a zoom ends on its content area, inside its padding and scrollbar gutter.
- */
-const STAGE_BODY_ATTR = "data-stage-body";
-
-/**
- * `el`'s border box relative to `owner` (the viewport for the document), or null; with `inner`, for
- * the stage body, the visible area inside its padding and gutters (where its content sits: its
- * first child's left, the padding's top; the same inset on the right, the padding's bottom above
- * the lowest point it can be seen, `visibleBottom`).
- */
-function boxIn(
-  owner: Element | Document,
-  el: Element | null | undefined,
-  inner = false,
-): Box | null {
+/** `el`'s border box relative to `owner` (the viewport for the document), or null. */
+function boxIn(owner: Element | Document, el: Element | null | undefined): Box | null {
   if (!el) return null;
   const box = el.getBoundingClientRect();
   const origin = owner instanceof Element ? owner.getBoundingClientRect() : { left: 0, top: 0 };
-  const outer = {
+  return {
     left: box.left - origin.left,
     top: box.top - origin.top,
     width: box.width,
     height: box.height,
-  };
-  if (!inner || !el.hasAttribute(STAGE_BODY_ATTR)) return outer;
-  const style = getComputedStyle(el);
-  const content = el.firstElementChild?.getBoundingClientRect();
-  const x = content ? content.left - box.left : parseFloat(style.paddingLeft) || 0;
-  const y = parseFloat(style.paddingTop) || 0;
-  const bottom = parseFloat(style.paddingBottom) || 0;
-  const width = box.width - 2 * x;
-  const shown = Math.min(box.bottom, visibleBottom(el)) - box.top;
-  const height = shown - y - bottom;
-  if (width <= 0 || height <= 0) return outer;
-  return {
-    left: outer.left + x,
-    top: outer.top + y,
-    width,
-    height,
-    snapshot: { x, y, width: box.width, height: box.height },
   };
 }
 
 /** `box`'s area, 0 for none. */
 const area = (box: Box | null): number => (box ? box.width * box.height : 0);
 
-/** The moving card's fill and edge (`zoomLook`). */
+/** The moving card's fill, edge and corners at one end of a zoom (`zoomLook`). */
 interface ZoomLook {
   readonly surface: string;
   readonly edge: string;
+  readonly radius: string;
 }
 
+/** The corners of a box, in `border-radius` shorthand order. */
+const CORNERS = [
+  ["top", "left"],
+  ["top", "right"],
+  ["bottom", "right"],
+  ["bottom", "left"],
+] as const;
+
 /**
- * The moving card's look for a zoom from `el`: `--chlorofil-zoom-surface` (a fill) and
- * `--chlorofil-zoom-edge` (a `box-shadow`, e.g. an outline ring) as `el` inherits them from any
- * ancestor, as `--chlorofil-motion-scale` (DS §1.7); unset, the `card` surface and no edge. Read
- * from the source because the transition's pseudo-elements hang off the document element (or the
- * scope), outside the mount's container where an app sets them.
+ * The corner radii `el` is seen with: its own, or where it has none and sits flush in that corner
+ * of its nearest clipping ancestor (the stage body in the rounded stage frame), the ancestor's
+ * radius inside its border.
+ */
+function cornersOf(el: Element): string {
+  const box = el.getBoundingClientRect();
+  const style = getComputedStyle(el);
+  let clip = el.parentElement;
+  while (clip) {
+    const s = getComputedStyle(clip);
+    if (s.overflowX !== "visible" || s.overflowY !== "visible") break;
+    clip = clip.parentElement;
+  }
+  const outer = clip?.getBoundingClientRect();
+  const clipStyle = clip ? getComputedStyle(clip) : null;
+  return CORNERS.map(([v, h]) => {
+    const own = parseFloat(style.getPropertyValue(`border-${v}-${h}-radius`)) || 0;
+    if (own > 0 || !outer || !clipStyle) return `${String(own)}px`;
+    if (Math.abs(outer[v] - box[v]) > 2 || Math.abs(outer[h] - box[h]) > 2) return "0px";
+    const radius = parseFloat(clipStyle.getPropertyValue(`border-${v}-${h}-radius`)) || 0;
+    const border = parseFloat(clipStyle.getPropertyValue(`border-${v}-width`)) || 0;
+    return `${String(Math.max(0, radius - border))}px`;
+  }).join(" ");
+}
+
+/** Whether a computed color is fully transparent. */
+const clear = (color: string): boolean =>
+  color === "transparent" || /[,/]\s*0\)$/.test(color.replace(/\s+\)/, ")"));
+
+/**
+ * The moving card's look at end `el` (the tile, or the stage body), so it starts as the tile it
+ * was and arrives as the stage it becomes: `--chlorofil-zoom-surface` (a fill) and
+ * `--chlorofil-zoom-edge` (a `box-shadow`) as `el` inherits them, as `--chlorofil-motion-scale`
+ * (DS §1.7); unset, `el`'s own background (the `card` surface when it has none) and its border as
+ * an inset ring; and the corners it is seen with (`cornersOf`). Read from the ends because the
+ * transition's pseudo-elements hang off the document element (or the scope), outside the mount's
+ * container where an app sets them.
  */
 function zoomLook(el: Element | null | undefined): ZoomLook {
-  const style = el ? getComputedStyle(el) : null;
-  const read = (name: string, unset: string): string => {
-    const value = style?.getPropertyValue(name).trim() ?? "";
-    return value === "" ? unset : value;
-  };
+  if (!el) return { surface: "hsl(var(--card))", edge: "none", radius: "0px" };
+  const style = getComputedStyle(el);
+  const read = (name: string): string => style.getPropertyValue(name).trim();
+  const background = style.backgroundColor;
+  const width = parseFloat(style.borderTopWidth) || 0;
+  const ring = `inset 0 0 0 ${String(width)}px ${width > 0 ? style.borderTopColor : "transparent"}`;
   return {
-    surface: read("--chlorofil-zoom-surface", "hsl(var(--card))"),
-    edge: read("--chlorofil-zoom-edge", "none"),
+    surface:
+      read("--chlorofil-zoom-surface") || (clear(background) ? "hsl(var(--card))" : background),
+    edge: read("--chlorofil-zoom-edge") || ring,
+    radius: cornersOf(el),
   };
 }
 
 /**
- * The shared element's group at `box`: its geometry, on a solid surface (`look`) with the tile's
- * corner radius, so the morph reads as one card growing or shrinking, not two snapshots fading.
+ * The shared element's group at `box`: its geometry, on a solid surface with the edge and corners
+ * of that end (`look`), so the morph reads as one card growing or shrinking, not two snapshots
+ * fading.
  */
 const placed = (box: Box, look: ZoomLook): Keyframe => ({
-  transform: `translate(${box.left}px, ${box.top}px)`,
-  width: `${box.width}px`,
-  height: `${box.height}px`,
+  transform: `translate(${String(box.left)}px, ${String(box.top)}px)`,
+  width: `${String(box.width)}px`,
+  height: `${String(box.height)}px`,
   backgroundColor: look.surface,
   boxShadow: look.edge,
-  borderRadius: "0.5rem",
+  borderRadius: look.radius,
   overflow: "hidden",
 });
 
@@ -243,28 +243,32 @@ const placed = (box: Box, look: ZoomLook): Keyframe => ({
 const held = (opacity: number): Keyframe[] => [{ opacity }, { opacity }];
 
 /**
- * Sets every view-transition animation of `owner` (the document or the scope) to
- * `transition-state` times the motion `scale`, and makes only the shared element move: the page
- * snapshot (`root`) does not cross-fade — a zoom in keeps the page left on screen until the grown
- * tile covers it, a zoom out shows the page arrived at under the shrinking frame — and both images
- * of the shared element fill its morphing box (top-left anchored), the old one gone at once and the
- * new one fading in once the box has arrived (`OLD_GONE`, `NEW_FROM`), so the card's surface morphs
- * without a stretched snapshot; a zoom in to the stage's content area (drawn unscaled, clipped by
- * the box) fades the new one in by `ZOOM_IN_SHOWN` instead. The marked chrome (`swaps`) swaps old
- * for new in one frame, at `ZOOM_IN_SHOWN` on a zoom in, at once otherwise. Both ends the same box
- * (a jump): with `slide` (its step in tree order) the old image slides out and the new one in
- * across the box, which clips them; without, they cross-fade.
+ * Sets every view-transition animation of `owner` (the document or the scope) to the zoom's time
+ * times the motion `scale` — `ZOOM_IN_MS` and `ZOOM_IN_EASE` for a zoom in, `transition-state`
+ * otherwise — and makes only the shared element move: the page snapshot (`root`) does not
+ * cross-fade — a zoom in keeps the page left on screen until the grown tile covers it, a zoom out
+ * shows the page arrived at under the shrinking frame. The shared element's group morphs from one
+ * end's box and look to the other's (`looks`). On a zoom in the tile's image fills the box and fades
+ * out by `ZOOM_IN_OLD_GONE`, the stage's, drawn unscaled from its top-left corner, fades in from
+ * `ZOOM_IN_NEW_FROM` to `ZOOM_IN_NEW_SHOWN`, and the marked chrome (`swaps`) swaps old for new in
+ * one frame at `ZOOM_IN_SWAP`. On a zoom out both fill the box, the old one gone at once and the
+ * new one fading in once the box has arrived (`OLD_GONE`, `NEW_FROM`), and the chrome swaps at
+ * once. Both ends the same box (a jump): with `slide` (its step in tree order) the old image
+ * slides out and the new one in across the box, which clips them; without, they cross-fade.
  */
 function retime(
   owner: Element | Document,
   zoomIn: boolean,
   ends: { readonly from: Box | null; readonly to: Box | null },
   scale: number,
-  look: ZoomLook,
+  looks: { readonly from: ZoomLook; readonly to: ZoomLook },
   slide: SlideStep | undefined,
   swaps: ReadonlySet<string>,
 ): void {
-  const duration = ZOOM_MS * scale;
+  const jump = sameBox(ends.from, ends.to);
+  const growing = zoomIn && !jump;
+  const duration = (growing ? ZOOM_IN_MS : ZOOM_MS) * scale;
+  const easing = growing ? ZOOM_IN_EASE : ZOOM_EASE;
   const host = owner instanceof Document ? owner.documentElement : owner;
   const animations =
     owner instanceof Element ? owner.getAnimations({ subtree: true }) : owner.getAnimations();
@@ -272,18 +276,18 @@ function retime(
     const effect = animation.effect;
     const pseudo = effect instanceof KeyframeEffect ? effect.pseudoElement : null;
     if (!(effect instanceof KeyframeEffect) || !pseudo?.startsWith("::view-transition")) continue;
-    effect.updateTiming({ duration, easing: ZOOM_EASE });
+    effect.updateTiming({ duration, easing });
     if (pseudo === "::view-transition-old(root)") effect.setKeyframes(held(zoomIn ? 1 : 0));
     if (pseudo === "::view-transition-new(root)") effect.setKeyframes(held(zoomIn ? 0 : 1));
   }
   if (ends.from && ends.to) {
-    host.animate([placed(ends.from, look), placed(ends.to, look)], {
+    host.animate([placed(ends.from, looks.from), placed(ends.to, looks.to)], {
       duration,
-      easing: ZOOM_EASE,
+      easing,
       pseudoElement: `::view-transition-group(${ZOOM_TRANSITION_NAME})`,
     });
   }
-  const swapAt = zoomIn ? ZOOM_IN_SHOWN : 0;
+  const swapAt = zoomIn ? ZOOM_IN_SWAP : 0;
   const swap = (from: number, to: number): Keyframe[] => [
     { opacity: from, offset: 0 },
     { opacity: from, offset: swapAt },
@@ -300,55 +304,57 @@ function retime(
       pseudoElement: `::view-transition-new(${swapName(key)})`,
     });
   }
-  const fit = (end: Box | null, opacity: number, offset: number, shift = 0): Keyframe => {
-    const shot = end?.snapshot;
-    if (!shot) {
-      return {
-        height: "100%",
-        objectFit: "cover",
-        objectPosition: "left top",
-        transform: `translateX(${String(shift * 100)}%)`,
-        opacity,
-        offset,
-      };
-    }
-    return {
-      width: `${String(shot.width)}px`,
-      height: `${String(shot.height)}px`,
-      objectFit: "fill",
-      transform: `translate(${String(shift * end.width - shot.x)}px, ${String(-shot.y)}px)`,
-      opacity,
-      offset,
-    };
-  };
-  const old = (opacity: number, offset: number, shift = 0) =>
-    fit(ends.from, opacity, offset, shift);
-  const next = (opacity: number, offset: number, shift = 0) => fit(ends.to, opacity, offset, shift);
-  const jump = sameBox(ends.from, ends.to);
+  const fit = (opacity: number, offset: number, shift = 0): Keyframe => ({
+    height: "100%",
+    objectFit: "cover",
+    objectPosition: "left top",
+    transform: `translateX(${String(shift * 100)}%)`,
+    opacity,
+    offset,
+  });
+  const native = (end: Box | null, opacity: number, offset: number): Keyframe => ({
+    width: end ? `${String(end.width)}px` : "100%",
+    height: end ? `${String(end.height)}px` : "100%",
+    objectFit: "fill",
+    transform: "none",
+    opacity,
+    offset,
+  });
+  if (growing) {
+    host.animate([fit(1, 0), fit(0, ZOOM_IN_OLD_GONE), fit(0, 1)], {
+      duration,
+      pseudoElement: `::view-transition-old(${ZOOM_TRANSITION_NAME})`,
+    });
+    host.animate(
+      [
+        native(ends.to, 0, 0),
+        native(ends.to, 0, ZOOM_IN_NEW_FROM),
+        native(ends.to, 1, ZOOM_IN_NEW_SHOWN),
+        native(ends.to, 1, 1),
+      ],
+      { duration, pseudoElement: `::view-transition-new(${ZOOM_TRANSITION_NAME})` },
+    );
+    return;
+  }
   if (jump && slide) {
-    host.animate([old(1, 0, 0), old(1, 1, -slide)], {
+    host.animate([fit(1, 0, 0), fit(1, 1, -slide)], {
       duration,
       easing: ZOOM_EASE,
       pseudoElement: `::view-transition-old(${ZOOM_TRANSITION_NAME})`,
     });
-    host.animate([next(1, 0, slide), next(1, 1, 0)], {
+    host.animate([fit(1, 0, slide), fit(1, 1, 0)], {
       duration,
       easing: ZOOM_EASE,
       pseudoElement: `::view-transition-new(${ZOOM_TRANSITION_NAME})`,
     });
     return;
   }
-  host.animate(jump ? [old(1, 0), old(0, 1)] : [old(1, 0), old(0, OLD_GONE), old(0, 1)], {
+  host.animate(jump ? [fit(1, 0), fit(0, 1)] : [fit(1, 0), fit(0, OLD_GONE), fit(0, 1)], {
     duration,
     pseudoElement: `::view-transition-old(${ZOOM_TRANSITION_NAME})`,
   });
-  const unscaled = zoomIn && !!ends.to?.snapshot;
   host.animate(
-    jump
-      ? [next(0, 0), next(1, 1)]
-      : unscaled
-        ? [next(0, 0), next(1, ZOOM_IN_SHOWN), next(1, 1)]
-        : [next(0, 0), next(0, NEW_FROM), next(1, NEW_SHOWN), next(1, 1)],
+    jump ? [fit(0, 0), fit(1, 1)] : [fit(0, 0), fit(0, NEW_FROM), fit(1, NEW_SHOWN), fit(1, 1)],
     {
       duration,
       pseudoElement: `::view-transition-new(${ZOOM_TRANSITION_NAME})`,
@@ -445,7 +451,7 @@ export function zoomTransition(
     return false;
   }
   const sourceBox = boxIn(owner, source);
-  const look = zoomLook(source ?? (owner instanceof Element ? owner : null));
+  const sourceLook = zoomLook(source ?? (owner instanceof Element ? owner : null));
   const paints = source instanceof HTMLElement ? source.style.contentVisibility : "";
   if (source instanceof HTMLElement) source.style.contentVisibility = "visible";
   nameOf(source, ZOOM_TRANSITION_NAME);
@@ -483,12 +489,11 @@ export function zoomTransition(
   }
   transition.ready.then(
     () => {
-      const outerBox = boxIn(owner, target);
-      const zoomIn = area(sourceBox) < area(outerBox);
-      const targetBox =
-        zoomIn && !sameBox(sourceBox, outerBox) ? boxIn(owner, target, true) : outerBox;
+      const targetBox = boxIn(owner, target);
+      const zoomIn = area(sourceBox) < area(targetBox);
       const swaps = new Set([...before.keys(), ...after.keys()]);
-      retime(owner, zoomIn, { from: sourceBox, to: targetBox }, scale, look, slide, swaps);
+      const looks = { from: sourceLook, to: target ? zoomLook(target) : sourceLook };
+      retime(owner, zoomIn, { from: sourceBox, to: targetBox }, scale, looks, slide, swaps);
     },
     () => undefined,
   );
