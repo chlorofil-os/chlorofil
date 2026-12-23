@@ -191,6 +191,12 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      6px × 4px gaps; a tile's toolbar also shows at rest under `(pointer: coarse)`, as browsers
      on touch screens may report hover. One `stageBar` class serves the six shells' title bars.
      Apps no longer override shell internals to give a card the screen — 05-shell §2.8.
+295. **A link names its target in a fact** (Defaulted; see 151, 220). A link's summary keeps its
+     "Link" status and gains one fact, `link.target` (`LINK_TARGET_FACT` in core), the target as a
+     `CardRef`. A parent that lists its links (a queue, a playlist) reads each target with
+     `ctx.read` through its children's summaries, where before only the link's own views could
+     reach it (`ctx.link`) and apps walked the store instead. Not a number, so containers never
+     sum it; backlinks already matched through the data — 04-facts-query §6.
 166. **Runtime fields.** A card may carry a field schema (JSON Schema subset) for its children of a
     type (`fieldsFor`); generic form and table rendering; values in the child's `data.fields` —
     02-card-types, 03-views.

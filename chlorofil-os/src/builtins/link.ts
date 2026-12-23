@@ -17,6 +17,7 @@ import {
   isLinkData,
   linkData,
   LINK_TYPE,
+  LINK_TARGET_FACT,
   type LinkData,
   type LinkTarget,
   type ReadContext,
@@ -36,9 +37,13 @@ import { INLINE_ICONS } from "./inlineIcons";
 
 /**
  * A link's own summary, the one rollups and tools see: its target's summary is shown by its views
- * (`ctx.link`), not summed into its ancestors, which would count the target's facts twice.
+ * (`ctx.link`), not summed into its ancestors, which would count the target's facts twice. Its one
+ * fact is the target as a `CardRef` (decision 295), so a parent's view can read the target
+ * (`ctx.read`) without the link's data; containers sum only numbers, so it never rolls up.
  */
-const LINK_SUMMARY: Summary = { status: { label: "Link", tone: "info" } };
+function linkSummary(data: LinkData): Summary {
+  return { status: { label: "Link", tone: "info" }, facts: { [LINK_TARGET_FACT]: data.target } };
+}
 
 type LinkOk = Extract<LinkTarget, { state: "ok" }>;
 
@@ -247,7 +252,7 @@ export const linkType: CardTypeDef<LinkData> = {
   defaultData: () => linkData(""),
   isValid: isLinkData,
   acceptsChildren: false,
-  summarize: () => LINK_SUMMARY,
+  summarize: linkSummary,
   recommendedActions: (ctx) =>
     ctx.link?.state === "missing" ? [deleteLink(ctx.id, ctx.link.trashId)] : [],
   actions: {

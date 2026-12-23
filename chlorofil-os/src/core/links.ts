@@ -23,6 +23,12 @@ export interface LinkData {
   readonly target: CardRef;
 }
 
+/**
+ * The summary fact a link card carries its target in, a `CardRef` (spec 04-facts-query §6,
+ * decision 295): a parent's view reads the target through it.
+ */
+export const LINK_TARGET_FACT = "link.target";
+
 /** A link to a link resolves to that link's target; a chain longer than this counts as broken. */
 const MAX_HOPS = 8;
 

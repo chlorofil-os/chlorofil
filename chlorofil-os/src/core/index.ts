@@ -169,6 +169,7 @@ export {
 export {
   isLinkData,
   linkData,
+  LINK_TARGET_FACT,
   type LinkData,
   type LinkTarget,
   linkTargetId,
