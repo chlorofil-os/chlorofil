@@ -38,7 +38,7 @@ import {
 import { ControllerState, WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { cardMotion } from "@/shell-common/cardMotion";
-import { stageBody, stageFrame, trashRing, zoomMotion } from "@/shell-common/classes";
+import { stageBar, stageBody, stageFrame, trashRing, zoomMotion } from "@/shell-common/classes";
 import type { DragSnapshot } from "@/shell-common/dragController";
 import {
   firstPaintTiles,
@@ -203,7 +203,7 @@ export class LitStage extends ShellElement {
       <header
         ${attrs(BAR_ATTRS)}
         ${cardMenuTriggers(shell, node.id, "contextmenu")}
-        class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-3"
+        class=${stageBar(false)}
       >
         ${this.leading
           ? html`<div class="flex min-w-0 max-w-max flex-[1_1_24rem] items-center gap-3">

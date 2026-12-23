@@ -19,6 +19,7 @@ import { cn } from "@/lib/cn";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { keepsNativeContextMenu, remPx } from "@/lib/dom";
 import { EditableText, IconButton } from "@/components/ui";
+import { stageBar } from "@/shell-common/classes";
 import {
   type ShellStrings,
   showsCardId,
@@ -77,10 +78,7 @@ export function CardTitleBar({
     <header
       ref={headerRef}
       {...(docked ? {} : { [ZOOM_SWAP_ATTR]: "stage-bar" })}
-      className={cn(
-        "flex shrink-0 items-center border-b border-border bg-card py-3",
-        docked ? "gap-2 px-3" : "flex-wrap gap-x-3 gap-y-2 px-4",
-      )}
+      className={stageBar(docked)}
       onContextMenu={(e) => {
         if (keepsNativeContextMenu(e.target)) return;
         e.preventDefault();

@@ -184,6 +184,13 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      also subscribes to `entrySources` (the same array until a `from` card changes); the other
      shells already redraw their entries on every workspace change. Additive — 02-card-types §2.7,
      05-shell §4.11.
+294. **Compact chrome on phones** (Defaulted; see 223). On a narrow (< 640px) or short (≤ 560px,
+     a phone held sideways) viewport the `cards` shell frame and the `classic` stage row drop their
+     8px margin, the stage body's padding falls from 24px to 6px × 8px (`--chlorofil-scroll-pad`
+     0.5rem, no reserved scrollbar gutter) and the stage title bar tightens to 8px padding and
+     6px × 4px gaps; a tile's toolbar also shows at rest under `(pointer: coarse)`, as browsers
+     on touch screens may report hover. One `stageBar` class serves the six shells' title bars.
+     Apps no longer override shell internals to give a card the screen — 05-shell §2.8.
 166. **Runtime fields.** A card may carry a field schema (JSON Schema subset) for its children of a
     type (`fieldsFor`); generic form and table rendering; values in the child's `data.fields` —
     02-card-types, 03-views.

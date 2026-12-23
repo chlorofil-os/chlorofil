@@ -155,12 +155,13 @@ export const dockedTileTitle = "min-w-0 flex-1 truncate text-sm text-foreground"
  * A card's toolbar group (spec 05-shell §4.1). On a tile (`compact`, decision 181) it shows on
  * demand: transparent at rest (the rollup count under it shows), opaque on the bar's own surface
  * while the tile is hovered, holds keyboard focus or has a menu open (`aria-expanded`), and always
- * without hover (touch); opacity only, so its buttons stay in the tab order and the accessibility
+ * without hover or with a coarse pointer (touch, also on browsers that report hover for a touch
+ * screen; decision 294); opacity only, so its buttons stay in the tab order and the accessibility
  * tree.
  */
 export function cardToolbar(compact: boolean): string {
   return compact
-    ? "relative ml-auto flex shrink-0 items-center gap-0 bg-inherit opacity-0 motion-safe:transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100"
+    ? "relative ml-auto flex shrink-0 items-center gap-0 bg-inherit opacity-0 motion-safe:transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"
     : "ml-auto flex shrink-0 items-center gap-0.5";
 }
 
@@ -314,12 +315,14 @@ export const crumbCurrent = `h-7 min-w-0 max-w-[320px] truncate rounded-sm px-1.
  * while the boot runs, and the boot failure's centred card (spec 09-architecture §5).
  */
 export const shellRoot: Readonly<Record<ShellLayout, string>> = {
-  cards: "flex h-full flex-col bg-chlorofil-desktop p-2 text-foreground",
+  cards:
+    "flex h-full flex-col bg-chlorofil-desktop p-2 text-foreground max-sm:p-0 [@media(max-height:560px)]:p-0",
   classic: "flex h-full flex-col bg-background text-foreground",
 };
 export const shellStageRow: Readonly<Record<ShellLayout, string>> = {
   cards: "flex min-h-0 flex-1 gap-2",
-  classic: "flex min-w-0 flex-1 gap-2 bg-chlorofil-desktop p-2",
+  classic:
+    "flex min-w-0 flex-1 gap-2 bg-chlorofil-desktop p-2 max-sm:p-0 [@media(max-height:560px)]:p-0",
 };
 export const shellBooting = "h-full bg-chlorofil-desktop";
 export const bootFailureFrame = "flex h-full items-center justify-center bg-chlorofil-desktop p-4";
@@ -334,10 +337,24 @@ export const bootFailurePanel =
  * (`--chlorofil-scrollbar`, measured by the mount: shell-common/scrollbar.ts), so the content's
  * space matches on all four sides. Both publish their padding as `--chlorofil-scroll-pad`, which
  * `layoutFrame` repeats at its own bottom.
+ *
+ * Compact chrome (spec 05-shell §2.8, decision 294): on a narrow (< 640px) or short (≤ 560px,
+ * a phone held sideways) viewport the shell frame drops its 8px margin, the stage body's padding
+ * falls to 6px × 8px (`--chlorofil-scroll-pad` 0.5rem) with no reserved scrollbar gutter, and the
+ * stage bar (`stageBar`) tightens its padding and gaps, so the card gets the screen.
  */
 export const stageFrame =
   "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-sm";
-export const stageBody = `flex flex-1 flex-col overflow-auto bg-chlorofil-desktop py-6 px-[max(0px,calc(1.5rem-var(--chlorofil-scrollbar,0px)))] [--chlorofil-scroll-pad:1.5rem] [scrollbar-gutter:stable_both-edges] ${scrollArea}`;
+export const stageBody = `flex flex-1 flex-col overflow-auto bg-chlorofil-desktop py-6 px-[max(0px,calc(1.5rem-var(--chlorofil-scrollbar,0px)))] [--chlorofil-scroll-pad:1.5rem] [scrollbar-gutter:stable_both-edges] max-sm:px-2 max-sm:py-1.5 max-sm:[--chlorofil-scroll-pad:0.5rem] max-sm:[scrollbar-gutter:auto] [@media(max-height:560px)]:px-2 [@media(max-height:560px)]:py-1.5 [@media(max-height:560px)]:[--chlorofil-scroll-pad:0.5rem] [@media(max-height:560px)]:[scrollbar-gutter:auto] ${scrollArea}`;
+/**
+ * The full card's title bar (spec 05-shell §4.1): wrapping on the stage, one row in the dock; on
+ * the stage it tightens under compact chrome (above).
+ */
+export function stageBar(docked: boolean): string {
+  return docked
+    ? "flex shrink-0 items-center gap-2 border-b border-border bg-card px-3 py-3"
+    : "flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-3 max-sm:gap-x-1.5 max-sm:gap-y-1 max-sm:px-2 max-sm:py-2 [@media(max-height:560px)]:gap-x-1.5 [@media(max-height:560px)]:gap-y-1 [@media(max-height:560px)]:px-2 [@media(max-height:560px)]:py-2";
+}
 /**
  * The grid of child tiles (decisions 212, 218, DS §2.4.2): as many columns as fit at least
  * `--chlorofil-tile-column` (288px) wide, stretched to share the whole width (`minmax(column,

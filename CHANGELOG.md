@@ -11,6 +11,13 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+### Changed
+
+- Phones get the screen (decision 294): on a viewport under 640px wide or at most 560px high
+  the shell drops its margin around the stage, the stage body's padding falls to 6px × 8px and
+  the stage title bar tightens. Tile toolbars also show at rest with a coarse pointer, for touch
+  browsers that report hover. New shared class `stageBar` for the full card's title bar.
+
 ## [0.4.2] - 2026-12-23
 
 ### Added

@@ -125,6 +125,7 @@ import {
   tileFrame,
   tileGridItem,
   tileGridPacking,
+  stageBar,
   tileResizeHandle,
   trashRing,
   zoomMotion,
@@ -867,10 +868,7 @@ export class ChlorofilCard extends ElementBase {
     );
     const header = this.#titleBar(
       stage && !docked,
-      cn(
-        "flex shrink-0 items-center border-b border-border bg-card py-3",
-        docked ? "gap-2 px-3" : "flex-wrap gap-x-3 gap-y-2 px-4",
-      ),
+      stageBar(docked),
       h("slot", { name: "leading" }),
       h("div", { class: "flex shrink-0 items-center gap-2" }, icon, number, leadBadge),
       h(

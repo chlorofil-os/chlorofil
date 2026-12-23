@@ -354,6 +354,10 @@ Narrow < 640px; touch = `touch` or `pen`. Panel: sheet `min(320px, 100vw − 48p
 `bg-black/50` scrim (tap closes, swallowed), not trapped. Switcher full width, ≤ `100dvh`.
 Long-press (500ms, < 10px) opens the card menu at the point; the next click and a native
 `contextmenu` from it are swallowed. Coarse pointer: rows and menu items ≥ 44px. No hover peek.
+Compact chrome (decision 294) on a narrow or short (≤ 560px high) viewport: no shell margin
+around the stage, stage body padding 6px × 8px with no reserved scrollbar gutter, stage title
+bar padding 8px and gaps 6px × 4px. A tile's toolbar shows at rest without hover or with a coarse
+pointer.
 
 ### 2.9 Recent cards
 

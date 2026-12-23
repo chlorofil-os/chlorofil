@@ -20,7 +20,7 @@
  */
 import { createSignal, type JSX, Show } from "solid-js";
 import { cn } from "@/lib/cn";
-import { stageBody, stageFrame, trashRing } from "@/shell-common/classes";
+import { stageBar, stageBody, stageFrame, trashRing } from "@/shell-common/classes";
 import { showsCardId, showsCardIdLine, shownNumber } from "@/shell-common/strings";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { intoListeners, useDropMark } from "./drag";
@@ -72,11 +72,7 @@ export function Stage(props: {
       data-chlorofil-card={node().id}
       class={cn(stageFrame, props.frameClass)}
     >
-      <header
-        {...barAttrs}
-        on:contextmenu={menuTriggers["on:contextmenu"]}
-        class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-3"
-      >
+      <header {...barAttrs} on:contextmenu={menuTriggers["on:contextmenu"]} class={stageBar(false)}>
         <Show when={props.leading}>
           {(leading) => (
             <div class="flex min-w-0 max-w-max flex-[1_1_24rem] items-center gap-3">
