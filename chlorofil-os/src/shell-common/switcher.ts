@@ -215,7 +215,7 @@ export function switcherCommands(
   const target = `${number} ${focused?.title ?? ""}`.trim();
   const summary = focused ? selectSummary(state.tree, focused.id) : {};
   const entries = focused
-    ? paletteEntries(registry, config.strings, focused, summary, text, target)
+    ? paletteEntries(registry, config.strings, state.tree, focused, summary, text, target)
     : [];
   return [
     ...entries,

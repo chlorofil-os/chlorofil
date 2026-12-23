@@ -249,9 +249,10 @@ renders a generic form and table columns from the schema (03-views).
 ### 2.7 Type-defined commands and badges (decision 161)
 
 ```ts
+type Read<T> = (data: unknown, s: Summary, card: { id: CardId; type: string }) => T;
 type CommandEntry = {
-  label?: string; icon?: IconRef;
-  when?(data: unknown, s: Summary, card: { id: CardId; type: string }): boolean;
+  label?: string | Read<string>; icon?: IconRef | Read<IconRef>; from?: string;
+  when?: Read<boolean>;
 } & ({ action: string; args?: JsonObject }
     | { tool: { name: string; args: JsonObject | ((cardId: CardId) => JsonObject) } });
 type CommandEntries = { menu?: CommandEntry[]; toolbar?: CommandEntry[]; palette?: CommandEntry[] };
@@ -261,7 +262,13 @@ type CommandEntries = { menu?: CommandEntry[]; toolbar?: CommandEntry[]; palette
 entry's `args` may be a function of the id of the card the entry is shown for (decision 199);
 `commandEntryCall(card, entry)` resolves either form to the `ui` call. `when` hides the entry
 while it returns false (or throws); its third argument is the card's id and type, so an entry can
-single out the root by comparing with `ROOT_ID` (decision 270). Entries
+single out the root by comparing with `ROOT_ID` (decision 270). `icon` and `label` may be
+functions of the same arguments. `from` names a card type: `when`, `icon` and `label` then read
+the data and summary of the first live card of that type in tree order (outside the bins, not a
+dock; `selectFirstOfType`) instead of the shown card's, the third argument still the shown card;
+the entry is hidden while there is no such card, and shells redraw it when that card changes, so
+an entry can show another card's state (a play button that turns to pause, decision 293). A `when`,
+`icon` or `label` that throws hides the entry. Entries
 run as caller `ui` with normal confirmation; an entry whose tool is not registered is hidden. The app adds entries with
 `registerCommands({ types?, ...CommandEntries })`. Placement in menu, toolbar and palette: 05-shell.
 `Summary.badge` shows on the icon tile, thumbnail header and navigation-tree row.

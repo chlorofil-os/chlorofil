@@ -435,7 +435,7 @@ export function cardMenuEntries(input: CardMenuInput, actions: CardMenuActions):
         ]
       : []),
     { kind: "separator", key: "s6" },
-    ...menuEntries(registry, strings, node, selectSummary(tree, cardId)).map(
+    ...menuEntries(registry, strings, tree, node, selectSummary(tree, cardId)).map(
       (entry): CardMenuEntry => ({
         kind: "item",
         key: `type-${entry.key}`,

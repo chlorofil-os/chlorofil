@@ -71,11 +71,13 @@ export function useToolbar(
   const typed = createMemo(() => {
     revision();
     const current = node();
+    const tree = state().tree;
     return toolbarEntries(
       registry,
       config.strings,
+      tree,
       current,
-      selectSummary(state().tree, current.id),
+      selectSummary(tree, current.id),
       size === "thumbnail" ? "thumbnail" : "full",
     ).shown;
   });

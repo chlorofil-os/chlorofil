@@ -11,6 +11,13 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+### Added
+
+- Command entries can show another card's state (decision 293): `icon` and `label` may be
+  functions of `(data, summary, card)` like `when`, and `from: "<type>"` makes all three read the
+  first live card of that type, hiding the entry while there is none. A play toolbar entry on the
+  containers can turn to pause while the player card plays. New core selector `selectFirstOfType`.
+
 ### Changed
 
 - Zooming into a card grows one card into the stage at every depth (decision 292): 320ms with a

@@ -3,7 +3,8 @@
  * them: the card-menu (group 5), toolbar and palette entries a card's type and the app declare,
  * each bound to a type action (`cardId` filled; label default the action's title) or a tool (its
  * `args` may be a function of the card's id, decision 199), shown
- * while its `when` holds and disabled with the `canCall` reason; and the summary `badge`.
+ * while its `when` holds and disabled with the `canCall` reason; `icon` and `label` may be read
+ * like `when`, from the card or from its `from` card (decision 293); and the summary `badge`.
  * Framework-free: each shell draws the entries and the badge in its own DOM.
  */
 import {
@@ -12,11 +13,14 @@ import {
   commandEntriesOf,
   type CommandEntry,
   commandEntryCall,
+  type CommandEntryRead,
   type CommandRegistry,
   getCardType,
   type IconRef,
   type JsonObject,
   type PaletteCommand,
+  selectFirstOfType,
+  selectSummary,
   type Summary,
   type SummaryTone,
 } from "@/core";
@@ -36,9 +40,28 @@ export interface TypeEntry {
 
 const ENTRY_ICON: IconRef = { name: "zap" };
 
-/** The label of `entry`: its own, else its action's title, else its tool's. */
-function labelOf(registry: CommandRegistry, node: CardNode, entry: CommandEntry): string {
-  if (entry.label) return entry.label;
+/** What an entry's `when`, `icon` and `label` read: its `from` card's data and summary, or its card's. */
+interface EntrySource {
+  readonly data: unknown;
+  readonly summary: Summary;
+}
+
+/** `value` itself, or what it returns for `source` and the card the entry is shown for. */
+function readOf<T>(value: T | CommandEntryRead<T>, source: EntrySource, node: CardNode): T {
+  return typeof value === "function"
+    ? (value as CommandEntryRead<T>)(source.data, source.summary, { id: node.id, type: node.type })
+    : value;
+}
+
+/** The label of `entry`: its own (read from `source`), else its action's title, else its tool's. */
+function labelOf(
+  registry: CommandRegistry,
+  node: CardNode,
+  entry: CommandEntry,
+  source: EntrySource,
+): string {
+  const own = entry.label === undefined ? undefined : readOf(entry.label, source, node);
+  if (own) return own;
   if (entry.action !== undefined) {
     return getCardType(node.type)?.actions?.[entry.action]?.title ?? entry.action;
   }
@@ -47,22 +70,49 @@ function labelOf(registry: CommandRegistry, node: CardNode, entry: CommandEntry)
 }
 
 /**
- * The entries of `place` for `node` (spec 05-shell §4.11): the type's then the app's, those whose
- * `when` holds for its data, summary and id and type (decision 270; a throwing `when` hides its
- * entry) and whose tool is registered (decision 199), each with its call and `canCall` reason.
+ * The source of `entry` shown on `node` in `tree` (decision 293): the first live card of its
+ * `from` type with that card's summary, undefined while there is none; else `node` with `summary`.
+ */
+function sourceOf(
+  tree: CardNode,
+  node: CardNode,
+  summary: Summary,
+  entry: CommandEntry,
+): EntrySource | undefined {
+  if (entry.from === undefined) return { data: node.data, summary };
+  const card = selectFirstOfType(tree, entry.from);
+  return card ? { data: card.data, summary: selectSummary(tree, card.id) } : undefined;
+}
+
+/**
+ * The entries of `place` for `node` in `tree` (spec 05-shell §4.11): the type's then the app's,
+ * those whose `when` holds for its data, summary and id and type (decision 270) or its `from`
+ * card's data and summary (decision 293, hidden while there is no such card), and whose tool is
+ * registered (decision 199), each with its call, its read `icon` and `label` and its `canCall`
+ * reason. A `when`, `icon` or `label` that throws hides its entry.
  */
 export function typeEntries(
   registry: CommandRegistry,
   strings: ShellStrings,
+  tree: CardNode,
   node: CardNode,
   summary: Summary,
   place: keyof CommandEntries,
 ): TypeEntry[] {
   return commandEntriesOf(node.type, place).flatMap((entry, i): TypeEntry[] => {
+    const source = sourceOf(tree, node, summary, entry);
+    if (!source) return [];
+    let label: string;
+    let icon: IconRef;
     try {
-      if (entry.when && !entry.when(node.data, summary, { id: node.id, type: node.type })) {
+      if (
+        entry.when &&
+        !entry.when(source.data, source.summary, { id: node.id, type: node.type })
+      ) {
         return [];
       }
+      label = labelOf(registry, node, entry, source);
+      icon = entry.icon === undefined ? ENTRY_ICON : readOf(entry.icon, source, node);
     } catch (error) {
       console.error(error);
       return [];
@@ -73,14 +123,36 @@ export function typeEntries(
     return [
       {
         key: `${place}:${i}:${tool}`,
-        label: labelOf(registry, node, entry),
-        icon: entry.icon ?? ENTRY_ICON,
+        label,
+        icon,
         tool,
         args,
         disabledReason: allowed === true ? null : refusalText(strings, allowed),
       },
     ];
   });
+}
+
+const lastSources = new Map<string, readonly (CardNode | undefined)[]>();
+
+/**
+ * The `from` cards the entries of `place` on a card of `type` read in `tree` (decision 293), the
+ * same array while none of them changed: a shell that redraws its entries only on its own card's
+ * changes subscribes to this as well (React: a `useWorkspace` selector). Empty without `from`.
+ */
+export function entrySources(
+  tree: CardNode,
+  type: string,
+  place: keyof CommandEntries,
+): readonly (CardNode | undefined)[] {
+  const key = `${type}\u0000${place}`;
+  const next = commandEntriesOf(type, place).flatMap((entry) =>
+    entry.from === undefined ? [] : [selectFirstOfType(tree, entry.from)],
+  );
+  const last = lastSources.get(key);
+  if (last?.length === next.length && last.every((card, i) => card === next[i])) return last;
+  lastSources.set(key, next);
+  return next;
 }
 
 /**
@@ -90,11 +162,12 @@ export function typeEntries(
 export function toolbarEntries(
   registry: CommandRegistry,
   strings: ShellStrings,
+  tree: CardNode,
   node: CardNode,
   summary: Summary,
   size: "thumbnail" | "full",
 ): { readonly shown: TypeEntry[]; readonly rest: TypeEntry[] } {
-  const all = typeEntries(registry, strings, node, summary, "toolbar");
+  const all = typeEntries(registry, strings, tree, node, summary, "toolbar");
   const max = size === "full" ? 3 : 1;
   return { shown: all.slice(0, max), rest: all.slice(max) };
 }
@@ -106,11 +179,12 @@ export function toolbarEntries(
 export function menuEntries(
   registry: CommandRegistry,
   strings: ShellStrings,
+  tree: CardNode,
   node: CardNode,
   summary: Summary,
 ): TypeEntry[] {
-  const own = typeEntries(registry, strings, node, summary, "menu");
-  const { rest } = toolbarEntries(registry, strings, node, summary, "thumbnail");
+  const own = typeEntries(registry, strings, tree, node, summary, "menu");
+  const { rest } = toolbarEntries(registry, strings, tree, node, summary, "thumbnail");
   return [...own, ...rest.filter((r) => !own.some((o) => o.tool === r.tool))];
 }
 
@@ -121,13 +195,14 @@ export function menuEntries(
 export function paletteEntries(
   registry: CommandRegistry,
   strings: ShellStrings,
+  tree: CardNode,
   node: CardNode,
   summary: Summary,
   query: string,
   target: string,
 ): PaletteCommand[] {
   const q = query.trim().toLowerCase();
-  return typeEntries(registry, strings, node, summary, "palette").flatMap((entry) => {
+  return typeEntries(registry, strings, tree, node, summary, "palette").flatMap((entry) => {
     if (entry.disabledReason !== null) return [];
     const match = q ? matchText(entry.label, q) : undefined;
     if (q && !match) return [];

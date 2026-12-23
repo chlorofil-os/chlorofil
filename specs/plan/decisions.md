@@ -175,6 +175,15 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `when(data, summary, card)` gets the id and type of the card the entry is shown for as a third
      argument, so an app entry can single out the root by `card.id === ROOT_ID`; additive, the
      shells' one call site (`typeEntries`) passes it — 02-card-types §2.7, 05-shell §4.11.
+293. **Entries show another card's state** (Defaulted; see 161, 270). A command entry's `icon` and
+     `label` may be functions `(data, summary, card)` like `when`, and `from: <type>` makes the
+     three read the first live card of that type (tree order, outside the bins, not a dock) instead
+     of the shown card; hidden while there is none. So an app's toolbar entry can follow a state
+     kept in another card, such as play/pause on the containers reading the player card, without
+     re-registering its entries. `typeEntries` and its callers take the tree; the React toolbar
+     also subscribes to `entrySources` (the same array until a `from` card changes); the other
+     shells already redraw their entries on every workspace change. Additive — 02-card-types §2.7,
+     05-shell §4.11.
 166. **Runtime fields.** A card may carry a field schema (JSON Schema subset) for its children of a
     type (`fieldsFor`); generic form and table rendering; values in the child's `data.fields` —
     02-card-types, 03-views.

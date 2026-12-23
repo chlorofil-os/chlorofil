@@ -1378,7 +1378,8 @@ export class ChlorofilCard extends ElementBase {
     }
     chrome.badge.textContent = number;
     setAttrs(chrome.badge, { hidden: !number, title: uid });
-    const summary = selectSummary(store.getState().tree, node.id);
+    const tree = store.getState().tree;
+    const summary = selectSummary(tree, node.id);
     const shownBadge = badgeOf(summary);
     const badgeKey = JSON.stringify(shownBadge ?? null);
     if (chrome.summaryBadge.dataset["badge"] !== badgeKey) {
@@ -1402,6 +1403,7 @@ export class ChlorofilCard extends ElementBase {
     const typed = toolbarEntries(
       registry,
       strings,
+      tree,
       node,
       summary,
       chrome.tile ? "thumbnail" : "full",
