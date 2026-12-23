@@ -220,6 +220,7 @@ export class LitCardToolbar extends ShellElement {
     const typed = toolbarEntries(
       registry,
       strings,
+      state.tree,
       node,
       selectSummary(state.tree, node.id),
       compact ? "thumbnail" : "full",

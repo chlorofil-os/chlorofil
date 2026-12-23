@@ -79,11 +79,13 @@ export function useToolbar(
   const typed = $derived.by(() => {
     void revision.current;
     const current = node();
+    const tree = state.current.tree;
     return toolbarEntries(
       registry,
       config.strings,
+      tree,
       current,
-      selectSummary(state.current.tree, current.id),
+      selectSummary(tree, current.id),
       size === "thumbnail" ? "thumbnail" : "full",
     ).shown;
   });

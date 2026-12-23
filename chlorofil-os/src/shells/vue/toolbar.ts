@@ -91,11 +91,13 @@ export function useToolbar(
   const typed = computed(() => {
     void revision.value;
     const current = node();
+    const tree = state.value.tree;
     return toolbarEntries(
       registry,
       config.strings,
+      tree,
       current,
-      selectSummary(state.value.tree, current.id),
+      selectSummary(tree, current.id),
       size === "thumbnail" ? "thumbnail" : "full",
     ).shown;
   });

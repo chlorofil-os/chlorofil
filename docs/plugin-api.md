@@ -292,7 +292,11 @@ types?, menu?, toolbar?, palette? })` adds the app's. `commandEntryCall(card, en
 `ui` call an entry makes. The card menu shows them as group 5, the
 toolbar the first 3 on the stage and the first on a tile (the rest in the menu), the palette for
 the focused card; each is disabled with its `canCall` reason, and hidden while its tool is not
-registered. `Summary.badge: { value, tone? }`
+registered. `icon` and `label` may be functions of `(data, summary, { id, type })` like `when`;
+`from: "<type>"` makes the three read the first live card of that type instead (the entry hidden
+while there is none), e.g. a container toolbar entry
+`{ from: "player", icon: (d) => ({ name: d.playing ? "pause" : "play" }), tool: … }`
+(decision 293). `Summary.badge: { value, tone? }`
 shows icon-size on the icon tile, the thumbnail header, panel rows and switcher options.
 
 ### Runtime fields

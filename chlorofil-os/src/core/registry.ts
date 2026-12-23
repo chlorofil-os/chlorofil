@@ -344,15 +344,30 @@ export function batchAction<D, const S extends ObjectSchema>(
 }
 
 /**
+ * What a command entry's `when`, `icon` and `label` read (spec 02-card-types §2.7, decisions 270,
+ * 293): the data and summary of the card the entry is shown for, or of its `from` card, and the id
+ * and type of the card it is shown for.
+ */
+export type CommandEntryRead<T> = (
+  data: unknown,
+  summary: Summary,
+  card: { readonly id: CardId; readonly type: string },
+) => T;
+
+/**
  * One type-defined command entry (spec 02-card-types §2.7, decisions 161, 199): a type's `action`
  * on the card (`cardId` filled; `label` defaults to the action's title) or any `tool` call, both
  * caller `ui`; a tool's `args` may be a function of the id of the card the entry is shown for.
  * `when` hides it for a card whose data and summary do not call for it; its third argument is
  * that card's id and type (decision 270), so an entry can single out the root (`ROOT_ID`).
+ * `icon` and `label` may be functions of the same, and `from` names a card type whose first live
+ * card's data and summary the three read instead, the entry hidden while there is none, so an
+ * entry can show another card's state, such as a play button that turns to pause (decision 293).
  */
 export type CommandEntry = {
-  readonly label?: string;
-  readonly icon?: IconRef;
+  readonly label?: string | CommandEntryRead<string>;
+  readonly icon?: IconRef | CommandEntryRead<IconRef>;
+  readonly from?: string;
   when?(
     data: unknown,
     summary: Summary,

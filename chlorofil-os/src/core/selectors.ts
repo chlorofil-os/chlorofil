@@ -330,6 +330,33 @@ export function selectArchiveOwner(tree: CardNode, id: CardId): CardNode | undef
   return undefined;
 }
 
+const firstOfTypeCache = new WeakMap<CardNode, Map<string, CardNode | null>>();
+
+/**
+ * The first live card of `type` in tree order (spec 02-card-types §2.7 `from`, decision 293):
+ * outside the trash and the archives, not a dock; undefined when there is none. Kept per tree
+ * object and type, so a read per render costs one walk per workspace change at most, stopped at
+ * the first match.
+ */
+export function selectFirstOfType(tree: CardNode, type: string): CardNode | undefined {
+  let byType = firstOfTypeCache.get(tree);
+  if (!byType) firstOfTypeCache.set(tree, (byType = new Map<string, CardNode | null>()));
+  const known = byType.get(type);
+  if (known !== undefined) return known ?? undefined;
+  const walk = (node: CardNode): CardNode | undefined => {
+    if (node.type === type) return node;
+    if (node.type === TRASH_TYPE) return undefined;
+    for (const child of liveChildren(node)) {
+      const found = walk(child);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const found = walk(tree);
+  byType.set(type, found ?? null);
+  return found;
+}
+
 const binItemsCache = new WeakMap<CardNode, readonly CardNode[]>();
 
 /**

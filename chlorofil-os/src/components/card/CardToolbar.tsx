@@ -21,7 +21,7 @@ import { IconButton, type MenuEntry, MenuButton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { type AddEntry, addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
 import { cardToolbar } from "@/shell-common/classes";
-import { toolbarEntries } from "@/shell-common/typeEntries";
+import { entrySources, toolbarEntries } from "@/shell-common/typeEntries";
 
 export interface CardToolbarProps {
   /**
@@ -62,9 +62,12 @@ export function CardToolbar({ size, node, actions }: CardToolbarProps) {
   const { strings } = actions.config;
   const { add, share, last } = toolbarModel(registry, strings, node, size, actions.shareTool());
   const summary = useWorkspace((state) => selectSummary(state.tree, cardId));
+  useWorkspace((state) => entrySources(state.tree, node.type, "toolbar"));
+  const tree = useWorkspaceStore().getState().tree;
   const typed = toolbarEntries(
     registry,
     strings,
+    tree,
     node,
     summary,
     size === "thumbnail" ? "thumbnail" : "full",

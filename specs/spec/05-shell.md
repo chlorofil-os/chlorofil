@@ -616,7 +616,9 @@ Toasts `trashedMany`, `movedMany`; live `selectedCount`.
 Decision 161. A type (and the app, per type) declares entries bound to its actions (02-card-types).
 Menu: group 5 in order. Toolbar (`toolbar: true`): full view ≤ 3, thumbnail the first; the rest in
 the menu. Palette: for the focused card. Shown and disabled by the action's `canCall`; hidden
-while its tool is not registered (decision 199). A summary
+while its tool is not registered (decision 199). Icon and label are read when drawn (02-card-types
+§2.7); an entry with `from` is redrawn when its `from` card changes, not only its own (decision 293;
+React: `entrySources` as a store selector). A summary
 `badge` renders icon-size on the icon tile's corner, after the `NumberBadge`, at the end of panel
 rows and switcher options; its text is in `title` and the tile's accessible name.
 
