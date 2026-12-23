@@ -11,6 +11,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-23
+
 ### Changed
 
 - Phones get the screen (decision 294): on a viewport under 640px wide or at most 560px high
