@@ -52,7 +52,7 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(fu
   ref,
 ) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
+  const [draft, setDraft] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const displayRef = useRef<HTMLButtonElement>(null);
   const returnFocusTo = useRef<FocusTarget | null>(null);
@@ -62,14 +62,10 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(fu
     startEditing: () => {
       if (!editable) return;
       returnFocusTo.current = activeFocusTarget();
-      setDraft(value);
+      setDraft(null);
       setEditing(true);
     },
   }));
-
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
 
   useEffect(() => {
     if (editing) {
@@ -85,18 +81,19 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(fu
   }, [editing]);
 
   const commit = () => {
-    const next = draft.trim();
-    setDraft(next || value);
+    const next = (draft ?? value).trim();
+    setDraft(null);
     if (next) onChange(next);
     setEditing(false);
   };
 
   const cancel = () => {
-    setDraft(value);
+    setDraft(null);
     setEditing(false);
   };
 
   const handleKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
       restoreFocus.current = true;
@@ -124,7 +121,7 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(fu
         ref={inputRef}
         id={id}
         aria-label={label}
-        value={draft}
+        value={draft ?? value}
         onChange={(e) => setDraft(capTitleDraft(e.target.value, maxLength))}
         onBlur={commit}
         onKeyDown={handleKey}
@@ -141,7 +138,7 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(fu
       onClick={(e) => {
         e.stopPropagation();
         returnFocusTo.current = null;
-        setDraft(value);
+        setDraft(null);
         setEditing(true);
       }}
       title={hint}

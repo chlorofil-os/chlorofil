@@ -590,7 +590,9 @@ export function boardLanes(
 export function isoDay(value: JsonValue | undefined): string | undefined {
   if (typeof value !== "string") return undefined;
   const day = /^\d{4}-\d{2}-\d{2}/.exec(value)?.[0];
-  return day && !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) ? day : undefined;
+  if (!day) return undefined;
+  const date = new Date(`${day}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && dayOf(date) === day ? day : undefined;
 }
 
 /** `YYYY-MM-DD` of a UTC date. */

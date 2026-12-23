@@ -155,6 +155,7 @@ export const CardThumbnail = memo(function CardThumbnail({
         />
         <div data-no-drag data-tile-title="" className={tileTitle}>
           <EditableText
+            key={node.id}
             ref={titleRef}
             id={titleId}
             value={node.title}
