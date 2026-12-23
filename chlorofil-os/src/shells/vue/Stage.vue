@@ -19,7 +19,7 @@
  */
 import { computed, type PropType, ref } from "vue";
 import { cn } from "@/lib/cn";
-import { stageBody, stageFrame, trashRing } from "@/shell-common/classes";
+import { stageBar, stageBody, stageFrame, trashRing } from "@/shell-common/classes";
 import { showsCardId, showsCardIdLine, shownNumber } from "@/shell-common/strings";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { intoListeners, useDropMark } from "./drag";
@@ -62,7 +62,7 @@ useCardMotion(main);
   >
     <header
       v-bind="barAttrs"
-      class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-3"
+      :class="stageBar(false)"
       @contextmenu="onContextmenu"
     >
       <div v-if="$slots.leading" class="flex min-w-0 max-w-max flex-[1_1_24rem] items-center gap-3">
