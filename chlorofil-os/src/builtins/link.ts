@@ -42,7 +42,7 @@ import { INLINE_ICONS } from "./inlineIcons";
  * (`ctx.read`) without the link's data; containers sum only numbers, so it never rolls up.
  */
 function linkSummary(data: LinkData): Summary {
-  return { status: { label: "Link", tone: "info" }, facts: { [LINK_TARGET_FACT]: data.target } };
+  return { status: { label: "Link", tone: "info" }, facts: { [LINK_TARGET_FACT]: { ref: data.target.ref } } };
 }
 
 type LinkOk = Extract<LinkTarget, { state: "ok" }>;
