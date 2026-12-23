@@ -11,6 +11,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-23
+
 ### Added
 
 - Command entries can show another card's state (decision 293): `icon` and `label` may be
@@ -30,6 +32,11 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 - Tiles no longer animate as card moves when a zoom's new stage renders late (the first-paint
   tile limit lifted in a later render, or a view transition outlasting the settle window).
+- The Web Components shell's zooming card keeps the tile's border and corners (spec
+  02-card-types §1 Motion).
+- React title fields keep a title being typed when the card is renamed elsewhere; Escape restores
+  the latest saved title, and Enter and Escape are ignored during IME composition.
+- Calendar and timeline layouts treat impossible dates (such as `2026-02-31`) as undated.
 
 ## [0.4.1] - 2026-12-11
 
