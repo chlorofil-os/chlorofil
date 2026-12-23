@@ -72,11 +72,7 @@ export function Stage(props: {
       data-chlorofil-card={node().id}
       class={cn(stageFrame, props.frameClass)}
     >
-      <header
-        {...barAttrs}
-        on:contextmenu={menuTriggers["on:contextmenu"]}
-        class={stageBar(false)}
-      >
+      <header {...barAttrs} on:contextmenu={menuTriggers["on:contextmenu"]} class={stageBar(false)}>
         <Show when={props.leading}>
           {(leading) => (
             <div class="flex min-w-0 max-w-max flex-[1_1_24rem] items-center gap-3">
