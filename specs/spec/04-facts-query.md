@@ -231,6 +231,9 @@ the tree keeps one parent per card.
   that link's target; a link to itself is refused `linkToSelf`; a new link to a missing card
   `linkTargetMissing`. No stored link points at a link.
 - Title: the target's while `autoTitle` is true (live); a rename sets `autoTitle = false`.
+- Summary: status "Link" and one fact, `link.target` (`LINK_TARGET_FACT`), the target as a
+  `CardRef` (decision 295), so a parent's view reads the target (`ctx.read`) without the link's
+  data; containers sum only numbers, so it never rolls up.
 - Thumbnail: `Link2` badge, target type icon, target title, target home path as plain text, target
   summary. Full view: the same plus "Open target".
 - Open (Maximize2, Enter, "Open target") focuses the target at its home location; breadcrumb shows

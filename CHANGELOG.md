@@ -11,6 +11,12 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+### Added
+
+- A link card's summary names its target (decision 295): the fact `link.target`
+  (`LINK_TARGET_FACT`), a `CardRef`, so a parent listing its links (a queue, a playlist) reads each
+  target with `ctx.read` instead of walking the store.
+
 ## [0.4.3] - 2026-12-23
 
 ### Changed
