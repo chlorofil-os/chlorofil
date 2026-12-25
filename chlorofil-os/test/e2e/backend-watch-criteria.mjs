@@ -23,7 +23,6 @@ import {
   J,
   sleep,
   freePort,
-  serveBuild,
   registryCall,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";

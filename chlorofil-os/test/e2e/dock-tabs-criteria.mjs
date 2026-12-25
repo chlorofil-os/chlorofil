@@ -45,7 +45,6 @@ const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const want = (id) => !ONLY || ONLY.has(id);
 const DOCK = "aside[data-docked-card]";
 const sideDock = `${DOCK}[data-dock-position="side"]`;
-const bottomDock = `${DOCK}[data-dock-position="bottom"]`;
 
 const log = [];
 const browser = await launch();

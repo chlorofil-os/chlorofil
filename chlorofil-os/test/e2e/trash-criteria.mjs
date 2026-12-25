@@ -20,7 +20,6 @@ import {
   J,
   registryCall,
   untilWith,
-  until,
 } from "./lib.mjs";
 
 const REPORT = createReporter("trash-criteria");
@@ -720,7 +719,7 @@ async function trashSuite() {
     const beta = card("Old", [], {
       binned: { bin: "trash", from: "root", index: 0, at: new Date(now - 40 * DAY).toISOString() },
     });
-    const fresh = note("Fresh", "", {});
+    const fresh = note("Fresh", "");
     fresh.binned = {
       bin: "trash",
       from: "root",

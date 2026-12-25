@@ -15,7 +15,6 @@
  * it both ways.
  * Usage: npm run test:e2e -- card-toolbar-criteria   (env: ONLY=C2,U1,..., E2E_SHELL=<host>)
  */
-import { join } from "node:path";
 import {
   V3_KEY,
   consoleCheck,
@@ -33,7 +32,6 @@ import {
   plusAdd,
   printsNothing,
   untilWith,
-  appUrl,
   suiteShell,
 } from "./lib.mjs";
 
@@ -66,7 +64,6 @@ const want = (id) => !ONLY || ONLY.has(id);
 
 /** Baseline tree as {id,title,children} for comparisons. */
 const shape = (n) => ({ id: n.id, title: n.title, children: n.children.map(shape) });
-const BASE_SHAPE = shape(B.tree);
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const log = [];

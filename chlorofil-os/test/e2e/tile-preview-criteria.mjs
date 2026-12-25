@@ -35,7 +35,6 @@ import { hostPage, shellHosts } from "./hosts.mjs";
 
 const R = createReporter("tile-preview-criteria");
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const SHELLS = shellHosts();
 
 /**

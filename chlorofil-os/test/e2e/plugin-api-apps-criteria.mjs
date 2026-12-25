@@ -20,7 +20,6 @@ import {
   captureConsole,
   consoleCheck,
   createReporter,
-  frames,
   launch,
   settleStage,
   waitStage,

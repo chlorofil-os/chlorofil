@@ -19,7 +19,6 @@ import {
   frames,
   launch,
   J,
-  sleep,
   untilWith,
   registryCall,
 } from "./lib.mjs";

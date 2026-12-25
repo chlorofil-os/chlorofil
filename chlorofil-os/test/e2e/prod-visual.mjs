@@ -327,7 +327,6 @@ const tilesNow = (page) =>
     })),
   );
 const titlesNow = async (page) => (await tilesNow(page)).map((t) => t.title);
-const idOf = async (page, title) => (await tilesNow(page)).find((t) => t.title === title)?.id;
 
 /** Runs `act` and returns the id of the tile it added to the stage. */
 async function added(page, act) {
