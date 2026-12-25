@@ -34,6 +34,10 @@ What belongs to an application built on ChloroFilOS, and what the framework prov
 | Workspaces with different roots (A-1) | `WorkspaceEntry.rootType`, the mount's `rootTypes`, `workspace.directory.create { rootType }` (decision 298) | [01-model §9](spec/01-model.md), [09-architecture §5.1](spec/09-architecture.md) |
 | The card's workspace in a view (A-2) | `ctx.workspaceId` (decision 299) | [03-views §1.1](spec/03-views.md) |
 | A deleted workspace (A-7) | 410 `workspace-gone`: the client drops the workspace and its local copy, never re-seeds it (decision 300) | [06-persistence-sync §9.6](spec/06-persistence-sync.md) |
+| Server-backed or async assistant tools (A-3) | async card actions (`load` then a pure `run`), host `app.*` tools with async handlers, `ToolEnv.signal` / `current()`, Stop aborting a pending call (decision 304) | [07-commands §3, §6.1](spec/07-commands.md), [08-assistant §2](spec/08-assistant.md) |
+| Non-sum rollups through nested containers (A-4) | `rollupFacts` entries `{ fact, op: "min" \| "max" }`, one op per fact across the registry, core `rollUpFacts` (decision 302) | [04-facts-query §1.2](spec/04-facts-query.md) |
+| Templates scoped to a subtree or a card type (A-5) | `TemplateScope { under?, parentTypes? }` in the templates card, `workspace.template.setScope`, `templateOutOfScope`, `workspace.template.list { parentId }` (decision 303) | [02-card-types §4](spec/02-card-types.md), [07-commands §5.1](spec/07-commands.md) |
+| Field-level read restriction inside a card (A-6) | `privatePaths` (decision 165), already in force: a type marks JSON Pointers into `data` visible only from an `editor` or `owner` grant; the backend strips them for lower grants and keeps them on their writes, summaries, facts and the assistant never see them. That is the requested restriction, so A-6 closed with no new provision; a mount without a backend has one user with every grant | [01-model §8](spec/01-model.md), [06-persistence-sync §9.4](spec/06-persistence-sync.md) |
 
 A missing provision is a framework feature request; the domain feature itself stays in the
 application.
@@ -47,7 +51,3 @@ workaround and never patches the framework.
 
 | # | Application | Need | Workaround in the application | Impact without it |
 | --- | --- | --- | --- | --- |
-| A-3 | calc-v2 (N2) | Server-backed or async tools the assistant can call (for example "save this quote", "list my commissions") | view-level fetch plus pure `adopt` / `refresh` actions; an optional separate domain MCP edge | the assistant cannot act on domain data that lives behind the application's API |
-| A-4 | calc-v2 (N4) | Non-sum fact aggregation in rollups: `min`, `max`, earliest date | the parent computes it in its own `summarize` over direct children only | "cheapest premium", "next renewal" and "earliest expiry" cannot roll up through nested cards |
-| A-5 | calc-v2 (N6) | Templates scoped to a subtree or a card type | one template set per workspace; presets as `defaultData` | per-class presets cannot be offered as templates |
-| A-6 | calc-v2 (N7) | Field-level read restriction inside a card | keep PII and KYC out of cards; store ids and cached summaries only | any reader of a card sees all its data |

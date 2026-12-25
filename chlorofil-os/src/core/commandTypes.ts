@@ -67,6 +67,15 @@ export interface ToolEnv {
   readonly flags: Flags;
   /** The mount's tile configuration (`RegistryOptions.tiles` resolved, decision 212). */
   readonly tiles: TileConfig;
+  /**
+   * The call's `CallOptions.signal` (spec 07-commands §2, decision 304): an async handler stops its
+   * work when it aborts.
+   */
+  readonly signal?: AbortSignal;
+  /** The store's state now, for an async handler after an await (decision 304). */
+  readonly current: () => WorkspaceState;
+  /** The active breakpoint of a card's tile grid (`RegistryOptions.tileBreakpoint`, 260). */
+  readonly tileBreakpoint?: ((cardId: CardId) => string | undefined) | undefined;
 }
 
 /**
@@ -154,7 +163,14 @@ export interface ConfirmRequest {
   readonly remember?: true;
 }
 
-export type ConfirmHandler = (request: ConfirmRequest) => Promise<ConfirmAnswer>;
+/**
+ * Answers a confirmation; `options.signal` is the call's (decision 307): when it aborts, the
+ * registry stops waiting and the handler closes its dialog for `request`.
+ */
+export type ConfirmHandler = (
+  request: ConfirmRequest,
+  options?: CallOptions,
+) => Promise<ConfirmAnswer>;
 
 /** One finished call, for observers (the outbound DOM event, shell announcements). */
 export interface ToolCall {
@@ -260,6 +276,12 @@ export interface RegistryOptions {
    * defaults.
    */
   readonly tiles?: TileOptions;
+  /**
+   * The active breakpoint of the grid card `cardId`'s tile is drawn in (decision 260), read by
+   * `workspace.card.setTile` when a call names none and `tiles.breakpoints` is set; absent or
+   * undefined = `base`. The shell's lookup.
+   */
+  readonly tileBreakpoint?: (cardId: CardId) => string | undefined;
   /** Host policy pre-approving non-`ui` tool calls without a dialog (decision 265). */
   readonly autoAllow?: AutoAllowPolicy;
   /**

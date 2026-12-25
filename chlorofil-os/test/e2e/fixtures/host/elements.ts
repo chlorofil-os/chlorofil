@@ -25,6 +25,7 @@ import {
   stringsAsked,
   tilesAsked,
   workspacesAsked,
+  webmcpToolsAsked,
 } from "@/devParams";
 import { defineChlorofilElements } from "@/elements/workspace";
 import "@/index.css";
@@ -45,6 +46,7 @@ const chrome = chromeAsked();
 const dock = dockAsked();
 const tiles = tilesAsked();
 const confirm = confirmAsked();
+const webmcpTools = webmcpToolsAsked();
 const strings = stringsAsked();
 const locale = localeAsked();
 const backendUrl = query.get("backend");
@@ -65,6 +67,7 @@ if (
   dock ||
   tiles ||
   confirm ||
+  webmcpTools ||
   strings ||
   locale ||
   backend
@@ -76,6 +79,7 @@ if (
     ...(dock ? { dock } : {}),
     ...(tiles ? { tiles } : {}),
     ...(confirm ? { confirm } : {}),
+    ...(webmcpTools ? { webmcpTools } : {}),
     ...(strings ? { strings } : {}),
     ...(locale ? { locale } : {}),
     ...(backend ? { backend } : {}),

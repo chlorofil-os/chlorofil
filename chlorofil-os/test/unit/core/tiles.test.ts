@@ -120,6 +120,7 @@ describe("tileConfigOf (decision 212)", () => {
       scope: { layouts: ["grid"], docked: true },
       clamp: "shrink",
       storage: "card",
+      breakpoints: [],
     });
   });
 
@@ -405,7 +406,13 @@ describe("workspace.card.setTile (decision 214)", () => {
       "ui",
     );
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent).toEqual({ id: "a", cols: 2, rows: 3 });
+    expect(result.structuredContent).toEqual({
+      id: "a",
+      cols: 2,
+      rows: 3,
+      shape: "rect",
+      breakpoint: "base",
+    });
     expect(card(store.getState(), "a").tile).toEqual({ cols: 2, rows: 3 });
     expect(audit.getEntries().at(-1)?.tool).toBe("workspace.card.setTile");
     registry.callToolSync("workspace.undo", {}, "ui");
@@ -423,7 +430,13 @@ describe("workspace.card.setTile (decision 214)", () => {
     registry.callToolSync("workspace.card.setTile", { cardId: "a", cols: 2, rows: 2 }, "ui");
     expect(audit.getEntries().length).toBe(entries);
     const reset = registry.callToolSync("workspace.card.setTile", { cardId: "a" }, "ui");
-    expect(reset.structuredContent).toEqual({ id: "a", cols: 1, rows: 2 });
+    expect(reset.structuredContent).toEqual({
+      id: "a",
+      cols: 1,
+      rows: 2,
+      shape: "rect",
+      breakpoint: "base",
+    });
     expect("tile" in card(store.getState(), "a")).toBe(false);
   });
 

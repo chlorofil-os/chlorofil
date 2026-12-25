@@ -22,8 +22,8 @@ import {
   type CardNode,
   DEFAULT_TILE_SPAN,
   selectDockSlot,
+  type ResolvedTile,
   type TileGrid as Grid,
-  type TileSpan,
   type WorkspaceState,
 } from "@/core";
 import { WorkspaceController } from "@/bindings/lit";
@@ -34,7 +34,8 @@ import {
   gridFit,
   gridPacking,
   gridStyleOf,
-  observeGridColumns,
+  type GridMeasure,
+  observeGridMeasure,
   tileGridFor,
   tileSpansIn,
 } from "@/shell-common/tiles";
@@ -51,7 +52,7 @@ export class LitTileGrid extends ShellElement {
     nodes: { attribute: false },
     numberOf: { attribute: false },
     gridClass: { attribute: false },
-    columns: { state: true },
+    measure: { state: true },
   };
 
   declare shell: LitShell;
@@ -59,11 +60,11 @@ export class LitTileGrid extends ShellElement {
   declare nodes: readonly CardNode[];
   declare numberOf: (node: CardNode) => string;
   declare gridClass: string | undefined;
-  declare columns: number | undefined;
-  private state: WorkspaceController<WorkspaceState> | undefined;
-  private drag: ReturnType<typeof dragState> | undefined;
+  declare measure: GridMeasure | undefined;
+  protected state: WorkspaceController<WorkspaceState> | undefined;
+  protected drag: ReturnType<typeof dragState> | undefined;
   private readonly handles = new Attachments();
-  private readonly spans = new Map<string, TileSpan>();
+  protected readonly spans = new Map<string, ResolvedTile>();
   private shownGrid: Grid | undefined;
   private observed: HTMLElement | undefined;
   private stopColumns: (() => void) | undefined;
@@ -95,11 +96,19 @@ export class LitTileGrid extends ShellElement {
   }
 
   /** The grid as its tiles' handles see it: the same object while layout, options and dock keep. */
-  private gridNow(): Grid {
+  protected gridNow(): Grid {
     const { layout, options, docked } = this.grid;
     const was = this.shownGrid;
-    if (was?.layout === layout && was.options === options && !!was.docked === !!docked) return was;
-    this.shownGrid = tileGridFor(layout, options, docked);
+    const next = tileGridFor(layout, options, docked, this.measure?.breakpoint);
+    if (
+      was?.layout === layout &&
+      was.options === options &&
+      !!was.docked === !!docked &&
+      was.breakpoint === next.breakpoint
+    ) {
+      return was;
+    }
+    this.shownGrid = next;
     return this.shownGrid;
   }
 
@@ -114,9 +123,10 @@ export class LitTileGrid extends ShellElement {
     if (el && el !== this.observed) {
       this.stopColumns?.();
       this.observed = el;
-      this.stopColumns = observeGridColumns(el, (n) => {
+      this.stopColumns = observeGridMeasure(el, this.shell.context.config.tiles, (m) => {
         queueMicrotask(() => {
-          if (this.columns !== n) this.columns = n;
+          const was = this.measure;
+          if (was?.columns !== m.columns || was.breakpoint !== m.breakpoint) this.measure = m;
         });
       });
     }
@@ -128,7 +138,11 @@ export class LitTileGrid extends ShellElement {
   }
 
   /** The resize handle of `node`'s tile, attached to the controller's session while rendered. */
-  private handle(node: CardNode, span: TileSpan, grid: Grid): TemplateResult | typeof nothing {
+  protected handle(
+    node: CardNode,
+    span: ResolvedTile,
+    grid: Grid,
+  ): TemplateResult | typeof nothing {
     const given = this.shell.tileResize.handle(node.id, span, grid);
     if (!given) return nothing;
     const id = node.id;
@@ -158,7 +172,7 @@ export class LitTileGrid extends ShellElement {
     const grid = this.gridNow();
     const drag = this.drag?.value;
     const packing = gridPacking(tiles, grid.options);
-    const spans = tileSpansIn(this.nodes, tiles, grid, this.columns);
+    const spans = tileSpansIn(this.nodes, tiles, grid, this.measure?.columns);
     this.spans.clear();
     this.nodes.forEach((node, i) => {
       this.spans.set(node.id, spans[i] ?? DEFAULT_TILE_SPAN);

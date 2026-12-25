@@ -16,7 +16,6 @@ import {
   frames,
   launch,
   settleStage,
-  sleep,
   registryCall,
   untilWith,
   nearPx,
@@ -32,7 +31,6 @@ const settled = (pg) =>
 
 const R = createReporter("shell-customisation-criteria");
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const log = [];
 const browser = await launch();
 const CARD_RE = /\bcards?\b/i;

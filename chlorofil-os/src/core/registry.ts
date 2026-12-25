@@ -29,7 +29,7 @@ import { messageOf, type Refusal } from "./refusal";
 import type { PathEntry } from "./pathContext";
 import type { CardQuery } from "./query";
 import type { RefRead } from "./refs";
-import { type TileSpan, type TileSpanLimits, typeTileProblems } from "./tiles";
+import { type TileShape, type TileSpanLayer, type TileSpanLimits, typeTileProblems } from "./tiles";
 import type { CardView, FullContext, IconContext, ThumbnailContext } from "./view";
 
 export type SummaryTone = "neutral" | "info" | "success" | "warning" | "danger";
@@ -249,24 +249,47 @@ export interface CardActionDef<D, S extends ObjectSchema = ObjectSchema> {
   readonly audited?: false;
   /** Runs on a locked card (spec 01-model §5, decision 158): the way to unlock it. */
   readonly whileLocked?: true;
-  run(data: D, args: FromSchema<S>): { readonly data: D; readonly result: JsonValue };
+  /**
+   * The server-backed half of an async action (spec 07-commands §6.1, decision 304): awaited
+   * before `run` (a fetch of the application's API), its JSON result passed to `run` as `loaded`.
+   * It never writes; `io.signal` aborts with the call.
+   */
+  load?(data: D, args: FromSchema<S>, io: ActionLoadIO): Promise<JsonValue>;
+  run(
+    data: D,
+    args: FromSchema<S>,
+    loaded?: JsonValue,
+  ): { readonly data: D; readonly result: JsonValue };
+}
+
+/** What an async action's `load` gets beside the data and arguments (decision 304). */
+export interface ActionLoadIO {
+  readonly cardId: CardId;
+  readonly signal?: AbortSignal;
 }
 
 /**
  * A card-type action whose `run` gets `args` typed from its own `inputSchema` (a `const` schema
- * literal), stored as `CardActionDef<D>`. `run` sees only arguments that conform to the schema:
+ * literal), stored as `CardActionDef<D>`. `run` and `load` see only arguments that conform to the schema:
  * anything else (an action dispatched without the registry) throws before it, which the action's
  * tool reports as `actionFailed`.
  */
 export function cardAction<D, const S extends ObjectSchema>(
   def: CardActionDef<D, S>,
 ): CardActionDef<D> {
+  const fit = (args: unknown): FromSchema<S> => {
+    if (!conforms(def.inputSchema, args)) throw new Error("The arguments do not fit the action");
+    return args;
+  };
+  const load = def.load?.bind(def);
   return {
     ...def,
-    run: (data, args) => {
-      if (!conforms(def.inputSchema, args)) throw new Error("The arguments do not fit the action");
-      return def.run(data, args);
-    },
+    run: (data, args, loaded) => def.run(data, fit(args), loaded),
+    ...(load
+      ? {
+          load: async (data: D, args: unknown, io: ActionLoadIO) => load(data, fit(args), io),
+        }
+      : {}),
   };
 }
 
@@ -536,10 +559,11 @@ export interface CardTypeDef<D = unknown> {
    */
   summarize(data: D, children: readonly ChildSummary[], env: SummaryEnv): Summary;
   /**
-   * The number facts of this type's cards that a parent `container` sums (spec 04-facts-query
-   * §1.2, decision 277); absent: every number fact. A rank or a percentage stays out of the sum.
+   * The facts of this type's cards that a parent `container` rolls up (spec 04-facts-query §1.2,
+   * decisions 277, 302): a name is summed, `{ fact, op }` rolls up by `op`; absent, every number
+   * fact is summed. A rank or a percentage stays out of the sum.
    */
-  readonly rollupFacts?: readonly string[];
+  readonly rollupFacts?: readonly RollupFact[];
   /** `"refs"`: `env.refs`; `"query"`: `env.matches` of `queryOf` (spec 02-card-types §3). */
   readonly reads?: readonly SummaryRead[];
   /**
@@ -565,10 +589,17 @@ export interface CardTypeDef<D = unknown> {
   readonly display?: CardDisplay;
   /** Legacy, default `regular`: `tileSpan` wins over it (decision 213). */
   readonly thumbnailSize?: ThumbnailSize;
-  /** The tile's default span in a grid (decision 213); default the `thumbnailSize` mapping, 1×2. */
-  readonly tileSpan?: TileSpan;
+  /**
+   * The tile's default span in a grid (decision 213); default the `thumbnailSize` mapping, 1×2.
+   * `bp`: its span per breakpoint (decision 260).
+   */
+  readonly tileSpan?: TileSpanLayer;
   /** What the tile can be sized to: `min`, `max`, an `allowed` list (decision 213). */
   readonly tileSpans?: TileSpanLimits;
+  /** The tile's default shape (decision 257); default the first `tileShapes`, else `rect`. */
+  readonly tileShape?: TileShape;
+  /** The shapes a card of this type can take (decision 257); default its one `tileShape`. */
+  readonly tileShapes?: readonly TileShape[];
   /**
    * Whether a card of this type can be given another span (`workspace.card.setTile`); default true.
    */
@@ -638,6 +669,63 @@ let statusCache = new WeakMap<CardNode, CardTypeStatus>();
 let describeCache = new WeakMap<CardNode, { readonly revision: number; readonly text: string }>();
 let clock: () => Date = () => new Date();
 
+/**
+ * How a container rolls up one fact over its children (spec 04-facts-query §1.2, decision 302):
+ * `sum` adds numbers; `min` / `max` keep the least or greatest number or string.
+ */
+export type RollupOp = "sum" | "min" | "max";
+
+/** A `rollupFacts` entry: a fact name (summed), or a fact and its op (decision 302). */
+export type RollupFact = string | { readonly fact: string; readonly op: RollupOp };
+
+const ROLLUP_OPS: readonly RollupOp[] = ["sum", "min", "max"];
+
+/** A `rollupFacts` entry as its fact and op (decision 302). */
+export function rollupEntry(entry: RollupFact): { readonly fact: string; readonly op: RollupOp } {
+  return typeof entry === "string" ? { fact: entry, op: "sum" } : entry;
+}
+
+const isRollupFact = (entry: unknown): boolean =>
+  typeof entry === "string" ||
+  (isPlainObject(entry) &&
+    typeof entry["fact"] === "string" &&
+    ROLLUP_OPS.some((op) => op === entry["op"]));
+
+/**
+ * The `rollupFacts` problem of a definition (decision 302): not a list of entries, or a fact given
+ * another op than a registered type gives it, since one fact rolls up one way at every depth.
+ */
+function rollupProblems(type: string, value: unknown): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || !value.every(isRollupFact)) return ["rollupFacts"];
+  const conflicts = (value as readonly RollupFact[]).map(rollupEntry).flatMap(({ fact, op }) => {
+    const other = [...types.values()].find(
+      (def) =>
+        def.type !== type &&
+        def.rollupFacts?.some((e) => {
+          const theirs = rollupEntry(e);
+          return theirs.fact === fact && theirs.op !== op;
+        }),
+    );
+    return other ? [`rollupFacts (${fact} rolls up otherwise in ${other.type})`] : [];
+  });
+  return conflicts;
+}
+
+/**
+ * The op the registered types give `fact` in their `rollupFacts` (spec 04-facts-query §1.2,
+ * decision 302); `sum` when none names it.
+ */
+export function rollupOpOf(fact: string): RollupOp {
+  for (const def of types.values()) {
+    for (const entry of def.rollupFacts ?? []) {
+      const { fact: name, op } = rollupEntry(entry);
+      if (name === fact) return op;
+    }
+  }
+  return "sum";
+}
+
 /** The tool name of a card-type action (spec 07-commands §3). */
 export function actionToolName(type: string, action: string): string {
   return `card.${type}.${action}`;
@@ -687,8 +775,22 @@ function lifecycleProblems(d: Readonly<Record<string, unknown>>): string[] {
 }
 
 /**
- * The `reads`, `queryOf`, `onWake`, `functions` and `rollupFacts` problems of a definition (spec
- * 02-card-types §2.2).
+ * The `load` problems of a type's actions (spec 07-commands §6.1, decision 304): a function, and
+ * only on a single-card action.
+ */
+function loadProblems(actions: unknown): string[] {
+  if (!isPlainObject(actions)) return [];
+  return Object.entries(actions).flatMap(([name, action]) => {
+    if (!isPlainObject(action) || action["load"] === undefined) return [];
+    return typeof action["load"] === "function" && action["batch"] !== true
+      ? []
+      : [`actions.${name}.load (a function, single-card actions only)`];
+  });
+}
+
+/**
+ * The `reads`, `queryOf`, `onWake`, `functions`, `rollupFacts` and action `load` problems of a
+ * definition (spec 02-card-types §2.2).
  */
 function readProblems(d: Readonly<Record<string, unknown>>): string[] {
   const reads = d["reads"];
@@ -710,7 +812,8 @@ function readProblems(d: Readonly<Record<string, unknown>>): string[] {
     ...(queryOk ? [] : ["queryOf (reads query)"]),
     ...(wakeOk ? [] : ["onWake (not an action of the type)"]),
     ...(fnsOk ? [] : ["functions"]),
-    ...(isNames(d["rollupFacts"]) ? [] : ["rollupFacts"]),
+    ...rollupProblems(String(d["type"]), d["rollupFacts"]),
+    ...loadProblems(actions),
   ];
 }
 

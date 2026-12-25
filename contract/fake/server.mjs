@@ -24,7 +24,7 @@
  * the inbox and `/me/stream` (events kept per user, at most 1000, and replayed after
  * `Last-Event-ID` / `lastEventId`; a position it cannot replay from gets `user.reset`),
  * `POST …/notifications` with scheduled delivery (a timer per pending notification; a `key`
- * replaces its pending one), channels from the connectors `inApp`, `webPush`, `email`, `webhook`
+ * replaces its pending one) and its `…/notifications/batch` form (a receipt or problem per item), channels from the connectors `inApp`, `webPush`, `email`, `webhook`
  * (form), `slack` (OAuth through `GET /_fake/oauth/authorize`, which creates the channel and
  * redirects to `returnUrl`) and `ticket-desk` (a kind no client knows), preferences (the matrix
  * decides each delivery; `hourly` / `daily` digests hold a user's channel deliveries and send one
@@ -655,12 +655,28 @@ function binnedProblem(binned) {
   return extra ? `binned.${extra} is not allowed` : null;
 }
 
-/** Why `tile` is not a contract `TileSpan` ({ cols, rows }, integers 1–6), or null. */
+/**
+ * Why `tile` is not a contract `TileSpan` ({ cols, rows } integers 1–6, `shape` one of the tile
+ * shapes, `bp` breakpoint names to spans; decisions 214, 257, 260), or null.
+ */
 function tileProblem(tile) {
   if (!isObject(tile)) return "tile is not an object";
-  const axis = (n) => Number.isInteger(n) && n >= 1 && n <= 6;
+  const axis = (v) => Number.isInteger(v) && v >= 1 && v <= 6;
+  const span = (t) => isObject(t) && axis(t.cols) && axis(t.rows) && Object.keys(t).length === 2;
   if (!axis(tile.cols) || !axis(tile.rows)) return "tile.cols and tile.rows must be integers 1–6";
-  const extra = Object.keys(tile).find((k) => k !== "cols" && k !== "rows");
+  if (tile.shape !== undefined && !["rect", "circle", "pill", "hexagon"].includes(tile.shape)) {
+    return "tile.shape must be rect, circle, pill or hexagon";
+  }
+  if (
+    tile.bp !== undefined &&
+    !(
+      isObject(tile.bp) &&
+      Object.entries(tile.bp).every(([k, v]) => /^[a-z][a-z0-9-]{0,31}$/.test(k) && span(v))
+    )
+  ) {
+    return "tile.bp must map breakpoint names to { cols, rows }";
+  }
+  const extra = Object.keys(tile).find((k) => !["cols", "rows", "shape", "bp"].includes(k));
   return extra ? `tile.${extra} is not allowed` : null;
 }
 
@@ -2483,6 +2499,37 @@ function createNotification(ws, user, body) {
   };
 }
 
+/** A thrown `Problem` as the RFC 9457 body the response would carry. */
+const problemBody = (p) => ({ type: `urn:chlorofil:problem:${p.slug}`, title: p.title, status: p.status, ...p.extra });
+
+/**
+ * `POST …/notifications/batch` (plan decision 306): the whole body is checked first (one 400 for
+ * any malformed item), then each item runs as `createNotification` in order, its refusal kept as
+ * that item's `problem`.
+ */
+function createNotifications(ws, user, body) {
+  if (!NOTIFICATIONS) throw notImplemented("Feature notifications");
+  if (!isObject(body)) throw invalid("", "body must be an object");
+  const extra = Object.keys(body).find((k) => k !== "items");
+  if (extra) throw invalid(`/${extra}`, `${extra} is not allowed`);
+  const items = body.items;
+  if (!Array.isArray(items) || items.length === 0 || items.length > 500) throw invalid("/items", "items must hold 1 to 500 notifications");
+  for (const [i, item] of items.entries()) {
+    const bad = notificationProblem(item);
+    if (bad) throw invalid(`/items/${i}${bad[0]}`, bad[1]);
+  }
+  if (!hasAccess(ws, user)) throw problem(403, "forbidden", "Not allowed");
+  const results = items.map((item) => {
+    try {
+      return { receipt: createNotification(ws, user, item).body };
+    } catch (error) {
+      if (!(error instanceof Problem)) throw error;
+      return { problem: problemBody(error) };
+    }
+  });
+  return { status: 200, body: { results } };
+}
+
 const listedScheduled = (p) => ({
   id: p.id,
   ...(p.key === undefined ? {} : { key: p.key }),
@@ -3215,6 +3262,7 @@ const ROUTES = [
   ["POST", /^\/me\/watches$/, (c) => putWatch(c.user, c.body)],
   ["DELETE", /^\/me\/watches\/([^/]+)$/, (c) => deleteWatch(c.user, decodeURIComponent(c.m[1]))],
   ["POST", /^\/workspaces\/([^/]+)\/notifications$/, (c) => createNotification(workspaceOr404(c.m[1]), c.user, c.body)],
+  ["POST", /^\/workspaces\/([^/]+)\/notifications\/batch$/, (c) => createNotifications(workspaceOr404(c.m[1]), c.user, c.body)],
   ["GET", /^\/workspaces\/([^/]+)\/notifications\/scheduled$/, (c) => listScheduled(workspaceOr404(c.m[1]), c.user, c.url)],
   ["DELETE", /^\/workspaces\/([^/]+)\/notifications\/scheduled\/([^/]+)$/, (c) => cancelScheduled(workspaceOr404(c.m[1]), c.user, decodeURIComponent(c.m[2]), c.url)],
   ["GET", /^\/me\/stream$/, (c) => userStream(c.req, c.res, c.url, c.user)],

@@ -6,7 +6,7 @@
  */
 import { isPlainObject, jsonEqual } from "../jsonSchema";
 import type { CardCapabilities, CardId, CardNode, CardStamps, BinnedInfo } from "../model";
-import { isTileSpan, type TileSpan } from "../tiles";
+import { parseTileSpan, type TileOverride } from "../tiles";
 import { parseStamps } from "../validate";
 import { type CardRecordFlat, unflatten } from "./flatten";
 import { orderKeys } from "./orderKey";
@@ -25,7 +25,7 @@ export interface WireCard extends CardStamps {
   readonly autoTitle: boolean;
   readonly data: unknown;
   readonly capabilities: Readonly<Partial<CardCapabilities>>;
-  readonly tile?: TileSpan;
+  readonly tile?: TileOverride;
   readonly binned?: BinnedInfo;
 }
 
@@ -102,6 +102,7 @@ export function parseRecord(raw: unknown): ServerRecord | null {
   if (raw["deleted"] === true) return { id, deleted: true, rev };
   const { parentId, orderKey, type, title, autoTitle, capabilities, tile, binned } = raw;
   const stamps = parseStamps(raw);
+  const parsedTile = tile === undefined ? undefined : parseTileSpan(tile);
   if (
     typeof stamps === "string" ||
     (parentId !== null && typeof parentId !== "string") ||
@@ -111,7 +112,7 @@ export function parseRecord(raw: unknown): ServerRecord | null {
     typeof autoTitle !== "boolean" ||
     !("data" in raw) ||
     (capabilities !== undefined && !isPlainObject(capabilities)) ||
-    (tile !== undefined && !isTileSpan(tile)) ||
+    typeof parsedTile === "string" ||
     (binned !== undefined && !isBinned(binned))
   ) {
     return null;
@@ -127,7 +128,7 @@ export function parseRecord(raw: unknown): ServerRecord | null {
     data: raw["data"],
     capabilities: capabilities ?? {},
     ...stamps,
-    ...(tile ? { tile: { cols: tile.cols, rows: tile.rows } } : {}),
+    ...(parsedTile ? { tile: parsedTile } : {}),
     ...(binned ? { binned } : {}),
   };
 }

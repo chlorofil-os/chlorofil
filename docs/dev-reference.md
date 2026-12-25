@@ -81,6 +81,7 @@ builds only.
 | `?motion=<n>` | the motion scale (`--chlorofil-motion-scale`) |
 | `?tiles=<json>` | the mount option `tiles`, e.g. `?tiles={"packing":"dense","maxCols":4}` |
 | `?confirm=<json>` | the mount option `confirm`, e.g. `?confirm={"allow":[{"caller":"external","tools":"*"}]}` |
+| `?webmcpTools=<origin>,<origin>` | the mount option `webmcpTools` with those `fromOrigins` (decision 308) |
 | `?strings=<json>` | the mount option `strings`, e.g. `?strings={"typeNames":{"note":"Memo"}}` |
 | `?locale=<bcp47>` | the mount option `locale` |
 | `?dock=bottom`, `?dock=<json>` | the mount option `dock` |

@@ -1,11 +1,13 @@
 /**
  * The dev-server URL parameters of the host pages (src/main.tsx, test/e2e/fixtures/host/elements.html):
  * `?reset`, `?workspace=<name>`, `?workspaces`, `?flags=`, `?chrome=`, `?motion=`, `?tiles=`,
- * `?strings=`, `?locale=` and `?dock=` (docs/dev-reference.md "Dev-build URL params").
+ * `?confirm=`, `?webmcpTools=`, `?strings=`, `?locale=` and `?dock=` (docs/dev-reference.md
+ * "Dev-build URL params").
  * None does anything in a production build.
  */
 import { isAutoAllowPolicy } from "./core/callerPolicy";
 import type { AutoAllowPolicy } from "./core/commandTypes";
+import type { WebMcpToolsOptions } from "./core/browser/webmcpTools";
 import { type Flags, parseFlags } from "./core/flags";
 import { DEFAULT_CARD_TYPE } from "./core/model";
 import { importedUi, parseExportFile } from "./core/exportImport";
@@ -211,4 +213,18 @@ export function dockAsked(): ShellDock | undefined {
   }
   console.warn("ChloroFilOS: ?dock= is neither 'bottom' nor a JSON object.", value);
   return undefined;
+}
+
+/**
+ * Dev builds only, `?webmcpTools=<origin>,<origin>`: the mount option `webmcpTools` (decision 308)
+ * with those `fromOrigins`. Undefined without the parameter or with no origin in it.
+ */
+export function webmcpToolsAsked(): WebMcpToolsOptions | undefined {
+  const value = new URLSearchParams(location.search).get("webmcpTools");
+  if (!import.meta.env.DEV || value === null) return undefined;
+  const fromOrigins = value
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  return fromOrigins.length > 0 ? { fromOrigins } : undefined;
 }

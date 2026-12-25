@@ -22,6 +22,7 @@ import type {
   CallOptions,
   Caller,
   CommandRegistry,
+  ConfirmAnswer,
   ConfirmHandler,
   ConfirmRequest,
   PendingCall,
@@ -120,8 +121,31 @@ type Checked =
  * The workspace a confirmed call was bound to was unloaded or deleted while the dialog was open.
  */
 const WORKSPACE_GONE = refuse("notFound", "The workspace of this call is no longer open");
-/** A call whose signal aborted before the handler ran (spec 07-commands §2, decision 264). */
+/**
+ * A call whose signal aborted before the handler ran, or while its confirmation was open (spec
+ * 07-commands §2, decisions 264, 307).
+ */
 const CANCELLED = refuse("declined", "cancelled by the caller");
+
+/**
+ * The handler's answer, or false as soon as `signal` aborts (decision 307); a rejection is false.
+ */
+function untilAborted(
+  handler: ConfirmHandler,
+  request: ConfirmRequest,
+  signal: AbortSignal | undefined,
+): Promise<ConfirmAnswer> {
+  const asked = handler(request, signal ? { signal } : undefined).catch(() => false as const);
+  if (!signal) return asked;
+  return new Promise<ConfirmAnswer>((resolve) => {
+    const onAbort = () => resolve(false);
+    signal.addEventListener("abort", onAbort, { once: true });
+    void asked.then((answer) => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(answer);
+    });
+  });
+}
 
 const noDispatch = (): never => {
   throw new Error("canCall must not dispatch");
@@ -138,6 +162,7 @@ export function createCommandRegistry(
     principal = () => LOCAL_PRINCIPAL,
     flags: flagOptions,
     tiles: tileOptions,
+    tileBreakpoint,
     autoAllow,
     workspaces: binding,
   }: RegistryOptions = {},
@@ -170,10 +195,25 @@ export function createCommandRegistry(
     state: WorkspaceState,
     callId: string,
     dispatch: ToolEnv["dispatch"],
+    current: () => WorkspaceState = store.getState,
+    signal?: AbortSignal,
   ): ToolEnv => {
     const scope = scopeOf(caller, state, assistantScope);
     const stamp = () => ({ at: now().toISOString(), by: principal() || LOCAL_PRINCIPAL });
-    const base = { caller, state, callId, dispatch, newId: freshId, now, stamp, flags, tiles };
+    const base = {
+      caller,
+      state,
+      callId,
+      dispatch,
+      current,
+      newId: freshId,
+      now,
+      stamp,
+      flags,
+      tiles,
+      ...(signal ? { signal } : {}),
+      tileBreakpoint,
+    };
     return scope === undefined
       ? { ...base, inScope: () => true }
       : { ...base, scope, inScope: (id) => inScope(state, id, caller, scope) };
@@ -189,11 +229,12 @@ export function createCommandRegistry(
     target: WorkspaceStore,
     log: AuditLog | undefined,
     workspaceId?: WorkspaceId,
+    signal?: AbortSignal,
   ): Call => {
     const start = target.getState();
     const changes: Change[] = [];
     const id = freshId();
-    const env = envFor(caller, start, id, (action) => {
+    const dispatch: ToolEnv["dispatch"] = (action) => {
       const before = target.getState();
       if (before.sync?.access) {
         const next = reducer(before, action);
@@ -204,7 +245,8 @@ export function createCommandRegistry(
       const after = target.getState();
       if (after !== before) changes.push({ action, before, after });
       return after;
-    });
+    };
+    const env = envFor(caller, start, id, dispatch, target.getState, signal);
     return {
       id,
       caller,
@@ -218,14 +260,19 @@ export function createCommandRegistry(
   };
 
   /** A call bound to `workspaceId` (`RegistryOptions.workspaces`); undefined when not loaded. */
-  const callIn = (caller: Caller, workspaceId: WorkspaceId): Call | undefined => {
+  const callIn = (
+    caller: Caller,
+    workspaceId: WorkspaceId,
+    signal?: AbortSignal,
+  ): Call | undefined => {
     const target = binding?.storeOf(workspaceId);
-    return target && callOn(caller, target, binding?.auditOf(workspaceId), workspaceId);
+    return target && callOn(caller, target, binding?.auditOf(workspaceId), workspaceId, signal);
   };
 
   /** A new call on the active workspace (the registry's store without `workspaces`). */
-  const newCall = (caller: Caller): Call =>
-    (binding && callIn(caller, binding.active())) ?? callOn(caller, store, audit);
+  const newCall = (caller: Caller, signal?: AbortSignal): Call =>
+    (binding && callIn(caller, binding.active(), signal)) ??
+    callOn(caller, store, audit, undefined, signal);
 
   /**
    * Steps up to and including `canCall` (spec 07-commands §2): exposure, schema, scope, the
@@ -298,7 +345,7 @@ export function createCommandRegistry(
           caller: call.caller,
           tool: name,
           args,
-          before: snapshotsOf(call.start.tree, touched),
+          before: snapshotsOf((call.changes[0]?.before ?? call.start).tree, touched),
           after: snapshotsOf(call.store.getState().tree, touched),
           ...(approval === undefined ? {} : { approval }),
         });
@@ -329,7 +376,11 @@ export function createCommandRegistry(
     return textResult(JSON.stringify(value), false, value);
   };
 
-  /** Audit "before" is the call's start state, so `check` runs again after a confirmation. */
+  /**
+   * Audit "before" is the state before the call's first change (decision 304), and a confirmed call
+   * starts after its dialog, so `check` runs again after a confirmation. An async handler that
+   * settles after its call aborted, having changed nothing, is `declined` (decision 304).
+   */
   const execute = (
     entry: Entry,
     call: Call,
@@ -343,9 +394,24 @@ export function createCommandRegistry(
       return finish(entry, call, errorResult(error), bound.args, approval);
     }
     if (value instanceof Promise) {
+      const cancelled = () => call.env.signal?.aborted === true && call.changes.length === 0;
       return value.then(
-        (resolved) => finish(entry, call, succeed(entry, resolved), bound.args, approval),
-        (error: unknown) => finish(entry, call, errorResult(error), bound.args, approval),
+        (resolved) =>
+          finish(
+            entry,
+            call,
+            cancelled() ? refusalResult(CANCELLED) : succeed(entry, resolved),
+            bound.args,
+            approval,
+          ),
+        (error: unknown) =>
+          finish(
+            entry,
+            call,
+            cancelled() ? refusalResult(CANCELLED) : errorResult(error),
+            bound.args,
+            approval,
+          ),
       );
     }
     return finish(entry, call, succeed(entry, value), bound.args, approval);
@@ -403,12 +469,12 @@ export function createCommandRegistry(
     if (approval === undefined) {
       const handler = confirmHandler;
       const request = confirmRequest(entry, first, bound.args, rememberable);
-      const answer = handler ? await handler(request).catch(() => false) : false;
+      const answer = handler ? await untilAborted(handler, request, signal) : false;
+      if (signal?.aborted) return finish(entry, first, refusalResult(CANCELLED));
       if (!answer) {
         const text = handler ? "declined by user" : "declined: no confirmation dialog available";
         return finish(entry, first, refusalResult(refuse("declined", text)));
       }
-      if (signal?.aborted) return finish(entry, first, refusalResult(CANCELLED));
       if (tools.get(entry.name) !== entry) throw new ToolNotFoundError(entry.name);
       if (rememberable && answer === "session") {
         setSessionAllowed(key, true);
@@ -425,8 +491,8 @@ export function createCommandRegistry(
     }
     const call =
       first.workspaceId === undefined
-        ? newCall(first.caller)
-        : callIn(first.caller, first.workspaceId);
+        ? newCall(first.caller, signal)
+        : callIn(first.caller, first.workspaceId, signal);
     if (!call) return finish(entry, first, refusalResult(WORKSPACE_GONE));
     const again = check(entry, args, call.env);
     if (!again.ok) return finish(entry, call, refusal(again));
@@ -481,7 +547,7 @@ export function createCommandRegistry(
     } catch (error) {
       return Promise.reject(error instanceof Error ? error : new Error(String(error)));
     }
-    const call = newCall(caller);
+    const call = newCall(caller, options?.signal);
     if (options?.signal?.aborted) {
       return Promise.resolve(finish(entry, call, refusalResult(CANCELLED)));
     }

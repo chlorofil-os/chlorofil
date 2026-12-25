@@ -49,6 +49,8 @@ interface ToolEnv {
   scope?: CardId;  inScope(id: CardId): boolean;
   callId: string;                            // "" inside canCall
   newId(): string;  now(): Date;  flags: Flags;
+  signal?: AbortSignal;                      // CallOptions.signal (decision 304)
+  current(): WorkspaceState;                 // the store now, after an await (decision 304)
 }
 
 interface ToolFile { file: { name: string; mime: string } & ({ blob: Blob } | { text: string }) }
@@ -61,6 +63,7 @@ interface ToolResult {
 
 interface CallOptions { signal?: AbortSignal }
 type ConfirmAnswer = boolean | "session" | "always";
+type ConfirmHandler = (request: ConfirmRequest, options?: CallOptions) => Promise<ConfirmAnswer>;
 interface AutoAllowPolicy { allow?: readonly { caller: CallerKind; tools: readonly string[] | "*" }[] }
 function approvalKey(caller: Caller, tool: string): string; // `${callerKind(caller)}:${tool}`
 interface CommandRegistry {
@@ -104,8 +107,9 @@ Every shell downloads the `file` of a `ui` call; other callers get the result on
 
 **`callTool` steps:** resolve name → check `options?.signal?.aborted` (`declined`, `"cancelled by
 the caller"`) → caller visibility (`notExposed`) → validate args (§10; `invalidArguments` with JSON
-Pointer) → scope (§4) → locks (§4) → `canCall` → confirmation (rechecks `signal?.aborted` after
-dialog) → audit "before" capture → `handler` → dev `outputSchema` check → audit entry →
+Pointer) → scope (§4) → locks (§4) → `canCall` → confirmation (the handler gets the signal; an abort while
+the dialog is open returns `declined` "cancelled by the caller" at once and closes the dialog,
+decision 307; rechecks `signal?.aborted` after the answer) → audit "before" capture → `handler` → dev `outputSchema` check → audit entry →
 `chlorofil-tool-called` event → return. A mutating dispatch that returns the same state is
 `rejected`.
 
@@ -114,6 +118,13 @@ dialog) → audit "before" capture → `handler` → dev `outputSchema` check �
 - Shell: `workspace.<noun>.<verb>` (data, navigation) and `ui.<noun>.<verb>` (presentation, never
   persisted beyond `ui` state). Card types: `card.<type>.<action>`, with a required `cardId` (or
   `cardIds` for batch actions, §6.2) added by the registry.
+- Host tools (decision 304): an application registers its own tools through the mount's
+  `commands.register` as `app.<noun>.<verb>`; a handler may be async (it may call the
+  application's API), reads `env.signal` to stop when the caller aborts and `env.current()` for
+  the state after an await. One `exposedTo` ∋ `assistant` is offered to the assistant like
+  `workspace.*` (08-assistant §2); scope, confirmation and audit apply as to any tool. An async
+  handler that settles after its call's signal aborted, having changed nothing, gives `declined`
+  "cancelled by the caller".
 - Characters `[A-Za-z0-9_.-]`, ≤ 60, no `__`. Provider adapters map `.` ↔ `__`
   (`core/assistant/names.ts`).
 - Resources: `chlorofil://focus`, `chlorofil://card/{id}`, `…/summary`, `…/path` (§8).
@@ -128,8 +139,8 @@ dialog) → audit "before" capture → `handler` → dev `outputSchema` check �
 | `card:<id>` | a view's `ctx.call` (decision 111) | `PROVISION_TOOLS` only | own card | as `iframe` |
 | `external` | WebMCP, other bridges | `exposedTo` ∋ `external` | workspace | every mutating call |
 
-- `PROVISION_TOOLS` (`core/callerPolicy.ts`): `workspace.notify`, `workspace.notify.cancel`,
-  `workspace.people.list`; a closed list. A card's call naming no `cardId` gets its own
+- `PROVISION_TOOLS` (`core/callerPolicy.ts`): `workspace.notify`, `workspace.notify.batch`
+  (decision 306), `workspace.notify.cancel`, `workspace.people.list`; a closed list. A card's call naming no `cardId` gets its own
   (`withOwnCard`).
 - Scope covers `cardId`, `cardIds`, `parentId`, `newParentId`. A template lies in every scope as
   the source of `workspace.template.use` (only `parentId` checked); `workspace.card.copy`, `.get`,
@@ -143,7 +154,9 @@ dialog) → audit "before" capture → `handler` → dev `outputSchema` check �
   dialog with the title, caller, card; args as JSON behind a closed "Details" (strings cut at
   200 chars, "show all"); `ui/open-link` names its URL in the sentence. Cancel is the default;
   when `remember` is set, "Allow for this session" (`"session"`) and "Always allow" (`"always"`)
-  also appear; declined → `declined`.
+  also appear; declined → `declined`. A call whose `CallOptions.signal` aborts while its dialog is
+  open is `declined` ("cancelled by the caller") and the dialog closes unanswered in every shell
+  (the shell-common dialog controller, decision 307).
 - A call binds to the workspace active when it starts: state, dispatches (with that
   `workspaceId`) and audit entry; an unloaded workspace meanwhile → `notFound` (decision 105).
 
@@ -186,7 +199,7 @@ interface Refusal {
 | links, import | `linkTargetMissing`, `linkToSelf`, `invalidImport`, `alreadyThere` |
 | placement (decision 95) | `cannotLeave` `{ cardId }`, `childrenLocked`, `childrenKept`, `childrenClosed` `{ parentId }`, `parentNotAllowed` `{ parent, child }`, `parentFull` `{ parent, max }` / `{ parent, child, max }`, `singletonExists` `{ child }` |
 | bins (decisions 83, 159) | `trashExists`, `alreadyInTrash` `{ cardId }`, `notInTrash` `{ cardId }`, `intoTrash`, `trashNotEmpty`, `alreadyArchived` `{ cardId }`, `intoArchive`, `noArchive` |
-| nav, history, pins, shell | `atTop`, `noSiblings`, `firstSibling`, `lastSibling`, `nothingBack`, `nothingForward`, `nothingToUndo`, `nothingToRedo`, `undoOutsideScope`, `changedSince`, `notNewest`, `notPinned`, `alreadyPinned`, `firstPin`, `lastPin`, `layoutFixed`, `titleNotOnScreen`, `notOnScreen`, `clipboardUnavailable`, `notATemplate` `{ cardId }`, `notDocked` `{ cardId }` |
+| nav, history, pins, shell | `atTop`, `noSiblings`, `firstSibling`, `lastSibling`, `nothingBack`, `nothingForward`, `nothingToUndo`, `nothingToRedo`, `undoOutsideScope`, `changedSince`, `notNewest`, `notPinned`, `alreadyPinned`, `firstPin`, `lastPin`, `layoutFixed`, `titleNotOnScreen`, `notOnScreen`, `clipboardUnavailable`, `notATemplate` `{ cardId }`, `templateOutOfScope` `{ cardId }` (decision 303), `notDocked` `{ cardId }` |
 | workspaces, tenants (decisions 108, 253) | `notSaved`, `lastWorkspace`, `notAllowed`, `lastOwner`, `lastAdmin`, `notMember` |
 | files (decision 164) | `blobsUnavailable`, `fileTooLarge` `{ max, limit }` |
 
@@ -254,7 +267,8 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.card.copy` | `cardId` \| `cardIds`, `newParentId?`, `index?` | — | `copy` / `createCard` each | U A E | default: source's parent, just after it; `CREATE_OUTPUT` |
 | `workspace.card.delete` | `cardId` \| `cardIds` | D | `delete` / `deleteCard` | U A E | permanent; `{ id, title, deleted }`; with a trash removes the blobs it orphans (06 §10) |
 | `workspace.card.setData` | `cardId`, `data` | I | `setData` / `patchCard` | U | `ctx.setData`, `chlorofil-set-data` |
-| `workspace.card.setTile` | `cardId`, `cols?` 1–6, `rows?` 1–6 | I | `setTile` (or the parent's `setData`) / `patchCard` | U A E | decision 214: one axis omitted keeps its current value, both omitted resets; `tiles.storage` `card` → `CardNode.tile`, `parent` → the parent's `layoutOptions.childSpans`; `{ id, cols, rows }` the span asked for; refused: the root or `resizable: false` `notResizable`, in a bin, locked (the parent too with `parent`), the parent's grid outside `tiles.scope.layouts` or `spans: "off"` `layoutFixed`, outside the type's `tileSpans`, the container's and the mount's maxima `invalidArguments` `{ details }`, a parent whose data cannot keep `childSpans` `notEditable` |
+| `workspace.card.setTile` | `cardId`, `cols?` 1–6, `rows?` 1–6, `shape?`, `breakpoint?` | I | `setTile` (or the parent's `setData`) / `patchCard` | U A E | decision 214: one axis omitted keeps its current value, all of `cols`, `rows`, `shape` omitted resets the span at `breakpoint` (at `base`: the span and every breakpoint entry; the shape stays); `shape` (decision 257) one of the type's `tileShapes`, not stored when it equals the layer below; `breakpoint` (decision 260) a configured name or `base`, omitted = the grid's active one (`base` without breakpoints), the span goes in that breakpoint's `bp` entry; `tiles.storage` `card` → `CardNode.tile`, `parent` → the parent's `layoutOptions.childSpans` / `childShapes`; `{ id, cols, rows, shape, breakpoint }` the result there; a shape outside `tileShapes` or an unknown breakpoint `invalidArguments`; refused: the root or `resizable: false` `notResizable`, in a bin, locked (the parent too with `parent`), the parent's grid outside `tiles.scope.layouts` or `spans: "off"` `layoutFixed`, outside the type's `tileSpans`, the container's and the mount's maxima `invalidArguments` `{ details }`, a parent whose data cannot keep `childSpans` `notEditable` |
+| `workspace.card.setPosition` | `cardId`, `x?` 0–999, `y?` 0–999 | I | the parent's `setData` / `patchCard` | U A E | decision 255: a `canvas` child's cell in the parent's `layoutOptions.positions`; one omitted keeps its drawn value, both omitted remove the entry (auto-place, 03-views §3.1); a set raises the tile (`z` = highest other + 1, nothing when already alone on top); prunes entries of non-children; `{ id, x, y, z }` the drawn position after; refused: the root or a parent whose layout is not `canvas` `layoutFixed`, the card or the parent in a bin or locked, a viewer `readOnly`, a parent whose data cannot keep `positions` `notEditable` |
 | `workspace.card.trash` | `cardId` \| `cardIds` | — | `trash` / `moveCard`+`patchCard` | U A E | undoable; `MOVE_OUTPUT`; `external` (decision 297): how a client removes a card when the workspace has a trash, confirmed like its other writes |
 | `workspace.card.archive` | `cardId` \| `cardIds` | — | `archive` / `moveCard`+`patchCard` | U A | into the nearest archive owner (`noArchive`); undoable; `MOVE_OUTPUT` |
 | `workspace.card.restore` | `cardId` \| `cardIds` | — | `restore` / same | U A E | from any bin; fallback the bin owner (root for the trash); `MOVE_OUTPUT`; `external` with `workspace.card.trash` (decision 297) |
@@ -273,14 +287,18 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.undo` | `entryId?` | — | `applyRecords` / client | U A | §7.2 |
 | `workspace.redo` | — | — | `applyRecords` / client | U A | §7.2 (decision 284) |
 | `workspace.history.list` | `limit?` ≤ 50 | R | — / client | U A | entries without snapshots, plus `cards` `{ id, title }[]`, `undoable` |
-| `workspace.template.use` | `templateId`, `parentId`, `index?` | — | `copy` / `createCard` each | U A E | `notATemplate`; one entry under this tool |
-| `workspace.template.list` | `depth?` 1–2 | R | — / `getCard` | U A E | `{ templates: { meta, summary, describe, children? }[] }`; no scope |
+| `workspace.template.use` | `templateId`, `parentId`, `index?` | — | `copy` / `createCard` each | U A E | `notATemplate`, `templateOutOfScope` `{ cardId }` (decision 303); one entry under this tool |
+| `workspace.template.list` | `depth?` 1–2, `parentId?` | R | — / `getCard` | U A E | `{ templates: { meta, summary, describe, scope?, children? }[] }`; no scope but `parentId`'s, which keeps the templates usable there (decision 303) |
+| `workspace.template.setScope` | `templateId`, `under?` `CardId[]`, `parentTypes?` `string[]` | I | `setData` / `patchCard` | U | sets the template's `TemplateScope` in the templates card's data; neither field clears it (02-card-types §4, decision 303) |
 | `workspace.share.copyLink` | `cardId` | R | — / client | U A | clipboard; the assistant card shows a Copy button |
 | `workspace.share.grant` | `cardId`, `email` \| `userId`, `role` | — | — / `createGrant` | U A | L4 |
 | `workspace.share.revoke` | `cardId`, `grantId` | D | — / `deleteGrant` | U A | L4 |
 | `workspace.share.createLink` | `cardId`, `role`, `expiresAt?` | — | — / `createLinkToken` | U A | L4 |
 | `workspace.notify` | `recipients` `{ principals?, workspace? }`, `kind`, `level`, `text` 1–500, `cardId?`, `action?`, `deliverAt?`, `key?` | — | — / `createNotification` | U A E +card F | `{ status, id?, key?, deliverAt?, replaced?, recipients }`; `confirmWhen` workspace |
+| `workspace.notify.batch` | `items` 1–500 of the `workspace.notify` input | — | — / `createNotifications` | U A E +card F | decision 306: one request; `{ results: ({ receipt } \| { problem: { type, title, status, detail? } })[], failed }` in item order; `confirmWhen` any item to the workspace; a card's or a frame's items default `cardId` to its card, another `outsideScope`; each item's `cardId` must exist (`notFound`) |
 | `workspace.notify.cancel` | `key` | D | — / `cancelScheduledNotification` | U A E +card F | own card's only from card/frame |
+| `workspace.webmcp.list` | `origin?` | R | — / client | U A | decision 308, with mount option `webmcpTools`: `{ tools: { origin, name, title, description, inputSchema, readOnly, consented }[] }`, the tools other origins expose to this page (§9) |
+| `workspace.webmcp.call` | `origin`, `name`, `args?` | — | — / client | U A | decision 308: runs another origin's tool; the first call to an origin in a session asks consent (`declined`); a tool without `readOnlyHint` confirms for the assistant; unknown `notFound`, remote error `refused` `{ origin, name }`; `{ origin, name, result }` |
 | `workspace.watch` | `cardId`, `watching`, `subtree?` | I | — / `putWatch` / `deleteWatch` | U A | `{ watching, subtree, id? }` |
 | `workspace.people.list` | `cardId?` | R | — / `listPeople` | U A F +card | `{ items: { id, name, avatarUrl? }[] }`; `[]` without backend |
 | `workspace.tenant.list` | — | R | — | U A E | `{ tenants: [{ id, name, role, active? }] }`; locally `[local]` (decision 253) |
@@ -373,6 +391,17 @@ All client-only, exposed U unless noted; none logged.
 - Views call their own actions through `ctx.callAction`; `ctx.setData` stays for free-form editors.
 - `CardActionDef` flags: `batch: true` (§6.2), `whileLocked: true` (runs on a locked card, the way
   to unlock; 01-model §5), `audited: false` (`chlorofil/unaudited`).
+- Async actions (decision 304): a single-card action may declare
+  `load(data, args, { cardId, signal? }): Promise<JsonValue>`, the server-backed half (a fetch of
+  the application's API). Its tool is not `sync`: after the checks the handler awaits `load`, then
+  runs `run(data, args, loaded)` on the card's data at that moment, after the card's checks again
+  (gone `notFound`, binned, locked, another type); `runCardAction` carries `loaded`, so the
+  reducer's run is the same pure run. An aborted call (`env.signal`, the assistant's Stop) is
+  `declined` "cancelled by the caller" and changes nothing; a `load` that throws or resolves a
+  non-JSON value is `actionFailed`. `run` stays pure and synchronous; `load` never writes. A
+  batch action takes no `load` (registration refuses it).
+- The audit entry's `before` of any call is the state before its first change (§7), so a change
+  made while an async handler awaited is not undone with it.
 - Operation: none of its own; syncs as `patchCard` of `data`. Client-only unless the backend runs
   `@chlorofil-os/core`.
 
@@ -485,12 +514,30 @@ stored.
   with `consequentialHint = !readOnlyHint` and `untrustedContentHint: true`, following the tool
   list (`onListChanged`; removed or changed tools abort their `AbortController`, and app-exposed
   tools come and go). `execute(input, client)` parses string JSON (non-objects fall back to `{}`),
-  passes `client?.signal` to `callTool` as caller `external` (every mutating call confirms), and
+  passes `client?.signal` to `callTool` as caller `external` (every mutating call confirms; an
+  abort while its dialog is open closes the dialog, decision 307), and
   always resolves an MCP result (`isError: true` on refusal or thrown error). Rejected `registerTool`
   calls are caught: `NotAllowedError` logs one console info line and stops the edge; other errors
   warn naming the tool. Without a model context: a no-op and one console info line. Module
   `core/browser/webmcp.ts`, started by the boot. Sources: Chrome WebMCP imperative API
   (`developer.chrome.com/docs/ai/webmcp/imperative-api`, `webmachinelearning.github.io/webmcp`).
+- **Other origins' WebMCP tools** (mount option `webmcpTools: { fromOrigins, source? }`, absent
+  = off; decision 308): the consumer side of WebMCP. Tools come from the page model context's
+  `getTools({ fromOrigins })`, else its `tools` array (a `ToolSource`), else the host's `source`
+  (an object with either); each tool carries `origin`, `name`, `title?`, `description`,
+  `inputSchema?`, `annotations?`. Only tools whose `origin` is in `fromOrigins` and is not the
+  page's own are offered; `fromOrigins` entries that are not secure origins (`https:`, or
+  `http://localhost` / `127.0.0.1`) are dropped with one console warning. The list is read on
+  every `workspace.webmcp.list` and `.call` (so a `toolchange` needs no listener). A call runs
+  `tool.execute(args, { signal })`, else `executeTool(tool, args, { signal })`, with `args` an
+  object (never a JSON string); a result `{ content, structuredContent?, isError? }` maps to
+  `structuredContent`, else the joined text; any other value is taken as is. Consent is per
+  origin and per session (in-memory, lost on reload): the first call asks through
+  `registry.confirm` with title "Use tools of <origin>", never rememberable or auto-allowed.
+  Module `core/browser/webmcpTools.ts`, registered by the boot.
+- **Known WebMCP limits** (G8): the declarative form API (not in the WebMCP spec yet),
+  `chlorofil://` resources (§8, no WebMCP equivalent) and `requestUserInteraction` (unresolved in
+  the WebMCP spec) are not built; Chrome's API carries no destructive hint (decision 297).
 - **Backend MCP server** (optional, outside the HTTP contract): only `workspace.*` tools that map
   to backend operations; `card.<type>.*` only when the backend runs `@chlorofil-os/core` with the
   type definitions.

@@ -82,6 +82,7 @@ export const REFUSAL_CODES = [
   "singletonExists",
   "notNewest",
   "notATemplate",
+  "templateOutOfScope",
   "lastWorkspace",
   "notSaved",
   "blobsUnavailable",
@@ -104,7 +105,8 @@ export const REFUSAL_CODES = [
  * `maxPerParent`), `singletonExists`. Multi-workspace (decision 108): `lastWorkspace` (a delete of
  * the only workspace), `notSaved` (a switch whose flush of the current workspace failed). Files
  * (decision 164): `blobsUnavailable` (a type made from an uploaded file while no blob store is
- * advertised), `fileTooLarge` `{ max, limit }` (a file over `limits.maxBlobBytes`).
+ * advertised), `fileTooLarge` `{ max, limit }` (a file over `limits.maxBlobBytes`). Templates:
+ * `templateOutOfScope` (a destination outside the template's scope, decision 303).
  */
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 

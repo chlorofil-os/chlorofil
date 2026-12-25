@@ -31,8 +31,11 @@ Everything above `views` is pure: `defaultData`, `isValid`, `summarize(data, chi
 (cached per node, JSON; below), `describe`, `provideContext`, `suggestTitle({ ancestors,
 siblings, data? })` (`data` the new card's, unchecked), `fieldsFor`, `blobs` and `fromFile` (files, below),
 `commands`, `actions` (`cardAction({ title, description, inputSchema, annotations, run(data,
-args) → { data, result } })`, or `batchAction` below, registered as `card.<type>.<name>` tools,
-schemas in the [07-commands §10](../specs/spec/07-commands.md) subset). Views are `CardView<C>`
+args, loaded?) → { data, result } })`, or `batchAction` below, registered as `card.<type>.<name>` tools,
+schemas in the [07-commands §10](../specs/spec/07-commands.md) subset; an optional async
+`load(data, args, { cardId, signal })` fetches from the application's API before `run`, decision
+304), `rollupFacts` (fact names summed, or `{ fact, op: "min" | "max" }`, decision 302; core
+`rollUpFacts(children)` for an own `summarize`). Views are `CardView<C>`
 objects:
 `mount(container, ctx) → { update(ctx), unmount() }`, with `ctx` per size:
 
@@ -237,6 +240,16 @@ registerCardType({
   tileSpans: { min: { cols: 2, rows: 2 }, max: { cols: 3, rows: 3 } },
 });
 await mount.commands?.callTool("workspace.card.setTile", { cardId, cols: 3, rows: 2 }, "ui");
+```
+
+A container in the `canvas` layout (decisions 254–256, [05-shell §1.7](../specs/spec/05-shell.md))
+places each child tile at a cell of its own: `layoutOptions.positions: { [cardId]: { x, y, z? } }`
+(grid cells, 0–999), overlapping tiles stacked by `z`, children without an entry auto-placed.
+`workspace.card.setPosition { cardId, x?, y? }` stores a cell (both omitted: auto-place) and brings
+the tile to the front; the shells' move handle and its arrow keys call it.
+
+```ts
+await mount.commands?.callTool("workspace.card.setPosition", { cardId, x: 4, y: 1 }, "ui");
 ```
 
 ### Leaf types

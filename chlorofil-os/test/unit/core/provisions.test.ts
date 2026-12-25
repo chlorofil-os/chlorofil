@@ -103,6 +103,20 @@ function setup() {
     handler: (args, env) => record("workspace.notify", args, env),
   });
   registry.register({
+    name: "workspace.notify.batch",
+    title: "Notify many",
+    description: "Stub.",
+    inputSchema: {
+      type: "object",
+      properties: { items: { type: "array", items: { type: "object" } } },
+      required: ["items"],
+      additionalProperties: false,
+    },
+    annotations: MUTATING,
+    exposedTo: ["ui", "assistant", "external"],
+    handler: (args, env) => record("workspace.notify.batch", args, env),
+  });
+  registry.register({
     name: "workspace.notify.cancel",
     title: "Cancel",
     description: "Stub.",

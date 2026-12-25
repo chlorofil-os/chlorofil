@@ -9,11 +9,16 @@
  * `canCall` reason and what choosing it does; the shell draws the menu (APG menu pattern).
  */
 import {
+  BASE_BREAKPOINT,
   capabilitiesOf,
   getCardType,
+  gridBreakpoint,
   isTileSpan,
+  resolveTileShape,
   resolveTileSpan,
   sameSpan,
+  type TileShape,
+  tileShapesOf,
   selectDockSlot,
   selectParent,
   spanFits,
@@ -123,6 +128,11 @@ export interface CardMenuInput {
   readonly cardIdShown: boolean;
   /** The mount option `tiles` resolved (decision 212): the Size submenu; absent = none. */
   readonly tiles?: TileConfig;
+  /**
+   * The active breakpoint of the grid the card's tile is in (decision 260, shell-common
+   * `tileBreakpointOf`); absent = `base`. Read only with `tiles.breakpoints`.
+   */
+  readonly breakpoint?: string | undefined;
 }
 
 /**
@@ -142,12 +152,24 @@ const CONTROL_OF: Readonly<Record<string, ControlAction>> = {
   delete: "delete",
 };
 
+/** The wording key of each shape's Size submenu item (decision 257). */
+const SHAPE_LABEL = {
+  rect: "tileShapeRect",
+  circle: "tileShapeCircle",
+  pill: "tileShapePill",
+  hexagon: "tileShapeHexagon",
+} as const satisfies Readonly<Record<TileShape, keyof ShellStrings>>;
+
 /**
  * The Size submenu of `input.node` (decision 214, spec 05-shell §3.1): one `menuitemradio` per
- * `tiles.presets` entry the card may take (within its type's `tileSpans` and the container's and
- * the mount's maxima), checked on the span it resolves to, each a `workspace.card.setTile` call;
- * "Reset to default" (`setTile` without a span) only while an override exists where
- * `tiles.storage` keeps it (`CardNode.tile`, or the parent's `childSpans` entry). None when
+ * `tiles.presets` entry the card may take (within its type's `tileSpans` and the container's, the
+ * mount's and the breakpoint's maxima), checked on the span it resolves to, each a
+ * `workspace.card.setTile` call; "Reset to default" (`setTile` without a span) only while an
+ * override exists where `tiles.storage` keeps it (`CardNode.tile`, or the parent's `childSpans`
+ * entry; with breakpoints, its entry at the active one or its base there); with two or more
+ * `tileShapes` (decision 257) a separator and one `menuitemradio` per shape, checked on the
+ * resolved shape, each `setTile {cardId, shape}`. With `tiles.breakpoints` (decision 260) every
+ * call carries the grid's active `breakpoint` and the Size item reads "For this width". None when
  * `tiles.resize.menu` is off, no preset fits, the card is the root or in a bin, its type has
  * `resizable: false`, or its parent's grid does not honour spans (`scope`, the docked scope,
  * `spans: "off"`). A refusal of the reset call (a locked card) disables the item with its reason.
@@ -163,24 +185,27 @@ function sizeItem(
   const parent = selectParent(tree, node.id);
   const def = getCardType(node.type);
   if (!parent || def?.resizable === false) return [];
-  const grid = {
+  const responsive = tiles.breakpoints.length > 0;
+  const plain = {
     ...tileGridOf(parent),
     ...(docked !== undefined && selectDockSlot({}, parent.id, tree) !== undefined
       ? { docked: true }
       : {}),
   };
+  const grid = responsive && input.breakpoint ? { ...plain, breakpoint: input.breakpoint } : plain;
   if (!spansHonoured(tiles, grid)) return [];
   const limits = tileLimits(def, tiles, grid);
   const presets = tiles.presets.filter((preset) => spanFits(preset, limits));
   if (presets.length === 0) return [];
   const cardId = node.id;
+  const breakpoint = gridBreakpoint(tiles, grid);
+  const at: JsonObject = responsive ? { breakpoint } : {};
   const current = resolveTileSpan(node, def, tiles, grid);
+  const layer = tiles.storage === "card" ? node.tile : grid.options?.childSpans?.[cardId];
   const overridden =
-    tiles.storage === "card"
-      ? node.tile !== undefined
-      : isTileSpan(grid.options?.childSpans?.[cardId]);
+    isTileSpan(layer) && (breakpoint === BASE_BREAKPOINT || layer.bp?.[breakpoint] !== undefined);
   const entries: CardMenuEntry[] = presets.map((preset, i) => {
-    const args = { cardId, cols: preset.cols, rows: preset.rows };
+    const args = { cardId, cols: preset.cols, rows: preset.rows, ...at };
     return {
       kind: "item",
       key: `size-${i}`,
@@ -193,15 +218,35 @@ function sizeItem(
     };
   });
   if (overridden) {
+    const args = { cardId, ...at };
     entries.push(
       { kind: "separator", key: "size-s" },
       {
         kind: "item",
         key: "size-reset",
         label: strings.tileSizeReset,
-        disabledReason: reason("workspace.card.setTile", { cardId }),
-        onSelect: () => call("workspace.card.setTile", { cardId }),
+        disabledReason: reason("workspace.card.setTile", args),
+        onSelect: () => call("workspace.card.setTile", args),
       },
+    );
+  }
+  const shapes = tileShapesOf(def);
+  if (shapes.length > 1) {
+    const shape = resolveTileShape(node, def, tiles, grid);
+    entries.push(
+      { kind: "separator", key: "shape-s" },
+      ...shapes.map((s): CardMenuEntry => {
+        const args = { cardId, shape: s, ...at };
+        return {
+          kind: "item",
+          key: `shape-${s}`,
+          label: strings[SHAPE_LABEL[s]],
+          role: "menuitemradio",
+          checked: s === shape,
+          disabledReason: reason("workspace.card.setTile", args),
+          onSelect: () => call("workspace.card.setTile", args),
+        };
+      }),
     );
   }
   return [
@@ -210,7 +255,8 @@ function sizeItem(
       key: "size",
       label: strings.tileSize,
       icon: "scaling",
-      disabledReason: reason("workspace.card.setTile", { cardId }),
+      ...(responsive ? { description: strings.tileSizeForWidth } : {}),
+      disabledReason: reason("workspace.card.setTile", { cardId, ...at }),
       submenu: { label: fill(strings.tileSizeOf, { title: node.title }), entries },
       onSelect: () => undefined,
     },

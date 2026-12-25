@@ -20,7 +20,6 @@ import {
   captureConsole,
   consoleCheck,
   createReporter,
-  frames,
   launch,
   settleStage,
   waitStage,
@@ -66,8 +65,13 @@ const seedOf = (children) =>
     ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
   });
 
-/** The provision tools an iframe app may call besides its own type's (decision 111). */
-const PROVISION_TOOLS = ["workspace.notify", "workspace.notify.cancel", "workspace.people.list"];
+/** The provision tools an iframe app may call besides its own type's (decisions 111, 306). */
+const PROVISION_TOOLS = [
+  "workspace.notify",
+  "workspace.notify.batch",
+  "workspace.notify.cancel",
+  "workspace.people.list",
+];
 const R = createReporter("plugin-api-apps-criteria");
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const want = (id) => !ONLY || ONLY.has(id);

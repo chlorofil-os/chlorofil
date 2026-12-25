@@ -12,7 +12,9 @@ cd "$(dirname "$0")/../../.." && [ -d src ] || { echo "colour-filter: chlorofil-
 # not a utility. Text-wrap and overflow utilities (`text-balance`, `text-pretty`, `text-wrap`,
 # `text-nowrap`, `text-ellipsis`, `text-clip`), the box-sizing value `border-box` and the table
 # gap `border-spacing-*` are no colours.
-find src test/e2e/fixtures/host \( -name '*.ts' -o -name '*.tsx' \) ! -name appHost.ts | xargs perl -0777 -pe 's{/\*.*?\*/}{}gs; s{(?<![:"\x27])//[^\n]*}{}g' \
+# Tailwind's own variables set as arbitrary properties (`[--tw-ring-shadow:0_0_#0000]`, which clear a
+# tile shape's shadow and ring, decision 257) are stripped with the comments: they name no utility.
+find src test/e2e/fixtures/host \( -name '*.ts' -o -name '*.tsx' \) ! -name appHost.ts | xargs perl -0777 -pe 's{/\*.*?\*/}{}gs; s{(?<![:"\x27])//[^\n]*}{}g; s{\[--tw-[a-z-]+:[^\]]*\]}{}g' \
   | grep -oE '\b(bg|text|border|ring|ring-offset|outline|fill|stroke|divide|caret|accent|placeholder|from|via|to|decoration|shadow)-[a-z]+(-[a-z0-9]+)*' \
   | sed -E 's/^(bg|text|border|ring-offset|ring|outline|fill|stroke|divide|caret|accent|placeholder|from|via|to|decoration|shadow)-//' \
   | sort -u \

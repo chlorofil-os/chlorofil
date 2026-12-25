@@ -187,6 +187,8 @@ export function DockedCard({
                                 actions={actions}
                                 cols={span.cols}
                                 rows={span.rows}
+                                shape={span.shape}
+                                breakpoint={span.breakpoint}
                                 grid={grid}
                               />
                             );

@@ -48,6 +48,7 @@ import { LitQuickSwitcher } from "./QuickSwitcher";
 import { LitShellRoot } from "./ShellRoot";
 import { LitStage } from "./Stage";
 import { LitTileGrid } from "./TileGrid";
+import { LitCanvas } from "./Canvas";
 import { LitWorkspace } from "./Workspace";
 import { LitWorkspaceMenu } from "./WorkspaceMenu";
 
@@ -64,6 +65,7 @@ export function defineLitShellElements(): void {
   defineShellElement("chlorofil-lit-tabs-layout", LitTabsLayout);
   defineShellElement("chlorofil-lit-add-button", LitAddButton);
   defineShellElement("chlorofil-lit-tile-grid", LitTileGrid);
+  defineShellElement("chlorofil-lit-canvas", LitCanvas);
   defineShellElement("chlorofil-lit-icon-grid", LitIconGrid);
   defineShellElement("chlorofil-lit-nav-panel", LitNavPanel);
   defineShellElement("chlorofil-lit-nav-tree", LitNavTree);

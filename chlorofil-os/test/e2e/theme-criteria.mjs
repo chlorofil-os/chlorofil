@@ -17,7 +17,6 @@ import { join } from "node:path";
 import {
   APP,
   BASE_URL,
-  FIXTURES,
   OUT,
   V3_KEY,
   captureConsole,

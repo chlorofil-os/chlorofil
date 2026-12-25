@@ -3,7 +3,7 @@
  * dialog is announced with its arguments before the dialog answers, and its outcome says whether it
  * ran; calls that need no confirmation are not announced. And `callTool`'s abort signal (decision
  * 264): a call aborted before it starts or while it waits for confirmation is declined and runs
- * nothing.
+ * nothing; the confirm handler gets the signal and an abort stops the wait (decision 307).
  */
 import { describe, expect, it } from "vitest";
 import { createAuditLog } from "@/core/audit";
@@ -110,6 +110,32 @@ describe("callTool abort signal (decision 264)", () => {
     expect(audit.getEntries()).toEqual([]);
     const outcome = await pending[0]?.outcome;
     expect(outcome?.ran).toBe(false);
+  });
+
+  it("aborted while the dialog is open is declined at once; the handler gets the signal (decision 307)", async () => {
+    let opened: (signal: AbortSignal | undefined) => void = () => undefined;
+    const seen = new Promise<AbortSignal | undefined>((resolve) => {
+      opened = resolve;
+    });
+    const { registry, store, pending } = setup(() => new Promise(() => undefined));
+    registry.setConfirmHandler((_request, options) => {
+      opened(options?.signal);
+      return new Promise(() => undefined);
+    });
+    const controller = new AbortController();
+    const call = registry.callTool(
+      "workspace.card.rename",
+      { cardId: "a", title: "X" },
+      "external",
+      { signal: controller.signal },
+    );
+    expect(await seen).toBe(controller.signal);
+    controller.abort();
+    const result = await call;
+    expect(result.structuredContent).toMatchObject({ code: "declined" });
+    expect(result.content[0]?.text).toBe("cancelled by the caller");
+    expect(card(store.getState(), "a").title).toBe("Card 1");
+    expect((await pending[0]?.outcome)?.ran).toBe(false);
   });
 
   it("not aborted runs as before", async () => {

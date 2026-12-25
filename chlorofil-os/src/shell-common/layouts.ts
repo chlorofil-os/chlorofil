@@ -141,7 +141,7 @@ function binSource(tree: CardNode, ownerId: CardId): LayoutSource {
 
 /**
  * The items of `spec` for the card `ownerId` (spec 03-views §3.1): its live children (in order, or
- * by `options.sort`, grouped by `options.group`; the trash's items, `binSource`), or the cards its
+ * by `options.sort`, grouped by `options.group`, neither on a `canvas`, decision 254; the trash's items, `binSource`), or the cards its
  * query matches in the owner's read scope without the owner, sorted and grouped as the options say
  * over the query's own.
  */
@@ -153,7 +153,7 @@ export function layoutSource(
   const { tree } = state;
   const owner = selectNode(tree, ownerId);
   if (!owner) return { items: NO_ITEMS, groups: [], total: 0 };
-  const { sort, group } = spec.options ?? {};
+  const { sort, group } = spec.layout === "canvas" ? {} : (spec.options ?? {});
   if (spec.source === "children") {
     if (owner.type === TRASH_TYPE) return binSource(tree, ownerId);
     if (!sort?.length && !group) {
@@ -773,6 +773,7 @@ export function layoutOrder(
   const ids = (items: readonly LayoutItem[]) => items.map((i) => i.id);
   switch (spec.layout) {
     case "grid":
+    case "canvas":
       return groups.flatMap((items) => [
         ...ids(items.filter((i) => !i.leaf)),
         ...ids(items.filter((i) => i.leaf)),
@@ -854,14 +855,15 @@ export const LAYOUT_CHOICES: readonly LayoutName[] = [
   "board",
   "calendar",
   "timeline",
+  "canvas",
 ];
 
 /**
- * The layouts a query card offers: `LAYOUT_CHOICES` without `tabs`, which shows a container's own
- * children.
+ * The layouts a query card offers: `LAYOUT_CHOICES` without `tabs` and `canvas`, which show and
+ * place a container's own children (decision 256).
  */
 export const QUERY_LAYOUT_CHOICES: readonly LayoutName[] = LAYOUT_CHOICES.filter(
-  (l) => l !== "tabs",
+  (l) => l !== "tabs" && l !== "canvas",
 );
 
 /** A `FieldRef` (fact or meta) of a layout field, or undefined for a runtime field. */

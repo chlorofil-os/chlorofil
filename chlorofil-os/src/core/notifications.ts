@@ -17,6 +17,8 @@ export type WriteMeta = Schemas["WriteMeta"];
 export type ServerNotification = Schemas["Notification"];
 export type NotificationCreate = Schemas["NotificationCreate"];
 export type NotificationReceipt = Schemas["NotificationReceipt"];
+/** One item's outcome in a batch (decision 306): its receipt or its RFC 9457 problem. */
+export type NotificationBatchResult = Schemas["NotificationBatchResult"];
 export type ScheduledNotification = Schemas["ScheduledNotification"];
 export type Connector = Schemas["Connector"];
 export type Channel = Schemas["Channel"];

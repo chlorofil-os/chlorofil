@@ -74,7 +74,8 @@ import {
   selectSummary,
   type Summary,
   DEFAULT_TILE_SPAN,
-  sameSpan,
+  type ResolvedTile,
+  sameResolvedTile,
   type TileGrid,
   type TileBox,
   type TileSpan,
@@ -123,6 +124,7 @@ import {
   tileTitle,
   dockedTileTitle,
   tileFrame,
+  tileShapeFrame,
   tileGridItem,
   tileGridPacking,
   stageBar,
@@ -165,8 +167,9 @@ import {
   gridFit,
   gridPacking,
   gridStyleOf,
-  observeGridColumns,
+  observeGridMeasure,
   tileGridFor,
+  tileShapeAttrsOf,
   tileSpanCell,
   tileSpansIn,
   tileSpanStyleOf,
@@ -326,7 +329,7 @@ export class ChlorofilCard extends ElementBase {
   /** The stage's controller the shell gave (`stageController`), else its own (`#stageControl`). */
   #stageController: StageController | undefined;
   #ownStageController: StageController | undefined;
-  #span: TileSpan = DEFAULT_TILE_SPAN;
+  #span: ResolvedTile = DEFAULT_TILE_SPAN;
   #tileGrid: TileGrid | undefined;
   /** Redraws the tile's resize handle (shown, its value) while the tile is rendered. */
   #syncResize: (() => void) | null = null;
@@ -451,14 +454,18 @@ export class ChlorofilCard extends ElementBase {
 
   /**
    * A tile: its span in its grid (decision 211), carried on the host as `--chlorofil-tile-cols` and
-   * `-rows`; a new size class redraws the tile (a focused resize handle keeps focus).
+   * `-rows`, its shape and breakpoint (decisions 257, 260); a new size class or shape redraws the
+   * tile (a focused resize handle keeps focus).
    */
-  get span(): TileSpan {
+  get span(): ResolvedTile {
     return this.#span;
   }
-  set span(span: TileSpan) {
-    if (sameSpan(span, this.#span)) return;
-    const redraw = tileSizeClass(span) !== tileSizeClass(this.#span);
+  set span(span: ResolvedTile) {
+    if (sameResolvedTile(span, this.#span)) return;
+    const redraw =
+      tileSizeClass(span) !== tileSizeClass(this.#span) ||
+      (span.shape ?? "rect") !== (this.#span.shape ?? "rect") ||
+      span.breakpoint !== this.#span.breakpoint;
     this.#span = span;
     this.#applySpan();
     if (redraw) {
@@ -485,7 +492,8 @@ export class ChlorofilCard extends ElementBase {
       (now &&
         now.layout === grid?.layout &&
         now.options === grid.options &&
-        !!now.docked === !!grid.docked)
+        !!now.docked === !!grid.docked &&
+        now.breakpoint === grid.breakpoint)
     ) {
       return;
     }
@@ -493,11 +501,15 @@ export class ChlorofilCard extends ElementBase {
     this.#syncResize?.();
   }
 
-  /** Puts the span on the host's style (`tileSpanStyleOf`). */
+  /**
+   * Puts the span on the host's style (`tileSpanStyleOf`); a shaped tile's host takes no pointer
+   * events, so only the shape is hit (decision 258).
+   */
   #applySpan(): void {
     for (const [name, value] of Object.entries(tileSpanStyleOf(this.#span))) {
       this.style.setProperty(name, value);
     }
+    this.classList.toggle("pointer-events-none", (this.#span.shape ?? "rect") !== "rect");
     this.#spanCell.set(this.#span);
   }
 
@@ -992,7 +1004,8 @@ export class ChlorofilCard extends ElementBase {
       tabindex: -1,
       "data-tile-size": tileSize,
       "data-tile-span": spanText(this.#span),
-      class: cn(tile, tileFrame),
+      ...tileShapeAttrsOf(this.#span),
+      class: cn(tile, tileFrame, tileShapeFrame[this.#span.shape ?? "rect"]),
     });
     const title = new EditableTitle({
       id: "chlorofil-tile-title",
@@ -1497,7 +1510,7 @@ export class ChlorofilCard extends ElementBase {
     source: ViewSource<HostSize>,
     box: HTMLElement,
     onContext?: (ctx: FullContext) => void,
-    tile?: ValueCell<TileSpan>,
+    tile?: ValueCell<ResolvedTile>,
   ): () => void {
     const store = this.#store;
     const registry = this.#commands;
@@ -1792,9 +1805,9 @@ export class ChlorofilCard extends ElementBase {
     el.append(grid);
     const tiles = new Map<string, ChlorofilCard>();
     this.#grids.add(tiles);
-    const gridSpec = tileGridFor(spec.layout, spec.options, docked);
+    let gridSpec = tileGridFor(spec.layout, spec.options, docked);
     let columns: number | undefined;
-    let spans = new Map<string, TileSpan>();
+    let spans = new Map<string, ResolvedTile>();
     const fitSpans = () => {
       const nodes = selectChildren(store.getState().tree, id)
         .filter((child) => !isLeafType(child.type))
@@ -1802,10 +1815,13 @@ export class ChlorofilCard extends ElementBase {
       const fitted = tileSpansIn(nodes, this.#config.tiles, gridSpec, columns);
       spans = new Map(nodes.map((child, n) => [child.id, fitted[n] ?? DEFAULT_TILE_SPAN]));
     };
-    const spanOf = (key: string): TileSpan => spans.get(key) ?? DEFAULT_TILE_SPAN;
+    const spanOf = (key: string): ResolvedTile => spans.get(key) ?? DEFAULT_TILE_SPAN;
     const resize = () => {
       fitSpans();
-      for (const [key, tile] of tiles) tile.span = spanOf(key);
+      for (const [key, tile] of tiles) {
+        tile.tileGrid = gridSpec;
+        tile.span = spanOf(key);
+      }
     };
     const left = docked ? null : this.#gridLeft;
     this.#gridLeft = null;
@@ -1838,8 +1854,9 @@ export class ChlorofilCard extends ElementBase {
     };
     sync();
     const off = store.subscribe(sync);
-    const stopColumns = observeGridColumns(grid, (now) => {
-      columns = now;
+    const stopColumns = observeGridMeasure(grid, this.#config.tiles, (now) => {
+      columns = now.columns;
+      gridSpec = tileGridFor(spec.layout, spec.options, docked, now.breakpoint);
       resize();
     });
     let frame = 0;
@@ -1865,7 +1882,7 @@ export class ChlorofilCard extends ElementBase {
     };
   }
 
-  #tile(id: string, span: TileSpan, grid: TileGrid | undefined): ChlorofilCard {
+  #tile(id: string, span: ResolvedTile, grid: TileGrid | undefined): ChlorofilCard {
     const tile = document.createElement(CARD_TAG);
     if (!(tile instanceof ChlorofilCard)) throw new Error(`<${CARD_TAG}> is not defined`);
     setAttrs(tile, { "card-id": id, size: "thumbnail", class: cn("block", tileGridItem) });

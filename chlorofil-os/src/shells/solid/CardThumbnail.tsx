@@ -20,6 +20,8 @@ import {
   DEFAULT_TILE_SPAN,
   liveChildren,
   type TileGrid,
+  type TileShape,
+  sameResolvedTile,
   tileSizeClass,
 } from "@/core";
 import { cn } from "@/lib/cn";
@@ -31,6 +33,7 @@ import {
   tileFrame,
   tileGridItem,
   tileHeader,
+  tileShapeFrame,
   tileTitle,
   trashRing,
 } from "@/shell-common/classes";
@@ -53,6 +56,8 @@ export function CardThumbnail(props: {
   number: string;
   cols?: number | undefined;
   rows?: number | undefined;
+  shape?: TileShape | undefined;
+  breakpoint?: string | undefined;
   grid?: TileGrid | undefined;
   frameClass?: string | undefined;
 }): JSX.Element {
@@ -61,9 +66,11 @@ export function CardThumbnail(props: {
     () => ({
       cols: props.cols ?? DEFAULT_TILE_SPAN.cols,
       rows: props.rows ?? DEFAULT_TILE_SPAN.rows,
+      shape: props.shape ?? "rect",
+      ...(props.breakpoint ? { breakpoint: props.breakpoint } : {}),
     }),
     undefined,
-    { equals: (a, b) => a.cols === b.cols && a.rows === b.rows },
+    { equals: sameResolvedTile },
   );
   const size = createMemo(() => tileSizeClass(span()));
   const tileBar = useTileBar(
@@ -102,6 +109,7 @@ export function CardThumbnail(props: {
         tile,
         tileFrame,
         tileGridItem,
+        tileShapeFrame[span().shape],
         drag.nesting && nestRing,
         drag.trashing && trashRing,
         props.frameClass,

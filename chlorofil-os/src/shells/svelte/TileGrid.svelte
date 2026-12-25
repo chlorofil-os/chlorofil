@@ -69,6 +69,8 @@
         number={numberOf(node)}
         cols={spanAt(i).cols}
         rows={spanAt(i).rows}
+        shape={spanAt(i).shape}
+        breakpoint={spanAt(i).breakpoint}
         grid={tiles.grid}
       />
     {/if}

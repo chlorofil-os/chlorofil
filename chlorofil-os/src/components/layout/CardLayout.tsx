@@ -36,6 +36,8 @@ import { TileGrid } from "./TileGrid";
 import { LayoutTable } from "./LayoutTable";
 import { LayoutBoard, LayoutCalendar, LayoutTimeline } from "./LayoutDated";
 import { TabsLayout } from "./TabsLayout";
+import { CanvasLayout } from "./CanvasLayout";
+import { canvasOptions } from "@/shell-common/canvas";
 import { cn } from "@/lib/cn";
 import { useLayoutSelection } from "./selection";
 
@@ -57,8 +59,9 @@ interface CardLayoutProps {
  * A shell-owned layout of a set of cards (spec 03-views §3, decision 154), what `ctx.mountLayout`
  * renders in the React shell: the items of the spec (`layoutSource`), as a grid of thumbnails
  * (leaf cards as rows under it, decision 156; a bin's items captioned with their facts, decision
- * 198), every item as an icon cell (decision 209), list rows, a table, a board, a calendar or a
- * timeline. Above them, while some of its items are selected, the bulk bar (spec 03-views §3.3).
+ * 198), every item as an icon cell (decision 209), list rows, a table, a board, a calendar, a
+ * timeline or a canvas (decision 254). Above them, while some of its items are selected, the bulk
+ * bar (spec 03-views §3.3).
  * Ctrl/Cmd- and Shift-clicks on any item — row, tile, icon cell, board tile, calendar item,
  * timeline bar — select before the item sees them (decision 201), in the layout's drawn order
  * (`layoutOrder`).
@@ -113,6 +116,8 @@ export function CardLayout({ ownerId, spec, actions, renderTiles }: CardLayoutPr
                         actions={actions}
                         cols={span.cols}
                         rows={span.rows}
+                        shape={span.shape}
+                        breakpoint={span.breakpoint}
                         grid={grid}
                       />
                     )}
@@ -198,6 +203,28 @@ export function CardLayout({ ownerId, spec, actions, renderTiles }: CardLayoutPr
         );
       case "tabs":
         return <TabsLayout ownerId={ownerId} spec={spec} actions={actions} />;
+      case "canvas": {
+        const leaves = source.items.filter((i) => i.leaf);
+        return (
+          <>
+            <CanvasLayout
+              state={state}
+              nodes={source.items.filter((i) => !i.leaf).map((i) => i.node)}
+              options={canvasOptions(state, ownerId, spec)}
+              actions={actions}
+            />
+            {leaves.length > 0 ? (
+              <LayoutRows
+                items={leaves}
+                label={label}
+                actions={actions}
+                selection={selection}
+                query={query}
+              />
+            ) : null}
+          </>
+        );
+      }
     }
   })();
   return (

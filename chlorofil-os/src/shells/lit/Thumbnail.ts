@@ -35,6 +35,7 @@ import {
   tileFrame,
   tileGridItem,
   tileHeader,
+  tileShapeFrame,
   tileTitle,
   nestRing,
   trashRing,
@@ -89,9 +90,18 @@ export function thumbnail(
     tabindex="-1"
     data-selected=${inSelection(state, id) ? "true" : nothing}
     data-dragging=${mark.dragging ? "true" : nothing}
-    class=${cn(tile, tileFrame, tileGridItem, mark.nesting && nestRing, mark.trashing && trashRing)}
+    class=${cn(
+      tile,
+      tileFrame,
+      tileGridItem,
+      tileShapeFrame[box.shape],
+      mark.nesting && nestRing,
+      mark.trashing && trashRing,
+    )}
     data-tile-size=${box.size}
     data-tile-span=${box.span}
+    data-tile-shape=${box.shape}
+    data-tile-breakpoint=${box.breakpoint ?? nothing}
     style=${box.style}
     ${cardMenuTriggers(shell, id)}
     ${tileDrag(shell, id)}

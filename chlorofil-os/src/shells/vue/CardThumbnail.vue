@@ -19,6 +19,7 @@ import {
   DEFAULT_TILE_SPAN,
   liveChildren,
   type TileGrid,
+  type TileShape,
   tileSizeClass,
 } from "@/core";
 import { cn } from "@/lib/cn";
@@ -30,6 +31,7 @@ import {
   tileFrame,
   tileGridItem,
   tileHeader,
+  tileShapeFrame,
   tileTitle,
   trashRing,
 } from "@/shell-common/classes";
@@ -52,10 +54,17 @@ const props = defineProps({
   number: { type: String, required: true },
   cols: { type: Number, default: DEFAULT_TILE_SPAN.cols },
   rows: { type: Number, default: DEFAULT_TILE_SPAN.rows },
+  shape: { type: String as PropType<TileShape>, default: "rect" },
+  breakpoint: { type: String, default: undefined },
   grid: { type: Object as PropType<TileGrid>, default: undefined },
   frameClass: { type: String, default: undefined },
 });
-const span = computed(() => ({ cols: props.cols, rows: props.rows }));
+const span = computed(() => ({
+  cols: props.cols,
+  rows: props.rows,
+  shape: props.shape,
+  ...(props.breakpoint ? { breakpoint: props.breakpoint } : {}),
+}));
 const size = computed(() => tileSizeClass(span.value));
 const spanAttrs = computed(() => tileSpanAttrs(span.value));
 const { bar, selected, countText } = useTileBar(
@@ -89,7 +98,15 @@ useExitCopy(frame);
     :data-dragging="dragging ? 'true' : undefined"
     :draggable="movable ? 'true' : 'false'"
     :class="
-      cn(tile, tileFrame, tileGridItem, nesting && nestRing, trashing && trashRing, frameClass)
+      cn(
+        tile,
+        tileFrame,
+        tileGridItem,
+        tileShapeFrame[shape],
+        nesting && nestRing,
+        trashing && trashRing,
+        frameClass,
+      )
     "
     v-bind="{ ...spanAttrs, ...menuTriggers, ...listeners }"
   >

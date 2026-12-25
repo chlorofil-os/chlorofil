@@ -245,7 +245,8 @@ tool?, auditId?, cardIds, summary, undoable }`, newest first, readable cards onl
 audited tool call wrote cards since the last save (decision 127). `notifications` (auth ≠
 `none`): connectors in `capabilities.notifications`, inbox `/me/notifications`, user stream `GET
 /me/stream` with replay or `user.reset` (decision 128), `POST …/notifications` with `deliverAt` /
-`key` (scheduled, `…/notifications/scheduled[/{key}]`), user and workspace channels, preferences
+`key` (scheduled, `…/notifications/scheduled[/{key}]`; many in one `POST …/notifications/batch`, a
+receipt or problem per item, decision 306), user and workspace channels, preferences
 (`digest`, `quietHours`; decision 131), push subscriptions, watches `/me/watches` (decisions 103,
 130). Server kinds: `share.granted`, `link.redeemed`, `sync.conflict`, `sync.rejected`,
 `card.changed`, `card.deleted`; others are the application's.

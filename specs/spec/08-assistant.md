@@ -76,11 +76,14 @@ source, scope value, the shell's open-confirmation decline).
 from `core/index.ts`.
 
 1. Build context (§3) and tools: `listTools("assistant")` filtered to `workspace.*`, allowed
-   `ui.*` and `card.<type>.*` for types in scope (`workspace.card.create`'s type enum lists every
-   registered type), names mapped for the provider (07-commands naming).
+   `ui.*`, the host's `app.*` tools (decision 304) and `card.<type>.*` for types in scope
+   (`workspace.card.create`'s type enum lists every registered type), names mapped for the
+   provider (07-commands naming).
 2. `provider.turn({ system, messages, tools, context, signal })` → event stream (§5).
-3. Each tool call: `callTool(name, args, "assistant")` with the scope; the result goes back as
-   `{ "untrusted": true, "source": "tool:<name>", "content": … }`.
+3. Each tool call: `callTool(name, args, "assistant", { signal })` with the scope and the turn's
+   signal; the result goes back as `{ "untrusted": true, "source": "tool:<name>", "content": … }`.
+   A server-backed tool (an async card action's `load`, a host `app.*` tool, decision 304) shows
+   its row `running` until it resolves; Stop aborts it through `signal` (row `declined`).
 4. Ended with tool calls → step 2; else the turn ends.
 5. Budget: ≤ 25 tool calls per user turn; calls past it get "budget exceeded" results, the loop
    stops and tells the user. Stop aborts `signal` and any pending confirmation.

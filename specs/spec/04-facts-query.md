@@ -29,11 +29,17 @@ type CardRef = { ref: CardId };                     // a reference value (01-mod
   reference changed a new `ctx` through `update` (03-views, view contract rule 3). No framework
   context.
 - Rollups reach any depth: each summary already holds its children's rolled-up facts.
-- `container` sums number facts by key and passes nothing else; a type aggregates other values
-  itself (decision 148). A child type's `rollupFacts` (02-card-types §2.1) names the number facts
-  a container may sum from its cards, so a rank or a percentage stays out; absent, every number
-  fact is summed. A container child's facts are already its own sums and pass through (decision
-  277).
+- `container` rolls up facts by key with `rollUpFacts(children)` (`core/rollup.ts`, exported for
+  types with their own `summarize`) and passes nothing else (decision 148). A child type's
+  `rollupFacts` (02-card-types §2.1) names the facts a container may roll up from its cards, so a
+  rank or a percentage stays out; absent, every number fact is summed. A container child's facts
+  are already its own rollup and pass through (decision 277).
+- An entry is a fact name (summed) or `{ fact, op }` with `op` `sum`, `min` or `max` (decision
+  302): `sum` adds numbers; `min` and `max` keep the least or greatest number or string (ISO dates
+  compare as strings, decision 149; any number ranks below any string); other values are left
+  out. A fact's op is one across the registry (`rollupOpOf(fact)`: the op a registered type gives
+  it, else `sum`), so a nested container rolls up a container child's `min` with `min` again, at
+  any depth: "cheapest premium", "next renewal" and "earliest expiry" reach the root.
 - Children publish only through their summary. No card dispatches `setData` on another card; a
   parent may create (`addChild`) and open children, never edit, move or delete them.
 - Bin contents (trash, archives, decision 159) are not in their owner's rollup.

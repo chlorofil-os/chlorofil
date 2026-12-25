@@ -7,7 +7,9 @@
  * `column`, `row`, `gap`, `maxCols`, `maxRows`, `spans`, `childSpans`) and the card's own override
  * (`CardNode.tile`, or its entry in the parent's `childSpans`). `resolveTileSpan` is the one
  * resolution all shells and `workspace.card.setTile` use; `fitTileRows` the row fit a grid applies
- * over its tiles' spans (decision 217).
+ * over its tiles' spans (decision 217). Shapes (decision 257) resolve in the same layers
+ * (`resolveTileShape`); with `tiles.breakpoints` (decisions 259–260) every span layer may hold one
+ * span per breakpoint, read at the grid's active breakpoint (`TileGrid.breakpoint`).
  */
 import { isPlainObject } from "./jsonSchema";
 import type { CardNode } from "./model";
@@ -19,6 +21,50 @@ export interface TileSpan {
   readonly cols: number;
   readonly rows: number;
 }
+
+/** A tile's shape (decision 257): a closed set; free paths are a view's job. */
+export type TileShape = "rect" | "circle" | "pill" | "hexagon";
+
+/** Every tile shape, in the Size submenu's order. */
+export const TILE_SHAPES: readonly TileShape[] = ["rect", "circle", "pill", "hexagon"];
+
+/** The breakpoint of a grid without `tiles.breakpoints`, or narrower than the smallest (259). */
+export const BASE_BREAKPOINT = "base";
+
+/**
+ * A span layer (decision 260): `cols` × `rows` is its base; `bp` its span per breakpoint name.
+ */
+export interface TileSpanLayer extends TileSpan {
+  readonly bp?: Readonly<Record<string, TileSpan>>;
+}
+
+/** A card's own override (`CardNode.tile`, decisions 214, 257, 260): a span layer and a shape. */
+export interface TileOverride extends TileSpanLayer {
+  readonly shape?: TileShape;
+}
+
+/**
+ * What a tile draws at: its span, and (absent = `rect`, `base`) its shape and the breakpoint the
+ * span was resolved at.
+ */
+export interface ResolvedTile extends TileSpan {
+  readonly shape?: TileShape;
+  readonly breakpoint?: string;
+}
+
+/** A configured breakpoint (decision 259): its name, the least grid width, its column cap. */
+export interface TileBreakpoint {
+  readonly name: string;
+  readonly min: number;
+  readonly maxCols?: number;
+}
+
+/** `tiles.breakpoints: true` (decision 259): name → least grid content width in px. */
+export const DEFAULT_TILE_BREAKPOINTS: Readonly<Record<string, number>> = {
+  sm: 600,
+  md: 900,
+  lg: 1200,
+};
 
 /** What a card type can be sized to (spec 02-card-types §2.1 `tileSpans`). */
 export interface TileSpanLimits {
@@ -83,6 +129,13 @@ export interface TileOptions {
   readonly scope?: TileScope;
   readonly clamp?: TileClamp;
   readonly storage?: TileStorage;
+  /**
+   * Responsive spans (decision 259): name → least grid width in px (or `{ min, maxCols }`);
+   * `true` = `DEFAULT_TILE_BREAKPOINTS`; absent = none.
+   */
+  readonly breakpoints?:
+    | true
+    | Readonly<Record<string, number | { readonly min: number; readonly maxCols?: number }>>;
 }
 
 /** `TileOptions` with every default filled in; geometry stays unset unless given (CSS inherits). */
@@ -99,13 +152,19 @@ export interface TileConfig {
   readonly scope: { readonly layouts: readonly string[]; readonly docked: boolean };
   readonly clamp: TileClamp;
   readonly storage: TileStorage;
+  /** The configured breakpoints, smallest `min` first; empty without the option. */
+  readonly breakpoints: readonly TileBreakpoint[];
 }
 
-/** Where a tile renders: the layout, the container's options, whether in the dock. */
+/**
+ * Where a tile renders: the layout, the container's options, whether in the dock, and the grid's
+ * active breakpoint (decision 259; absent = `base`).
+ */
 export interface TileGrid {
   readonly layout: string;
   readonly options?: CardLayoutOptions | undefined;
   readonly docked?: boolean;
+  readonly breakpoint?: string | undefined;
 }
 
 /** The largest span on either axis. */
@@ -145,17 +204,149 @@ export function isTileSpan(value: unknown): value is TileSpan {
   return isPlainObject(value) && isSpanAxis(value["cols"]) && isSpanAxis(value["rows"]);
 }
 
+/** Whether `value` is one of the tile shapes (decision 257). */
+export function isTileShape(value: unknown): value is TileShape {
+  return typeof value === "string" && (TILE_SHAPES as readonly string[]).includes(value);
+}
+
+/** Whether `name` can name a breakpoint (decision 259): lower-case, 1–32 chars, not `base`. */
+export function isBreakpointName(name: unknown): name is string {
+  return (
+    typeof name === "string" && name !== BASE_BREAKPOINT && /^[a-z][a-z0-9-]{0,31}$/.test(name)
+  );
+}
+
+/** Whether `value` is a span layer: a span and, when given, `bp` mapping names to spans. */
+export function isTileSpanLayer(value: unknown): value is TileSpanLayer {
+  if (!isTileSpan(value)) return false;
+  const bp = (value as { readonly bp?: unknown }).bp;
+  return (
+    bp === undefined ||
+    (isPlainObject(bp) &&
+      Object.entries(bp).every(([name, span]) => isBreakpointName(name) && isTileSpan(span)))
+  );
+}
+
+/** `layer`'s `bp` rebuilt from its known fields, or none when it has no entry. */
+function bpOf(layer: TileSpanLayer): { bp?: Readonly<Record<string, TileSpan>> } {
+  const entries = Object.entries(layer.bp ?? {});
+  if (entries.length === 0) return {};
+  return {
+    bp: Object.fromEntries(entries.map(([name, s]) => [name, { cols: s.cols, rows: s.rows }])),
+  };
+}
+
+/** A span layer rebuilt from its known fields (`cols`, `rows`, a non-empty `bp`). */
+export function spanLayerOf(layer: TileSpanLayer): TileSpanLayer {
+  return { cols: layer.cols, rows: layer.rows, ...bpOf(layer) };
+}
+
 /**
- * A stored span (`CardNode.tile`, a `childSpans` entry) rebuilt from its known fields, or why not.
+ * A stored override (`CardNode.tile`) rebuilt from its known fields, or why not: `cols`, `rows`
+ * integers 1–6, `shape` one of the shapes, `bp` breakpoint names to spans (decisions 214, 257, 260).
  */
-export function parseTileSpan(raw: unknown): TileSpan | string {
+export function parseTileSpan(raw: unknown): TileOverride | string {
   if (!isTileSpan(raw)) return "tile is not { cols, rows } of integers 1–6";
-  return { cols: raw.cols, rows: raw.rows };
+  if (!isTileSpanLayer(raw)) return "tile.bp is not a map of breakpoint names to { cols, rows }";
+  const shape = (raw as { readonly shape?: unknown }).shape;
+  if (shape !== undefined && !isTileShape(shape)) {
+    return "tile.shape is not rect, circle, pill or hexagon";
+  }
+  return { ...spanLayerOf(raw), ...(shape ? { shape } : {}) };
 }
 
 /** Whether two spans are equal. */
 export function sameSpan(a: TileSpan | undefined, b: TileSpan | undefined): boolean {
   return a?.cols === b?.cols && a?.rows === b?.rows;
+}
+
+/** Whether two overrides are equal: span, shape and every breakpoint entry. */
+export function sameTileOverride(
+  a: TileOverride | undefined,
+  b: TileOverride | undefined,
+): boolean {
+  if (!a || !b) return a === b;
+  if (!sameSpan(a, b) || a.shape !== b.shape) return false;
+  const ka = Object.keys(a.bp ?? {});
+  const kb = Object.keys(b.bp ?? {});
+  return ka.length === kb.length && ka.every((k) => sameSpan(a.bp?.[k], b.bp?.[k]));
+}
+
+/** Whether two resolved tiles draw the same: span, shape and breakpoint. */
+export function sameResolvedTile(a: ResolvedTile, b: ResolvedTile): boolean {
+  return (
+    sameSpan(a, b) &&
+    (a.shape ?? "rect") === (b.shape ?? "rect") &&
+    (a.breakpoint ?? BASE_BREAKPOINT) === (b.breakpoint ?? BASE_BREAKPOINT)
+  );
+}
+
+/**
+ * `tiles.breakpoints` resolved (decision 259): `true` the default set; entries with a bad name or
+ * `min` dropped, a bad `maxCols` ignored; smallest `min` first.
+ */
+function breakpointsOf(raw: unknown): readonly TileBreakpoint[] {
+  const map: Readonly<Record<string, unknown>> =
+    raw === true ? DEFAULT_TILE_BREAKPOINTS : isPlainObject(raw) ? raw : {};
+  const out: TileBreakpoint[] = [];
+  for (const [name, value] of Object.entries(map)) {
+    if (!isBreakpointName(name)) continue;
+    const entry: Readonly<Record<string, unknown>> | undefined =
+      typeof value === "number" ? { min: value } : isPlainObject(value) ? value : undefined;
+    const min = entry?.["min"];
+    if (typeof min !== "number" || !Number.isFinite(min) || min < 0) continue;
+    const maxCols = entry?.["maxCols"];
+    out.push({ name, min, ...(isSpanAxis(maxCols) ? { maxCols } : {}) });
+  }
+  return out.sort((a, b) => a.min - b.min);
+}
+
+/**
+ * The breakpoint a grid `width` px wide is at (decision 259): the largest configured one whose
+ * `min` it reaches, else `base`.
+ */
+export function tileBreakpointAt(config: TileConfig, width: number | undefined): string {
+  if (width === undefined || !Number.isFinite(width)) return BASE_BREAKPOINT;
+  let at = BASE_BREAKPOINT;
+  for (const b of config.breakpoints) if (width >= b.min) at = b.name;
+  return at;
+}
+
+/** Whether `name` is `base` or one of `config`'s breakpoints. */
+export function isKnownBreakpoint(config: TileConfig, name: string): boolean {
+  return name === BASE_BREAKPOINT || config.breakpoints.some((b) => b.name === name);
+}
+
+/**
+ * The breakpoint `grid`'s spans resolve at: `base` for a `canvas` grid (G7) and for a name the
+ * mount does not configure, else the grid's.
+ */
+export function gridBreakpoint(config: TileConfig, grid: TileGrid): string {
+  const at = grid.breakpoint;
+  if (!at || grid.layout === "canvas" || !isKnownBreakpoint(config, at)) return BASE_BREAKPOINT;
+  return at;
+}
+
+/** The fallback order at `breakpoint` (decision 260): it, then each smaller one; `base` none. */
+function breakpointChain(config: TileConfig, breakpoint: string): readonly TileBreakpoint[] {
+  const i = config.breakpoints.findIndex((b) => b.name === breakpoint);
+  return i < 0 ? [] : config.breakpoints.slice(0, i + 1).reverse();
+}
+
+/**
+ * `layer`'s span at `breakpoint` (decision 260): its entry there, else the next smaller
+ * breakpoint's, else its base.
+ */
+export function spanAtBreakpoint(
+  layer: TileSpanLayer,
+  config: TileConfig,
+  breakpoint: string,
+): TileSpan {
+  for (const b of breakpointChain(config, breakpoint)) {
+    const entry = layer.bp?.[b.name];
+    if (isTileSpan(entry)) return { cols: entry.cols, rows: entry.rows };
+  }
+  return { cols: layer.cols, rows: layer.rows };
 }
 
 /**
@@ -203,16 +394,35 @@ export function tileConfigOf(options?: TileOptions): TileConfig {
     },
     clamp: o["clamp"] === "keep" ? "keep" : "shrink",
     storage: o["storage"] === "parent" ? "parent" : "card",
+    breakpoints: breakpointsOf(o["breakpoints"]),
   };
 }
 
 /**
- * Why a type's `tileSpan`, `tileSpans` or `resizable` is invalid (checked at registration, spec
- * 02-card-types §2.1); empty when they are valid or absent.
+ * Why a type's `tileSpan` (with its `bp`), `tileSpans`, `resizable`, `tileShape` or `tileShapes`
+ * is invalid (checked at registration, spec 02-card-types §2.1): `tileShapes` a non-empty list of
+ * distinct shapes holding `tileShape`; empty when they are valid or absent.
  */
 export function typeTileProblems(def: Readonly<Record<string, unknown>>): string[] {
   const problems: string[] = [];
-  if (def["tileSpan"] !== undefined && !isTileSpan(def["tileSpan"])) problems.push("tileSpan");
+  if (def["tileSpan"] !== undefined && !isTileSpanLayer(def["tileSpan"])) {
+    problems.push("tileSpan");
+  }
+  const shape = def["tileShape"];
+  if (shape !== undefined && !isTileShape(shape)) problems.push("tileShape");
+  const shapes = def["tileShapes"];
+  if (
+    shapes !== undefined &&
+    !(
+      Array.isArray(shapes) &&
+      shapes.length > 0 &&
+      shapes.every(isTileShape) &&
+      new Set(shapes).size === shapes.length &&
+      (shape === undefined || (isTileShape(shape) && shapes.includes(shape)))
+    )
+  ) {
+    problems.push("tileShapes");
+  }
   const limits = def["tileSpans"];
   if (
     limits !== undefined &&
@@ -235,10 +445,11 @@ export function typeTileProblems(def: Readonly<Record<string, unknown>>): string
 /**
  * Why a grid layout's tile options are invalid (spec 03-views §3.1), or undefined: `packing`
  * `ordered` | `dense`, `fit` `none` | `row`, `column` / `row` px above 0, `gap` px ≥ 0, `maxCols` /
- * `maxRows` integers 1–6, `spans` `on` | `off`, `childSpans` a map of card id to span.
+ * `maxRows` integers 1–6, `spans` `on` | `off`, `childSpans` a map of card id to span layer (with
+ * `bp`, decision 260), `childShapes` a map of card id to shape (decision 257).
  */
 export function gridOptionsProblem(options: Readonly<Record<string, unknown>>): string | undefined {
-  const { packing, fit, gap, maxCols, maxRows, spans, childSpans } = options;
+  const { packing, fit, gap, maxCols, maxRows, spans, childSpans, childShapes } = options;
   if (packing !== undefined && packing !== "ordered" && packing !== "dense") {
     return "options.packing must be ordered or dense";
   }
@@ -261,23 +472,45 @@ export function gridOptionsProblem(options: Readonly<Record<string, unknown>>): 
   }
   if (
     childSpans !== undefined &&
-    !(isPlainObject(childSpans) && Object.values(childSpans).every(isTileSpan))
+    !(isPlainObject(childSpans) && Object.values(childSpans).every(isTileSpanLayer))
   ) {
-    return "options.childSpans must map card ids to { cols, rows }";
+    return "options.childSpans must map card ids to { cols, rows, bp? }";
+  }
+  if (
+    childShapes !== undefined &&
+    !(isPlainObject(childShapes) && Object.values(childShapes).every(isTileShape))
+  ) {
+    return "options.childShapes must map card ids to rect, circle, pill or hexagon";
   }
   return undefined;
 }
 
 /**
- * The span a type asks for: its `tileSpan`, else its shorthand `thumbnailSize`, else 1×2 (decision
- * 213).
+ * The span layer a type asks for: its `tileSpan` (with its `bp`), else its shorthand
+ * `thumbnailSize`, else 1×2 (decision 213).
  */
 export function typeTileSpan(def?: {
-  readonly tileSpan?: TileSpan;
+  readonly tileSpan?: TileSpanLayer;
   readonly thumbnailSize?: ThumbnailSize;
-}): TileSpan {
+}): TileSpanLayer {
   if (def?.tileSpan) return def.tileSpan;
   return def?.thumbnailSize ? LEGACY_TILE_SPANS[def.thumbnailSize] : DEFAULT_TILE_SPAN;
+}
+
+/** A type's default shape (decision 257): its `tileShape`, else its first `tileShapes`, else rect. */
+export function typeTileShape(def?: {
+  readonly tileShape?: TileShape;
+  readonly tileShapes?: readonly TileShape[];
+}): TileShape {
+  return def?.tileShape ?? def?.tileShapes?.[0] ?? "rect";
+}
+
+/** The shapes a type can take (decision 257): its `tileShapes`, else its one default shape. */
+export function tileShapesOf(def?: {
+  readonly tileShape?: TileShape;
+  readonly tileShapes?: readonly TileShape[];
+}): readonly TileShape[] {
+  return def?.tileShapes?.length ? def.tileShapes : [typeTileShape(def)];
 }
 
 /**
@@ -295,30 +528,44 @@ export function tileGridOf(parent: CardNode): TileGrid {
 }
 
 /**
- * `data` (a parent's, `{ layoutOptions? }`) with child `id`'s `childSpans` entry set to `span`, or
- * removed when `span` is undefined (an empty map and empty options go too).
+ * `data` (a parent's, `{ layoutOptions? }`) with child `id`'s entry in the map `key` of its
+ * options set to `value`, or removed when `value` is undefined (an empty map and empty options go
+ * too).
  */
-export function withChildSpan(data: unknown, id: string, span: TileSpan | undefined): unknown {
+function withChildEntry(data: unknown, key: string, id: string, value: unknown): unknown {
   const base = isPlainObject(data) ? data : {};
   const options = isPlainObject(base["layoutOptions"]) ? base["layoutOptions"] : {};
-  const { [id]: _old, ...others } = isPlainObject(options["childSpans"])
-    ? options["childSpans"]
-    : {};
-  const childSpans = span ? { ...others, [id]: { cols: span.cols, rows: span.rows } } : others;
-  const { childSpans: _map, ...rest } = options;
-  const nextOptions = Object.keys(childSpans).length > 0 ? { ...rest, childSpans } : rest;
+  const { [id]: _old, ...others } = isPlainObject(options[key]) ? options[key] : {};
+  const map = value === undefined ? others : { ...others, [id]: value };
+  const { [key]: _map, ...rest } = options;
+  const nextOptions = Object.keys(map).length > 0 ? { ...rest, [key]: map } : rest;
   const { layoutOptions: _options, ...fields } = base;
   return Object.keys(nextOptions).length > 0 ? { ...fields, layoutOptions: nextOptions } : fields;
 }
 
 /**
- * Whether tiles in `grid` honour spans (decision 211): its layout is in `scope.layouts`, a docked
+ * `data` (a parent's, `{ layoutOptions? }`) with child `id`'s `childSpans` entry set to `span`
+ * (its known fields, `bp` included), or removed when `span` is undefined (an empty map and empty
+ * options go too).
+ */
+export function withChildSpan(data: unknown, id: string, span: TileSpanLayer | undefined): unknown {
+  return withChildEntry(data, "childSpans", id, span && spanLayerOf(span));
+}
+
+/** `data` with child `id`'s `childShapes` entry set to `shape`, or removed (decision 257). */
+export function withChildShape(data: unknown, id: string, shape: TileShape | undefined): unknown {
+  return withChildEntry(data, "childShapes", id, shape);
+}
+
+/**
+ * Whether tiles in `grid` honour spans (decision 211): its layout is in `scope.layouts` (a
+ * `canvas` always, decision 254), a docked
  * container's grid only with `scope.docked`, and the container's `spans` is not `off`. Otherwise
  * every tile is 1×2.
  */
 export function spansHonoured(config: TileConfig, grid: TileGrid): boolean {
   return (
-    config.scope.layouts.includes(grid.layout) &&
+    (grid.layout === "canvas" || config.scope.layouts.includes(grid.layout)) &&
     (!grid.docked || config.scope.docked) &&
     grid.options?.spans !== "off"
   );
@@ -333,7 +580,8 @@ export interface ResolvedTileLimits {
 
 /**
  * The limits a tile's span is clamped to (decision 211): the largest the type's `tileSpans.max`,
- * the container's `maxCols` / `maxRows` and the mount's allow; the smallest the type's
+ * the container's `maxCols` / `maxRows`, the mount's and the grid's breakpoint's `maxCols`
+ * (decision 259: the active one's, else the next smaller one's) allow; the smallest the type's
  * `tileSpans.min` (never above that max); `allowed` the type's list within them.
  */
 export function tileLimits(
@@ -342,11 +590,15 @@ export function tileLimits(
   grid: TileGrid,
 ): ResolvedTileLimits {
   const limits = def?.tileSpans;
+  const capped = breakpointChain(config, gridBreakpoint(config, grid)).find(
+    (b) => b.maxCols !== undefined,
+  );
   const max = {
     cols: Math.min(
       limits?.max?.cols ?? TILE_SPAN_MAX,
       grid.options?.maxCols ?? TILE_SPAN_MAX,
       config.maxCols,
+      capped?.maxCols ?? TILE_SPAN_MAX,
     ),
     rows: Math.min(
       limits?.max?.rows ?? TILE_SPAN_MAX,
@@ -395,16 +647,31 @@ export function clampTileSpan(span: TileSpan, limits: ResolvedTileLimits): TileS
 }
 
 /**
- * The span asked for before clamping: the card's override, its parent's `childSpans` entry, the
- * type's.
+ * The span layer a tile reads (decision 211): the card's override, its parent's `childSpans`
+ * entry, the type's.
+ */
+export function tileSpanLayerOf(
+  node: CardNode,
+  def: { readonly tileSpan?: TileSpanLayer; readonly thumbnailSize?: ThumbnailSize } | undefined,
+  grid: TileGrid,
+): TileSpanLayer {
+  const entry = grid.options?.childSpans?.[node.id];
+  return node.tile ?? (isTileSpan(entry) ? entry : typeTileSpan(def));
+}
+
+/**
+ * The span asked for before clamping: the first layer present (`tileSpanLayerOf`) read at the
+ * grid's breakpoint (`spanAtBreakpoint`, decision 260; `base` without `config`).
  */
 export function requestedTileSpan(
   node: CardNode,
-  def: { readonly tileSpan?: TileSpan; readonly thumbnailSize?: ThumbnailSize } | undefined,
+  def: { readonly tileSpan?: TileSpanLayer; readonly thumbnailSize?: ThumbnailSize } | undefined,
   grid: TileGrid,
+  config?: TileConfig,
 ): TileSpan {
-  const entry = grid.options?.childSpans?.[node.id];
-  return node.tile ?? (isTileSpan(entry) ? entry : typeTileSpan(def));
+  const layer = tileSpanLayerOf(node, def, grid);
+  if (!config) return { cols: layer.cols, rows: layer.rows };
+  return spanAtBreakpoint(layer, config, gridBreakpoint(config, grid));
 }
 
 /**
@@ -423,15 +690,15 @@ export function fitTileColumns(
 
 /**
  * A tile's span (decision 211): 1×2 where `grid` does not honour spans; else the card's override →
- * the container's `childSpans` entry → the type's `tileSpan` (or `thumbnailSize`) → 1×2, clamped by
- * the type's `tileSpans`, the container's and the mount's maxima, then fitted to the grid's
- * `columns` by `clamp`.
+ * the container's `childSpans` entry → the type's `tileSpan` (or `thumbnailSize`) → 1×2, read at
+ * the grid's breakpoint (decision 260), clamped by the type's `tileSpans`, the container's, the
+ * mount's and the breakpoint's maxima, then fitted to the grid's `columns` by `clamp`.
  */
 export function resolveTileSpan(
   node: CardNode,
   def:
     | {
-        readonly tileSpan?: TileSpan;
+        readonly tileSpan?: TileSpanLayer;
         readonly tileSpans?: TileSpanLimits;
         readonly thumbnailSize?: ThumbnailSize;
       }
@@ -441,8 +708,64 @@ export function resolveTileSpan(
   columns?: number,
 ): TileSpan {
   if (!spansHonoured(config, grid)) return DEFAULT_TILE_SPAN;
-  const span = clampTileSpan(requestedTileSpan(node, def, grid), tileLimits(def, config, grid));
+  const span = clampTileSpan(
+    requestedTileSpan(node, def, grid, config),
+    tileLimits(def, config, grid),
+  );
   return fitTileColumns(span, columns, config.clamp);
+}
+
+/**
+ * A tile's shape (decision 257): `rect` where `grid` does not honour spans; else the first of the
+ * card's `tile.shape`, the container's `childShapes` entry and the type's `tileShape` that the type
+ * allows (`tileShapesOf`), else `rect`.
+ */
+export function resolveTileShape(
+  node: CardNode,
+  def: { readonly tileShape?: TileShape; readonly tileShapes?: readonly TileShape[] } | undefined,
+  config: TileConfig,
+  grid: TileGrid,
+): TileShape {
+  if (!spansHonoured(config, grid)) return "rect";
+  const allowed = tileShapesOf(def);
+  const entry = grid.options?.childShapes?.[node.id];
+  const layers = [node.tile?.shape, entry, typeTileShape(def)];
+  return layers.find((s): s is TileShape => isTileShape(s) && allowed.includes(s)) ?? "rect";
+}
+
+/** How far a shaped tile's surface sits in from its box, in px (decision 258). */
+export const TILE_SHAPE_INSET = 3;
+
+/** The safe box's inset per unit of the surface's side (1 − 1/√2) / 2, rounded up. */
+const ROUND_SAFE = 0.1465;
+
+/**
+ * The safe box of `shape` in a frame `width` × `height` px (decision 258): px from each edge to
+ * the largest centred box inside the shape's surface. `circle` an ellipse of the surface (14.65% of
+ * each axis), `pill` round ends on its short side (14.65% of the short side on every edge),
+ * `hexagon` flat top and bottom (25% of the surface's width each side), `rect` none. The shells' frame
+ * padding (`tileShapeFrame`) is the same in CSS.
+ */
+export function tileSafeInsets(
+  shape: TileShape,
+  width: number,
+  height: number,
+): { top: number; right: number; bottom: number; left: number } {
+  const inner = (side: number) => Math.max(0, side - 2 * TILE_SHAPE_INSET);
+  const round = (side: number) => Math.ceil(TILE_SHAPE_INSET + ROUND_SAFE * inner(side));
+  const box = (y: number, x: number) => ({ top: y, right: x, bottom: y, left: x });
+  switch (shape) {
+    case "circle":
+      return box(round(height), round(width));
+    case "pill": {
+      const d = round(Math.min(width, height));
+      return box(d, d);
+    }
+    case "hexagon":
+      return box(TILE_SHAPE_INSET, Math.ceil(TILE_SHAPE_INSET + 0.25 * inner(width)));
+    default:
+      return box(0, 0);
+  }
 }
 
 /**
@@ -453,10 +776,10 @@ export function resolveTileSpan(
  * is full width but the last, so the grid has no holes. Stored spans are untouched; with
  * `columns` unknown the spans come back as they are.
  */
-export function fitTileRows(
-  spans: readonly TileSpan[],
+export function fitTileRows<T extends TileSpan>(
+  spans: readonly T[],
   columns: number | undefined,
-): readonly TileSpan[] {
+): readonly T[] {
   if (columns === undefined || !Number.isFinite(columns)) return spans;
   const width = Math.max(1, Math.floor(columns));
   let free = 0;
@@ -468,7 +791,7 @@ export function fitTileRows(
     }
     const cols = Math.min(span.cols, free);
     free -= cols;
-    return cols === span.cols && height === span.rows ? span : { cols, rows: height };
+    return cols === span.cols && height === span.rows ? span : { ...span, cols, rows: height };
   });
 }
 

@@ -243,6 +243,7 @@ if (host.id === "wc" || host.id === "react")
       });
       check(invalid.status === 422, "unsupported attachment accepted");
     } finally {
+      await page.goto("about:blank").catch(() => {});
       fake.kill();
     }
   });

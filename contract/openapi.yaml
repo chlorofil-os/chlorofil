@@ -1693,6 +1693,59 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
+  /workspaces/{ws}/notifications/batch:
+    parameters:
+      - $ref: "#/components/parameters/WorkspaceId"
+    post:
+      operationId: createNotifications
+      tags: [notifications]
+      summary: Many `createNotification` bodies in one request, a receipt or problem per item.
+      description: |
+        Plan decision 306. Items are handled in array order, each on its own exactly as
+        `createNotification` handles its body (fan-out, `deliverAt`, `key`; a `key` repeated in the
+        batch replaces the earlier item's pending notification). A body that breaks the schema is a
+        400 for the whole request and nothing is sent. Otherwise the answer is 200 with one result
+        per item, in item order: `receipt` (the 201 body of `createNotification`) or `problem` (the
+        RFC 9457 body it would have answered: 400 for a recipient without access, 403, 404 for an
+        unknown `cardId`). A backend with feature `notifications` serves it.
+      x-chlorofil-level: L0
+      x-chlorofil-feature: notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationBatch" }
+            example:
+              items:
+                - recipients: { principals: ["u_7"] }
+                  kind: reminder
+                  level: info
+                  text: Send the invoice
+                  cardId: 7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33
+                  deliverAt: "2026-11-02T08:00:00Z"
+                  key: "task:7c0e2d0b:due"
+                - recipients: { principals: ["u_7"] }
+                  kind: reminder
+                  level: info
+                  text: Call the client
+                  deliverAt: "2026-11-03T08:00:00Z"
+                  key: "task:call:due"
+      responses:
+        "200":
+          description: One result per item, in item order.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationBatchResponse" }
+              example:
+                results:
+                  - receipt: { status: scheduled, id: s1, key: "task:7c0e2d0b:due", deliverAt: "2026-11-02T08:00:00Z", recipients: 1 }
+                  - problem: { type: "urn:chlorofil:problem:forbidden", title: Not allowed, status: 403 }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
   /workspaces/{ws}/notifications/scheduled:
     parameters:
       - $ref: "#/components/parameters/WorkspaceId"
@@ -2710,7 +2763,22 @@ components:
       type: object
       description: |
         A card's own tile span in its parent's grid (decision 214): columns × row units, each 1–6.
-        Absent = the parent's or the type's default. Rides the record like `title`.
+        Absent = the parent's or the type's default. Rides the record like `title`. `shape` the
+        tile's shape (decision 257); `bp` its span per breakpoint name (decision 260).
+      required: [cols, rows]
+      properties:
+        cols: { type: integer, minimum: 1, maximum: 6 }
+        rows: { type: integer, minimum: 1, maximum: 6 }
+        shape: { type: string, enum: [rect, circle, pill, hexagon] }
+        bp:
+          type: object
+          maxProperties: 16
+          propertyNames: { type: string, pattern: "^[a-z][a-z0-9-]{0,31}$" }
+          additionalProperties: { $ref: "#/components/schemas/TileSpanBase" }
+      additionalProperties: false
+    TileSpanBase:
+      type: object
+      description: A span at one breakpoint (decision 260), columns × row units, each 1–6.
       required: [cols, rows]
       properties:
         cols: { type: integer, minimum: 1, maximum: 6 }
@@ -3434,6 +3502,36 @@ components:
         deliverAt: { $ref: "#/components/schemas/Timestamp" }
         replaced: { type: boolean, description: "The key named a pending notification, now replaced." }
         recipients: { type: integer, minimum: 0, description: Principals it was (or will be) delivered to. }
+    NotificationBatch:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: "#/components/schemas/NotificationCreate" }
+      additionalProperties: false
+    NotificationBatchResult:
+      oneOf:
+        - type: object
+          required: [receipt]
+          properties:
+            receipt: { $ref: "#/components/schemas/NotificationReceipt" }
+          additionalProperties: false
+        - type: object
+          required: [problem]
+          properties:
+            problem: { $ref: "#/components/schemas/Problem" }
+          additionalProperties: false
+    NotificationBatchResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          description: One per item of the request, in its order.
+          items: { $ref: "#/components/schemas/NotificationBatchResult" }
     ScheduledNotification:
       type: object
       required: [id, deliverAt, kind, level, text, recipients]

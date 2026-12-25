@@ -28,6 +28,7 @@ import {
   type TileBox,
   type TileGrid,
   type TilePacking,
+  type ResolvedTile,
   type TileSpan,
   tileSizeClass,
 } from "@/core";
@@ -45,8 +46,10 @@ import {
   gridFit,
   gridPacking,
   gridStyleOf,
-  observeGridColumns,
+  type GridMeasure,
+  observeGridMeasure,
   tileGridFor,
+  tileShapeAttrsOf,
   tileSpanStyleOf,
   tileSpansIn,
 } from "@/shell-common/tiles";
@@ -99,7 +102,7 @@ export interface TileGridState {
   readonly packing: TilePacking;
   readonly fit: string;
   readonly style: string;
-  readonly spans: readonly TileSpan[];
+  readonly spans: readonly ResolvedTile[];
   /**
    * The grid as its tiles' resize handles see it (`tileGridFor`), the same object while it keeps.
    */
@@ -118,33 +121,35 @@ export function useTileGrid(
   nodes: () => readonly CardNode[],
 ): TileGridState {
   const { tiles } = shell.context.config;
-  const [columns, setColumns] = createSignal<number | undefined>(undefined);
+  const [measure, setMeasure] = createSignal<GridMeasure | undefined>(undefined);
   createEffect(() => {
     const grid = el();
     if (!grid) return;
     onCleanup(
-      observeGridColumns(grid, (n) => {
-        setColumns(n);
+      observeGridMeasure(grid, tiles, (m) => {
+        setMeasure(m);
       }),
     );
   });
   let previous: TileGrid | undefined;
   const grid = createMemo(() => {
     const { layout, options, docked } = given();
+    const next = tileGridFor(layout, options, docked, measure()?.breakpoint);
     if (
       previous?.layout === layout &&
       previous.options === options &&
-      !!previous.docked === !!docked
+      !!previous.docked === !!docked &&
+      previous.breakpoint === next.breakpoint
     ) {
       return previous;
     }
-    previous = tileGridFor(layout, options, docked);
+    previous = next;
     return previous;
   });
   const packing = createMemo(() => gridPacking(tiles, grid().options));
   const fit = createMemo(() => gridFit(tiles, grid().options));
   const style = createMemo(() => styleText(gridStyleOf(grid().options)));
-  const spans = createMemo(() => tileSpansIn(nodes(), tiles, grid(), columns()));
+  const spans = createMemo(() => tileSpansIn(nodes(), tiles, grid(), measure()?.columns));
   return {
     get grid() {
       return grid();
@@ -165,14 +170,16 @@ export function useTileGrid(
 }
 
 /**
- * A tile frame's attributes from its span: its size class, span and the span's custom properties.
+ * A tile frame's attributes from its span: its size class, span, the span's custom properties and
+ * its shape and breakpoint (`tileShapeAttrsOf`, decisions 258, 260).
  */
-export function tileSpanAttrs(span: TileSpan): {
+export function tileSpanAttrs(span: ResolvedTile): {
   readonly "data-tile-size": ThumbnailSize;
   readonly "data-tile-span": string;
   readonly style: string;
 } {
   return {
+    ...tileShapeAttrsOf(span),
     "data-tile-size": tileSizeClass(span),
     "data-tile-span": `${span.cols}x${span.rows}`,
     style: styleText(tileSpanStyleOf(span)),

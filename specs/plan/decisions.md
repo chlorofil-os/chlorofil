@@ -245,6 +245,14 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      queries, pickers, Plus or export; never stage, docked, renamed, moved, copied, binned; dropped on
      import. `ui.dockedCardId` / `ui.bottomDockedCardId` name it. — 02-card-types
      §4, 01-model, 05-shell §1.4.
+303. **Scoped templates** (Defaulted; calc-v2 A-5). The templates card's data holds
+     `scopes: Record<templateId, { under?: CardId[]; parentTypes?: string[] }>`, set by
+     `workspace.template.setScope` (`ui`, idempotent, undoable `setData`); `under` offers a template
+     only inside those cards, `parentTypes` only into parents of those types, both when both are set.
+     `workspace.template.use` refuses an out-of-scope destination `templateOutOfScope`, so Plus and
+     the palette follow; `workspace.template.list { parentId? }` keeps the usable ones and names each
+     `scope`. In data rather than on the template, so a template stays plain data of its own type
+     and a copy carries no scope — 02-card-types §4, 07-commands §5.1.
 
 ## 03 Views
 
@@ -366,6 +374,48 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      and a layout's frame repeats it at its bottom as padding cancelled by a negative margin, as
      a long layout overflows the `min-h-0` view boxes and the scroller's own bottom padding is
      then not scrollable — 05-shell §1, DS §2.4.2.
+257. **Tile shapes** (Defaulted; see 211, 213, 214). A closed set `TileShape = "rect" | "circle" |
+     "pill" | "hexagon"`; free paths stay a view's job. Layers as spans: the card's `tile.shape`
+     → the parent's grid option `childShapes` entry → the type's `tileShape` → `rect`; a shape
+     outside the type's `tileShapes` (default `[tileShape]`, must hold it; `tileShape` defaults to
+     the first of them, else `rect`) is skipped; a grid that
+     does not honour spans draws `rect`. The aspect is the span's: the framework does not square
+     a circle, a type limits its `tileSpans` for that. `workspace.card.setTile { shape? }`
+     (extends 214): outside `tileShapes` `invalidArguments`; stored by `tiles.storage` (`card`:
+     `CardNode.tile.shape`, a card without `tile` storing the base span it had; `parent`:
+     `childShapes`); equal to the layer below = not stored; a reset of the span keeps it. Core
+     `resolveTileShape` (core/tiles.ts) for all shells and the tool; persisted, synced and
+     exported inside `tile` and `layoutOptions` (contract `TileSpan.shape`) — 02-card-types §1,
+     §2.1, 07-commands.
+258. **Shape rendering** (Defaulted). The frame keeps the rectangular grid box (placement,
+     insertion line, nest and selection rings, drag ghost, resize outline, zoom) and, for a
+     shape other than `rect`, loses its own surface: `::before` draws it 3px in (ellipse and
+     round ends by `border-radius` with the border, hexagon by a `clip-path` polygon through a
+     Tailwind arbitrary value with a drop shadow), `::after` the focus ring along the shape. The
+     frame takes no pointer events, the surface and content do, so the hit area is the shape. Its
+     padding insets bar and view box to the shape's safe box (circle 14.65% per axis, pill
+     14.65% of the short side, hexagon 25% of the width per side); `ctx.tile` adds `shape` and
+     `safe` (the insets in px, core `tileSafeInsets`), so built-in views need no shape code.
+     The Size submenu lists the type's shapes when it has two or more. shell-common
+     `tileShapeFrame`, all six shells — 05-shell §1.6.1, §3.1, 03-views §1.1; DS §2.4.2.
+259. **Tile breakpoints** (Defaulted). `tiles.breakpoints`: name → least grid content width in px
+     (or `{ min, maxCols? }`), `true` = `{ sm: 600, md: 900, lg: 1200 }`; absent = none, so a
+     mount without it behaves as before (every grid at `base`, no `breakpoint` in calls). Each
+     grid measures its own width (container, not viewport) in the ResizeObserver that counts its
+     columns, takes the largest breakpoint reached, else `base`, carries `data-tile-breakpoint`
+     and passes it in its `TileGrid`; `ctx.tile.breakpoint`. A breakpoint's `maxCols` caps spans
+     there (else the next smaller one's, else the mount's). `canvas` grids use `base` (G7) —
+     05-shell §1.6.2.
+260. **Spans per breakpoint** (Defaulted; extends 211, 214). Each span layer (`CardNode.tile`, a
+     `childSpans` entry, the type's `tileSpan`) is `{ cols, rows, bp?: { [name]: { cols, rows }
+     } }`, its `cols` / `rows` the `base`. Resolution: the first layer present (211's order),
+     then within it the active breakpoint's entry, else the next smaller one's, else its base;
+     then the clamps. `setTile { breakpoint? }`: a configured name or `base`, else
+     `invalidArguments`; omitted = the grid's active breakpoint (`RegistryOptions.tileBreakpoint`,
+     the shell's lookup of the tile's grid; `base` without one). An edit lands on that breakpoint
+     only (`bp[name]`; a card without an override stores the base it had), a reset at a name
+     drops its entry, at `base` the whole span. The resize handle and Size submenu pass the
+     breakpoint explicitly ("For this width") — 02-card-types §1, 05-shell §1.6.2, 07-commands.
 
 219. **Wording keys everywhere.** Every word a shell or built-in view shows comes from `ShellStrings`
      (all shells): the container's views are worded like the other built-ins
@@ -618,6 +668,20 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `workspace.card.setData`; ←/→, Home/End, Enter/Space, Delete; reorder by `orderKey`. Defaults:
      no tab limit, overflow to a "+N" menu; tab = compact tile ~32px; removing the active tab
      activates the right neighbour, else the left — 03-views §3.1, 10-shell-conformance §3.6, DS §3.12.
+254. **`canvas` layout** (Defaulted; phase canvas C0, goal G5, G7). A `LayoutName` for any
+     container: each child tile at a stored cell position, overlap allowed. Positions live in the
+     parent's `layoutOptions.positions: Record<CardId, { x, y, z? }>` (integers; `x`, `y` 0–999
+     grid cells from the top-left, `z` ≥ 0, default 0), so they ride `setData`, undo, history,
+     export, import and sync with no new model field; not per breakpoint. A tile spans its
+     resolved span (211; the `base` one once breakpoints exist, G7) at its cell; a canvas honours
+     spans whatever `tiles.scope.layouts` says (only `spans: "off"` draws 1×2). A child without
+     an entry is auto-placed, drawn only: tree order, each at the first free cell (row by row,
+     4 columns wide or its own width when wider) its span fits without covering a stored or
+     earlier auto-placed tile. Overlapping tiles stack by `z`, then tree order; reading, Tab and
+     selection order stay tree order. Entries of cards no longer children are ignored and
+     dropped by the next `setPosition`. Core `core/canvas.ts` (`canvasPlacements`), one
+     resolution for all shells and the tool; leaf children stay rows under the canvas (156) —
+     03-views §3.1, 05-shell §1.7.
 
 276. **Table rows always have a title column** (Defaulted). `layoutOptions.columns` (and a saved
      view's `columns`) that name no `{ meta: "title" }` column get it first, the rest in the
@@ -679,6 +743,14 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      container cannot tell it from a count. A container child passes its own sums through, and a
      type with its own `summarize` aggregates as it likes; registration refuses a non-string list —
      02-card-types §2.1, 04-facts-query §1.2.
+302. **Non-sum rollups** (Defaulted; extends 277; calc-v2 A-4). A `rollupFacts` entry is a fact
+     name (summed) or `{ fact, op }` with `op` `sum` | `min` | `max`; `min` / `max` keep the least
+     or greatest number or string (ISO dates as strings, 149; numbers rank below strings), other
+     values stay out. A fact's op is one across the registry (`rollupOpOf`; registration refuses a
+     second type giving it another op), so a container rolls up a container child's `min` with
+     `min` and the value reaches any depth. Core `rollUpFacts(children)` is the container's rollup,
+     exported for a type's own `summarize`. Generic over facts: no domain keys —
+     04-facts-query §1.2, 02-card-types §2.1.
 
 ## 05 Shell
 
@@ -957,6 +1029,18 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      with a matching `contain-intrinsic-size`. `resize` and `presets` drive the Size menu and the
      resize handle. Dev hosts: `?tiles=<json>` — 05-shell §1.6,
      09-architecture §5; DS §2.4.2.
+256. **Canvas renderer** (Defaulted; phase canvas C2). A canvas is a CSS grid of fixed tracks
+     (the grid geometry, 212: `column`, `row`, `gap`), as many columns and rows as its content's
+     extent plus the mount's `maxCols` / `maxRows` (room to move and grow; fit to content), so a
+     tile's cell is a grid line and overlap is the grid's. The canvas scrolls on both axes (the
+     pan); no canvas zoom (the stage's zoom is a card zoom, 292). Each tile sits in a
+     `data-canvas-item` frame with a move handle centred on its top edge (shell-common
+     `canvas.ts`, every shell): a pointer drag moves the frame by whole cells (a transform, no layout shift),
+     the release makes one `workspace.card.setPosition` (none when unchanged), Escape cancels;
+     the handle is a focusable button named "Move {title}" whose arrows step one cell and
+     Shift+arrows four, each one call, held at 0. A move raises the tile (the tool's `z`). The
+     resize handle (214) works as on a grid. Shown where `setPosition` is accepted. The layout
+     picker offers "Canvas" on containers, not on query cards — 05-shell §1.7, 03-views §3.1.
 
 239. **Bottom dock slot.** Mount option `dock: { bottom?: boolean }`, default off. On: a second dock slot, a row under the stage (in `cards` under the navigation panel
      too), full width, at every width, never an overlay, showing its own card,
@@ -1149,17 +1233,27 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      outside the resolved limits `invalidArguments` `{ details }`; a parent whose data cannot keep
      `childSpans` `notEditable`. Existing codes only (no `notAllowed`) — 07-commands §5.1,
      01-model §1.2, §3.
+255. **`workspace.card.setPosition`** (Defaulted; phase canvas C1). `{ cardId, x?, y? }` (I;
+     U A E; `patchCard`), `x`, `y` integers 0–999: one omitted keeps its drawn value (an
+     auto-placed tile's too), both omitted remove the entry (auto-place). A set raises the tile:
+     `z` = the highest other stored `z` + 1, unless it is already alone on top (then nothing
+     changes). Writes the parent's `layoutOptions.positions` with the parent's `setData` (one
+     audit entry, undoable), pruning entries of cards that are no longer its children. Result `{
+     id, x, y, z }`, the drawn position after. Refusals: the root, or a parent whose layout is not
+     `canvas`, `layoutFixed`; the card or the parent in a bin or locked (`alreadyInTrash` /
+     `alreadyArchived` / `locked`); a viewer `readOnly` (06 §9.3); a parent whose data cannot keep
+     `positions` `notEditable` — 07-commands §5.1.
 264. **WebMCP on Chrome's imperative API** (see 179). Registers on
      `document.modelContext` (else `navigator.modelContext`) via `registerTool(tool, { signal })`
      with no `unregisterTool`, aborting a tool's `AbortController` on removal or change. Passes
      `outputSchema` when present and Chrome annotations (`readOnlyHint`, `consequentialHint =
      !readOnlyHint`, `untrustedContentHint: true`). `callTool(name, args, caller, { signal })`
      checks `signal?.aborted` on entry and after confirmation (`declined`, `"cancelled by the
-     caller"`; open confirm dialog stays until answered). `execute(input, client)` parses string
+     caller"`; an abort closes the open confirm dialog, decision 307). `execute(input, client)` parses string
      JSON (non-objects → `{}`), forwards `client?.signal`, and always resolves an MCP result (never
      throws). A `NotAllowedError` rejection logs one `console.info` and stops the edge; other
-     rejections warn with the tool name. Out of scope: closing dialogs on abort, consuming
-     other origins' tools, declarative forms, resources, `requestUserInteraction` — 07-commands §2,
+     rejections warn with the tool name. Other origins' tools: decision 308.
+     Out of scope: declarative forms, resources, `requestUserInteraction` — 07-commands §2,
      §9.
 265. **Tool approvals — auto-allow** (see 07-commands §4.1). All non-`ui`
      callers (`external`, `assistant`, `iframe`, `card`) can be pre-approved, keyed by
@@ -1220,6 +1314,40 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      purges only bin items) and bring it back. Chrome's API carries no destructive hint beside
      `consequentialHint`, so `delete` and a write look alike to an agent: a known limit —
      07-commands §5.1.
+306. **Batch scheduled notifications** (Defaulted; extends 110, 111). `POST
+     /workspaces/{ws}/notifications/batch` (`createNotifications`, feature `notifications`) takes
+     `{ items }`, 1–500 `NotificationCreate`, and answers 200 `{ results }`, one per item in order:
+     `{ receipt }` or `{ problem }` (RFC 9457). Items run in array order, each on its own, as
+     `createNotification` would (a repeated `key` replaces the earlier item's); a body that breaks
+     the schema is a 400 for the whole request, a refused item (403, 404, a principal without
+     access) a `problem` beside the others. Client: `NotificationsApi.createMany`; tool
+     `workspace.notify.batch { items }` (U A E +card F; `PROVISION_TOOLS` grows by it), each item
+     the `workspace.notify` input, `confirmWhen` any item goes to `recipients.workspace`; a card's
+     or a frame's items default `cardId` to its card and another is `outsideScope`; result
+     `{ results: ({ receipt } | { problem: { type, title, status, detail? } })[], failed }`. One
+     request instead of one per reminder — 06-persistence-sync §5.3, 07-commands §4, §5.1.
+307. **A cancelled call closes its confirmation** (amends 264). `ConfirmHandler` takes
+     `(request, { signal? })`; `callTool` passes its `CallOptions.signal`. When the signal aborts
+     while the dialog is open the registry stops waiting and returns `declined` ("cancelled by
+     the caller") at once, and the shell-common dialog controller closes the dialog it drew for
+     that request (not a newer one), so every shell's dialog goes away with no answer —
+     07-commands §2, §4, §9.
+308. **Other origins' WebMCP tools** (Defaulted; G8, extends 264). Mount option
+     `webmcpTools: { fromOrigins, source? }` (absent: off; dev `?webmcpTools=<origin>,…`): the
+     page model context's `getTools({ fromOrigins })` (Chrome), else its `tools` (a WebMCP
+     `ToolSource`), or the host's `source`, lists the tools other origins expose to this one; only
+     those whose `origin` is in `fromOrigins` (secure origins; others dropped with one warning)
+     and not the page's own count. Tools `workspace.webmcp.list { origin? }` (R, U A) → `{ tools:
+     { origin, name, title, description, inputSchema, readOnly, consented }[] }` and
+     `workspace.webmcp.call { origin, name, args? }` (U A, client-only) run the remote tool
+     through `tool.execute(args, { signal })`, else `executeTool(tool, args, { signal })`, `args`
+     always an object. Consent: the first call to an origin in a session asks the user ("Use
+     tools of <origin>", `registry.confirm`, never rememberable or auto-allowed), declined →
+     `declined`; a remote tool without `readOnlyHint` also confirms for the assistant
+     (`confirmWhen`). Unknown origin or tool `notFound`; a remote error or throw `refused` `{
+     origin, name }`. Result `{ origin, name, result }`: the remote `structuredContent`, else its
+     text. Known limits: the declarative form API, `chlorofil://` resources over WebMCP and
+     `requestUserInteraction` are not built — 07-commands §5.1, §9.
 253. **Tenant and member commands** (Defaulted; phase multi-workspace M0).
      `workspace.tenant.{list,open}`; `workspace.directory.{list,create}` take optional `tenantId`;
      `workspace.members.{list,invite,setRole,remove}` with `scope` `workspace` (root grants, through
@@ -1290,6 +1418,16 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `userAction` (`ui` only, `lastAction`), React views only. HTML apps: a create with inline
      `html` and any domains confirms (`confirmWhen`); without domains none — 08-assistant,
      07-commands, 02-card-types.
+304. **Server-backed assistant tools** (Defaulted; calc-v2 A-3). Three generic pieces, no
+     domain code: (1) a single-card action may declare `load(data, args, { cardId, signal })`, an
+     async fetch whose JSON result `run(data, args, loaded)` adopts purely; the tool is async, rechecks
+     the card after the await, carries `loaded` in `runCardAction`, refuses `declined` when aborted
+     and `actionFailed` when `load` throws; (2) `ToolEnv` gains `signal` (the call's
+     `CallOptions.signal`) and `current()`, and the audit `before` is the state before the call's
+     first change, so any async handler, host `app.*` tools included, can await and then write;
+     (3) the turn loop passes its signal to every call, so Stop aborts a pending fetch. Tools still
+     run in the client (89); the application's API stays the application's —
+     07-commands §2, §3, §6.1, 08-assistant §2.
 
 ## 09 Architecture
 

@@ -108,7 +108,7 @@ export function ModalDialog(props: {
   };
   return (
     <dialog
-      ref={dialog}
+      ref={(el) => (dialog = el)}
       role="dialog"
       aria-modal="true"
       aria-labelledby={props.labelledBy}

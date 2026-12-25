@@ -2,12 +2,13 @@
 /**
  * A grid of child tiles (decisions 211, 212, 218, DS §2.4.2), as the React shell's `TileGrid`:
  * the container's grid geometry and packing over the mount's, each tile a `CardThumbnail` at the
- * span `tileSpansIn` resolves for it, fitted to the columns the grid has (measured). The docked
+ * span and shape `tileSpansIn` resolves for it, fitted to the columns the grid has and read at its
+ * breakpoint (measured, decision 259). The docked
  * card's tile is its placeholder, `DockedTile` (spec 05-shell §1.4). A tile keeps keyboard focus
  * when a reorder moves its node (tiles.ts `useKeptFocus`).
  */
 import { type PropType, ref } from "vue";
-import { type CardNode, DEFAULT_TILE_SPAN, type TileGrid } from "@/core";
+import { type CardNode, DEFAULT_TILE_SPAN, type ResolvedTile, type TileGrid } from "@/core";
 import { cn } from "@/lib/cn";
 import { tileGrid, tileGridPacking } from "@/shell-common/classes";
 import { useDockSlots } from "./dock";
@@ -31,7 +32,7 @@ const state = useTileGrid(
   () => props.nodes,
 );
 const { packing, fit, style, spans, grid: resolved } = state;
-const spanAt = (i: number) => spans.value[i] ?? DEFAULT_TILE_SPAN;
+const spanAt = (i: number): ResolvedTile => spans.value[i] ?? DEFAULT_TILE_SPAN;
 const dockSlotOf = useDockSlots(props.shell);
 useKeptFocus(el);
 </script>
@@ -62,6 +63,8 @@ useKeptFocus(el);
         :number="numberOf(node)"
         :cols="spanAt(i).cols"
         :rows="spanAt(i).rows"
+        :shape="spanAt(i).shape"
+        :breakpoint="spanAt(i).breakpoint"
         :grid="resolved"
       />
     </template>

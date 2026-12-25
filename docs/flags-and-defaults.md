@@ -59,6 +59,7 @@ Features that are off, absent, or require explicit configuration unless supplied
 | `tabs` close action | `"trash"` (`layoutOptions.close` unset) | Set container `layoutOptions.close = "delete"` to purge immediately after trashing. |
 | Debug overlays | `[]` (`ui.debugModes` unset) | Toggle `"grid"` / `"spacing"` in the `debug` card (`ui.debug.set`). |
 | Tool approval policy | `undefined` (every confirming non-`ui` call prompts) | Pass `confirm: { allow: [{ caller, tools }] }` on `BootOptions` / `MountOptions`. |
+| Other origins' WebMCP tools | `undefined` (none offered) | Pass `webmcpTools: { fromOrigins: ["https://tools.example"] }` on `BootOptions` / `MountOptions`: `workspace.webmcp.list` / `.call`, the first call to an origin asks the user's consent (`core/browser/webmcpTools.ts`, decision 308). |
 | WC URL routing | `"hash"` | Set attribute `routing="none"` on `<chlorofil-workspace>` (uses `NO_HISTORY`, no hash sync). |
 
 ## 4. Defaults for no-config ChloroFilOS

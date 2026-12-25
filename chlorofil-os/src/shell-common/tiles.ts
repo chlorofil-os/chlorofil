@@ -9,15 +9,24 @@
  * `-rows`, from which the shared classes (`tileFrame`, `tileGridItem`) size and place it. A
  * thumbnail's `ctx.tile` (decision 215) comes from here too: the span cell a shell feeds the mount
  * loop, the estimate before the first measurement, the view box measurement and the fit counts.
+ * Each tile also resolves its shape (decision 257) and the grid its active breakpoint from its
+ * measured width (decision 259, `observeGridMeasure`), which the tiles' spans are read at.
  */
 import {
+  BASE_BREAKPOINT,
+  type CardId,
   type CardLayoutOptions,
   type CardNode,
   DEFAULT_TILE_SPAN,
   fitTileRows,
   getCardType,
+  gridBreakpoint,
+  type ResolvedTile,
+  resolveTileShape,
   resolveTileSpan,
+  sameResolvedTile,
   spansHonoured,
+  tileBreakpointAt,
   type TileConfig,
   type TileFit,
   type TileGrid,
@@ -87,36 +96,53 @@ export function gridFit(config: TileConfig, options: CardLayoutOptions | undefin
   return options?.fit ?? config.fit;
 }
 
-/** The grid a layout's tiles render in (`docked`: the dock's). */
+/**
+ * The grid a layout's tiles render in (`docked`: the dock's; `breakpoint`: its active one, decision
+ * 259, none = `base`).
+ */
 export function tileGridFor(
   layout: string,
   options: CardLayoutOptions | undefined,
   docked = false,
+  breakpoint?: string,
 ): TileGrid {
-  return { layout, ...(options ? { options } : {}), ...(docked ? { docked } : {}) };
+  return {
+    layout,
+    ...(options ? { options } : {}),
+    ...(docked ? { docked } : {}),
+    ...(breakpoint && breakpoint !== BASE_BREAKPOINT ? { breakpoint } : {}),
+  };
 }
 
-/** The span `node`'s tile draws at in `grid` with `columns` tracks (core `resolveTileSpan`). */
+/**
+ * What `node`'s tile draws at in `grid` with `columns` tracks: its span (core `resolveTileSpan`),
+ * shape (`resolveTileShape`, decision 257) and the breakpoint read (decision 260).
+ */
 export function tileSpanIn(
   node: CardNode,
   config: TileConfig,
   grid: TileGrid,
   columns: number | undefined,
-): TileSpan {
-  return resolveTileSpan(node, getCardType(node.type), config, grid, columns);
+): ResolvedTile {
+  const def = getCardType(node.type);
+  return {
+    ...resolveTileSpan(node, def, config, grid, columns),
+    shape: resolveTileShape(node, def, config, grid),
+    breakpoint: gridBreakpoint(config, grid),
+  };
 }
 
 /**
- * The spans `nodes`' tiles draw at, in order, in `grid` with `columns` tracks: each `tileSpanIn`,
- * then fitted across the row bands (core `fitTileRows`) when the grid's `fit` is `row` and it
- * honours spans (decision 217).
+ * What `nodes`' tiles draw at, in order, in `grid` with `columns` tracks: each `tileSpanIn`, then
+ * fitted across the row bands (core `fitTileRows`) when the grid's `fit` is `row` and it honours
+ * spans (decision 217).
  */
 export function tileSpansIn(
   nodes: readonly CardNode[],
   config: TileConfig,
   grid: TileGrid,
   columns: number | undefined,
-): readonly TileSpan[] {
+): readonly ResolvedTile[] {
   const spans = nodes.map((node) => tileSpanIn(node, config, grid, columns));
   return gridFit(config, grid.options) === "row" && spansHonoured(config, grid)
     ? fitTileRows(spans, columns)
@@ -137,6 +163,98 @@ export function gridColumnsOf(grid: HTMLElement): number {
     grid.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
   if (!(track > 0) || !(width > 0)) return 1;
   return Math.max(1, Math.floor((width + gap) / (track + gap) + 0.01));
+}
+
+/** A tile grid's measure: its column count and its active breakpoint (decision 259). */
+export interface GridMeasure {
+  readonly columns: number;
+  readonly breakpoint: string;
+}
+
+/** The attribute a tile grid carries its active breakpoint in (decision 259), with breakpoints. */
+export const TILE_BREAKPOINT_ATTR = "data-tile-breakpoint";
+
+/** `grid`'s content width in px: its client width less its inline padding. */
+function gridWidthOf(grid: HTMLElement): number {
+  const style = getComputedStyle(grid);
+  return (
+    grid.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
+  );
+}
+
+/**
+ * `grid`'s column count (`gridColumnsOf`) and active breakpoint: `tileBreakpointAt` its content
+ * width (decision 259), `base` without `config.breakpoints`.
+ */
+export function gridMeasureOf(grid: HTMLElement, config: TileConfig): GridMeasure {
+  return {
+    columns: gridColumnsOf(grid),
+    breakpoint:
+      config.breakpoints.length > 0 ? tileBreakpointAt(config, gridWidthOf(grid)) : BASE_BREAKPOINT,
+  };
+}
+
+/**
+ * Calls `onChange` with `grid`'s column count and active breakpoint (`tileBreakpointAt` of its
+ * content width, decision 259; `base` without `config.breakpoints`) now and whenever either
+ * changes (one ResizeObserver), and keeps `data-tile-breakpoint` on `grid` while breakpoints are
+ * configured; returns the function that stops.
+ */
+export function observeGridMeasure(
+  grid: HTMLElement,
+  config: TileConfig,
+  onChange: (measure: GridMeasure) => void,
+): () => void {
+  const measure = () => gridMeasureOf(grid, config);
+  const mark = (m: GridMeasure) => {
+    if (config.breakpoints.length > 0) grid.setAttribute(TILE_BREAKPOINT_ATTR, m.breakpoint);
+  };
+  let last = measure();
+  mark(last);
+  onChange(last);
+  const observer = new ResizeObserver(() => {
+    const now = measure();
+    if (now.columns === last.columns && now.breakpoint === last.breakpoint) return;
+    last = now;
+    mark(now);
+    onChange(now);
+  });
+  observer.observe(grid);
+  return () => observer.disconnect();
+}
+
+/**
+ * The active breakpoint of the grid card `cardId`'s tile is drawn in (decision 260), looked up
+ * under `root` across open shadow roots: the tile frame's grid's `data-tile-breakpoint`; undefined
+ * when the tile or the attribute is missing. `RegistryOptions.tileBreakpoint` in every shell.
+ */
+export function tileBreakpointOf(root: ParentNode, cardId: CardId): string | undefined {
+  const selector = `[data-chlorofil-card="${CSS.escape(cardId)}"][data-tile-span]`;
+  const find = (node: ParentNode): Element | null => {
+    const hit = node.querySelector(selector);
+    if (hit) return hit;
+    for (const el of node.querySelectorAll("*")) {
+      const inner = el.shadowRoot && find(el.shadowRoot);
+      if (inner) return inner;
+    }
+    return null;
+  };
+  let el: Element | null = find(root);
+  while (el) {
+    const grid: Element | null = el.closest("[data-tile-grid]");
+    if (grid) return grid.getAttribute(TILE_BREAKPOINT_ATTR) ?? undefined;
+    const host: Node = el.getRootNode();
+    el = host instanceof ShadowRoot ? host.host : null;
+  }
+  return undefined;
+}
+
+/**
+ * `RegistryOptions.tileBreakpoint` of every shell (decision 260): `tileBreakpointOf` the page's
+ * document; undefined off the DOM.
+ */
+export function domTileBreakpoint(cardId: CardId): string | undefined {
+  return typeof document === "undefined" ? undefined : tileBreakpointOf(document, cardId);
 }
 
 /**
@@ -188,9 +306,24 @@ export function valueCell<T>(
   };
 }
 
-/** A tile's span cell: a change is a different `cols` or `rows`. */
-export function tileSpanCell(initial: TileSpan): ValueCell<TileSpan> {
-  return valueCell(initial, (a, b) => a.cols === b.cols && a.rows === b.rows);
+/**
+ * A tile's span cell: a change is a different `cols`, `rows`, shape or breakpoint (a
+ * `ResolvedTile`'s, decisions 257, 260).
+ */
+export function tileSpanCell(initial: ResolvedTile): ValueCell<ResolvedTile> {
+  return valueCell(initial, sameResolvedTile);
+}
+
+/**
+ * The attributes a tile frame carries for its shape and breakpoint (decisions 258, 260):
+ * `data-tile-shape` always, `data-tile-breakpoint` off `base`.
+ */
+export function tileShapeAttrsOf(tile: ResolvedTile): Record<string, string> {
+  const breakpoint = tile.breakpoint ?? BASE_BREAKPOINT;
+  return {
+    "data-tile-shape": tile.shape ?? "rect",
+    ...(breakpoint !== BASE_BREAKPOINT ? { "data-tile-breakpoint": breakpoint } : {}),
+  };
 }
 
 /**

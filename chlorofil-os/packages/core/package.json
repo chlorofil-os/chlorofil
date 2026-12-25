@@ -1,6 +1,6 @@
 {
   "name": "@chlorofil-os/core",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "ChloroFilOS core: model, store, command registry, card-type registry and browser modules; framework-free, no dependencies.",
   "keywords": [
     "chlorofil",
@@ -57,6 +57,7 @@
     "./browser/theme.js": "./dist/browser/theme.js",
     "./browser/wake.js": "./dist/browser/wake.js",
     "./browser/webmcp.js": "./dist/browser/webmcp.js",
+    "./browser/webmcpTools.js": "./dist/browser/webmcpTools.js",
     "./browser/workspaces.js": "./dist/browser/workspaces.js",
     "./callerPolicy.js": "./dist/callerPolicy.js",
     "./dock.js": "./dist/dock.js",

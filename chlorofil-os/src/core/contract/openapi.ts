@@ -796,6 +796,35 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/workspaces/{ws}/notifications/batch": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Workspace id (client-generated UUID). */
+        ws: components["parameters"]["WorkspaceId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Many `createNotification` bodies in one request, a receipt or problem per item.
+     * @description Plan decision 306. Items are handled in array order, each on its own exactly as
+     *     `createNotification` handles its body (fan-out, `deliverAt`, `key`; a `key` repeated in the
+     *     batch replaces the earlier item's pending notification). A body that breaks the schema is a
+     *     400 for the whole request and nothing is sent. Otherwise the answer is 200 with one result
+     *     per item, in item order: `receipt` (the 201 body of `createNotification`) or `problem` (the
+     *     RFC 9457 body it would have answered: 400 for a recipient without access, 403, 404 for an
+     *     unknown `cardId`). A backend with feature `notifications` serves it.
+     */
+    post: operations["createNotifications"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/workspaces/{ws}/notifications/scheduled": {
     parameters: {
       query?: never;
@@ -1361,9 +1390,20 @@ export interface components {
     };
     /**
      * @description A card's own tile span in its parent's grid (decision 214): columns × row units, each 1–6.
-     *     Absent = the parent's or the type's default. Rides the record like `title`.
+     *     Absent = the parent's or the type's default. Rides the record like `title`. `shape` the
+     *     tile's shape (decision 257); `bp` its span per breakpoint name (decision 260).
      */
     TileSpan: {
+      cols: number;
+      rows: number;
+      /** @enum {string} */
+      shape?: "rect" | "circle" | "pill" | "hexagon";
+      bp?: {
+        [key: string]: components["schemas"]["TileSpanBase"];
+      };
+    };
+    /** @description A span at one breakpoint (decision 260), columns × row units, each 1–6. */
+    TileSpanBase: {
       cols: number;
       rows: number;
     };
@@ -1884,6 +1924,20 @@ export interface components {
       replaced?: boolean;
       /** @description Principals it was (or will be) delivered to. */
       recipients: number;
+    };
+    NotificationBatch: {
+      items: components["schemas"]["NotificationCreate"][];
+    };
+    NotificationBatchResult:
+      | {
+          receipt: components["schemas"]["NotificationReceipt"];
+        }
+      | {
+          problem: components["schemas"]["Problem"];
+        };
+    NotificationBatchResponse: {
+      /** @description One per item of the request, in its order. */
+      results: components["schemas"]["NotificationBatchResult"][];
     };
     ScheduledNotification: {
       id: string;
@@ -3923,6 +3977,91 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["NotificationReceipt"];
+        };
+      };
+      400: components["responses"]["ValidationFailed"];
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      501: components["responses"]["NotImplemented"];
+    };
+  };
+  createNotifications: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Workspace id (client-generated UUID). */
+        ws: components["parameters"]["WorkspaceId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "items": [
+         *         {
+         *           "recipients": {
+         *             "principals": [
+         *               "u_7"
+         *             ]
+         *           },
+         *           "kind": "reminder",
+         *           "level": "info",
+         *           "text": "Send the invoice",
+         *           "cardId": "7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33",
+         *           "deliverAt": "2026-11-02T08:00:00Z",
+         *           "key": "task:7c0e2d0b:due"
+         *         },
+         *         {
+         *           "recipients": {
+         *             "principals": [
+         *               "u_7"
+         *             ]
+         *           },
+         *           "kind": "reminder",
+         *           "level": "info",
+         *           "text": "Call the client",
+         *           "deliverAt": "2026-11-03T08:00:00Z",
+         *           "key": "task:call:due"
+         *         }
+         *       ]
+         *     }
+         */
+        "application/json": components["schemas"]["NotificationBatch"];
+      };
+    };
+    responses: {
+      /** @description One result per item, in item order. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "results": [
+           *         {
+           *           "receipt": {
+           *             "status": "scheduled",
+           *             "id": "s1",
+           *             "key": "task:7c0e2d0b:due",
+           *             "deliverAt": "2026-11-02T08:00:00Z",
+           *             "recipients": 1
+           *           }
+           *         },
+           *         {
+           *           "problem": {
+           *             "type": "urn:chlorofil:problem:forbidden",
+           *             "title": "Not allowed",
+           *             "status": 403
+           *           }
+           *         }
+           *       ]
+           *     }
+           */
+          "application/json": components["schemas"]["NotificationBatchResponse"];
         };
       };
       400: components["responses"]["ValidationFailed"];

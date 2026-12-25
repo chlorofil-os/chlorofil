@@ -4,7 +4,7 @@
  */
 import type { Caller } from "./commandTypes";
 import type { JsonObject, JsonValue } from "./jsonSchema";
-import type { TileSpan } from "./tiles";
+import type { TileOverride } from "./tiles";
 
 /** `crypto.randomUUID()`; the root is the literal "root". */
 export type CardId = string;
@@ -242,9 +242,10 @@ export interface CardNode extends CardStamps {
   readonly children: readonly CardNode[];
   /**
    * The card's own tile span (decision 214, `tiles.storage: "card"`): the same in every parent;
-   * absent = its parent's `childSpans` entry, else its type's. Set by `workspace.card.setTile`.
+   * absent = its parent's `childSpans` entry, else its type's. Set by `workspace.card.setTile`;
+   * also its shape (decision 257) and its spans per breakpoint (decision 260).
    */
-  readonly tile?: TileSpan;
+  readonly tile?: TileOverride;
   /**
    * Set only on a bin item (spec 01-model §4): a direct child of the trash card, or an archive
    * owner's child it archived. Binned children follow the live ones in `children`.
@@ -432,7 +433,7 @@ export interface CardSnapshot extends CardStamps {
   readonly type: string;
   readonly data: unknown;
   readonly capabilities: Readonly<Partial<CardCapabilities>>;
-  readonly tile?: TileSpan;
+  readonly tile?: TileOverride;
   readonly binned?: BinnedInfo;
 }
 

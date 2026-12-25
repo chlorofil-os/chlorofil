@@ -32,7 +32,7 @@ import {
 } from "./model";
 import { isApprovalKey } from "./callerPolicy";
 import { isPlainObject } from "./jsonSchema";
-import { parseTileSpan, type TileSpan } from "./tiles";
+import { parseTileSpan, type TileOverride } from "./tiles";
 import { repairUi } from "./workspace";
 
 export type ParseResult = { ok: true; state: WorkspaceState } | { ok: false; error: string };
@@ -174,7 +174,7 @@ function validateTree(tree: unknown, seen: Set<CardId>): CardNode | string {
     const caps = parseCapabilities(capabilities);
     if (typeof caps === "string") return `node ${id} ${caps}`;
     if (!Array.isArray(children)) return `node ${id} has no children array`;
-    let tile: TileSpan | undefined;
+    let tile: TileOverride | undefined;
     if (node["tile"] !== undefined) {
       const parsed = parseTileSpan(node["tile"]);
       if (typeof parsed === "string") return `node ${id}: ${parsed}`;

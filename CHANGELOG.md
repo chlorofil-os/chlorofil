@@ -11,6 +11,41 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
+### Added
+
+- **Canvas layout** (decisions 254–256): a container with `layout: "canvas"` places its children
+  at free grid cells, stored in its `layoutOptions.positions` with a z order; children without a
+  position are auto-placed. New tool `workspace.card.setPosition`; every shell draws a move handle
+  (drag snaps to cells, arrows step one cell, Shift+arrows four, Escape cancels).
+- **Tile shapes** (decisions 257–258): `rect`, `circle`, `pill`, `hexagon`, from a type's
+  `tileShapes`; `workspace.card.setTile` takes `shape`, and the Size submenu offers the shapes.
+- **Responsive spans** (decisions 259–260): opt-in breakpoints on the grid's container width
+  (`tiles.breakpoints: true` gives sm 600, md 900, lg 1200); a span edit lands on the active
+  breakpoint, `workspace.card.setTile` takes `breakpoint`. Canvas tiles use `base` spans.
+- **Non-sum rollups** (decision 302): `rollupFacts` entries may be `{ fact, op: "sum" | "min" |
+  "max" }`, rolled up through nested containers; `rollUpFacts` in core.
+- **Scoped templates** (decision 303): a template can be limited to a subtree or to parent types
+  (`workspace.template.setScope`); use outside its scope is refused with `templateOutOfScope`,
+  `workspace.template.list` takes `parentId`.
+- **Server-backed assistant tools** (decision 304): card actions may have an async `load` step;
+  tool handlers get `env.signal` and `env.current()`; the assistant passes its turn signal to
+  every tool call (Stop cancels a pending call) and offers `app.*` tools.
+- **Batch scheduled notifications** (decision 306): `POST /workspaces/{ws}/notifications/batch`
+  (up to 500, a receipt or problem per item) and `workspace.notify.batch`.
+- **Other origins' WebMCP tools** (decision 308): mount option `webmcpTools: { fromOrigins }`
+  adds `workspace.webmcp.list` and `.call`, behind a per-origin consent; arguments are always
+  sent as an object.
+
+### Changed
+
+- A cancelled tool call closes its open confirm dialog in every shell (decision 307), and is
+  declined with "cancelled by the caller".
+- `workspace.card.setTile` results carry the tile's `shape` and `breakpoint` (decisions 258,
+  260); the undo record of an async call starts from the state just before its first change
+  (decision 304).
+
 ## [0.5.0] - 2026-12-25
 
 ### Changed

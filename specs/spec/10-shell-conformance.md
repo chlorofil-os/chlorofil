@@ -26,7 +26,8 @@ host page. Every host page:
 1. mounts one shell filling the viewport, on `<html class="dark h-full …">` and `<body>` as
    05-shell §9 gives them, the theme class set before first paint;
 2. reads the dev-build URL parameters of `src/devParams.ts` (`?reset`, `?workspace`, `?maxLoaded`,
-   `?flags`, `?chrome`, `?motion`, `?tiles`, `?confirm`, `?strings`, `?locale`, `?dock`;
+   `?flags`, `?chrome`, `?motion`, `?tiles`, `?confirm`, `?webmcpTools`, `?strings`, `?locale`,
+   `?dock`;
    `docs/dev-reference.md`) and passes them to the mount as the same options;
 3. uses the storage keys of 06-persistence-sync §1.4 (`chlorofil:tenant:*`,
    `chlorofil:workspace:<id>`, `chlorofil:audit:<id>`, `chlorofil:device`) and `chlorofil:cache`,

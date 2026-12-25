@@ -2,13 +2,14 @@
  * The tile resize controller (spec 05-shell §1.6, DS §2.4.2, plan decisions 211, 214, 222, 229),
  * for every shell: whether a tile shows its resize handle and with which attributes, and the
  * session a handle runs (shell-common/tileResize.ts `attachTileResize`) with its limits, keys,
- * value text and its one `workspace.card.setTile` per resize. The resize session itself lives on
+ * value text and its one `workspace.card.setTile` per resize (with breakpoints, at the grid's active
+ * one, decision 260). The resize session itself lives on
  * the handle (its outline layer and `data-resizing`), so the controller keeps no presentation
  * state: its snapshot is always null. It reads the workspace and the shell's options only through
  * the context it is given, so a card on its own (the Web Components `<chlorofil-card>` outside a
  * workspace) makes one from what it was given.
  */
-import { selectNode, type CardId, type TileGrid, type TileSpan } from "@/core";
+import { gridBreakpoint, selectNode, type CardId, type TileGrid, type TileSpan } from "@/core";
 import { callUi, type Controller, createController, type ShellContext } from "./controller";
 import { fill } from "./strings";
 import {
@@ -74,8 +75,14 @@ export function createTileResizeController(shell: TileResizeContext): TileResize
         return node && grid ? tileResizeLimits(config.tiles, node, grid) : { min: span, max: span };
       },
       keys: () => config.tiles.resize.keys,
-      commit: ({ cols, rows }) =>
-        void callUi(shell, TILE_RESIZE_TOOL, { cardId: tile.id, cols, rows }),
+      commit: ({ cols, rows }) => {
+        const grid = tile.grid();
+        const at =
+          grid && config.tiles.breakpoints.length > 0
+            ? { breakpoint: gridBreakpoint(config.tiles, grid) }
+            : {};
+        void callUi(shell, TILE_RESIZE_TOOL, { cardId: tile.id, cols, rows, ...at });
+      },
       valueText: ({ cols, rows }) => fill(config.strings.tileSpanText, { cols, rows }),
     }),
   };

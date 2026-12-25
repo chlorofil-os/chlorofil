@@ -7,6 +7,7 @@
 import type { AppInputMethod } from "./assistant/appInbox";
 import type { AssistantBridge } from "./assistant/provider";
 import type { BlobInfo } from "./blobs";
+import { type CanvasPosition, canvasOptionsProblem } from "./canvas";
 import type { ToolDescriptor, ToolResult } from "./commandTypes";
 import type { AppToolDecl } from "./iframeCardType";
 import type { JsonObject, JsonValue } from "./jsonSchema";
@@ -21,7 +22,14 @@ import type { RefRead } from "./refs";
 import type { Refusal } from "./refusal";
 import type { CardMeta, ChildSummary, IconRef, Summary } from "./registry";
 import type { ResourceContents } from "./resources";
-import { gridOptionsProblem, type TileFit, type TilePacking, type TileSpan } from "./tiles";
+import {
+  gridOptionsProblem,
+  type TileFit,
+  type TilePacking,
+  type TileShape,
+  type TileSpan,
+  type TileSpanLayer,
+} from "./tiles";
 import type { ToolPermissionRow } from "./toolPermissions";
 import type { BinItem } from "./trash";
 
@@ -99,8 +107,9 @@ export interface BaseContext {
    */
   readonly notify: (notice: NoticeInput) => string | Refusal;
   /**
-   * A provision tool call (decision 111, spec 07-commands §4): `workspace.notify`,
-   * `workspace.notify.cancel` or `workspace.people.list`, as caller `card:<id>`, scoped to this
+   * A provision tool call (decisions 111, 306, spec 07-commands §4): `workspace.notify`,
+   * `workspace.notify.batch`, `workspace.notify.cancel` or `workspace.people.list`, as caller
+   * `card:<id>`, scoped to this
    * card (`cardId` defaults to it where the tool takes one). Resolves to the tool's
    * `structuredContent` (null when it has none), else the refusal: `notExposed` for any other
    * tool, `outsideScope` for another card, `declined` when the user declines a confirmation,
@@ -194,6 +203,20 @@ export interface ReadContext {
 export interface TileBox extends TileSpan {
   readonly width: number;
   readonly height: number;
+  /** The tile's resolved shape (decision 258). */
+  readonly shape: TileShape;
+  /**
+   * The shape's safe box (decision 258): px in from each edge of the tile's frame; the view box
+   * lies inside it. All 0 for `rect`.
+   */
+  readonly safe: {
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly left: number;
+  };
+  /** The grid's active breakpoint the span was resolved at (decision 260); `base` without any. */
+  readonly breakpoint: string;
 }
 
 /**
@@ -638,6 +661,7 @@ export const LAYOUT_NAMES = [
   "calendar",
   "timeline",
   "tabs",
+  "canvas",
 ] as const;
 
 export type LayoutName = (typeof LAYOUT_NAMES)[number];
@@ -690,13 +714,17 @@ export interface CardLayoutOptions {
   /** `grid`: `off` shows every tile 1×2 (uniform), default `on`. */
   readonly spans?: "on" | "off";
   /** `grid`: per-child overrides, by card id (`tiles.storage: "parent"`, decision 214). */
-  readonly childSpans?: Readonly<Record<string, TileSpan>>;
+  readonly childSpans?: Readonly<Record<string, TileSpanLayer>>;
+  /** `grid`: per-child shapes, by card id (`tiles.storage: "parent"`, decision 257). */
+  readonly childShapes?: Readonly<Record<string, TileShape>>;
   /** `tabs` (decision 245): active child card id. */
   readonly active?: CardId;
   /** `tabs` (decision 261): what closing a stage tab does to the child; default `trash`. */
   readonly close?: TabClose;
   /** `tabs` (decision 263): `false` hides the strip's new card button; default shown. */
   readonly newTab?: boolean;
+  /** `canvas` (decision 254): each child's cell and stacking order, by card id. */
+  readonly positions?: Readonly<Record<string, CanvasPosition>>;
 }
 
 /** What closing a `tabs` tab on the stage does (decision 261): bin the child or delete it. */
@@ -765,7 +793,7 @@ export function layoutSpecProblem(spec: unknown): string | undefined {
   if (options["dropAction"] !== undefined && typeof options["dropAction"] !== "string") {
     return "options.dropAction must be a string";
   }
-  const grid = gridOptionsProblem(options);
+  const grid = gridOptionsProblem(options) ?? canvasOptionsProblem(options);
   if (grid) return grid;
   const sorting = queryProblem({
     ...(options["sort"] === undefined ? {} : { sort: options["sort"] }),

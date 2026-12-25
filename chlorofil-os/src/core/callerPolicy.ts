@@ -75,12 +75,13 @@ export function policyKeys(policy: AutoAllowPolicy | undefined): string[] {
 const CARD_ARGS = ["cardId", "cardIds", "parentId", "newParentId"] as const;
 
 /**
- * The provision tools a card type reaches (decision 111): a view's `ctx.call` (caller
+ * The provision tools a card type reaches (decisions 111, 306): a view's `ctx.call` (caller
  * `card:<id>`) and an app frame through the `appHost` bridge (caller `iframe:<id>`), scoped to
  * the card.
  */
 export const PROVISION_TOOLS: ReadonlySet<string> = new Set([
   "workspace.notify",
+  "workspace.notify.batch",
   "workspace.notify.cancel",
   "workspace.people.list",
 ]);

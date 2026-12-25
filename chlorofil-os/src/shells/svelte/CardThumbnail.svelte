@@ -18,6 +18,7 @@
     DEFAULT_TILE_SPAN,
     liveChildren,
     type TileGrid,
+    type TileShape,
     tileSizeClass,
   } from "@/core";
   import { cn } from "@/lib/cn";
@@ -29,6 +30,7 @@
     tileFrame,
     tileGridItem,
     tileHeader,
+    tileShapeFrame,
     tileTitle,
     trashRing,
   } from "@/shell-common/classes";
@@ -56,6 +58,8 @@
     number,
     cols = DEFAULT_TILE_SPAN.cols,
     rows = DEFAULT_TILE_SPAN.rows,
+    shape = "rect",
+    breakpoint,
     grid,
     frameClass,
   }: {
@@ -64,10 +68,12 @@
     number: string;
     cols?: number;
     rows?: number;
+    shape?: TileShape | undefined;
+    breakpoint?: string | undefined;
     grid?: TileGrid | undefined;
     frameClass?: string | undefined;
   } = $props();
-  const span = $derived({ cols, rows });
+  const span = $derived({ cols, rows, shape, ...(breakpoint ? { breakpoint } : {}) });
   const size = $derived(tileSizeClass(span));
   const spanAttrs = $derived(tileSpanAttrs(span));
   const tileBar = useTileBar(
@@ -104,6 +110,7 @@
     tile,
     tileFrame,
     tileGridItem,
+    tileShapeFrame[shape],
     drag.nesting && nestRing,
     drag.trashing && trashRing,
     frameClass,

@@ -13,6 +13,7 @@
  *   open menu lists.
  * Framework-free; the element type of an opener is the shell's (`O`).
  */
+import { domTileBreakpoint } from "./tiles";
 import { type CardId, selectDockSlot, selectNode } from "@/core";
 import {
   bulkMenuEntries,
@@ -435,6 +436,7 @@ export function cardMenuModel(
         shareOpens: input.shareOpens,
         cardIdShown: showsCardId(config, node),
         tiles: config.tiles,
+        ...(config.tiles.breakpoints.length > 0 ? { breakpoint: domTileBreakpoint(node.id) } : {}),
       },
       actions,
     ),

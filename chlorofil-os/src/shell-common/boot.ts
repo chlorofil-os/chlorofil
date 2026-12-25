@@ -5,6 +5,7 @@
  * mount (mount.tsx) and `<chlorofil-workspace>` (elements/workspace.ts) both boot through it; with
  * `BootOptions.workspaces` it boots more than one workspace (workspacesBoot.ts).
  */
+import { domTileBreakpoint } from "./tiles";
 import {
   type CardId,
   collectHistoryOrphans,
@@ -19,6 +20,7 @@ import {
 import { historySteps } from "@/core/browser/history";
 import { startWakeTimer } from "@/core/browser/wake";
 import { startWebMcp } from "@/core/browser/webmcp";
+import { registerWebMcpTools } from "@/core/browser/webmcpTools";
 import { createHttpStorageAdapter, type HttpStorageConfig } from "@/core/browser/http";
 import {
   createLocalAuditStorage,
@@ -97,6 +99,7 @@ async function bootOne(
     principal: principal.get,
     ...(flags ? { flags } : {}),
     ...(tiles ? { tiles } : {}),
+    tileBreakpoint: domTileBreakpoint,
     ...(confirm ? { autoAllow: confirm } : {}),
   });
   registerTools(registry, audit, history, undefined, () => services);
@@ -131,11 +134,15 @@ async function bootOne(
   const timer = setInterval(() => void purgeTrash(registry), PURGE_INTERVAL_MS);
   const offWake = startWakeTimer(store, registry);
   const offWebMcp = startWebMcp(registry, registry.flags);
+  const offWebMcpTools = options.webmcpTools
+    ? registerWebMcpTools(registry, options.webmcpTools)
+    : () => undefined;
   const dispose = () => {
     persistence.dispose();
     clearInterval(timer);
     offWake();
     offWebMcp();
+    offWebMcpTools();
     offNotify();
     offWatch();
     offMeta();

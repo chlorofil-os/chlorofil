@@ -28,7 +28,6 @@ import {
   launch,
   settleStage,
   J,
-  sleep,
   untilWith,
   registryCall,
   freePort,

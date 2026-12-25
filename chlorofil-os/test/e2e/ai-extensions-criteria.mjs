@@ -8,7 +8,9 @@
  * (with `document.modelContext` an external `workspace.card.rename` confirms and carries Chrome
  * annotations, and zooming out of the sample app aborts `card.app.reset`; without one a no-op and
  * one console info line); C4 `assistant.htmlApps` (a stub turn creates inline-HTML apps in the
- * sandboxed frame, `connect-src` empty unless approved in the creation confirmation). S1 is the
+ * sandboxed frame, `connect-src` empty unless approved in the creation confirmation); C5 other
+ * origins' WebMCP tools (decision 308: `?webmcpTools=` lists a fake `getTools` origin's tools,
+ * the first `workspace.webmcp.call` asks consent, the tool runs with an object input). S1 is the
  * A2UI card with `assistant.a2ui` (scope check). The sample MCP app is
  * test/e2e/fixtures/mcp-app-sample.html; the model context is a page-side fake.
  * Usage: npm run test:e2e -- ai-extensions-criteria   (env: ONLY=C1,C2,..., DEBUG=1)
@@ -95,7 +97,13 @@ const FAKE_MODEL_CONTEXT = () => {
 
 /* ------------------------------------------------------------------ helpers */
 let pageN = 0;
-async function open({ seedJson = seedOf([]), flags = [], modelContext = false } = {}) {
+async function open({
+  seedJson = seedOf([]),
+  flags = [],
+  modelContext = false,
+  init = null,
+  search = "",
+} = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await context.route("https://example.com/**", (route) =>
     route.fulfill({ status: 200, contentType: "text/html", body: "<title>Example</title>" }),
@@ -109,6 +117,7 @@ async function open({ seedJson = seedOf([]), flags = [], modelContext = false } 
     { key: V3_KEY, value: seedJson, origin: new URL(BASE_URL).origin },
   );
   if (modelContext) await context.addInitScript(FAKE_MODEL_CONTEXT);
+  if (init) await context.addInitScript(init);
   const page = await context.newPage();
   const tag = `[p${++pageN}] `;
   captureConsole(page, log, tag);
@@ -117,7 +126,11 @@ async function open({ seedJson = seedOf([]), flags = [], modelContext = false } 
     if (m.type() === "info") infos.push(m.text());
     if (process.env.DEBUG) console.log(`${tag}${m.type()} ${m.text()}`);
   });
-  const query = flags.length ? `?flags=${flags.join(",")}` : "";
+  const params = [
+    ...(flags.length ? [`flags=${flags.join(",")}`] : []),
+    ...(search ? [search] : []),
+  ];
+  const query = params.length ? `?${params.join("&")}` : "";
   await page.goto(BASE_URL + query, { waitUntil: "load" });
   await settleStage(page);
   await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 15000 });
@@ -380,6 +393,92 @@ const turnDone = (page) => until(async () => (await running(page)) === 0, 10000)
     );
   });
 }
+
+/** The origins a dialog's text names, each whole (so a longer host never counts as the one asked). */
+function originsIn(text) {
+  return (text.match(/https?:\/\/[\w.-]+(?::\d+)?/g) ?? []).map((o) => o.replace(/\.+$/, ""));
+}
+
+/** A page model context that lists one tool of https://tools.example and records its runs. */
+const FAKE_TOOL_SOURCE = () => {
+  window.__remote = { asked: [], runs: [] };
+  document.modelContext = {
+    registerTool: async () => undefined,
+    getTools: async (options) => {
+      window.__remote.asked.push(options?.fromOrigins ?? null);
+      return [
+        {
+          origin: "https://tools.example",
+          name: "lookup",
+          title: "Look up",
+          description: "Looks a word up",
+          inputSchema: { type: "object", properties: { word: { type: "string" } } },
+          annotations: { readOnlyHint: true },
+          async execute(input, options) {
+            window.__remote.runs.push({
+              input,
+              object: typeof input === "object",
+              signal: !!options?.signal,
+            });
+            return {
+              content: [{ type: "text", text: JSON.stringify({ meaning: "a test" }) }],
+              structuredContent: { meaning: "a test" },
+            };
+          },
+        },
+        {
+          origin: "https://elsewhere.example",
+          name: "hidden",
+          description: "Not listed",
+          async execute() {
+            return { content: [{ type: "text", text: "no" }] };
+          },
+        },
+      ];
+    },
+  };
+};
+
+await block(
+  "C5",
+  { init: FAKE_TOOL_SOURCE, search: "webmcpTools=https://tools.example" },
+  async ({ page }) => {
+    const listed = await call(page, "workspace.webmcp.list", {});
+    const names = (listed.structured?.tools ?? []).map((t) => `${t.origin} ${t.name}`);
+    await startCall(
+      page,
+      "workspace.webmcp.call",
+      { origin: "https://tools.example", name: "lookup", args: { word: "card" } },
+      "ui",
+    );
+    const asked = await dialogText(page);
+    await answer(page, "Allow");
+    const first = await settled(page);
+    const again = await call(page, "workspace.webmcp.call", {
+      origin: "https://tools.example",
+      name: "lookup",
+      args: { word: "tile" },
+    });
+    const noSecond = (await dialog(page).count()) === 0;
+    const runs = await page.evaluate(() => window.__remote.runs);
+    const fromOrigins = await page.evaluate(() => window.__remote.asked[0]);
+    R.record(
+      "C5 webmcpTools: workspace.webmcp.list offers only https://tools.example's tool; the first workspace.webmcp.call asks consent for the origin, then runs it with an object input; the second runs without a dialog",
+      J(names) === J(["https://tools.example lookup"]) &&
+        J(fromOrigins) === J(["https://tools.example"]) &&
+        originsIn(asked).some((origin) => origin === "https://tools.example") &&
+        !first.isError &&
+        J(first.structured) ===
+          J({ origin: "https://tools.example", name: "lookup", result: { meaning: "a test" } }) &&
+        !again.isError &&
+        noSecond &&
+        runs.length === 2 &&
+        runs.every((r) => r.object && r.signal) &&
+        runs[0].input.word === "card",
+      J({ names, fromOrigins, asked: asked.slice(0, 160), first, again, noSecond, runs }),
+    );
+  },
+);
 
 {
   const appHtml = (id, connectDomains = []) =>

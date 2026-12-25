@@ -490,7 +490,6 @@ await block("C2", { seedJson: null }, async ({ page }) => {
   }));
   await page.screenshot({ path: join(OUT, "fxct-note-full.png") });
 
-  const area = page.getByRole("textbox", { name: "Note text" });
   await ta.click();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(150);

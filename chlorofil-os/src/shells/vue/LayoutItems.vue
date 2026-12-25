@@ -6,7 +6,8 @@
  * decision 198), the leaf cards as rows under it (decision 156); `hostGrid` is the card's own grid
  * of its children (on the stage, or the dock's one column with `docked`); on the stage it mounts
  * the first `tileLimit` tiles (a zoom's first render, spec 05-shell §10). `icons`: every item a
- * `CardIconCell` (decision 209). `list`: `LayoutRows`. `table`: `LayoutTable`.
+ * `CardIconCell` (decision 209). `list`: `LayoutRows`. `table`: `LayoutTable`. `canvas`:
+ * `CanvasLayout` (decision 254), the leaf rows under it.
  */
 import { computed, type PropType } from "vue";
 import {
@@ -19,6 +20,7 @@ import {
   type WorkspaceState,
 } from "@/core";
 import { binDetails } from "@/shell-common/binFacts";
+import { canvasOptions } from "@/shell-common/canvas";
 import { binTileGrid, dockGrid, layoutIconGrid, tileGrid } from "@/shell-common/classes";
 import type { LayoutItem, TableColumn } from "@/shell-common/layouts";
 import { inSelection } from "@/shell-common/selection";
@@ -26,6 +28,7 @@ import { tileGridFor } from "@/shell-common/tiles";
 import type { LayoutSelection } from "./layouts";
 import type { VueShell } from "./shell";
 import { childIconOf } from "./tiles";
+import CanvasLayout from "./CanvasLayout.vue";
 import CardIconCell from "./CardIconCell.vue";
 import CardThumbnail from "./CardThumbnail.vue";
 import LayoutRows from "./LayoutRows.vue";
@@ -110,6 +113,22 @@ const iconOf = (item: LayoutItem) =>
         :grid-class="gridClass"
       />
     </template>
+    <LayoutRows
+      v-if="leaves.length > 0"
+      :shell="shell"
+      :items="leaves"
+      :label="label"
+      :selection="selection"
+      :query="query"
+    />
+  </template>
+  <template v-else-if="spec.layout === 'canvas'">
+    <CanvasLayout
+      :shell="shell"
+      :state="state"
+      :nodes="tileItems.map((item) => item.node)"
+      :options="canvasOptions(state, ownerId, spec)"
+    />
     <LayoutRows
       v-if="leaves.length > 0"
       :shell="shell"

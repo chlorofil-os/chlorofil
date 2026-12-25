@@ -46,7 +46,11 @@ export {
   type ThumbnailSize,
   type ToolRequest,
   type UnavailableControl,
+  type ActionLoadIO,
+  type RollupFact,
+  type RollupOp,
 } from "./registry";
+export { rollUpFacts } from "./rollup";
 export { type TileSpan, type TileSpanLimits } from "./tiles";
 export {
   CARD_ATTR,

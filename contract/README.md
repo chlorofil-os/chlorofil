@@ -102,7 +102,10 @@ schemas write at L4.
   delivery is the provision apps build reminders on: hold until `deliverAt` and deliver with no
   client connected; a `key` names the pending one (unique per workspace; posting it again
   replaces; `DELETE …/notifications/scheduled/{key}` cancels, 404 when none; `?cardId` limits it
-  to one about that card); a key is free again after delivery. Channels `/me/notification-channels`
+  to one about that card); a key is free again after delivery. `POST
+  /workspaces/{ws}/notifications/batch` takes up to 500 such bodies as `{ items }` and answers 200
+  `{ results }`, one `{ receipt }` or `{ problem }` per item in order, each item handled on its own
+  in array order (a body that breaks the schema is one 400). Channels `/me/notification-channels`
   (validate `config` against the connector's schema; `…/connect/{kind}` returns your OAuth
   `redirectUrl`, which ends back at the client's `returnUrl`), the same under
   `/workspaces/{ws}/notification-channels` for `share` holders; a webhook delivery is signed with

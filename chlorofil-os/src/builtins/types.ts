@@ -167,13 +167,13 @@ function layoutOf(data: ContainerData): LayoutSpec {
 
 /**
  * What remounts the container's layout: its spec, without a `tabs` layout's `active` (spec 03-views
- * §3.1), which the tabs renderer reads from the card itself, so activating a tab keeps the strip
- * and the focus in it.
+ * §3.1) or a `canvas` layout's `positions` (decision 256), which their renderers read from the card
+ * itself, so activating a tab or moving a tile keeps the layout and the focus in it.
  */
 function layoutKey(data: ContainerData): string {
   const spec = layoutOf(data);
-  if (spec.layout !== "tabs") return JSON.stringify(spec);
-  const { active: _active, ...options } = spec.options ?? {};
+  if (spec.layout !== "tabs" && spec.layout !== "canvas") return JSON.stringify(spec);
+  const { active: _active, positions: _positions, ...options } = spec.options ?? {};
   const { options: _options, ...bare } = spec;
   return JSON.stringify(Object.keys(options).length > 0 ? { ...bare, options } : bare);
 }
