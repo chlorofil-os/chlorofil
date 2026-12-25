@@ -394,6 +394,11 @@ const turnDone = (page) => until(async () => (await running(page)) === 0, 10000)
   });
 }
 
+/** The origins a dialog's text names, each whole (so a longer host never counts as the one asked). */
+function originsIn(text) {
+  return (text.match(/https?:\/\/[\w.-]+(?::\d+)?/g) ?? []).map((o) => o.replace(/\.+$/, ""));
+}
+
 /** A page model context that lists one tool of https://tools.example and records its runs. */
 const FAKE_TOOL_SOURCE = () => {
   window.__remote = { asked: [], runs: [] };
@@ -461,7 +466,7 @@ await block(
       "C5 webmcpTools: workspace.webmcp.list offers only https://tools.example's tool; the first workspace.webmcp.call asks consent for the origin, then runs it with an object input; the second runs without a dialog",
       J(names) === J(["https://tools.example lookup"]) &&
         J(fromOrigins) === J(["https://tools.example"]) &&
-        asked.includes("https://tools.example") &&
+        originsIn(asked).includes("https://tools.example") &&
         !first.isError &&
         J(first.structured) ===
           J({ origin: "https://tools.example", name: "lookup", result: { meaning: "a test" } }) &&
