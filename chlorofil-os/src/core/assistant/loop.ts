@@ -432,7 +432,10 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
       }));
     };
 
-    /** Runs one call; the audit id comes from the registry's call observer. */
+    /**
+     * Runs one call with the turn's signal, so Stop aborts a pending async tool (decision 304); the
+     * audit id comes from the registry's call observer.
+     */
     const run = async (row: ToolRow, args: JsonValue): Promise<ToolResult> => {
       let auditId: string | undefined;
       const off = registry.onToolCalled(({ detail }) => {
@@ -440,7 +443,7 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
       });
       let result: ToolResult;
       try {
-        result = await registry.callTool(row.tool, args, "assistant");
+        result = await registry.callTool(row.tool, args, "assistant", { signal });
       } catch (error) {
         const message = messageOf(error);
         result = refusalResult(refuse("failed", message, { message }));

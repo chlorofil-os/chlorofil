@@ -69,7 +69,8 @@ function proxyOrigin(origin: string | undefined): string | undefined {
 /**
  * The `ctx.app` factory for one workspace (spec 02-card-types §5.4): every call is made as caller
  * `iframe:<id>`. `tools/list` shows only the card's own type's tools and the provision allow-list
- * (decision 111: `workspace.notify`, `.notify.cancel`, `workspace.people.list`); `tools/call`
+ * (decisions 111, 306: `workspace.notify`, `.notify.batch`, `.notify.cancel`,
+ * `workspace.people.list`); `tools/call`
  * fills `cardId` (a provision tool's only where it takes one; a different one is refused by the
  * registry's scope check); `ui/open-link` asks the registry's
  * confirmation dialog; `chlorofil/notify` posts a toast about the card (caller `ui`, no action);

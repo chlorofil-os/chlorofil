@@ -144,6 +144,16 @@ export interface ShellStrings {
   readonly tileSizeOf: string;
   readonly tileSpanLine: string;
   readonly tileSizeReset: string;
+  /**
+   * The Size item's second line with `tiles.breakpoints` (decision 260): the edit lands on the
+   * grid's width only.
+   */
+  readonly tileSizeForWidth: string;
+  /** The Size submenu's shape items (decision 257). */
+  readonly tileShapeRect: string;
+  readonly tileShapeCircle: string;
+  readonly tileShapePill: string;
+  readonly tileShapeHexagon: string;
   readonly moveUp: string;
   readonly moveDown: string;
   readonly copyLink: string;
@@ -453,6 +463,12 @@ export interface ShellStrings {
    */
   readonly resizeTile: string;
   readonly tileSpanText: string;
+  /**
+   * A canvas tile's move handle (spec 05-shell §1.7): its name (`{title}` the card), its position
+   * (`{x}`, `{y}`, 1-based).
+   */
+  readonly moveTile: string;
+  readonly tilePositionText: string;
   readonly jumpShort: string;
   readonly pinnedSection: string;
   readonly recentSection: string;
@@ -1015,6 +1031,11 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   tileSizeOf: "Size of {title}",
   tileSpanLine: "{cols}×{rows}",
   tileSizeReset: "Reset to default",
+  tileSizeForWidth: "For this width",
+  tileShapeRect: "Rectangle",
+  tileShapeCircle: "Circle",
+  tileShapePill: "Pill",
+  tileShapeHexagon: "Hexagon",
   moveUp: "Move up",
   moveDown: "Move down",
   copyLink: "Copy link",
@@ -1079,6 +1100,7 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
     board: "Board",
     calendar: "Calendar",
     timeline: "Timeline",
+    canvas: "Canvas",
   },
   layoutNone: "None",
   layoutBy: "Lanes by",
@@ -1240,6 +1262,8 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   resizePanel: "Resize navigation panel",
   resizeTile: "Resize {title}",
   tileSpanText: "{cols} by {rows}",
+  moveTile: "Move {title}",
+  tilePositionText: "column {x}, row {y}",
   jumpShort: "Jump to…",
   pinnedSection: "Pinned",
   recentSection: "Recent",

@@ -4,7 +4,8 @@
  * batch action, §6.2, decision 157). The handler runs the type's pure action on the call's state to
  * read its `result` and the cards it creates (the registry's side channel), then dispatches
  * `runCardAction`, whose reducer case applies the same pure run's data, and one `addChild` per new
- * card: one call, one audit entry, one undo step. No view runs.
+ * card: one call, one audit entry, one undo step. No view runs. An action with `load` (decision
+ * 304) is async: its handler awaits the load, then does the same on the state of that moment.
  */
 import type { CommandRegistry, ToolEnv } from "../commandTypes";
 import { htmlAppProblem } from "../flags";
@@ -22,6 +23,7 @@ import type { WorkspaceState } from "../model";
 import {
   actionToolName,
   type AnyCardAction,
+  type CardActionDef,
   type CardTypeDef,
   dataValid,
   isBatchAction,
@@ -29,7 +31,7 @@ import {
   onCardTypesChanged,
 } from "../registry";
 import { selectNode } from "../selectors";
-import { isRefusal, outsideScope, type Refusal, refuse } from "../refusal";
+import { isRefusal, messageOf, outsideScope, type Refusal, refuse } from "../refusal";
 import { addChildProblem, editProblem, linkDataProblem, runCardAction } from "../rules";
 import { reducer, type WorkspaceAction } from "../workspace";
 import { CARD_ID, CARD_IDS, cardOrReason, commit, withCard } from "./common";
@@ -121,11 +123,13 @@ function callActions(
   name: string,
   ids: readonly string[],
   args: JsonObject,
+  loaded?: JsonValue,
 ): { readonly actions: WorkspaceAction[]; readonly result: JsonValue } | Refusal {
   const outcome = runCardAction(
     ids.map((id) => selectNode(state.tree, id)),
     name,
     args,
+    loaded,
   );
   if (!outcome.ok) return outcome.refusal;
   for (const [id, data] of outcome.data) {
@@ -133,8 +137,15 @@ function callActions(
     if (link !== true) return link;
   }
   const stamp = env.stamp();
-  const actions: WorkspaceAction[] =
-    outcome.data.size > 0 ? [{ type: "runCardAction", ids: [...ids], name, args, stamp }] : [];
+  const run: WorkspaceAction = {
+    type: "runCardAction",
+    ids: [...ids],
+    name,
+    args,
+    ...(loaded === undefined ? {} : { loaded }),
+    stamp,
+  };
+  const actions: WorkspaceAction[] = outcome.data.size > 0 ? [run] : [];
   for (const card of outcome.create) {
     const id = env.newId();
     actions.push({
@@ -176,6 +187,57 @@ function applies(
   return true;
 }
 
+/** An aborted async action (spec 07-commands §6.1, decision 304), as the registry words it. */
+const CANCELLED = refuse("declined", "cancelled by the caller");
+
+/**
+ * An async action's `load` (decision 304): its JSON result, or the refusal of an abort
+ * (`declined`), a throw or a non-JSON value (`actionFailed`).
+ */
+async function loadFor(
+  env: ToolEnv,
+  action: CardActionDef<unknown>,
+  name: string,
+  cardId: string,
+  args: JsonObject,
+): Promise<JsonValue | Refusal> {
+  const node = selectNode(env.state.tree, cardId);
+  const failed = (message: string) => refuse("actionFailed", message, { name, message });
+  try {
+    const loaded = await action.load?.(node?.data, args, {
+      cardId,
+      ...(env.signal ? { signal: env.signal } : {}),
+    });
+    if (env.signal?.aborted) return CANCELLED;
+    return isJsonValue(loaded) ? loaded : failed(`${name} loaded a value that is not JSON`);
+  } catch (error) {
+    return env.signal?.aborted ? CANCELLED : failed(messageOf(error));
+  }
+}
+
+/**
+ * The handler of an async action (spec 07-commands §6.1, decision 304): awaits `load`, checks the
+ * card again on the state then (`env.current()`), and runs the pure action on it with `loaded`.
+ */
+async function runLoaded(
+  env: ToolEnv,
+  def: CardTypeDef,
+  name: string,
+  action: CardActionDef<unknown>,
+  args: Readonly<Record<string, unknown>>,
+): Promise<JsonValue> {
+  const [cardId = ""] = idsOfArgs(args);
+  const loaded = await loadFor(env, action, name, cardId, runArgs(args));
+  if (isRefusal(loaded)) throw new ToolError(loaded);
+  const state = env.current();
+  const problem = cardProblem(state, def, cardId, action.whileLocked === true);
+  if (problem !== true) throw new ToolError(problem);
+  const planned = callActions(env, state, name, [cardId], runArgs(args), loaded);
+  if (isRefusal(planned)) throw new ToolError(planned);
+  for (const next of planned.actions) commit(env, next, `${name} did not apply`, env.current());
+  return planned.result;
+}
+
 function registerAction(
   registry: CommandRegistry,
   def: CardTypeDef,
@@ -183,6 +245,7 @@ function registerAction(
   action: AnyCardAction<unknown>,
 ): () => void {
   const batch = isBatchAction(action);
+  const loads = !batch && action.load !== undefined;
   return registry.register({
     name: actionToolName(def.type, name),
     title: action.title,
@@ -193,7 +256,7 @@ function registerAction(
     exposedTo:
       action.exposedTo ??
       (def.iframe ? ["ui", "assistant", "iframe", "external"] : ["ui", "assistant", "external"]),
-    sync: true,
+    ...(loads ? {} : { sync: true as const }),
     canCall: (args, env) => {
       const { state } = env;
       const html = htmlAppProblem(env, actionToolName(def.type, name), {
@@ -213,6 +276,7 @@ function registerAction(
     },
     /** A refusal names its reason; an action that changed nothing is a success. */
     handler: (args, env) => {
+      if (loads && !isBatchAction(action)) return runLoaded(env, def, name, action, args);
       const ids = idsOfArgs(args);
       const planned = callActions(env, env.state, name, ids, runArgs(args));
       if (isRefusal(planned)) throw new ToolError(planned);

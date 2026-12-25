@@ -26,7 +26,7 @@ import {
   type RecommendedAction,
   type ThumbnailContext,
   type TileBox,
-  type TileSpan,
+  type ResolvedTile,
 } from "@/core";
 import { fromReact } from "@/adapters/react";
 import {
@@ -180,7 +180,7 @@ interface CardViewHostProps {
    * A thumbnail in a tile frame: its resolved span (decision 215); the view's `ctx.tile` carries
    * it with the measured view box. Absent = no `ctx.tile`.
    */
-  readonly tile?: TileSpan;
+  readonly tile?: ResolvedTile;
   /** Full size: the type's `recommendedActions` above the view, unless it opts out (DS §3.9). */
   readonly recommended?: boolean;
   /** The render-failure wording (spec 05-shell §1.2 `strings`). */
@@ -392,9 +392,18 @@ function MountedView<S extends HostSize>({
   const id = node.id;
   const cols = tile?.cols;
   const rows = tile?.rows;
+  const shape = tile?.shape;
+  const breakpoint = tile?.breakpoint;
   useLayoutEffect(() => {
-    if (cols !== undefined && rows !== undefined) spanCell?.set({ cols, rows });
-  }, [spanCell, cols, rows]);
+    if (cols !== undefined && rows !== undefined) {
+      spanCell?.set({
+        cols,
+        rows,
+        ...(shape ? { shape } : {}),
+        ...(breakpoint ? { breakpoint } : {}),
+      });
+    }
+  }, [spanCell, cols, rows, shape, breakpoint]);
 
   useLayoutEffect(() => {
     const box = boxRef.current;

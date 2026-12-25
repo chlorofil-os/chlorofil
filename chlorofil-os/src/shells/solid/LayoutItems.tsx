@@ -6,7 +6,7 @@
  * card's own grid of its children (on the stage, or the dock's one column with `docked`); on the
  * stage it mounts the first `tileLimit` tiles (a zoom's first render, spec 05-shell §10).
  * `icons`: every item a `CardIconCell` (decision 209). `list`: `LayoutRows`. `table`:
- * `LayoutTable`.
+ * `LayoutTable`. `canvas`: `CanvasLayout` (decision 254), the leaf rows under it.
  *
  * @jsxImportSource solid-js
  */
@@ -21,10 +21,12 @@ import {
   type WorkspaceState,
 } from "@/core";
 import { binDetails } from "@/shell-common/binFacts";
+import { canvasOptions } from "@/shell-common/canvas";
 import { binTileGrid, dockGrid, layoutIconGrid, tileGrid } from "@/shell-common/classes";
 import type { LayoutItem, TableColumn } from "@/shell-common/layouts";
 import { inSelection } from "@/shell-common/selection";
 import { tileGridFor } from "@/shell-common/tiles";
+import { CanvasLayout } from "./CanvasLayout";
 import { CardIconCell } from "./CardIconCell";
 import { CardThumbnail } from "./CardThumbnail";
 import { KeyedFor } from "./dom";
@@ -116,6 +118,23 @@ export function LayoutItems(props: {
             />
           </Show>
         </Show>
+        <Show when={leaves().length > 0}>
+          <LayoutRows
+            shell={shell}
+            items={leaves()}
+            label={props.label}
+            selection={props.selection}
+            query={props.query}
+          />
+        </Show>
+      </Match>
+      <Match when={props.spec.layout === "canvas"}>
+        <CanvasLayout
+          shell={shell}
+          state={props.state}
+          nodes={tileItems().map((item) => item.node)}
+          options={canvasOptions(props.state, props.ownerId, props.spec)}
+        />
         <Show when={leaves().length > 0}>
           <LayoutRows
             shell={shell}

@@ -161,6 +161,39 @@ describe("the registry's confirmation", () => {
   });
 });
 
+describe("a cancelled call's confirmation (decision 307)", () => {
+  it("closes unanswered when its signal aborts, and not a newer request", async () => {
+    const { dialogs, handler } = dialogsOf();
+    dialogs.start();
+    const ask = handler();
+    if (!ask) throw new Error("no confirm handler");
+    const first = new AbortController();
+    const answer = ask(request("external", "workspace.card.rename"), { signal: first.signal });
+    expect(dialogs.snapshot().confirm?.tool).toBe("workspace.card.rename");
+    first.abort();
+    await expect(answer).resolves.toBe(false);
+    expect(dialogs.snapshot().confirm).toBeNull();
+
+    const older = new AbortController();
+    const stale = ask(request("external"), { signal: older.signal });
+    const newer = ask(request("assistant"));
+    await expect(stale).resolves.toBe(false);
+    older.abort();
+    expect(dialogs.snapshot().confirm?.caller).toBe("assistant");
+    dialogs.answerConfirm(true);
+    await expect(newer).resolves.toBe(true);
+  });
+
+  it("never opens for a signal already aborted", async () => {
+    const { dialogs, handler } = dialogsOf();
+    dialogs.start();
+    const gone = new AbortController();
+    gone.abort();
+    await expect(handler()?.(request("external"), { signal: gone.signal })).resolves.toBe(false);
+    expect(dialogs.snapshot().confirm).toBeNull();
+  });
+});
+
 /** A drawn dialog that records its close and lets the test close it as the user would. */
 function fakeDialog() {
   const listeners: (() => void)[] = [];

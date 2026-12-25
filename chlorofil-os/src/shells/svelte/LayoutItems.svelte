@@ -7,7 +7,7 @@
    * card's own grid of its children (on the stage, or the dock's one column with `docked`); on the
    * stage it mounts the first `tileLimit` tiles (a zoom's first render, spec 05-shell §10).
    * `icons`: every item a `CardIconCell` (decision 209). `list`: `LayoutRows`. `table`:
-   * `LayoutTable`.
+   * `LayoutTable`. `canvas`: `CanvasLayout` (decision 254), the leaf rows under it.
    */
   import {
     type CardNode,
@@ -19,6 +19,7 @@
     type WorkspaceState,
   } from "@/core";
   import { binDetails } from "@/shell-common/binFacts";
+  import { canvasOptions } from "@/shell-common/canvas";
   import { binTileGrid, dockGrid, layoutIconGrid, tileGrid } from "@/shell-common/classes";
   import type { LayoutItem, TableColumn } from "@/shell-common/layouts";
   import { inSelection } from "@/shell-common/selection";
@@ -26,6 +27,7 @@
   import type { LayoutSelection } from "./layouts.svelte";
   import type { SvelteShell } from "./shell";
   import { childIconOf } from "./tiles.svelte";
+  import CanvasLayout from "./CanvasLayout.svelte";
   import CardIconCell from "./CardIconCell.svelte";
   import CardThumbnail from "./CardThumbnail.svelte";
   import LayoutRows from "./LayoutRows.svelte";
@@ -111,6 +113,11 @@
       <TileGrid {shell} {grid} nodes={tiles} {numberOf} {gridClass} />
     {/if}
   {/if}
+  {#if leaves.length > 0}
+    <LayoutRows {shell} items={leaves} {label} {selection} {query} />
+  {/if}
+{:else if spec.layout === "canvas"}
+  <CanvasLayout {shell} workspace={state} nodes={tileItems.map((item) => item.node)} options={canvasOptions(state, ownerId, spec)} />
   {#if leaves.length > 0}
     <LayoutRows {shell} items={leaves} {label} {selection} {query} />
   {/if}

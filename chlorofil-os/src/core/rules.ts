@@ -562,12 +562,14 @@ const refused = (refusal: Refusal): CardActionOutcome => ({ ok: false, refusal }
  * (`batch: true`, §6.2, decision 157), whose result may name only those cards and every new data of
  * which must be valid. The reducer applies the data of a `runCardAction`; the registry's tool runs
  * the same pure function on the same state to read `result` and the cards to create (its side
- * channel), so the reducer writes nothing but state.
+ * channel), so the reducer writes nothing but state. `loaded` is an async action's `load` result
+ * (decision 304), given to `run` by both.
  */
 export function runCardAction(
   nodes: readonly (CardNode | undefined)[],
   name: string,
   args: JsonObject,
+  loaded?: JsonValue,
 ): CardActionOutcome {
   const [first] = nodes;
   const def = first && getCardType(first.type);
@@ -600,7 +602,7 @@ export function runCardAction(
         const details = `${name} runs on one card; it is not a batch action`;
         return refused(refuse("invalidArguments", `Invalid arguments: ${details}`, { details }));
       }
-      const { data, result } = action.run(first.data, args);
+      const { data, result } = action.run(first.data, args, loaded);
       if (!dataValid(def, data)) return invalidResult();
       const changed = new Map<CardId, unknown>(data === first.data ? [] : [[first.id, data]]);
       return { ok: true, data: changed, create: [], result };

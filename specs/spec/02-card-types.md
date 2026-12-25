@@ -29,6 +29,17 @@ Size follows depth relative to the focused card; it is not stored.
   `keep`: the grid scrolls). Layouts outside `tiles.scope.layouts` (default `grid`), a docked
   container's grid with `scope.docked: false` and a container with `spans: "off"` draw every tile
   1×2.
+  Responsive spans (decisions 259–260): with `tiles.breakpoints` (05-shell §1.6.2) each span layer
+  (`tile`, the `childSpans` entry, `tileSpan`) may carry `bp: { [breakpoint]: { cols, rows } }`
+  over its `cols` / `rows` (the `base`). At a grid's active breakpoint the first layer present
+  wins as above; within it the entry for that breakpoint, else the next smaller breakpoint's,
+  else its base; then the clamps above, with the breakpoint's `maxCols`. A `canvas` grid uses
+  `base` spans.
+  Shapes (decision 257): a tile is `rect` (default), `circle`, `pill` or `hexagon`, a closed set.
+  Its shape resolves: the card's `tile.shape` → the parent's grid option `childShapes` entry →
+  the type's `tileShape` → `rect`; a shape outside the type's `tileShapes` is skipped, and a grid
+  that draws every tile 1×2 draws it `rect`. The framework keeps the span's aspect: a type that
+  wants a round circle limits its `tileSpans` (for example `allowed: [{ cols: 1, rows: 2 }]`).
   A one-row tile has room for one summary line and no child icons. One bar (decision 181): the title is edited in it; the rollup count is
   the card's live children ("3", "3 cards" as tooltip and accessible text, none without
   children). Body never scrolls; overflow is clipped with "+N more". The child icons are the
@@ -151,7 +162,7 @@ interface CardTypeDef<D = unknown> {
   reads?: ("refs" | "query")[];                          // §3
   queryOf?(data: D): CardQuery;                          // with reads "query"; 04-facts-query §3.2
   summarize(data: D, children: readonly ChildSummary[], env: SummaryEnv): Summary;
-  rollupFacts?: string[];                                // number facts a container sums; default all (decision 277)
+  rollupFacts?: (string | { fact: string; op: "sum" | "min" | "max" })[]; // facts a container rolls up; default every number summed (decisions 277, 302)
   onWake?: string;                                       // action run when wakeAt passes, 07-commands §6.2
   provideContext?(data: D): JsonValue;
   readScope?: "subtree" | "parent" | { ancestor: string }; // decision 153
@@ -167,8 +178,11 @@ interface CardTypeDef<D = unknown> {
   controls?: Partial<Record<ControlAction, "hide" | "disable" | "never">>;
   display?: { number?: false; cardId?: false; recommendedActions?: false };
   thumbnailSize?: "compact" | "regular" | "wide";        // shorthand: 1×1, 1×2, 2×2 (decision 213)
-  tileSpan?: { cols: number; rows: number }; // default tile span, 1–6 each; default 1×2
+  tileSpan?: { cols: number; rows: number;               // default tile span, 1–6 each; default 1×2
+    bp?: Record<string, TileSpan> };                     // per breakpoint (decision 260)
   tileSpans?: { min?: TileSpan; max?: TileSpan; allowed?: TileSpan[] }; // what it can be sized to
+  tileShape?: TileShape;                                 // default the first tileShapes, else rect (decision 257)
+  tileShapes?: TileShape[];                              // the shapes it can take; default [tileShape]
   resizable?: boolean;                                   // default true: setTile may size it
   settingsRows?: SettingsRow[];                          // default all; [] = views.settings only
   messages?: { cannotHold?(child: CardTypeDef): string; invalidData?: string;
@@ -191,15 +205,21 @@ type RecommendedAction = { label: string; icon: IconRef; intent?: "primary" | "s
 Tile fields (decision 213): `tileSpan` is the tile's default span (`tileSpan` wins over the shorthand
 `thumbnailSize`, which maps `compact` 1×1, `regular` 1×2, `wide` 2×2); `tileSpans` bounds what the
 tile resolves to and what `workspace.card.setTile` accepts (an `allowed` list snaps to its nearest
-entry); `resizable: false` refuses `setTile` (`notResizable`). Invalid values fail registration.
+entry); `resizable: false` refuses `setTile` (`notResizable`). `TileShape` is `"rect" | "circle" |
+"pill" | "hexagon"` (decision 257): `tileShape` is the tile's default shape (default the first of `tileShapes`, else `rect`), `tileShapes` the
+shapes `setTile { shape }` accepts and the Size submenu offers (it must hold `tileShape`; one
+shape = no Shape choice). `tileSpan.bp` keys are breakpoint names (decision 260); an entry for a
+breakpoint the mount does not configure is ignored. Invalid values fail registration.
 `CardActionDef` and `cardAction()`: 07-commands. Core calls type functions only with valid data,
 `privatePaths` removed and function references resolved.
 
 ### 2.2 Registration
 
 - `registerCardType(def)` (`src/core/pluginApi.ts`) validates the fields above (`leaf` requires
-  `acceptsChildren: false`; `reads: ["query"]` requires `queryOf`), the two required views and
-  `defaultData()`; a problem throws. It registers `actions` as tools; a schema outside the subset
+  `acceptsChildren: false`; `reads: ["query"]` requires `queryOf`; a `rollupFacts` op differing
+  from the op another registered type gives the same fact, decision 302; `load` only on a
+  single-card action, decision 304), the two required views and `defaultData()`; a problem
+  throws. It registers `actions` as tools; a schema outside the subset
   throws and removes the type. Returns an unregister function.
 - `mountChlorofil` calls `registerTypesFor` → `registerBuiltInCardTypes` unless
   `builtInTypes: false`; unmount releases (mounts share one). `<chlorofil-workspace>` hosts
@@ -319,7 +339,7 @@ definition object.
 | `link` | `{ target: CardRef }` | none | status "Link", no facts | target summary + Open (04-facts-query §6) |
 | `app` | `AppCardData` | none | app `summary`, else host / "Inline app" / "No app yet" | MCP Apps host (§5) |
 | `assistant` | `{ messages, transcript }` ≤ 64KB, file parts via `blobs(data)` | none | last text; metric "Questions" | conversation (08-assistant) |
-| `templates` | `{}` | `"any"` | "N templates", no facts | as `container` |
+| `templates` | `{ scopes? }` (decision 303), plus the `container` fields | `"any"` | "N templates", no facts | as `container` |
 | `query` | `{ types, where, sort, group, layout, columns }` | none | filters in words; `badge` live count; no facts | filter editor + matches in the layout |
 | `trash` | `{ retentionDays, layout?, layoutOptions? }` retention 1–365, default 30 | bin | "N items", no facts; tile adds `trashNextPurge` | items (or the shell layout of them, picker in its Settings view), Restore, Delete permanently, Empty, retention |
 | `activity` | `{}` | none | "Recent changes", no facts; tile: count and newest change from `ctx.activity` | newest 50 changes from `ctx.activity`: what, when, who, card links, Undo |
@@ -367,6 +387,14 @@ definition object.
   false }`, never in Plus; workspace menu "Templates" focuses or creates it. Its children are
   offered as "New from template ▸ `<title>`" (`workspace.template.use`, copy rules apply). Search,
   switcher and Markdown export skip its subtree.
+  A template may be scoped (decision 303): `data.scopes[<template id>]` =
+  `TemplateScope { under?: CardId[]; parentTypes?: string[] }`, set by
+  `workspace.template.setScope`. `under` offers it only inside those cards (the card itself or any
+  descendant), `parentTypes` only into a parent of those types; with both, both hold. Out of scope,
+  `workspace.template.use` refuses `templateOutOfScope`, so Plus and the palette do not offer it
+  there; `workspace.template.list { parentId }` lists only the templates usable there. A scope
+  whose `under` cards are all gone offers the template nowhere until it is changed. A copy carries
+  no scope.
 - `assistant` (decision 89): any number, scoped to its parent's subtree; `copyData` drops
   `auditId`s; `card.assistant.record` (caller `ui`, `audited: false`); lazy chunks.
 - `query` ("Filtered view", decisions 141, 155): `readScope: "parent"`, `reads: ["query"]`;

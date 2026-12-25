@@ -8,7 +8,7 @@
  * here: Delete through the card actions' `remove`, Empty trash as `workspace.trash.empty`, the
  * import through the shell tools' `runImport`. While started, the controller is the command
  * registry's confirm handler: one request at a time, a newer one declines the open one, a stop
- * declines it. Each shell draws the open slots and reports a dialog it closed (`close`).
+ * declines it, and the call's signal aborting closes it unanswered (decision 307). Each shell draws the open slots and reports a dialog it closed (`close`).
  */
 import {
   type CallerKind,
@@ -128,11 +128,23 @@ export function createDialogController(
 
   const { controller, state } = createController<DialogSnapshot>(NO_DIALOGS, () => {
     shell.registry.setConfirmHandler(
-      (request) =>
+      (request, options) =>
         new Promise<ConfirmAnswer>((resolve) => {
+          const signal = options?.signal;
+          if (signal?.aborted) {
+            resolve(false);
+            return;
+          }
           settleConfirm(false);
           answer = resolve;
           set("confirm", request);
+          signal?.addEventListener(
+            "abort",
+            () => {
+              if (state.get().confirm === request) settleConfirm(false);
+            },
+            { once: true },
+          );
         }),
     );
     return () => {

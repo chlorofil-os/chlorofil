@@ -3,7 +3,7 @@
  * never CSS. The React shell and the Web Components shell draw the same tile, badge, tree row, icon
  * button, card icon, breadcrumb and stage frame from these (plan decision 99).
  */
-import type { ShellLayout, ThumbnailSize, TilePacking } from "@/core";
+import type { ShellLayout, ThumbnailSize, TilePacking, TileShape } from "@/core";
 
 /** Keyboard focus ring on interactive elements (spec 05-shell §6.3, DS §2.1): 2px `ring` token. */
 export const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -114,6 +114,24 @@ export const tile = `group/tile relative flex shrink-0 flex-col overflow-hidden 
  */
 export const tileFrame =
   "w-[var(--chlorofil-tile-width,calc(var(--chlorofil-tile-cols,1)*var(--chlorofil-tile-column,288px)_+_(var(--chlorofil-tile-cols,1)_-_1)*var(--chlorofil-tile-gap,24px)))] h-[calc(var(--chlorofil-tile-rows,2)*var(--chlorofil-tile-row,148px)_+_(var(--chlorofil-tile-rows,2)_-_1)*var(--chlorofil-tile-gap,24px))] [contain-intrinsic-size:calc(var(--chlorofil-tile-cols,1)*var(--chlorofil-tile-column,288px)_+_(var(--chlorofil-tile-cols,1)_-_1)*var(--chlorofil-tile-gap,24px))_calc(var(--chlorofil-tile-rows,2)*var(--chlorofil-tile-row,148px)_+_(var(--chlorofil-tile-rows,2)_-_1)*var(--chlorofil-tile-gap,24px))]";
+/** What every shape but `rect` adds to a tile frame (`tileShapeFrame`). */
+const shapedTile =
+  "pointer-events-none isolate !border-transparent !bg-transparent ![--tw-shadow:0_0_#0000] hover:![--tw-shadow:0_0_#0000] focus-visible:![--tw-ring-shadow:0_0_#0000] focus-visible:![--tw-ring-offset-shadow:0_0_#0000] [&>*]:pointer-events-auto before:pointer-events-auto before:absolute before:inset-[3px] before:-z-10 before:bg-card before:content-[''] data-[selected=true]:before:bg-[color:color-mix(in_oklch,hsl(var(--card)),hsl(var(--primary))_10%)] after:pointer-events-none after:absolute after:inset-0 after:-z-20 after:hidden after:content-[''] focus-visible:after:block";
+/**
+ * A shaped tile's frame (decisions 257–258, spec 05-shell §1.6.1, DS §2.4.2), added to `tile` by
+ * its shape (`data-tile-shape`): the frame keeps the grid box and loses its own surface; its
+ * `::before` draws the shape 3px in (`circle` an ellipse, `pill` round ends, both bordered;
+ * `hexagon` a flat-top polygon by `clip-path`, a drop shadow for a border), its `::after` the focus
+ * ring along the shape; the frame takes no pointer events (its surface and content do), so the hit
+ * area is the shape; its padding insets bar and body to the shape's safe box (core
+ * `tileSafeInsets`). `rect` adds nothing.
+ */
+export const tileShapeFrame: Readonly<Record<TileShape, string>> = {
+  rect: "",
+  circle: `${shapedTile} px-[calc(3px_+_0.1465*(100%_-_6px))] py-[calc(3px_+_0.1465*((var(--chlorofil-tile-rows,2)*var(--chlorofil-tile-row,148px)_+_(var(--chlorofil-tile-rows,2)_-_1)*var(--chlorofil-tile-gap,24px))_-_6px))] before:rounded-[50%] before:border before:border-border after:rounded-[50%] after:border-2 after:border-ring`,
+  pill: `${shapedTile} p-[calc(3px_+_0.1465*(min(100%,(var(--chlorofil-tile-rows,2)*var(--chlorofil-tile-row,148px)_+_(var(--chlorofil-tile-rows,2)_-_1)*var(--chlorofil-tile-gap,24px)))_-_6px))] before:rounded-full before:border before:border-border after:rounded-full after:border-2 after:border-ring`,
+  hexagon: `${shapedTile} px-[calc(3px_+_0.25*(100%_-_6px))] py-[3px] [filter:drop-shadow(0_1px_2px_hsl(var(--foreground)/0.25))] before:[clip-path:polygon(25%_0,75%_0,100%_50%,75%_100%,25%_100%,0_50%)] after:bg-ring after:[clip-path:polygon(25%_0,75%_0,100%_50%,75%_100%,25%_100%,0_50%)]`,
+};
 export const tileGridItem =
   "[grid-column:span_var(--chlorofil-tile-cols,1)/span_var(--chlorofil-tile-cols,1)] [grid-row:span_var(--chlorofil-tile-rows,2)/span_var(--chlorofil-tile-rows,2)]";
 
@@ -756,6 +774,26 @@ export const dockResizeHandleTop = `absolute inset-x-0 top-0 z-10 h-2 cursor-row
  * panel's right edge; none under a coarse pointer or below `sm` (the sheet).
  */
 export const panelResizeHandle = `absolute inset-y-0 right-0 z-10 w-2 cursor-col-resize touch-none focus-visible:bg-primary focus-visible:outline-none max-sm:hidden [@media(pointer:coarse)]:hidden ${resizeGripBase} before:right-[2px] after:right-0`;
+
+/**
+ * A canvas (spec 05-shell §1.7, decision 256): a grid of fixed tracks from the grid geometry,
+ * `--chlorofil-canvas-cols` × `--chlorofil-canvas-rows` of them, scrolling sideways (the stage
+ * scrolls down), its tiles filling their area; padded so the move handles on the top row show.
+ */
+export const canvasFrame =
+  "grid w-full overflow-x-auto py-2 grid-cols-[repeat(var(--chlorofil-canvas-cols,4),var(--chlorofil-tile-column,288px))] grid-rows-[repeat(var(--chlorofil-canvas-rows,4),var(--chlorofil-tile-row,148px))] auto-rows-[var(--chlorofil-tile-row,148px)] gap-[var(--chlorofil-tile-gap,24px)] [--chlorofil-tile-width:100%]";
+/**
+ * A canvas tile's frame: at grid line `--chlorofil-canvas-col` / `-row`, spanning the tile's span,
+ * stacked by `--chlorofil-canvas-z`; above every other tile while it is moved (`data-moving`).
+ */
+export const canvasItem =
+  "group/canvas relative min-w-0 [grid-column:var(--chlorofil-canvas-col,1)/span_var(--chlorofil-tile-cols,1)] [grid-row:var(--chlorofil-canvas-row,1)/span_var(--chlorofil-tile-rows,2)] z-[var(--chlorofil-canvas-z,0)] data-[moving=true]:z-[999] data-[moving=true]:opacity-90";
+/**
+ * A canvas tile's move handle (spec 05-shell §1.7): a 40×12 grip pill centred on the frame's top
+ * edge, `move` cursor, dotted; shown while the tile is hovered or holds focus or a move runs, and
+ * always under a coarse pointer.
+ */
+export const canvasMoveHandle = `absolute left-1/2 top-0 z-10 h-3 w-10 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none rounded-full border border-border bg-card bg-[radial-gradient(hsl(var(--muted-foreground))_1px,transparent_1.5px)] [background-size:5px_5px] [background-position:center] shadow-sm opacity-0 transition-opacity hover:border-primary group-hover/canvas:opacity-100 group-focus-within/canvas:opacity-100 data-[moving=true]:opacity-100 [@media(pointer:coarse)]:opacity-100 ${focusRing}`;
 
 /**
  * A tile's resize handle (spec 05-shell §1.6, DS §2.4.2): a 20px box in the frame's bottom-right

@@ -24,6 +24,7 @@ import {
   stringsAsked,
   tilesAsked,
   workspacesAsked,
+  webmcpToolsAsked,
 } from "@/devParams";
 import type { WorkspaceEventKey, WorkspaceInputs } from "@/wrappers/workspace";
 import { ICON_MARKUP } from "../iconMarkup";
@@ -69,6 +70,7 @@ export async function prepareWrapperPage(framework: string): Promise<WorkspaceIn
   const chrome = chromeAsked();
   const tiles = tilesAsked();
   const confirm = confirmAsked();
+  const webmcpTools = webmcpToolsAsked();
   const strings = stringsAsked();
   const locale = localeAsked();
   const options = {
@@ -77,6 +79,7 @@ export async function prepareWrapperPage(framework: string): Promise<WorkspaceIn
     ...(chrome ? { chrome } : {}),
     ...(tiles ? { tiles } : {}),
     ...(confirm ? { confirm } : {}),
+    ...(webmcpTools ? { webmcpTools } : {}),
     ...(strings ? { strings } : {}),
     ...(locale ? { locale } : {}),
     ...(cardSheet ? { cardStyleSheets: [cardSheet] } : {}),

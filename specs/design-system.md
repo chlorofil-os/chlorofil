@@ -423,6 +423,15 @@ never grows with content.
   that.
 - The body's size class: a one-row tile is `compact`, two columns or more `wide`, else `regular`
   (`data-tile-size`; `data-tile-span` "2x3").
+- Shapes (decisions 257–258, 05-shell §1.6.1; `data-tile-shape`): `rect` is the tile below;
+  `circle`, `pill` and `hexagon` keep the grid box and draw the surface inside it (3px in, so the
+  shaped focus ring has room): `circle` an ellipse of the box and `pill` round ends on the short
+  side, both `bg-card` with the `border`; `hexagon` flat top and bottom, points left and right,
+  `bg-card` with a soft drop shadow. The bar and body sit in the shape's safe box (frame
+  padding: circle 14.65% per axis, pill 14.65% of the short side, hexagon 25% of the width at
+  each side). Selection ring and drag visuals stay rectangular.
+- Breakpoints (decisions 259–260, 05-shell §1.6.2): a grid carries `data-tile-breakpoint`; its
+  tiles take the spans set for it.
 
 ```text
 ┌─ tile (288 × 320) ───────────────────────────┐  bg: card, border: border, radius: card, shadow: card-resting → card-hover on hover

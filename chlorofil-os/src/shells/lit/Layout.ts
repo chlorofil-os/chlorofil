@@ -9,7 +9,8 @@
  * thumbnails captioned with their facts, decision 198), the leaf cards as rows under it (decision
  * 156); on the stage the card's own grid mounts the first `tileLimit` tiles (a zoom's first
  * render, spec 05-shell §10), in the dock (`docked`) the dock's one column. `icons`: every item an
- * icon cell (decision 209). `list`: rows in a multi-selectable listbox named by the owner, each an
+ * icon cell (decision 209). `canvas`: `<chlorofil-lit-canvas>` (decision 254), leaf rows under
+ * it. `list`: rows in a multi-selectable listbox named by the owner, each an
  * `option` (`data-layout-item`, a shell frame `data-chlorofil-card`) with type icon, title (its
  * Open button), summary badge and the summary line, or a leaf's thumbnail view; a query's match
  * shows its location, a bin item its facts; the card menu from `⋮`, right-click, Shift+F10 and
@@ -41,6 +42,7 @@ import {
 import { WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { binDetails } from "@/shell-common/binFacts";
+import { canvasOptions } from "@/shell-common/canvas";
 import {
   binTileGrid,
   boardLane,
@@ -336,6 +338,16 @@ export class LitLayout extends ShellElement {
                   .gridClass=${inDock ? dockGrid : tileGrid}
                 ></chlorofil-lit-tile-grid>`;
         return html`${grid}${leaves.length > 0 ? this.rows(state, leaves, label, query) : nothing}`;
+      }
+      case "canvas": {
+        const leaves = items.filter((item) => item.leaf);
+        return html`<chlorofil-lit-canvas
+            .shell=${shell}
+            .grid=${tileGridFor(spec.layout, canvasOptions(state, this.ownerId, spec))}
+            .nodes=${items.filter((item) => !item.leaf).map((item) => item.node)}
+            .numberOf=${this.numberOf}
+          ></chlorofil-lit-canvas
+          >${leaves.length > 0 ? this.rows(state, leaves, label, query) : nothing}`;
       }
       case "icons":
         return html`<div data-layout-icons="" class=${layoutIconGrid}>

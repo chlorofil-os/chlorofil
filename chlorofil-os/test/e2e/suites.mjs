@@ -54,6 +54,8 @@
  *   top-layer             native top layer, tile anatomy        phase 14b
  *   ui-polish             tree / crumb states, forward trail    phase 14c
  *   tiles                 bento spans, Size menu, ctx.tile
+ *   tile-shapes           tile shapes, safe box, Shape items    decisions 257–258 [SHAPE]
+ *   tiles-responsive      spans per breakpoint                  decisions 259–260 [RESP]
  *   tile-preview          a tile's child preview                [preview]
  *   icons-layout          the `icons` layout                    [icons]
  *   motion                card-move motion, spring, snap-back   [MOVE]
@@ -61,6 +63,7 @@
  *   drag-drop             the reorder line
  *   dock                  dock and its drag and drop
  *   tabs-layout           the `tabs` layout on the stage
+ *   canvas                the `canvas` layout: cells, moves, sync  phase canvas C3 [K]
  *   dock-tabs             dock cards: tabs in each dock slot
  *   architecture-fixes    architecture checks
  *   shell-fixes           shell and UI checks
@@ -74,10 +77,10 @@
  * breadcrumb-overflow, prod-visual (without).
  *
  * Shell-generic (`SHELL_SUITES`, E2E_SHELL picks their hosts; default hosts in brackets):
- *   [react, wc]  dock-tabs, drag-drop, highlight, icons-layout, layouts-selection, motion,
+ *   [react, wc]  canvas, dock-tabs, drag-drop, highlight, icons-layout, layouts-selection, motion,
  *                motion-scale, panel-resize, placement-rules, shell-fixes, shortcuts-card,
- *                small-gaps, tabs-layout, tile-preview, tiles, tool-approvals, top-layer,
- *                ui-defects, ui-polish, view-ui
+ *                small-gaps, tabs-layout, tile-preview, tile-shapes, tiles, tiles-responsive,
+ *                tool-approvals, top-layer, ui-defects, ui-polish, view-ui
  *   [react]      assistant-dock, card-toolbar, card-types, core-performance, dock,
  *                move-copy-link-export, naming-search-palette, navigation, shell-basics,
  *                styling-tokens, theme
@@ -97,6 +100,8 @@ export const SUITES = [
   "motion-criteria",
   "motion-scale-criteria",
   "tiles-criteria",
+  "tile-shapes-criteria",
+  "tiles-responsive-criteria",
   "tile-preview-criteria",
   "icons-layout-criteria",
   "vue-shell-criteria",
@@ -133,6 +138,7 @@ export const SUITES = [
   "dock-criteria",
   "dock-tabs-criteria",
   "tabs-layout-criteria",
+  "canvas-criteria",
   "drag-drop-criteria",
   "panel-resize-criteria",
   "backend-http-criteria",
@@ -169,6 +175,8 @@ export const SHELL_SUITES = [
   "motion-criteria",
   "motion-scale-criteria",
   "tiles-criteria",
+  "tile-shapes-criteria",
+  "tiles-responsive-criteria",
   "tile-preview-criteria",
   "icons-layout-criteria",
   "tool-approvals-criteria",
@@ -184,6 +192,7 @@ export const SHELL_SUITES = [
   "dock-criteria",
   "dock-tabs-criteria",
   "tabs-layout-criteria",
+  "canvas-criteria",
   "drag-drop-criteria",
   "panel-resize-criteria",
   "shell-fixes-criteria",
@@ -226,6 +235,7 @@ export const SERIAL = new Set([
  */
 export const SUITE_BUILDS = {
   "files-blobs-criteria": ["backend-dev"],
+  "canvas-criteria": ["backend-dev"],
   "lifecycle-criteria": ["backend-dev"],
   "history-backend-criteria": ["backend-dev"],
   "data-query-criteria": ["backend-dev"],

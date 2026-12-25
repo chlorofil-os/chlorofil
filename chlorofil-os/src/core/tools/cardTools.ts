@@ -19,19 +19,16 @@ import {
   TRASH_TYPE,
   type WorkspaceState,
 } from "../model";
+import { resolveTileSpan, type TileConfig, tileGridOf, TILE_SPAN_MAX } from "../tiles";
+import { planTile } from "./tilePlan";
 import {
-  clampTileSpan,
-  requestedTileSpan,
-  sameSpan,
-  spanFits,
-  spansHonoured,
-  type TileConfig,
-  tileGridOf,
-  tileLimits,
-  TILE_SPAN_MAX,
-  type TileSpan,
-  withChildSpan,
-} from "../tiles";
+  CANVAS_MAX,
+  type CanvasPlacement,
+  canvasPlacements,
+  canvasPositionsOf,
+  raisedZ,
+  withChildPosition,
+} from "../canvas";
 import { MAX_TITLE_LENGTH, normalizeTitle } from "../naming";
 import { selectPathEntries } from "../pathContext";
 import { idTaken, isRefusal, NOT_FOUND, outsideScope, type Refusal, refuse } from "../refusal";
@@ -113,66 +110,76 @@ const TILE_AXIS = {
   description: "Grid tracks, 1-6.",
 } as const;
 
+/** A `workspace.card.setPosition` axis: grid cells, 0–999. */
+const CANVAS_AXIS = {
+  type: "integer",
+  minimum: 0,
+  maximum: CANVAS_MAX,
+  description: "Grid cells from the top-left, 0-999.",
+} as const;
+
+/** Where `parent`'s live children draw on its canvas (core `canvasPlacements`, decision 254). */
+function placementsIn(
+  parent: CardNode,
+  data: unknown,
+  tiles: TileConfig,
+): readonly CanvasPlacement[] {
+  const grid = tileGridOf({ ...parent, data });
+  const items = liveChildren(parent).map((child) => ({
+    id: child.id,
+    span: resolveTileSpan(child, getCardType(child.type), tiles, grid),
+  }));
+  return canvasPlacements(items, canvasPositionsOf(grid.options));
+}
+
 /**
- * `workspace.card.setTile` worked out on `state` (decision 214): the action that stores the span
- * where `tiles.storage` keeps it (none when it is already so) and the span the tile then asks
- * for; or the refusal: the card missing or the root (`notResizable`), in a bin or locked, the
- * parent locked when it stores the span, a type with `resizable: false` (`notResizable`), a
- * parent whose grid does not honour spans (`layoutFixed`), a span outside the resolved limits
- * (`invalidArguments`), a parent whose data cannot take a `childSpans` entry (`notEditable`).
+ * `workspace.card.setPosition` worked out on `state` (decision 255): the parent's `setData` that
+ * stores the cell (none when it is already so) and the drawn position after; or the refusal: the
+ * card missing, the root or a parent whose layout is not `canvas` (`layoutFixed`), the card or
+ * the parent in a bin or locked, a parent whose data cannot take a `positions` entry
+ * (`notEditable`).
  */
-function planTile(
+function planPosition(
   state: WorkspaceState,
   tiles: TileConfig,
   cardId: CardId,
-  cols: number | undefined,
-  rows: number | undefined,
+  x: number | undefined,
+  y: number | undefined,
   stamp: Stamp,
-): { readonly action?: WorkspaceAction; readonly span: TileSpan } | Refusal {
+): { readonly action?: WorkspaceAction; readonly at: CanvasPlacement } | Refusal {
   const node = cardOrReason(state, cardId);
   if (isRefusal(node)) return node;
   const parent = selectParent(state.tree, cardId);
-  if (!parent) return refuse("notResizable", "The workspace root has no tile", { cardId });
-  const editable = editProblem(state.tree, cardId);
-  if (editable !== true) return editable;
-  const def = getCardType(node.type);
-  if (def?.resizable === false) {
-    return refuse("notResizable", "This card's tile cannot be resized", { cardId });
-  }
-  const grid = tileGridOf(parent);
-  if (!spansHonoured(tiles, grid)) {
-    const reason = "Tiles in this card have a fixed size";
+  if (!parent) return refuse("layoutFixed", "The workspace root has no position", { cardId });
+  if (tileGridOf(parent).layout !== "canvas") {
+    const reason = "Cards here are not placed freely";
     return refuse("layoutFixed", reason, { cardId, parentId: parent.id });
   }
-  const limits = tileLimits(def, tiles, grid);
-  const asking = cols !== undefined || rows !== undefined;
-  const current = clampTileSpan(requestedTileSpan(node, def, grid), limits);
-  const asked = { cols: cols ?? current.cols, rows: rows ?? current.rows };
-  if (asking && !spanFits(asked, limits)) {
-    const { min, max } = limits;
-    const range = `${min.cols}×${min.rows}–${max.cols}×${max.rows}`;
-    const details = `${asked.cols}×${asked.rows} is outside ${range}${limits.allowed ? " or not an allowed size" : ""}`;
-    return refuse("invalidArguments", `Invalid arguments: ${details}`, { details, cardId });
-  }
-  const stored = asking ? asked : undefined;
-  const { tile: _tile, ...bare } = node;
-  if (tiles.storage === "card") {
-    const span = stored ?? clampTileSpan(requestedTileSpan(bare, def, grid), limits);
-    if (sameSpan(node.tile, stored)) return { span };
-    return { action: { type: "setTile", id: cardId, tile: stored, stamp }, span };
-  }
+  const editable = editProblem(state.tree, cardId);
+  if (editable !== true) return editable;
   const parentEditable = editProblem(state.tree, parent.id);
   if (parentEditable !== true) return parentEditable;
-  const data = withChildSpan(parent.data, cardId, stored);
-  const after = tileGridOf({ ...parent, data });
-  const span = stored ?? clampTileSpan(requestedTileSpan(node, def, after), limits);
-  if (jsonEqual(data, parent.data)) return { span };
+  const live = new Set(liveChildren(parent).map((c) => c.id));
+  const current = placementsIn(parent, parent.data, tiles).find((p) => p.id === cardId);
+  if (!current) return NOT_FOUND;
+  const options = tileGridOf(parent).options;
+  const asking = x !== undefined || y !== undefined;
+  const at = asking
+    ? {
+        x: x ?? current.x,
+        y: y ?? current.y,
+        z: raisedZ(canvasPositionsOf(options), cardId, live),
+      }
+    : undefined;
+  const data = withChildPosition(parent.data, cardId, at, live);
+  const after = placementsIn(parent, data, tiles).find((p) => p.id === cardId) ?? current;
+  if (jsonEqual(data, parent.data)) return { at: after };
   const parentDef = getCardType(parent.type);
   if (!parentDef || !dataValid(parentDef, data)) {
-    const reason = "This card's parent cannot keep tile sizes";
+    const reason = "This card's parent cannot keep positions";
     return refuse("notEditable", reason, { cardId, parentId: parent.id });
   }
-  return { action: { type: "setData", id: parent.id, data, stamp }, span };
+  return { action: { type: "setData", id: parent.id, data, stamp }, at: after };
 }
 
 /**
@@ -575,28 +582,72 @@ export function registerCardTools(
       name: "workspace.card.setTile",
       title: "Set tile size",
       description:
-        "Sets the size of a card's tile in its parent's grid: cols columns by rows row units, each 1-6 within the card type's and the app's limits; one omitted keeps its current value. Omit both to reset the tile to its type's default size.",
+        "Sets the size of a card's tile in its parent's grid: cols columns by rows row units, each 1-6 within the card type's and the app's limits; one omitted keeps its current value. shape sets the tile's shape, one the card type allows. breakpoint names the grid width the size is for (default the width the grid has now). Omit cols, rows and shape to reset the size to its default.",
       inputSchema: {
         type: "object",
-        properties: { cardId: CARD_ID, cols: TILE_AXIS, rows: TILE_AXIS },
+        properties: {
+          cardId: CARD_ID,
+          cols: TILE_AXIS,
+          rows: TILE_AXIS,
+          shape: {
+            type: "string",
+            enum: ["rect", "circle", "pill", "hexagon"],
+            description: "The tile's shape.",
+          },
+          breakpoint: {
+            type: "string",
+            minLength: 1,
+            maxLength: 32,
+            description: "A configured breakpoint name, or base.",
+          },
+        },
         required: ["cardId"],
         additionalProperties: false,
       },
       annotations: IDEMPOTENT,
       exposedTo: ["ui", "assistant", "external"],
       sync: true,
-      canCall: ({ cardId, cols, rows }, { state, tiles }) => {
-        const plan = planTile(state, tiles, cardId, cols, rows, NO_STAMP);
+      canCall: ({ cardId, ...ask }, { state, tiles, tileBreakpoint }) => {
+        const plan = planTile(state, tiles, cardId, ask, NO_STAMP, tileBreakpoint);
         return isRefusal(plan) ? plan : true;
       },
       /** Idempotent: the size the card already has changes nothing and is not an error. */
-      handler: ({ cardId, cols, rows }, env) => {
-        const plan = planTile(env.state, env.tiles, cardId, cols, rows, env.stamp());
+      handler: ({ cardId, ...ask }, env) => {
+        const plan = planTile(env.state, env.tiles, cardId, ask, env.stamp(), env.tileBreakpoint);
         if (isRefusal(plan)) throw new ToolError(plan);
         if (plan.action) commit(env, plan.action, "The tile size could not be set");
-        return { id: cardId, cols: plan.span.cols, rows: plan.span.rows };
+        const { span, shape, breakpoint } = plan;
+        return { id: cardId, cols: span.cols, rows: span.rows, shape, breakpoint };
       },
       _meta: { "chlorofil/action": "setTile", "chlorofil/operationId": "patchCard" },
+    }),
+
+    registry.register({
+      name: "workspace.card.setPosition",
+      title: "Set position",
+      description:
+        "Places a card at a cell of its parent's canvas (a container whose layout is canvas): x columns and y rows from the top-left, each 0-999, and brings it to the front; one omitted keeps its current value. Omit both to let the canvas place it automatically.",
+      inputSchema: {
+        type: "object",
+        properties: { cardId: CARD_ID, x: CANVAS_AXIS, y: CANVAS_AXIS },
+        required: ["cardId"],
+        additionalProperties: false,
+      },
+      annotations: IDEMPOTENT,
+      exposedTo: ["ui", "assistant", "external"],
+      sync: true,
+      canCall: ({ cardId, x, y }, { state, tiles }) => {
+        const plan = planPosition(state, tiles, cardId, x, y, NO_STAMP);
+        return isRefusal(plan) ? plan : true;
+      },
+      /** Idempotent: the cell the card already has, on top, changes nothing and is not an error. */
+      handler: ({ cardId, x, y }, env) => {
+        const plan = planPosition(env.state, env.tiles, cardId, x, y, env.stamp());
+        if (isRefusal(plan)) throw new ToolError(plan);
+        if (plan.action) commit(env, plan.action, "The position could not be set");
+        return { id: cardId, x: plan.at.x, y: plan.at.y, z: plan.at.z };
+      },
+      _meta: { "chlorofil/action": "setData", "chlorofil/operationId": "patchCard" },
     }),
 
     registry.register({

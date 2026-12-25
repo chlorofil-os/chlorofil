@@ -8,6 +8,8 @@
  * TA5 ?workspaces across two tabs in one context: "Always allow" in tab A skips dialog in tab B.
  * TA6 ?confirm=<json> mount policy: external delete runs with no dialog; card lists it under
  *     Host policy with no Revoke button.
+ * TA7 decision 307: a WebMCP agent cancelling its call (the client's AbortSignal) while the
+ *     confirm dialog is open closes the dialog unanswered; the call is declined, nothing renamed.
  *
  * Usage: npm run test:e2e -- tool-approvals-criteria   (env: ONLY=TA1,TA2,..., E2E_SHELL=...)
  */
@@ -345,6 +347,48 @@ async function runSuite(tag, kind) {
           JSON.stringify({ tabB }),
         );
       }
+    } finally {
+      await context.close();
+    }
+  }
+
+  if (want("TA7")) {
+    const { context, page } = await openHost(kind, {
+      search: "flags=external.webmcp",
+      modelContext: true,
+    });
+    try {
+      await page.waitForFunction(() => window.__webmcp?.tools?.has("workspace.card.rename"));
+      await page.evaluate(() => {
+        window.__webmcpResult = null;
+        window.__agent = new AbortController();
+        void window.__webmcp.tools
+          .get("workspace.card.rename")
+          .execute({ cardId: "c1", title: "Never" }, { signal: window.__agent.signal })
+          .then((r) => {
+            window.__webmcpResult = { isError: !!r.isError, text: r.content?.[0]?.text ?? "" };
+          });
+      });
+      await page.locator('button[data-confirm-answer="once"]').waitFor({ timeout: 5000 });
+      const opened = await page.locator("[data-confirm-answer]").count();
+      await page.evaluate(() => window.__agent.abort());
+      const closed = await until(async () =>
+        (await page.locator("[data-confirm-answer]").count()) === 0 &&
+        (await page.locator("dialog[open]").count()) === 0
+          ? true
+          : null,
+      );
+      const result = await until(() => page.evaluate(() => window.__webmcpResult));
+      const title = (await call(page, "workspace.card.get", { cardId: "c1" })).data?.meta?.title;
+      R.record(
+        `${tag} TA7 the agent's abort closes the open confirm dialog; the call is declined and nothing changes`,
+        opened > 0 &&
+          closed === true &&
+          result?.isError === true &&
+          /cancelled by the caller/.test(result?.text ?? "") &&
+          title === "Target",
+        JSON.stringify({ opened, closed, result, title }),
+      );
     } finally {
       await context.close();
     }

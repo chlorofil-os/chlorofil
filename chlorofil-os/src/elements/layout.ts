@@ -20,19 +20,32 @@ import {
   selectSummary,
   type Summary,
   summaryNow,
+  BASE_BREAKPOINT,
+  type ResolvedTile,
   type TileGrid,
-  type TileSpan,
   TRASH_TYPE,
   type WorkspaceState,
   type WorkspaceStore,
 } from "@/core";
 import { cn } from "@/lib/cn";
 import { binDetails, binFactText } from "@/shell-common/binFacts";
+import {
+  attachCanvas,
+  canvasHandleAttrs,
+  canvasItemAttrs,
+  canvasItemStyle,
+  canvasModel,
+  canvasMovable,
+  canvasOptions,
+} from "@/shell-common/canvas";
 import { CARD_MIME } from "@/shell-common/cardDrag";
 import {
   boardLane,
   boardLaneCount,
   boardLanes as boardLanesClass,
+  canvasFrame,
+  canvasItem,
+  canvasMoveHandle,
   bulkBar,
   bulkButton,
   calendarDate,
@@ -100,10 +113,12 @@ import { bulkItems, inSelection, layoutItemAt, selectedText } from "@/shell-comm
 import { createSelectionController, selectionView } from "@/shell-common/selectionController";
 import { fill, type ShellConfig } from "@/shell-common/strings";
 import {
-  gridColumnsOf,
+  type GridMeasure,
   gridFit,
+  gridMeasureOf,
   gridPacking,
   gridStyleOf,
+  TILE_BREAKPOINT_ATTR,
   tileGridFor,
   tileSpanIn,
   tileSpansIn,
@@ -128,7 +143,9 @@ export interface LayoutHost {
    * A thumbnail tile of card `id` (`<chlorofil-card size="thumbnail">`); `span` sizes it (decision
    * 211), `tileGrid` is the grid it is in (its resize handle's; undefined = none).
    */
-  readonly tile: (id: CardId) => HTMLElement & { span: TileSpan; tileGrid: TileGrid | undefined };
+  readonly tile: (
+    id: CardId,
+  ) => HTMLElement & { span: ResolvedTile; tileGrid: TileGrid | undefined };
   /** The card's own grid of child tiles (leaf cards left out) into `el`. */
   readonly grid: (el: HTMLElement) => Disposable;
   /** Mounts card `id`'s thumbnail view into `box`; returns the unmount. */
@@ -244,6 +261,13 @@ export function mountLayout(
   let sort: { key: string; dir: "asc" | "desc" } | null = null;
   let grid: { readonly box: HTMLElement; readonly off: Disposable } | undefined;
   let tabsLayout: TabsLayoutHandle | undefined;
+  let canvas:
+    | {
+        readonly frame: HTMLElement;
+        readonly entries: Map<CardId, { readonly item: HTMLElement; readonly handle: HTMLElement }>;
+        readonly off: () => void;
+      }
+    | undefined;
   let ordered: readonly CardId[] = [];
   let dragged: CardId | null = null;
   let cleanups: (() => void)[] = [];
@@ -474,14 +498,17 @@ export function mountLayout(
         for (const [name, value] of Object.entries(gridStyleOf(options))) {
           box.style.setProperty(name, value);
         }
-        const tileGridSpec = tileGridFor(spec.layout, options);
+        if (config.tiles.breakpoints.length > 0) {
+          box.setAttribute(TILE_BREAKPOINT_ATTR, measured?.breakpoint ?? BASE_BREAKPOINT);
+        }
+        const tileGridSpec = tileGridFor(spec.layout, options, false, measured?.breakpoint);
         const spanItems = tileItems.filter((i) => !i.bin);
         const spans = new Map(
           tileSpansIn(
             spanItems.map((i) => i.node),
             config.tiles,
             tileGridSpec,
-            columns,
+            measured?.columns,
           ).map((span, n) => [spanItems[n]?.id, span]),
         );
         place(
@@ -505,6 +532,52 @@ export function mountLayout(
     const leaves = items.filter((i) => i.leaf);
     if (leaves.length > 0) parts.push(listbox(leaves, state, used));
     return parts;
+  };
+
+  /**
+   * The `canvas` layout (decisions 254–256): each tile in its frame at its cell, with its move
+   * handle where it can be moved (shell-common `canvas.ts`), the frames kept by card; leaf rows
+   * under it.
+   */
+  const drawCanvas = (state: WorkspaceState, items: readonly LayoutItem[], used: Set<CardId>) => {
+    if (!canvas) {
+      const frame = h("div", { "data-canvas": "", "data-tile-grid": "", class: canvasFrame });
+      canvas = { frame, entries: new Map(), off: attachCanvas(frame, { registry, strings }) };
+    }
+    const { frame, entries } = canvas;
+    const model = canvasModel(
+      items.filter((i) => !i.leaf).map((i) => i.node),
+      config.tiles,
+      canvasOptions(state, ownerId, spec),
+    );
+    for (const [name, value] of Object.entries(model.style)) frame.style.setProperty(name, value);
+    place(
+      frame,
+      model.tiles.map(({ node, placement }) => {
+        used.add(node.id);
+        let entry = entries.get(node.id);
+        if (!entry) {
+          entry = {
+            item: h("div", { class: canvasItem }),
+            handle: h("button", { class: canvasMoveHandle }),
+          };
+          entries.set(node.id, entry);
+        }
+        setAttrs(entry.item, { "data-canvas-auto": null, ...canvasItemAttrs(placement) });
+        for (const [name, value] of Object.entries(canvasItemStyle(placement))) {
+          entry.item.style.setProperty(name, value);
+        }
+        setAttrs(entry.handle, canvasHandleAttrs(strings, node.title, placement));
+        const tile = tileOf(node.id);
+        tile.span = placement.span;
+        tile.tileGrid = model.grid;
+        place(entry.item, canvasMovable(registry, node.id) ? [tile, entry.handle] : [tile]);
+        return entry.item;
+      }),
+    );
+    for (const id of [...entries.keys()]) if (!used.has(id)) entries.delete(id);
+    const leaves = items.filter((i) => i.leaf);
+    return leaves.length > 0 ? [frame, listbox(leaves, state, used)] : [frame];
   };
 
   /**
@@ -1026,6 +1099,9 @@ export function mountLayout(
       case "timeline":
         parts = [drawTimeline(state, source.items)];
         break;
+      case "canvas":
+        parts = drawCanvas(state, source.items, used);
+        break;
       case "tabs":
         tabsLayout ??= createTabsLayout({ ownerId, spec, host });
         tabsLayout.draw(state);
@@ -1052,14 +1128,14 @@ export function mountLayout(
     }
   };
 
-  let columns: number | undefined;
+  let measured: GridMeasure | undefined;
   const sizes = new ResizeObserver(() => {
     const box = body.querySelector<HTMLElement>(
       ":scope > [data-tile-grid], section > [data-tile-grid]",
     );
-    const now = box ? gridColumnsOf(box) : undefined;
-    if (now === columns) return;
-    columns = now;
+    const now = box ? gridMeasureOf(box, config.tiles) : undefined;
+    if (now?.columns === measured?.columns && now?.breakpoint === measured?.breakpoint) return;
+    measured = now;
     draw();
   });
   sizes.observe(root);
@@ -1085,6 +1161,7 @@ export function mountLayout(
       for (const row of rows.values()) row.dispose();
       for (const entry of icons.values()) entry.cell.dispose();
       tabsLayout?.dispose();
+      canvas?.off();
       grid?.off.unmount();
       root.remove();
     },

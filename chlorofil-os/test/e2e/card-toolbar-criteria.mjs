@@ -10,7 +10,8 @@
  * `disabled`. ui.assistant.open is registered only while a model provider resolves (decision
  * 116), so not on the dev server without one.
  * C2a: EXPECTED_UI_TOOLS is the whole ui tool list (decision 216 added ui.debug.open and
- * ui.debug.set, decision 273 ui.toolPermissions.list); the check compares the registry against
+ * ui.debug.set, decision 273 ui.toolPermissions.list, decision 254 workspace.card.setPosition,
+ * decision 306 workspace.notify.batch); the check compares the registry against
  * it both ways.
  * Usage: npm run test:e2e -- card-toolbar-criteria   (env: ONLY=C2,U1,..., E2E_SHELL=<host>)
  */
@@ -260,6 +261,7 @@ const EXPECTED_UI_TOOLS = [
   "workspace.card.rename",
   "workspace.card.delete",
   "workspace.card.move",
+  "workspace.card.setPosition",
   "workspace.nav.focus",
   "workspace.nav.zoomOut",
   "workspace.share.copyLink",
@@ -312,10 +314,12 @@ const EXPECTED_UI_TOOLS = [
   "ui.activity.open",
   "workspace.export.markdown",
   "workspace.notify",
+  "workspace.notify.batch",
   "workspace.notify.cancel",
   "workspace.people.list",
   "workspace.watch",
   "workspace.template.list",
+  "workspace.template.setScope",
   "ui.dock.setWidth",
   "ui.dock.activate",
   "workspace.card.query",

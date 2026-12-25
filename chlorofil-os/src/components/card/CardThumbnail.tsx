@@ -6,6 +6,7 @@ import {
   liveChildren,
   selectDockSlot,
   type TileGrid,
+  type TileShape,
   tileSizeClass,
 } from "@/core";
 import { useCapabilities, useCardTypesRevision, useWorkspace } from "@/bindings/react";
@@ -24,9 +25,10 @@ import {
   tileFrame,
   tileGridItem,
   tileHeader,
+  tileShapeFrame,
   tileTitle,
 } from "@/shell-common/classes";
-import { tileSpanStyleOf } from "@/shell-common/tiles";
+import { tileShapeAttrsOf, tileSpanStyleOf } from "@/shell-common/tiles";
 import { inSelection } from "@/shell-common/selection";
 import { cn } from "@/lib/cn";
 import { counted, type ShellStrings, showsCardId, shownNumber } from "@/shell-common/strings";
@@ -44,6 +46,9 @@ interface CardThumbnailProps {
   /** The tile's span in its grid (decision 211, `tileSpanIn`); default 1×2. */
   cols?: number;
   rows?: number;
+  /** Its resolved shape (decision 257) and the breakpoint its span is at (260); default rect, base. */
+  shape?: TileShape | undefined;
+  breakpoint?: string | undefined;
   /**
    * The tile grid it is in (`tileGridFor`), for its resize handle (spec 05-shell §1.6); none = no
    * handle.
@@ -88,6 +93,8 @@ export const CardThumbnail = memo(function CardThumbnail({
   actions,
   cols = DEFAULT_TILE_SPAN.cols,
   rows = DEFAULT_TILE_SPAN.rows,
+  shape = "rect",
+  breakpoint,
   grid,
   className,
 }: CardThumbnailProps) {
@@ -108,7 +115,10 @@ export const CardThumbnail = memo(function CardThumbnail({
     actions,
   );
   const selected = useInSelection(node.id);
-  const span = useMemo(() => ({ cols, rows }), [cols, rows]);
+  const span = useMemo(
+    () => ({ cols, rows, shape, ...(breakpoint ? { breakpoint } : {}) }),
+    [cols, rows, shape, breakpoint],
+  );
 
   return (
     <article
@@ -117,11 +127,13 @@ export const CardThumbnail = memo(function CardThumbnail({
       aria-labelledby={shown ? `${numberId} ${titleId}` : titleId}
       tabIndex={-1}
       {...spanProps(cols, rows)}
+      {...tileShapeAttrsOf(span)}
       data-selected={selected ? "true" : undefined}
       className={cn(
         tile,
         tileFrame,
         tileGridItem,
+        tileShapeFrame[shape],
         nesting && NEST_RING,
         trashing && TRASH_RING,
         className,

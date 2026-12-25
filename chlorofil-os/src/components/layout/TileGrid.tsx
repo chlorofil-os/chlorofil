@@ -2,34 +2,41 @@ import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import {
   type CardNode,
   DEFAULT_TILE_SPAN,
+  type ResolvedTile,
+  type TileConfig,
   type TileGrid as TileGridSpec,
-  type TileSpan,
 } from "@/core";
 import type { CardActions } from "@/components/cardActions";
 import { tileGrid, tileGridPacking } from "@/shell-common/classes";
 import {
   gridFit,
   gridPacking,
+  type GridMeasure,
   gridStyleOf,
-  observeGridColumns,
+  observeGridMeasure,
   tileGridFor,
   tileSpansIn,
 } from "@/shell-common/tiles";
 import { cn } from "@/lib/cn";
 
 /**
- * A ref for a grid and its column count (shell-common `observeGridColumns`), undefined until the
- * grid is mounted.
+ * A ref for a grid and its measure, column count and active breakpoint (shell-common
+ * `observeGridMeasure`, decision 259), undefined until the grid is mounted.
  */
-function useGridColumns(): [(el: HTMLDivElement | null) => void, number | undefined] {
-  const [columns, setColumns] = useState<number | undefined>(undefined);
+function useGridMeasure(
+  tiles: TileConfig,
+): [(el: HTMLDivElement | null) => void, GridMeasure | undefined] {
+  const [measure, setMeasure] = useState<GridMeasure | undefined>(undefined);
   const stop = useRef<(() => void) | null>(null);
-  const ref = useCallback((el: HTMLDivElement | null) => {
-    stop.current?.();
-    stop.current = null;
-    if (el) stop.current = observeGridColumns(el, setColumns);
-  }, []);
-  return [ref, columns];
+  const ref = useCallback(
+    (el: HTMLDivElement | null) => {
+      stop.current?.();
+      stop.current = null;
+      if (el) stop.current = observeGridMeasure(el, tiles, setMeasure);
+    },
+    [tiles],
+  );
+  return [ref, measure];
 }
 
 interface TileGridProps {
@@ -38,7 +45,7 @@ interface TileGridProps {
   readonly nodes: readonly CardNode[];
   readonly actions: CardActions;
   /** One tile at its resolved span, in `grid` (its resize handle's). */
-  readonly render: (node: CardNode, span: TileSpan, grid: TileGridSpec) => ReactNode;
+  readonly render: (node: CardNode, span: ResolvedTile, grid: TileGridSpec) => ReactNode;
   /** The grid's classes; default the stage's `tileGrid`. */
   readonly className?: string;
 }
@@ -46,7 +53,8 @@ interface TileGridProps {
 /**
  * A grid of child tiles (decisions 211, 212, DS §2.4.2): the grid geometry and packing of the
  * container's options over the mount's, each tile at the span `tileSpansIn` resolves for it, fitted
- * to the columns the grid has (measured, so `clamp: "shrink"` and `fit: "row"` follow a resize).
+ * to the columns the grid has (measured, so `clamp: "shrink"` and `fit: "row"` follow a resize) and
+ * read at its active breakpoint (decision 259, `data-tile-breakpoint`), each with its shape.
  * `render` gets the same `grid` object while its layout, options and dock flag stay, so memoised
  * tiles keep.
  */
@@ -57,10 +65,15 @@ export function TileGrid({
   render,
   className = tileGrid,
 }: TileGridProps) {
-  const [ref, columns] = useGridColumns();
-  const { layout, options, docked } = given;
-  const grid = useMemo(() => tileGridFor(layout, options, docked), [layout, options, docked]);
   const { tiles } = actions.config;
+  const [ref, measure] = useGridMeasure(tiles);
+  const columns = measure?.columns;
+  const breakpoint = measure?.breakpoint;
+  const { layout, options, docked } = given;
+  const grid = useMemo(
+    () => tileGridFor(layout, options, docked, breakpoint),
+    [layout, options, docked, breakpoint],
+  );
   const spans = useMemo(
     () => tileSpansIn(nodes, tiles, grid, columns),
     [nodes, tiles, grid, columns],

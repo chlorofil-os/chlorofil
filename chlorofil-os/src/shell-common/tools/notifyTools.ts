@@ -1,7 +1,8 @@
 /**
  * The notification and people provisions (decisions 110, 111; spec 07-commands §5):
- * `workspace.notify` (now, or scheduled with `deliverAt` / `key`), `workspace.notify.cancel` and
- * `workspace.people.list`, made by the backend adapter's services. Registered by every boot, so
+ * `workspace.notify` (now, or scheduled with `deliverAt` / `key`), its batch form
+ * `workspace.notify.batch` (decision 306, one request with a receipt or problem per item),
+ * `workspace.notify.cancel` and `workspace.people.list`, made by the backend adapter's services. Registered by every boot, so
  * a card view's `ctx.call` and an app frame reach them (caller `card:<id>` / `iframe:<id>`,
  * scoped to the card: `cardId` defaults to it, another is `outsideScope`, a cancel only reaches
  * a pending notification about it). Without a backend or with auth `none` the people list is
@@ -10,10 +11,16 @@
  */
 import { callerKind } from "@/core/callerPolicy";
 import type { CommandRegistry, ToolEnv } from "@/core/commandTypes";
-import type { JsonObject } from "@/core/jsonSchema";
+import type { FromSchema, JsonObject } from "@/core/jsonSchema";
 import type { CardId } from "@/core/model";
-import type { NotificationCreate, NotificationReceipt, Person } from "@/core/notifications";
-import { refuse } from "@/core/refusal";
+import type {
+  NotificationBatchResult,
+  NotificationCreate,
+  NotificationReceipt,
+  Person,
+} from "@/core/notifications";
+import { NOT_FOUND, outsideScope, type Refusal, refuse } from "@/core/refusal";
+import { selectNode } from "@/core/selectors";
 import { ToolError } from "@/core/toolResults";
 import { CARD_ID, cardExists, DESTRUCTIVE, MUTATING, READ_ONLY } from "@/core/tools/common";
 import { viaBackend } from "./backend";
@@ -23,6 +30,10 @@ export interface NotifyToolHooks {
   /** Feature `notifications` is on. */
   readonly available: () => boolean;
   readonly create: (body: NotificationCreate) => Promise<NotificationReceipt>;
+  /** Many in one request (decision 306): one result per item, in order. */
+  readonly createMany: (
+    items: readonly NotificationCreate[],
+  ) => Promise<readonly NotificationBatchResult[]>;
   /** False when nothing (about `cardId`) is pending under `key`. */
   readonly cancel: (key: string, cardId?: CardId) => Promise<boolean>;
   readonly people: (cardId?: CardId) => Promise<readonly Person[]>;
@@ -90,6 +101,23 @@ const NOTIFY_INPUT = {
   additionalProperties: false,
 } as const;
 
+/** The `workspace.notify` input as an item of `workspace.notify.batch` (decision 306). */
+const BATCH_INPUT = {
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      description:
+        "The notifications, each as workspace.notify takes it; sent in one request and handled in this order.",
+      items: NOTIFY_INPUT,
+      minItems: 1,
+      maxItems: 500,
+    },
+  },
+  required: ["items"],
+  additionalProperties: false,
+} as const;
+
 const RECEIPT_OUTPUT = {
   type: "object",
   properties: {
@@ -101,6 +129,33 @@ const RECEIPT_OUTPUT = {
     recipients: { type: "integer" },
   },
   required: ["status", "recipients"],
+} as const;
+
+const BATCH_OUTPUT = {
+  type: "object",
+  properties: {
+    results: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          receipt: RECEIPT_OUTPUT,
+          problem: {
+            type: "object",
+            properties: {
+              type: { type: "string" },
+              title: { type: "string" },
+              status: { type: "integer" },
+              detail: { type: "string" },
+            },
+            required: ["type", "title", "status"],
+          },
+        },
+      },
+    },
+    failed: { type: "integer" },
+  },
+  required: ["results", "failed"],
 } as const;
 
 /** `structuredContent` of `workspace.people.list`. */
@@ -133,6 +188,47 @@ function ownCard(env: ToolEnv): CardId | undefined {
   return kind === "card" || kind === "iframe" ? env.scope : undefined;
 }
 
+/** The tool's notify arguments as the contract's `NotificationCreate`. */
+function bodyOf(args: FromSchema<typeof NOTIFY_INPUT>): NotificationCreate {
+  const { recipients, action, ...rest } = args;
+  return {
+    ...rest,
+    recipients: {
+      ...(recipients.principals ? { principals: [...recipients.principals] } : {}),
+      ...(recipients.workspace ? { workspace: true } : {}),
+    },
+    ...(action
+      ? {
+          action: {
+            label: action.label,
+            tool: action.tool,
+            ...(action.args ? { args: action.args } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+/** Recipients named, or the refusal (`details` names the item of a batch). */
+function recipientsProblem(
+  recipients: FromSchema<typeof NOTIFY_INPUT>["recipients"],
+  at?: number,
+): true | Refusal {
+  if (recipients.principals !== undefined || recipients.workspace !== undefined) return true;
+  const reason = "Name principals or the workspace as recipients";
+  const details = at === undefined ? reason : `/items/${at}/recipients: ${reason}`;
+  return refuse("invalidArguments", reason, { details });
+}
+
+/** A batch result for the tool: the receipt or the problem's fields. */
+function resultOf(result: NotificationBatchResult): JsonObject {
+  if ("receipt" in result) return { receipt: { ...result.receipt } };
+  const { type, title, status, detail } = result.problem;
+  return {
+    problem: { type, title, status, ...(typeof detail === "string" ? { detail } : {}) },
+  };
+}
+
 /**
  * Registers the tools with `hooks` (null = no backend); returns one function that unregisters them.
  */
@@ -154,35 +250,51 @@ export function registerNotifyTools(
       confirmWhen: ({ recipients }) => recipients.workspace === true,
       canCall: ({ recipients, cardId }, { state }) => {
         if (!available()) return UNAVAILABLE;
-        if (recipients.principals === undefined && recipients.workspace === undefined) {
-          const reason = "Name principals or the workspace as recipients";
-          return refuse("invalidArguments", reason, { details: reason });
-        }
+        const named = recipientsProblem(recipients);
+        if (named !== true) return named;
         return cardId === undefined ? true : cardExists(state, cardId);
       },
       handler: async (args): Promise<JsonObject> => {
         if (!hooks) throw new ToolError(UNAVAILABLE);
-        const { recipients, action, ...rest } = args;
-        const body: NotificationCreate = {
-          ...rest,
-          recipients: {
-            ...(recipients.principals ? { principals: [...recipients.principals] } : {}),
-            ...(recipients.workspace ? { workspace: true } : {}),
-          },
-          ...(action
-            ? {
-                action: {
-                  label: action.label,
-                  tool: action.tool,
-                  ...(action.args ? { args: action.args } : {}),
-                },
-              }
-            : {}),
-        };
-        const receipt = await viaBackend(() => hooks.create(body));
+        const receipt = await viaBackend(() => hooks.create(bodyOf(args)));
         return { ...receipt };
       },
       _meta: { "chlorofil/operationId": "createNotification" },
+    }),
+
+    registry.register({
+      name: "workspace.notify.batch",
+      title: "Notify people (batch)",
+      description:
+        "Sends or schedules many notifications in one request, each item as workspace.notify takes it; returns a receipt or a problem per item, in order. Use it for bulk reminders. Any item to everyone (recipients.workspace) needs confirmation.",
+      inputSchema: BATCH_INPUT,
+      outputSchema: BATCH_OUTPUT,
+      annotations: MUTATING,
+      exposedTo: ["ui", "assistant", "external"],
+      confirmWhen: ({ items }) => items.some((item) => item.recipients.workspace === true),
+      canCall: ({ items }, env) => {
+        if (!available()) return UNAVAILABLE;
+        const own = ownCard(env);
+        for (const [at, item] of items.entries()) {
+          const named = recipientsProblem(item.recipients, at);
+          if (named !== true) return named;
+          const cardId = item.cardId ?? own;
+          if (cardId === undefined) continue;
+          if (!selectNode(env.state.tree, cardId)) return NOT_FOUND;
+          if (!env.inScope(cardId)) return outsideScope(cardId);
+        }
+        return true;
+      },
+      handler: async ({ items }, env): Promise<JsonObject> => {
+        if (!hooks) throw new ToolError(UNAVAILABLE);
+        const own = ownCard(env);
+        const bodies = items.map((item) =>
+          bodyOf(item.cardId === undefined && own !== undefined ? { ...item, cardId: own } : item),
+        );
+        const results = (await viaBackend(() => hooks.createMany(bodies))).map(resultOf);
+        return { results, failed: results.filter((r) => "problem" in r).length };
+      },
+      _meta: { "chlorofil/operationId": "createNotifications" },
     }),
 
     registry.register({

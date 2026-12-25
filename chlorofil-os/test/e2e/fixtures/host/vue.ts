@@ -21,6 +21,7 @@ import {
   stringsAsked,
   tilesAsked,
   workspacesAsked,
+  webmcpToolsAsked,
 } from "@/devParams";
 import { mountChlorofilVue } from "@/shells/vue/mount";
 import "@/index.css";
@@ -39,6 +40,7 @@ const dock = dockAsked();
 const motionScale = motionScaleAsked();
 const tiles = tilesAsked();
 const confirm = confirmAsked();
+const webmcpTools = webmcpToolsAsked();
 const strings = stringsAsked();
 const locale = localeAsked();
 const query = new URLSearchParams(location.search);
@@ -61,6 +63,7 @@ mountChlorofilVue(container, {
   ...(motionScale !== undefined ? { motionScale } : {}),
   ...(tiles ? { tiles } : {}),
   ...(confirm ? { confirm } : {}),
+  ...(webmcpTools ? { webmcpTools } : {}),
   ...(strings ? { strings } : {}),
   ...(locale ? { locale } : {}),
   ...(backend ? { backend } : {}),

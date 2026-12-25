@@ -30,6 +30,7 @@ import {
   type Summary,
   type ThumbnailSize,
   type TileBox,
+  type ResolvedTile,
   type TileGrid,
   type TileSpan,
   tileSizeClass,
@@ -48,8 +49,10 @@ import {
   gridFit,
   gridPacking,
   gridStyleOf,
-  observeGridColumns,
+  type GridMeasure,
+  observeGridMeasure,
   tileGridFor,
+  tileShapeAttrsOf,
   tileSpanStyleOf,
   tileSpansIn,
 } from "@/shell-common/tiles";
@@ -85,7 +88,7 @@ export interface TileGridState {
   readonly packing: ComputedRef<string>;
   readonly fit: ComputedRef<string>;
   readonly style: ComputedRef<Record<string, string>>;
-  readonly spans: ComputedRef<readonly TileSpan[]>;
+  readonly spans: ComputedRef<readonly ResolvedTile[]>;
   /**
    * The grid as its tiles' resize handles see it (`tileGridFor`), the same object while it keeps.
    */
@@ -124,15 +127,15 @@ export function useTileGrid(
   nodes: () => readonly CardNode[],
 ): TileGridState {
   const { tiles } = shell.context.config;
-  const columns = shallowRef<number | undefined>(undefined);
+  const measure = shallowRef<GridMeasure | undefined>(undefined);
   let stop: (() => void) | undefined;
   watch(
     el,
     (grid) => {
       stop?.();
       stop = grid
-        ? observeGridColumns(grid, (n) => {
-            columns.value = n;
+        ? observeGridMeasure(grid, tiles, (m) => {
+            measure.value = m;
           })
         : undefined;
     },
@@ -141,33 +144,38 @@ export function useTileGrid(
   onScopeDispose(() => stop?.());
   const grid = computed((previous?: TileGrid) => {
     const { layout, options, docked } = given();
+    const breakpoint = measure.value?.breakpoint;
+    const next = tileGridFor(layout, options, docked, breakpoint);
     if (
       previous?.layout === layout &&
       previous.options === options &&
-      !!previous.docked === !!docked
+      !!previous.docked === !!docked &&
+      previous.breakpoint === next.breakpoint
     ) {
       return previous;
     }
-    return tileGridFor(layout, options, docked);
+    return next;
   });
   return {
     grid,
     packing: computed(() => gridPacking(tiles, grid.value.options)),
     fit: computed(() => gridFit(tiles, grid.value.options)),
     style: computed(() => gridStyleOf(grid.value.options)),
-    spans: computed(() => tileSpansIn(nodes(), tiles, grid.value, columns.value)),
+    spans: computed(() => tileSpansIn(nodes(), tiles, grid.value, measure.value?.columns)),
   };
 }
 
 /**
- * A tile frame's attributes from its span: its size class, span and the span's custom properties.
+ * A tile frame's attributes from its span: its size class, span, the span's custom properties and
+ * its shape and breakpoint (`tileShapeAttrsOf`, decisions 258, 260).
  */
-export function tileSpanAttrs(span: TileSpan): {
+export function tileSpanAttrs(span: ResolvedTile): {
   readonly "data-tile-size": ThumbnailSize;
   readonly "data-tile-span": string;
   readonly style: Record<string, string>;
 } {
   return {
+    ...tileShapeAttrsOf(span),
     "data-tile-size": tileSizeClass(span),
     "data-tile-span": `${span.cols}x${span.rows}`,
     style: tileSpanStyleOf(span),

@@ -171,6 +171,8 @@ export function Stage({
                                 actions={actions}
                                 cols={span.cols}
                                 rows={span.rows}
+                                shape={span.shape}
+                                breakpoint={span.breakpoint}
                                 grid={grid}
                                 className={tileClassName}
                               />

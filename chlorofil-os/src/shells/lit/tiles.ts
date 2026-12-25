@@ -16,7 +16,9 @@ import {
   selectSummary,
   type Summary,
   type ThumbnailSize,
-  type TileSpan,
+  BASE_BREAKPOINT,
+  type ResolvedTile,
+  type TileShape,
   tileSizeClass,
 } from "@/core";
 import { cn } from "@/lib/cn";
@@ -62,16 +64,24 @@ import { icon, styleText } from "./element";
 import type { LitShell } from "./shell";
 import { cardMenuTriggers } from "./toolbar";
 
-/** A tile frame's size class, span and the span's custom properties. */
-export function tileSpanAttrs(span: TileSpan): {
+/**
+ * A tile frame's size class, span, the span's custom properties, its shape and its breakpoint
+ * (undefined at `base`; decisions 258, 260).
+ */
+export function tileSpanAttrs(span: ResolvedTile): {
   readonly size: ThumbnailSize;
   readonly span: string;
   readonly style: string;
+  readonly shape: TileShape;
+  readonly breakpoint: string | undefined;
 } {
+  const breakpoint = span.breakpoint;
   return {
     size: tileSizeClass(span),
     span: `${span.cols}x${span.rows}`,
     style: styleText(tileSpanStyleOf(span)),
+    shape: span.shape ?? "rect",
+    breakpoint: breakpoint && breakpoint !== BASE_BREAKPOINT ? breakpoint : undefined,
   };
 }
 

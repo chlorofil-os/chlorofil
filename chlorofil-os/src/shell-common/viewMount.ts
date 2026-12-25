@@ -5,6 +5,7 @@
  * shell's `<chlorofil-card>` both run it.
  */
 import {
+  BASE_BREAKPOINT,
   CARD_ATTR,
   type CardId,
   type CardNode,
@@ -19,9 +20,10 @@ import {
   type IconContext,
   type Lazy,
   onCardTypesChanged,
+  type ResolvedTile,
   SIZE_ATTR,
   selectNode,
-  type TileSpan,
+  tileSafeInsets,
 } from "@/core";
 import type { ShellStrings } from "./strings";
 import { estimateTileBox, observeViewBox, type ValueCell } from "./tiles";
@@ -135,10 +137,12 @@ export interface ViewMount<S extends MountSize> {
   /** Each context the view was given. */
   readonly onContext?: (ctx: ContextBySize[S]) => void;
   /**
-   * A thumbnail in a tile frame (decision 215): the tile's resolved span. With it the context gets
-   * `tile`, the span and the view container's measured box (`estimateTileBox` until measured).
+   * A thumbnail in a tile frame (decision 215): the tile's resolved span, shape and breakpoint.
+   * With it the context gets `tile`: those, the view container's measured box (`estimateTileBox`
+   * until measured) and the shape's safe box in the frame (`tileSafeInsets` of the frame's box,
+   * decision 258).
    */
-  readonly tile?: ValueCell<TileSpan>;
+  readonly tile?: ValueCell<ResolvedTile>;
 }
 
 /**
@@ -188,7 +192,12 @@ export function mountCardView<S extends MountSize>({
           tile: () => {
             const span = tiled.get();
             const { width, height } = measured ?? estimateTileBox(span);
-            return { cols: span.cols, rows: span.rows, width, height };
+            const shape = span.shape ?? "rect";
+            const frame =
+              shape === "rect" ? null : container.closest<HTMLElement>("[data-tile-span]");
+            const safe = tileSafeInsets(shape, frame?.offsetWidth ?? 0, frame?.offsetHeight ?? 0);
+            const breakpoint = span.breakpoint ?? BASE_BREAKPOINT;
+            return { cols: span.cols, rows: span.rows, width, height, shape, safe, breakpoint };
           },
         }
       : host,

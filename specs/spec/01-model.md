@@ -56,6 +56,8 @@ export interface CardNode {
   `workspace.card.setTile` with `tiles.storage: "card"` (the same in every parent; with
   `"parent"` the span goes in the parent's grid option `childSpans` instead, 03-views §3.1).
   Absent = the parent's `childSpans` entry, else the type's `tileSpan` (02-card-types §2.1).
+  It may also carry `shape` (decision 257) and `bp: { [breakpoint]: { cols, rows } }` (decision
+  260); a shape or breakpoint edit on a card without `tile` stores the base span it had.
   Validated on load (integers 1–6), in snapshots, undo and history (field `tile`), exports, sync
   records and the contract (`TileSpan`), merged like `title`; a copy keeps it.
 

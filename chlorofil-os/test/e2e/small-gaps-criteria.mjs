@@ -6,7 +6,7 @@
  * fixture card types are test/e2e/fixtures/small-gaps/types.ts, registered from the page through the dev
  * server's own module URLs. E9 routes /src/main.tsx to a scenario module that mounts with
  * `onError`. The shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react` and `wc`; E1,
- * E3–E5 run on each, E2 and E7 on each other than `wc` (any native shell gives
+ * E3–E5 run on each, E2, E7 and E11 (scoped templates, decision 303) on each other than `wc` (any native shell gives
  * `window.__chlorofil`), E6 too, the React E9 (the React mount's `onError`) on `react`, the other
  * E9 on `wc`.
  * Usage: npm run test:e2e -- small-gaps-criteria   (env: ONLY=E1,E2,..., DEBUG=1,
@@ -560,6 +560,85 @@ await block("E7", { seeds: PLAIN(), native: true }, async ({ page }) => {
     }),
   );
 });
+
+{
+  const inner = node("Inner");
+  const beta = node("Beta", "container", {}, [inner]);
+  const alpha = node("Alpha");
+  const preset = node("Preset", "container", {}, [node("Part")]);
+  const templates = node("Templates", "templates", {}, [preset], {
+    capabilities: { canMoveOut: false },
+  });
+  await block(
+    "E11",
+    { seeds: seedOf([alpha, beta, node("Gamma"), templates, TRASH()]), native: true },
+    async ({ page }) => {
+      const expr = REACT_REGISTRY;
+      await waitRegistry(page, expr);
+      const scoped = await call(page, expr, "workspace.template.setScope", {
+        templateId: preset.id,
+        under: [beta.id],
+      });
+      const stored = (await call(page, expr, "workspace.card.get", { cardId: templates.id }))
+        .structured?.data?.scopes?.[preset.id];
+      const plusItems = async (id) => {
+        await page
+          .locator(`main article[data-chlorofil-card="${id}"] header button[aria-label="Add card"]`)
+          .click();
+        await until(() => page.getByRole("menuitem").count());
+        const names = await page.getByRole("menuitem").allInnerTexts();
+        await page.keyboard.press("Escape");
+        return names.map((n) => n.trim());
+      };
+      await waitStage(page, "root");
+      const onBeta = await plusItems(beta.id);
+      const onAlpha = await plusItems(alpha.id);
+      const listedFor = async (parentId) =>
+        (
+          await call(page, expr, "workspace.template.list", { parentId })
+        ).structured?.templates?.map((t) => t.meta.title) ?? [];
+      const listAlpha = await listedFor(alpha.id);
+      const listInner = await listedFor(inner.id);
+      const intoInner = await call(page, expr, "workspace.template.use", {
+        templateId: preset.id,
+        parentId: inner.id,
+      });
+      const intoAlpha = await call(page, expr, "workspace.template.use", {
+        templateId: preset.id,
+        parentId: alpha.id,
+      });
+      await call(page, expr, "workspace.template.setScope", { templateId: preset.id });
+      const cleared = await call(page, expr, "workspace.template.use", {
+        templateId: preset.id,
+        parentId: alpha.id,
+      });
+      const item = "New from template ▸ Preset";
+      R.record(
+        "E11 a template scoped under Beta (workspace.template.setScope, decision 303) is offered by Plus on Beta, not on Alpha; template.list { parentId } and template.use follow (templateOutOfScope outside); cleared, it is offered everywhere again",
+        !scoped.isError &&
+          J(stored) === J({ under: [beta.id] }) &&
+          onBeta.includes(item) &&
+          !onAlpha.includes(item) &&
+          J(listAlpha) === J([]) &&
+          J(listInner) === J(["Preset"]) &&
+          !intoInner.isError &&
+          intoAlpha.code === "templateOutOfScope" &&
+          !cleared.isError,
+        J({
+          scoped: scoped.code,
+          stored,
+          onBeta,
+          onAlpha,
+          listAlpha,
+          listInner,
+          intoInner: intoInner.code,
+          intoAlpha: intoAlpha.code,
+          cleared: cleared.code,
+        }),
+      );
+    },
+  );
+}
 
 /* ================================================================== E9 onError */
 

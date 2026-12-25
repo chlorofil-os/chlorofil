@@ -2,7 +2,7 @@
  * Reducer and actions (spec 01-model §3). The only state transition. Rejected actions return the
  * same state object, so the store notifies nobody and nothing is persisted.
  */
-import { type JsonObject, jsonEqual } from "./jsonSchema";
+import { type JsonObject, jsonEqual, type JsonValue } from "./jsonSchema";
 import {
   DOCK_TYPE,
   type CardId,
@@ -38,7 +38,7 @@ import {
 import { copyTitle, normalizeTitle, suggestedTitle, withLinkTitles } from "./naming";
 import { type CardTypeDef, dataValid, getCardType } from "./registry";
 import { isRefusal } from "./refusal";
-import { isTileSpan, sameSpan, type TileSpan } from "./tiles";
+import { parseTileSpan, sameTileOverride, type TileOverride } from "./tiles";
 import {
   addChildProblem,
   childTypeOf,
@@ -143,12 +143,13 @@ export type WorkspaceAction = (
       stamp: Stamp;
     }
   | { type: "setData"; id: CardId; data: unknown; stamp: Stamp }
-  | { type: "setTile"; id: CardId; tile: TileSpan | undefined; stamp: Stamp }
+  | { type: "setTile"; id: CardId; tile: TileOverride | undefined; stamp: Stamp }
   | {
       type: "runCardAction";
       ids: readonly CardId[];
       name: string;
       args: JsonObject;
+      loaded?: JsonValue;
       stamp: Stamp;
     }
   | { type: "delete"; id: CardId }
@@ -528,10 +529,10 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
 
     case "setTile": {
       const node = selectNode(tree, action.id);
-      if (!node || sameSpan(node.tile, action.tile)) return state;
-      if (action.tile && !isTileSpan(action.tile)) return state;
+      if (!node || sameTileOverride(node.tile, action.tile)) return state;
+      const tile = action.tile && parseTileSpan(action.tile);
+      if (typeof tile === "string") return state;
       if (editProblem(tree, action.id) !== true) return state;
-      const tile = action.tile && { cols: action.tile.cols, rows: action.tile.rows };
       return setTree(
         state,
         updateNode(tree, action.id, ({ tile: _tile, ...n }) =>
@@ -542,7 +543,7 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
 
     case "runCardAction": {
       const nodes = action.ids.map((id) => selectNode(tree, id));
-      const outcome = runCardAction(nodes, action.name, action.args);
+      const outcome = runCardAction(nodes, action.name, action.args, action.loaded);
       if (!outcome.ok || outcome.data.size === 0) return state;
       const whileLocked = whileLockedAction(nodes[0]?.type, action.name);
       let next = tree;

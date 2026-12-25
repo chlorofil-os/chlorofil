@@ -6,6 +6,7 @@
  * device prefs on `chlorofil:device`, and the active workspace's storage for the shells' share and
  * services.
  */
+import { domTileBreakpoint } from "./tiles";
 import {
   type AuditEntry,
   type AuditLog,
@@ -46,6 +47,7 @@ import {
 import { stopRunningTurn } from "@/core/assistant/loop";
 import { startWakeTimer } from "@/core/browser/wake";
 import { startWebMcp } from "@/core/browser/webmcp";
+import { registerWebMcpTools } from "@/core/browser/webmcpTools";
 import { importedUi } from "@/core/exportImport";
 import type { LinkRedemption } from "@/core/browser/shareClient";
 import { createPersistence, type Persistence } from "@/core/browser/storage";
@@ -173,6 +175,7 @@ export async function bootWorkspaces(
     workspaces: createCallBinding(root, (id) => slices.get(id)?.audit),
     ...(flags ? { flags } : {}),
     ...(tiles ? { tiles } : {}),
+    tileBreakpoint: domTileBreakpoint,
     ...(confirm ? { autoAllow: confirm } : {}),
   });
   registerTools(
@@ -392,6 +395,7 @@ export async function bootWorkspaces(
       ? {
           available: () => services()?.notifications.available() ?? false,
           create: (body) => needServices().notifications.create(body),
+          createMany: (items) => needServices().notifications.createMany(items),
           cancel: (key, cardId) => needServices().notifications.cancel(key, cardId),
           people: (cardId) => needServices().people(cardId),
         }
@@ -496,10 +500,14 @@ export async function bootWorkspaces(
 
   const offWake = startWakeTimer(store, registry);
   const offWebMcp = startWebMcp(registry, registry.flags);
+  const offWebMcpTools = options.webmcpTools
+    ? registerWebMcpTools(registry, options.webmcpTools)
+    : () => undefined;
   const dispose = () => {
     clearInterval(timer);
     offWake();
     offWebMcp();
+    offWebMcpTools();
     offNotify();
     offWatch();
     offDirectory();

@@ -44,6 +44,7 @@ export const SUITE_SECONDS = {
   "dock-criteria": 49,
   "dock-tabs-criteria": 30,
   "tabs-layout-criteria": 30,
+  "canvas-criteria": 30,
   "drag-drop-criteria": 8,
   "panel-resize-criteria": 17,
   "backend-http-criteria": 25,

@@ -1200,6 +1200,63 @@ async function notificationsSuite() {
         };
       },
     );
+
+    await R.check(
+      "C9d workspace.notify.batch (decision 306): three reminders in one POST …/notifications/batch; the two for B are delivered at deliverAt (± 1 s), the one to a principal without access is a 400 problem in its place",
+      async () => {
+        A = await profile("A", "a");
+        const posts = () =>
+          fakeLog.filter((l) => /^POST \/workspaces\/[^ ]+\/notifications(\/batch)? /.test(l));
+        const before = posts().length;
+        const deliverAt = iso(2000);
+        const reminder = (key, text, principal = "b") => ({
+          recipients: { principals: [principal] },
+          kind: "e2e.batch",
+          level: "info",
+          text,
+          deliverAt,
+          key,
+        });
+        const made = await call(A.page, "workspace.notify.batch", {
+          items: [
+            reminder("kb1", "one"),
+            reminder("kb2", "two"),
+            reminder("kb3", "three", "nobody"),
+          ],
+        });
+        const sent = posts().slice(before);
+        await closeAll();
+        const got = await waitFor(async () => {
+          const list = (await deliveries()).filter(
+            (d) => d.notificationKind === "e2e.batch" && d.channelId === "inApp",
+          );
+          return list.length >= 2 ? list : null;
+        }, 6000);
+        await sleep(500);
+        const all = (await deliveries()).filter(
+          (d) => d.notificationKind === "e2e.batch" && d.channelId === "inApp",
+        );
+        const skews = (got ?? []).map((d) => Math.abs(Date.parse(d.at) - Date.parse(deliverAt)));
+        const results = made.data?.results ?? [];
+        return {
+          ok:
+            !made.isError &&
+            sent.length === 1 &&
+            / 200$/.test(sent[0] ?? "") &&
+            /\/notifications\/batch /.test(sent[0] ?? "") &&
+            results.length === 3 &&
+            results[0]?.receipt?.status === "scheduled" &&
+            results[1]?.receipt?.key === "kb2" &&
+            results[2]?.problem?.status === 400 &&
+            made.data?.failed === 1 &&
+            all.length === 2 &&
+            all.every((d) => d.user === "b") &&
+            J(all.map((d) => d.text).sort()) === J(["one", "two"]) &&
+            skews.every((x) => x <= 1000),
+          detail: J({ made: made.data, sent, all: all.map((d) => [d.user, d.text]), skews }),
+        };
+      },
+    );
   }
 
   /* ================================================================== Web Push (production build) */

@@ -4,8 +4,9 @@
  * and the palette). The workspace menu's "Templates" creates it once; Plus never offers it. It
  * moves only among the root's children and is not copied. Its summary carries no facts, so
  * templates leave every rollup; search, the switcher and the Markdown export skip its subtree.
+ * Its data may scope templates to a subtree or to parent types (`scopes`, decision 303).
  */
-import { type CardTypeDef, TEMPLATES_TYPE } from "@/core";
+import { type CardTypeDef, isTemplateScopes, TEMPLATES_TYPE } from "@/core";
 import { containerType } from "./types";
 import type { ContainerData } from "@/shell-common/containerData";
 
@@ -15,7 +16,10 @@ export const templatesType: CardTypeDef<ContainerData> = {
   icon: { name: "layout-template" },
   defaultData: () => ({}),
   isValid: (data: unknown): data is ContainerData =>
-    typeof data === "object" && data !== null && !Array.isArray(data),
+    typeof data === "object" &&
+    data !== null &&
+    !Array.isArray(data) &&
+    (!("scopes" in data) || isTemplateScopes(data.scopes)),
   acceptsChildren: "any",
   defaultChildType: "container",
   singleton: true,

@@ -5,6 +5,7 @@
  * (card history from the backend's feature `history`, blobs from its level L5, when it has them),
  * the provision tools' hooks and write meta, and the trash purge.
  */
+import type { WebMcpToolsOptions } from "@/core/browser/webmcpTools";
 import {
   LOCAL_PRINCIPAL,
   type AuditEntry,
@@ -71,7 +72,9 @@ export interface BootStorage {
  * 5 loaded); `storage` is then not used; absent = one workspace on the `chlorofil:*` keys. `tiles`:
  * the shell option `tiles` (decision 212), the limits and storage mode `workspace.card.setTile`
  * enforces. `confirm`: host policy pre-approving non-`ui` tool calls without a dialog (spec
- * 07-commands §4.1, decision 265).
+ * 07-commands §4.1, decision 265). `webmcpTools`: the WebMCP tools of other origins
+ * (`fromOrigins`) as `workspace.webmcp.list` / `.call`, behind the user's consent (decision 308);
+ * absent = none.
  */
 export interface BootOptions {
   readonly storage?: BootStorage;
@@ -82,6 +85,7 @@ export interface BootOptions {
   readonly flags?: Partial<Flags>;
   readonly tiles?: TileOptions;
   readonly confirm?: AutoAllowPolicy;
+  readonly webmcpTools?: WebMcpToolsOptions;
   readonly workspaces?:
     | true
     | { readonly directory?: WorkspaceDirectory; readonly maxLoaded?: number };
@@ -241,6 +245,7 @@ export function notifyHooks(services: BackendServices) {
   return {
     available: notifications.available,
     create: notifications.create,
+    createMany: notifications.createMany,
     cancel: notifications.cancel,
     people: services.people,
   };

@@ -20,6 +20,7 @@ import type {
   ChannelPatch,
   Connector,
   Me,
+  NotificationBatchResult,
   NotificationCreate,
   NotificationPreferences,
   NotificationReceipt,
@@ -95,6 +96,13 @@ export interface NotificationsApi {
   readonly remove: (id: string) => Promise<void>;
   /** `POST …/notifications` of this workspace: delivered now or scheduled (`deliverAt`, `key`). */
   readonly create: (body: NotificationCreate) => Promise<NotificationReceipt>;
+  /**
+   * `POST …/notifications/batch` (decision 306): many in one request, one result per item in
+   * order.
+   */
+  readonly createMany: (
+    items: readonly NotificationCreate[],
+  ) => Promise<readonly NotificationBatchResult[]>;
   /**
    * Cancels the pending one under `key` (only one about `cardId`, when given); false when none
    * (404).
@@ -370,6 +378,14 @@ export function createBackendServices(client: HttpClient): BackendServices {
     remove: async (id) =>
       done(await client.request("DELETE", `/me/notifications/${encodeURIComponent(id)}`)),
     create: (body) => send<NotificationReceipt>("POST", `${wsPath}/notifications`, body),
+    createMany: async (items) =>
+      (
+        await send<{ results?: NotificationBatchResult[] }>(
+          "POST",
+          `${wsPath}/notifications/batch`,
+          { items },
+        )
+      ).results ?? [],
     async cancel(key, cardId) {
       const query = cardId ? `?cardId=${encodeURIComponent(cardId)}` : "";
       const path = `${wsPath}/notifications/scheduled/${encodeURIComponent(key)}${query}`;

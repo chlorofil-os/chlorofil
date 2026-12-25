@@ -61,6 +61,9 @@ export interface ThumbnailContext extends BaseContext, ReadContext {
 export interface TileBox {              // decision 215: a new object (and ctx) when a value changes
   cols: number; rows: number;           // the resolved span (02-card-types §1)
   width: number; height: number;        // the view box in whole px (the shell's estimate until measured)
+  shape: TileShape;                     // decision 258: the resolved shape (02-card-types §1)
+  safe: { top: number; right: number; bottom: number; left: number }; // the shape's safe box, px in from the frame's edges
+  breakpoint: string;                   // decision 260: the grid's active breakpoint, `base` without any
 }
 
 export interface FullContext<D = unknown> extends BaseContext, ReadContext {
@@ -306,7 +309,8 @@ element, the shell renders and updates it, items are shell frames (rule 1).
 
 ```ts
 export type LayoutName = "grid" | "icons" | "list" | "table" | "board" | "calendar" | "timeline"
-  | "tabs";                               // decision 245
+  | "tabs"                                // decision 245
+  | "canvas";                             // decision 254
 export interface LayoutSpec {
   source: "children" | CardQuery;       // own children, or a query in the read scope
   layout: LayoutName;
@@ -325,8 +329,10 @@ export interface CardLayoutOptions {    // `LayoutOptions` is the shell layout o
   column?: number; row?: number; gap?: number; // grid: px, over the mount's --chlorofil-tile-*
   maxCols?: number; maxRows?: number;   // grid: largest span here, 1–6, within the mount's
   spans?: "on" | "off";                 // grid: off = every tile 1×2; default on
-  childSpans?: Record<CardId, { cols: number; rows: number }>; // grid: tiles.storage "parent"
+  childSpans?: Record<CardId, { cols: number; rows: number; bp?: Record<string, TileSpan> }>; // grid: tiles.storage "parent"
+  childShapes?: Record<CardId, TileShape>; // grid (decision 257): tiles.storage "parent"
   active?: CardId;                      // tabs: the active child; unset or gone = the first
+  positions?: Record<CardId, { x: number; y: number; z?: number }>; // canvas (decision 254): cells
 }
 export type LayoutField = FieldRef      // { fact } | { meta: MetaField }, 04-facts-query §3.2
   | { field: string };                  // runtime field (§3.4); children sources only
@@ -345,6 +351,7 @@ export interface LayoutColumn { ref: LayoutField; label?: string; edit?: string 
 | `calendar` | icon tile on a day | month grid by the ISO date `date` under a `columnheader` row of locale short weekday names, Monday first; today's date filled `primary`; 3 items a day, then "+N more"; no date → not shown (decision 185) |
 | `timeline` | bar from `start` to `end` | missing `end` → one-day bar; no `start` → not shown |
 | `tabs` | tab tile in a `tablist` strip | decision 245: the active child's full view in the `tabpanel` below the strip; keys and overflow below |
+| `canvas` | thumbnail tile at a cell | decision 254: each child at its `positions` cell, overlapping by `z`; unplaced children auto-placed; rules below |
 
 - `group` adds group headers in `grid`, `icons`, `list`, `table`.
 - `tabs`: any container, on the stage or in the dock (the dock card, 02-card-types §4).
@@ -366,6 +373,22 @@ export interface LayoutColumn { ref: LayoutField; label?: string; edit?: string 
   - Removing the active child activates the right neighbour, else the left; none left → the
     parent type's empty state (the dock card: the slot closes).
   - A leaf child is shown by its `thumbnail` view in the panel (leaves have no full view).
+- `canvas` (decisions 254–256): any container, not a query card (positions are its children's).
+  - Positions: `layoutOptions.positions[childId] = { x, y, z? }`, integers, `x` / `y` 0–999 grid
+    cells from the top-left (one cell = a column track and a row unit of the grid geometry, with
+    the gap between cells), `z` ≥ 0 (default 0). Not per breakpoint. Written only by
+    `workspace.card.setPosition` (07-commands §5.1), which prunes entries of cards that are no
+    longer children; others are ignored when drawn.
+  - Size: the tile's resolved span (decision 211, the `base` span with breakpoints); a canvas
+    honours spans whatever `tiles.scope.layouts` lists, `spans: "off"` draws 1×2; no row fit
+    (`fit`), no column clamp, no `packing`.
+  - Auto-place (drawn only, not stored): in tree order, a child without an entry goes to the first
+    free cell, row by row, 4 columns wide (its own width when wider), where its span covers no
+    stored tile and no earlier auto-placed one. `canvasPlacements` (core/canvas.ts) is the one
+    resolution of every shell and the tool.
+  - Overlap: allowed; tiles stack by `z`, ties in tree order. Reading, Tab, selection and
+    keyboard order stay tree order (the DOM order).
+  - `sort` and `group` are ignored; leaf children render as rows under the canvas (decision 156).
 - Grid tile options (decisions 211, 214, 217): `packing` `ordered` (`grid-auto-flow: row`, tree order,
   gaps kept) or `dense` (`row dense`: gaps filled, so the visual order may differ from the tree and
   reading order, an app's trade-off); `fit` `row` (the default) or `none` (spans as resolved) (decision 217, `row`:
@@ -376,7 +399,9 @@ export interface LayoutColumn { ref: LayoutField; label?: string; edit?: string 
   `--chlorofil-tile-column`, `-row`, `-gap`; `maxCols` / `maxRows` bound the spans in this
   container; `spans: "off"` draws uniform 1×2 tiles and refuses `setTile` (`layoutFixed`);
   `childSpans` holds per-child spans written by `workspace.card.setTile` with
-  `tiles.storage: "parent"` (the same card can be sized differently in two containers).
+  `tiles.storage: "parent"` (the same card can be sized differently in two containers), with
+  per-breakpoint entries in `bp` (decision 260); `childShapes` the per-child shapes (decision
+  257) the same way.
   Saved in
   the container's data (`layoutOptions`), so they travel with export, import and sync. A bin's
   grid draws its items 1×2. Core reads a parent's grid off its data's `layout` / `layoutOptions`

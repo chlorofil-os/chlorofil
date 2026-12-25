@@ -2,7 +2,8 @@
  * Phase 4 — Path context and rollups: exit criteria of
  * plan phase 4, plus scope checks.
  * IDs: C<n><letter> = plan criterion n; S* = scope checks (provideContext limits, ctx fields per
- * size, card-type registration refresh, resources, no scrollbar in a container thumbnail; the
+ * size, card-type registration refresh, resources, no scrollbar in a container thumbnail, S3
+ * non-sum rollups through nested containers (decision 302); the
  * rollup count's place in the tile's bar is naming-search-palette-criteria F10).
  * Criterion 2 is checked against spec 02-card-types §4/04-facts-query §1.2 ("N cards" = direct
  * children): A with two notes and a nested container B has 3 direct children, so A reads "3 cards".
@@ -620,6 +621,88 @@ const resetCounts = (page) =>
     await page.screenshot({ path: join(OUT, "fxpc-thumbnail-line.png") });
   });
 }
+
+await block("S3", { seedJson: seedOf([card("Book")]) }, async ({ page }) => {
+  await page.evaluate(async () => {
+    const core = await import("/src/core/index.ts");
+    if (core.getCardType("pw-quote")) return;
+    core.registerCardType({
+      type: "pw-quote",
+      label: "Quote",
+      icon: { name: "receipt" },
+      defaultData: () => ({}),
+      isValid: (d) => typeof d === "object" && d !== null && !Array.isArray(d),
+      acceptsChildren: false,
+      rollupFacts: [
+        { fact: "pw.premium", op: "min" },
+        { fact: "pw.expiry", op: "min" },
+        { fact: "pw.cover", op: "max" },
+        "pw.count",
+      ],
+      summarize: (data) => ({ facts: data }),
+      views: {
+        thumbnail: { mount: () => ({ update() {}, unmount() {} }) },
+        full: { mount: () => ({ update() {}, unmount() {} }) },
+      },
+    });
+  });
+  const book = (await call(page, "workspace.card.list", { parentId: "root" })).structured.cards[0]
+    .meta.id;
+  const make = async (parentId, type, data) =>
+    (
+      await call(page, "workspace.card.create", {
+        parentId,
+        ...(type ? { type } : {}),
+        ...(data ? { data } : {}),
+      })
+    ).structured?.id;
+  const client = await make(book);
+  const policy = await make(client);
+  await make(policy, "pw-quote", {
+    "pw.premium": 300,
+    "pw.expiry": "2027-06-30",
+    "pw.cover": 50000,
+    "pw.count": 1,
+    "pw.rank": 2,
+  });
+  await make(policy, "pw-quote", {
+    "pw.premium": 210,
+    "pw.expiry": "2027-09-01",
+    "pw.cover": 80000,
+    "pw.count": 1,
+  });
+  await make(client, "pw-quote", {
+    "pw.premium": 260,
+    "pw.expiry": "2027-02-14",
+    "pw.cover": 40000,
+    "pw.count": 1,
+  });
+  const facts = async (cardId) =>
+    until(async () => {
+      const got = (await call(page, "workspace.card.get", { cardId })).structured?.summary?.facts;
+      return got && got["pw.count"] === (cardId === policy ? 2 : 3) ? got : null;
+    }).catch(() => null);
+  const atPolicy = await facts(policy);
+  const atBook = await facts(book);
+  const atRoot = await facts("root");
+  const expected = {
+    "pw.premium": 210,
+    "pw.expiry": "2027-02-14",
+    "pw.cover": 80000,
+    "pw.count": 3,
+  };
+  await R.check(
+    "S3 rollupFacts { fact, op } (decision 302): min premium, earliest expiry and max cover roll up through two nested containers to the root; pw.count sums; pw.rank (unlisted) stays out",
+    () => ({
+      ok:
+        J(atPolicy) ===
+          J({ "pw.premium": 210, "pw.expiry": "2027-06-30", "pw.cover": 80000, "pw.count": 2 }) &&
+        J(atBook) === J(expected) &&
+        J(atRoot) === J(expected),
+      detail: J({ atPolicy, atBook, atRoot }),
+    }),
+  );
+});
 
 if (want("C4")) {
   await R.check(

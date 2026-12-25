@@ -192,11 +192,18 @@ function isUpdater(value: unknown): value is DataUpdater<unknown> {
 /** `next` as a frozen tile box: `previous` itself when every value is the same. */
 function keptTile(previous: TileBox | undefined, next: TileBox | undefined): TileBox | undefined {
   if (!next) return undefined;
+  const { safe } = next;
   if (
     previous?.cols === next.cols &&
     previous.rows === next.rows &&
     previous.width === next.width &&
-    previous.height === next.height
+    previous.height === next.height &&
+    previous.shape === next.shape &&
+    previous.breakpoint === next.breakpoint &&
+    previous.safe.top === safe.top &&
+    previous.safe.right === safe.right &&
+    previous.safe.bottom === safe.bottom &&
+    previous.safe.left === safe.left
   ) {
     return previous;
   }
@@ -205,6 +212,9 @@ function keptTile(previous: TileBox | undefined, next: TileBox | undefined): Til
     rows: next.rows,
     width: next.width,
     height: next.height,
+    shape: next.shape,
+    safe: Object.freeze({ top: safe.top, right: safe.right, bottom: safe.bottom, left: safe.left }),
+    breakpoint: next.breakpoint,
   });
 }
 

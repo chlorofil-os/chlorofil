@@ -170,7 +170,8 @@ The mount option `tiles` (`ShellOptions.tiles`, all shells; `<chlorofil-workspac
 | `presets` | `{ label, cols, rows }[]` | Small 1×1, Medium 1×2, Tall 1×3, Wide 2×2, Large 2×3, Banner 3×1 | the card menu's Size list; `[]` hides it |
 | `scope` | `{ layouts?: string[]; docked?: boolean }` | `{ layouts: ["grid"], docked: true }` | the layouts that honour spans (others draw 1×2), whether a docked container's grid does (clamped to its width) |
 | `clamp` | `"shrink"` \| `"keep"` | `"shrink"` | on a grid narrower than a span: the columns that fit (the grid's column count measured on resize), or keep it and scroll |
-| `storage` | `"card"` \| `"parent"` | `"card"` | where `workspace.card.setTile` stores an override: `CardNode.tile`, or the parent's grid option `childSpans` |
+| `storage` | `"card"` \| `"parent"` | `"card"` | where `workspace.card.setTile` stores an override: `CardNode.tile`, or the parent's grid options `childSpans` and `childShapes` |
+| `breakpoints` | `true` \| `Record<name, px \| { min: px; maxCols?: 1–6 }>` | none | responsive spans (§1.6.2, decisions 259–260): name → the least grid width it applies from; `true` = `{ sm: 600, md: 900, lg: 1200 }`; none = every grid at `base` |
 
 Values of the wrong kind fall back to the default. Resolution, the type fields and the grid
 options: 02-card-types §1, §2.1, 03-views §3.1. Dev hosts: `?tiles=<json>`. `fit`: decision 217;
@@ -195,6 +196,71 @@ placeholder, a board lane or a bin tile.
   tree).
 - It never starts a card drag (`data-no-drag`; its presses and clicks stop at it); a drag from the
   tile's body still moves the card.
+- With breakpoints (§1.6.2) it writes the grid's active breakpoint: its call carries
+  `breakpoint`, and its limits use that breakpoint's `maxCols`.
+
+#### 1.6.1 Tile shapes (decisions 257–258)
+
+A tile draws its resolved shape (02-card-types §1) in every shell; its frame carries
+`data-tile-shape` (`rect`, `circle`, `pill`, `hexagon`). shell-common `classes.ts`
+`tileShapeFrame` holds the classes (Tailwind only):
+
+- The frame stays the rectangular grid box. For a shape other than `rect` its own border,
+  background and shadow go; its `::before` draws the surface (`bg-card`, 3px in from the box):
+  `circle` an ellipse of the box (`rounded-[50%]`, bordered), `pill` fully rounded ends on the
+  short side (`rounded-full`, bordered), `hexagon` a flat-top hexagon with its points left and
+  right (`clip-path: polygon(…)` through an arbitrary value, a drop shadow instead of a border).
+- Safe box: the frame's padding insets the bar and the view box into the largest centred box
+  inside the shape: `circle` 14.65% of each axis, `pill` 14.65% of the shorter side on every
+  edge, `hexagon` 25% of the width left and right; `rect` none. `ctx.tile.safe` gives these
+  insets in px (the frame measured with the view box; core `tileSafeInsets`). Views need nothing
+  else: the view box lies in the safe box, and `ctx.tile.width` / `height` are its size, so the
+  built-ins' fit counts follow.
+- Hit area: the frame takes no pointer events; its surface and content do, so a press outside
+  the shape reaches what lies under it. The resize handle stays at the box's corner.
+- Focus ring: a shaped tile's `::after` draws the ring along the shape (a 2px `ring` border for
+  `circle` and `pill`, the hexagon outline for `hexagon`) instead of the box ring. The selection
+  ring, the insertion line, the nest ring, the drag ghost, the resize outline and the zoom keep
+  the rectangular box.
+
+#### 1.6.2 Breakpoints (decisions 259–260)
+
+With `tiles.breakpoints`, each tile grid (stage, dock, nested) measures its own content width
+(shell-common `observeGridMeasure`, one ResizeObserver with the column count) and takes the
+largest breakpoint whose `min` it reaches, else `base`; it carries `data-tile-breakpoint`, and its
+tiles resolve their spans at it (02-card-types §1). A breakpoint's `maxCols` caps spans there
+(else the next smaller breakpoint's, else `tiles.maxCols`). `ctx.tile.breakpoint` is the active
+one. Resizing the window (or a panel) past a `min` redraws the spans; `fit` and `clamp` apply to
+the result. The resize handle and the Size submenu write the active breakpoint only (their calls
+carry `breakpoint`; the Size item reads "For this width" as its second line). `canvas` grids use
+`base`. Without the option nothing changes: every grid is `base`, calls carry no `breakpoint`.
+
+### 1.7 Canvas (decisions 254–256)
+
+A container whose layout is `canvas` (03-views §3.1) draws its child tiles at their cells
+(shell-common `canvas.ts`, all shells):
+
+- Frame: `data-canvas` on a CSS grid of fixed tracks from the grid geometry (§1.6 `column`, `row`,
+  `gap`; a container's own grid options over the mount's), `--chlorofil-canvas-cols` columns and
+  `--chlorofil-canvas-rows` rows: the content's extent plus `tiles.maxCols` / `tiles.maxRows`, so
+  there is room to move and grow and nothing more (fit to content). It scrolls on both axes (the
+  pan); there is no canvas zoom.
+- Tile: a `data-canvas-item="<id>"` frame placed at grid line `x + 1` / `y + 1` spanning the
+  resolved span, `z-index` = its `z`, `data-canvas-x` / `-y` / `-z` the drawn position,
+  `data-canvas-auto` while auto-placed; inside, the card's thumbnail (its title bar, menu, drag
+  and drop, resize handle and selection as on a grid). DOM order is tree order.
+- Move handle: a 40×12 grip pill centred on the tile frame's top edge, `move` cursor, shown while the tile is hovered
+  or holds focus under a fine pointer (always under `(pointer: coarse)`), only where
+  `workspace.card.setPosition` is accepted. A focusable button named "Move {title}"
+  (`moveTile`) with the position "column 3, row 2" (`tilePositionText`, 1-based) as its
+  description.
+  - Drag: moves the tile frame by whole cells (a transform; no layout shift), held at column and
+    row 0; the release makes one `workspace.card.setPosition { cardId, x, y }` (none when
+    unchanged); Escape cancels (and is not a zoom out). The press never starts a card drag
+    (`data-no-drag`; its presses and clicks stop at it).
+  - Keys: ←/→/↑/↓ one cell, Shift+arrows four, each one call, held at 0; the handle keeps focus.
+- A move raises the tile (`z`, decision 255). The layout picker (§4.4) offers "Canvas" for a
+  container (not a query card); switching away keeps `positions`, so switching back restores them.
 
 ## 2 Navigation
 
@@ -404,7 +470,12 @@ Size (decision 214) is a submenu "Size of {title}": one `menuitemradio` per `til
 its span as a second line, checked on the span the tile resolves to, each `workspace.card.setTile
 {cardId, cols, rows}`; then, only while an override exists where `tiles.storage` keeps it
 (`CardNode.tile`, or the parent's `childSpans` entry), a separator and "Reset to default"
-(`setTile {cardId}`). It is left out with `resize.menu: false`, when no preset fits, on root and
+(`setTile {cardId}`). A type with two or more `tileShapes` (decision 257) adds a separator and
+one `menuitemradio` per shape ("Rectangle", "Circle", "Pill", "Hexagon", in `tileShapes` order),
+checked on the resolved shape, each `setTile {cardId, shape}`. With breakpoints (§1.6.2) each
+call carries the grid's active `breakpoint`, the checks read the spans there, Reset shows while
+that breakpoint (or `base`) has an override, and the Size item's second line is "For this width"
+(`tileSizeForWidth`). It is left out with `resize.menu: false`, when no preset fits, on root and
 bin items, for a type with `resizable: false`, and when the parent's grid does not honour spans
 (`scope.layouts`, `scope.docked`, `spans: "off"`); a refused reset call (a locked card) disables
 it with the reason.
@@ -968,7 +1039,7 @@ follow them.
 | Note | `noteText`, `notePlaceholder`, `noteEmpty` |
 | File | `fileDownload`, `fileReplace`, `fileUpload`, `fileNone`, `fileUnavailable`, `fileUploading`, `filePreview` `{name}` |
 | Share, Settings | `linkLabel`, `linkNote`, `settingsChildren`, `settingsLinks` |
-| Card menu | `cardMenuOf`, `rename`, `pinToPanel`, `unpinFromPanel`, `moveUp`, `moveDown`, `tileSize` "Size", `tileSizeOf` "Size of {title}", `tileSpanLine` "{cols}×{rows}", `tileSizeReset` "Reset to default",  `copyLink`, `moveTo`, `duplicate`, `settings`, `deleteCard`, `archive`, `history` "History"; empty state `addNote`, `importWorkspace`, `linkExisting` |
+| Card menu | `cardMenuOf`, `rename`, `pinToPanel`, `unpinFromPanel`, `moveUp`, `moveDown`, `tileSize` "Size", `tileSizeOf` "Size of {title}", `tileSpanLine` "{cols}×{rows}", `tileSizeReset` "Reset to default", `tileSizeForWidth` "For this width", `tileShapeRect` "Rectangle", `tileShapeCircle` "Circle", `tileShapePill` "Pill", `tileShapeHexagon` "Hexagon",  `copyLink`, `moveTo`, `duplicate`, `settings`, `deleteCard`, `archive`, `history` "History"; empty state `addNote`, `importWorkspace`, `linkExisting` |
 | Selection | `bulkMenuOf` "Actions for {n} cards", `selectedCount` "{n} selected", `trashedMany` "Moved {n} cards to the trash", `archivedMany` "Archived {n} cards", `movedMany` "Moved {n} cards to {parent}", `moveManyTitle` "Move {n} cards to…" |
 | Picker | `moveTitle`, `copyTitle`, `linkPickerTitle`, `pickerMode`, `pickerMove`, `pickerCopy`, `pickerList`, `pickerRowIn`, `pickerFilter`, `linkExisting` |
 | Link views | `linkBadge`, `linkBroken`, `linkBrokenBody`, `linkNoAccess`, `openTarget` |
