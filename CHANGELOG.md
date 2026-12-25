@@ -11,6 +11,11 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+### Fixed
+
+- The assistant panel sends with the provider it shows: a provider that changes or finishes
+  loading is used by the next message at once, not only after the panel's next render.
+
 ## [0.6.0] - 2026-12-25
 
 ### Added
