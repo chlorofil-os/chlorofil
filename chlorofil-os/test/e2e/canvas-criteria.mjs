@@ -218,13 +218,19 @@ await criterion("K3", async () => {
   const { page, ids } = await stage();
   const [a, b] = ids;
   const r = await call(page, "workspace.card.setPosition", { cardId: b, x: 3, y: 1 });
-  const top = await itemAt(page, b, 3, 1);
-  const under = await itemOf(page, a);
-  const overlap =
+  let top = await itemAt(page, b, 3, 1);
+  let under = await itemOf(page, a);
+  const overlaps = () =>
     top &&
     under &&
     Math.abs(top.box.left - under.box.left) < 1 &&
     Math.abs(top.box.top - under.box.top) < 1;
+  // The boxes settle a frame or two after the cell lands (a slow host reads them mid-layout).
+  await until(async () => {
+    [top, under] = [await itemOf(page, b), await itemOf(page, a)];
+    return overlaps();
+  }, 2000);
+  const overlap = overlaps();
   R.record(
     "K3 a tile placed on another overlaps it and stacks above it (z raised to 1)",
     !r.isError &&
