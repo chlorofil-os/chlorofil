@@ -2,6 +2,7 @@
  * The assistant card's data (spec 08-assistant §1): the conversation, as `core/assistant/loop.ts`
  * keeps it. Pure checks only, so the type's registration loads none of the loop.
  */
+import { isUserContent } from "@/core/assistant/parts";
 import type { Conversation } from "@/core/assistant/loop";
 import { MAX_CONVERSATION_BYTES } from "@/core/assistant/limits";
 
@@ -32,10 +33,10 @@ const isCall = (c: unknown) => isObject(c) && isString(c["id"]) && isString(c["n
 
 /** One provider message (spec 08-assistant §5 `AssistantMessage`), with the fields of its role. */
 function isMessage(m: unknown): boolean {
-  if (!isObject(m) || !isString(m["content"])) return false;
+  if (!isObject(m)) return false;
+  if (m["role"] === "user") return isUserContent(m["content"]);
+  if (!isString(m["content"])) return false;
   switch (m["role"]) {
-    case "user":
-      return true;
     case "assistant":
       return optional(m["toolCalls"], (calls) => Array.isArray(calls) && calls.every(isCall));
     case "tool":

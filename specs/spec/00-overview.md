@@ -45,7 +45,9 @@ on; domain features are the application's (decision 110). What belongs to an app
 | --- | --- |
 | Card | Node of the workspace tree: id, title, type, type-owned JSON `data`, capabilities, meta stamps, ordered children (01-model §1). |
 | Root | The single top card, id `"root"`; never deleted, moved or zoomed out of. |
-| Workspace | One tree with its UI state and audit log (01-model §9). |
+| Workspace | One tree with its UI state and audit log, in exactly one tenant (01-model §9). |
+| Tenant | The account boundary: owns workspaces and has members (`member`, `admin`); locally one tenant `local` (decision 248). |
+| User | The `/me` principal; belongs to tenants, holds root grants on workspaces (decision 249). |
 | Card type | Registry key selecting how a card renders and what its `data` means; `CardTypeDef` (02-card-types). |
 | Leaf type | A type with `leaf: true`: no children, rendered inside its parent's view and layout rows, not a tree row; still a card (decision 156). |
 | Stage | The main area; renders the focused card at full size. |
@@ -126,7 +128,8 @@ The framework provides none of these; the application developer builds them on i
 In: the card tree and its rules, the registry and built-in types, the view contract and adapters,
 layouts, selection and batch actions, facts, references and query, saved views, locks, bins,
 history, attachments, private paths, the command registry, the shells, persistence, the backend
-contract with sync and sharing, the assistant plumbing, multiple workspaces per mount.
+contract with sync and sharing, the assistant plumbing, multiple workspaces per mount, tenants and
+their members.
 
 Out:
 
@@ -141,9 +144,8 @@ Out:
 - Third-party code in the shell's realm: third-party card types run only as iframe cards.
 - Navigation panel rows as drag sources or drop targets; bottom tab bar, on-screen previous /
   next sibling buttons.
-- Across workspaces: moving, copying, referencing and searching; organisation spaces above
-  workspaces (`GET /workspaces` lists what the caller may see); background live sync of inactive
-  workspaces.
+- Across workspaces: moving, copying, referencing and searching; background live sync of inactive
+  workspaces. Above tenants: teams, billing, plans, SSO and branding (applications, decision 248).
 - New runtime dependencies (router, state library, UI kit); Vitest is dev-only (decision 109).
 - Angular and Preact in `chlorofil-os`, any framework as a runtime dependency (Vue, Svelte, Solid,
   Lit are dev dependencies; decisions 88, 147); an Angular adapter; server-side rendering of

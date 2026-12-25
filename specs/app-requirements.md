@@ -11,8 +11,8 @@ What belongs to an application built on ChloroFilOS, and what the framework prov
   [00-overview §6](spec/00-overview.md); what stays the developer's:
   [00-overview §4](spec/00-overview.md).
 - **Application:** anything that needs knowledge of a domain: tasks, projects, clients, sprints,
-  time, due dates, assignees, @mentions in content, reports, domain dashboards, accounts, teams
-  and billing.
+  time, due dates, assignees, @mentions in content, reports, domain dashboards, teams, billing,
+  plans, SSO and branding (tenants, users and members are the framework's, decision 248).
 - **Test:** a framework item is generic over all card types and domains, or is a contract,
   provision or API. Everything else is the application's.
 
@@ -30,6 +30,24 @@ What belongs to an application built on ChloroFilOS, and what the framework prov
 | Templates | the `templates` card and `workspace.template.use` | [02-card-types §4](spec/02-card-types.md) |
 | Files | the `file` type on contract level L5 | [06-persistence-sync §10](spec/06-persistence-sync.md) |
 | Exports | `workspace.export`, Markdown export, `workspace.card.query { format }` | [06-persistence-sync §3](spec/06-persistence-sync.md) |
+| Accounts, tenants and members | tenants above workspaces, `/me`, root grants as workspace membership, `workspace.tenant.*`, `workspace.members.*` (decisions 248–253) | [01-model §9](spec/01-model.md), [06-persistence-sync §5.5](spec/06-persistence-sync.md) |
+| Workspaces with different roots (A-1) | `WorkspaceEntry.rootType`, the mount's `rootTypes`, `workspace.directory.create { rootType }` (decision 298) | [01-model §9](spec/01-model.md), [09-architecture §5.1](spec/09-architecture.md) |
+| The card's workspace in a view (A-2) | `ctx.workspaceId` (decision 299) | [03-views §1.1](spec/03-views.md) |
+| A deleted workspace (A-7) | 410 `workspace-gone`: the client drops the workspace and its local copy, never re-seeds it (decision 300) | [06-persistence-sync §9.6](spec/06-persistence-sync.md) |
 
 A missing provision is a framework feature request; the domain feature itself stays in the
 application.
+
+## Requested by applications
+
+Provisions an application needs and the framework does not have yet. Each row names the
+application, the need, the current workaround and what breaks without it. The owner decides
+whether and when a row becomes a framework decision; until then the application keeps its
+workaround and never patches the framework.
+
+| # | Application | Need | Workaround in the application | Impact without it |
+| --- | --- | --- | --- | --- |
+| A-3 | calc-v2 (N2) | Server-backed or async tools the assistant can call (for example "save this quote", "list my commissions") | view-level fetch plus pure `adopt` / `refresh` actions; an optional separate domain MCP edge | the assistant cannot act on domain data that lives behind the application's API |
+| A-4 | calc-v2 (N4) | Non-sum fact aggregation in rollups: `min`, `max`, earliest date | the parent computes it in its own `summarize` over direct children only | "cheapest premium", "next renewal" and "earliest expiry" cannot roll up through nested cards |
+| A-5 | calc-v2 (N6) | Templates scoped to a subtree or a card type | one template set per workspace; presets as `defaultData` | per-class presets cannot be offered as templates |
+| A-6 | calc-v2 (N7) | Field-level read restriction inside a card | keep PII and KYC out of cards; store ids and cached summaries only | any reader of a card sees all its data |

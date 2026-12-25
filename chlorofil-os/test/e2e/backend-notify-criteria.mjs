@@ -1488,12 +1488,15 @@ async function notificationsSuite() {
             ),
           10000,
         );
-        await call(late.page, "ui.activity.open");
-        await late.page
+        const opened = await call(late.page, "ui.activity.open");
+        const listShown = await late.page
           .locator("main [data-activity-list]")
           .first()
           .waitFor({ timeout: 15000 })
-          .catch(() => undefined);
+          .then(
+            () => true,
+            () => false,
+          );
         const feed = await waitFor(
           () => fakeLog.some((l) => /^GET \/workspaces\/[^ /]+\/activity\?/.test(l)),
           15000,
@@ -1507,8 +1510,18 @@ async function notificationsSuite() {
             !!after &&
             !notified.isError &&
             !!writable &&
+            !opened.isError &&
+            listShown &&
             !!feed,
-          detail: J({ before, after, notified: notified.data, writable, feed }),
+          detail: J({
+            before,
+            after,
+            notified: notified.data,
+            writable,
+            opened,
+            listShown,
+            feed,
+          }),
         };
       },
     );

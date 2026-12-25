@@ -947,6 +947,7 @@ function capabilities() {
         ? { assistantMaxRequestBytes: MAX_DOCUMENT_BYTES, assistantMaxTools: MAX_ASSISTANT_TOOLS }
         : {}),
       ...(HISTORY ? { historyRetentionSeconds: HISTORY_RETENTION } : {}),
+      ...(BLOBS && ASSISTANT ? { assistantAttachmentMimes: ATTACHMENT_MIMES, assistantMaxAttachments: 4, assistantMaxAttachmentBytes: MAX_BLOB_BYTES } : {}),
       ...(BLOBS ? { maxBlobBytes: MAX_BLOB_BYTES } : {}),
     },
     ...(NOTIFICATIONS
@@ -2992,16 +2993,35 @@ function workspaceChannels(wsId, user) {
 /* ------------------------------------------------------------------ assistant */
 
 const MESSAGE_ROLES = ["user", "assistant", "tool"];
+const ATTACHMENT_MIMES = ["image/jpeg", "image/png", "image/webp", "text/plain", "audio/webm"];
+
+/** Validate references against the receiving workspace before consuming a scripted turn. */
+function validParts(ws, parts) {
+  if (!Array.isArray(parts) || !parts.length) return false;
+  let files = 0;
+  return parts.every((p) => {
+    if (!isObject(p)) return false;
+    if (p.type === "text") return typeof p.text === "string";
+    if (p.type === "card") return typeof p.cardId === "string" && !!p.cardId && typeof p.title === "string";
+    if (p.type !== "file" || typeof p.name !== "string" || typeof p.blobId !== "string") return false;
+    const stored = blobs.get(`${ws.id}/${p.blobId}`);
+    if (!BLOBS || ++files > 4 || !stored || !ATTACHMENT_MIMES.includes(p.mime) ||
+        stored.mime !== p.mime || stored.bytes.length !== p.size) {
+      throw problem(422, "unsupported-attachment", "Unsupported attachment");
+    }
+    return true;
+  });
+}
 const TOOL_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** The `AssistantTurnRequest` problem of `body` as `[pointer, detail]`, or null. */
-function turnProblem(body) {
+function turnProblem(body, ws) {
   if (!isObject(body)) return ["", "body must be an object"];
   const { messages, tools } = body;
   if (!Array.isArray(messages) || messages.length === 0) return ["/messages", "messages must be a non-empty array"];
   for (const [i, m] of messages.entries()) {
-    if (!isObject(m) || !MESSAGE_ROLES.includes(m.role) || typeof m.content !== "string") {
-      return [`/messages/${i}`, "a message needs role user, assistant or tool and string content"];
+    if (!isObject(m) || !MESSAGE_ROLES.includes(m.role) || (typeof m.content !== "string" && !(m.role === "user" && validParts(ws, m.content)))) {
+      return [`/messages/${i}`, "invalid message role or content"];
     }
   }
   if (!Array.isArray(tools)) return ["/tools", "tools must be an array"];
@@ -3023,10 +3043,11 @@ function assistantTurn(res, wsId, body, user) {
   if (!ASSISTANT) throw notImplemented("Feature assistant");
   const ws = workspaceOr404(wsId);
   need(ws, user, "root", "viewer");
-  const bad = turnProblem(body);
+  const bad = turnProblem(body, ws);
   if (bad) throw invalid(...bad);
   const n = scriptAt++;
-  const step = SCRIPT[n] ?? { text: "The script has no more turns." };
+  const content = body.messages.at(-1).content;
+  const step = SCRIPT[n] ?? { text: Array.isArray(content) ? JSON.stringify(content) : "The script has no more turns." };
   const last = body.messages.at(-1).role;
   console.log(`assistant turn ${n + 1} messages=${body.messages.length} last=${last}`);
   if (typeof step.status === "number") {

@@ -5,3 +5,6 @@
 
 /** The conversation kept in an assistant card's data, serialised; oldest user turns go first. */
 export const MAX_CONVERSATION_BYTES = 65536;
+
+export const MAX_CARD_PARTS = 10;
+export const MAX_FILE_PARTS = 4;

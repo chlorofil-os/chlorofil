@@ -2,7 +2,7 @@
   "name": "chlorofil-os",
   "private": true,
   "license": "MIT",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "type": "module",
   "workspaces": [
     "packages/*"
@@ -70,5 +70,10 @@
   "allowScripts": {
     "esbuild@0.25.12": true,
     "@scarf/scarf": false
+  },
+  "overrides": {
+    "babel-plugin-jsx-dom-expressions": {
+      "parse5": "8.1.1"
+    }
   }
 }

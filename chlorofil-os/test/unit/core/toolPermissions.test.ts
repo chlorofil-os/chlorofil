@@ -50,7 +50,7 @@ const TOOLS = [
   tool("workspace.card.get", "read", AGENTS),
   tool("workspace.card.rename", "write", AGENTS),
   tool("workspace.card.delete", "destructive", AGENTS),
-  tool("workspace.card.trash", "write", ["ui", "assistant"]),
+  tool("workspace.card.archive", "write", ["ui", "assistant"]),
   tool("workspace.notify", "write", AGENTS, true),
   tool("card.note.append", "write", [...AGENTS, "iframe"]),
   tool("ui.theme.set", "write", ["ui"]),
@@ -82,7 +82,7 @@ describe("toolPermissionRows", () => {
 
   it("marks tools a caller is not offered hidden and leaves out tools only ui sees", () => {
     const rows = toolPermissionRows(TOOLS, NONE);
-    expect(cell(rows, "workspace.card.trash", "external")).toEqual({ state: "hidden" });
+    expect(cell(rows, "workspace.card.archive", "external")).toEqual({ state: "hidden" });
     expect(cell(rows, "card.note.append", "iframe")).toEqual({ state: "runs" });
     expect(cell(rows, "card.note.append", "card")).toEqual({ state: "hidden" });
     expect(cell(rows, "workspace.notify", "card")).toEqual({ state: "asksSometimes" });
@@ -134,8 +134,8 @@ describe("toolPermissionRows", () => {
       "workspace.card.get",
       "workspace.card.rename",
       "card.note.append",
+      "workspace.card.archive",
       "workspace.card.delete",
-      "workspace.card.trash",
       "workspace.notify",
     ]);
   });

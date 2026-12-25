@@ -20,6 +20,7 @@ export interface ThemeContext { mode: "dark" | "light" }   // the theme in effec
 
 export interface BaseContext {
   id: CardId;
+  workspaceId: WorkspaceId;            // the card's workspace (decision 299)
   meta: CardMeta;                       // incl. createdAt/By, updatedAt/By (decision 150)
   theme: ThemeContext;
   signal: AbortSignal;                  // one object per mount; aborted after unmount

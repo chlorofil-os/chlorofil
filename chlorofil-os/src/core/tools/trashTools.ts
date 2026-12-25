@@ -140,7 +140,7 @@ export function registerTrashTools(
       inputSchema: CARD_ARGS,
       outputSchema: MOVE_OUTPUT,
       annotations: MUTATING,
-      exposedTo: ["ui", "assistant"],
+      exposedTo: ["ui", "assistant", "external"],
       sync: true,
       ...eachCard(
         (state, id) => trashProblem(state.tree, id),
@@ -176,7 +176,7 @@ export function registerTrashTools(
       inputSchema: CARD_ARGS,
       outputSchema: MOVE_OUTPUT,
       annotations: MUTATING,
-      exposedTo: ["ui", "assistant"],
+      exposedTo: ["ui", "assistant", "external"],
       sync: true,
       ...eachCard(
         (state, id) => {

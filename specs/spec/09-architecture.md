@@ -209,14 +209,16 @@ the native ones included (decision 222), offers and exposes to the e2e suites:
 ### 5.1 `mountChlorofil`
 
 `mountChlorofil(element, options: MountOptions): ChlorofilMount`;
-`MountOptions = BootOptions & ShellOptions & AppHostOptions & { assistant?; workspaces? }`.
+`MountOptions = BootOptions & ShellOptions & AppHostOptions & { assistant? }`.
 
 ```ts
 interface BootOptions {
-  storage?: BootStorage;        // { workspace: StorageAdapter; audit }; default chlorofil:* keys
-  backend?: HttpStorageConfig;  // absent = local adapter
-  seed?: (registry: CommandRegistry) => Promise<void>; // fresh workspace only (multi: 06 §2.2); not audited
-  rootType?: string;            // default "container"
+  directory?: WorkspaceDirectory; // default local (chlorofil:* keys), or the backend's with `backend`
+  backend?: HttpStorageConfig;  // absent = local adapters
+  maxLoaded?: number;           // loaded workspaces, default 5 (01-model §9)
+  seed?: (registry: CommandRegistry) => Promise<void>; // the first workspace only (06 §2.2); not audited
+  rootType?: string;            // a new workspace's root type, default "container"
+  rootTypes?: string[];         // root types a workspace may have, default [rootType] (decision 298)
   builtInTypes?: boolean;       // default true
   flags?: Partial<Flags>;       // default all off; external.webmcp, iframe.appTools, assistant.a2ui, assistant.htmlApps
   tiles?: TileOptions;          // ShellOptions.tiles, which workspace.card.setTile enforces (decision 212)
@@ -236,7 +238,6 @@ interface ShellOptions {
 interface AppHostOptions { sandboxOrigin?: string } // serves @chlorofil-os/core/sandbox-proxy.html
 type AssistantOptions = false | { provider: ModelProvider }
   | { endpoint: AssistantEndpoint; requireFeature?: boolean };
-type WorkspacesOption = true | { directory?: WorkspaceDirectory; maxLoaded?: number }; // default 5
 interface ChlorofilMount {      // decision 175; names as <chlorofil-workspace>'s (§5.2)
   readonly store: WorkspaceStore | undefined;      // undefined until booted and after unmount
   readonly commands: CommandRegistry | undefined;  // callTool, listTools, … (07-commands)
@@ -252,27 +253,31 @@ interface ChlorofilMount {      // decision 175; names as <chlorofil-workspace>'
   resolved and the caller's role on the root is known: at once without roles (local adapter,
   backend without L4), else when `SyncStatus.access` answers the root (06 §9.1; cards are
   read-only until then). It never rejects: a failed boot goes to `onError` and the shell's Try
-  again can still boot it; after `unmount` it no longer resolves. `seed` runs only on a fresh
-  workspace (and in multi-workspace mode on the one the boot creates, 06 §2.2); an application
-  that seeds a backend workspace it did not create awaits `ready` and seeds idempotently itself
-  (the framework does not seed a backend workspace whose root has no children).
+  again can still boot it; after `unmount` it no longer resolves. `seed` runs only on the first
+  workspace, the one the boot creates in an empty directory (06 §2.2); an application that seeds
+  a backend workspace it did not create awaits `ready` and seeds idempotently itself (the
+  framework does not seed a backend workspace whose root has no children).
 - `hold(reason)`: work that outlives its card view (an upload engine) holds the page: the shell
   shows `reason` in its chrome and a `beforeunload` guard asks the browser to confirm leaving,
   until `release()` (05-shell §1.5). A view's own work uses `ctx.holdPage` (03-views §1.7).
 
 - `onError` gets every failure the shell shows (view throw, `reportError`, lazy load failure,
   boot failure); a throwing hook is logged. No telemetry (decision 100).
-- Storage factories: `createLocalStorageAdapter(key = "chlorofil:workspace")`,
-  `createLocalAuditStorage(key = "chlorofil:audit:local")`.
+- Always multi-workspace (decision 250): there is no single-workspace mode, `storage` option or
+  `chlorofil:workspace` key. Directory factories `createLocalWorkspaceDirectory(prefix =
+  "chlorofil")` (one tenant `local`, keys 06 §1.4), `createBackendWorkspaceDirectory(config)` and
+  `createFixedWorkspaceDirectory(storage, { id?, title? })` (exactly one workspace on a given
+  `BootStorage`, no create or delete, as an L0 backend's); a custom directory supplies each
+  workspace's adapter through `adapterFor`. Storage factories `createLocalStorageAdapter(key)`,
+  `createLocalAuditStorage(key)` build such storage on an app's own keys.
 - `assistant` absent: with `backend`, `{ endpoint: backend, requireFeature: true }`; else none.
   While no provider resolves the shell offers no assistant (decision 116). Dev builds, all shells:
   `?assistant=dev` and `window.__chlorofil.assistant.useStub(script)` (decision 89).
-- `workspaces`: directory default local, or the backend's with `backend`; `storage` unused.
-  Factories `createLocalWorkspaceDirectory(prefix?)`, `createBackendWorkspaceDirectory(config)`.
-  The default assistant endpoint follows the active workspace (decisions 108, 143).
-- App types register before mount; an unregistered `rootType` fails the mount. Built-in types are
-  shared and ref-counted across mounts. A stored root of another type fails the load: one
-  `console.warn`, a fresh workspace, audit log cleared, `seed` runs.
+- The default assistant endpoint follows the active workspace (decisions 108, 143).
+- App types register before mount; an unregistered `rootType` or `rootTypes` entry fails the
+  mount. Built-in types are shared and ref-counted across mounts. A stored root outside
+  `rootTypes` fails the load: one `console.warn`, a fresh workspace of its entry's root type,
+  audit log cleared, `seed` runs on the first workspace (decision 298).
 - Runtime config (`loadRuntimeConfig`) is the application's (decision 96).
 
 ### 5.2 `<chlorofil-workspace>`
@@ -281,12 +286,12 @@ Whole shell in a shadow root, vanilla DOM on core and shell-common.
 
 | Kind | Name | Meaning |
 | --- | --- | --- |
-| attribute | `storage-key` | default `chlorofil:workspace` |
+| attribute | `storage-prefix` | the local directory's key prefix, default `chlorofil` (06 §1.4) |
 | attribute | `routing` | `hash` (default) or `none`: no hash sync, Back/Forward never possible |
 | attribute | `layout`, `layout-user-can-change` | `cards`/`classic`; `true`/`false` |
-| attribute | `workspaces`, `workspace-id` | multi-workspace on; active workspace set by the host |
+| attribute | `workspace-id` | active workspace set by the host |
 | attribute | `motion-scale` | the motion scale on the host (decision 207); wins over `options.motionScale`, applies in place |
-| property | `registry`, `storage`, `options` (`MountOptions`; `options.tiles` puts its geometry on the host, decision 212; `options.cardStyleSheets` adopted in its and every card's shadow root, §5.4), `directory` | inputs |
+| property | `registry`, `options` (`MountOptions`; `options.tiles` puts its geometry on the host, decision 212; `options.cardStyleSheets` adopted in its and every card's shadow root, §5.4), `directory` | inputs |
 | property | `store`, `commands` | read-only |
 | property | `ready` | read-only `Promise<void>`, as `ChlorofilMount.ready` (§5.1, decision 267); once it resolved, a restart (an input change, a reconnect) hands out a new one |
 | method | `focusCard(id)` | |
@@ -327,9 +332,8 @@ standalone card has no `⋮` or card menu); attributes `size` (`full` | `thumbna
 
 The Web Components shell (§5.2) as each framework's own component (decisions 222, 238, 280), in that
 framework's package; the shell, its DOM and behaviour are the element's. A wrapper takes the
-element's inputs as camelCase props (`registry`, `storage`, `directory`, `options`,
-`iconResolver`, `storageKey`, `routing`, `layout`, `layoutUserCanChange`, `workspaces`,
-`workspaceId`, `motionScale`), puts them on the element before it is inserted (it starts once
+element's inputs as camelCase props (`registry`, `directory`, `options`, `iconResolver`,
+`storagePrefix`, `routing`, `layout`, `layoutUserCanChange`, `workspaceId`, `motionScale`), puts them on the element before it is inserted (it starts once
 with them) and sets a property again only when it changes identity (each property set restarts
 the shell). The events reach the framework's handlers with the event's `detail`.
 

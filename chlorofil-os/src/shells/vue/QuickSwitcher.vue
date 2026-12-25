@@ -91,6 +91,7 @@ const back = () => {
           "
           :aria-label="label"
           :placeholder="strings.jumpPlaceholder"
+          spellcheck="false"
           :value="snapshot.query"
           class="w-full bg-transparent px-1 py-1 text-base text-foreground placeholder:text-muted-foreground focus:outline-none"
           @input="onInput"

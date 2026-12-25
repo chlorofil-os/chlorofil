@@ -18,6 +18,9 @@ import { type HttpClient, problemOf } from "./httpClient";
 
 /** `services.blobs`: the backend's blob store while it advertises L5. */
 export interface BlobsApi extends BlobStore {
+  readonly attachments?: () =>
+    | { mimes: readonly string[]; maxFiles: number; maxBytes: number }
+    | undefined;
   /**
    * `POST …/blobs` with the bytes of `file` (its type as `Content-Type`): the stored blob. Rejects
    * with a ProblemError (413 over `limits.maxBlobBytes`), fetch's TypeError on the network.
@@ -40,6 +43,15 @@ export function createBlobsApi(client: HttpClient): BlobsApi {
   return {
     available,
     maxBytes,
+    attachments: () => {
+      const limits = client.caps()?.limits;
+      if (!available() || !limits?.assistantAttachmentMimes?.length) return undefined;
+      return {
+        mimes: limits.assistantAttachmentMimes,
+        maxFiles: limits.assistantMaxAttachments ?? 4,
+        maxBytes: Math.min(limits.assistantMaxAttachmentBytes ?? Infinity, maxBytes() ?? Infinity),
+      };
+    },
     async upload(file) {
       const res = await client.request("POST", `${client.wsPath}/blobs`, { body: file });
       if (!res.ok) throw new ProblemError(await problemOf(res));

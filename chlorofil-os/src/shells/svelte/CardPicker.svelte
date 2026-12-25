@@ -102,6 +102,7 @@
       aria-autocomplete="list"
       aria-activedescendant={picker.rows[picker.active] ? rowId(picker.active) : undefined}
       placeholder={strings.pickerFilter}
+      spellcheck={false}
       value={picker.query}
       class={cn(fieldInput, "w-full shrink-0")}
       oninput={onInput}

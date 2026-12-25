@@ -171,6 +171,7 @@ export function MovePicker({
           aria-autocomplete="list"
           aria-activedescendant={activeRow ? `${optionId}-${activeIndex}` : undefined}
           placeholder={strings.pickerFilter}
+          spellCheck={false}
           value={query}
           onChange={(e) => {
             setQuery(e.currentTarget.value);

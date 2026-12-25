@@ -92,6 +92,7 @@ function SwitcherDialog({
               aria-activedescendant={activeIndex < 0 ? undefined : `${optionId}-${activeIndex}`}
               aria-label={jumpLabel(strings)}
               placeholder={strings.jumpPlaceholder}
+              spellCheck={false}
               value={query}
               onChange={(e) => controller.setQuery(e.target.value)}
               onKeyDown={(e) => {

@@ -59,7 +59,7 @@ menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their too
 
 | Group | Items |
 | --- | --- |
-| Workspaces | per workspace a `menuitemradio` (`workspace.directory.open`); New workspace…; Manage workspaces… (more than one workspace) |
+| Workspaces | the active tenant's name with Switch tenant ▸ (a `menuitemradio` per tenant, `workspace.tenant.open`; more than one tenant); per workspace a `menuitemradio` (`workspace.directory.open`); New workspace…; Manage workspaces… |
 | Navigate | Jump to card… (`ui.switcher.open`); Show / Hide navigation panel (`ui.panel.toggle`); Templates; Activity (`ui.activity.open`, focuses the activity card, §5.2); Notification settings… (`ui.notifications.open`); Keyboard shortcuts (`ui.shortcuts.open`, focuses the shortcuts card, §5.4); Tool approvals (`ui.approvals.open`, focuses the approvals card, §5.6); Debug (`ui.debug.open`, focuses the debug card, §5.5) |
 | View | Theme (`ui.theme.set`); Layout: Cards / Classic (`menuitemradio`, `ui.layout.set`) |
 | Data | Export (`workspace.export`), Export as Markdown, Import… (`workspace.import`) |
@@ -69,8 +69,16 @@ menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their too
 - From `sm`: two columns (Workspaces + Navigate | the rest), status under both. Grows to 8px
   above the viewport bottom (≥ 60vh, `menuFitBelow`), then scrolls (decision 144).
 - Save-failure banner `role="alert"`; `<html data-save-failed>` while shown.
-- Manage workspaces (decision 108): open, rename, delete (confirmed; never the last), create by
-  title; markers `activeWorkspaceBadge`, `workspacePending`. A switch announces `openedWorkspace`.
+- Manage workspaces (decisions 108, 253): tabs **Workspaces** (open, rename, delete — confirmed,
+  never the last, only with root `owner` or tenant `admin` —, create by title and, with more than
+  one of the mount's `rootTypes`, root type) and **Members** (`workspace.members.*`: scope
+  Workspace (the active workspace's root grants) or Tenant (tenant `admin` only); name, email,
+  role select, Remove; invite by email; `lastOwner` / `lastAdmin` inline; read-only without the
+  role; hidden below L4). A tenant picker heads the dialog with more than one tenant. Markers
+  `activeWorkspaceBadge`, `workspacePending`. A switch announces `openedWorkspace`, a tenant switch
+  `openedTenant`.
+- Account: the panel's workspace header shows `me.name` (avatar initial) and opens the workspace
+  menu; tenant chrome (name, Switch tenant, the picker) is hidden with one tenant, and locally.
 
 ### 1.4 Dock
 

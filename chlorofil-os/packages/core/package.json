@@ -1,6 +1,6 @@
 {
   "name": "@chlorofil-os/core",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "description": "ChloroFilOS core: model, store, command registry, card-type registry and browser modules; framework-free, no dependencies.",
   "keywords": [
     "chlorofil",
@@ -31,9 +31,12 @@
     "./a2ui.js": "./dist/a2ui.js",
     "./access.js": "./dist/access.js",
     "./assistant/appInbox.js": "./dist/assistant/appInbox.js",
+    "./assistant/context.js": "./dist/assistant/context.js",
     "./assistant/limits.js": "./dist/assistant/limits.js",
     "./assistant/loop.js": "./dist/assistant/loop.js",
+    "./assistant/parts.js": "./dist/assistant/parts.js",
     "./assistant/provider.js": "./dist/assistant/provider.js",
+    "./blobs.js": "./dist/blobs.js",
     "./browser/appBridge.js": "./dist/browser/appBridge.js",
     "./browser/appHost.js": "./dist/browser/appHost.js",
     "./browser/blobs.js": "./dist/browser/blobs.js",

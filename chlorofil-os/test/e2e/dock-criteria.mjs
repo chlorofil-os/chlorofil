@@ -55,6 +55,7 @@ import {
   launch,
   settleAnimations,
   settleStage,
+  sleep,
   waitStage,
   J,
   untilWith,
@@ -350,6 +351,23 @@ await criterion("S", async () => {
     text: el.innerText,
     live: !!el.querySelector("[data-size]"),
   }));
+  /** The card-actions button's effective opacity: its own and every ancestor's up to the tile. */
+  const menuOpacity = () =>
+    tile.locator(`[data-card-menu-button="${c}"]`).evaluate((b) => {
+      let opacity = 1;
+      for (let el = b; el && !el.hasAttribute("data-docked-tile"); el = el.parentElement)
+        opacity *= Number(getComputedStyle(el).opacity);
+      return String(opacity);
+    });
+  await page.locator("main h1").focus();
+  await page.locator("main h1").hover();
+  await sleep(250);
+  const menuIdleOpacity = await menuOpacity();
+  await tile.getByRole("button", { name: "Show in dock" }).hover();
+  await sleep(250);
+  const menuHoverOpacity = await menuOpacity();
+  await page.locator("main h1").hover();
+  await frames(page, 2);
   const footerAfter = await footerOf(c);
   const items = await menuItems(page, c);
   R.record(
@@ -362,6 +380,11 @@ await criterion("S", async () => {
       items.includes("Undock") &&
       !items.includes("Dock to side"),
     J({ placeholder, footerBefore, footerAfter, items }),
+  );
+  R.record(
+    "S2b the docked placeholder tile's card-actions button hides at rest and reveals on hover, matching regular tiles",
+    menuIdleOpacity === "0" && menuHoverOpacity === "1",
+    J({ menuIdleOpacity, menuHoverOpacity }),
   );
 
   /**

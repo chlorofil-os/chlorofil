@@ -1,3 +1,4 @@
+import { assistantFiles } from "@/shell-common/assistantFiles";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { createPageHolds, createValue, type ErrorInfo, messageOf, type PageHolds } from "@/core";
 import type { AssistantSource } from "@/core/assistant/provider";
@@ -133,6 +134,7 @@ export function WorkspaceProvider({
               store: boot.store,
               source: assistant,
               scope: boot.assistantScope,
+              ...assistantFiles(boot, () => shown.workspace.services?.blobs),
               cancelConfirm,
               apps: inbox,
             },

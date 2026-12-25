@@ -394,17 +394,29 @@ the card (decision 165):
 - A full view reads a missing private path as absent; writing it from a lower grant is refused
   `privatePath`.
 
-## 9 Workspaces
+## 9 Workspaces and tenants
 
-With the mount option `workspaces` (absent = one workspace on the single-workspace keys) one store
-holds every loaded workspace (decisions 105–108, 143).
+Always on (decisions 105–108, 143, 248–250, 298): one store holds the active tenant's loaded
+workspaces. A tenant is the account boundary: it owns workspaces and has members. A user is the
+`/me` principal and belongs to tenants. A workspace is one tree and belongs to exactly one tenant,
+fixed at creation (moving it is an export and an import). Without a backend there is one implicit
+tenant `local` (name "Local") and one user `local` holding every role.
 
 ```ts
 export interface WorkspacesState {
+  me: WorkspaceUser;                    // GET /me { id, name, email?, avatarUrl? }; locally { id: "local", name: "You" }
+  tenants: TenantEntry[];               // { id, name, role: "member" | "admin" }; locally [local]
+  activeTenant: TenantId;
   active: WorkspaceId;
   spaces: Record<WorkspaceId, WorkspaceSlot>;
-  directory: WorkspaceEntry[];          // { id, title, createdAt, openedAt, pending? }
-  device?: DevicePrefs;                 // set with the directory on (decision 106)
+  directory: WorkspaceEntry[];          // the active tenant's workspaces
+  device: DevicePrefs;                  // decision 106
+}
+interface WorkspaceEntry {
+  id: WorkspaceId; tenantId: TenantId; title: string; createdAt: string; openedAt: string;
+  rootType?: string;                    // decision 298; absent = the mount's rootType
+  role?: Role;                          // the caller's role on the root (decision 249); absent locally
+  pending?: true;
 }
 type WorkspaceSlot =
   | { status: "loading" } | { status: "loaded"; state: WorkspaceState }
@@ -421,9 +433,20 @@ interface DevicePrefs {                 // chlorofil:device; folded into every s
   (`core/workspaces.ts`) runs the §3 reducer on that slice. Root actions: `workspaceLoading`,
   `workspaceLoaded`, `workspaceFailed`, `workspaceUnloaded` (never the active slot), `activate {
   workspaceId, at }` (loaded slots only; stamps this device's `openedAt`), `directorySet` (keeps
-  this page's `pending` markers), `workspaceRemoved`, `deviceSet` (another tab's prefs).
-- With `device` set, `setTheme`, `setShellLayout`, `togglePanel`, `setSectionCollapsed`,
-  `setDockWidth`, `setPanelWidth`, `setSingleKeys`, `setDebugMode`, `setToolApproval` change `device` only; a field unset there is the default.
+  this page's `pending` markers), `workspaceRemoved`, `deviceSet` (another tab's prefs),
+  `principalSet { me, tenants }` (from `/me`), `tenantActivate { tenantId, directory,
+  workspaceId, at }` (the new tenant's directory and its loaded workspace active; every other slot
+  dropped) and
+  `membershipSet { workspaceId, role }` (`role: null` = access lost: entry and slot dropped,
+  06-persistence-sync §9.6).
+- Roles (decision 249): workspace membership is a grant on the root (`viewer | editor | owner`,
+  06-persistence-sync §9.1), no second role system. A tenant `admin` creates and deletes the
+  tenant's workspaces, manages its members and holds an implicit `owner` on every root in it; a
+  `member` creates workspaces (owner of each) and sees those it holds a grant in. A tenant keeps at
+  least one admin, a root at least one owner.
+- `setTheme`, `setShellLayout`, `togglePanel`, `setSectionCollapsed`,
+  `setDockWidth`, `setPanelWidth`, `setSingleKeys`, `setDebugMode`, `setToolApproval` change
+  `device` only (one set for every tenant); a field unset there is the default.
 - A workspace's name is its root's title; a loaded slice and a root rename set the entry's
   `title`, the sync status its `pending` marker.
 - The `WorkspaceStore` everything reads is a projection of the active slice with device prefs
@@ -434,6 +457,9 @@ interface DevicePrefs {                 // chlorofil:device; folded into every s
   clean slice is unloaded (state and audit log dropped from memory) — never the active one, the
   one opening, nor one with unsaved changes, a save in flight or a non-empty outbox. Seed (first
   workspace of an empty directory only), the root-type check and the trash purge run per slice.
+  Root type (decision 298): a slice loads with its entry's `rootType` (absent = the mount's
+  `rootType`); a stored root outside the mount's `rootTypes` is invalid stored data (one warning,
+  a fresh root of the entry's type, its audit log cleared).
 - One persistence loop per loaded slice; only the active workspace keeps a live connection
   (`setLive`); an inactive slice pushes its outbox then idles, and pulls from its checkpoint on
   `activate` (06-persistence-sync).

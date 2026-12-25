@@ -25,10 +25,22 @@ import { providerResolves } from "./available";
 type WireMessage = components["schemas"]["AssistantMessage"];
 
 /** The contract's message shape: tool call arguments as a JSON string. */
-function wireMessage(message: AssistantMessage): WireMessage {
+function wireMessage(message: AssistantMessage, titles: TurnRequest["cardTitles"]): WireMessage {
   switch (message.role) {
     case "user":
-      return { role: "user", content: message.content };
+      return {
+        role: "user",
+        content:
+          typeof message.content === "string"
+            ? message.content
+            : message.content.map((part): components["schemas"]["AssistantContentPart"] => {
+                if (part.type === "text") return part;
+                if (part.type === "card")
+                  return { ...part, title: titles?.get(part.cardId) ?? part.cardId };
+                const { id: blobId, mime, size } = part.blob;
+                return { type: "file", blobId, mime, size, name: part.name };
+              }),
+      };
     case "assistant":
       return {
         role: "assistant",
@@ -148,10 +160,10 @@ export function createHttpProvider(endpoint: AssistantEndpoint): ModelProvider {
   return {
     id: "http",
     label: "Backend",
-    async *turn({ messages, tools, context, signal }: TurnRequest) {
+    async *turn({ messages, cardTitles, tools, context, signal }: TurnRequest) {
       const res = await client.request("POST", `${client.wsPath}/assistant/turns`, {
         body: {
-          messages: messages.map(wireMessage),
+          messages: messages.map((m) => wireMessage(m, cardTitles)),
           tools: tools.map(({ name, title, description, inputSchema, annotations }) => ({
             name,
             title,

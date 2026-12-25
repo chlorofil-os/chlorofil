@@ -123,7 +123,7 @@ dialog) → audit "before" capture → `handler` → dev `outputSchema` check �
 | Caller | Who | Sees | Scope | Confirms |
 | --- | --- | --- | --- | --- |
 | `ui` | toolbar, keys, palette, `ctx`, inbound events | `exposedTo` ∋ `ui` | workspace; capability, lock and grant checks | none; UI dialogs run first |
-| `assistant` | 08-assistant turn loop | `workspace.*` but `nav.back`/`forward`, `card.setData`, `trash.purge`, `directory.open`/`delete`; `card.<type>.*`; `ui.theme.set`, `ui.panel.toggle`, `ui.layout.set`, `ui.pins.*`, `ui.notify`, `ui.notify.dismiss` | its scope (08-assistant) | destructive, bulk (> 5 mutating calls per turn), `workspace.import`, `ui/open-link`, app-exposed iframe tools, `confirmWhen` (an inline-HTML app with domains, decision 179) |
+| `assistant` | 08-assistant turn loop | `workspace.*` but `nav.back`/`forward`, `card.setData`, `trash.purge`, `directory.open`/`delete`, `tenant.open`; `card.<type>.*`; `ui.theme.set`, `ui.panel.toggle`, `ui.layout.set`, `ui.pins.*`, `ui.notify`, `ui.notify.dismiss` | its scope (08-assistant) | destructive, bulk (> 5 mutating calls per turn), `workspace.import`, `ui/open-link`, app-exposed iframe tools, `confirmWhen` (an inline-HTML app with domains, decision 179) |
 | `iframe:<id>` | an app card's frame | own type's `card.*` exposed to `iframe`, plus `PROVISION_TOOLS` | own card | destructive tools of its type |
 | `card:<id>` | a view's `ctx.call` (decision 111) | `PROVISION_TOOLS` only | own card | as `iframe` |
 | `external` | WebMCP, other bridges | `exposedTo` ∋ `external` | workspace | every mutating call |
@@ -187,7 +187,7 @@ interface Refusal {
 | placement (decision 95) | `cannotLeave` `{ cardId }`, `childrenLocked`, `childrenKept`, `childrenClosed` `{ parentId }`, `parentNotAllowed` `{ parent, child }`, `parentFull` `{ parent, max }` / `{ parent, child, max }`, `singletonExists` `{ child }` |
 | bins (decisions 83, 159) | `trashExists`, `alreadyInTrash` `{ cardId }`, `notInTrash` `{ cardId }`, `intoTrash`, `trashNotEmpty`, `alreadyArchived` `{ cardId }`, `intoArchive`, `noArchive` |
 | nav, history, pins, shell | `atTop`, `noSiblings`, `firstSibling`, `lastSibling`, `nothingBack`, `nothingForward`, `nothingToUndo`, `nothingToRedo`, `undoOutsideScope`, `changedSince`, `notNewest`, `notPinned`, `alreadyPinned`, `firstPin`, `lastPin`, `layoutFixed`, `titleNotOnScreen`, `notOnScreen`, `clipboardUnavailable`, `notATemplate` `{ cardId }`, `notDocked` `{ cardId }` |
-| workspaces | `notSaved`, `lastWorkspace` |
+| workspaces, tenants (decisions 108, 253) | `notSaved`, `lastWorkspace`, `notAllowed`, `lastOwner`, `lastAdmin`, `notMember` |
 | files (decision 164) | `blobsUnavailable`, `fileTooLarge` `{ max, limit }` |
 
 - `alreadyInTrash` / `alreadyArchived`: the card or an ancestor is in the trash / an archive;
@@ -255,9 +255,9 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.card.delete` | `cardId` \| `cardIds` | D | `delete` / `deleteCard` | U A E | permanent; `{ id, title, deleted }`; with a trash removes the blobs it orphans (06 §10) |
 | `workspace.card.setData` | `cardId`, `data` | I | `setData` / `patchCard` | U | `ctx.setData`, `chlorofil-set-data` |
 | `workspace.card.setTile` | `cardId`, `cols?` 1–6, `rows?` 1–6 | I | `setTile` (or the parent's `setData`) / `patchCard` | U A E | decision 214: one axis omitted keeps its current value, both omitted resets; `tiles.storage` `card` → `CardNode.tile`, `parent` → the parent's `layoutOptions.childSpans`; `{ id, cols, rows }` the span asked for; refused: the root or `resizable: false` `notResizable`, in a bin, locked (the parent too with `parent`), the parent's grid outside `tiles.scope.layouts` or `spans: "off"` `layoutFixed`, outside the type's `tileSpans`, the container's and the mount's maxima `invalidArguments` `{ details }`, a parent whose data cannot keep `childSpans` `notEditable` |
-| `workspace.card.trash` | `cardId` \| `cardIds` | — | `trash` / `moveCard`+`patchCard` | U A | undoable; `MOVE_OUTPUT` |
+| `workspace.card.trash` | `cardId` \| `cardIds` | — | `trash` / `moveCard`+`patchCard` | U A E | undoable; `MOVE_OUTPUT`; `external` (decision 297): how a client removes a card when the workspace has a trash, confirmed like its other writes |
 | `workspace.card.archive` | `cardId` \| `cardIds` | — | `archive` / `moveCard`+`patchCard` | U A | into the nearest archive owner (`noArchive`); undoable; `MOVE_OUTPUT` |
-| `workspace.card.restore` | `cardId` \| `cardIds` | — | `restore` / same | U A | from any bin; fallback the bin owner (root for the trash); `MOVE_OUTPUT` |
+| `workspace.card.restore` | `cardId` \| `cardIds` | — | `restore` / same | U A E | from any bin; fallback the bin owner (root for the trash); `MOVE_OUTPUT`; `external` with `workspace.card.trash` (decision 297) |
 | `workspace.card.history` | `cardId`, `subtree?`, `limit?` ≤ 50 | R | — / `getHistory` | U A E | §7.3 |
 | `workspace.card.history.restore` | `cardId`, `entryId` | — | `applyRecords` / `patchCard` | U A | §7.3 |
 | `workspace.trash.empty` | — | D | `applyRecords` / `deleteCard` each | U A | dialog first; `{ deleted }`; empty trash → `refused`; removes orphaned blobs |
@@ -283,16 +283,25 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.notify.cancel` | `key` | D | — / `cancelScheduledNotification` | U A E +card F | own card's only from card/frame |
 | `workspace.watch` | `cardId`, `watching`, `subtree?` | I | — / `putWatch` / `deleteWatch` | U A | `{ watching, subtree, id? }` |
 | `workspace.people.list` | `cardId?` | R | — / `listPeople` | U A F +card | `{ items: { id, name, avatarUrl? }[] }`; `[]` without backend |
-| `workspace.directory.list` | — | R | — | U A E | `{ workspaces: [{ id, title, createdAt, openedAt, pending?, active? }] }` |
-| `workspace.directory.create` | `title?`, `open?` | — | — | U A | refused without L1 |
+| `workspace.tenant.list` | — | R | — | U A E | `{ tenants: [{ id, name, role, active? }] }`; locally `[local]` (decision 253) |
+| `workspace.tenant.open` | `tenantId` | — | — | U | flushes every loaded slice (`notSaved`), `notMember` |
+| `workspace.directory.list` | `tenantId?` | R | — | U A E | `{ workspaces: [{ id, tenantId, title, rootType?, role?, createdAt, openedAt, pending?, active? }] }`; the active tenant by default |
+| `workspace.directory.create` | `title?`, `open?`, `tenantId?`, `rootType?` | — | — | U A | refused without L1; `rootType` one of the mount's `rootTypes` (decision 298), else `invalidArguments`; `notAllowed` without the tenant role |
 | `workspace.directory.rename` | `workspaceId`, `title` | I | — | U A | the root's title |
 | `workspace.directory.open` | `workspaceId` | — | — | U | `notSaved`, `notFound` |
-| `workspace.directory.delete` | `workspaceId` | D | — | U | `lastWorkspace`; active → most recently opened other |
+| `workspace.directory.delete` | `workspaceId` | D | — | U | `lastWorkspace`, `notAllowed` (root `owner` or tenant `admin` at L4); active → most recently opened other |
+| `workspace.members.list` | `scope` `workspace`\|`tenant`, `workspaceId?`, `tenantId?` | R | — / `listGrants` / `listTenantMembers` | U A | `{ members: [{ id, name, email?, role, inherited? }] }`; locally `[local]` |
+| `workspace.members.invite` | `scope`, `email`, `role`, `workspaceId?`, `tenantId?` | — | — / `createGrant` / `addTenantMember` | U A | L4; workspace roles `viewer`\|`editor`\|`owner` on the root, tenant roles `member`\|`admin` |
+| `workspace.members.setRole` | `scope`, `userId`, `role`, `workspaceId?`, `tenantId?` | I | — / `createGrant` / `updateTenantMember` | U A | L4; `lastOwner`, `lastAdmin` |
+| `workspace.members.remove` | `scope`, `userId`, `workspaceId?`, `tenantId?` | D | — / `deleteGrant` / `deleteTenantMember` | U A | L4; `lastOwner`, `lastAdmin`, `notMember` |
 
 - Notify, watch and people tools without `features.notifications` (or a backend) are refused
   `refused` with `params.problem`; a backend 403 likewise.
-- Directory tools are not audited and not undoable (decision 108). Palette: "Switch to workspace ▸
-  {title}", "New workspace…".
+- Directory and tenant tools are not audited and not undoable (decision 108); member tools are
+  audited, not undoable (decision 253). Workspace-scope members are the root's grants through
+  `ShareClient` (06-persistence-sync §9.3); `workspaceId` / `tenantId` default to the active ones.
+  Palette: "Switch to workspace ▸ {title}", "New workspace…", "Switch to tenant ▸ {name}" (more
+  than one tenant).
 - `workspace.card.copy` is not idempotent and not offered by a backend MCP server (`copyData` and
   ref re-pointing read `data`).
 - Bin rules (decision 159): `delete` is permanent on a direct bin item (trash or archive), on the

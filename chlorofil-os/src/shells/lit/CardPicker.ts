@@ -228,6 +228,7 @@ export class LitCardPicker extends ShellElement {
         aria-autocomplete="list"
         aria-activedescendant=${rows[active] ? this.rowId(active) : nothing}
         placeholder=${strings.pickerFilter}
+        spellcheck="false"
         .value=${live(this.query)}
         class=${cn(fieldInput, "w-full shrink-0")}
         @input=${(event: Event) => {

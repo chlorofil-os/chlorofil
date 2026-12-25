@@ -30,10 +30,17 @@ import { createValue, type Value } from "../store";
 import { refusalResult } from "../toolResults";
 import type { WorkspaceStore } from "../workspace";
 import type { AppInbox } from "./appInbox";
-import { buildContext, untrusted } from "./context";
+import { cardIds, providerHistory, userText, withinPartLimits, type UserContent } from "./parts";
+import { buildContext, scopedCard, untrusted } from "./context";
 import { MAX_CONVERSATION_BYTES } from "./limits";
 import { fromModelName, toModelName } from "./names";
-import type { AssistantMessage, ModelProvider, ModelTool, ProposedCall } from "./provider";
+import type {
+  AssistantLimits,
+  AssistantMessage,
+  ModelProvider,
+  ModelTool,
+  ProposedCall,
+} from "./provider";
 
 /** Spec 05-shell §10, 08-assistant §2. */
 export const MAX_TOOL_CALLS = 25;
@@ -152,6 +159,7 @@ export interface SessionHost {
   readonly confirmBulk: (row: ToolRow, args: JsonValue, remaining: number) => Promise<boolean>;
   /** Declines the assistant's confirmation dialog, if one is open (Stop). */
   readonly cancelConfirm?: () => void;
+  readonly limits?: AssistantLimits;
   /** Characters of a tool result's JSON the model sees (default `MAX_RESULT_CHARS`). */
   readonly maxResultChars?: number;
   /** What app cards forwarded to this card (spec 02-card-types §5.2); none without it. */
@@ -168,7 +176,7 @@ export interface AssistantSession {
    */
   readonly streaming: Value<boolean>;
   /** One user turn; blank text is ignored, a second turn while one runs anywhere is `busy`. */
-  send(text: string): Promise<void>;
+  send(text: UserContent, replaceId?: string): Promise<void>;
   stop(): void;
   /** Whether the row's Undo may run: its change is the newest one Undo reverses. */
   canUndo(row: ToolRow): boolean;
@@ -310,13 +318,41 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
   const descriptorOf = (name: string): ToolDescriptor | undefined =>
     registry.listTools("assistant").find((tool) => tool.name === name);
 
-  const send = async (input: string) => {
-    const text = input.trim();
+  const send = async (input: UserContent, replaceId?: string) => {
+    const content = typeof input === "string" ? input.trim() : input;
+    const text = userText(content).trim();
+    const pinned = cardIds(content);
+    if (typeof content !== "string") {
+      const state = store.getState();
+      const scope = selectParent(state.tree, cardId)?.id;
+      if (
+        !scope ||
+        !withinPartLimits(content, host.limits) ||
+        pinned.some((id) => !scopedCard(state, { self: cardId, scope }, id))
+      )
+        return;
+    }
     const saved = host.read();
     if (!text || running.get() || !saved) return;
     let transcript: TranscriptItem[] = [...saved.transcript];
     const messages: AssistantMessage[] = [...saved.messages];
+    const provider = host.provider();
     let counter = transcript.length;
+    if (replaceId !== undefined) {
+      const at = transcript.map((t) => t.kind).lastIndexOf("user");
+      const latest = messages.map((m) => m.role).lastIndexOf("user");
+      const next = transcript[at + 1];
+      if (
+        !provider ||
+        activeTurn ||
+        latest < 0 ||
+        transcript[at]?.id !== replaceId ||
+        (next?.kind === "notice" && (next.notice === "busy" || next.notice === "unavailable"))
+      )
+        return;
+      transcript.splice(at);
+      messages.splice(latest);
+    }
     const nextId = () => `t${Date.now().toString(36)}${++counter}`;
     const show = () => live.set([...transcript]);
     const add = (item: TranscriptItem) => {
@@ -332,14 +368,13 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
     const save = () => host.write(trimConversation({ messages, transcript }));
 
     add({ kind: "user", id: nextId(), text });
-    const provider = host.provider();
     if (!provider || activeTurn) {
       notice(provider ? "busy" : "unavailable");
       await save();
       live.set(null);
       return;
     }
-    messages.push({ role: "user", content: text });
+    messages.push({ role: "user", content });
     const forwarded = host.apps?.takeMessages(cardId) ?? [];
     const turn = new AbortController();
     controller = turn;
@@ -449,11 +484,18 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
       let end: { reason: string; message?: string } = { reason: "stop" };
       const events = provider.turn({
         system: SYSTEM_PROMPT,
-        messages: [...messages],
+        messages: providerHistory(messages),
+        cardTitles: new Map(
+          pinned.map((id) => [
+            id,
+            scopedCard(state, { self: cardId, scope: root }, id)?.title ?? id,
+          ]),
+        ),
         tools: toolsFor(registry, state.tree, root),
         context: buildContext(state, {
           self: cardId,
           scope: root,
+          pinned,
           apps: [...(host.apps?.contexts(cardId) ?? []), ...forwarded],
         }),
         signal,

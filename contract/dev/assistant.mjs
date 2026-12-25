@@ -485,6 +485,41 @@ function readConfig(args) {
   return { provider, model, effort, maxTokens, timeout, retries, fallbackModel, instructions, timezone };
 }
 
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const IMAGE_LIMIT = 5 * 1024 * 1024;
+const BLOB_BASE = process.env["ASSISTANT_BLOB_BASE_URL"]?.replace(/\/+$/, "");
+
+/** Convert references from the configured dev blob service to vendor image blocks. */
+async function prepareParts(req, provider, workspace, signal) {
+  let remaining = 4 * IMAGE_LIMIT;
+  for (const m of req.messages) {
+    if (!Array.isArray(m.content)) continue;
+    const blocks = [];
+    let files = 0;
+    for (const p of m.content) {
+      if (p.type === "text") {
+        if (p.text) blocks.push({ type: "text", text: p.text });
+      } else if (p.type === "card") {
+        blocks.push({ type: "text", text: `[${p.title}](#/c/${encodeURIComponent(p.cardId)})` });
+      } else {
+        if (!BLOB_BASE || !/^[a-zA-Z0-9_-]+$/.test(workspace) || !/^[a-zA-Z0-9_-]+$/.test(p.blobId) ||
+            !IMAGE_TYPES.includes(p.mime) || ++files > 4 || p.size > IMAGE_LIMIT || (remaining -= p.size) < 0) {
+          throw new Error("Unsupported attachment");
+        }
+        const res = await fetch(`${BLOB_BASE}/workspaces/${workspace}/blobs/${p.blobId}`, { signal, redirect: "error" });
+        if (!res.ok || res.headers.get("content-type")?.split(";")[0] !== p.mime) throw new Error("Invalid blob");
+        const bytes = Buffer.from(await res.arrayBuffer());
+        if (bytes.length !== p.size) throw new Error("Invalid blob size");
+        const data = bytes.toString("base64");
+        blocks.push(provider === "anthropic"
+          ? { type: "image", source: { type: "base64", media_type: p.mime, data } }
+          : { type: "image_url", image_url: { url: `data:${p.mime};base64,${data}` } });
+      }
+    }
+    m.content = blocks;
+  }
+}
+
 /** Why `req` is not an AssistantTurnRequest, or null. */
 function requestProblem(req) {
   if (req === null || typeof req !== "object" || Array.isArray(req)) return "the body is not a JSON object";
@@ -493,7 +528,17 @@ function requestProblem(req) {
   if (req.messages.some((m) => m === null || typeof m !== "object" || !roles.includes(m.role))) {
     return "every message needs role user, assistant or tool";
   }
-  if (req.messages.some((m) => typeof m.content !== "string")) return "every message needs string content";
+  for (const m of req.messages) {
+    if (typeof m.content === "string") continue;
+    if (m.role !== "user" || !Array.isArray(m.content) || !m.content.length) return "invalid content";
+    for (const p of m.content) {
+      if (p?.type === "text" && typeof p.text === "string") continue;
+      if (p?.type === "card" && typeof p.cardId === "string" && p.cardId && typeof p.title === "string") continue;
+      if (p?.type === "file" && typeof p.blobId === "string" && typeof p.name === "string" &&
+          typeof p.mime === "string" && Number.isInteger(p.size) && p.size >= 0) continue;
+      return "invalid user message part";
+    }
+  }
   if (!Array.isArray(req.tools)) return "tools must be an array";
   if (req.tools.some((t) => t === null || typeof t !== "object" || typeof t.name !== "string")) {
     return "every tool needs a name";
@@ -593,7 +638,9 @@ const capabilities = (config) => ({
   },
   auth: [{ type: "none" }],
   conflictPolicy: "client",
-  limits: { assistantMaxRequestBytes: MAX_BODY },
+  limits: { assistantMaxRequestBytes: MAX_BODY, ...(BLOB_BASE ? {
+    assistantAttachmentMimes: IMAGE_TYPES, assistantMaxAttachments: 4, assistantMaxAttachmentBytes: IMAGE_LIMIT,
+  } : {}) },
   server: { name: `assistant-dev (${config.provider})` },
 });
 
@@ -644,6 +691,12 @@ async function handle(request, res, config) {
   const gone = new AbortController();
   res.on("close", () => gone.abort());
   const signal = AbortSignal.any([gone.signal, AbortSignal.timeout(config.timeout)]);
+  try {
+    await prepareParts(req, config.provider, path.split("/")[2], signal);
+  } catch {
+    sendProblem(res, 422, "Unsupported attachment", { type: "urn:chlorofil:problem:unsupported-attachment" });
+    return;
+  }
   let parts;
   try {
     parts = await openTurn(req, config, signal);
@@ -678,6 +731,7 @@ async function once(file, config) {
   const req = JSON.parse(readFileSync(file, "utf8"));
   const problem = requestProblem(req);
   if (problem) throw new Error(`${file}: ${problem}`);
+  await prepareParts(req, config.provider, req.workspaceId ?? "", AbortSignal.timeout(config.timeout));
   const parts = await openTurn(req, config, AbortSignal.timeout(config.timeout));
   for await (const event of turnEvents(req, config, parts)) process.stdout.write(sse(event));
 }

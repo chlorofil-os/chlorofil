@@ -27,6 +27,22 @@ application's.
 The assistant is offered (workspace menu "Assistant", the Add menu, the command palette) only
 while a provider resolves. Without one, existing assistant cards show "not available".
 
+## Compose a message
+
+Type Markdown, press Enter to send or Shift+Enter for a new line. Type `@` to search the
+assistant’s scope, choose **Add context**, or use **Add selection** for selected stage cards.
+Remove individual chips before sending. **Context** shows the scope, stage, children, pins and
+16 KB budget. Older references become links. An empty composer recalls messages with ArrowUp
+and ArrowDown. Escape restores the draft. Each card keeps its draft until the page closes.
+
+**Edit** replaces the latest turn when you resend. **Retry** repeats a failed turn. Changes
+the assistant already made remain in the workspace. Use Undo to reverse those separately.
+
+With L5 and advertised MIME types, attach files by picking, dropping or pasting them. Upload
+starts immediately. Recording requires audio/webm support. Dictation is off by default because
+the browser can send speech to its vendor. Set `assistant.dictation` to true to enable it.
+Finish dictation and review the text before pressing Send.
+
 ## Turn it on
 
 The mount option `assistant` picks the provider

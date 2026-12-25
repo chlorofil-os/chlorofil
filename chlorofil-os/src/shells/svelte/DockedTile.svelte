@@ -13,6 +13,7 @@
   import { type CardNode, DEFAULT_TILE_SPAN, type DockPosition } from "@/core";
   import { cn } from "@/lib/cn";
   import {
+    cardToolbar,
     dockedTileTitle,
     focusRing,
     nestRing,
@@ -96,7 +97,7 @@
       danger={drag.trashing}
     />
     <span id={ids.title} data-tile-title="" class={dockedTileTitle}>{node.title}</span>
-    <div class="ml-auto flex shrink-0 items-center">
+    <div class={cardToolbar(true)}>
       <CardMenuButton {shell} cardId={node.id} size="xs" />
     </div>
   </header>

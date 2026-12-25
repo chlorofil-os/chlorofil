@@ -58,7 +58,10 @@ export function offerAssistant(
 function devAssistant(): AssistantOptions | undefined {
   if (!import.meta.env.DEV) return undefined;
   if (new URLSearchParams(location.search).get("assistant") !== "dev") return undefined;
-  return { endpoint: { baseUrl: "/dev-assistant", workspaceId: "dev" } };
+  return {
+    dictation: new URLSearchParams(location.search).get("dictation") === "1",
+    endpoint: { baseUrl: "/dev-assistant", workspaceId: "dev" },
+  };
 }
 
 /**
