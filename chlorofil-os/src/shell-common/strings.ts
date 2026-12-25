@@ -712,6 +712,33 @@ export interface ShellStrings {
    */
   readonly assistant: string;
   readonly assistantInput: string;
+  readonly assistantAddContext: string;
+  readonly assistantAddSelection: string;
+  readonly assistantContext: string;
+  readonly assistantScope: string;
+  readonly assistantStage: string;
+  readonly assistantChildren: string;
+  readonly assistantRemove: string;
+  readonly assistantLimit: string;
+  readonly assistantOutside: string;
+  readonly assistantNoCards: string;
+  readonly assistantEdit: string;
+  readonly assistantRetry: string;
+  readonly assistantEditNote: string;
+  readonly assistantCancelEdit: string;
+  readonly assistantAttach: string;
+  readonly assistantUploading: string;
+  readonly assistantUnsupported: string;
+  readonly assistantUploadFailed: string;
+  readonly assistantDictate: string;
+  readonly assistantRecord: string;
+  readonly assistantEndRecording: string;
+  readonly assistantEndDictation: string;
+  readonly assistantVoiceError: string;
+  readonly assistantFiles: string;
+  readonly assistantTooLong: string;
+  readonly assistantDropped: string;
+  readonly assistantEmptySelection: string;
   readonly assistantSend: string;
   readonly assistantStop: string;
   readonly assistantEmpty: string;
@@ -1383,6 +1410,34 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   resizeDock: "Resize dock",
   assistant: "Assistant",
   assistantInput: "Ask the assistant",
+  assistantAddContext: "Add context",
+  assistantAddSelection: "Add selection",
+  assistantContext: "Context",
+  assistantScope: "Scope",
+  assistantStage: "Stage",
+  assistantChildren: "Children",
+  assistantRemove: "Remove {name}",
+  assistantLimit: "The message exceeds the card or file limit.",
+  assistantOutside: "Choose a card in this assistant’s scope.",
+  assistantNoCards: "No matching cards",
+  assistantEdit: "Edit",
+  assistantRetry: "Retry",
+  assistantEditNote:
+    "Resending replaces the last turn. Workspace changes remain until you undo them.",
+  assistantCancelEdit: "Cancel edit",
+  assistantAttach: "Attach",
+  assistantUploading: "Uploading…",
+  assistantUnsupported: "Unsupported file type or size.",
+  assistantUploadFailed: "Upload failed.",
+  assistantDictate: "Dictate",
+  assistantRecord: "Record audio",
+  assistantEndRecording: "Finish recording",
+  assistantEndDictation: "Finish dictation",
+  assistantVoiceError: "Microphone unavailable.",
+  assistantFiles: "Files",
+  assistantTooLong: "Shorten this message before sending.",
+  assistantDropped: "Omitted to fit the context limit",
+  assistantEmptySelection: "Select cards on the stage first.",
   assistantSend: "Send",
   assistantStop: "Stop",
   assistantEmpty: "Ask about the cards here, or ask for changes. Every change can be undone.",

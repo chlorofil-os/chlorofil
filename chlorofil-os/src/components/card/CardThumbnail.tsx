@@ -15,6 +15,7 @@ import { CardViewHost } from "@/components/host/CardViewHost";
 import { typeIconFor } from "@/components/typeIcon";
 import { EditableText } from "@/components/ui";
 import {
+  cardToolbar,
   dockedTileTitle,
   focusRing,
   tile,
@@ -275,7 +276,7 @@ export const DockedTile = memo(function DockedTile({
         <span id={titleId} data-tile-title="" className={dockedTileTitle}>
           {node.title}
         </span>
-        <div className="ml-auto flex shrink-0 items-center">
+        <div className={cardToolbar(true)}>
           <CardMenuButton size="xs" cardId={node.id} actions={actions} />
         </div>
       </header>

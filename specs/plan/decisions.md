@@ -52,17 +52,18 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
     `collapsedSections`, `singleKeys`, `dockWidth` live in `chlorofil:device`; single-workspace
     mounts keep them in `ui` — 01-model, 06-persistence-sync.
 107. **Workspace URLs and contract.** `#/w/<ws>[/c/<id>]` with the directory; `DELETE
-    /workspaces/{ws}` at L1 (owner on root at L4); no org / team level; unknown `<ws>` → last
-    active, "Workspace not found"; name = root title — 05-shell, 06-persistence-sync.
-108. **Workspace lifecycle** (Defaulted). Opt-in `MountOptions.workspaces`; keys
-    `chlorofil:workspaces`, `chlorofil:workspace:<id>`, `chlorofil:audit:<id>`; seed only for the
-    first; switch flushes (`notSaved`); delete hard, never the last (`lastWorkspace`); tools
-    `workspace.directory.{list,create,rename,open,delete}`; import `into: "new" | "current"`;
-    `chlorofil-workspace-change` event — 01-model, 05-shell, 07-commands.
-143. **Multi-workspace details** (Defaulted). Off on the host pages unless `?workspaces[=<n>]`;
-    root actions `workspaceLoading`, `deviceSet`; `activate` carries `at` (reducer reads no clock);
-    `setLive`, `refresh`, `isDirty`, `discard`; `LinkRedemption { workspaceId, cardId }`; a switch
-    stops a running assistant turn and waits for its transcript save — 01-model, 06-persistence-sync.
+    /workspaces/{ws}` at L1 (owner on root at L4); no team level (tenants above workspaces: 248);
+    unknown `<ws>` → last active, "Workspace not found"; name = root title — 05-shell,
+    06-persistence-sync.
+108. **Workspace lifecycle** (Defaulted; always on and keys per tenant since 250). Keys
+     `chlorofil:workspace:<id>`, `chlorofil:audit:<id>`; seed only for the first; switch flushes
+     (`notSaved`); delete hard, never the last (`lastWorkspace`); tools
+     `workspace.directory.{list,create,rename,open,delete}`; import `into: "new" | "current"`;
+     `chlorofil-workspace-change` event — 01-model, 05-shell, 07-commands.
+143. **Multi-workspace details** (Defaulted; always on since 250). Root actions `workspaceLoading`,
+     `deviceSet`; `activate` carries `at` (reducer reads no clock); `setLive`, `refresh`, `isDirty`,
+     `discard`; `LinkRedemption { workspaceId, cardId }`; a switch stops a running assistant turn
+     and waits for its transcript save — 01-model, 06-persistence-sync.
 150. **Audit meta on cards.** `CardMeta` carries `createdAt`, `createdBy`, `updatedAt`, `updatedBy`;
      the tool puts `stamp: { at, by }` on every mutating action and the reducer copies it (no clock
      read); `CardRecord` carries them read-only, server-assigned; queryable as meta fields; a
@@ -88,6 +89,37 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      (`editor`, `owner`), published in `SchemaInfo.privatePaths`; the backend strips them for lower
      grants; a lower-grant write is refused `privatePath`; summaries and facts never derive from
      them (`summarize` sees the stripped data) — 01-model, 06-persistence-sync.
+248. **Tenant ↔ user ↔ workspace** (Defaulted; phase multi-workspace M0). Three levels,
+     always: a tenant is the account boundary, owns workspaces and has members; a user is the `/me`
+     principal and belongs to tenants; a workspace is one tree and belongs to exactly one tenant,
+     fixed at creation (moving = export / import). `WorkspacesState` gains `tenants`,
+     `activeTenant`, `me`; the directory lists the active tenant's workspaces. Locally one implicit
+     tenant `local` and user `local` holding every role. Teams, billing, plans, SSO and branding stay
+     application requirements (110). Amends 107 — 00-overview §2, 01-model §9,
+     app-requirements §10.
+249. **Membership = root grant, tenant roles** (Defaulted; phase multi-workspace M0).
+     Workspace membership is a grant on the root (06 §9.1, `viewer | editor | owner`), no second
+     role system; `WorkspaceEntry.role` is the caller's root role. Tenant role `member | admin`:
+     admin creates and deletes the tenant's workspaces, manages tenant members and holds an implicit
+     `owner` on every root in the tenant; a member creates workspaces (owner of each) and sees those
+     it holds a grant in. A tenant keeps ≥ 1 admin, a root ≥ 1 owner. — 01-model
+     §9, 06-persistence-sync §9.1.
+250. **Multi-workspace always on** (Defaulted; phase multi-workspace M0). The
+     `workspaces` mount option, host `?workspaces` and the single-workspace keys go; keys
+     `chlorofil:tenant:active`, `chlorofil:tenant:<t>:workspaces`, `chlorofil:tenant:<t>:workspaces:active`,
+     `chlorofil:workspace:<id>`, `chlorofil:audit:<id>`, `chlorofil:device`; `local` and one seeded
+     workspace on first boot; old keys are not read (no migration, no shim). `maxLoaded` stays a
+     mount option. Amends 108, 143 — 01-model §9, 06-persistence-sync §1.4.
+298. **Root type per workspace** (Defaulted; calc-v2 A-1; amends the root-type check of
+     09-architecture §5.1). A workspace's root type comes from its directory entry
+     (`WorkspaceEntry.rootType`, a backend's `Workspace.rootType`). The mount's `rootTypes?:
+     string[]` lists the types a root may have (default `[rootType]`; an unregistered one fails the
+     mount) and `rootType` stays the type of a new workspace. `workspace.directory.create` takes
+     `rootType?`, one of `rootTypes` (else `invalidArguments`). A slice whose stored root is in
+     `rootTypes` loads as stored; one outside them is invalid stored data as before (decisions 60,
+     61): one warning, a fresh root of the entry's type, its audit log cleared, `seed` only for the
+     first workspace — 01-model §9, 06-persistence-sync §2.2, §5.5, 07-commands §5.1,
+     09-architecture §5.1.
 
 ## 02 Card types
 
@@ -556,10 +588,16 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      shell-generic suites on each native shell's host (`vue`, `svelte`, `solid`, `lit`, two shards
      each); React, `wc` and every `<shell>-shell-criteria` suite run in the default shards.
      `scripts/size-budget.mjs` (in `check`) sums the gzip -9 size of each shell package's built
-     `dist/**/*.js` against a budget of the measured size plus ~10 % (KiB): react 230,
-     elements 243, vue 245, svelte 255, solid 246, lit 236. `scripts/package-frameworks.mjs` (in
-     `check`, see 220) fails when a package's `dist` or manifest
-     references a framework other than its own; `core` and `elements` own none.
+     `dist/**/*.js` against a budget of the measured size plus ~10 % (budgets now per 296).
+     `scripts/package-frameworks.mjs` (in `check`, see 220) fails when a package's `dist` or
+     manifest references a framework other than its own; `core` and `elements` own none.
+296. **Size budgets re-baselined** (Defaulted; amends 244). The assistant composer (286–291) put
+     the native shells 2–3 KiB over 244's budgets; the 244 rule is applied again to the sizes
+     measured with it (react 227.0, elements 240.3, vue 247.8, svelte 257.2, solid 248.2, lit
+     238.8 KiB): react 250, elements 264, vue 273, svelte 283, solid 273, lit 263 KiB. The built-in
+     types stay bundled in each package: an app loads one shell package, so a shared copy would
+     save it nothing, and importing them from `@chlorofil-os/elements` would load the Web
+     Components shell into native-shell apps.
 
 261. **Tab close action**. Closing a stage tab trashes the
      child by default; `layoutOptions.close: "delete"` deletes it instead (03-views §3.1). Per
@@ -586,6 +624,10 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      author's order: the title cell's button is a table row's only mouse Open. The Settings columns
      editor shows the same list and offers no Remove for the title column; moving it stays free —
      03-views §3.1.
+299. **`ctx.workspaceId`** (Defaulted; calc-v2 A-2). Every view context carries `workspaceId`, the
+     id of the workspace its card belongs to (every workspace has one since 250), so an application
+     that tags its domain requests with their workspace stops parsing `#/w/<ws>` itself — 03-views
+     §1.
 
 ## 04 Facts and query
 
@@ -1039,6 +1081,30 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      scheme the client uses (`bearer` with `getToken`, `cookie` with `credentials: "include"`),
      else of the first advertised scheme that has one; the contract already allows `loginUrl` on
      any `AuthScheme` — 06-persistence-sync §5.1, §8.
+251. **Tenant contract scoping** (Defaulted; phase multi-workspace M0). Flat paths plus
+     `tenantId`, `/workspaces/{ws}/…` unchanged: `GET /tenants`, `POST /tenants` (L1, optional,
+     absent = backend-provisioned), `GET / PATCH /tenants/{t}`, `GET / POST /tenants/{t}/members`,
+     `PATCH / DELETE /tenants/{t}/members/{userId}` (L4); `Workspace.tenantId` required, `GET
+     /workspaces?tenant=`, `POST /workspaces` takes `tenantId`; `GET /me` adds `tenants: [{ id, name,
+     role }]`; problems `tenant-required`, `last-admin`, `not-member`. —
+     06-persistence-sync §5.5.
+252. **Directory events, lost access** (Defaulted; phase multi-workspace M0). The backend
+     directory follows `GET /me/stream` (`directory.changed`, `membership.changed`) instead of
+     polling `GET /workspaces`; a tenant switch flushes every loaded slice (`notSaved`) and unloads
+     them; lost access (event, 403, 404 on the workspace or `not-member`) drops the entry and its
+     slice, an active one moves to the most recently opened remaining workspace with "You no longer
+     have access". — 06-persistence-sync §1.4, §9.6, 05-shell §1.3.
+300. **Workspace gone** (Defaulted; calc-v2 A-7). A backend answers 410 `workspace-gone` to any
+     `/workspaces/{ws}…` call for a deleted workspace. The client then drops it: the slice is
+     unloaded, its stored document, outbox, checkpoint and audit log are removed, the entry leaves
+     the directory, and nothing is ever re-created or seeded under that id; an active one moves to
+     the most recently opened remaining workspace with "This workspace was deleted" (the lost-access
+     path of 252). A 404 on a listed workspace is lost access (252), never a re-seed —
+     06-persistence-sync §5.4, §9.6.
+301. **OpenAPI links** (Defaulted; contract gap G16). `contract/openapi.yaml` gives each create
+     operation `links` to the get, update and delete of what it made (cards, workspaces, tenants,
+     members, grants, share links), so `contract:fuzz` runs Schemathesis's stateful phase against
+     the fake — 06-persistence-sync §12.
 
 ## 07 Commands
 
@@ -1148,8 +1214,34 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      with `builtInTypes: false` can register the type the dock slots need, and the stage heading's
      id with `focusStageHeading(root?)`, so app code that changes the stage moves keyboard focus as
      the shell does instead of naming the id itself — 09-architecture §7.
+297. **External clients trash and restore** (Defaulted; see 264, 265, 273). `workspace.card.trash`
+     and `workspace.card.restore` are exposed to `external` and confirm like its other writes, so
+     a WebMCP client can remove a card from a workspace with a trash (where `workspace.card.delete`
+     purges only bin items) and bring it back. Chrome's API carries no destructive hint beside
+     `consequentialHint`, so `delete` and a write look alike to an agent: a known limit —
+     07-commands §5.1.
+253. **Tenant and member commands** (Defaulted; phase multi-workspace M0).
+     `workspace.tenant.{list,open}`; `workspace.directory.{list,create}` take optional `tenantId`;
+     `workspace.members.{list,invite,setRole,remove}` with `scope` `workspace` (root grants, through
+     `ShareClient`) or `tenant` (tenant members), audited, not undoable; refusals `notAllowed`,
+     `lastOwner`, `lastAdmin`, `notMember`. Shell: tenant section in the workspace menu, tenant picker
+     and Members tab in Manage workspaces, account menu showing `me`; tenant chrome hidden with one
+     tenant. — 07-commands §4.2, §5.1, 05-shell §1.3.
 
 ## 08 Assistant
+
+286. **User messages** accept plain text or ordered text, card and file parts. Default limits are
+     ten cards and four files per message (08-assistant §1.1).
+287. **Pinned context** resolves only the newest message’s cards within scope. Older references
+     become links. Drop forwarded apps, children beyond ten, then pins from the end (§3).
+288. **Attachments** require L5 and advertised MIME types. Store blob references with the
+     conversation. The backend reads the bytes (§5).
+289. **Composer** keeps a Markdown textarea, removable chips, scoped mentions, a context
+     preview, history recall and a page-lifetime draft per card (§1).
+290. **Edit and resend** replaces the latest user turn only. Workspace changes remain in the
+     audit log and can be undone separately. Retry repeats a failed turn (§1).
+291. **Voice** uses opt-in browser dictation and recorded audio attachments. No spoken replies
+     or required transcription service (§1).
 
 52. **Model provider default** = stateless backend proxy (`features.assistant`, SSE,
     `AssistantEvent`s); tools always in the client; other providers are the app's (178) —

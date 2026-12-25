@@ -14,8 +14,9 @@ import {
   liveChildren,
   SHORTCUTS_TYPE,
 } from "@/core/model";
-import { refuse } from "@/core/refusal";
+import { type Refusal, refuse, resultOutcome } from "@/core/refusal";
 import { getCardType } from "@/core/registry";
+import { ToolError } from "@/core/toolResults";
 import { CREATE_OUTPUT } from "@/core/tools/cardTools";
 
 /** The first live card of `type` in `node`'s subtree in tree order, bins left out. */
@@ -30,33 +31,32 @@ export function findLiveOfType(node: CardNode, type: string): CardNode | undefin
 
 /**
  * Focuses the card of `type`, creating it under the root first when there is none (caller `ui`).
- * Resolves to the refusal text of a failed call, or undefined.
+ * Both are synchronous calls of their own, audited as such. Returns true, or the refusal of the
+ * call that failed.
  */
-export async function openSystemCard(
+export function openSystemCard(
   registry: CommandRegistry,
   tree: CardNode,
   type: string,
-): Promise<string | undefined> {
+): true | Refusal {
   let id = findLiveOfType(tree, type)?.id;
   if (id === undefined) {
-    const made = await registry.callTool(
-      "workspace.card.create",
-      { parentId: tree.id, type },
-      "ui",
-    );
-    if (made.isError || !conforms(CREATE_OUTPUT, made.structuredContent)) {
-      return made.content[0]?.text;
+    const made = registry.callToolSync("workspace.card.create", { parentId: tree.id, type }, "ui");
+    const outcome = resultOutcome(made);
+    if (outcome !== true) return outcome;
+    if (!conforms(CREATE_OUTPUT, made.structuredContent)) {
+      return refuse("failed", "No card id returned");
     }
     id = made.structuredContent.id;
   }
-  const focused = await registry.callTool("workspace.nav.focus", { cardId: id }, "ui");
-  return focused.isError ? focused.content[0]?.text : undefined;
+  return resultOutcome(registry.callToolSync("workspace.nav.focus", { cardId: id }, "ui"));
 }
 
 /**
- * Registers `name`: a client-only `ui` tool that starts `openSystemCard` for `type` and returns at
- * once (the create and the focus are their own calls, audited as such). Refused `unknownType`
- * while no card type `type` is registered.
+ * Registers `name`: a client-only `ui` tool that runs `openSystemCard` for `type`. Refused
+ * `unknownType` while no card type `type` is registered, and with the create's refusal while the
+ * workspace has no card of `type` and the caller may not create one under the root; a failed
+ * create or focus is the call's error.
  */
 function systemCardTool(
   registry: CommandRegistry,
@@ -73,10 +73,14 @@ function systemCardTool(
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     exposedTo: ["ui"],
     sync: true,
-    canCall: () =>
-      getCardType(type) ? true : refuse("unknownType", `Unknown card type ${type}`, { type }),
+    canCall: (_args, { state }) => {
+      if (!getCardType(type)) return refuse("unknownType", `Unknown card type ${type}`, { type });
+      if (findLiveOfType(state.tree, type)) return true;
+      return registry.checkCall("workspace.card.create", { parentId: state.tree.id, type }, "ui");
+    },
     handler: (_args, { state }) => {
-      void openSystemCard(registry, state.tree, type);
+      const outcome = openSystemCard(registry, state.tree, type);
+      if (outcome !== true) throw new ToolError(outcome);
       return null;
     },
     _meta: { "chlorofil/clientOnly": true },

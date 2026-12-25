@@ -14,6 +14,7 @@ import { createMemo, createSignal, createUniqueId, type JSX, Show } from "solid-
 import { type CardNode, DEFAULT_TILE_SPAN, type DockPosition } from "@/core";
 import { cn } from "@/lib/cn";
 import {
+  cardToolbar,
   dockedTileTitle,
   focusRing,
   nestRing,
@@ -98,7 +99,7 @@ export function DockedTile(props: {
         <span id={ids.title} data-tile-title="" class={dockedTileTitle}>
           {props.node.title}
         </span>
-        <div class="ml-auto flex shrink-0 items-center">
+        <div class={cardToolbar(true)}>
           <CardMenuButton shell={shell} cardId={props.node.id} size="xs" />
         </div>
       </header>

@@ -5,6 +5,8 @@
  * may pass its own. Types only.
  */
 import type { CommandRegistry, ToolAnnotations } from "../commandTypes";
+import type { UserContent } from "./parts";
+export type { UserContent, UserPart } from "./parts";
 import type { AppInbox } from "./appInbox";
 import type { JsonObject, JsonValue, ObjectSchema } from "../jsonSchema";
 import type { CardId } from "../model";
@@ -23,7 +25,7 @@ export interface ProposedCall {
  * wrapped as untrusted data (spec 08-assistant §6).
  */
 export type AssistantMessage =
-  | { readonly role: "user"; readonly content: string }
+  | { readonly role: "user"; readonly content: UserContent }
   | {
       readonly role: "assistant";
       readonly content: string;
@@ -63,6 +65,7 @@ export type AssistantEvent =
  */
 export interface TurnRequest {
   readonly system: string;
+  readonly cardTitles?: ReadonlyMap<CardId, string>;
   readonly messages: readonly AssistantMessage[];
   readonly tools: readonly ModelTool[];
   readonly context: JsonObject;
@@ -103,6 +106,9 @@ export type AssistantOptions =
 /** The tunable limits of the turn loop (spec 08-assistant §5). */
 export interface AssistantLimits {
   readonly maxToolResultChars?: number;
+  readonly maxCardParts?: number;
+  readonly maxFileParts?: number;
+  readonly dictation?: boolean;
 }
 
 /**
@@ -122,6 +128,10 @@ export interface AssistantSource {
  * forwarded.
  */
 export interface AssistantBridge {
+  readonly attachments?: () =>
+    | { mimes: readonly string[]; maxFiles: number; maxBytes: number }
+    | undefined;
+  readonly releaseFiles?: (ids: readonly string[]) => void;
   readonly registry: CommandRegistry;
   readonly store: WorkspaceStore;
   readonly source: AssistantSource;

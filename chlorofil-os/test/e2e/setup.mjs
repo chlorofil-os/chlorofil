@@ -201,7 +201,8 @@ function freePort() {
  */
 async function warmUp(url) {
   const browser = await chromium.launch({ headless: true });
-  const open = (page, name) => page.goto(`${url}${host(name).page}`, { waitUntil: "networkidle" });
+  const open = (page, name) =>
+    page.goto(`${url}${host(name).page}`, { waitUntil: "networkidle", timeout: 120000 });
   try {
     for (const name of HOST_NAMES) {
       const page = await browser.newPage();

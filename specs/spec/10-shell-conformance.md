@@ -25,12 +25,12 @@ host page. Every host page:
 
 1. mounts one shell filling the viewport, on `<html class="dark h-full …">` and `<body>` as
    05-shell §9 gives them, the theme class set before first paint;
-2. reads the dev-build URL parameters of `src/devParams.ts` (`?reset`, `?workspace`, `?workspaces`,
+2. reads the dev-build URL parameters of `src/devParams.ts` (`?reset`, `?workspace`, `?maxLoaded`,
    `?flags`, `?chrome`, `?motion`, `?tiles`, `?confirm`, `?strings`, `?locale`, `?dock`;
    `docs/dev-reference.md`) and passes them to the mount as the same options;
-3. uses the storage keys `chlorofil:workspace` (one workspace), `chlorofil:workspaces` and
-   `chlorofil:device` (several), `chlorofil:audit`, `chlorofil:cache`, `chlorofil:problem`, so a
-   suite seeds `localStorage` before the first script runs;
+3. uses the storage keys of 06-persistence-sync §1.4 (`chlorofil:tenant:*`,
+   `chlorofil:workspace:<id>`, `chlorofil:audit:<id>`, `chlorofil:device`) and `chlorofil:cache`,
+   `chlorofil:problem`, so a suite seeds `localStorage` before the first script runs;
 4. registers the e2e fixture types of `test/e2e/fixtures/host/` (`probe`, the demo counters, `tally`)
    beside the built-ins;
 5. exposes the mount to in-page test code: the command registry (calls run as caller `ui`), the

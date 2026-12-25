@@ -21,6 +21,7 @@
  * on too. The one framework-specific part is `flush`: the framework's "rendered" promise (Vue's
  * `nextTick`, Svelte's `tick`). No shell rules here: those are shell-common's and core's.
  */
+import { assistantFiles } from "./assistantFiles";
 import {
   ASSISTANT_TYPE,
   type CardId,
@@ -402,6 +403,7 @@ export function createNativeShell(
       store,
       source: options.assistant,
       scope: boot.assistantScope,
+      ...assistantFiles(boot, () => activeServices()?.blobs),
       cancelConfirm: createValue<() => void>(() => dialogs.declineConfirm("assistant")),
       apps: appInbox,
     },

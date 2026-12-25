@@ -42,6 +42,10 @@ import { DOCK_FOCUS_ATTR } from "@/shell-common/dockFocus";
 import { h, iconElement, reconcile } from "@/shell-common/dom";
 import { fill, refusalText, type ShellStrings } from "@/shell-common/strings";
 import { type Conversation, isConversation } from "./assistantData";
+import { voice } from "./assistantVoice";
+import { attachments } from "./assistantAttachments";
+import { messageBlobs } from "@/core/assistant/parts";
+import { composer, composerButton, type Draft } from "./assistantComposer";
 import { assistantText, cardLinkId } from "./assistantText";
 
 /** The icons the view draws, as inline lucide SVG bodies (ISC licence). */
@@ -62,6 +66,7 @@ interface Live {
 }
 
 interface Holder {
+  readonly draft: Draft;
   readonly session: AssistantSession;
   readonly live: Live;
 }
@@ -103,11 +108,14 @@ function holderFor(bridge: AssistantBridge, cardId: CardId): Holder {
       return node && isConversation(node.data) ? node.data : undefined;
     },
     write: async ({ messages, transcript }) => {
+      const previous = host.read();
       const result = await registry.callTool(
         "card.assistant.record",
         { cardId, messages, transcript } as unknown as JsonValue,
         "ui",
       );
+      if (!result.isError && previous)
+        bridge.releaseFiles?.(messageBlobs(previous.messages).map((b) => b.id));
       return !result.isError;
     },
     setScope: (root) => bridge.scope.set(root),
@@ -122,13 +130,21 @@ function holderFor(bridge: AssistantBridge, cardId: CardId): Holder {
     cancelConfirm: () => bridge.cancelConfirm.get()(),
     ...(bridge.apps ? { apps: bridge.apps } : {}),
     ...maxResultChars(bridge.source.options),
+    ...(bridge.source.options ? { limits: bridge.source.options } : {}),
   };
-  const holder = { session: createAssistantSession(host), live };
+  const holder: Holder = {
+    draft: { text: "", chips: [] },
+    session: createAssistantSession(host),
+    live,
+  };
   byCard.set(cardId, holder);
   const cards = byCard;
   const off = store.subscribe((state) => {
     if (selectNode(state.tree, cardId)) return;
     off();
+    bridge.releaseFiles?.(
+      holder.draft.chips.flatMap((p) => (p.type === "file" ? [p.blob.id] : [])),
+    );
     holder.session.dispose();
     cards.delete(cardId);
     if (cards.size === 0) sessions.delete(bridge);
@@ -243,7 +259,7 @@ function entry(input: EntryInput): HTMLLIElement {
             "ml-8 self-end rounded-lg rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground",
         },
         h("span", { class: "sr-only" }, `${strings.assistantYou}: `),
-        h("span", { class: "whitespace-pre-wrap break-words" }, item.text),
+        assistantText(item.text, input.onOpenLink),
       );
     case "assistant":
       return h(
@@ -361,7 +377,7 @@ function conversationView(
   strings: ShellStrings,
 ): CardViewHandle<FullContext<Conversation>> {
   let ctx = first;
-  const { session, live } = holderFor(bridge, ctx.id);
+  const { session, live, draft } = holderFor(bridge, ctx.id);
   let chosen: ModelProvider | null | undefined;
   let override = bridge.source.override?.get() ?? null;
   const provider = () => override ?? chosen;
@@ -494,6 +510,30 @@ function conversationView(
     said.textContent = item.text.slice(from, to).trim();
   };
 
+  const editor = composer(
+    input,
+    bridge,
+    () => ctx,
+    draft,
+    strings,
+    () => {
+      fit();
+      schedule();
+    },
+  );
+  form.before(editor.panel);
+  const files = attachments(
+    root,
+    editor,
+    draft,
+    bridge,
+    () => ctx,
+    strings,
+    () => schedule(),
+  );
+  const mic = voice(input, editor, bridge, strings, files.upload, () => schedule());
+  const hasContent = () =>
+    !mic.busy() && !files.busy() && !!(input.value.trim() || draft.chips.length);
   const render = () => {
     const current = provider();
     live.provider = current ?? null;
@@ -518,9 +558,32 @@ function conversationView(
           ),
       });
     } else {
-      for (const item of items) {
+      const users = ctx.data.messages.filter((m) => m.role === "user");
+      const lastUser = items.map((t) => t.kind).lastIndexOf("user");
+      const end = items.at(-1);
+      let index = 0;
+      for (const [at, item] of items.entries()) {
+        const next = items[at + 1];
+        const unsent =
+          next?.kind === "notice" && (next.notice === "busy" || next.notice === "unavailable");
+        const content = item.kind === "user" && !unsent ? users[index++]?.content : undefined;
+        const editable =
+          at === lastUser &&
+          content !== undefined &&
+          !running &&
+          !locked &&
+          !draft.edit &&
+          !mic.busy() &&
+          !files.busy();
+        const retry = editable && end?.kind === "notice" && end.notice === "error";
         const source: EntryInput = {
-          item,
+          item:
+            item.kind === "user" && content && typeof content !== "string"
+              ? {
+                  ...item,
+                  text: content.flatMap((p) => (p.type === "text" ? [p.text] : [])).join(" "),
+                }
+              : item,
           session,
           strings,
           running,
@@ -531,8 +594,41 @@ function conversationView(
         const view = item.kind === "tool" ? toolView(source, item) : undefined;
         wanted.push({
           key: `item:${item.id}`,
-          signature: view ? [item, running, view.target, view.openable, view.undoable] : [item],
-          make: () => entry(source),
+          signature: view
+            ? [item, running, view.target, view.openable, view.undoable]
+            : [item, content, editable, retry],
+          make: () => {
+            const row = entry(source);
+            if (content && typeof content !== "string") {
+              for (const part of content) {
+                if (part.type === "file") row.append(files.preview(part));
+                if (part.type === "card") {
+                  const id = part.cardId;
+                  const chip = composerButton(selectNode(tree, id)?.title ?? id, () =>
+                    openCard(id),
+                  );
+                  chip.disabled = !selectNode(tree, id) || !!selectInBin(tree, id);
+                  row.append(chip);
+                }
+              }
+            }
+            if (editable) {
+              const actions = h(
+                "div",
+                { class: "flex gap-1" },
+                composerButton(strings.assistantEdit, () => editor.edit(item.id, content)),
+              );
+              if (retry)
+                actions.append(
+                  composerButton(strings.assistantRetry, () => {
+                    editor.edit(item.id, content);
+                    submit();
+                  }),
+                );
+              row.append(actions);
+            }
+            return row;
+          },
         });
       }
     }
@@ -573,6 +669,11 @@ function conversationView(
     if (hintText && !hint.isConnected) form.before(hint);
     else if (!hintText) hint.remove();
 
+    files.update();
+    mic.update();
+    files.release(new Set(messageBlobs(ctx.data.messages).map((b) => b.id)));
+    editor.panel.disabled = locked;
+    editor.describe();
     input.disabled = locked;
     if (hintText) input.setAttribute("aria-describedby", hintId);
     else input.removeAttribute("aria-describedby");
@@ -582,7 +683,7 @@ function conversationView(
     } else {
       if (!sendBox.isConnected) stopButton.replaceWith(sendBox);
       sendBox.disabled = locked;
-      if (locked || !input.value.trim()) send.setAttribute("aria-disabled", "true");
+      if (locked || !hasContent()) send.setAttribute("aria-disabled", "true");
       else send.removeAttribute("aria-disabled");
     }
 
@@ -602,12 +703,28 @@ function conversationView(
 
   const submit = () => {
     const { running, locked } = state();
-    if (locked || running || !input.value.trim()) return;
-    const text = input.value;
-    input.value = "";
+    if (locked || running || !hasContent()) return;
+    const problem = editor.validate();
+    if (problem) {
+      editor.status.textContent = problem;
+      return;
+    }
+    const replace = draft.edit;
+    if (
+      replace &&
+      [...ctx.data.transcript].reverse().find((t) => t.kind === "user")?.id !== replace
+    ) {
+      editor.restore();
+      return;
+    }
+    const text = editor.value();
+    editor.reset();
     fit();
     input.focus();
-    void session.send(text);
+    void session.send(text, replace).finally(() => {
+      if (typeof text !== "string")
+        bridge.releaseFiles?.(text.flatMap((p) => (p.type === "file" ? [p.blob.id] : [])));
+    });
     render();
   };
 
@@ -618,10 +735,15 @@ function conversationView(
 
   input.addEventListener("input", () => {
     fit();
-    if (input.value.trim() && !state().locked) send.removeAttribute("aria-disabled");
+    if (hasContent() && !state().locked) send.removeAttribute("aria-disabled");
     else send.setAttribute("aria-disabled", "true");
   });
   input.addEventListener("keydown", (event) => {
+    if (editor.key(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
       event.stopPropagation();
@@ -655,6 +777,7 @@ function conversationView(
     schedule();
   });
 
+  editor.refresh();
   render();
   container.append(root);
   fit();
@@ -666,6 +789,8 @@ function conversationView(
     },
     unmount() {
       disposed = true;
+      files.dispose();
+      mic.dispose();
       cancelAnimationFrame(frame);
       setTimer(false);
       for (const off of offs) off();

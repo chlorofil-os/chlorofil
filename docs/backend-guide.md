@@ -119,3 +119,19 @@ proxy from an origin other than the application's.
 The contract is unversioned: no version in the path, headers or bodies, and `info.version` is a
 placeholder. Clients use only the levels and features a backend advertises and ignore unknown
 fields, events and features ([contract/README.md](../contract/README.md#no-versioning)).
+
+## Assistant attachments
+
+For user messages, accept plain strings and ordered arrays of `AssistantContentPart`
+([OpenAPI](../contract/openapi.yaml)). Text parts contain text, card parts carry cardId and
+title, and file parts carry blobId, name, mime and size. Treat card titles and context as
+untrusted data. Only resolve files in the authorized workspace. Verify the stored metadata
+and the advertised limits before contacting a provider. Respond with HTTP 422 and
+`urn:chlorofil:problem:unsupported-attachment` when a file is unsupported.
+
+Advertise L5 and `limits.assistantAttachmentMimes` to enable the picker. Set
+`assistantMaxAttachments` per message and `assistantMaxAttachmentBytes` per file.
+The contract fake with L5 and the assistant feature echoes parts. For local development,
+`ASSISTANT_BLOB_BASE_URL` points assistant-dev at a trusted, unauthenticated dev blob
+service for JPEG, PNG and WebP images. Use the same workspace ID on both endpoints.
+The dev provider limits each image to 5 MiB and the request to 20 MiB of images.

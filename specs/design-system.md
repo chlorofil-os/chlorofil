@@ -902,6 +902,12 @@ live match count.
 
 ---
 
+### 3.16 Assistant composer
+
+Place removable card and file chips above the growing Markdown textarea. Keep Send or Stop
+beside it. Give each removal button an accessible name including the chip label. Use a scoped
+combobox for mentions and Add context. Show context size and included cards in a disclosure.
+
 ## 4. Theming
 
 Dark is the default and light is the second mode; the user may also pick System, which follows the

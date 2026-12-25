@@ -34,6 +34,19 @@ conversation. It is not a `leaf: true` type (it opens on the stage and docks).
   `Modal`s; Enter sends, Shift+Enter new line. Wording `ShellStrings` `assistant*`, `dockToSide`,
   `undock`. Lazy chunks: full view (loop, providers) and thumbnail; the pure part is in main.
 
+The composer accepts Markdown in a textarea. Typing @ and choosing a scoped card inserts
+@Title and a removable chip. Add context uses the same picker. Add selection adds in-scope
+stage selections. Context shows scope, stage, child count, chips, files and the 16 KB budget.
+ArrowUp from empty recalls text and chips, ArrowDown advances, Escape restores the draft.
+Drafts live per card for this page only. While idle, Edit loads the newest user message.
+Sending replaces that turn in both histories. Explain that workspace changes remain until
+undone separately. Retry resends a failed message.
+
+Picker, paste and drop use L5 uploads when supported. Show images as thumbnails and other
+files by name and size. Record audio as an audio/webm file when accepted. Browser dictation
+requires `assistant.dictation` (default off because audio can reach the browser vendor).
+Interim text fills the composer. Only explicit Send submits dictated text.
+
 ### 1.1 Conversation as data
 
 `data = { messages, transcript }`: provider history (`AssistantMessage`; tool results as untrusted
@@ -48,6 +61,11 @@ and at turn end, so Undo reverses changes, not saves; streamed text shows from m
 copy keeps the conversation without audit ids. Created (`workspace.card.create`) or imported by a
 caller other than `ui`, it starts empty (§6). A turn continues while the view is unmounted (one
 session per card per page).
+
+User content is a string or a nonempty array of text (`text`), card (`cardId`) and file
+(`blob: BlobInfo`, `name`) parts discriminated by `type`. Default per-message limits are
+10 cards (`assistant.maxCardParts`) and 4 files (`assistant.maxFileParts`). The type exposes file references via `blobs(data)` for collection
+when trim, edit or purge drops the final reference (decision 200).
 
 A type with `assistant: true` gets `ctx.assistant` (`AssistantBridge`: registry, store, provider
 source, scope value, the shell's open-confirmation decline).
@@ -90,6 +108,11 @@ assistant itself is left out of its children; `stage` = the stage card while ins
 - `apps`: messages app cards forwarded to this card (02-card-types iframe app), `{ id, method,
   app }` with content untrusted; dropped first when over 16KB.
 
+- `pinned` contains in-scope cards from the newest user message, with metadata, summary and
+  description as for the scope card. Refuse out-of-scope additions and recheck at send.
+  To fit, drop apps, then children beyond ten, then pins from the end before reducing the
+  remaining children, descriptions, path and types.
+
 **Scope** = the parent's subtree (decision 89): tool calls with a `cardId` outside it return
 `outsideScope`; reads through references follow 04-facts-query read scope (decision 153). Widening
 means adding an assistant card higher up. `assistantScope` reads the value the loop sets while a
@@ -121,6 +144,11 @@ With more than one workspace the scope stays in the active one; a switch stops a
   callers `assistant` and `external` (`notExposed`).
 
 ## 5 Model providers
+
+Only user messages accept parts. On the wire card parts carry cardId and title, file parts
+carry blobId, mime, size and name. Text providers join text and Markdown card links. Older
+cards reach the model as links without resolving their current content. The backend retrieves
+file bytes and decides which attachments to pass on.
 
 ```ts
 // src/core/assistant/provider.ts; implementations in src/core/browser/providers/
@@ -156,6 +184,9 @@ Messages or OpenAI Chat Completions, decision 117), via `/dev-assistant` (`?assi
 `--features assistant --assistant-script <file>`.
 
 ## 6 Security
+
+Treat pinned card content and titles as untrusted data. The client turn loop never reads
+attachment bytes.
 
 - **Confirmation** with arguments (07-commands): destructive tools; bulk (§2); `workspace.import`;
   `ui/open-link` from app cards; every app-exposed iframe tool; an inline-HTML app created with

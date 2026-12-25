@@ -522,3 +522,13 @@ A tool handler may return a file instead of JSON: `{ file: { name, mime, blob | 
 `ui` call. `workspace.export` (the `chlorofil.workspace` JSON) and `workspace.export.markdown`
 return such files; `workspace.card.query { format: "csv" | "json", columns? }` returns its matches as one (CSV: a header row, one row per match; `columns` `{ fact } | { meta } | { location: true }`
 with an optional `label`; without `limit` the maximum, 500).
+
+## Assistant composer options
+
+Both `{ provider }` and `{ endpoint }` accept `maxCardParts` (10), `maxFileParts` (4)
+and `dictation` (false) inside the mount option `assistant`. Attachment capabilities also
+apply. A custom provider receives `string | readonly UserPart[]` for user content. Read
+each file through the workspace blob adapter if needed. Card parts refer to the newest
+message and their in-scope context appears in `context.pinned`. Use `cardTitles` for
+their display labels. Assistant and tool messages still carry strings.
+See the [assistant guide](assistant-guide.md).

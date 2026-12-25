@@ -176,6 +176,9 @@ x-chlorofil-problem-types:
   - type: urn:chlorofil:problem:unsupported-media-type
     status: 415
     meaning: Wrong Content-Type (e.g. PATCH without application/merge-patch+json).
+  - type: urn:chlorofil:problem:unsupported-attachment
+    status: 422
+    meaning: An assistant turn carries an attachment the model provider cannot take (its media type or its bytes cannot be prepared).
   - type: urn:chlorofil:problem:precondition-required
     status: 428
     meaning: Write without If-Match (or If-None-Match for document create).
@@ -1392,6 +1395,11 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "422":
+          description: urn:chlorofil:problem:unsupported-attachment
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
         "429":
           description: urn:chlorofil:problem:rate-limited
           headers:
@@ -2620,6 +2628,9 @@ components:
         pollMinSeconds: { type: integer, minimum: 1, description: Minimum interval for L0 polling. }
         assistantMaxRequestBytes: { type: integer, minimum: 1, description: Maximum body size of an assistant turn request. }
         assistantMaxTools: { type: integer, minimum: 1, description: Maximum number of tool descriptors per assistant turn request. }
+        assistantAttachmentMimes: { type: array, items: { type: string } }
+        assistantMaxAttachments: { type: integer, minimum: 0 }
+        assistantMaxAttachmentBytes: { type: integer, minimum: 1 }
         historyRetentionSeconds: { type: integer, minimum: 0, description: "With feature `history`: card versions are kept at least this long." }
         maxBlobBytes: { type: integer, minimum: 1, description: "At L5: the largest blob `POST /workspaces/{ws}/blobs` stores, in bytes." }
       additionalProperties: { type: integer }
@@ -3113,12 +3124,41 @@ components:
         id: { type: string }
         name: { type: string }
         arguments: { type: string, description: JSON-encoded arguments as produced by the model. }
+    AssistantContentPart:
+      oneOf:
+        - type: object
+          required: [type, text]
+          properties:
+            type: { type: string, const: text }
+            text: { type: string }
+        - type: object
+          required: [type, cardId, title]
+          properties:
+            type: { type: string, const: card }
+            cardId: { type: string, minLength: 1 }
+            title: { type: string }
+        - type: object
+          required: [type, blobId, mime, size, name]
+          properties:
+            type: { type: string, const: file }
+            blobId: { type: string, minLength: 1 }
+            mime: { type: string }
+            size: { type: integer, minimum: 0 }
+            name: { type: string }
     AssistantMessage:
       type: object
       required: [role, content]
+      if: { properties: { role: { const: user } } }
+      else: { properties: { content: { type: string } } }
       properties:
         role: { type: string, enum: [user, assistant, tool] }
-        content: { type: string, description: 'Text. For role `tool`, the JSON-encoded tool result.' }
+        content:
+          description: Only user messages accept parts. Tool content is a JSON-encoded result.
+          oneOf:
+            - type: string
+            - type: array
+              minItems: 1
+              items: { $ref: "#/components/schemas/AssistantContentPart" }
         toolCalls:
           type: array
           description: Role `assistant` only.

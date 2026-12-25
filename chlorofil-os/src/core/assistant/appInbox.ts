@@ -33,6 +33,7 @@ export interface AppInbox {
   /** The model contexts held for `assistant`, the least recently updated first. */
   contexts(assistant: CardId): readonly AppInput[];
   /** The messages queued for `assistant`, which leave the queue. */
+  pending?(assistant: CardId): readonly AppInput[];
   takeMessages(assistant: CardId): readonly AppInput[];
 }
 
@@ -66,6 +67,7 @@ export function createAppInbox(): AppInbox {
       for (const byApp of contexts.values()) byApp.delete(app);
     },
     contexts: (assistant) => [...(contexts.get(assistant)?.values() ?? [])],
+    pending: (assistant) => messages.get(assistant) ?? [],
     takeMessages(assistant) {
       const queued = messages.get(assistant) ?? [];
       messages.delete(assistant);

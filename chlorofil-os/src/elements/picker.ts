@@ -98,6 +98,7 @@ export function openPicker(
     "aria-controls": listId,
     "aria-autocomplete": "list",
     placeholder: strings.pickerFilter,
+    spellcheck: "false",
     class: cn(fieldInput, "w-full shrink-0"),
   });
   const list = h("div", {

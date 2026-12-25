@@ -11,11 +11,32 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-25
+
+### Changed
+
+- **Breaking:** a custom assistant provider receives user messages as parts (text, card
+  mentions, attachments) as well as plain strings, and must accept both (decisions 286–291).
+
 ### Added
 
+- The assistant composer supports scoped card mentions, context previews, history recall,
+  editing the latest turn, retry, L5 attachments and opt-in dictation (decisions 286–291).
 - A link card's summary names its target (decision 295): the fact `link.target`
   (`LINK_TARGET_FACT`), a `CardRef`, so a parent listing its links (a queue, a playlist) reads each
   target with `ctx.read` instead of walking the store.
+- External clients (WebMCP `external`) can trash a card and restore it when the workspace has a
+  trash, behind the confirm dialog; `workspace.card.delete`'s description points at trash
+  (decision 297).
+
+### Fixed
+
+- `ui.activity.open` and the other system-card open tools are refused with the create's refusal
+  when the card cannot be created (a viewer on the root), instead of reporting success.
+- The docked placeholder tile's card menu button hides at rest and shows on hover, as on other
+  tiles; search inputs no longer spellcheck.
+- The contract lists `urn:chlorofil:problem:unsupported-attachment` (the assistant turn's 422)
+  in `x-chlorofil-problem-types`.
 
 ## [0.4.3] - 2026-12-23
 

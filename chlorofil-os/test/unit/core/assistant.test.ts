@@ -6,8 +6,17 @@
 import { describe, expect, it } from "vitest";
 import { buildContext } from "@/core/assistant/context";
 import {
+  isUserContent,
+  messageBlobs,
+  providerHistory,
+  userText,
+  withinPartLimits,
+  type UserPart,
+} from "@/core/assistant/parts";
+import {
   BULK_AFTER,
   type Conversation,
+  trimConversation,
   createAssistantSession,
   type TranscriptItem,
 } from "@/core/assistant/loop";
@@ -165,5 +174,92 @@ describe("bulk confirmation in the transcript (spec 08-assistant §6, decision 1
     await assistant.send("make cards");
     expect(asked).toEqual([]);
     expect(transcript().some((t) => t.kind === "bulk")).toBe(false);
+  });
+});
+
+describe("composer parts (decisions 286–288)", () => {
+  const card = { type: "card", cardId: "x" } as const;
+  const file = {
+    type: "file",
+    name: "photo.png",
+    blob: { id: "b", mime: "image/png", size: 20 },
+  } as const;
+  const parts: UserPart[] = [{ type: "text", text: "Review" }, card, file];
+
+  it("accepts text and complete parts and rejects malformed references", () => {
+    expect(isUserContent("hello")).toBe(true);
+    expect(isUserContent(parts)).toBe(true);
+    for (const value of [
+      [],
+      [{ ...file, blob: {} }],
+      [{ ...card, cardId: "" }],
+      [{ type: "unknown" }],
+    ])
+      expect(isUserContent(value)).toBe(false);
+    expect(withinPartLimits(parts)).toBe(true);
+    expect(withinPartLimits(Array.from({ length: 11 }, () => card))).toBe(false);
+    expect(withinPartLimits(Array.from({ length: 5 }, () => file))).toBe(false);
+    expect(withinPartLimits(parts, { maxFileParts: 0 })).toBe(false);
+  });
+
+  it("keeps files while converting only historical cards to links", () => {
+    const user = { role: "user", content: parts } as const;
+    const history = providerHistory([user, user, { role: "assistant", content: "ok" }]);
+    expect(history[0]?.content).toEqual([parts[0], { type: "text", text: "[x](#/c/x)" }, file]);
+    expect(history[1]).toEqual(user);
+    expect(userText(parts)).toBe("Review [x](#/c/x) photo.png");
+    expect(messageBlobs([user])).toEqual([file.blob]);
+    const trimmed = trimConversation({
+      messages: [
+        user,
+        { role: "assistant", content: "a".repeat(65536) },
+        { role: "user", content: "next" },
+      ],
+      transcript: [
+        { kind: "user", id: "1", text: "Review" },
+        { kind: "user", id: "2", text: "next" },
+      ],
+    });
+    expect(messageBlobs(trimmed.messages)).toEqual([]);
+    expect(trimmed.messages).toEqual([{ role: "user", content: "next" }]);
+  });
+
+  it("drops apps before pins and excludes missing, duplicate, self and outside cards", () => {
+    const state = build(["a", ROOT_ID], ["self", "a"], ["x", "a"], ["outside", ROOT_ID]);
+    const context = buildContext(state, {
+      self: "self",
+      scope: "a",
+      pinned: ["outside", "self", "missing", "x", "x"],
+      apps: [{ app: "x", method: "ui/message", content: "a".repeat(16384) }],
+    });
+    expect(context).not.toHaveProperty("apps");
+    expect(context["pinned"]).toMatchObject([{ id: "x", card: { untrusted: true } }]);
+    expect(new TextEncoder().encode(JSON.stringify(context)).length).toBeLessThanOrEqual(16384);
+  });
+
+  it("refuses an out-of-scope pin before starting a turn", async () => {
+    const { assistant, transcript } = session(0, true);
+    await assistant.send([{ type: "card", cardId: ROOT_ID }]);
+    expect(transcript()).toEqual([]);
+    await assistant.send([{ type: "card", cardId: "a" }]);
+    expect(transcript()[0]).toMatchObject({ kind: "user", text: "[a](#/c/a)" });
+  });
+});
+
+describe("edit and resend (decision 290)", () => {
+  it("rejects stale edits, replaces only the latest turn and retains its changes", async () => {
+    const { assistant, store, transcript } = session(1, true);
+    await assistant.send("create");
+    const first = transcript()[0]?.id;
+    expect(childIds(store.getState(), "a")).toHaveLength(2);
+    await assistant.send("rewrite", first);
+    expect(childIds(store.getState(), "a")).toHaveLength(2);
+    expect(transcript().filter((t) => t.kind === "user")).toMatchObject([{ text: "rewrite" }]);
+    await assistant.send("latest");
+    await assistant.send("stale", first);
+    expect(transcript().filter((t) => t.kind === "user")).toMatchObject([
+      { text: "rewrite" },
+      { text: "latest" },
+    ]);
   });
 });

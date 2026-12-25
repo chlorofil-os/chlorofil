@@ -104,6 +104,7 @@ const onInput = (event: Event) => picker.setQuery(inputValue(event));
         aria-autocomplete="list"
         :aria-activedescendant="rows[active] ? rowId(active) : undefined"
         :placeholder="strings.pickerFilter"
+        spellcheck="false"
         :value="query"
         :class="cn(fieldInput, 'w-full shrink-0')"
         @input="onInput"

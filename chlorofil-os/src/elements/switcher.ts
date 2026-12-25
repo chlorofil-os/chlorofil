@@ -146,6 +146,7 @@ function switcherDialog(
     "aria-autocomplete": "list",
     "aria-label": jumpLabel(strings),
     placeholder: strings.jumpPlaceholder,
+    spellcheck: "false",
     class:
       "w-full bg-transparent px-1 py-1 text-base text-foreground placeholder:text-muted-foreground focus:outline-none",
   });

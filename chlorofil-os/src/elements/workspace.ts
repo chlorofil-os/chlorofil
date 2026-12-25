@@ -54,6 +54,7 @@
  * In dev builds `window.__chlorofil.assistant.useStub(script)` sets the assistant's scripted
  * provider for every element on the page, as on the React mount (mount.tsx).
  */
+import { assistantFiles } from "@/shell-common/assistantFiles";
 import {
   ASSISTANT_TYPE,
   type CardTypeDef,
@@ -579,6 +580,7 @@ export class ChlorofilWorkspace extends ElementBase {
         store,
         source,
         scope: boot.assistantScope,
+        ...assistantFiles(boot, () => activeServices()?.blobs),
         cancelConfirm: createValue<() => void>(() => dialogs.declineConfirm("assistant")),
         apps: appInbox,
       },

@@ -176,8 +176,9 @@ docker run --rm --network host -v "$PWD/contract:/contract:ro" schemathesis/sche
   --checks all --header "Authorization: Bearer $TOKEN" \
   --include-operation-id getCapabilities --include-operation-id getDocument --include-operation-id putDocument
 # Drop the --include-operation-id filters once the backend advertises L1+.
-# Stateful sequences (create → patch → move → delete): openapi.yaml has no OpenAPI links,
-# so the client's suites `backend-*-criteria` and `sync-criteria` cover them, not Schemathesis.
+# Stateful sequences (create → patch → move → delete): openapi.yaml carries OpenAPI links, so
+# Schemathesis runs them too; the client's suites `backend-*-criteria` and `sync-criteria` cover
+# the client side.
 
 # Server stubs, if wanted
 openapi-generator generate -i contract/openapi.yaml -g php-laravel   -o out/laravel

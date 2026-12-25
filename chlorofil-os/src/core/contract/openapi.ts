@@ -1288,6 +1288,9 @@ export interface components {
       assistantMaxRequestBytes?: number;
       /** @description Maximum number of tool descriptors per assistant turn request. */
       assistantMaxTools?: number;
+      assistantAttachmentMimes?: string[];
+      assistantMaxAttachments?: number;
+      assistantMaxAttachmentBytes?: number;
       /** @description With feature `history`: card versions are kept at least this long. */
       historyRetentionSeconds?: number;
       /** @description At L5: the largest blob `POST /workspaces/{ws}/blobs` stores, in bytes. */
@@ -1628,11 +1631,31 @@ export interface components {
       /** @description JSON-encoded arguments as produced by the model. */
       arguments: string;
     };
+    AssistantContentPart:
+      | {
+          /** @constant */
+          type: "text";
+          text: string;
+        }
+      | {
+          /** @constant */
+          type: "card";
+          cardId: string;
+          title: string;
+        }
+      | {
+          /** @constant */
+          type: "file";
+          blobId: string;
+          mime: string;
+          size: number;
+          name: string;
+        };
     AssistantMessage: {
       /** @enum {string} */
       role: "user" | "assistant" | "tool";
-      /** @description Text. For role `tool`, the JSON-encoded tool result. */
-      content: string;
+      /** @description Only user messages accept parts. Tool content is a JSON-encoded result. */
+      content: string | components["schemas"]["AssistantContentPart"][];
       /** @description Role `assistant` only. */
       toolCalls?: components["schemas"]["AssistantToolCall"][];
       /** @description Role `tool` only. */
@@ -3591,6 +3614,15 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       413: components["responses"]["PayloadTooLarge"];
+      /** @description urn:chlorofil:problem:unsupported-attachment */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/problem+json": components["schemas"]["Problem"];
+        };
+      };
       /** @description urn:chlorofil:problem:rate-limited */
       429: {
         headers: {

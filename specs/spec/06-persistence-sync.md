@@ -25,7 +25,7 @@ The shell picks one at startup: backend config (§8) → `HttpStorageAdapter`
 framework-free, driven by a store subscription; the shell renders a blank frame until `load()`
 resolves.
 
-- **Local**: key `chlorofil:workspace`; `subscribe` on the `storage` event dispatches
+- **Local**: key `chlorofil:workspace:<id>` (§1.4); `subscribe` on the `storage` event dispatches
   `replaceWorkspace` when the value passes §2.2. The tab takes the other tab's tree, keeps its own
   `ui` pruned of missing cards (pins included, decision 66) except `ui.theme`, which it takes
   (decision 68). Reports only `saved` and `error`.
@@ -93,16 +93,22 @@ change, `chlorofil-save-error` on entering `error`. Indicator (workspace menu, `
 `AlertTriangle` "N conflicts" (opens the conflict dialog), the banner for `error` (with "Sign in"
 on `loginUrl`). The polite live region announces `offline`, `conflict` and `error` only.
 
-### 1.4 More than one workspace
+### 1.4 Workspaces and tenants
 
-(decisions 105–108, 143.) Keys: `chlorofil:workspaces` (directory),
-`chlorofil:workspaces:active`, `chlorofil:workspace:<id>`, `chlorofil:audit:<id>`,
-`chlorofil:device`; `chlorofil:workspace` is not read. `WorkspaceDirectory` (`list`, `create`,
-`rename`, `remove`, `adapterFor`, `lastActive`, `setLastActive`, `subscribe`) is local or the
-backend's (§5.5); each backend workspace has its own adapter, audit stays local; only the active
-one is live. A switch flushes the active slice and is refused `notSaved` when that fails. Another
-tab's directory and device prefs apply (theme rule included); each tab keeps its own active
-workspace.
+(decisions 105–108, 143, 248–252.) Always on. Keys: `chlorofil:tenant:active`,
+`chlorofil:tenant:<t>:workspaces` (the tenant's directory), `chlorofil:tenant:<t>:workspaces:active`,
+`chlorofil:workspace:<id>`, `chlorofil:audit:<id>`, `chlorofil:device`; the older
+`chlorofil:workspace`, `chlorofil:workspaces` and `chlorofil:workspaces:active` are not read (no
+migration). First boot stores tenant `local` and one seeded workspace. `WorkspaceDirectory`
+(`me`, `listTenants`, `activateTenant`, `list`, `create`, `rename`, `remove`, `adapterFor`,
+`lastActive`, `setLastActive`, `subscribe`) is local (one tenant `local`) or the backend's
+(§5.5); each backend workspace has its own adapter, audit stays local; only the active one is live.
+A workspace switch flushes the active slice and is refused `notSaved` when that fails; a tenant
+switch flushes every loaded slice (`notSaved` likewise), unloads them and opens the new tenant's
+last active workspace. The backend directory follows the user stream (`directory.changed`,
+`membership.changed`, §9.6) where the backend offers it, else it polls `GET /workspaces` as
+before. Another tab's directory and
+device prefs apply (theme rule included); each tab keeps its own active tenant and workspace.
 
 ## 2 Load
 
@@ -111,7 +117,8 @@ workspace.
 No stored version, no migrations (decisions 60, 61): a shape change resets stored data to the
 initial workspace. Dev builds (`src/main.tsx`, parameter removed after use): `?reset` removes
 every `chlorofil:*` key; `?workspace=<name>` loads `/test/e2e/out/workspaces/<name>.json` checked as an
-import, UI state and audit cleared (missing or invalid → console warning, normal boot).
+import into the active workspace, UI state and audit cleared (missing or invalid → console warning,
+normal boot); `?maxLoaded=<n>` sets `maxLoaded` (decision 250).
 
 ### 2.2 Load checks
 
@@ -125,8 +132,10 @@ binned children; `from` need not exist). Purge runs after load. Placement rules 
 (decision 95). Multi-workspace: each slice loads on first open with the root-type check, the seed
 rule and its purge. The seed runs only on the first workspace, which the boot creates in an empty
 directory: fresh, or stored by the directory with a root without children (a backend's `POST
-/workspaces`), which is seeded in place and saved at once (decision 267). A listed workspace is
-never seeded.
+/workspaces`), which is seeded in place and saved at once (decision 267); without a backend also
+on the only listed workspace when nothing valid is stored for it (a fixed directory's, decision
+250). Any other listed workspace is never seeded. A backend directory opens the configured
+`workspaceId` first on a device that has no last active workspace.
 
 ## 3 Export and import
 
@@ -171,6 +180,10 @@ settings' "Turn on push".
 
 ## 5 Backend contract
 
+Assistant attachments require L5. An absent `limits.assistantAttachmentMimes` disables upload.
+Apply `assistantMaxAttachments` per message and the smaller of `assistantMaxAttachmentBytes`
+and `maxBlobBytes` per file. Unsupported attachments return 422 `unsupported-attachment`.
+
 ### 5.1 Conventions
 
 No backend technology is chosen (decision 33). `contract/openapi.yaml` (OpenAPI 3.1),
@@ -212,7 +225,8 @@ unadvertised one is 501 `not-implemented`. The client uses only advertised level
 `assistantMaxRequestBytes`, `assistantMaxTools`; L5 `maxBlobBytes`; `history`
 `historyRetentionSeconds`). Features: `schemasWrite`, `export`, `import` (replace, `If-Match`),
 `importAsync` (202 + `GET /jobs/{id}`), `streamTicket`, `assistant` (08-assistant §5), `activity`,
-`notifications`, `history` (§11). `GET /me` needs an auth scheme other than `none`.
+`notifications`, `history` (§11), `directoryEvents` (§9.6). `GET /me` needs an auth scheme other
+than `none`.
 
 **Schemas**: `GET …/schemas` returns per type `acceptsChildren`, `allowedParents`, `maxChildren`,
 `maxPerParent`, `singleton`, `privatePaths` (§9.4) and `actions` (`title`, `description`,
@@ -240,10 +254,10 @@ audited tool call wrote cards since the last save (decision 127). `notifications
 
 | Status | Slugs |
 | --- | --- |
-| 400 / 401 / 403 | `validation-failed` (`errors: [{ pointer, detail }]`) / `unauthenticated` / `forbidden` |
+| 400 / 401 / 403 | `validation-failed` (`errors: [{ pointer, detail }]`), `tenant-required` / `unauthenticated` / `forbidden`, `not-member` |
 | 404 / 405 | `not-found` (tombstones, unknown blobs) / `method-not-allowed` (`Allow`) |
-| 409 | `id-conflict`, `parent-not-found`, `move-cycle`, `type-not-accepted`, `card-immovable`, `card-undeletable`, `root-immutable`, `last-owner`, `card-kept`, `parent-closed`, `parent-full`, `singleton-exists` |
-| 410 / 412 / 428 | `checkpoint-expired`, `link-expired` / `precondition-failed` / `precondition-required` |
+| 409 | `id-conflict`, `parent-not-found`, `move-cycle`, `type-not-accepted`, `card-immovable`, `card-undeletable`, `root-immutable`, `last-owner`, `last-admin`, `card-kept`, `parent-closed`, `parent-full`, `singleton-exists` |
+| 410 / 412 / 428 | `checkpoint-expired`, `link-expired`, `workspace-gone` (decision 300) / `precondition-failed` / `precondition-required` |
 | 413 / 415 / 429 / 500 / 501 | `payload-too-large` / `unsupported-media-type` / `rate-limited` / `server-error` / `not-implemented` |
 
 Enforced on create, move (a reorder is a move) and push (decision 95). Cycle, root, `canMove`,
@@ -254,12 +268,21 @@ Enforced on create, move (a reorder is a move) and push (decision 95). Cycle, ro
 `maxPerParent`. `singleton-exists`: `singleton`. `type-not-accepted`: `allowedParents`,
 `acceptsChildren`. `canCopy` is not a server rule.
 
-### 5.5 More than one workspace
+### 5.5 Workspaces and tenants
 
-Needs L1 (decision 107): `GET /workspaces` (every page), `POST /workspaces` `{ id, title }`,
-rename by `PATCH …/cards/root`, `DELETE /workspaces/{ws}` (`If-Match` optional; root `owner` at
-L4, else any writer; cards tombstoned). L0 keeps its configured workspace (one `console.info`).
-Card ids are unique per workspace; a cross-workspace move refuses a taken id (`id-conflict`).
+Needs L1 (decisions 107, 251, 298): `GET /workspaces?tenant=` (every page), `POST /workspaces` `{
+id, title, tenantId, rootType? }`, rename by `PATCH …/cards/root`, `DELETE /workspaces/{ws}`
+(`If-Match` optional; root `owner` or tenant `admin` at L4, else any writer; cards tombstoned, then
+410 `workspace-gone` on every `/workspaces/{ws}…` call). `Workspace` carries `tenantId` (required),
+`rootType` and the caller's root `role`. Tenants: `GET /tenants`, `POST /tenants` (L1, optional:
+absent = tenants provisioned by the backend), `GET` / `PATCH /tenants/{t}`; members (L4): `GET` /
+`POST /tenants/{t}/members`, `PATCH` / `DELETE /tenants/{t}/members/{userId}` (`member | admin`;
+`last-admin` when the last admin would go). `GET /me` adds `tenants: [{ id, name, role }]`. A
+`POST /workspaces` without `tenantId` from a caller in more than one tenant is 400
+`tenant-required`; a call into a tenant the caller is not in is 403 `not-member`. Paths under
+`/workspaces/{ws}/…` stay flat. L0 keeps its configured workspace in tenant `local` (one
+`console.info`). Card ids are unique per workspace; a cross-workspace move refuses a taken id
+(`id-conflict`).
 
 ## 6 Wire model
 
@@ -436,6 +459,19 @@ outside the reader's scope only with a grant on it. With roles (L4) a target abs
 resolves `noAccess`; without roles, `missing` (04-facts-query §4).
 Backlinks are computed over readable cards.
 
+### 9.6 Lost access and deleted workspaces
+
+(decisions 252, 300.) The user stream (`GET /me/stream`, SSE; AsyncAPI `userStream`; offered with
+feature `notifications` or `directoryEvents`) sends `directory.changed` (re-list the active tenant's
+workspaces) and `membership.changed { workspaceId?, tenantId?, role | null }`. Lost access (`role:
+null`, a 403 or 404 on a listed workspace, or `not-member`) drops the entry and its slice
+(`membershipSet`, 01-model §9); an active one moves to the most recently opened remaining workspace
+with "You no longer have access". A 410 `workspace-gone` also removes the workspace's stored
+document, outbox, checkpoint and audit log; the notice reads "This workspace was deleted". The
+client never re-creates or seeds a workspace under a dropped id. Losing the last workspace of a
+tenant opens the tenant's empty state (Manage workspaces); losing the tenant activates the next one
+in `me.tenants`.
+
 ## 10 Attachments
 
 (decision 164.) L5 Blobs: immutable bytes per workspace. `POST /workspaces/{ws}/blobs` (raw body,
@@ -471,4 +507,6 @@ cards are not restorable.
 
 Dev-only (decisions 85, 86): `openapi-typescript` (types), `@redocly/cli` (lint),
 `@asyncapi/parser` (validate), Schemathesis Docker image (conformance, also the fake), openapi-generator (external stubs). Scripts `contract:types`,
-`contract:lint`, `contract:check` (in `check`), `contract:fuzz`.
+`contract:lint`, `contract:check` (in `check`), `contract:fuzz`. Each create operation in
+`openapi.yaml` has `links` to the get, update and delete of what it made (decision 301), so
+`contract:fuzz` runs Schemathesis's stateful phase against the fake.

@@ -26,6 +26,7 @@ import {
 import { WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import {
+  cardToolbar,
   dockedTileTitle,
   focusRing,
   tile,
@@ -185,7 +186,7 @@ export function dockedTile(
         danger: mark.trashing,
       })}
       <span id=${ids.title} data-tile-title="" class=${dockedTileTitle}>${node.title}</span>
-      <div class="ml-auto flex shrink-0 items-center">
+      <div class=${cardToolbar(true)}>
         <chlorofil-lit-card-menu-button
           .shell=${shell}
           .cardId=${id}

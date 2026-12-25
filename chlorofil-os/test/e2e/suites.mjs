@@ -30,6 +30,7 @@
  *   small-gaps            notices, shortcut sheet, templates    phase 5e
  *   core-performance      core performance (serial)             phase 5f
  *   assistant-dock        assistant card, dock, turn loop       phase 6b
+ *   assistant-composer    parts, chips, edit, voice and uploads    decisions 286–291
  *   naming-search-palette auto-naming, search, palette          phase 7
  *   plugin-api-apps       plugin API, iframe app card           phase 8a
  *   backend-http          HTTP storage, document mode           phase 8b [HTTP]
@@ -73,12 +74,13 @@
  * breadcrumb-overflow, prod-visual (without).
  *
  * Shell-generic (`SHELL_SUITES`, E2E_SHELL picks their hosts; default hosts in brackets):
- *   [react, wc]  drag-drop, highlight, icons-layout, layouts-selection, motion, motion-scale,
- *                panel-resize, placement-rules, shell-fixes, shortcuts-card, small-gaps,
- *                tile-preview, tiles, tool-approvals, top-layer, ui-defects, ui-polish, view-ui
- *   [react]      assistant-dock, card-toolbar, card-types, core-performance, dock, dock-tabs,
+ *   [react, wc]  dock-tabs, drag-drop, highlight, icons-layout, layouts-selection, motion,
+ *                motion-scale, panel-resize, placement-rules, shell-fixes, shortcuts-card,
+ *                small-gaps, tabs-layout, tile-preview, tiles, tool-approvals, top-layer,
+ *                ui-defects, ui-polish, view-ui
+ *   [react]      assistant-dock, card-toolbar, card-types, core-performance, dock,
  *                move-copy-link-export, naming-search-palette, navigation, shell-basics,
- *                styling-tokens, tabs-layout, theme
+ *                styling-tokens, theme
  * On fixed hosts: shell-customisation, tool-registry (React mount scenarios through
  * src/main.tsx); the four backend suites, trash, activity-bin, lifecycle, history-backend,
  * files-blobs, multi-workspace, sync (backend builds of the React app beside fixed `wc` checks);
@@ -127,6 +129,7 @@ export const SUITES = [
   "web-components-parity-b-criteria",
   "framework-counters-criteria",
   "assistant-dock-criteria",
+  "assistant-composer-criteria",
   "dock-criteria",
   "dock-tabs-criteria",
   "tabs-layout-criteria",
@@ -177,6 +180,7 @@ export const SHELL_SUITES = [
   "small-gaps-criteria",
   "core-performance-criteria",
   "assistant-dock-criteria",
+  "assistant-composer-criteria",
   "dock-criteria",
   "dock-tabs-criteria",
   "tabs-layout-criteria",

@@ -388,6 +388,16 @@ async function chooseOption(page, pred) {
     async ({ page }) => {
       await waitStage(page, Other.id);
       await openPalette(page);
+      const switcherSpellcheck = await page
+        .locator('[role="dialog"] input[role="combobox"]')
+        .evaluate((el) => ({
+          prop: el.spellcheck,
+          attr: el.getAttribute("spellcheck"),
+        }));
+      await R.check("C2c Quick Switcher combobox input disables browser spellcheck", () => ({
+        ok: switcherSpellcheck.prop === false && switcherSpellcheck.attr === "false",
+        detail: J(switcherSpellcheck),
+      }));
       const opts = await typeQuery(page, "overdue", (o) => o.some((x) => x.group === "In content"));
       const titleHits = opts.filter((o) => o.group === "Cards");
       const content = opts.filter((o) => o.group === "In content");

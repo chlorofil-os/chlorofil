@@ -20,6 +20,7 @@ import {
 import { h } from "@/shell-common/dom";
 import type { WordedViews } from "@/shell-common/wordedViews";
 import { DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings";
+import { messageBlobs } from "@/core/assistant/parts";
 import { type Conversation, isAssistantData, isConversation, withinLimit } from "./assistantData";
 import { numberedTitle } from "@/shell-common/numberedTitle";
 
@@ -131,6 +132,7 @@ export const assistantType: CardTypeDef<Conversation> = {
   label: "Assistant",
   icon: { name: "sparkles" },
   defaultData: () => ({ messages: [], transcript: [] }),
+  blobs: ({ messages }) => messageBlobs(messages),
   isValid: isAssistantData,
   copyData: ({ messages, transcript }) => ({
     messages,

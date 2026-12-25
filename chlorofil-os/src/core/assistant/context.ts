@@ -5,9 +5,7 @@
  * (spec 04-facts-query §1.2), the stage's card when it lies in the scope, and the registered card
  * types, and what app cards forwarded to the card (`apps`, appInbox.ts). Everything a card's owner
  * or an app wrote (titles, summaries, `describe()`, path context, forwarded content) sits inside an
- * untrusted data block (spec 08-assistant §6). Serialised it stays within 16KB: children, then the
- * `describe()` texts, then the path and type list, then the forwarded content are dropped until it
- * fits. Pure.
+ * untrusted data block (spec 08-assistant §6). The 16KB budget drops apps, extra children and then pins first.
  */
 import type { JsonObject, JsonValue } from "../jsonSchema";
 import type { AppInput } from "./appInbox";
@@ -18,6 +16,7 @@ import {
   selectCardMeta,
   selectChildSummaries,
   selectNode,
+  selectInBin,
   selectPath,
   selectSummary,
 } from "../selectors";
@@ -44,6 +43,7 @@ export interface ContextInput {
   /** The assistant card; left out of the children listed. */
   readonly self: CardId;
   readonly scope: CardId;
+  readonly pinned?: readonly CardId[];
   /** App content forwarded to the card (spec 02-card-types §5.2), each already cut to size. */
   readonly apps?: readonly AppInput[];
 }
@@ -80,6 +80,17 @@ function cardEntry(state: WorkspaceState, node: CardNode, describe: boolean): Js
       ...(text ? { describe: text } : {}),
     }),
   };
+}
+
+/** Shared boundary for the picker and the provider. */
+export function scopedCard(
+  state: WorkspaceState,
+  input: ContextInput,
+  id: CardId,
+): CardNode | undefined {
+  if (id === input.self || selectInBin(state.tree, id)) return undefined;
+  const path = selectPath(state.tree, id);
+  return path.some((n) => n.id === input.scope) ? selectNode(state.tree, id) : undefined;
 }
 
 /**
@@ -124,13 +135,15 @@ export function buildContext(state: WorkspaceState, input: ContextInput): JsonOb
     app: untrusted(`card:${entry.app}`, entry.content),
   }));
 
-  const build = (
-    kept: number,
-    describe: boolean,
-    extras: boolean,
-    forwarded = true,
-  ): JsonObject => ({
+  const pins = [...new Set(input.pinned)].flatMap((id) => {
+    const node = scopedCard(state, input, id);
+    return node ? [cardEntry(state, node, true)] : [];
+  });
+  let pinCount = pins.length;
+  let forwarded = apps.length > 0;
+  const build = (kept: number, describe: boolean, extras: boolean): JsonObject => ({
     assistant: { id: input.self },
+    ...(pinCount ? { pinned: pins.slice(0, pinCount) } : {}),
     card: cardEntry(state, root, describe),
     ...(extras ? { path } : {}),
     children: children.slice(0, kept).map(({ meta, summary }) => ({
@@ -148,12 +161,25 @@ export function buildContext(state: WorkspaceState, input: ContextInput): JsonOb
 
   let kept = Math.min(children.length, MAX_CONTEXT_CHILDREN);
   let context = build(kept, true, true);
+  if (forwarded && byteLength(context) > MAX_CONTEXT_BYTES) {
+    forwarded = false;
+    context = build(kept, true, true);
+  }
+  while (kept > 10 && byteLength(context) > MAX_CONTEXT_BYTES) {
+    kept = Math.max(10, kept - 10);
+    context = build(kept, true, true);
+  }
+  while (pinCount > 0 && byteLength(context) > MAX_CONTEXT_BYTES) {
+    pinCount -= 1;
+    context = build(kept, true, true);
+  }
   while (kept > 0 && byteLength(context) > MAX_CONTEXT_BYTES) {
-    kept = kept > 10 ? kept - 10 : kept - 1;
+    kept -= 1;
     context = build(kept, true, true);
   }
   if (byteLength(context) > MAX_CONTEXT_BYTES) context = build(0, false, true);
   if (byteLength(context) > MAX_CONTEXT_BYTES) context = build(0, false, false);
-  if (byteLength(context) > MAX_CONTEXT_BYTES) context = build(0, false, false, false);
+  if (byteLength(context) > MAX_CONTEXT_BYTES)
+    return { assistant: { id: input.self }, card: { id: root.id } };
   return context;
 }
