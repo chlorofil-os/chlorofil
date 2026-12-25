@@ -39,7 +39,13 @@ export function CanvasLayout(props: {
     if (el) onCleanup(attachCanvas(el, { registry, strings: config.strings }));
   });
   return (
-    <div ref={el} data-canvas="" data-tile-grid="" class={canvasFrame} style={model().style}>
+    <div
+      ref={(node) => (el = node)}
+      data-canvas=""
+      data-tile-grid=""
+      class={canvasFrame}
+      style={model().style}
+    >
       <KeyedFor each={model().tiles} by={(tile) => tile.node.id}>
         {(tile) => (
           <div
