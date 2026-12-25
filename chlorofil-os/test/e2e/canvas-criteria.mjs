@@ -225,7 +225,6 @@ await criterion("K3", async () => {
     under &&
     Math.abs(top.box.left - under.box.left) < 1 &&
     Math.abs(top.box.top - under.box.top) < 1;
-  // The boxes settle a frame or two after the cell lands (a slow host reads them mid-layout).
   await until(async () => {
     [top, under] = [await itemOf(page, b), await itemOf(page, a)];
     return overlaps();
