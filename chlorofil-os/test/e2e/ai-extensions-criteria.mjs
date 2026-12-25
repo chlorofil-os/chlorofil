@@ -466,7 +466,7 @@ await block(
       "C5 webmcpTools: workspace.webmcp.list offers only https://tools.example's tool; the first workspace.webmcp.call asks consent for the origin, then runs it with an object input; the second runs without a dialog",
       J(names) === J(["https://tools.example lookup"]) &&
         J(fromOrigins) === J(["https://tools.example"]) &&
-        originsIn(asked).includes("https://tools.example") &&
+        originsIn(asked).some((origin) => origin === "https://tools.example") &&
         !first.isError &&
         J(first.structured) ===
           J({ origin: "https://tools.example", name: "lookup", result: { meaning: "a test" } }) &&
