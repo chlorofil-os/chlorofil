@@ -21,6 +21,7 @@ import {
 } from "./connection";
 import {
   changesBetween,
+  isTombstone,
   parseRecord,
   recordsOf,
   type ServerRecord,
@@ -511,7 +512,11 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     await poll();
   };
 
-  /** One stream event: a card record into the shadow, the event id as the checkpoint. */
+  /**
+   * One stream event: a card record into the shadow, the event id as the checkpoint. A root
+   * tombstone is not taken: the root goes only with its workspace, so the engine pulls at once
+   * and the pull meets the 410 `workspace-gone` (spec 06-persistence-sync §9.6, decision 321).
+   */
   const onCard = (data: string, id: string) => {
     let parsed: unknown;
     try {
@@ -521,6 +526,10 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     }
     const record = isPlainObject(parsed) ? parseRecord(parsed["data"]) : null;
     if (!record) return;
+    if (record.id === ROOT_ID && isTombstone(record)) {
+      void poll();
+      return;
+    }
     take([record]);
     if (id) sync = { ...sync, checkpoint: id };
     scheduleRefresh();

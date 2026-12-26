@@ -12,9 +12,7 @@
  * backend, demoting the last admin shows `lastAdmin` inline; T4 removing a member's root grant
  * moves that member's open tab off with "You no longer have access"; T5 losing the last workspace
  * shows the empty state, whose New workspace opens one; T6 a workspace deleted on the backend
- * (410 `workspace-gone`, met by the next poll) moves the tab off with "This workspace was deleted";
- * T6b the same at L3, where the backend ends the deleted workspace's stream and the reconnect's
- * pull meets the 410 (spec 06 §9.6); T7 the same in
+ * (410 `workspace-gone`) moves the tab off with "This workspace was deleted"; T7 the same in
  * document mode (L0/L1, decision 320).
  * Usage: npm run test:e2e -- tenancy-criteria   (env: ONLY=T1,T2,..., E2E_SHELL, DEBUG=1)
  */
@@ -459,8 +457,7 @@ for (const host of HOSTS) {
   }
 
   for (const [n, levels, label] of [
-    ["T6", "L0,L1,L2", "sync mode (decision 314)"],
-    ["T6b", "L0,L1,L2,L3", "sync mode with the L3 stream (the backend ends it)"],
+    ["T6", "L0,L1,L2,L3,L4", "sync mode (decision 314)"],
     ["T7", "L0,L1", "document mode (decision 320)"],
   ]) {
     if (!want(n)) continue;

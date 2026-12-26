@@ -23,8 +23,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
   Leaving tenant `local` shows no "You no longer have access" notice.
 - A principal read that drops the active tenant opens the directory's tenant before the first
   remaining one.
-- At L3 a tab learns of its workspace's deletion: the contract fake ends a deleted workspace's open
-  sync streams, and the reconnect's pull meets the 410 (06-persistence-sync §9.6).
+- At L3 and L4 an open tab learns of its workspace's deletion: a root tombstone on the stream makes
+  the engine pull at once, and the pull meets the 410 (06-persistence-sync §9.6).
 
 ## [0.7.0] - 2026-12-26
 
