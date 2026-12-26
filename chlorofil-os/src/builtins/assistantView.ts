@@ -768,12 +768,14 @@ function conversationView(
     bridge.store.subscribe(schedule),
     bridge.source.override?.subscribe((next) => {
       override = next;
+      live.provider = provider() ?? null;
       schedule();
     }) ?? (() => undefined),
   ];
   void providerOf(bridge.source).then((found) => {
     if (disposed) return;
     chosen = found;
+    live.provider = provider() ?? null;
     schedule();
   });
 
