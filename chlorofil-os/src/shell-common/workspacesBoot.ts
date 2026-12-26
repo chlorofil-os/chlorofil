@@ -160,7 +160,8 @@ function activeAudit(
  * longer have access", its entry leaves the directory and the id is never loaded again in this
  * page. The tenant switch (`workspace.tenant.open`, decision 313) flushes every loaded slice
  * (`notSaved`), unloads them and opens the tenant's last active workspace; a principal change that
- * drops the active tenant switches to the first remaining one. A tenant left without workspaces
+ * drops the active tenant switches to the directory's tenant, else the first remaining one (no
+ * lost-access notice when it leaves `local`, decision 321). A tenant left without workspaces
  * (a switch into an empty one, its last one dropped) has none active (`tenantEmptied`, decision
  * 319, the shell's empty state) until a create opens one or a re-listing brings some back, which
  * opens the most recently opened.

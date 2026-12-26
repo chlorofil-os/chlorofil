@@ -11,6 +11,23 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-26
+
+### Fixed
+
+- **Offline start on a backend** (decision 321): the backend directory, started while the backend
+  cannot be reached, lists this device's last active workspace (of the tenant chosen last), else the
+  configured `workspaceId`, else fails the boot with Try again, instead of opening a workspace
+  without an id. It retries the capabilities (backoff, and on `online`); the first answer reads
+  `/me`, applies the scoping and the tenant chosen last, follows the user stream and lists again.
+  Leaving tenant `local` shows no "You no longer have access" notice.
+- Every re-listing (the `workspace.directory.list` tool, a rename, a delete) drops the loaded
+  workspaces it no longer holds and moves an active one off, as the boot listing does.
+- A principal read that drops the active tenant opens the directory's tenant before the first
+  remaining one.
+- At L3 a tab learns of its workspace's deletion: the contract fake ends a deleted workspace's open
+  sync streams, and the reconnect's pull meets the 410 (06-persistence-sync §9.6).
+
 ## [0.7.0] - 2026-12-26
 
 ### Added
@@ -45,6 +62,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 - Local storage keys: each workspace under `chlorofil:workspace:<id>` and `chlorofil:audit:<id>`,
   the directory under `chlorofil:tenant:*`. Data under the old one-workspace keys
   (`chlorofil:workspace`, `chlorofil:audit:local`, `chlorofil:workspaces:*`) is not migrated.
+  Device preferences (theme and the like) of an app that ran with one workspace were kept in
+  `chlorofil:workspace`; they live in `chlorofil:device` now and start from their defaults once.
 - Links carry the workspace: `#/w/<workspace>/c/<card>`; an old `#/c/<card>` link still opens and
   is rewritten.
 
@@ -86,6 +105,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 - A cancelled tool call closes its open confirm dialog in every shell (decision 307), and is
   declined with "cancelled by the caller".
+- `LayoutName` gained `icons`, `tabs` and `canvas`: an exhaustive `Record<LayoutName, …>` or
+  `switch` over it no longer compiles until it handles them.
 - `workspace.card.setTile` results carry the tile's `shape` and `breakpoint` (decisions 258,
   260); the undo record of an async call starts from the state just before its first change
   (decision 304).
