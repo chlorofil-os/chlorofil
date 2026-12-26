@@ -11,6 +11,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-26
+
 ### Fixed
 
 - The assistant panel sends with the provider it shows: a provider that changes or finishes
