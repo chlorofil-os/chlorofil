@@ -1268,6 +1268,17 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `not-member` as the sync engine does: it stops for good (no poll or push again, saves
      ignored), a deleted workspace's device cache is cleared, and the status reports `gone`, so the
      boot drops the workspace on the same path — 06-persistence-sync §9.6.
+321. **Offline start on a backend** (Defaulted; release 0.7.1; amends 250, 313). While the backend
+     cannot be reached, the backend directory lists one workspace: this device's last active one
+     (of the tenant chosen last on it), else the configured `workspaceId`, which the boot opens
+     from its adapter's cache. With neither, the listing rejects and the boot fails with Try again
+     instead of opening a workspace without an id. The tenant and the scoping wait for the first
+     `/me` answer after the backend answered (a failed `/me` decides nothing); until then the
+     directory stays on tenant `local`, asks for the capabilities again (1 s → 30 s, at once on
+     `online`) and, when they come, reads `/me`, follows the user stream and lists again. The boot
+     then opens the directory's tenant (not the first of `me.tenants`), with no lost-access notice
+     when it leaves `local`. Every re-listing, the directory tools' included, drops the loaded
+     workspaces it no longer holds (252) — 06-persistence-sync §1.4.
 
 ## 07 Commands
 

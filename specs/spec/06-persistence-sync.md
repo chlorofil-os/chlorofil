@@ -110,7 +110,13 @@ reads the user and tenants from `GET /me`, keeps the active tenant on `chlorofil
 (the first of `me.tenants` when the stored one is gone), lists `GET /workspaces?tenant=` and
 creates with `tenantId`; without a signed-in user it stays on tenant `local`, unscoped. It follows
 the user stream (`directory.changed`, `membership.changed`, §9.6) where the backend offers
-`directoryEvents`, re-listing on each and on the first connect. Another tab's directory and
+`directoryEvents`, re-listing on each and on the first connect. While the backend cannot be
+reached it lists one workspace, the device's last active one (of the tenant chosen last), else
+the configured `workspaceId`, opened from its adapter's cache; with neither the boot fails (Try
+again). The first `/me` answer once the backend answers sets the scoping and the tenant, then it
+lists again; the boot opens that tenant, with no lost-access notice when it leaves `local`
+(decision 321). Every re-listing, the directory tools' included, drops what it no longer holds
+(§9.6). Another tab's directory and
 device prefs apply (theme rule included); each tab keeps its own active tenant and workspace.
 
 ## 2 Load

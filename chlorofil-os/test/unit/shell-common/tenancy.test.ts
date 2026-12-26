@@ -17,7 +17,7 @@ import type {
   WorkspaceDirectory,
   WorkspaceEntry,
 } from "@/core/workspaces";
-import { workspacesReducer } from "@/core/workspaces";
+import { LOCAL_TENANT, workspacesReducer } from "@/core/workspaces";
 import { createBoot, NO_HISTORY } from "@/shell-common/boot";
 import { DEFAULT_SHELL_STRINGS as S } from "@/shell-common/strings";
 import {
@@ -312,6 +312,46 @@ describe("the Members tab (decision 318)", () => {
       expect(view.rows.map((r) => r.lockedReason)).toEqual([S.memberReadOnly]);
     } finally {
       stop();
+      boot.dispose();
+    }
+  });
+});
+
+describe("the first principal read after an offline start (decision 313)", () => {
+  it("opens the directory's tenant, not the first one, without the lost-access notice", async () => {
+    stubPage();
+    const { directory } = directoryOf(
+      [LOCAL_TENANT],
+      { local: ["w1"], acme: ["a1"], globex: ["w1", "g2"] },
+      tenantClient([]),
+    );
+    let tell: ((read: { me: typeof ME; tenants: readonly TenantEntry[] }) => void) | undefined;
+    const boot = await createBoot(
+      {
+        directory: {
+          ...directory,
+          subscribePrincipal: (listener) => {
+            tell = listener;
+            return () => {
+              tell = undefined;
+            };
+          },
+        },
+      },
+      NO_HISTORY,
+    )();
+    try {
+      expect(boot.workspaces.root.getState().activeTenant).toBe("local");
+      directory.activateTenant?.("globex");
+      tell?.({ me: ME, tenants: [ACME, GLOBEX] });
+      await settle();
+      const root = boot.workspaces.root.getState();
+      expect(root.activeTenant).toBe("globex");
+      expect(root.active).toBe("w1");
+      expect(root.directory.map((e) => e.id)).toEqual(["w1", "g2"]);
+      const notices = (boot.store.getState().notices ?? []).map((n) => n.text);
+      expect(notices).not.toContain("You no longer have access");
+    } finally {
       boot.dispose();
     }
   });

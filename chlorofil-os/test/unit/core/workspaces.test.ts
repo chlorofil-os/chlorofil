@@ -656,6 +656,103 @@ describe("the backend directory (decision 107)", () => {
     backend(["L0", "L1"]);
     expect((await directory.list()).map((e) => e.id)).toEqual(["A", "B"]);
   });
+
+  it("offline lists this device's last active workspace, else the configured one, else rejects", async () => {
+    vi.stubGlobal("localStorage", memoryStorage());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    const config = { baseUrl: "https://b.test", workspaceId: "" };
+    const fresh = createBackendWorkspaceDirectory(config);
+    await expect(fresh.list()).rejects.toThrow("cannot be reached");
+    expect(fresh.lastActive()).toBeUndefined();
+    const configured = createBackendWorkspaceDirectory({ ...config, workspaceId: "A" });
+    expect((await configured.list()).map((e) => e.id)).toEqual(["A"]);
+    localStorage.setItem("chlorofil:tenant:active", JSON.stringify("globex"));
+    localStorage.setItem("chlorofil:tenant:globex:workspaces:active", "G1");
+    const returning = createBackendWorkspaceDirectory(config);
+    await returning.principal?.();
+    expect((await returning.list()).map((e) => [e.id, e.tenantId])).toEqual([["G1", "local"]]);
+    expect(returning.tenant?.()).toBe("local");
+  });
+
+  it("after an offline start reads /me once the backend answers and lists the tenant chosen last", async () => {
+    let online: (() => void) | undefined;
+    vi.stubGlobal("window", {
+      addEventListener: (type: string, listener: () => void) => {
+        if (type === "online") online = listener;
+      },
+      removeEventListener: (type: string, listener: () => void) => {
+        if (type === "online" && online === listener) online = undefined;
+      },
+    });
+    vi.stubGlobal("localStorage", memoryStorage());
+    localStorage.setItem("chlorofil:tenant:active", JSON.stringify("globex"));
+    localStorage.setItem("chlorofil:tenant:globex:workspaces:active", "G1");
+    let up = false;
+    const seen: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string, init?: RequestInit) => {
+        if (!up) return Promise.reject(new TypeError("Failed to fetch"));
+        const url = new URL(input);
+        seen.push(`${init?.method ?? "GET"} ${url.pathname}${url.search}`);
+        const tenants = [
+          { id: "acme", name: "Acme", role: "member" },
+          { id: "globex", name: "Globex", role: "admin" },
+        ];
+        const body =
+          url.pathname === "/capabilities"
+            ? {
+                levels: ["L0", "L1"],
+                features: {},
+                auth: [{ type: "cookie" }],
+                conflictPolicy: "client",
+                limits: {},
+              }
+            : url.pathname === "/me"
+              ? { id: "u1", name: "Ada", tenants }
+              : { items: [{ id: "G1", tenantId: "globex", title: "One", createdAt: T0 }] };
+        return Promise.resolve(
+          new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }),
+    );
+    const directory = createBackendWorkspaceDirectory({
+      baseUrl: "https://b.test",
+      workspaceId: "",
+      credentials: "include",
+    });
+    await directory.principal?.();
+    expect((await directory.list()).map((e) => e.id)).toEqual(["G1"]);
+    const principals: string[][] = [];
+    const lists: string[][] = [];
+    const offPrincipal = directory.subscribePrincipal?.((read) => {
+      principals.push(read.tenants.map((t) => t.id));
+    });
+    const offList = directory.subscribe?.((entries) => {
+      lists.push(entries.map((e) => `${e.tenantId}/${e.id}`));
+    });
+    try {
+      expect(online).toBeDefined();
+      up = true;
+      online?.();
+      await vi.waitFor(() => {
+        expect(lists).toEqual([["globex/G1"]]);
+      });
+      expect(principals).toEqual([["acme", "globex"]]);
+      expect(directory.tenant?.()).toBe("globex");
+      expect(seen).toContain("GET /workspaces?tenant=globex");
+      expect(online).toBeUndefined();
+    } finally {
+      offPrincipal?.();
+      offList?.();
+    }
+  });
 });
 
 describe("tenants (decisions 248, 249, 252)", () => {

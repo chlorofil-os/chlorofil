@@ -413,12 +413,6 @@ export async function bootWorkspaces(
   /** The switch (decision 108); switches run one after the other. */
   const open = (id: WorkspaceId): Promise<true | Refusal> => queued(() => openNow(id));
 
-  const listed = async (): Promise<readonly WorkspaceEntry[]> => {
-    const list = await directory.list();
-    root.dispatch({ type: "directorySet", directory: list.filter((e) => !dropped.has(e.id)) });
-    return root.getState().directory;
-  };
-
   /** A notice on the active workspace (spec 05-shell §5). */
   const notify = (text: string) => {
     const at = new Date().toISOString();
@@ -495,6 +489,12 @@ export async function bootWorkspaces(
     if (!followsAccess) return;
     const ids = new Set(kept.map((e) => e.id));
     for (const id of [...slices.keys()]) if (!ids.has(id)) void drop(id, "lost");
+  };
+
+  /** The directory listed again (the directory tools, a rename, a delete), as `applyListing`. */
+  const listed = async (): Promise<readonly WorkspaceEntry[]> => {
+    applyListing(await directory.list());
+    return root.getState().directory;
   };
 
   /** The tenant switch (decision 313), inside the queue. */
@@ -696,12 +696,13 @@ export async function bootWorkspaces(
   const offPrincipal = directory.subscribePrincipal?.((read) => {
     root.dispatch({ type: "principalSet", me: read.me, tenants: read.tenants });
     const { activeTenant } = root.getState();
-    const next = read.tenants[0];
-    if (!read.tenants.some((t) => t.id === activeTenant) && next) {
-      void openTenant(next.id).then((done) => {
-        if (done === true) notify(DROPPED_NOTICE.lost);
-      });
-    }
+    if (read.tenants.some((t) => t.id === activeTenant)) return;
+    const wanted = directory.tenant?.();
+    const next = read.tenants.find((t) => t.id === wanted) ?? read.tenants[0];
+    if (!next) return;
+    void openTenant(next.id).then((done) => {
+      if (done === true && activeTenant !== LOCAL_TENANT.id) notify(DROPPED_NOTICE.lost);
+    });
   });
   /** Every loaded slice whose adapter reports `gone` (decision 314) is dropped. */
   const watchGone = () => {

@@ -237,6 +237,24 @@ describe("lost access (decision 252)", () => {
     }
   });
 
+  it("the directory tool's listing without the active workspace moves the tab off the same way", async () => {
+    stubPage();
+    const dir = directoryOf(["w1", "w2", "w3"]);
+    const boot = await createBoot({ directory: dir.directory }, NO_HISTORY)();
+    try {
+      dir.drop("w1");
+      const result = await boot.registry.callTool("workspace.directory.list", {}, "ui");
+      expect(result.isError).toBeFalsy();
+      await settle();
+      const root = boot.workspaces.root.getState();
+      expect(root.active).toBe("w2");
+      expect(root.directory.map((e) => e.id)).toEqual(["w2", "w3"]);
+      expect(noticesOf(boot.store.getState())).toContain("You no longer have access");
+    } finally {
+      boot.dispose();
+    }
+  });
+
   it("an adapter's gone lost (403 not-member) is the same drop, the audit log kept", async () => {
     stubPage();
     const dir = directoryOf(["w1", "w2"]);
