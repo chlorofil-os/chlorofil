@@ -492,8 +492,8 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
 
   /**
    * `GET /me` read into `principal`; the first answer (capabilities without sign-in, or a user)
-   * decides whether the listing is scoped and picks the active tenant (decision 313), later ones
-   * only refresh it. Without the backend, or with `/me` failing, nothing is decided yet.
+   * decides whether the listing is scoped and picks the active tenant (decision 313), stored as
+   * the one chosen last for an offline start (decision 321), later ones only refresh it. Without the backend, or with `/me` failing, nothing is decided yet.
    */
   const readPrincipal = async () => {
     const caps = await capsNow();
@@ -521,6 +521,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
       scoped = true;
       const stored = readJson(TENANT_KEY);
       tenantId = read.tenants.find((t) => t.id === stored)?.id ?? read.tenants[0]?.id ?? tenantId;
+      writeJson(TENANT_KEY, tenantId);
     }
     return principal;
   };

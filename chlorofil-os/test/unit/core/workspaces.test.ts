@@ -753,6 +753,48 @@ describe("the backend directory (decision 107)", () => {
       offList?.();
     }
   });
+  it("an offline start opens the last active workspace of the tenant the first /me picked", async () => {
+    vi.stubGlobal("localStorage", memoryStorage());
+    let up = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string) => {
+        if (!up) return Promise.reject(new TypeError("Failed to fetch"));
+        const url = new URL(input);
+        const body =
+          url.pathname === "/capabilities"
+            ? {
+                levels: ["L0", "L1"],
+                features: {},
+                auth: [{ type: "cookie" }],
+                conflictPolicy: "client",
+                limits: {},
+              }
+            : url.pathname === "/me"
+              ? { id: "u1", name: "Ada", tenants: [{ id: "acme", name: "Acme", role: "member" }] }
+              : { items: [{ id: "A1", tenantId: "acme", title: "One", createdAt: T0 }] };
+        return Promise.resolve(
+          new Response(JSON.stringify(body), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }),
+    );
+    const config = {
+      baseUrl: "https://b.test",
+      workspaceId: "configured",
+      credentials: "include" as const,
+    };
+    const online = createBackendWorkspaceDirectory(config);
+    await online.principal?.();
+    expect((await online.list()).map((e) => e.id)).toEqual(["A1"]);
+    online.setLastActive("A1", T1);
+    up = false;
+    const offline = createBackendWorkspaceDirectory(config);
+    await offline.principal?.();
+    expect((await offline.list()).map((e) => e.id)).toEqual(["A1"]);
+  });
 });
 
 describe("tenants (decisions 248, 249, 252)", () => {

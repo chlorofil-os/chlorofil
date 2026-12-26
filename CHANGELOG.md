@@ -20,6 +20,7 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
   configured `workspaceId`, else fails the boot with Try again, instead of opening a workspace
   without an id. It retries the capabilities (backoff, and on `online`); the first answer reads
   `/me`, applies the scoping and the tenant chosen last, follows the user stream and lists again.
+  The tenant the first `/me` picks is stored as the one chosen last.
   Leaving tenant `local` shows no "You no longer have access" notice.
 - A principal read that drops the active tenant opens the directory's tenant before the first
   remaining one.
