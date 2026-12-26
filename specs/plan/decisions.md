@@ -1277,8 +1277,7 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      directory stays on tenant `local`, asks for the capabilities again (1 s → 30 s, at once on
      `online`) and, when they come, reads `/me`, follows the user stream and lists again. The boot
      then opens the directory's tenant (not the first of `me.tenants`), with no lost-access notice
-     when it leaves `local`. Every re-listing, the directory tools' included, drops the loaded
-     workspaces it no longer holds (252). A backend ends a deleted workspace's open sync streams,
+     when it leaves `local`. A backend ends a deleted workspace's open sync streams,
      so an L3 tab's reconnect pulls and meets the 410 — 06-persistence-sync §1.4, §9.6.
 
 ## 07 Commands

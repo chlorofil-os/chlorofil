@@ -115,8 +115,7 @@ reached it lists one workspace, the device's last active one (of the tenant chos
 the configured `workspaceId`, opened from its adapter's cache; with neither the boot fails (Try
 again). The first `/me` answer once the backend answers sets the scoping and the tenant, then it
 lists again; the boot opens that tenant, with no lost-access notice when it leaves `local`
-(decision 321). Every re-listing, the directory tools' included, drops what it no longer holds
-(§9.6). Another tab's directory and
+(decision 321). Another tab's directory and
 device prefs apply (theme rule included); each tab keeps its own active tenant and workspace.
 
 ## 2 Load

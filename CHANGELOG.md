@@ -21,8 +21,6 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
   without an id. It retries the capabilities (backoff, and on `online`); the first answer reads
   `/me`, applies the scoping and the tenant chosen last, follows the user stream and lists again.
   Leaving tenant `local` shows no "You no longer have access" notice.
-- Every re-listing (the `workspace.directory.list` tool, a rename, a delete) drops the loaded
-  workspaces it no longer holds and moves an active one off, as the boot listing does.
 - A principal read that drops the active tenant opens the directory's tenant before the first
   remaining one.
 - At L3 a tab learns of its workspace's deletion: the contract fake ends a deleted workspace's open

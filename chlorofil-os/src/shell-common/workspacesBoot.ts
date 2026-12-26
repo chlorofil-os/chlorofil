@@ -414,6 +414,12 @@ export async function bootWorkspaces(
   /** The switch (decision 108); switches run one after the other. */
   const open = (id: WorkspaceId): Promise<true | Refusal> => queued(() => openNow(id));
 
+  const listed = async (): Promise<readonly WorkspaceEntry[]> => {
+    const list = await directory.list();
+    root.dispatch({ type: "directorySet", directory: list.filter((e) => !dropped.has(e.id)) });
+    return root.getState().directory;
+  };
+
   /** A notice on the active workspace (spec 05-shell §5). */
   const notify = (text: string) => {
     const at = new Date().toISOString();
@@ -490,12 +496,6 @@ export async function bootWorkspaces(
     if (!followsAccess) return;
     const ids = new Set(kept.map((e) => e.id));
     for (const id of [...slices.keys()]) if (!ids.has(id)) void drop(id, "lost");
-  };
-
-  /** The directory listed again (the directory tools, a rename, a delete), as `applyListing`. */
-  const listed = async (): Promise<readonly WorkspaceEntry[]> => {
-    applyListing(await directory.list());
-    return root.getState().directory;
   };
 
   /** The tenant switch (decision 313), inside the queue. */
