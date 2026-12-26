@@ -13,6 +13,7 @@ import { getCardType, registerCardType } from "@chlorofil-os/core";
 import {
   ASSISTANT_TYPE,
   containerType,
+  createFixedWorkspaceDirectory,
   FILE_TYPE,
   mountChlorofil,
   NOTE_TYPE,
@@ -31,7 +32,9 @@ const MEMORY = {
 };
 
 /** The options of the mount: the defaults, or `?selective`'s. */
-const OPTIONS = SELECTIVE ? { builtInTypes: false, storage: MEMORY } : {};
+const OPTIONS = SELECTIVE
+  ? { builtInTypes: false, directory: createFixedWorkspaceDirectory(MEMORY) }
+  : {};
 
 if (SELECTIVE) {
   registerCardType(containerType);

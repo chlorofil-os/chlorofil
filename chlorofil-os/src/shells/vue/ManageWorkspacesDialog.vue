@@ -6,10 +6,16 @@
  * last workspace. The dialog stays open on a rename or delete; opening or creating a workspace
  * closes it. The title form replaces "New workspace…" while open and takes focus (also when opened
  * with `create`); Cancel brings the button back with focus. State and calls: dialogs.ts
- * `useManageWorkspaces`.
+ * `useManageWorkspaces`. With more than one tenant the tenant picker heads it (decision 317); while
+ * member writes are offered the tabs Workspaces and Members split it, Members drawing
+ * `MembersPanel.vue` (decision 318).
  */
-import { nextTick, type PropType, ref, useId, watch } from "vue";
+import { computed, nextTick, type PropType, ref, useId, watch } from "vue";
+import { cn } from "@/lib/cn";
 import {
+  dialogTab,
+  dialogTabActive,
+  dialogTabList,
   fieldInput,
   workspaceActiveBadge,
   workspaceRow,
@@ -18,12 +24,16 @@ import {
   workspaceRowRename,
 } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
+import { membersOffered } from "@/shell-common/tenancy";
 import type { WorkspaceRow } from "@/shell-common/workspaces";
 import { inputValue, textButton, useManageWorkspaces } from "./dialogs";
 import type { VueShell } from "./shell";
+import { useWorkspacesState } from "./tenancy";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import Icon from "./Icon.vue";
+import MembersPanel from "./MembersPanel.vue";
 import ModalDialog from "./ModalDialog.vue";
+import TenantPicker from "./TenantPicker.vue";
 
 const props = defineProps({
   shell: { type: Object as PropType<VueShell>, required: true },
@@ -35,6 +45,19 @@ const close = () => emit("close");
 const state = useManageWorkspaces(props.shell, props.create, close);
 const { rows, editing, creating, newTitle, pendingDelete } = state;
 const titleId = useId();
+const tabsId = useId();
+const TABS = ["workspaces", "members"] as const;
+const tab = ref<(typeof TABS)[number]>("workspaces");
+const root = props.shell.workspaces?.root ?? null;
+const rootState = useWorkspacesState(props.shell);
+const withMembers = computed(() => {
+  void rootState.value;
+  return membersOffered(props.shell.context.registry);
+});
+const onMembers = computed(() => withMembers.value && tab.value === "members");
+const selectTab = (key: (typeof TABS)[number]) => {
+  tab.value = key;
+};
 const titleInput = ref<HTMLInputElement | null>(null);
 const newButton = ref<HTMLButtonElement | null>(null);
 const renameInput = ref<HTMLInputElement[]>([]);
@@ -98,7 +121,7 @@ const askDelete = (row: WorkspaceRow) => {
         {{ strings.manageWorkspacesTitle }}
       </h2>
       <button
-        v-if="!creating"
+        v-if="!creating && !onMembers"
         ref="newButton"
         type="button"
         :class="textButton('secondary', 'inline-flex shrink-0 items-center gap-1.5')"
@@ -109,7 +132,35 @@ const askDelete = (row: WorkspaceRow) => {
       </button>
     </div>
 
-    <form v-if="creating" class="flex gap-2" @submit.prevent="state.submitCreate()">
+    <TenantPicker :shell="shell" />
+
+    <div v-if="withMembers" role="tablist" :class="dialogTabList">
+      <button
+        v-for="key in TABS"
+        :id="`${tabsId}-${key}`"
+        :key="key"
+        type="button"
+        role="tab"
+        :data-workspaces-tab="key"
+        :aria-selected="tab === key ? 'true' : 'false'"
+        :aria-controls="`${tabsId}-panel`"
+        :class="cn(dialogTab, tab === key && dialogTabActive)"
+        @click="selectTab(key)"
+      >
+        {{ key === "workspaces" ? strings.workspacesTab : strings.membersTab }}
+      </button>
+    </div>
+
+    <div
+      v-if="onMembers && root"
+      :id="`${tabsId}-panel`"
+      role="tabpanel"
+      :aria-labelledby="`${tabsId}-members`"
+    >
+      <MembersPanel :shell="shell" :root="root" />
+    </div>
+
+    <form v-if="creating && !onMembers" class="flex gap-2" @submit.prevent="state.submitCreate()">
       <input
         ref="titleInput"
         type="text"
@@ -125,7 +176,7 @@ const askDelete = (row: WorkspaceRow) => {
       </button>
     </form>
 
-    <ul class="flex max-h-80 flex-col gap-2 overflow-y-auto">
+    <ul :class="cn('flex max-h-80 flex-col gap-2 overflow-y-auto', onMembers && 'hidden')">
       <li v-for="row in rows" :key="row.id" :data-workspace-row="row.id" :class="workspaceRow">
         <div class="flex min-w-0 flex-1 items-center gap-2">
           <input

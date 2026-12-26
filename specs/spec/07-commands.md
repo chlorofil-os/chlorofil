@@ -301,23 +301,28 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.webmcp.call` | `origin`, `name`, `args?` | — | — / client | U A | decision 308: runs another origin's tool; the first call to an origin in a session asks consent (`declined`); a tool without `readOnlyHint` confirms for the assistant; unknown `notFound`, remote error `refused` `{ origin, name }`; `{ origin, name, result }` |
 | `workspace.watch` | `cardId`, `watching`, `subtree?` | I | — / `putWatch` / `deleteWatch` | U A | `{ watching, subtree, id? }` |
 | `workspace.people.list` | `cardId?` | R | — / `listPeople` | U A F +card | `{ items: { id, name, avatarUrl? }[] }`; `[]` without backend |
-| `workspace.tenant.list` | — | R | — | U A E | `{ tenants: [{ id, name, role, active? }] }`; locally `[local]` (decision 253) |
-| `workspace.tenant.open` | `tenantId` | — | — | U | flushes every loaded slice (`notSaved`), `notMember` |
-| `workspace.directory.list` | `tenantId?` | R | — | U A E | `{ workspaces: [{ id, tenantId, title, rootType?, role?, createdAt, openedAt, pending?, active? }] }`; the active tenant by default |
-| `workspace.directory.create` | `title?`, `open?`, `tenantId?`, `rootType?` | — | — | U A | refused without L1; `rootType` one of the mount's `rootTypes` (decision 298), else `invalidArguments`; `notAllowed` without the tenant role |
+| `workspace.tenant.list` | — | R | — / `getMe` | U A E | `{ tenants: [{ id, name, role, active? }] }`; locally `[local]` (decisions 253, 315) |
+| `workspace.tenant.get` | `tenantId?` | R | — / `getTenant` | U A E | `{ tenant: { id, name, role, active? } }`; the active one by default; `notMember` |
+| `workspace.tenant.open` | `tenantId` | — | — | U | the tenant switch (decision 313): flushes every loaded slice (`notSaved`), opens its last active workspace; `notMember` |
+| `workspace.tenant.create` | `name` 1–200, `open?` | — | — / `createTenant` | U A | feature `tenantCreate` (else `refused`, decision 315); the caller its admin; opened unless `open: false` |
+| `workspace.directory.list` | `tenantId?` | R | — | U A E | `{ workspaces: [{ id, tenantId, title, rootType?, role?, createdAt, openedAt, pending?, active? }] }`; the active tenant by default; `notMember` |
+| `workspace.directory.create` | `title?`, `open?`, `tenantId?`, `rootType?` | — | — | U A | refused without L1; `rootType` one of the mount's `rootTypes` (decision 298), else `invalidArguments`; `notAllowed` without the tenant role; `notMember`; in another tenant opened after a tenant switch (decision 315) |
 | `workspace.directory.rename` | `workspaceId`, `title` | I | — | U A | the root's title |
 | `workspace.directory.open` | `workspaceId` | — | — | U | `notSaved`, `notFound` |
 | `workspace.directory.delete` | `workspaceId` | D | — | U | `lastWorkspace`, `notAllowed` (root `owner` or tenant `admin` at L4); active → most recently opened other |
-| `workspace.members.list` | `scope` `workspace`\|`tenant`, `workspaceId?`, `tenantId?` | R | — / `listGrants` / `listTenantMembers` | U A | `{ members: [{ id, name, email?, role, inherited? }] }`; locally `[local]` |
-| `workspace.members.invite` | `scope`, `email`, `role`, `workspaceId?`, `tenantId?` | — | — / `createGrant` / `addTenantMember` | U A | L4; workspace roles `viewer`\|`editor`\|`owner` on the root, tenant roles `member`\|`admin` |
-| `workspace.members.setRole` | `scope`, `userId`, `role`, `workspaceId?`, `tenantId?` | I | — / `createGrant` / `updateTenantMember` | U A | L4; `lastOwner`, `lastAdmin` |
-| `workspace.members.remove` | `scope`, `userId`, `workspaceId?`, `tenantId?` | D | — / `deleteGrant` / `deleteTenantMember` | U A | L4; `lastOwner`, `lastAdmin`, `notMember` |
+| `workspace.members.list` | `scope` `workspace`\|`tenant`, `workspaceId?`, `tenantId?` | R | — / `listGrants` / `listTenantMembers` | U A | `{ members: [{ id, name, email?, role, inherited? }] }`; without L4 the user alone (locally `[local]`); workspace scope on a loaded workspace (decision 316), else `notFound` |
+| `workspace.members.invite` | `scope`, `email`, `role`, `workspaceId?`, `tenantId?` | — | — / `createGrant` / `addTenantMember` | U A | L4 (else `refused`); workspace roles `viewer`\|`editor`\|`owner` on the root, tenant roles `member`\|`admin` (else `invalidArguments`); `notAllowed` |
+| `workspace.members.setRole` | `scope`, `userId`, `role`, `workspaceId?`, `tenantId?` | I | — / `createGrant` / `updateTenantMember` | U A | L4; `lastOwner`, `lastAdmin`, `notAllowed`, `notMember` |
+| `workspace.members.remove` | `scope`, `userId`, `workspaceId?`, `tenantId?` | D | — / `deleteGrant` / `deleteTenantMember` | U A | L4; `lastOwner`, `lastAdmin`, `notMember` (no own root grant, not in the tenant), `notAllowed` |
 
 - Notify, watch and people tools without `features.notifications` (or a backend) are refused
   `refused` with `params.problem`; a backend 403 likewise.
 - Directory and tenant tools are not audited and not undoable (decision 108); member tools are
-  audited, not undoable (decision 253). Workspace-scope members are the root's grants through
-  `ShareClient` (06-persistence-sync §9.3); `workspaceId` / `tenantId` default to the active ones.
+  audited by the backend (they change no tree, so no local audit entry; decision 316), not
+  undoable (decision 253). Workspace-scope members are the root's grants through `ShareClient`
+  (06-persistence-sync §9.3); `workspaceId` / `tenantId` default to the active ones. Backend
+  problems map to refusals: `last-owner` `lastOwner`, `last-admin` `lastAdmin`, `not-member`
+  `notMember`, `forbidden` `notAllowed`, others `refused` `{ problem }`.
   Palette: "Switch to workspace ▸ {title}", "New workspace…", "Switch to tenant ▸ {name}" (more
   than one tenant).
 - `workspace.card.copy` is not idempotent and not offered by a backend MCP server (`copyData` and

@@ -1,6 +1,6 @@
 /**
  * The framework's dev and e2e host page (index.html, plan decision 147): the React shell with the
- * default options, dev builds' `?workspaces` adding `workspaces`, `?flags=` adding `flags`,
+ * default options, dev builds' `?maxLoaded=` adding `maxLoaded`, `?flags=` adding `flags`,
  * `?chrome=` adding `chrome`, `?motion=` adding `motionScale`, `?tiles=` adding `tiles`,
  * `?strings=` adding `strings`, `?locale=` adding `locale` and `?dock=bottom` adding `dock`
  * (devParams.ts). Dev builds also
@@ -18,7 +18,7 @@ import {
   resetIfAsked,
   stringsAsked,
   tilesAsked,
-  workspacesAsked,
+  maxLoadedAsked,
   webmcpToolsAsked,
 } from "./devParams";
 import { mountChlorofil } from "./mount";
@@ -30,7 +30,7 @@ if (!container) throw new Error("index.html has no #root element");
 resetIfAsked();
 await loadWorkspaceIfAsked();
 const fixtures = import.meta.env.DEV ? await import("../test/e2e/fixtures/host/types") : undefined;
-const workspaces = workspacesAsked();
+const maxLoaded = maxLoadedAsked();
 const flags = flagsAsked();
 const chrome = chromeAsked();
 const motionScale = motionScaleAsked();
@@ -41,7 +41,7 @@ const strings = stringsAsked();
 const locale = localeAsked();
 const dock = dockAsked();
 const options = {
-  ...(workspaces ? { workspaces } : {}),
+  ...(maxLoaded !== undefined ? { maxLoaded } : {}),
   ...(flags ? { flags } : {}),
   ...(chrome ? { chrome } : {}),
   ...(motionScale !== undefined ? { motionScale } : {}),

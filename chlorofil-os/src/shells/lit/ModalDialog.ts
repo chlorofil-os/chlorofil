@@ -7,7 +7,8 @@
  * wrap inside it; a press on the backdrop dismisses it. Focus goes to `initialFocus` (a getter),
  * else the first focusable element, and returns on removal to the element that had it. It fades
  * in; its owner calls `leave` while it is still on the page, for the exit copy.
- * `placement` `top` is the quick switcher's.
+ * `placement` `top` is the quick switcher's. `dismissable` `false` (decision 319): Escape and the
+ * backdrop leave it open; only its owner removes it.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { cn } from "@/lib/cn";
@@ -27,6 +28,7 @@ export class LitModalDialog extends ShellElement {
     placement: { attribute: false },
     panelClass: { attribute: false },
     content: { attribute: false },
+    dismissable: { attribute: false },
   };
 
   declare label: string | undefined;
@@ -35,6 +37,7 @@ export class LitModalDialog extends ShellElement {
   declare placement: keyof typeof dialogPlacement | undefined;
   declare panelClass: string | undefined;
   declare content: unknown;
+  declare dismissable: false | undefined;
   initialFocus: (() => HTMLElement | null | undefined) | undefined;
   onDismiss: (() => void) | undefined;
   private restoreTo: FocusTarget | null = null;
@@ -46,7 +49,7 @@ export class LitModalDialog extends ShellElement {
   }
 
   private readonly dismiss = () => {
-    this.onDismiss?.();
+    if (this.dismissable !== false) this.onDismiss?.();
   };
 
   private readonly cancel = (event: Event) => {

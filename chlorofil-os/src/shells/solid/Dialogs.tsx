@@ -7,7 +7,8 @@
  * (§9.3), Settings (spec 05-shell §4.4), History (spec 07-commands §7.3), the Notifications
  * settings sheet (spec 05-shell §5.3), the card picker (Move / Copy / Link, §4.5, §4.9,
  * 04-facts-query §6) and the registry's confirmation (07-commands §4, answered through
- * `answerConfirm`); and Manage workspaces, which the workspace menu opens (`manageWorkspaces`).
+ * `answerConfirm`); Manage workspaces, which the workspace menu opens (`manageWorkspaces`); and
+ * the empty state of a tenant without workspaces (`EmptyTenantDialog`, decision 319).
  * Each mounts while its slot is open, afresh per request, and closing it closes the slot; the
  * answers go back to the controller.
  *
@@ -33,6 +34,7 @@ import { NotificationSettings } from "./NotificationSettings";
 import { SettingsDialog } from "./SettingsDialog";
 import { ShareDialog } from "./ShareDialog";
 import { ShareFallbackDialog } from "./ShareFallbackDialog";
+import { EmptyTenantDialog } from "./Tenancy";
 import { ToolConfirmDialog } from "./ToolConfirmDialog";
 
 export function Dialogs(props: { shell: SolidShell }): JSX.Element {
@@ -243,6 +245,7 @@ export function Dialogs(props: { shell: SolidShell }): JSX.Element {
           />
         )}
       </Show>
+      <EmptyTenantDialog shell={shell} />
     </>
   );
 }

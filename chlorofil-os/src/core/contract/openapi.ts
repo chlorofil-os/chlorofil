@@ -62,10 +62,20 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Workspaces visible to the caller. */
+    /**
+     * Workspaces visible to the caller, of one tenant with `tenant`.
+     * @description Without `tenant`, every workspace the caller sees in any tenant. A tenant member sees the
+     *     workspaces it holds a grant in, a tenant admin every workspace of the tenant.
+     */
     get: operations["listWorkspaces"];
     put?: never;
-    /** Create a workspace with an empty root card. Idempotent on `id`. */
+    /**
+     * Create a workspace with an empty root card. Idempotent on `id`.
+     * @description In tenant `tenantId`; without it, the caller's only tenant (400 `tenant-required` for a
+     *     caller in more than one). A tenant the caller is not in is 403 `not-member`. The root's
+     *     type is `rootType` (default `container`, plan decision 298). The creator gets an `owner`
+     *     grant on the root (L4). The id of a deleted workspace stays taken (409 `id-conflict`).
+     */
     post: operations["createWorkspace"];
     delete?: never;
     options?: never;
@@ -87,7 +97,11 @@ export interface paths {
     get: operations["getWorkspace"];
     put?: never;
     post?: never;
-    /** Delete a workspace and tombstone its cards. */
+    /**
+     * Delete a workspace and tombstone its cards.
+     * @description Needs `owner` on the root (a tenant admin holds it) at L4, else any writer. Afterwards every
+     *     `/workspaces/{ws}…` operation answers 410 `workspace-gone`.
+     */
     delete: operations["deleteWorkspace"];
     options?: never;
     head?: never;
@@ -652,6 +666,96 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/tenants": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The caller's tenants, with its role in each. */
+    get: operations["listTenants"];
+    put?: never;
+    /**
+     * Create a tenant; the caller becomes its admin.
+     * @description Optional (feature `tenantCreate`); a backend that provisions tenants itself answers 501.
+     */
+    post: operations["createTenant"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/tenants/{tenantId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Tenant id (server-assigned). */
+        tenantId: components["parameters"]["TenantIdPath"];
+      };
+      cookie?: never;
+    };
+    /** One tenant of the caller. */
+    get: operations["getTenant"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Rename a tenant (admin). */
+    patch: operations["updateTenant"];
+    trace?: never;
+  };
+  "/tenants/{tenantId}/members": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Tenant id (server-assigned). */
+        tenantId: components["parameters"]["TenantIdPath"];
+      };
+      cookie?: never;
+    };
+    /** The tenant's members by name (any member may read). */
+    get: operations["listTenantMembers"];
+    put?: never;
+    /**
+     * Add a member or set its role (admin). Upserts on the user.
+     * @description An `email` principal names the user it resolves to (an invite where the backend has no
+     *     such user yet). Downgrading the last admin is 409 `last-admin`.
+     */
+    post: operations["addTenantMember"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/tenants/{tenantId}/members/{userId}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Tenant id (server-assigned). */
+        tenantId: components["parameters"]["TenantIdPath"];
+        /** @description A `user` principal id. */
+        userId: components["parameters"]["UserId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove a member (admin); its user grants and redeemed links in the tenant's workspaces go too. */
+    delete: operations["removeTenantMember"];
+    options?: never;
+    head?: never;
+    /** Change a member's role (admin). */
+    patch: operations["updateTenantMember"];
+    trace?: never;
+  };
   "/workspaces/{ws}/people": {
     parameters: {
       query?: never;
@@ -883,7 +987,9 @@ export interface paths {
      * @description `text/event-stream`, framed as the workspace stream: `id:` = a position in the caller's
      *     event feed (opaque), `event:` = the CloudEvents `type`, `data:` = one CloudEvent. Events
      *     `notification.created`, `notification.read`, `notification.deleted`, `watch.changed`,
-     *     `watch.deleted` and `user.reset`. Resume with `Last-Event-ID` or `lastEventId`: the
+     *     `watch.deleted` and `user.reset`; with feature `directoryEvents` also `directory.changed`
+     *     and `membership.changed` (spec 06-persistence-sync §9.6). Offered with feature
+     *     `notifications` or `directoryEvents`. Resume with `Last-Event-ID` or `lastEventId`: the
      *     server replays every event of the caller after that position, in order, then follows the
      *     feed. A position it cannot replay from (unknown, from before a restart, or older than the
      *     events it keeps) gets one `user.reset` first, then the stream continues from the head; the
@@ -1266,6 +1372,16 @@ export interface components {
          * @default false
          */
         history?: boolean;
+        /**
+         * @description `directory.changed` and `membership.changed` on `GET /me/stream` (needs an auth scheme other than `none`; spec 06-persistence-sync §9.6, decision 252).
+         * @default false
+         */
+        directoryEvents?: boolean;
+        /**
+         * @description `POST /tenants` is available (needs L1); without it the backend provisions tenants (decision 251).
+         * @default false
+         */
+        tenantCreate?: boolean;
       } & {
         [key: string]: boolean;
       };
@@ -1374,8 +1490,11 @@ export interface components {
     Workspace: {
       /** Format: uuid */
       id: string;
+      tenantId: components["schemas"]["TenantId"];
       /** @description Title of the root card. */
       title: string;
+      /** @description The root card's type (plan decision 298). */
+      rootType?: string;
       rev: components["schemas"]["Rev"];
       createdAt?: components["schemas"]["Timestamp"];
       updatedAt: components["schemas"]["Timestamp"];
@@ -1387,6 +1506,62 @@ export interface components {
       id: string;
       /** @description Title of the root card. */
       title: string;
+      /** @description The tenant to create it in; required for a caller in more than one tenant. */
+      tenantId?: components["schemas"]["TenantId"];
+      /** @description The root card's type; default `container`. */
+      rootType?: string;
+    };
+    /** @description Opaque server-assigned tenant id. */
+    TenantId: string;
+    /** @enum {string} */
+    TenantRole: "member" | "admin";
+    /** @description One tenant of the caller, as `GET /me` lists it. */
+    TenantMembership: {
+      id: components["schemas"]["TenantId"];
+      name: string;
+      role: components["schemas"]["TenantRole"];
+    };
+    Tenant: {
+      id: components["schemas"]["TenantId"];
+      name: string;
+      /** @description The caller's role in the tenant. */
+      role: components["schemas"]["TenantRole"];
+      rev: components["schemas"]["Rev"];
+      createdAt?: components["schemas"]["Timestamp"];
+    };
+    TenantCreate: {
+      name: string;
+    };
+    TenantPatch: {
+      name: string;
+    };
+    /** @description Who to add to a tenant, a user or an email address. */
+    MemberPrincipal: {
+      /** @enum {string} */
+      kind: "user" | "email";
+      /** @description A `user` principal id. */
+      id?: string;
+      /**
+       * Format: email
+       * @description For an invite to someone without an account.
+       */
+      email?: string;
+    };
+    TenantMember: {
+      /** @description A `user` principal id. */
+      userId: string;
+      name: string;
+      /** Format: email */
+      email?: string;
+      role: components["schemas"]["TenantRole"];
+      addedAt?: components["schemas"]["Timestamp"];
+    };
+    TenantMemberCreate: {
+      principal: components["schemas"]["MemberPrincipal"];
+      role: components["schemas"]["TenantRole"];
+    };
+    TenantMemberPatch: {
+      role: components["schemas"]["TenantRole"];
     };
     /**
      * @description A card's own tile span in its parent's grid (decision 214): columns × row units, each 1–6.
@@ -1589,7 +1764,7 @@ export interface components {
       role: components["schemas"]["Role"] | null;
       source?: {
         /** @enum {string} */
-        kind?: "grant" | "link" | "workspace-owner" | "anonymous";
+        kind?: "grant" | "link" | "workspace-owner" | "tenant-admin" | "anonymous";
         cardId?: components["schemas"]["CardId"];
       };
       actions: {
@@ -1794,6 +1969,8 @@ export interface components {
       email?: string;
       /** Format: uri */
       avatarUrl?: string;
+      /** @description The caller's tenants with its role in each (plan decision 251). */
+      tenants: components["schemas"]["TenantMembership"][];
     };
     Person: {
       /** @description A `user` principal id. */
@@ -2209,7 +2386,7 @@ export interface components {
         "application/problem+json": components["schemas"]["Problem"];
       };
     };
-    /** @description urn:chlorofil:problem:checkpoint-expired or urn:chlorofil:problem:link-expired */
+    /** @description urn:chlorofil:problem:checkpoint-expired, urn:chlorofil:problem:link-expired or urn:chlorofil:problem:workspace-gone */
     Gone: {
       headers: {
         [name: string]: unknown;
@@ -2274,8 +2451,60 @@ export interface components {
         "application/problem+json": components["schemas"]["Problem"];
       };
     };
+    /** @description urn:chlorofil:problem:workspace-gone */
+    WorkspaceGone: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "type": "urn:chlorofil:problem:workspace-gone",
+         *       "title": "Workspace deleted",
+         *       "status": 410
+         *     }
+         */
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /** @description urn:chlorofil:problem:not-member or urn:chlorofil:problem:forbidden */
+    NotMember: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "type": "urn:chlorofil:problem:not-member",
+         *       "title": "Not a member of this tenant",
+         *       "status": 403
+         *     }
+         */
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
+    /** @description urn:chlorofil:problem:last-admin */
+    LastAdmin: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "type": "urn:chlorofil:problem:last-admin",
+         *       "title": "The tenant needs at least one admin",
+         *       "status": 409
+         *     }
+         */
+        "application/problem+json": components["schemas"]["Problem"];
+      };
+    };
   };
   parameters: {
+    /** @description Tenant id (server-assigned). */
+    TenantIdPath: components["schemas"]["TenantId"];
+    /** @description A `user` principal id. */
+    UserId: string;
     /** @description Workspace id (client-generated UUID). */
     WorkspaceId: string;
     CardId: components["schemas"]["CardId"];
@@ -2377,6 +2606,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
     };
   };
   putDocument: {
@@ -2427,6 +2657,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       409: components["responses"]["TreeConflict"];
+      410: components["responses"]["WorkspaceGone"];
       412: components["responses"]["PreconditionFailed"];
       413: components["responses"]["PayloadTooLarge"];
       428: components["responses"]["PreconditionRequired"];
@@ -2438,6 +2669,8 @@ export interface operations {
         cursor?: string;
         /** @description Page size; the server caps it at `limits.maxPullLimit`. */
         limit?: components["parameters"]["Limit"];
+        /** @description Only this tenant's workspaces; a tenant the caller is not in is 403 `not-member`. */
+        tenant?: components["schemas"]["TenantId"];
       };
       header?: never;
       path?: never;
@@ -2460,6 +2693,7 @@ export interface operations {
       };
       400: components["responses"]["ValidationFailed"];
       401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["NotMember"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -2475,7 +2709,8 @@ export interface operations {
         /**
          * @example {
          *       "id": "2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10",
-         *       "title": "ChloroFilOS Workspace"
+         *       "title": "ChloroFilOS Workspace",
+         *       "tenantId": "acme"
          *     }
          */
         "application/json": components["schemas"]["WorkspaceCreate"];
@@ -2502,8 +2737,24 @@ export interface operations {
           "application/json": components["schemas"]["Workspace"];
         };
       };
-      400: components["responses"]["ValidationFailed"];
+      /** @description urn:chlorofil:problem:validation-failed or urn:chlorofil:problem:tenant-required */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "type": "urn:chlorofil:problem:tenant-required",
+           *       "title": "Name the tenant",
+           *       "status": 400
+           *     }
+           */
+          "application/problem+json": components["schemas"]["ValidationProblem"];
+        };
+      };
       401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["NotMember"];
       409: components["responses"]["TreeConflict"];
       501: components["responses"]["NotImplemented"];
     };
@@ -2532,6 +2783,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthenticated"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -2563,6 +2815,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       412: components["responses"]["PreconditionFailed"];
       501: components["responses"]["NotImplemented"];
     };
@@ -2622,6 +2875,7 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["TreeConflict"];
+      410: components["responses"]["WorkspaceGone"];
       413: components["responses"]["PayloadTooLarge"];
       501: components["responses"]["NotImplemented"];
     };
@@ -2656,6 +2910,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -2691,6 +2946,7 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["TreeConflict"];
+      410: components["responses"]["WorkspaceGone"];
       412: components["responses"]["PreconditionFailed"];
       428: components["responses"]["PreconditionRequired"];
       501: components["responses"]["NotImplemented"];
@@ -2733,6 +2989,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       412: components["responses"]["PreconditionFailed"];
       413: components["responses"]["PayloadTooLarge"];
       415: components["responses"]["UnsupportedMediaType"];
@@ -2784,6 +3041,7 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["TreeConflict"];
+      410: components["responses"]["WorkspaceGone"];
       412: components["responses"]["PreconditionFailed"];
       428: components["responses"]["PreconditionRequired"];
       501: components["responses"]["NotImplemented"];
@@ -2821,6 +3079,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -2854,6 +3113,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       413: components["responses"]["PayloadTooLarge"];
       501: components["responses"]["NotImplemented"];
     };
@@ -2897,6 +3157,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -2924,6 +3185,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3043,6 +3305,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       413: components["responses"]["PayloadTooLarge"];
       501: components["responses"]["NotImplemented"];
     };
@@ -3082,6 +3345,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3109,6 +3373,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3153,6 +3418,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthenticated"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3183,6 +3449,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3226,6 +3493,7 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["TreeConflict"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3254,6 +3522,7 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["TreeConflict"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3284,6 +3553,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3323,6 +3593,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3350,6 +3621,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3451,6 +3723,7 @@ export interface operations {
       };
       401: components["responses"]["Unauthenticated"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3490,6 +3763,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       412: components["responses"]["PreconditionFailed"];
       428: components["responses"]["PreconditionRequired"];
       501: components["responses"]["NotImplemented"];
@@ -3522,6 +3796,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3572,6 +3847,7 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["TreeConflict"];
+      410: components["responses"]["WorkspaceGone"];
       412: components["responses"]["PreconditionFailed"];
       413: components["responses"]["PayloadTooLarge"];
       428: components["responses"]["PreconditionRequired"];
@@ -3667,6 +3943,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       413: components["responses"]["PayloadTooLarge"];
       /** @description urn:chlorofil:problem:unsupported-attachment */
       422: {
@@ -3742,13 +4019,308 @@ export interface operations {
            * @example {
            *       "id": "u_42",
            *       "name": "Ada Lovelace",
-           *       "email": "ada@example.com"
+           *       "email": "ada@example.com",
+           *       "tenants": [
+           *         {
+           *           "id": "acme",
+           *           "name": "Acme",
+           *           "role": "admin"
+           *         },
+           *         {
+           *           "id": "globex",
+           *           "name": "Globex",
+           *           "role": "member"
+           *         }
+           *       ]
            *     }
            */
           "application/json": components["schemas"]["Me"];
         };
       };
       401: components["responses"]["Unauthenticated"];
+      501: components["responses"]["NotImplemented"];
+    };
+  };
+  listTenants: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        /** @description Page size; the server caps it at `limits.maxPullLimit`. */
+        limit?: components["parameters"]["Limit"];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Page of tenants. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            items: components["schemas"]["Tenant"][];
+            /** @description Cursor for the next page; null or absent on the last page. */
+            next?: string | null;
+          };
+        };
+      };
+      400: components["responses"]["ValidationFailed"];
+      401: components["responses"]["Unauthenticated"];
+      501: components["responses"]["NotImplemented"];
+    };
+  };
+  createTenant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "name": "Initech"
+         *     }
+         */
+        "application/json": components["schemas"]["TenantCreate"];
+      };
+    };
+    responses: {
+      /** @description Created. */
+      201: {
+        headers: {
+          Location: components["headers"]["Location"];
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Tenant"];
+        };
+      };
+      400: components["responses"]["ValidationFailed"];
+      401: components["responses"]["Unauthenticated"];
+      501: components["responses"]["NotImplemented"];
+    };
+  };
+  getTenant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Tenant id (server-assigned). */
+        tenantId: components["parameters"]["TenantIdPath"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tenant. */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Tenant"];
+        };
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["NotMember"];
+      501: components["responses"]["NotImplemented"];
+    };
+  };
+  updateTenant: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description Current ETag of the resource. Missing → 428; stale → 412.
+         * @example "r42"
+         */
+        "If-Match": components["parameters"]["IfMatch"];
+      };
+      path: {
+        /** @description Tenant id (server-assigned). */
+        tenantId: components["parameters"]["TenantIdPath"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "name": "Acme Corp"
+         *     }
+         */
+        "application/merge-patch+json": components["schemas"]["TenantPatch"];
+      };
+    };
+    responses: {
+      /** @description Renamed. */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Tenant"];
+        };
+      };
+      400: components["responses"]["ValidationFailed"];
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["NotMember"];
+      412: components["responses"]["PreconditionFailed"];
+      415: components["responses"]["UnsupportedMediaType"];
+      428: components["responses"]["PreconditionRequired"];
+      501: components["responses"]["NotImplemented"];
+    };
+  };
+  listTenantMembers: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        /** @description Page size; the server caps it at `limits.maxPullLimit`. */
+        limit?: components["parameters"]["Limit"];
+      };
+      header?: never;
+      path: {
+        /** @description Tenant id (server-assigned). */
+        tenantId: components["parameters"]["TenantIdPath"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Page of members. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            items: components["schemas"]["TenantMember"][];
+            /** @description Cursor for the next page; null or absent on the last page. */
+            next?: string | null;
+          };
+        };
+      };
+      400: components["responses"]["ValidationFailed"];
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["NotMember"];
+      501: components["responses"]["NotImplemented"];
+    };
+  };
+  addTenantMember: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Tenant id (server-assigned). */
+        tenantId: components["parameters"]["TenantIdPath"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "principal": {
+         *         "kind": "email",
+         *         "email": "pm@example.com"
+         *       },
+         *       "role": "member"
+         *     }
+         */
+        "application/json": components["schemas"]["TenantMemberCreate"];
+      };
+    };
+    responses: {
+      /** @description Member added or its role set. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TenantMember"];
+        };
+      };
+      400: components["responses"]["ValidationFailed"];
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["NotMember"];
+      409: components["responses"]["LastAdmin"];
+      501: components["responses"]["NotImplemented"];
+    };
+  };
+  removeTenantMember: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Tenant id (server-assigned). */
+        tenantId: components["parameters"]["TenantIdPath"];
+        /** @description A `user` principal id. */
+        userId: components["parameters"]["UserId"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed. */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["NotMember"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["LastAdmin"];
+      501: components["responses"]["NotImplemented"];
+    };
+  };
+  updateTenantMember: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description Tenant id (server-assigned). */
+        tenantId: components["parameters"]["TenantIdPath"];
+        /** @description A `user` principal id. */
+        userId: components["parameters"]["UserId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "role": "admin"
+         *     }
+         */
+        "application/merge-patch+json": components["schemas"]["TenantMemberPatch"];
+      };
+    };
+    responses: {
+      /** @description The member with its new role. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TenantMember"];
+        };
+      };
+      400: components["responses"]["ValidationFailed"];
+      401: components["responses"]["Unauthenticated"];
+      403: components["responses"]["NotMember"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["LastAdmin"];
+      415: components["responses"]["UnsupportedMediaType"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3796,6 +4368,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3839,6 +4412,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -3983,6 +4557,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -4102,6 +4677,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -4131,6 +4707,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -4377,6 +4954,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -4409,6 +4987,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -4436,6 +5015,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -4470,6 +5050,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -4497,6 +5078,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };
@@ -4530,6 +5112,7 @@ export interface operations {
       401: components["responses"]["Unauthenticated"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
+      410: components["responses"]["WorkspaceGone"];
       501: components["responses"]["NotImplemented"];
     };
   };

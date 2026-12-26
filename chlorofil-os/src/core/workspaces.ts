@@ -1,8 +1,9 @@
 /**
- * Multi-workspace root state (spec 01-model §1, 09-architecture §3, decisions 105–108): one store
- * with a workspace dimension. `WorkspacesState` holds every loaded workspace as a slot around its
- * `WorkspaceState`; `workspacesReducer` runs `reducer` on one slice (an action's `workspaceId`,
- * absent = the active one). With the directory on, the device prefs (`theme`, `shellLayout`,
+ * Multi-workspace root state (spec 01-model §9, 09-architecture §3, decisions 105–108, 248–250):
+ * one store with a tenant and a workspace dimension, always on. `WorkspacesState` holds the user
+ * (`me`), its tenants, the active tenant's directory and every loaded workspace as a slot around
+ * its `WorkspaceState`; `workspacesReducer` runs `reducer` on one slice (an action's
+ * `workspaceId`, absent = the active one). The device prefs (`theme`, `shellLayout`,
  * `panelVisible`, `panelWidth`, `collapsedSections`, `dockWidth`, `dockHeight`, `singleKeys`,
  * `debugModes`; decisions 106, 206, 216) live in `device` and are folded into every slice's `ui`
  * as the shells see it. The `WorkspaceStore` views over one slice (`createSliceStore`) and over
@@ -16,6 +17,7 @@ import type { LinkRedemption } from "./browser/shareClient";
 import type { AuditStorage, StorageAdapter } from "./browser/storage";
 import {
   type CardNode,
+  type Role,
   clampDockHeight,
   clampDockWidth,
   clampPanelWidth,
@@ -28,6 +30,7 @@ import {
   type WorkspaceState,
   type DebugMode,
 } from "./model";
+import { isPlainObject } from "./jsonSchema";
 import type { Store, Value } from "./store";
 import {
   initialState,
@@ -57,15 +60,114 @@ export interface DevicePrefs {
   readonly toolApprovals?: readonly string[];
 }
 
+/** A tenant's id (decision 248); `local` without a backend. */
+export type TenantId = string;
+
+/** A user's role in a tenant (decision 249). */
+export type TenantRole = "member" | "admin";
+
+/** One tenant the user belongs to (decision 248), with the user's role in it. */
+export interface TenantEntry {
+  readonly id: TenantId;
+  readonly name: string;
+  readonly role: TenantRole;
+}
+
+/** The signed-in user (`GET /me`, decision 248); `LOCAL_USER` without a backend. */
+export interface WorkspaceUser {
+  readonly id: string;
+  readonly name: string;
+  readonly email?: string;
+  readonly avatarUrl?: string;
+}
+
+/** The implicit tenant without a backend (decision 248). */
+export const LOCAL_TENANT: TenantEntry = { id: "local", name: "Local", role: "admin" };
+
+/** The implicit user without a backend (decision 248): every role. */
+export const LOCAL_USER: WorkspaceUser = { id: "local", name: "You" };
+
+const TENANT_ROLES: readonly unknown[] = ["member", "admin"];
+const ROOT_ROLES: readonly unknown[] = ["viewer", "editor", "owner"];
+
+const text = (value: unknown): string | undefined =>
+  typeof value === "string" && value !== "" ? value : undefined;
+
 /**
- * One workspace of the directory. `title` is its root's title (decision 107); `openedAt` when this
- * device last opened it; `pending` while a loaded slice has changes the backend has not taken.
+ * The user and tenants of a `GET /me` answer (spec 06-persistence-sync §5.5, decision 251): a
+ * tenant row without an id or with an unknown role is dropped, a missing name falls back to the
+ * id; null when the body names no user.
+ */
+export function principalOfMe(
+  body: unknown,
+): { readonly me: WorkspaceUser; readonly tenants: readonly TenantEntry[] } | null {
+  if (!isPlainObject(body)) return null;
+  const id = text(body["id"]);
+  if (id === undefined) return null;
+  const email = text(body["email"]);
+  const avatarUrl = text(body["avatarUrl"]);
+  const me: WorkspaceUser = {
+    id,
+    name: text(body["name"]) ?? id,
+    ...(email === undefined ? {} : { email }),
+    ...(avatarUrl === undefined ? {} : { avatarUrl }),
+  };
+  const rows = Array.isArray(body["tenants"]) ? (body["tenants"] as unknown[]) : [];
+  const tenants: TenantEntry[] = [];
+  for (const row of rows) {
+    if (!isPlainObject(row)) continue;
+    const tenantId = text(row["id"]);
+    const role = row["role"];
+    if (tenantId === undefined || !TENANT_ROLES.includes(role)) continue;
+    if (tenants.some((t) => t.id === tenantId)) continue;
+    tenants.push({ id: tenantId, name: text(row["name"]) ?? tenantId, role: role as TenantRole });
+  }
+  return { me, tenants };
+}
+
+/**
+ * A `membership.changed` event's data (spec 06-persistence-sync §9.6, decisions 252, 311): with
+ * `workspaceId` the user's root role there, without it the tenant role; `null` is lost access.
+ */
+export type MembershipChange =
+  | {
+      readonly scope: "workspace";
+      readonly workspaceId: WorkspaceId;
+      readonly tenantId: TenantId;
+      readonly role: Role | null;
+    }
+  | { readonly scope: "tenant"; readonly tenantId: TenantId; readonly role: TenantRole | null };
+
+/** The `MembershipChange` of a `membership.changed` event's `data`; null when it is malformed. */
+export function membershipChangeOf(data: unknown): MembershipChange | null {
+  if (!isPlainObject(data)) return null;
+  const tenantId = text(data["tenantId"]);
+  if (tenantId === undefined || !("role" in data)) return null;
+  const role = data["role"];
+  if (data["workspaceId"] !== undefined) {
+    const workspaceId = text(data["workspaceId"]);
+    if (workspaceId === undefined || (role !== null && !ROOT_ROLES.includes(role))) return null;
+    return { scope: "workspace", workspaceId, tenantId, role: role as Role | null };
+  }
+  if (role !== null && !TENANT_ROLES.includes(role)) return null;
+  return { scope: "tenant", tenantId, role: role as TenantRole | null };
+}
+
+/**
+ * One workspace of the directory. `tenantId` is the tenant it belongs to (decision 248); `title`
+ * is its root's title (decision 107); `rootType` its root's type when not the mount's `rootType`
+ * (decision 298); `role` the user's role on its root (decision 249; absent locally); `openedAt`
+ * when this device last opened it; `pending` while a loaded slice has changes the backend has not
+ * taken.
  */
 export interface WorkspaceEntry {
   readonly id: WorkspaceId;
+  readonly tenantId: TenantId;
   readonly title: string;
   readonly createdAt: string;
   readonly openedAt: string;
+  readonly rootType?: string;
+  readonly role?: Role;
   readonly pending?: boolean;
 }
 
@@ -75,18 +177,29 @@ export type WorkspaceSlot =
   | { readonly status: "loaded"; readonly state: WorkspaceState }
   | { readonly status: "failed"; readonly reason: string };
 
-/** The root state (decision 105). `device` is set only with the directory on. */
+/**
+ * The root state (decisions 105, 248): the user, its tenants, the active tenant and its directory,
+ * the loaded workspaces and the device prefs.
+ */
 export interface WorkspacesState {
+  readonly me: WorkspaceUser;
+  readonly tenants: readonly TenantEntry[];
+  readonly activeTenant: TenantId;
   readonly active: WorkspaceId;
   readonly spaces: Readonly<Record<WorkspaceId, WorkspaceSlot>>;
   readonly directory: readonly WorkspaceEntry[];
-  readonly device?: DevicePrefs;
+  readonly device: DevicePrefs;
 }
 
 /**
  * The root actions: every `WorkspaceAction` (on its `workspaceId`'s slice, absent = active) and
- * the slot, directory and device cases. `activate` applies only to a loaded slot (the stage keeps
- * the previous workspace until then); `at` is this device's `openedAt` for it.
+ * the slot, directory, device, user and tenant cases. `activate` applies only to a loaded slot
+ * (the stage keeps the previous workspace until then); `at` is this device's `openedAt` for it.
+ * `tenantActivate` (decision 252) switches to `tenantId` with its `directory`, its loaded
+ * `workspaceId` active and every other slot dropped; `membershipSet` sets a listed workspace's
+ * root role, `role: null` drops it (lost access; the caller activates another first).
+ * `tenantEmptied` (decision 319) makes `tenantId` active with no workspace: `active` `""`, no
+ * slot, an empty directory (the shell's empty state).
  */
 export type WorkspacesAction =
   | WorkspaceAction
@@ -101,7 +214,25 @@ export type WorkspacesAction =
   | { readonly type: "activate"; readonly workspaceId: WorkspaceId; readonly at: string }
   | { readonly type: "directorySet"; readonly directory: readonly WorkspaceEntry[] }
   | { readonly type: "workspaceRemoved"; readonly workspaceId: WorkspaceId }
-  | { readonly type: "deviceSet"; readonly device: DevicePrefs };
+  | { readonly type: "deviceSet"; readonly device: DevicePrefs }
+  | {
+      readonly type: "principalSet";
+      readonly me: WorkspaceUser;
+      readonly tenants: readonly TenantEntry[];
+    }
+  | {
+      readonly type: "tenantActivate";
+      readonly tenantId: TenantId;
+      readonly directory: readonly WorkspaceEntry[];
+      readonly workspaceId: WorkspaceId;
+      readonly at: string;
+    }
+  | { readonly type: "tenantEmptied"; readonly tenantId: TenantId }
+  | {
+      readonly type: "membershipSet";
+      readonly workspaceId: WorkspaceId;
+      readonly role: Role | null;
+    };
 
 /** The root store. */
 export type WorkspacesStore = Store<WorkspacesState, WorkspacesAction>;
@@ -203,8 +334,8 @@ function pendingAs(entry: WorkspaceEntry, pending: boolean): WorkspaceEntry {
 
 /**
  * The root reducer (decision 105). A workspace action runs `reducer` on its slice (nothing when
- * that slice is not loaded); with `device` set, the device-pref actions change `device` only, so
- * they never travel in a workspace's document (decision 106). A loaded slice and a root rename
+ * that slice is not loaded); the device-pref actions change `device` only, so they never travel in
+ * a workspace's document (decision 106). A loaded slice and a root rename
  * set the entry's title (a workspace's name is its root's title), a sync status its `pending`
  * marker. `directorySet` keeps the `pending` markers this page
  * knows; `workspaceRemoved` drops the slot and the entry (the caller activates another first).
@@ -262,8 +393,56 @@ export function workspacesReducer(
     case "deviceSet": {
       if (state.device === action.device) return state;
       const { systemTheme: _stored, ...prefs } = action.device;
-      const systemTheme = state.device?.systemTheme;
+      const { systemTheme } = state.device;
       return { ...state, device: systemTheme ? { ...prefs, systemTheme } : prefs };
+    }
+    case "principalSet": {
+      if (state.me === action.me && state.tenants === action.tenants) return state;
+      return { ...state, me: action.me, tenants: action.tenants };
+    }
+    case "tenantActivate": {
+      const slot = state.spaces[action.workspaceId];
+      if (slot?.status !== "loaded") return state;
+      const directory = withEntry(action.directory, action.workspaceId, (entry) =>
+        entry.openedAt === action.at ? entry : { ...entry, openedAt: action.at },
+      );
+      return {
+        ...state,
+        activeTenant: action.tenantId,
+        active: action.workspaceId,
+        spaces: { [action.workspaceId]: slot },
+        directory,
+      };
+    }
+    case "tenantEmptied": {
+      if (
+        state.activeTenant === action.tenantId &&
+        state.active === "" &&
+        state.directory.length === 0 &&
+        Object.keys(state.spaces).length === 0
+      ) {
+        return state;
+      }
+      return { ...state, activeTenant: action.tenantId, active: "", spaces: {}, directory: [] };
+    }
+    case "membershipSet": {
+      if (action.role === null) {
+        const listed = state.directory.some((entry) => entry.id === action.workspaceId);
+        if (
+          action.workspaceId === state.active ||
+          (!listed && !(action.workspaceId in state.spaces))
+        ) {
+          return state;
+        }
+        const { [action.workspaceId]: _gone, ...spaces } = state.spaces;
+        const directory = state.directory.filter((entry) => entry.id !== action.workspaceId);
+        return { ...state, spaces, directory };
+      }
+      const { role } = action;
+      const directory = withEntry(state.directory, action.workspaceId, (entry) =>
+        entry.role === role ? entry : { ...entry, role },
+      );
+      return directory === state.directory ? state : { ...state, directory };
     }
     default:
       return sliceReducer(state, action);
@@ -272,7 +451,7 @@ export function workspacesReducer(
 
 /** A workspace action on its slice (or on `device`). */
 function sliceReducer(state: WorkspacesState, action: WorkspaceAction): WorkspacesState {
-  if (state.device !== undefined && isDeviceAction(action)) {
+  if (isDeviceAction(action)) {
     const device = deviceReducer(state.device, action);
     return device === state.device ? state : { ...state, device };
   }
@@ -303,12 +482,11 @@ const foldedUi = new WeakMap<UiState, { device: DevicePrefs; ui: UiState }>();
 const foldedState = new WeakMap<WorkspaceState, { ui: UiState; state: WorkspaceState }>();
 
 /**
- * `slice` as the shells see it with the directory on: its `ui` without its own device fields,
- * with `device`'s (unset = the defaults). Memoised on the slice's `ui` and `device` identity, so
- * node- and `ui`-identity memoisation downstream holds.
+ * `slice` as the shells see it: its `ui` without its own device fields, with `device`'s (unset =
+ * the defaults). Memoised on the slice's `ui` and `device` identity, so node- and `ui`-identity
+ * memoisation downstream holds.
  */
-export function withDevice(slice: WorkspaceState, device: DevicePrefs | undefined): WorkspaceState {
-  if (device === undefined) return slice;
+export function withDevice(slice: WorkspaceState, device: DevicePrefs): WorkspaceState {
   let ui = foldedUi.get(slice.ui);
   if (ui?.device !== device) {
     const {
@@ -476,18 +654,75 @@ export interface WorkspaceStorage {
 }
 
 /**
- * Where the workspaces are listed (decisions 105, 107): local (`chlorofil:workspaces`) or a
- * backend's L1 operations. `create` makes an empty workspace; `rename` renames one this page has
+ * A member of a tenant or of a workspace's root (decision 316): `id` is the `user` principal id
+ * (an email for an invite to someone without an account), `role` a tenant role or a root role,
+ * `inherited` for a role held through a tenant admin or a group rather than an own grant.
+ */
+export interface MemberEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly email?: string;
+  readonly role: string;
+  readonly inherited?: true;
+}
+
+/** Who a member invite names (decision 316): a backend user, or an email address. */
+export type MemberPrincipal =
+  | { readonly kind: "user"; readonly id: string }
+  | { readonly kind: "email"; readonly email: string };
+
+/**
+ * A backend's tenant operations (spec 06-persistence-sync §5.5, decisions 311, 315, 316): `get`
+ * the tenant with the caller's role; `create` (feature `tenantCreate`, `creates`) a tenant the
+ * caller is admin of; the member operations at L4 (`managesMembers`). Each rejects with a
+ * `ProblemError` for a refusal (`not-member`, `forbidden`, `last-admin`, …).
+ */
+export interface TenantClient {
+  readonly get: (id: TenantId) => Promise<TenantEntry>;
+  readonly creates: () => boolean;
+  readonly create: (name: string) => Promise<TenantEntry>;
+  readonly managesMembers: () => boolean;
+  readonly members: (id: TenantId) => Promise<readonly MemberEntry[]>;
+  readonly addMember: (
+    id: TenantId,
+    principal: MemberPrincipal,
+    role: TenantRole,
+  ) => Promise<MemberEntry>;
+  readonly setMemberRole: (id: TenantId, userId: string, role: TenantRole) => Promise<MemberEntry>;
+  readonly removeMember: (id: TenantId, userId: string) => Promise<void>;
+}
+
+/**
+ * Where the workspaces are listed (decisions 105, 107, 248, 250): local (one tenant `local`, keys
+ * `chlorofil:tenant:<t>:workspaces`) or a backend's L1 operations (per tenant, decision 313), a fixed one-workspace
+ * directory, or the application's. `principal` is the user and its tenants (absent = `LOCAL_USER`
+ * in `LOCAL_TENANT`); `tenant` the tenant `list`, `create` and `lastActive` work on (absent =
+ * `local`), `activateTenant` switches it and keeps it as this device's last one. `create` makes an
+ * empty workspace (`rootType` absent = the mount's); `rename` renames one this page has
  * not loaded (its stored root and its entry: a loaded one is renamed through its slice, whose
  * save carries the root, and `retitled` records the title in a local listing); `remove` deletes
  * one for good (local: its keys). `adapterFor` is a workspace's storage; `lastActive` /
  * `setLastActive` the last active one on this device (`setLastActive` also stamps its
- * `openedAt`); `subscribe` reports another tab's listing. `manages` false (an L0 backend,
- * decision 107): only the configured workspace, no create or delete.
+ * `openedAt`); `subscribe` reports another tab's listing or, on a backend, a re-listing after a
+ * user-stream event; `subscribePrincipal` a changed user or tenant list (a tenant role changed).
+ * `list(tenantId)` lists another tenant than the active one without switching; `create` takes the
+ * tenant to create in (default the active one). `tenants` holds a backend's tenant and member
+ * operations (decisions 315, 316). `manages` false (an L0 backend, a fixed directory, decision
+ * 107): only the configured workspace, no create or delete.
  */
 export interface WorkspaceDirectory {
-  readonly list: () => Promise<readonly WorkspaceEntry[]>;
-  readonly create: (options?: { readonly title?: string }) => Promise<WorkspaceEntry>;
+  readonly principal?: () => Promise<{
+    readonly me: WorkspaceUser;
+    readonly tenants: readonly TenantEntry[];
+  }>;
+  readonly tenant?: () => TenantId;
+  readonly activateTenant?: (id: TenantId) => void;
+  readonly list: (tenantId?: TenantId) => Promise<readonly WorkspaceEntry[]>;
+  readonly create: (options?: {
+    readonly title?: string;
+    readonly rootType?: string;
+    readonly tenantId?: TenantId;
+  }) => Promise<WorkspaceEntry>;
   readonly rename: (id: WorkspaceId, title: string) => Promise<void>;
   readonly retitled?: (id: WorkspaceId, title: string) => void;
   readonly remove: (id: WorkspaceId) => Promise<void>;
@@ -495,6 +730,13 @@ export interface WorkspaceDirectory {
   readonly lastActive: () => WorkspaceId | undefined;
   readonly setLastActive: (id: WorkspaceId, at: string) => void;
   readonly subscribe?: (listener: (entries: readonly WorkspaceEntry[]) => void) => () => void;
+  readonly subscribePrincipal?: (
+    listener: (principal: {
+      readonly me: WorkspaceUser;
+      readonly tenants: readonly TenantEntry[];
+    }) => void,
+  ) => () => void;
+  readonly tenants?: TenantClient;
   readonly manages?: () => boolean;
 }
 

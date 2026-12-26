@@ -21,6 +21,9 @@ import { extname, join, normalize, relative } from "node:path";
 import { chromium } from "@playwright/test";
 import { APP, BUILDS, OUT, REPO, createReporter, frames, settleAnimations } from "./lib.mjs";
 
+/** `hash` is card `id`'s URL in whichever workspace is active (spec 05-shell §2.5, decision 250). */
+const isCardHash = (hash, id) => new RegExp(`^#/w/[^/]+/c/${id}$`).test(hash);
+
 const R = createReporter("prod-visual");
 const J = JSON.stringify;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -557,7 +560,7 @@ async function desktopJourney(pass, theme) {
       .click();
     const shown = await waitStage(page, ids.Alpha);
     const hash = await page.evaluate(() => location.hash);
-    return { ok: !!shown && hash === `#/c/${ids.Alpha}`, detail: J({ shown, hash }) };
+    return { ok: !!shown && isCardHash(hash, ids.Alpha), detail: J({ shown, hash }) };
   });
 
   await step(pass, "deep-link-reload", async () => {
@@ -569,7 +572,7 @@ async function desktopJourney(pass, theme) {
     const shown = await waitStage(page, ids.child);
     const path = await crumbs(page);
     return {
-      ok: hash === `#/c/${ids.child}` && !!shown && /Alpha child/.test(path),
+      ok: isCardHash(hash, ids.child) && !!shown && /Alpha child/.test(path),
       detail: J({ hash, shown, path }),
     };
   });
@@ -756,7 +759,9 @@ async function desktopJourney(pass, theme) {
       return t ? t : null;
     }, 3000);
     return {
-      ok: text === `${pass.site.origin}/#/c/${ids.Beta}`,
+      ok:
+        text?.startsWith(`${pass.site.origin}/#/w/`) &&
+        isCardHash(text.slice(text.indexOf("#")), ids.Beta),
       detail: J({ text }),
     };
   });
@@ -974,7 +979,7 @@ async function desktopJourney(pass, theme) {
   await step(pass, "import-replaced", async () => {
     const before = await titlesNow(page);
     const dialog = page.getByRole("dialog", { name: "Replace the workspace?" });
-    await dialog.getByRole("button", { name: "Replace", exact: true }).click();
+    await dialog.getByRole("button", { name: "Replace current workspace", exact: true }).click();
     await dialog.waitFor({ state: "detached", timeout: 3000 });
     await frames(page, 3);
     const titles = await until(async () => {

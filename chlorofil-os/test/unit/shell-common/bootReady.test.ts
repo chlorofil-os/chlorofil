@@ -8,8 +8,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PersistedState, StorageAdapter } from "@/core/browser/storage";
 import { selectRootRoleKnown } from "@/core/access";
 import { ROOT_ID, SAVED_STATUS, type SyncStatus, type WorkspaceState } from "@/core/model";
+import { createFixedWorkspaceDirectory } from "@/core/browser/workspaces";
 import type { WorkspaceDirectory, WorkspaceEntry } from "@/core/workspaces";
-import { type BootOptions, createBoot, NO_HISTORY, whenReady } from "@/shell-common/boot";
+import {
+  type BootOptions,
+  createBoot,
+  NO_HISTORY,
+  rootTypeProblem,
+  whenReady,
+} from "@/shell-common/boot";
 import { build, card, memoryStorage, registerTestTypes } from "../core/fixtures";
 
 registerTestTypes();
@@ -53,13 +60,13 @@ const seed: BootOptions["seed"] = async (registry) => {
 const titles = (state: { tree: { children: readonly { title: string }[] } }) =>
   state.tree.children.map((c) => c.title);
 
-describe("one workspace: the boot owns the save loop (decision 267)", () => {
+describe("a fixed directory: the boot owns the save loop (decision 267)", () => {
   it("a write made as soon as the boot resolves is saved without a later change", async () => {
     vi.useFakeTimers();
     stubPage();
     const adapter = recording(build(["a", ROOT_ID]));
     const boot = await createBoot(
-      { storage: { workspace: adapter, audit: NO_AUDIT } },
+      { directory: createFixedWorkspaceDirectory({ workspace: adapter, audit: NO_AUDIT }) },
       NO_HISTORY,
     )();
     try {
@@ -77,7 +84,7 @@ describe("one workspace: the boot owns the save loop (decision 267)", () => {
     stubPage();
     const adapter = recording(build(["a", ROOT_ID]));
     const boot = await createBoot(
-      { storage: { workspace: adapter, audit: NO_AUDIT } },
+      { directory: createFixedWorkspaceDirectory({ workspace: adapter, audit: NO_AUDIT }) },
       NO_HISTORY,
     )();
     await boot.registry.callTool("workspace.card.rename", { cardId: "a", title: "Last" }, "ui");
@@ -108,7 +115,7 @@ describe("ready: the root's role is known (decision 267)", () => {
     stubPage();
     const adapter = recording(build(["a", ROOT_ID]));
     const boot = await createBoot(
-      { storage: { workspace: adapter, audit: NO_AUDIT } },
+      { directory: createFixedWorkspaceDirectory({ workspace: adapter, audit: NO_AUDIT }) },
       NO_HISTORY,
     )();
     try {
@@ -130,7 +137,7 @@ describe("ready: the root's role is known (decision 267)", () => {
       },
     };
     const boot = await createBoot(
-      { storage: { workspace: adapter, audit: NO_AUDIT } },
+      { directory: createFixedWorkspaceDirectory({ workspace: adapter, audit: NO_AUDIT }) },
       NO_HISTORY,
     )();
     try {
@@ -170,7 +177,13 @@ function directoryOf(listed: readonly WorkspaceEntry[], stored: Record<string, W
     create: (options) => {
       const id = `w${entries.length + 1}`;
       const at = new Date().toISOString();
-      const entry = { id, title: options?.title ?? "Workspace", createdAt: at, openedAt: at };
+      const entry = {
+        id,
+        tenantId: "local",
+        title: options?.title ?? "Workspace",
+        createdAt: at,
+        openedAt: at,
+      };
       entries.push(entry);
       stored[id] = build();
       return Promise.resolve(entry);
@@ -188,7 +201,7 @@ describe("multi-workspace seed (spec 06-persistence-sync §2.2, decision 108)", 
   it("seeds the first workspace the boot created, though the directory stored an empty root", async () => {
     stubPage();
     const { directory, adapterOf } = directoryOf([], {});
-    const boot = await createBoot({ workspaces: { directory }, seed }, NO_HISTORY)();
+    const boot = await createBoot({ directory, seed }, NO_HISTORY)();
     try {
       expect(titles(boot.store.getState())).toEqual(["Seeded"]);
       expect(adapterOf("w1").saved.map(titles)).toContainEqual(["Seeded"]);
@@ -201,17 +214,107 @@ describe("multi-workspace seed (spec 06-persistence-sync §2.2, decision 108)", 
     stubPage();
     const at = "2026-10-01T00:00:00.000Z";
     const { directory, adapterOf } = directoryOf(
-      [{ id: "w1", title: "Kept", createdAt: at, openedAt: at }],
+      [{ id: "w1", tenantId: "local", title: "Kept", createdAt: at, openedAt: at }],
       {
         w1: build(),
       },
     );
-    const boot = await createBoot({ workspaces: { directory }, seed }, NO_HISTORY)();
+    const boot = await createBoot({ directory, seed }, NO_HISTORY)();
     try {
       expect(titles(boot.store.getState())).toEqual([]);
       expect(adapterOf("w1").saved.flatMap(titles)).toEqual([]);
     } finally {
       boot.dispose();
     }
+  });
+});
+
+describe("a fixed directory's only workspace (spec 06-persistence-sync §2.2, decision 250)", () => {
+  it("is seeded when nothing valid is stored for it", async () => {
+    stubPage();
+    const adapter = recording(null);
+    const directory = createFixedWorkspaceDirectory({ workspace: adapter, audit: NO_AUDIT });
+    const boot = await createBoot({ directory, seed }, NO_HISTORY)();
+    try {
+      expect(titles(boot.store.getState())).toEqual(["Seeded"]);
+      expect(adapter.saved.map(titles)).toContainEqual(["Seeded"]);
+    } finally {
+      boot.dispose();
+    }
+  });
+
+  it("is not seeded when it is stored, and the root state names the local tenant and user", async () => {
+    stubPage();
+    const adapter = recording(build(["a", ROOT_ID]));
+    const directory = createFixedWorkspaceDirectory({ workspace: adapter, audit: NO_AUDIT });
+    const boot = await createBoot({ directory, seed }, NO_HISTORY)();
+    try {
+      expect(boot.store.getState().tree.children.map((c) => c.id)).toEqual(["a"]);
+      const root = boot.workspaces.root.getState();
+      expect(root.activeTenant).toBe("local");
+      expect(root.tenants.map((t) => t.id)).toEqual(["local"]);
+      expect(root.me.id).toBe("local");
+      expect(root.directory.map((e) => e.tenantId)).toEqual(["local"]);
+    } finally {
+      boot.dispose();
+    }
+  });
+});
+
+describe("root type per workspace (decision 298)", () => {
+  it("a fresh workspace gets its entry's rootType", async () => {
+    stubPage();
+    const at = "2026-10-01T00:00:00.000Z";
+    const { directory } = directoryOf(
+      [
+        {
+          id: "w1",
+          tenantId: "local",
+          title: "Notes",
+          createdAt: at,
+          openedAt: at,
+          rootType: "note",
+        },
+      ],
+      {},
+    );
+    const boot = await createBoot({ directory, rootTypes: ["container", "note"] }, NO_HISTORY)();
+    try {
+      expect(boot.store.getState().tree.type).toBe("note");
+    } finally {
+      boot.dispose();
+    }
+  });
+
+  it("a stored root outside rootTypes is invalid stored data: a fresh root, one warning", async () => {
+    stubPage();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const at = "2026-10-01T00:00:00.000Z";
+    const { directory } = directoryOf(
+      [{ id: "w1", tenantId: "local", title: "Old", createdAt: at, openedAt: at }],
+      { w1: build(["a", ROOT_ID]) },
+    );
+    const boot = await createBoot(
+      { directory, rootType: "note", rootTypes: ["note"] },
+      NO_HISTORY,
+    )();
+    try {
+      expect(boot.store.getState().tree.type).toBe("note");
+      expect(titles(boot.store.getState())).toEqual([]);
+      expect(
+        warn.mock.calls.filter(([m]) => String(m).includes("root type container, not note")),
+      ).toHaveLength(1);
+    } finally {
+      boot.dispose();
+      warn.mockRestore();
+    }
+  });
+
+  it("rootTypeProblem names an unregistered type and a rootType outside rootTypes", () => {
+    expect(rootTypeProblem({ rootTypes: ["container", "nope"] })).toMatch(/nope is not registered/);
+    expect(rootTypeProblem({ rootType: "note", rootTypes: ["container"] })).toMatch(
+      /not one of rootTypes/,
+    );
+    expect(rootTypeProblem({ rootType: "note", rootTypes: ["container", "note"] })).toBeNull();
   });
 });

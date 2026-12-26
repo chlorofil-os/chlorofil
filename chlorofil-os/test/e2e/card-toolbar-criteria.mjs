@@ -11,11 +11,14 @@
  * 116), so not on the dev server without one.
  * C2a: EXPECTED_UI_TOOLS is the whole ui tool list (decision 216 added ui.debug.open and
  * ui.debug.set, decision 273 ui.toolPermissions.list, decision 254 workspace.card.setPosition,
- * decision 306 workspace.notify.batch); the check compares the registry against
- * it both ways.
+ * decision 306 workspace.notify.batch, decision 250 the workspace.directory.* tools of every
+ * mount, decisions 315 and 316 the tenant and member tools); the check compares the registry
+ * against it both ways.
  * Usage: npm run test:e2e -- card-toolbar-criteria   (env: ONLY=C2,U1,..., E2E_SHELL=<host>)
  */
 import {
+  E2E_AUDIT_KEY,
+  E2E_WORKSPACE,
   V3_KEY,
   consoleCheck,
   createReporter,
@@ -40,7 +43,7 @@ const R = createReporter("card-toolbar-criteria");
 const BASELINE = readBaseline();
 const B = JSON.parse(BASELINE);
 const ROOT_SEED = seedFromBaseline(BASELINE);
-const AUDIT_KEY = "chlorofil:audit:local";
+const AUDIT_KEY = E2E_AUDIT_KEY;
 const ROOTC = B.tree.children;
 const ID = {
   c1: ROOTC[0].id,
@@ -335,6 +338,19 @@ const EXPECTED_UI_TOOLS = [
   "ui.toolApprovals.list",
   "ui.toolApprovals.set",
   "ui.toolPermissions.list",
+  "workspace.directory.list",
+  "workspace.directory.create",
+  "workspace.directory.rename",
+  "workspace.directory.open",
+  "workspace.directory.delete",
+  "workspace.tenant.list",
+  "workspace.tenant.get",
+  "workspace.tenant.open",
+  "workspace.tenant.create",
+  "workspace.members.list",
+  "workspace.members.invite",
+  "workspace.members.setRole",
+  "workspace.members.remove",
 ];
 
 await criterion("C2", {}, async ({ page }) => {
@@ -465,8 +481,8 @@ await criterion("C6", {}, async ({ page }) => {
   await page.goto(new URL(`#/c/${ID.c5_1}`, page.url()).href);
   const got = await waitStage(page, ID.c5_1);
   R.record(
-    "C6c #/c/<old uuid of child 5.1> resolves on the stage",
-    got === ID.c5_1 && page.url().endsWith(`#/c/${ID.c5_1}`),
+    "C6c #/c/<old uuid of child 5.1> resolves on the stage, rewritten to #/w/<ws>/c/<uuid>",
+    got === ID.c5_1 && page.url().endsWith(`#/w/${E2E_WORKSPACE}/c/${ID.c5_1}`),
     short(`stage=${got} url=${page.url()}`),
   );
   await reloadStage(page);

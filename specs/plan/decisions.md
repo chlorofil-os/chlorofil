@@ -1066,6 +1066,35 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      has focus on the next frame, and never starts title editing; editing starts only for Plus,
      "New from template" and a recommended action's button, or `addChild { rename: true }` —
      05-shell §4.2, 03-views §1.
+317. **Tenant chrome** (Defaulted; phase multi-workspace M5; details of 253, amends 05-shell
+     §1.3). The workspace menu's tenant section is a Tenants group, first in the first column,
+     with one `menuitemradio` per tenant (`workspace.tenant.open`, the active one checked) under
+     the label "Tenants · {me.name}" (the account), not a Switch tenant ▸ submenu; Manage
+     workspaces is headed by a tenant picker (a `select`, `workspace.tenant.open`). Both, and the
+     label, only with more than one tenant (so never locally). A tenant switch announces "Opened
+     {tenant}: {title}" (`openedTenant`); a workspace switch keeps `openedWorkspace` — 05-shell
+     §1.3.
+318. **Members tab** (Defaulted; phase multi-workspace M5; details of 253, 316). Manage
+     workspaces has the tabs Workspaces and Members while a scope's member writes are offered
+     (`workspace.members.setRole` passes `canCall`: L4 share on the active workspace, or a backend
+     that manages tenant members); one tablist, the Workspaces tab first. Scope Workspace (the
+     active workspace's root grants; the dialog never names another, so a member list needs no
+     loaded slice beyond the active one) and, for a tenant `admin`, Tenant. Rows: name (and "You"
+     on the user's own row), email, a role `select`, Remove (a `workspace.members.remove` call,
+     no confirmation, as the Share dialog's Remove); an invite form (email, role, Invite). Without
+     root `owner` or tenant `admin` the rows are read-only (selects and Remove disabled with the
+     reason), an inherited role (a tenant admin's implicit owner, a group's) too. `lastOwner`,
+     `lastAdmin`, `notAllowed` and other refusals show inline (`role="alert"`) until the next
+     action; the list reloads after each write and on a workspace or tenant switch. Shared model:
+     shell-common/tenancy.ts `createMembersController` — 05-shell §1.3.
+319. **Empty tenant** (Defaulted; phase multi-workspace M5; amends 313, 314). A switch into a
+     tenant without workspaces, and losing (lost access, 410) the tenant's last workspace, create
+     none: the root state has no active workspace (`tenantEmptied`: `active` `""`, no slot, an
+     empty directory) and every shell shows the empty state, a modal dialog that does not close
+     ("No workspaces in {tenant}", a title field and New workspace, `workspace.directory.create`;
+     the tenant picker with more than one tenant). A re-listing that brings workspaces back opens
+     the most recently opened one. The first boot still creates one (decisions 108, 267) — 05-shell
+     §1.3, 06-persistence-sync §1.4.
 
 ## 06 Persistence and sync
 
@@ -1189,6 +1218,56 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      operation `links` to the get, update and delete of what it made (cards, workspaces, tenants,
      members, grants, share links), so `contract:fuzz` runs Schemathesis's stateful phase against
      the fake — 06-persistence-sync §12.
+311. **Tenant wire details** (Defaulted; phase multi-workspace M2; details of 251, 252). Tenant
+     ids are opaque server-assigned strings; `POST /tenants { name }` is feature `tenantCreate`
+     (the creator becomes its admin), `PATCH /tenants/{tenantId}` is a merge patch with `If-Match`
+     (admin). Members are `{ userId, name, email?, role }`, added by a `user` or `email` principal
+     (upsert, like grants) and changed or removed without `If-Match`. An unknown tenant answers
+     403 `not-member` like one the caller is not in. A tenant admin's implicit root `owner`
+     (249) shows as permissions source `tenant-admin`. Removing a member also removes their
+     `user` grants and redeemed links in the tenant's workspaces; guests that were never members
+     keep their grants. The user-stream directory events are feature `directoryEvents`
+     (`GET /me/stream` with it or `notifications`); `directory.changed { tenantId }` on a
+     create, delete or retitle of the tenant's workspaces and a tenant rename,
+     `membership.changed` on a tenant role or a root role change of the user. A deleted
+     workspace's id stays taken: `POST /workspaces` with it is 409 `id-conflict` — 06-persistence-sync
+     §5.2, §5.5, §9.6.
+312. **Two tenants on the fake** (Defaulted; phase multi-workspace M2). The contract fake serves
+     tenants `acme` and `globex` (admin `admin` in both); a user seen first joins `acme` as
+     `member` unless `--tenants acme=a:admin+b,globex=c` names their tenants; `contract:fuzz` runs
+     it with `--tenants acme=fuzz:admin` and `--features …,directoryEvents` — 06-persistence-sync
+     §12, `contract/README.md`.
+313. **Tenant directory on a backend** (Defaulted; phase multi-workspace M3; details of 250, 252).
+     The backend directory reads the user and its tenants from `GET /me` (`principalOfMe`); with
+     no signed-in user or no tenant row it keeps tenant `local` and lists unscoped. The active
+     tenant is `chlorofil:tenant:active` while the user is in it, else the first of `me.tenants`;
+     `list` is `GET /workspaces?tenant=<t>`, `create` posts `tenantId`, the last active workspace
+     and the `openedAt` times are per tenant (`chlorofil:tenant:<t>:workspaces:active`, `…:opened`).
+     With `directoryEvents` it follows `GET /me/stream`: `directory.changed` and a root
+     `membership.changed` of the active tenant re-list it, a tenant `membership.changed` reads
+     `/me` again, the first connect re-lists (events missed before it). A tenant switch
+     (`workspace.tenant.open`) flushes every loaded slice (`notSaved`), unloads them and opens the
+     tenant's last active workspace (an empty tenant gets a new one); losing the active tenant
+     switches to the first remaining one — 06-persistence-sync §1.4, §9.6.
+314. **Gone and lost on the sync path** (Defaulted; phase multi-workspace M3, calc-v2 A-7;
+     amends the 404 sentence of 300). A 410 is read by its problem type: `checkpoint-expired`
+     resets (§7.1 step 7), `workspace-gone` stops the engine for good (no pull, push, stream or
+     document create again), clears its device cache (shadow, checkpoint, outbox) and reports
+     `SyncStatus.gone: "deleted"`; a 403 `not-member` reports `gone: "lost"` without the clear.
+     The boot then drops the workspace (300, 252): its slice unloads without a flush, a deleted
+     one's audit log goes, its entry leaves the directory, and the page never loads that id again;
+     an active one moves to the most recently opened remaining workspace with "This workspace was
+     deleted" / "You no longer have access". A re-listing (user-stream event) without a loaded
+     workspace is lost access the same way. A 404 on the sync of a listed workspace stays "the
+     backend lost it" (decision 79: recreated from the local tree), so a restarted backend still
+     converges; lost access is the listing's, `role: null`'s or a 403's. Losing the last workspace
+     of a tenant creates a new one (new id) until the shell's empty state (M5) — 06-persistence-sync
+     §7.1, §9.6.
+320. **Gone in document mode** (Defaulted; phase multi-workspace M5, calc-v2 A-7; extends 314).
+     Document mode reads a `GET` or `PUT …/document` refused 410 `workspace-gone` or 403
+     `not-member` as the sync engine does: it stops for good (no poll or push again, saves
+     ignored), a deleted workspace's device cache is cleared, and the status reports `gone`, so the
+     boot drops the workspace on the same path — 06-persistence-sync §9.6.
 
 ## 07 Commands
 
@@ -1355,6 +1434,24 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `lastOwner`, `lastAdmin`, `notMember`. Shell: tenant section in the workspace menu, tenant picker
      and Members tab in Manage workspaces, account menu showing `me`; tenant chrome hidden with one
      tenant. — 07-commands §4.2, §5.1, 05-shell §1.3.
+315. **Tenant tools** (Defaulted; phase multi-workspace M4; details of 253, 311).
+     `workspace.tenant.list` and `.get { tenantId? }` (read-only; ui, assistant, external),
+     `.open { tenantId }` (the tenant switch of 313; ui only) and `.create { name, open? }` behind
+     `features.tenantCreate` (`refused` without it; ui, assistant; the creator is its admin and,
+     unless `open: false`, it is opened). `workspace.directory.list` and `.create` take `tenantId?`:
+     a tenant outside `me.tenants` is `notMember`; a create in another tenant than the active one
+     is opened (with `open`) after a tenant switch. Locally only `local` — 07-commands §5.1.
+316. **Member tools** (Defaulted; phase multi-workspace M4; details of 253).
+     `workspace.members.{list,invite,setRole,remove}` with `scope` `workspace` or `tenant`.
+     Workspace scope: grants on the root of a loaded workspace (default the active one) through its
+     `ShareClient`: `invite` grants an `email` principal, `setRole` upserts a `user` grant, `remove`
+     deletes that user's own root grant (`notMember` when there is none); tenant scope:
+     `/tenants/{t}/members` (`invite` adds an `email` principal). Problems: `last-owner` →
+     `lastOwner`, `last-admin` → `lastAdmin`, `not-member` → `notMember`, `forbidden` →
+     `notAllowed`, others `refused` `{ problem }`. Without L4, `list` answers the user alone with
+     its role and the writes are refused `refused`. "Audited" is the backend's record: they change
+     no tree, so they write no local audit entry, and are not undoable. Exposed to ui and assistant;
+     `remove` is destructive — 07-commands §5.1.
 
 ## 08 Assistant
 

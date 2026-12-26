@@ -5,12 +5,17 @@
  * last workspace. The dialog stays open on a rename or delete; opening or creating a workspace
  * closes it. The title form replaces "New workspace…" while open and takes focus (also when opened
  * with `create`); Cancel brings the button back with focus. State and calls: dialogs.ts
- * `useManageWorkspaces`.
+ * `useManageWorkspaces`. The tenant picker heads it (decision 317); while member writes are
+ * offered the tabs Workspaces and Members split it, Members drawing `MembersPanel` (decision 318).
  *
  * @jsxImportSource solid-js
  */
-import { createUniqueId, type JSX, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, type JSX, Show } from "solid-js";
+import { cn } from "@/lib/cn";
 import {
+  dialogTab,
+  dialogTabActive,
+  dialogTabList,
   fieldInput,
   workspaceActiveBadge,
   workspaceRow,
@@ -19,14 +24,17 @@ import {
   workspaceRowRename,
 } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
+import { membersOffered } from "@/shell-common/tenancy";
 import type { WorkspaceRow } from "@/shell-common/workspaces";
 import { inputValue, textButton, useManageWorkspaces } from "./dialogs";
 import { KeyedFor } from "./dom";
-import { watch } from "./reactive";
+import { toolsAccessor, watch } from "./reactive";
 import type { SolidShell } from "./shell";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Icon } from "./Icon";
 import { ModalDialog } from "./ModalDialog";
+import { MembersPanel, TenantPicker } from "./Tenancy";
+import { useWorkspacesState } from "./workspaceMenu";
 
 export function ManageWorkspacesDialog(props: {
   shell: SolidShell;
@@ -41,6 +49,16 @@ export function ManageWorkspacesDialog(props: {
   const create = props.create ?? false;
   const state = useManageWorkspaces(shell, create, close);
   const titleId = createUniqueId();
+  const tabsId = createUniqueId();
+  const [tab, setTab] = createSignal<"workspaces" | "members">("workspaces");
+  const revision = toolsAccessor(shell.context.registry);
+  const rootState = useWorkspacesState(shell);
+  const withMembers = createMemo(() => {
+    revision();
+    rootState();
+    return membersOffered(shell.context.registry);
+  });
+  const onMembers = () => withMembers() && tab() === "members";
   let titleInput: HTMLInputElement | undefined;
   let newButton: HTMLButtonElement | undefined;
   let renameInput: HTMLInputElement | undefined;
@@ -85,7 +103,7 @@ export function ManageWorkspacesDialog(props: {
         <h2 id={titleId} class="text-lg font-semibold text-foreground">
           {strings.manageWorkspacesTitle}
         </h2>
-        <Show when={!state.creating()}>
+        <Show when={!state.creating() && !onMembers()}>
           <button
             ref={newButton}
             type="button"
@@ -100,7 +118,40 @@ export function ManageWorkspacesDialog(props: {
         </Show>
       </div>
 
-      <Show when={state.creating()}>
+      <TenantPicker shell={shell} />
+
+      <Show when={withMembers()}>
+        <div role="tablist" class={dialogTabList}>
+          <For each={["workspaces", "members"] as const}>
+            {(key) => (
+              <button
+                type="button"
+                role="tab"
+                id={`${tabsId}-${key}`}
+                data-workspaces-tab={key}
+                aria-selected={tab() === key}
+                aria-controls={`${tabsId}-panel`}
+                class={cn(dialogTab, tab() === key && dialogTabActive)}
+                on:click={() => {
+                  setTab(key);
+                }}
+              >
+                {key === "workspaces" ? strings.workspacesTab : strings.membersTab}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+
+      <Show when={onMembers() ? shell.workspaces : null}>
+        {(workspaces) => (
+          <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-members`}>
+            <MembersPanel shell={shell} root={workspaces().root} />
+          </div>
+        )}
+      </Show>
+
+      <Show when={state.creating() && !onMembers()}>
         <form
           class="flex gap-2"
           on:submit={(event) => {
@@ -128,7 +179,7 @@ export function ManageWorkspacesDialog(props: {
         </form>
       </Show>
 
-      <ul class="flex max-h-80 flex-col gap-2 overflow-y-auto">
+      <ul class={cn("flex max-h-80 flex-col gap-2 overflow-y-auto", onMembers() && "hidden")}>
         <KeyedFor each={state.rows()} by={(row) => row.id}>
           {(row) => (
             <li data-workspace-row={row().id} class={workspaceRow}>

@@ -7,7 +7,7 @@
  * kept). Tab and Shift+Tab wrap inside it; a press on the backdrop dismisses it. Focus goes to
  * `initialFocus` (a getter), else the first focusable element, and returns on unmount to the
  * element that had it; it fades in and leaves an exit copy. `placement` `top` is the quick
- * switcher's.
+ * switcher's. `dismissable` `false` (decision 319): Escape and the backdrop leave it open.
  */
 import { onBeforeUnmount, onMounted, type PropType, ref } from "vue";
 import { cn } from "@/lib/cn";
@@ -22,6 +22,7 @@ const props = defineProps({
   placement: { type: String as PropType<keyof typeof dialogPlacement>, default: "center" },
   initialFocus: { type: Function as PropType<() => HTMLElement | null>, default: undefined },
   panelClass: { type: String, default: undefined },
+  dismissable: { type: Boolean, default: true },
 });
 const emit = defineEmits<{ dismiss: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
@@ -66,7 +67,7 @@ const onKeydown = (event: KeyboardEvent) => {
   if (event.key === "Escape") {
     if (event.defaultPrevented) return;
     event.preventDefault();
-    emit("dismiss");
+    if (props.dismissable) emit("dismiss");
     return;
   }
   const el = dialog.value;
@@ -96,7 +97,7 @@ const onClick = (event: MouseEvent) => {
     event.clientX <= r.right &&
     event.clientY >= r.top &&
     event.clientY <= r.bottom;
-  if (!inside) emit("dismiss");
+  if (!inside && props.dismissable) emit("dismiss");
 };
 </script>
 

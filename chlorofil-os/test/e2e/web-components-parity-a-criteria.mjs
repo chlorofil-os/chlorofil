@@ -301,13 +301,13 @@ async function parityA() {
     });
     await page.keyboard.press("Escape");
     await R.check(
-      "M5 the workspace menu as the React shell's: an icon on every item but the layout choices, Ctrl K / Ctrl \\ / Ctrl / hints, checks at the right end, \"Saved\" as the last line (the menu's description)",
+      "M5 the workspace menu as the React shell's: an icon on every item but the workspace and layout choices (decision 250: the Workspaces group is always there), Ctrl K / Ctrl \\ / Ctrl / hints, checks at the right end, \"Saved\" as the last line (the menu's description)",
       () => ({
         ok:
-          m.noIcon.join("|") === "Cards|Classic" &&
+          m.noIcon.join("|") === "ChloroFilOS Workspace|Cards|Classic" &&
           m.hints.join("|") ===
             "Jump to card…=Ctrl K|Show navigation panel=Ctrl \\|Keyboard shortcuts=Ctrl /" &&
-          m.checksRight.length === 2 &&
+          m.checksRight.length === 3 &&
           m.checksRight.every(Boolean) &&
           m.status === "Saved" &&
           m.statusLast,
@@ -604,7 +604,7 @@ async function parityA() {
     ]);
     const file = download.suggestedFilename();
     await R.check(
-      "PA X1 the WC shell registers workspace.export, workspace.export.markdown and workspace.import; the Markdown export returns the outline (# root, ## cards) as a file result (decision 167) and the menu's Export as Markdown downloads chlorofil-workspace-YYYY-MM-DD.md",
+      "PA X1 the WC shell registers workspace.export, workspace.export.markdown and workspace.import; the Markdown export returns the outline (# root, ## cards) as a file result (decision 167) and the menu's Export as Markdown downloads chlorofil-<workspace title slug>-YYYY-MM-DD.md (decision 250)",
       () => ({
         ok:
           ["workspace.export", "workspace.export.markdown", "workspace.import"].every((n) =>
@@ -614,7 +614,7 @@ async function parityA() {
           md.structuredContent.file.mime === "text/markdown" &&
           md.structuredContent.file.text.startsWith("# ChloroFilOS Workspace") &&
           md.structuredContent.file.text.includes("## Probe Alpha") &&
-          /^chlorofil-workspace-\d{4}-\d{2}-\d{2}\.md$/.test(file),
+          /^chlorofil-chlorofilos-workspace-\d{4}-\d{2}-\d{2}\.md$/.test(file),
         detail: J({ file, head: md.structuredContent?.file?.text?.slice(0, 80) }),
       }),
     );
@@ -654,7 +654,7 @@ async function parityA() {
     const d = dialog(page, "import");
     await d.waitFor({ timeout: 3000 });
     const text = (await d.innerText()).replace(/\s+/g, " ");
-    await d.locator("[data-dialog-confirm]").click();
+    await d.locator('[data-import-into="current"]').click();
     await frames(page, 4);
     const s = await state(page);
     await page.getByRole("button", { name: "Workspace menu", exact: true }).first().click();
@@ -669,7 +669,7 @@ async function parityA() {
       .then(() => failed.innerText())
       .catch(() => "");
     await R.check(
-      'PA X2 Import…: the file picker, then "Replace the workspace?" with the card counts (22 → 1); Replace imports it; a file that is not JSON shows "This file cannot be imported"',
+      'PA X2 Import…: the file picker, then "Replace the workspace?" with the card counts (22 → 1); Replace current workspace imports it (decisions 108, 250); a file that is not JSON shows "This file cannot be imported"',
       () => ({
         ok:
           text.includes(

@@ -39,7 +39,8 @@ Optional features (any level): `schemasWrite`, `export`, `import`, `importAsync`
 `assistant` (the fake: `--features assistant --assistant-script <file>`), `activity` (L1+) and
 `notifications` (both need an auth scheme other than `none`; the fake: `--features
 activity,notifications` with `--auth bearer` or L4), `history` (L1+; the fake: `--features
-history`).
+history`), `directoryEvents` (auth other than `none`; the fake: `--features directoryEvents`) and
+`tenantCreate` (L1; the fake advertises it at L1).
 
 **Card meta.** Every live `CardRecord` carries `createdAt` / `createdBy` (set on
 create) and `updatedAt` / `updatedBy` (set on every write); they are read-only and
@@ -166,6 +167,28 @@ storage adapter; only the active one keeps the stream (or poll) open, the others
 and idle, then pull from their checkpoint when opened again. `POST /links/{token}` answering
 another `workspaceId` makes the client open that workspace. An L0 backend keeps the configured
 workspace (the client logs one `console.info`). The fake implements `DELETE /workspaces/{ws}`.
+
+### Tenants
+
+Every workspace belongs to one tenant ([06-persistence-sync §5.5](../specs/spec/06-persistence-sync.md),
+decisions 248–252, 311): `Workspace.tenantId` (required) and `rootType`, `GET /workspaces?tenant=`,
+`POST /workspaces { id, title, tenantId?, rootType? }` (400 `tenant-required` without `tenantId` for
+a caller in more than one tenant, 403 `not-member` into a tenant the caller is not in). Tenants (L1):
+`GET /tenants`, `GET` / `PATCH /tenants/{tenantId}` (merge patch, `If-Match`, admin), `POST
+/tenants { name }` only with feature `tenantCreate` (else the backend provisions them). Members (L4):
+`GET` / `POST /tenants/{tenantId}/members` (a `user` or `email` principal and `member | admin`,
+upsert), `PATCH` / `DELETE /tenants/{tenantId}/members/{userId}`; 409 `last-admin` when the last
+admin would go; a removed member loses their user grants and redeemed links in the tenant's
+workspaces. A tenant admin is an implicit `owner` of every root in the tenant (permissions source
+`tenant-admin`). `GET /me` lists `tenants: [{ id, name, role }]`. A deleted workspace answers 410
+`workspace-gone` on every `/workspaces/{ws}…` call, and its id stays taken. Feature
+`directoryEvents` puts `directory.changed { tenantId }` and `membership.changed { workspaceId?,
+tenantId, role | null }` on `GET /me/stream` (asyncapi.yaml).
+
+The fake (decision 312) serves tenants `acme` and `globex`, each with admin `admin`; a user in no
+tenant joins `acme` as `member` on their first request. `--tenants acme=a:admin+b,globex=c`
+replaces the named tenants' members (role `member` unless `:admin`). `npm run contract:fuzz` runs
+it with `--tenants acme=fuzz:admin --features …,directoryEvents`.
 
 ## Conformance (backend implementers)
 

@@ -12,7 +12,7 @@ import type { ToolDescriptor, ToolResult } from "./commandTypes";
 import type { AppToolDecl } from "./iframeCardType";
 import type { JsonObject, JsonValue } from "./jsonSchema";
 import type { LinkTarget } from "./links";
-import type { CardId, CardRef, DebugMode, NoticeLevel, ThemeMode } from "./model";
+import type { CardId, CardRef, DebugMode, NoticeLevel, ThemeMode, WorkspaceId } from "./model";
 import type { PageHold } from "./pageHold";
 import type { PathEntry } from "./pathContext";
 import type { CardQuery, CardQueryResult, CardRead, FieldRef, SortKey } from "./query";
@@ -86,6 +86,11 @@ export interface ThemeContext {
 /** Fields every size gets. Function fields keep their identity for the life of the mount. */
 export interface BaseContext {
   readonly id: CardId;
+  /**
+   * The workspace the card belongs to (decision 299), so an application tags its domain requests
+   * without reading the URL; `""` in a view mounted on a registry without workspaces (a test host).
+   */
+  readonly workspaceId: WorkspaceId;
   readonly meta: CardMeta;
   readonly theme: ThemeContext;
   /** Same object for the life of the mount; aborted after unmount. */

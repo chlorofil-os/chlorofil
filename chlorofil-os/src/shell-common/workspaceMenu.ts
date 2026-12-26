@@ -12,15 +12,19 @@ import {
   type LayoutOptions,
   type ShellLayout,
   type SyncStatus,
+  type TenantEntry,
+  type TenantId,
   type ThemePreference,
   type WorkspaceEntry,
   type WorkspaceId,
   type WorkspaceState,
+  type WorkspaceUser,
   selectNode,
 } from "@/core";
 import { toolReason } from "./controls";
 import { modKeyOf } from "./shortcuts";
-import type { ShellStrings } from "./strings";
+import { fill, type ShellStrings } from "./strings";
+import { tenantChoices } from "./tenancy";
 import { openTemplates } from "./tools/templateTools";
 
 /** One radio item of a choice group: `tool` with `args` selects it. */
@@ -125,6 +129,7 @@ export function workspacesChoices(
 
 /** A group of the workspace menu (spec 05-shell §1.2). */
 export type WorkspaceMenuGroupKey =
+  | "tenants"
   | "workspaces"
   | "navigate"
   | "theme"
@@ -134,11 +139,11 @@ export type WorkspaceMenuGroupKey =
 
 /**
  * The workspace menu's two columns (spec 05-shell §1.2), side by side from the `sm` breakpoint and
- * stacked below it: Workspaces and Navigate, then Theme, Layout, Data and Assistant. The save
- * status spans both, under them.
+ * stacked below it: Tenants, Workspaces and Navigate, then Theme, Layout, Data and Assistant. The
+ * save status spans both, under them.
  */
 export const WORKSPACE_MENU_COLUMNS: readonly (readonly WorkspaceMenuGroupKey[])[] = [
-  ["workspaces", "navigate"],
+  ["tenants", "workspaces", "navigate"],
   ["theme", "layout", "data", "assistant"],
 ];
 
@@ -204,19 +209,24 @@ export interface WorkspaceMenuInput {
   /** The workspace tree when Templates is chosen. */
   readonly tree: () => CardNode;
   /**
-   * More than one workspace: the directory, the active one, and "Manage
-   * workspaces…" (`create`: with the new workspace's title field, "New workspace…").
+   * The workspaces: the directory, the active one, and "Manage workspaces…" (`create`: with the
+   * new workspace's title field, "New workspace…"); the user, its tenants and the active one
+   * (the Tenants group, decision 317).
    */
   readonly workspaces: {
     readonly directory: readonly WorkspaceEntry[];
     readonly active: WorkspaceId;
     readonly manage: (create: boolean) => void;
+    readonly tenants: readonly TenantEntry[];
+    readonly activeTenant: TenantId;
+    readonly me: WorkspaceUser;
   } | null;
 }
 
 /**
- * The workspace menu's groups (spec 05-shell §1.2): with more than one workspace first Workspaces
- * (each one, the active checked; "New workspace…", "Manage workspaces…"), then Navigate ("Jump to
+ * The workspace menu's groups (spec 05-shell §1.2): with more than one tenant first Tenants
+ * ("Tenants · {me.name}", one radio item per tenant, `workspace.tenant.open`, decision 317), then
+ * Workspaces (each one, the active checked; "New workspace…", "Manage workspaces…"), then Navigate ("Jump to
  * card…", Show / Hide navigation panel, Templates, Activity, Notification settings while
  * `ui.notifications.open` is registered, Keyboard shortcuts), Theme, Layout (when the user may
  * change it), Data (Export, Export as Markdown, Import…) and, while `ui.assistant.open` is
@@ -281,12 +291,34 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
       ],
     };
   };
+  const tenantGroup = (ws: NonNullable<WorkspaceMenuInput["workspaces"]>): WorkspaceMenuGroup[] => {
+    const tenants = tenantChoices(ws);
+    if (!tenants) return [];
+    return [
+      {
+        key: "tenants",
+        label: fill(strings.tenantsGroup, { name: ws.me.name }),
+        items: tenants.map((tenant) =>
+          radio({})(
+            {
+              id: tenant.id,
+              label: tenant.label,
+              checked: tenant.checked,
+              tool: "workspace.tenant.open",
+              args: { tenantId: tenant.id },
+            },
+            `tenant-${tenant.id}`,
+          ),
+        ),
+      },
+    ];
+  };
   const choices = [
     themeChoices(strings, input.theme),
     layoutChoices(strings, input.layout, input.layoutOptions),
   ].filter((group) => group !== null);
   return [
-    ...(workspaces ? [workspaceGroup(workspaces)] : []),
+    ...(workspaces ? [...tenantGroup(workspaces), workspaceGroup(workspaces)] : []),
     {
       key: "navigate",
       label: strings.navigateGroup,

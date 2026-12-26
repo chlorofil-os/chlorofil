@@ -4,7 +4,7 @@ info:
   version: "0.0.0"
   description: |
     Server-Sent Events on `GET /workspaces/{ws}/sync/stream` (capability level L3; HTTP side in
-    openapi.yaml, operation `syncStream`) and on `GET /me/stream` (feature `notifications`,
+    openapi.yaml, operation `syncStream`) and on `GET /me/stream` (feature `notifications` or `directoryEvents`,
     operation `userStream`; channel `userStream` below).
 
     Framing (one SSE event per change):
@@ -37,6 +37,12 @@ info:
       restart, older than the events it keeps) produces one `user.reset` event (its `id` the head),
       then the stream continues from the head. The client reads the inbox and the watch list on a
       connect without a position and after `user.reset`; a resumed connect reads nothing.
+    - With feature `directoryEvents` (spec 06-persistence-sync §9.6, plan decisions 252, 311) the
+      user stream also carries `directory.changed { tenantId }` (a workspace of the tenant was
+      created, deleted or retitled, or the tenant renamed: re-list it) and `membership.changed {
+      workspaceId?, tenantId, role }` (the user's root role in a workspace, or without
+      `workspaceId` its tenant role, is now `role`; `null` = access lost). The stream is offered
+      with feature `notifications` or `directoryEvents`.
     - The client ignores unknown event types.
     - Unversioned, like openapi.yaml (plan decision 61): `info.version` is a fixed placeholder
       that AsyncAPI requires and carries no meaning.
@@ -82,6 +88,10 @@ channels:
         $ref: "#/components/messages/watchDeleted"
       userReset:
         $ref: "#/components/messages/userReset"
+      directoryChanged:
+        $ref: "#/components/messages/directoryChanged"
+      membershipChanged:
+        $ref: "#/components/messages/membershipChanged"
 operations:
   receiveWorkspaceChanges:
     action: receive
@@ -108,6 +118,15 @@ operations:
       - $ref: "#/channels/userStream/messages/watchChanged"
       - $ref: "#/channels/userStream/messages/watchDeleted"
       - $ref: "#/channels/userStream/messages/userReset"
+  receiveDirectoryEvents:
+    action: receive
+    title: Receive the user's directory events
+    summary: Client re-lists a tenant or drops a workspace it lost access to (feature directoryEvents).
+    channel:
+      $ref: "#/channels/userStream"
+    messages:
+      - $ref: "#/channels/userStream/messages/directoryChanged"
+      - $ref: "#/channels/userStream/messages/membershipChanged"
 components:
   messages:
     cardUpserted:
@@ -280,6 +299,33 @@ components:
       contentType: application/cloudevents+json
       payload:
         $ref: "#/components/schemas/UserResetEvent"
+    directoryChanged:
+      name: directory.changed
+      title: A tenant's workspace list changed
+      summary: A workspace of the tenant was created, deleted or retitled, or the tenant was renamed; the client re-lists the tenant (`GET /workspaces?tenant=`) and re-reads `GET /me`.
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/DirectoryChangedEvent"
+    membershipChanged:
+      name: membership.changed
+      title: The user's role changed
+      summary: The user's root role in `workspaceId`, or without it the tenant role in `tenantId`, is now `role`; `null` is lost access (the client drops the workspace, or the tenant).
+      contentType: application/cloudevents+json
+      payload:
+        $ref: "#/components/schemas/MembershipChangedEvent"
+      examples:
+        - name: revoked
+          payload:
+            specversion: "1.0"
+            id: "21"
+            source: /me
+            type: membership.changed
+            time: "2026-12-25T09:00:00Z"
+            datacontenttype: application/json
+            data:
+              workspaceId: 2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10
+              tenantId: acme
+              role: null
   schemas:
     CloudEvent:
       type: object
@@ -424,3 +470,36 @@ components:
                 reason:
                   type: string
                   enum: [unknown-position, retention]
+    DirectoryChangedEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type: { const: directory.changed }
+            source: { const: /me }
+            data:
+              type: object
+              required: [tenantId]
+              properties:
+                tenantId:
+                  $ref: "./openapi.yaml#/components/schemas/TenantId"
+    MembershipChangedEvent:
+      allOf:
+        - $ref: "#/components/schemas/CloudEvent"
+        - type: object
+          properties:
+            type: { const: membership.changed }
+            source: { const: /me }
+            data:
+              type: object
+              required: [tenantId, role]
+              properties:
+                workspaceId: { type: string, format: uuid }
+                tenantId:
+                  $ref: "./openapi.yaml#/components/schemas/TenantId"
+                role:
+                  description: The root role with `workspaceId`, else the tenant role; null = no access.
+                  oneOf:
+                    - $ref: "./openapi.yaml#/components/schemas/Role"
+                    - $ref: "./openapi.yaml#/components/schemas/TenantRole"
+                    - type: "null"

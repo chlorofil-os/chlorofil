@@ -1,6 +1,6 @@
 /**
- * What the one-workspace boot (boot.ts) and the multi-workspace boot (workspacesBoot.ts) share
- * (spec 09-architecture §5): the options and the result, loading a workspace into a ready state
+ * What the boot (boot.ts, workspacesBoot.ts) is made of (spec 09-architecture §5): the options
+ * and the result, loading a workspace into a ready state
  * (root-type check, fresh root, seed, undock), the audit log's storage, the `workspace.*` tools
  * (card history from the backend's feature `history`, blobs from its level L5, when it has them),
  * the provision tools' hooks and write meta, and the trash purge.
@@ -58,37 +58,35 @@ export interface BootStorage {
 }
 
 /**
- * The boot half of the public mount's options (spec 09-architecture §5). `storage`: default the
- * app's `chlorofil:*` keys. `backend` (spec 06-persistence-sync §1.1, §8): a backend's base URL,
- * workspace id and auth; the workspace is then stored there (`HttpStorageAdapter`) and the audit
- * log under `chlorofil:audit:<workspace id>[:<principal>]`; absent = local. `storage` wins over
- * `backend`. `seed`: builds a fresh workspace through registry calls, against a headless store and
- * registry (the `workspace.*`, `ui.*` and `card.<type>.*` tools, no audit log, so undo never
- * removes seeded cards); the result is saved at once. `rootType`: the root's card type in a fresh
- * workspace, default `container`; it must be registered. `builtInTypes: false` registers none of
- * the built-in types, so only the app's are offered. `flags`: feature flags (spec 08-assistant §4),
- * each off unless set. `workspaces` (decision 108): more than one workspace, `true` or `{
- * directory?, maxLoaded? }` (default the local directory, or the backend's with `backend`; at most
- * 5 loaded); `storage` is then not used; absent = one workspace on the `chlorofil:*` keys. `tiles`:
- * the shell option `tiles` (decision 212), the limits and storage mode `workspace.card.setTile`
- * enforces. `confirm`: host policy pre-approving non-`ui` tool calls without a dialog (spec
- * 07-commands §4.1, decision 265). `webmcpTools`: the WebMCP tools of other origins
- * (`fromOrigins`) as `workspace.webmcp.list` / `.call`, behind the user's consent (decision 308);
- * absent = none.
+ * The boot half of the public mount's options (spec 09-architecture §5.1, decision 250): always
+ * more than one workspace. `directory`: where they are listed and stored, default the local one
+ * (`chlorofil:*` keys) or, with `backend`, the backend's. `backend` (spec 06-persistence-sync
+ * §1.1, §8): a backend's base URL, workspace id and auth; each workspace is stored there
+ * (`HttpStorageAdapter`) and its audit log under `chlorofil:audit:<workspace id>[:<principal>]`.
+ * `maxLoaded`: at most this many workspaces in memory, default 5. `seed`: builds the first
+ * workspace through registry calls, against a headless store and registry (the `workspace.*`,
+ * `ui.*` and `card.<type>.*` tools, no audit log, so undo never removes seeded cards); the result
+ * is saved at once. `rootType`: the root's card type in a new workspace, default `container`;
+ * `rootTypes` the types a workspace's root may have, default `[rootType]` (decision 298); each must
+ * be registered. `builtInTypes: false` registers none of the built-in types, so only the app's are
+ * offered. `flags`: feature flags (spec 08-assistant §4), each off unless set. `tiles`: the shell
+ * option `tiles` (decision 212), the limits and storage mode `workspace.card.setTile` enforces.
+ * `confirm`: host policy pre-approving non-`ui` tool calls without a dialog (spec 07-commands
+ * §4.1, decision 265). `webmcpTools`: the WebMCP tools of other origins (`fromOrigins`) as
+ * `workspace.webmcp.list` / `.call`, behind the user's consent (decision 308); absent = none.
  */
 export interface BootOptions {
-  readonly storage?: BootStorage;
+  readonly directory?: WorkspaceDirectory;
   readonly backend?: HttpStorageConfig;
+  readonly maxLoaded?: number;
   readonly seed?: (registry: CommandRegistry) => void | Promise<void>;
   readonly rootType?: string;
+  readonly rootTypes?: readonly string[];
   readonly builtInTypes?: boolean;
   readonly flags?: Partial<Flags>;
   readonly tiles?: TileOptions;
   readonly confirm?: AutoAllowPolicy;
   readonly webmcpTools?: WebMcpToolsOptions;
-  readonly workspaces?:
-    | true
-    | { readonly directory?: WorkspaceDirectory; readonly maxLoaded?: number };
 }
 
 export interface Boot {
@@ -114,8 +112,8 @@ export interface Boot {
    * while its turn runs (the turn loop sets it), else null (then the focused card).
    */
   readonly assistantScope: Value<CardId | null>;
-  /** Set with `BootOptions.workspaces`. */
-  readonly workspaces?: WorkspacesHandle;
+  /** The directory, the root store and the switch's handles (decision 250). */
+  readonly workspaces: WorkspacesHandle;
 }
 
 /**
@@ -343,9 +341,23 @@ async function seeded(
   return store.getState();
 }
 
-/** Why `rootType` cannot be the root's type (not registered), or null. */
-export function rootTypeProblem({ rootType = DEFAULT_CARD_TYPE }: BootOptions): string | null {
-  return getCardType(rootType) ? null : `ChloroFilOS: the root type ${rootType} is not registered`;
+/** The types a workspace's root may have (decision 298): `rootTypes`, default `[rootType]`. */
+export function rootTypesOf({ rootType = DEFAULT_CARD_TYPE, rootTypes }: BootOptions) {
+  return rootTypes && rootTypes.length > 0 ? rootTypes : [rootType];
+}
+
+/**
+ * Why the mount's root types cannot be used (one not registered, or `rootType` not among
+ * `rootTypes`), or null.
+ */
+export function rootTypeProblem(options: BootOptions): string | null {
+  const { rootType = DEFAULT_CARD_TYPE } = options;
+  const types = rootTypesOf(options);
+  const missing = [rootType, ...types].find((type) => !getCardType(type));
+  if (missing !== undefined) return `ChloroFilOS: the root type ${missing} is not registered`;
+  return types.includes(rootType)
+    ? null
+    : `ChloroFilOS: the root type ${rootType} is not one of rootTypes`;
 }
 
 /** A workspace loaded and made ready (`loadReady`). */
@@ -358,9 +370,10 @@ export interface ReadyWorkspace {
 }
 
 /**
- * Loads a workspace from `storage` and makes it ready (spec 09-architecture §5): a stored root that
- * is not of `rootType` is invalid stored data (one warning); a fresh workspace gets a root of
- * `rootType` (titled `title` when given) and its stored audit log cleared, so undo cannot bring
+ * Loads a workspace from `storage` and makes it ready (spec 09-architecture §5): a stored root
+ * whose type is not one of the mount's root types is invalid stored data (one warning, decision
+ * 298); a fresh workspace gets a root of `rootType` (the workspace entry's, else the mount's;
+ * titled `title` when given) and its stored audit log cleared, so undo cannot bring
  * back cards of the discarded one; `seed` (when `seedFresh`) builds a fresh one, saved at once
  * unless storage is unreadable or the old audit log is still stored. `created`: the boot itself
  * just made this workspace in its directory, so a stored root without children (a backend's
@@ -369,18 +382,25 @@ export interface ReadyWorkspace {
  */
 export async function loadReady(
   storage: BootStorage,
-  { seed, rootType = DEFAULT_CARD_TYPE, flags }: BootOptions,
+  options: BootOptions,
   shell: { readonly dock?: boolean },
   {
     seedFresh,
     created = false,
     title,
-  }: { readonly seedFresh: boolean; readonly created?: boolean; readonly title?: string },
+    rootType = options.rootType ?? DEFAULT_CARD_TYPE,
+  }: {
+    readonly seedFresh: boolean;
+    readonly created?: boolean;
+    readonly title?: string;
+    readonly rootType?: string;
+  },
 ): Promise<ReadyWorkspace> {
+  const { seed, flags } = options;
   const loaded = await loadWorkspace(storage.workspace);
   const { unavailable } = loaded;
   const storedRoot = loaded.state.tree.type;
-  const mismatch = !loaded.fresh && storedRoot !== rootType;
+  const mismatch = !loaded.fresh && !rootTypesOf(options).includes(storedRoot);
   if (mismatch) {
     console.warn(
       `ChloroFilOS: stored workspace is invalid (root type ${storedRoot}, not ${rootType}); starting fresh.`,

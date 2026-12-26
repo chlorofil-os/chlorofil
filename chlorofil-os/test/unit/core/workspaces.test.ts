@@ -8,7 +8,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AuditLog, createAuditLog } from "@/core/audit";
 import { createHttpClient } from "@/core/browser/httpClient";
-import { createBackendWorkspaceDirectory } from "@/core/browser/workspaces";
+import {
+  createBackendWorkspaceDirectory,
+  createLocalWorkspaceDirectory,
+} from "@/core/browser/workspaces";
 import { createSharing } from "@/core/browser/shareClient";
 import { createCommandRegistry } from "@/core/commands";
 import type { CommandRegistry } from "@/core/commandTypes";
@@ -22,6 +25,8 @@ import {
   createCallBinding,
   createSliceStore,
   isDeviceAction,
+  LOCAL_TENANT,
+  LOCAL_USER,
   nextAfterRemove,
   slicesToUnload,
   type WorkspaceDirectory,
@@ -41,6 +46,7 @@ const T2 = "2026-10-12T10:00:00.000Z";
 
 const entry = (id: WorkspaceId, openedAt = T0): WorkspaceEntry => ({
   id,
+  tenantId: "local",
   title: `Title ${id}`,
   createdAt: T0,
   openedAt,
@@ -49,6 +55,9 @@ const entry = (id: WorkspaceId, openedAt = T0): WorkspaceEntry => ({
 /** Workspaces A (card a1) and B (card b1), both loaded, A active, the device prefs on. */
 function twoWorkspaces(): WorkspacesState {
   return {
+    me: LOCAL_USER,
+    tenants: [LOCAL_TENANT],
+    activeTenant: "local",
     active: "A",
     spaces: {
       A: { status: "loaded", state: build(["a1", ROOT_ID]) },
@@ -129,7 +138,7 @@ describe("workspacesReducer", () => {
     } as const;
     expect(isDeviceAction(approve)).toBe(true);
     const approved = workspacesReducer(layout, approve);
-    expect(approved.device?.toolApprovals).toEqual(["external:workspace.card.rename"]);
+    expect(approved.device.toolApprovals).toEqual(["external:workspace.card.rename"]);
     expect(approved.spaces).toBe(state.spaces);
     const sliceWithApproval = {
       ...slice(state, "A"),
@@ -606,6 +615,18 @@ describe("the backend directory (decision 107)", () => {
     expect(directory.manages?.()).toBe(true);
   });
 
+  it("opens the configured workspace first on a device with no last active one", () => {
+    vi.stubGlobal("localStorage", memoryStorage());
+    const directory = createBackendWorkspaceDirectory({
+      baseUrl: "https://b.test",
+      workspaceId: "A",
+    });
+    expect(directory.lastActive()).toBe("A");
+    directory.setLastActive("B", T1);
+    expect(directory.lastActive()).toBe("B");
+    expect(localStorage.getItem("chlorofil:tenant:local:workspaces:active")).toBe("B");
+  });
+
   it("keeps the configured workspace at L0 and says so once", async () => {
     backend(["L0"]);
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
@@ -618,5 +639,136 @@ describe("the backend directory (decision 107)", () => {
     expect(info).toHaveBeenCalledTimes(1);
     expect(directory.manages?.()).toBe(false);
     await expect(directory.create({ title: "x" })).rejects.toThrow();
+  });
+
+  it("lists the configured workspace while the backend cannot be reached, and asks again", async () => {
+    vi.stubGlobal("localStorage", memoryStorage());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+    const directory = createBackendWorkspaceDirectory({
+      baseUrl: "https://b.test",
+      workspaceId: "A",
+    });
+    expect((await directory.list()).map((e) => e.id)).toEqual(["A"]);
+    expect(directory.manages?.()).toBe(true);
+    backend(["L0", "L1"]);
+    expect((await directory.list()).map((e) => e.id)).toEqual(["A", "B"]);
+  });
+});
+
+describe("tenants (decisions 248, 249, 252)", () => {
+  const other = { id: "t2", name: "Other", role: "member" as const };
+
+  it("principalSet sets the user and its tenants", () => {
+    const state = twoWorkspaces();
+    const me = { id: "u1", name: "Ada" };
+    const next = workspacesReducer(state, {
+      type: "principalSet",
+      me,
+      tenants: [LOCAL_TENANT, other],
+    });
+    expect(next.me).toBe(me);
+    expect(next.tenants.map((t) => t.id)).toEqual(["local", "t2"]);
+    expect(workspacesReducer(next, { type: "principalSet", me, tenants: next.tenants })).toBe(next);
+  });
+
+  it("tenantActivate: the tenant's directory, its loaded workspace active, every other slot dropped", () => {
+    const state = workspacesReducer(twoWorkspaces(), {
+      type: "workspaceLoaded",
+      workspaceId: "C",
+      state: build(["c1", ROOT_ID]),
+    });
+    const directory = [{ ...entry("C"), tenantId: "t2" }];
+    const next = workspacesReducer(state, {
+      type: "tenantActivate",
+      tenantId: "t2",
+      directory,
+      workspaceId: "C",
+      at: T2,
+    });
+    expect(next.activeTenant).toBe("t2");
+    expect(next.active).toBe("C");
+    expect(Object.keys(next.spaces)).toEqual(["C"]);
+    expect(next.directory.map((e) => [e.id, e.openedAt])).toEqual([["C", T2]]);
+    const unloaded = workspacesReducer(twoWorkspaces(), {
+      type: "tenantActivate",
+      tenantId: "t2",
+      directory,
+      workspaceId: "C",
+      at: T2,
+    });
+    expect(unloaded.activeTenant).toBe("local");
+  });
+
+  it("tenantEmptied: the tenant active with no workspace, no slot and an empty directory (decision 319)", () => {
+    const next = workspacesReducer(twoWorkspaces(), { type: "tenantEmptied", tenantId: "t2" });
+    expect(next.activeTenant).toBe("t2");
+    expect(next.active).toBe("");
+    expect(next.spaces).toEqual({});
+    expect(next.directory).toEqual([]);
+    expect(workspacesReducer(next, { type: "tenantEmptied", tenantId: "t2" })).toBe(next);
+    const loaded = workspacesReducer(next, {
+      type: "workspaceLoaded",
+      workspaceId: "N",
+      state: build(["n1", ROOT_ID]),
+    });
+    const opened = workspacesReducer(
+      workspacesReducer(loaded, { type: "directorySet", directory: [entry("N")] }),
+      { type: "activate", workspaceId: "N", at: T2 },
+    );
+    expect(opened.active).toBe("N");
+    expect(opened.activeTenant).toBe("t2");
+  });
+
+  it("membershipSet sets a root role, and null drops an inactive workspace (lost access)", () => {
+    const state = twoWorkspaces();
+    const viewer = workspacesReducer(state, {
+      type: "membershipSet",
+      workspaceId: "B",
+      role: "viewer",
+    });
+    expect(viewer.directory.find((e) => e.id === "B")?.role).toBe("viewer");
+    expect(
+      workspacesReducer(viewer, { type: "membershipSet", workspaceId: "B", role: "viewer" }),
+    ).toBe(viewer);
+    const lost = workspacesReducer(viewer, { type: "membershipSet", workspaceId: "B", role: null });
+    expect(lost.directory.map((e) => e.id)).toEqual(["A"]);
+    expect("B" in lost.spaces).toBe(false);
+    expect(workspacesReducer(lost, { type: "membershipSet", workspaceId: "A", role: null })).toBe(
+      lost,
+    );
+    expect(workspacesReducer(lost, { type: "membershipSet", workspaceId: "Z", role: null })).toBe(
+      lost,
+    );
+  });
+
+  it("the local directory keeps tenant local's listing on its own keys (decision 250)", async () => {
+    vi.stubGlobal("localStorage", memoryStorage());
+    localStorage.setItem("chlorofil:workspaces", JSON.stringify([entry("OLD")]));
+    const directory = createLocalWorkspaceDirectory();
+    expect(directory.tenant?.()).toBe("local");
+    expect(await directory.list()).toEqual([]);
+    const created = await directory.create({ title: "One", rootType: "note" });
+    expect(created).toMatchObject({ tenantId: "local", title: "One", rootType: "note" });
+    const stored: unknown = JSON.parse(
+      localStorage.getItem("chlorofil:tenant:local:workspaces") ?? "[]",
+    );
+    expect(stored).toEqual([
+      {
+        id: created.id,
+        title: "One",
+        createdAt: created.createdAt,
+        openedAt: created.openedAt,
+        rootType: "note",
+      },
+    ]);
+    expect(localStorage.getItem("chlorofil:tenant:active")).toBe(JSON.stringify("local"));
+    directory.setLastActive(created.id, T1);
+    expect(localStorage.getItem("chlorofil:tenant:local:workspaces:active")).toBe(created.id);
+    expect((await directory.list()).map((e) => [e.id, e.tenantId, e.openedAt])).toEqual([
+      [created.id, "local", T1],
+    ]);
   });
 });

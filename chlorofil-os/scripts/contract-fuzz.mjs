@@ -2,8 +2,9 @@
 /**
  * Contract fuzzing (`npm run contract:fuzz`, plan decision 85): Schemathesis, in
  * its official Docker image, against the contract fake at every level it implements (L0–L5,
- * `--features import,importAsync,export,activity,notifications,history`). Needs Docker (host
- * network); not part of `npm run check`.
+ * `--features import,importAsync,export,activity,notifications,history,directoryEvents`, the
+ * fuzz user the only admin of tenant `acme`: `--tenants acme=fuzz:admin`, decision 312). Needs
+ * Docker (host network); not part of `npm run check`.
  *
  * Starts the fake on FUZZ_PORT (default 4011) unless FUZZ_URL names a running one, seeds one
  * workspace owned by `user:fuzz` and points the `ws` path parameter at it
@@ -40,7 +41,9 @@ function startFake() {
     "--levels",
     "L0,L1,L2,L3,L4,L5",
     "--features",
-    "import,importAsync,export,activity,notifications,history",
+    "import,importAsync,export,activity,notifications,history,directoryEvents",
+    "--tenants",
+    "acme=fuzz:admin",
   ]);
   child.stderr.pipe(process.stderr);
   return new Promise((done, fail) => {

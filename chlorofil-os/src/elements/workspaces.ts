@@ -7,13 +7,18 @@
  * The title form replaces the "New workspace…" button while it is open and takes focus; Cancel
  * brings the button back with focus. Rows and buttons take shell-common's classes as the React
  * dialog: a ghost Rename, a trash icon button named "Delete workspace", the form's submit Add
- * `primary` (DS §2.9: a form's commit action).
+ * `primary` (DS §2.9: a form's commit action). With more than one tenant the tenant picker heads
+ * it (decision 317); while member writes are offered the tabs Workspaces and Members split it
+ * (decision 318, elements/tenancy.ts).
  */
 import { type CommandRegistry, watch, type WorkspacesHandle } from "@/core";
 import { cn } from "@/lib/cn";
 import {
   buttonBase,
   buttonVariant,
+  dialogTab,
+  dialogTabActive,
+  dialogTabList,
   fieldInput,
   workspaceActiveBadge,
   workspaceRow,
@@ -25,6 +30,8 @@ import { fill, type ShellStrings } from "@/shell-common/strings";
 import { workspaceRows } from "@/shell-common/workspaces";
 import { confirmDialog, dialogId, openModal, textButton } from "@/shell-common/dialog";
 import { h, iconElement, type IconResolver } from "@/shell-common/dom";
+import { membersOffered } from "@/shell-common/tenancy";
+import { membersPanel, tenantPicker } from "./tenancy";
 
 /** Opens the dialog in `host`; `create` shows the new workspace's title field first. */
 export function openManageWorkspaces(
@@ -156,6 +163,62 @@ export function openManageWorkspaces(
     );
   };
 
+  const picker = tenantPicker(handle, registry, strings);
+  picker.element.classList.add("mt-4");
+  const listBox = h("div", { class: "mt-4" }, list);
+  const tabParts: Node[] = [];
+  let stopMembers: (() => void) | null = null;
+  if (membersOffered(registry)) {
+    const panelId = dialogId("workspaces-panel");
+    const members = h("div", { role: "tabpanel", id: panelId, class: "mt-4 hidden" });
+    members.hidden = true;
+    const tabs = (["workspaces", "members"] as const).map((key) =>
+      h(
+        "button",
+        {
+          type: "button",
+          role: "tab",
+          id: `${panelId}-${key}`,
+          "data-workspaces-tab": key,
+          "aria-controls": panelId,
+          "aria-selected": key === "workspaces" ? "true" : "false",
+          class: cn(dialogTab, key === "workspaces" && dialogTabActive),
+        },
+        key === "workspaces" ? strings.workspacesTab : strings.membersTab,
+      ),
+    );
+    const select = (key: "workspaces" | "members") => {
+      for (const tab of tabs) {
+        const on = tab.getAttribute("data-workspaces-tab") === key;
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+        tab.className = cn(dialogTab, on && dialogTabActive);
+      }
+      const showMembers = key === "members";
+      members.hidden = !showMembers;
+      members.classList.toggle("hidden", !showMembers);
+      members.setAttribute("aria-labelledby", `${panelId}-members`);
+      listBox.classList.toggle("hidden", showMembers);
+      if (showMembers) {
+        showForm(false);
+        newButton.hidden = true;
+        newButton.classList.add("hidden");
+        if (!stopMembers) {
+          const panel = membersPanel(handle, registry, strings);
+          members.replaceChildren(panel.element);
+          stopMembers = panel.stop;
+        }
+      } else {
+        showForm(false);
+      }
+    };
+    for (const tab of tabs) {
+      tab.addEventListener("click", () =>
+        select(tab.getAttribute("data-workspaces-tab") === "members" ? "members" : "workspaces"),
+      );
+    }
+    tabParts.push(h("div", { role: "tablist", class: dialogTabList }, ...tabs), members);
+  }
+
   const modal = openModal(host, {
     name: "workspaces",
     labelledBy: titleId,
@@ -172,11 +235,17 @@ export function openManageWorkspaces(
         ),
         newButton,
       ),
+      picker.element,
+      ...tabParts,
       form,
-      h("div", { class: "mt-4" }, list),
+      listBox,
       h("div", { class: "mt-6 flex justify-end" }, close),
     ],
-    onClose: () => stop(),
+    onClose: () => {
+      stop();
+      picker.stop();
+      stopMembers?.();
+    },
   });
   const stop = watch(handle.root, (state) => state.directory, draw);
   draw();

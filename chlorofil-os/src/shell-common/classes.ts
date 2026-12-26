@@ -839,6 +839,26 @@ export const workspaceRowName =
 export const workspaceActiveBadge =
   "shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary";
 
+/** Manage workspaces' tablist (decision 318): Workspaces and Members over a bottom rule. */
+export const dialogTabList = "mt-4 flex gap-1 border-b border-border";
+
+/** One tab of `dialogTabList`; `dialogTabActive` on the selected one. */
+export const dialogTab = `-mb-px rounded-t-md border border-transparent px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground ${focusRing}`;
+export const dialogTabActive = "border-border border-b-card bg-card text-foreground";
+
+/** The tenant picker heading Manage workspaces and the empty state (decision 317). */
+export const tenantPickerSelect = `${fieldSelect} min-w-40`;
+
+/** A member row's role select and the invite form's (decision 318). */
+export const memberRoleSelect = `${fieldSelect} w-28 shrink-0`;
+
+/** A member row's email under its name. */
+export const memberEmail = "min-w-0 truncate text-xs text-muted-foreground";
+
+/** The Members tab's inline refusal (`role="alert"`). */
+export const memberError =
+  "rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive";
+
 /** A workspace row's Rename button (`ghost`, compact). */
 export const workspaceRowRename = "h-8 px-2 text-xs";
 

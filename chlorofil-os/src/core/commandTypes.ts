@@ -200,6 +200,11 @@ export interface CallOptions {
 export interface CommandRegistry {
   /** The feature flags in force (`RegistryOptions.flags` over `DEFAULT_FLAGS`). */
   readonly flags: Flags;
+  /**
+   * The workspace a call starting now binds to (`RegistryOptions.workspaces`, decision 299);
+   * undefined on a registry without a binding (a headless seed or purge registry).
+   */
+  readonly activeWorkspace: () => WorkspaceId | undefined;
   /** Memoised. */
   readonly listTools: (caller: Caller) => readonly ToolDescriptor[];
   readonly callTool: (

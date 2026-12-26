@@ -82,18 +82,18 @@ export function assistantOptions(options: {
 }
 
 /**
- * A mount's assistant source options (spec 08-assistant §5): `assistantOptions`, except that with
- * more than one workspace (`workspaces`) the default endpoint on the `backend` follows the active
- * workspace (`active`, decision 108), one options object per workspace so the backend's answer is
- * asked once each; an explicit `assistant` keeps its own `workspaceId`.
+ * A mount's assistant source options (spec 08-assistant §5): `assistantOptions`, except that the
+ * default endpoint on the `backend` follows the active workspace (`active`, decisions 108, 250),
+ * one options object per workspace so the backend's answer is asked once each; an explicit
+ * `assistant` keeps its own `workspaceId`.
  */
 export function assistantSourceOptions(
-  options: Parameters<typeof assistantOptions>[0] & { readonly workspaces?: unknown },
+  options: Parameters<typeof assistantOptions>[0],
   active: () => string | undefined,
 ): () => AssistantOptions | undefined {
   const fixed = assistantOptions(options);
   const { backend } = options;
-  if (!options.workspaces || !backend || !fixed || !("endpoint" in fixed)) {
+  if (!backend || !fixed || !("endpoint" in fixed)) {
     return () => fixed;
   }
   if (fixed.endpoint !== backend) return () => fixed;

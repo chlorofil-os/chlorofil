@@ -1,6 +1,6 @@
 /**
  * The dev-server URL parameters of the host pages (src/main.tsx, test/e2e/fixtures/host/elements.html):
- * `?reset`, `?workspace=<name>`, `?workspaces`, `?flags=`, `?chrome=`, `?motion=`, `?tiles=`,
+ * `?reset`, `?workspace=<name>`, `?maxLoaded=<n>`, `?flags=`, `?chrome=`, `?motion=`, `?tiles=`,
  * `?confirm=`, `?webmcpTools=`, `?strings=`, `?locale=` and `?dock=` (docs/dev-reference.md
  * "Dev-build URL params").
  * None does anything in a production build.
@@ -12,7 +12,7 @@ import { type Flags, parseFlags } from "./core/flags";
 import { DEFAULT_CARD_TYPE } from "./core/model";
 import { importedUi, parseExportFile } from "./core/exportImport";
 import { loadJson } from "./core/browser/runtimeConfig";
-import { localAuditStorage, localStorageAdapter } from "./core/browser/storage";
+import { createLocalWorkspaceDirectory } from "./core/browser/workspaces";
 import { initialState } from "./core/workspace";
 import type { ShellChrome, ShellDock, ShellStrings } from "./shell-common/strings";
 import type { TileOptions } from "./core/tiles";
@@ -39,7 +39,8 @@ export function resetIfAsked(): void {
 }
 
 /**
- * Dev builds only, `?workspace=<name>`: replaces the stored workspace with the export file
+ * Dev builds only, `?workspace=<name>`: replaces the active local workspace (the first one
+ * created when the directory is empty, decision 250) with the export file
  * `/test/e2e/out/workspaces/<name>.json` (`npm run gen:workspace`) before the boot, checked as the
  * import checks it (spec 06-persistence-sync §3), with the UI state an import starts with and the
  * audit log cleared. Removes the parameter and the hash and keeps the other parameters (e.g.
@@ -59,25 +60,33 @@ export async function loadWorkspaceIfAsked(): Promise<void> {
     if (file === null) throw new Error("file missing or not JSON");
     const parsed = parseExportFile(file, DEFAULT_CARD_TYPE);
     if (!parsed.ok) throw new Error(parsed.error);
-    const stored = await localStorageAdapter.load();
+    const directory = createLocalWorkspaceDirectory();
+    const entries = await directory.list();
+    const last = directory.lastActive();
+    const id =
+      entries.find((entry) => entry.id === last)?.id ??
+      entries[0]?.id ??
+      (await directory.create()).id;
+    directory.setLastActive(id, new Date().toISOString());
+    const { workspace, audit } = directory.adapterFor(id);
+    const stored = await workspace.load();
     const ui = importedUi(stored?.ui ?? initialState.ui);
-    await localStorageAdapter.save({ tree: parsed.tree, ui });
-    localAuditStorage.clear();
+    await workspace.save({ tree: parsed.tree, ui });
+    audit.clear();
   } catch (error) {
     console.warn("ChloroFilOS: workspace not loaded.", name, error);
   }
 }
 
 /**
- * Dev builds only, `?workspaces[=<n>]`: the host page mounts more than one workspace (the
- * mount option `workspaces`; `<n>` its `maxLoaded`); false without it (one workspace on
- * `chlorofil:workspace`).
+ * Dev builds only, `?maxLoaded=<n>`: the mount option `maxLoaded` (decision 250), a positive
+ * integer; undefined without it or when it is not one.
  */
-export function workspacesAsked(): false | true | { readonly maxLoaded: number } {
-  const value = new URLSearchParams(location.search).get("workspaces");
-  if (!import.meta.env.DEV || value === null) return false;
+export function maxLoadedAsked(): number | undefined {
+  const value = new URLSearchParams(location.search).get("maxLoaded");
+  if (!import.meta.env.DEV || value === null) return undefined;
   const maxLoaded = Number(value);
-  return Number.isInteger(maxLoaded) && maxLoaded > 0 ? { maxLoaded } : true;
+  return Number.isInteger(maxLoaded) && maxLoaded > 0 ? maxLoaded : undefined;
 }
 
 /**

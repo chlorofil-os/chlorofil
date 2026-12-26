@@ -10,6 +10,7 @@ import {
   BASE_URL,
   V3_KEY,
   captureConsole,
+  cardHash,
   consoleCheck,
   createReporter,
   frames,
@@ -924,7 +925,7 @@ async function trashSuite() {
       );
       R.record(
         "S2 a deep link to a card inside a trash item focuses the Trash with that item highlighted; the URL names the Trash; focusing the Trash again clears the highlight",
-        onTrash && hl && hash === `#/c/${bin.id}` && cleared,
+        onTrash && hl && hash === cardHash(bin.id) && cleared,
         J({ onTrash, hl, hash, cleared }),
       );
     });

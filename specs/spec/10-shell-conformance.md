@@ -53,8 +53,8 @@ on the hosts
 `core-performance`, `dock`, `dock-tabs`, `drag-drop`, `highlight`, `icons-layout`,
 `layouts-selection`, `motion`, `motion-scale`, `move-copy-link-export`, `naming-search-palette`, `navigation`, `panel-resize`,
 `placement-rules`, `shell-basics`, `shell-fixes`, `shortcuts-card`, `small-gaps`,
-`styling-tokens`, `tabs-layout`, `theme`, `tile-preview`, `tiles`, `tool-approvals`, `top-layer`, `ui-defects`,
-`ui-polish`, `view-ui`. CI also runs them with `E2E_SHELL=vue`, `svelte`, `solid` and `lit`. Checks
+`styling-tokens`, `tabs-layout`, `tenancy`, `theme`, `tile-preview`, `tiles`, `tool-approvals`, `top-layer`, `ui-defects`,
+`ui-polish`, `view-ui`, and `multi-workspace`'s M5 checks (U3; its other checks stay on `react` and `wc`). CI also runs them with `E2E_SHELL=vue`, `svelte`, `solid` and `lit`. Checks
 of the React mount API, the backend builds and the `wc` element API stay on their host; the runner
 refuses a name that is not registered.
 
@@ -71,7 +71,7 @@ with `E2E_SHELL=<shell>`.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | §1.1 | Single stage, root rules | yes | yes | yes | yes | yes | yes | shell-basics, web-components\* |
 | §1.2 | Layouts `cards` / `classic`, option `layout`, `chrome`, `strings`, `locale` | yes | yes | yes | yes | yes | yes | shell-basics, shell-customisation, navigation, web-components\* |
-| §1.3 | Workspace menu, save-failure banner, Manage workspaces | yes | yes | yes | yes | yes | yes | navigation, shell-basics, theme, multi-workspace\*, web-components\* |
+| §1.3 | Workspace menu, save-failure banner, Manage workspaces, tenants, members, empty tenant | yes | yes | yes | yes | yes | yes | navigation, shell-basics, theme, multi-workspace\*, tenancy\*, web-components\* |
 | §1.4 | Dock: slot, placeholder tile, resize, drop targets | yes | yes (`<chlorofil-card dock>`) | yes | yes | yes | yes | dock, assistant-dock, tiles\*, web-components\* |
 | §1.5 | Page holds: indicator, leave guard | yes | yes | yes | yes | yes | yes | view-ui\* |
 | §1.6 | Tile spans, option `tiles`, resize handle and keys | yes | yes | yes | yes | yes | yes | tiles\* |
@@ -225,6 +225,16 @@ defaults (05-shell §11, key in brackets); a suite that overrides `strings` expe
 | `data-field`, `data-field-error`, `data-fields-form` | generated form fields | field name; error text; card id (`aria-invalid`, `aria-describedby`) |
 | `data-history-entry`, `data-history-restore`, `data-history-subtree` | History dialog | entry id; Restore button; subtree switch |
 | `data-workspace-row` | Manage workspaces row | workspace id |
+| `data-workspaces-tab` | Manage workspaces `role="tab"` (decision 318) | `workspaces` \| `members`; present only while Members is offered |
+| `data-tenant-picker` | the tenant `select` heading Manage workspaces and the empty state (decision 317) | more than one tenant only; options are tenant names, the value the tenant id |
+| `data-members-panel` | the Members tab's panel | the scope shown: `workspace` \| `tenant` |
+| `data-member-scope` | the scope `select` "Members of" | tenant `admin` only |
+| `data-member-row` | one member | the member's user id (an email for an invite without an account) |
+| `data-member-role` | a row's role `select`, named "Role of {name}" (`memberRoleOf`) | `disabled`, the reason in `title`, when read-only or inherited |
+| `data-member-remove` | a row's Remove button, named "Remove {name}" (`memberRemoveOf`) | |
+| `data-member-invite` | the invite `form`: email field (`memberInviteEmail`), role `select` (`memberInviteRole`), Invite | |
+| `data-member-error` | the inline refusal, `role="alert"` | its text (`membersLastOwner`, `membersLastAdmin`, …) |
+| `data-empty-tenant` | the empty state dialog (decision 319) | the active tenant's id |
 
 A refused control is `aria-disabled="true"`, still focusable, its reason in `aria-description` and
 the tooltip (05-shell intro, decision 67).

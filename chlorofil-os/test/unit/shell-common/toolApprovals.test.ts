@@ -13,6 +13,7 @@ import { reducer } from "@/core/workspace";
 import { createBoot, NO_HISTORY } from "@/shell-common/boot";
 import { registerUiTools } from "@/shell-common/tools/ui";
 import { build, card, memoryStorage, registerTestTypes } from "../core/fixtures";
+import { createFixedWorkspaceDirectory } from "@/core/browser/workspaces";
 
 registerTestTypes();
 
@@ -120,13 +121,13 @@ describe("BootOptions.confirm (decision 265)", () => {
     const start = build(["a", ROOT_ID]);
     const boot = await createBoot(
       {
-        storage: {
+        directory: createFixedWorkspaceDirectory({
           workspace: {
             load: () => Promise.resolve(start),
             save: () => Promise.resolve(),
           },
           audit: { load: () => [], save: () => undefined, clear: () => undefined },
-        },
+        }),
         confirm: { allow: [{ caller: "external", tools: ["workspace.card.rename"] }] },
       },
       NO_HISTORY,

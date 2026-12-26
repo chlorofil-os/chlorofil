@@ -25,7 +25,6 @@ render(
     .iconResolver=${inputs.iconResolver}
     .routing=${inputs.routing}
     .layout=${inputs.layout}
-    .workspaces=${inputs.workspaces}
     .motionScale=${inputs.motionScale}
     @chlorofil-theme-change=${(event: Event) =>
       followTheme(workspaceEventDetail("themeChange", event))}

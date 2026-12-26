@@ -197,6 +197,8 @@ const USER_EVENTS = [
   "watch.changed",
   "watch.deleted",
   "user.reset",
+  "directory.changed",
+  "membership.changed",
 ];
 /** Pages of watches read at most per refresh. */
 const MAX_WATCH_PAGES = 20;

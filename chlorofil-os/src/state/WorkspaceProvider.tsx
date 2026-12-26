@@ -97,7 +97,7 @@ export function WorkspaceProvider({
 
   const [storage, setStorage] = useState<Boot["storage"] | null>(null);
   useEffect(() => {
-    const active = boot?.workspaces?.storage;
+    const active = boot?.workspaces.storage;
     if (!active) return;
     setStorage(active.get());
     return active.subscribe(setStorage);
@@ -118,7 +118,7 @@ export function WorkspaceProvider({
       boot && shown && activity
         ? {
             store: boot.store,
-            ...(boot.workspaces ? { workspaces: boot.workspaces } : {}),
+            workspaces: boot.workspaces,
             registry: boot.registry,
             persistence: boot.persistence,
             purgedAtBoot: boot.purged,

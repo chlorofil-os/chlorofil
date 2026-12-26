@@ -19,8 +19,6 @@ import { initialState, type WorkspaceStore } from "../workspace";
 import type { BackendServices } from "./services";
 import type { ShareApi } from "./shareClient";
 
-const STORAGE_KEY = "chlorofil:workspace";
-
 /**
  * What a storage adapter loads and saves (spec 06-persistence-sync §1.1): the workspace's persisted
  * fields.
@@ -76,9 +74,9 @@ function attempt<T>(fn: () => T): Promise<T> {
  * null when nothing is stored or the payload is invalid (spec 06-persistence-sync §2.1); it rejects
  * only when storage itself cannot be read (disabled, SecurityError). `save` writes synchronously
  * before its promise settles, so a flush from `pagehide` completes before the page goes away. `key`
- * defaults to the app's key; a page with its own workspace (a demo) passes another.
+ * is the workspace's (the local directory's `<prefix>:workspace:<id>`, or a fixed directory's own).
  */
-export function createLocalStorageAdapter(key = STORAGE_KEY): StorageAdapter {
+export function createLocalStorageAdapter(key: string): StorageAdapter {
   /**
    * The stored workspace, an error message if it is invalid, or null if nothing is stored.
    * Throws when storage itself cannot be read.
@@ -130,14 +128,6 @@ export function createLocalStorageAdapter(key = STORAGE_KEY): StorageAdapter {
   };
 }
 
-export const localStorageAdapter: StorageAdapter = createLocalStorageAdapter();
-
-/**
- * Audit log key (spec 07-commands §7): per device; `local` for local storage (a backend workspace's
- * log is keyed by its id and principal, shell-common/boot.ts).
- */
-const AUDIT_STORAGE_KEY = "chlorofil:audit:local";
-
 /**
  * Where the audit log (spec 07-commands §7) is kept. Synchronous, like the localStorage it wraps.
  */
@@ -151,12 +141,11 @@ export interface AuditStorage {
 }
 
 /**
- * localStorage-backed audit storage under `key` (default the app's key); a function is asked on
- * each access (a backend workspace's key depends on the principal resolved on load).
+ * localStorage-backed audit storage under `key` (spec 07-commands §7: per device, per workspace);
+ * a function is asked on each access (a backend workspace's key depends on the principal resolved
+ * on load).
  */
-export function createLocalAuditStorage(
-  key: string | (() => string) = AUDIT_STORAGE_KEY,
-): AuditStorage {
+export function createLocalAuditStorage(key: string | (() => string)): AuditStorage {
   const keyNow = typeof key === "string" ? () => key : key;
   const read = (): readonly AuditEntry[] | string => {
     const raw = localStorage.getItem(keyNow());
@@ -186,8 +175,6 @@ export function createLocalAuditStorage(
     },
   };
 }
-
-export const localAuditStorage: AuditStorage = createLocalAuditStorage();
 
 export interface LoadResult {
   readonly state: WorkspaceState;

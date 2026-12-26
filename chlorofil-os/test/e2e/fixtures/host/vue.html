@@ -6,9 +6,7 @@
     <title>ChloroFilOS — Vue host</title>
     <script>
       try {
-        const multi = new URLSearchParams(location.search).has("workspaces");
-        const stored = JSON.parse(localStorage.getItem(multi ? "chlorofil:device" : "chlorofil:workspace"));
-        const theme = multi ? stored.theme : stored.ui.theme;
+        const theme = JSON.parse(localStorage.getItem("chlorofil:device")).theme;
         if (theme === "light" || (theme === "system" && !matchMedia("(prefers-color-scheme: dark)").matches)) {
           document.documentElement.classList.remove("dark");
         }

@@ -15,7 +15,6 @@
 
   let {
     registry,
-    storage,
     directory,
     options,
     iconResolver,
@@ -34,7 +33,6 @@
 
   let workspace: WorkspaceElement | undefined = $state();
   const registryValue = $derived(workspacePropertyValue("registry", registry));
-  const storageValue = $derived(workspacePropertyValue("storage", storage));
   const directoryValue = $derived(workspacePropertyValue("directory", directory));
   const optionsValue = $derived(workspacePropertyValue("options", options));
   const iconResolverValue = $derived(workspacePropertyValue("iconResolver", iconResolver));
@@ -57,15 +55,13 @@
   bind:this={workspace}
   class={className}
   registry={registryValue}
-  storage={storageValue}
   directory={directoryValue}
   options={optionsValue}
   iconResolver={iconResolverValue}
-  storage-key={attributes["storage-key"]}
+  storage-prefix={attributes["storage-prefix"]}
   routing={attributes["routing"]}
   layout={attributes["layout"]}
   layout-user-can-change={attributes["layout-user-can-change"]}
-  workspaces={attributes["workspaces"]}
   workspace-id={attributes["workspace-id"]}
   motion-scale={attributes["motion-scale"]}
   onchlorofil-focus-change={(event: Event) =>

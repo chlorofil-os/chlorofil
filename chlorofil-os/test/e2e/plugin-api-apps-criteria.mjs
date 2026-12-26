@@ -157,7 +157,9 @@ const dataOf = async (page, id) =>
 const shapeOf = (page) =>
   page.evaluate(() => {
     const walk = (n) => ({ id: n.id, type: n.type, children: n.children.map(walk) });
-    return JSON.stringify(walk(JSON.parse(localStorage.getItem("chlorofil:workspace")).tree));
+    return JSON.stringify(
+      walk(JSON.parse(localStorage.getItem("chlorofil:workspace:e2e-ws")).tree),
+    );
   });
 const focus = async (page, id) => {
   await call(page, "workspace.nav.focus", { cardId: id });
@@ -199,7 +201,7 @@ const registerFrom = (page, url, name) =>
     await full.getByRole("button", { name: "Add one" }).click();
     const after = await until(async () => (await full.locator("output").innerText()) === "3");
     await until(() =>
-      page.evaluate(() => localStorage.getItem("chlorofil:workspace").includes('"count":3')),
+      page.evaluate(() => localStorage.getItem("chlorofil:workspace:e2e-ws").includes('"count":3')),
     );
     await focus(page, "root");
     const icon = await page

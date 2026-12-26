@@ -299,13 +299,13 @@ export function createNativeShell(
   const announcer = createAnnounceController(context, {
     purged: boot.purged,
     toolCalled: (call) => actions?.toolCalled(call) ?? false,
-    workspaces: boot.workspaces ?? null,
+    workspaces: boot.workspaces,
   });
   const toasts = createToastController(context);
   const keys = createKeysController(context, { panel, stage });
   const tileResize = createTileResizeController(context);
   const handle = boot.workspaces;
-  const activeServices = () => (handle?.storage.get() ?? boot.storage).workspace.services;
+  const activeServices = () => handle.storage.get().workspace.services;
   const blobs = boot.storage.workspace.services
     ? blobAccessFor(() => activeServices()?.blobs)
     : undefined;
@@ -322,9 +322,8 @@ export function createNativeShell(
         ? { notifications: services.notifications, workspaceId: services.workspaceId }
         : null;
     },
-    workspaceId: () =>
-      handle?.root.getState().active ?? boot.storage.workspace.services?.workspaceId,
-    workspaces: handle ?? null,
+    workspaceId: () => handle.root.getState().active,
+    workspaces: handle,
     dialogs,
     clicks: onNotificationOpen,
     afterOpen: () => requestAnimationFrame(() => focusStageHeading()),
@@ -349,7 +348,7 @@ export function createNativeShell(
   const watches = boot.storage.workspace.services
     ? followWatches(
         () => activeServices()?.notifications.watches,
-        (listener) => handle?.storage.subscribe(() => listener()) ?? (() => undefined),
+        (listener) => handle.storage.subscribe(() => listener()),
       )
     : undefined;
   const switcher = createSwitcherController(context, {
@@ -359,14 +358,14 @@ export function createNativeShell(
       focusLost: nothingFocused,
     },
     watches,
-    workspaces: handle?.root,
+    workspaces: handle.root,
     navigate: stage.navigate,
     requestDelete: ownActions.requestDelete,
     requestEmptyTrash: ownActions.requestEmptyTrash,
     beginRename: ownActions.beginRename,
     useTemplate: ownActions.useTemplate,
   });
-  const share = handle ? activeShare(handle) : (boot.storage.workspace.share ?? null);
+  const share = activeShare(handle);
   const ownTools = createShellToolsController(context, {
     panel: panel.state,
     titles: ownActions,
@@ -383,7 +382,7 @@ export function createNativeShell(
       replaced: () => persistence.replaced(),
     },
     offers: () => ({
-      importAsNew: handle?.importAsNew,
+      importAsNew: handle.importAsNew,
       blobs,
       share: share?.available() ? { api: share, link: shareLinkFor } : null,
     }),
@@ -425,14 +424,10 @@ export function createNativeShell(
     const syncHash = () =>
       createHashSync(store, {
         onNotFound: notFound(strings.notFound),
-        ...(handle
-          ? {
-              workspaces: hashWorkspaces(handle, registry, notFound(strings.workspaceNotFound)),
-            }
-          : {}),
+        workspaces: hashWorkspaces(handle, registry, notFound(strings.workspaceNotFound)),
         ...(share?.available()
           ? {
-              redeemLink: handle ? handle.redeem : share.redeem,
+              redeemLink: handle.redeem,
               onLinkExpired: notFound(strings.linkExpired),
             }
           : {}),
@@ -466,7 +461,7 @@ export function createNativeShell(
       () => stopHash(),
       createOutboundEvents(store, mounted, {
         registry,
-        ...(handle ? { workspaces: handle.root } : {}),
+        workspaces: handle.root,
       }),
       createInboundEvents(mounted, registry),
       installTooltips({ host: document.body }),
@@ -500,7 +495,7 @@ export function createNativeShell(
     shellTools: ownTools,
     capsVersion,
     watches,
-    workspaces: handle ?? null,
+    workspaces: handle,
     manageWorkspaces: createValue<ManageWorkspaces>(null),
     views,
     iconResolver: options.iconResolver,
@@ -526,13 +521,13 @@ function followCapabilities(
   onSwitch: () => void,
 ): Stop {
   let off = services()?.onCapabilities(onCaps);
-  const offSwitch = handle?.storage.subscribe(() => {
+  const offSwitch = handle.storage.subscribe(() => {
     off?.();
     off = services()?.onCapabilities(onCaps);
     onSwitch();
   });
   return () => {
-    offSwitch?.();
+    offSwitch();
     off?.();
   };
 }

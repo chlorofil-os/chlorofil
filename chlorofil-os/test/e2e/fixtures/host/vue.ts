@@ -3,7 +3,7 @@
  * 10-shell-conformance §1): `mountChlorofilVue` filling the viewport with the built-in card types
  * and, after them, the fixture types (`types.ts`), as the React host page (src/main.tsx) mounts
  * the React shell: the same dev-build URL parameters (src/devParams.ts: `?reset`, `?workspace`,
- * `?workspaces`, `?flags`, `?chrome`, `?motion`, `?tiles`, `?strings`, `?locale`) as the same
+ * `?maxLoaded`, `?flags`, `?chrome`, `?motion`, `?tiles`, `?strings`, `?locale`) as the same
  * options, `?backend=<base URL>&ws=<workspace id>[&token=<bearer token>][&poll=<seconds>]` the
  * `backend` option as on the Web Components host page, and `window.__chlorofil` from the mount
  * runtime. The icons are the static SVG markup
@@ -20,7 +20,7 @@ import {
   resetIfAsked,
   stringsAsked,
   tilesAsked,
-  workspacesAsked,
+  maxLoadedAsked,
   webmcpToolsAsked,
 } from "@/devParams";
 import { mountChlorofilVue } from "@/shells/vue/mount";
@@ -33,7 +33,7 @@ if (!container) throw new Error("vue.html has no #root element");
 
 resetIfAsked();
 await loadWorkspaceIfAsked();
-const workspaces = workspacesAsked();
+const maxLoaded = maxLoadedAsked();
 const flags = flagsAsked();
 const chrome = chromeAsked();
 const dock = dockAsked();
@@ -56,7 +56,7 @@ const backend = backendUrl
     }
   : undefined;
 mountChlorofilVue(container, {
-  ...(workspaces ? { workspaces } : {}),
+  ...(maxLoaded !== undefined ? { maxLoaded } : {}),
   ...(flags ? { flags } : {}),
   ...(chrome ? { chrome } : {}),
   ...(dock ? { dock } : {}),

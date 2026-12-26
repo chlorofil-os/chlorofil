@@ -10,7 +10,8 @@
    * 04-facts-query §6), the conflict dialog (06-persistence-sync §7) and the registry's
    * confirmation (07-commands §4, answered through `answerConfirm`); and Manage workspaces, which
    * the workspace menu opens (`manageWorkspaces`). Each mounts while its slot is open, keyed by its
-   * request, and closing it closes the slot; the answers go back to the controller.
+   * request, and closing it closes the slot; the answers go back to the controller. The empty
+   * tenant dialog (`EmptyTenantDialog`, decision 319) follows the workspaces root state instead.
    */
   import { controllerState } from "@/bindings/svelte";
   import { deleteConfirm } from "@/shell-common/dialogs";
@@ -21,6 +22,7 @@
   import CardPicker from "./CardPicker.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import ConflictDialog from "./ConflictDialog.svelte";
+  import EmptyTenantDialog from "./EmptyTenantDialog.svelte";
   import HistoryDialog from "./HistoryDialog.svelte";
   import ImportDialog from "./ImportDialog.svelte";
   import InboxDialog from "./InboxDialog.svelte";
@@ -138,3 +140,4 @@
     <ToolConfirmDialog {shell} request={open.confirm} onanswer={dialogs.answerConfirm} />
   {/key}
 {/if}
+<EmptyTenantDialog {shell} />

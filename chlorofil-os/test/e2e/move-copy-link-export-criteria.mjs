@@ -27,6 +27,7 @@ import {
   registryCall,
   untilWith,
   appUrl,
+  cardHash,
   suiteShell,
 } from "./lib.mjs";
 
@@ -696,13 +697,13 @@ await block("C1-C4", { seedJson: copySeed() }, async ({ page }) => {
   const uuid = await page.locator("[data-settings-uuid]").innerText();
   await page.keyboard.press("Escape");
   R.record(
-    'C2 the copy\'s Beta and Gamma have new UUIDs (Settings, #/c/<uuid>); titles "Beta" and "Gamma" without " (copy)"; links inside re-pointed / kept',
+    'C2 the copy\'s Beta and Gamma have new UUIDs (Settings, #/w/<ws>/c/<uuid>); titles "Beta" and "Gamma" without " (copy)"; links inside re-pointed / kept',
     cb.title === "Beta" &&
       cg?.title === "Gamma" &&
       cb.id !== c.beta.id &&
       cg.id !== c.gamma.id &&
       uuid === cb.id &&
-      hash === `#/c/${cb.id}` &&
+      hash === cardHash(cb.id) &&
       cb.children[1]?.data?.target?.ref === cg.id &&
       cb.children[2]?.data?.target?.ref === c.other.id,
     J({ cb: cb.id, cg: cg?.id, uuid, hash, links: cb.children.slice(1).map((x) => x.data) }),

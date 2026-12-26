@@ -9,7 +9,7 @@
  * sheet (spec 05-shell §5.3), the card picker (Move / Copy / Link, §4.5, §4.9, 04-facts-query §6),
  * the conflict dialog (06-persistence-sync §7) and the registry's confirmation (07-commands §4,
  * answered through `answerConfirm`); and Manage workspaces, which the workspace menu opens
- * (`manageWorkspaces`).
+ * (`manageWorkspaces`); and, always mounted, the empty tenant dialog (decision 319).
  * Each mounts while its slot is open, keyed by its request, and closing it closes the slot; the
  * answers go back to the controller.
  */
@@ -22,6 +22,7 @@ import type { VueShell } from "./shell";
 import CardPicker from "./CardPicker.vue";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import ConflictDialog from "./ConflictDialog.vue";
+import EmptyTenantDialog from "./EmptyTenantDialog.vue";
 import HistoryDialog from "./HistoryDialog.vue";
 import ImportDialog from "./ImportDialog.vue";
 import InboxDialog from "./InboxDialog.vue";
@@ -146,4 +147,5 @@ const confirmKey = requestKeys();
     :request="open.confirm"
     @answer="dialogs.answerConfirm"
   />
+  <EmptyTenantDialog :shell="shell" />
 </template>

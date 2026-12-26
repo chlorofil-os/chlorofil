@@ -2,10 +2,11 @@
  * The sync engine (spec 06-persistence-sync §7; L2/L3): `save` diffs the tree into card mutations
  * (diff.ts) queued in an outbox (outbox.ts) and pushed one batch at a time; server changes come by
  * checkpoint pull (each `tick` at L2) or the stream (L3); conflicts merge per field, rejections
- * restore the card with a notice, an expired checkpoint resets. No I/O of its own and no browser
- * globals: the network goes through a `SyncTransport` (core/browser/syncTransport.ts) and the
- * device cache (shadow, checkpoint, outbox, this device's `ui`) through a `CacheStore`, one record
- * each (core/sync/syncCache.ts, decision 268).
+ * restore the card with a notice, an expired checkpoint resets, a deleted workspace (410
+ * `workspace-gone`) or lost access (403 `not-member`) stops it for good (decision 314). No I/O of
+ * its own and no browser globals: the network goes through a `SyncTransport`
+ * (core/browser/syncTransport.ts) and the device cache (shadow, checkpoint, outbox, this device's
+ * `ui`) through a `CacheStore`, one record each (core/sync/syncCache.ts, decision 268).
  */
 import { isPlainObject } from "../jsonSchema";
 import { type CardId, newId, ROOT_ID, type SyncConflict } from "../model";
@@ -42,7 +43,7 @@ import {
   viewOf,
 } from "./outbox";
 import { checked, type Persisted } from "./persisted";
-import { ProblemError, retried } from "./problem";
+import { CLEARED_CACHE, GONE_MESSAGES, goneOf, ProblemError, retried } from "./problem";
 import { cachedSync, outboxOrder, syncBatch } from "./syncCache";
 import { withoutSyntheticRoot, withSyntheticRoot } from "./synthetic";
 
@@ -70,7 +71,10 @@ export interface SyncTransport extends BackendLink {
    */
   readonly workspaceTitle: () => Promise<string | null>;
   readonly limits: () => { readonly maxPushMutations?: number; readonly maxPullLimit?: number };
-  /** `GET …/sync/pull`: the body, "missing" (404) or "expired" (410 `checkpoint-expired`). */
+  /**
+   * `GET …/sync/pull`: the body, "missing" (404) or "expired" (410 `checkpoint-expired`); a 410
+   * `workspace-gone` rejects with its `ProblemError` (decision 314).
+   */
   readonly pull: (checkpoint: string | null, limit: number) => Promise<unknown>;
   /** `POST …/sync/push`: the body, or "missing" (404). */
   readonly push: (mutations: readonly unknown[]) => Promise<unknown>;
@@ -92,6 +96,8 @@ const PUSH_BATCH = 100;
 const PULL_PAGE = 500;
 /** Own revs remembered per card, to skip late echoes of the client's own pushes. */
 const ACKED_PER_CARD = 16;
+
+export { goneOf };
 
 /** A push response body, records parsed (contract `PushResponse`). */
 function outcomeOf(body: unknown): PushOutcome {
@@ -149,7 +155,8 @@ export const hasSyncCache = (cache: CacheStore): Promise<boolean> =>
  * `saved`; `cacheFailed` while the last cache write failed (decision 268). A `save` that arrives
  * while a state is delivered is diffed against the records it was made from, so the remote changes
  * in between are kept. `load` reads the cache before it asks the backend (an unreadable cache is
- * none).
+ * none). Once gone (decision 314) it pulls, pushes and streams no more, ignores saves and reports
+ * `gone`; a deleted workspace's cache is cleared.
  */
 export function createSyncEngine(transport: SyncTransport, cache: CacheStore): SyncMode {
   let sync: SyncState = EMPTY_SYNC;
@@ -168,6 +175,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
   let title: string | null = null;
   let order: ReadonlyMap<string, number> = new Map();
+  let gone: "deleted" | "lost" | null = null;
 
   const stopStream = () => {
     closeStream?.();
@@ -186,10 +194,12 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     pending: sync.outbox.length,
     conflicts,
     ...(mirror.failed() ? { cacheFailed: true } : {}),
+    ...(gone ? { state: "error" as const, message: GONE_MESSAGES[gone], gone } : {}),
   }));
   const mirror = createCacheMirror(cache, syncBatch, () => channel.report());
 
   const writeCache = () => {
+    if (gone) return;
     order = outboxOrder(order, sync.outbox);
     mirror.sync({
       checkpoint: sync.checkpoint,
@@ -210,6 +220,38 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   const placed = (tree: Persisted["tree"], against: ReadonlyMap<CardId, WireCard>) => {
     const records = recordsOf(tree, shown(against));
     return partial(against) ? withoutSyntheticRoot(records, against) : records;
+  };
+
+  /**
+   * The workspace is gone (decision 314): the stream closes, nothing is sent again, and a deleted
+   * one's shadow, checkpoint and outbox leave the device cache once its pending writes settled.
+   */
+  const markGone = (kind: "deleted" | "lost") => {
+    if (gone) return;
+    gone = kind;
+    listening = false;
+    clearTimeout(refreshTimer);
+    refreshTimer = undefined;
+    stopStream();
+    if (kind === "deleted") {
+      sync = EMPTY_SYNC;
+      view = new Map();
+      conflicts = [];
+      held.clear();
+      acked.clear();
+      void mirror
+        .settled()
+        .then(() => cache.write(CLEARED_CACHE))
+        .catch(() => undefined);
+    }
+    channel.report();
+  };
+
+  /** A failure: a gone workspace (decision 314), else the connection's status. */
+  const fail = (error: unknown) => {
+    const kind = goneOf(error);
+    if (kind) markGone(kind);
+    else connection.failed(error);
   };
 
   const own = (id: CardId, rev: string) => acked.get(id)?.includes(rev) ?? false;
@@ -316,6 +358,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
 
   /** Something to send: queued mutations, or a lost workspace to recreate from the local tree. */
   const canPush = () =>
+    !gone &&
     !inFlight &&
     transport.ready() &&
     !connection.offline() &&
@@ -363,7 +406,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     try {
       imported = await transport.importWorkspace(app.tree);
     } catch (error) {
-      if (error instanceof ProblemError && !retried(error.problem.status)) {
+      if (!goneOf(error) && error instanceof ProblemError && !retried(error.problem.status)) {
         replacing = false;
         connection.fail(error.problem, true);
         return;
@@ -426,7 +469,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
         }
       }
     } catch (error) {
-      connection.failed(error);
+      fail(error);
     } finally {
       inFlight = false;
     }
@@ -441,11 +484,12 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
    * checkpoint.
    */
   const poll = async () => {
+    if (gone) return;
     try {
       await pullOnce();
       connection.synced();
     } catch (error) {
-      connection.failed(error);
+      fail(error);
     }
     refresh();
     channel.report();
@@ -454,6 +498,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   const reconnect = async () => {
+    if (gone) return;
     if (!transport.ready()) {
       try {
         await transport.connect();
@@ -487,7 +532,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   /** Opens the stream (L3) while someone listens, online, with a workspace on the server. */
   const openStream = async () => {
     if (!transport.streams() || !listening || closeStream || opening) return;
-    if (connection.offline() || missing) return;
+    if (connection.offline() || missing || gone) return;
     opening = true;
     try {
       const close = await transport.openStream(sync.checkpoint, {
@@ -504,7 +549,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
       if (stillListening()) closeStream = close;
       else close();
     } catch (error) {
-      connection.failed(error);
+      fail(error);
       channel.report();
     } finally {
       opening = false;
@@ -532,7 +577,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
 
   /** A local state: its changes queued as mutations. */
   const save = (state: Persisted) => {
-    if (channel.hold(state)) return;
+    if (gone || channel.hold(state)) return;
     connection.unstick();
     ingest(state, view);
     channel.report();
@@ -554,7 +599,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
           await pullOnce();
           connection.synced();
         } catch (error) {
-          connection.failed(error);
+          fail(error);
         }
       } else {
         connection.failed(capsError);
@@ -592,11 +637,13 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     refresh: () => (transport.ready() ? poll() : reconnect()),
     async resync() {
       await pulling;
+      if (gone) return;
       resetSync();
       await poll();
     },
     online: () => connection.retryNow(),
     start() {
+      if (gone) return;
       listening = true;
       void openStream();
     },

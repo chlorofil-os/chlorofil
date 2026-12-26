@@ -46,6 +46,7 @@
  *   ai-extensions         flagged AI extensions                 phase 10
  *   tool-approvals        auto-allow tool approvals             decision 265
  *   multi-workspace       multi-workspace                       phase 11
+ *   tenancy               tenants, members, empty tenant        multi-workspace M5 [T]
  *   read-provision        ctx.read / query / watch              phase 12
  *   data-query            JSON facts, filters, references       phase 13a
  *   layouts-selection     layouts, selection, runtime fields    phase 13b
@@ -80,7 +81,8 @@
  *   [react, wc]  canvas, dock-tabs, drag-drop, highlight, icons-layout, layouts-selection, motion,
  *                motion-scale, panel-resize, placement-rules, shell-fixes, shortcuts-card,
  *                small-gaps, tabs-layout, tile-preview, tile-shapes, tiles, tiles-responsive,
- *                tool-approvals, top-layer, ui-defects, ui-polish, view-ui
+ *                tool-approvals, top-layer, ui-defects, ui-polish, view-ui, tenancy,
+ *                multi-workspace (its U3; the other checks stay on react and wc)
  *   [react]      assistant-dock, card-toolbar, card-types, core-performance, dock,
  *                move-copy-link-export, naming-search-palette, navigation, shell-basics,
  *                styling-tokens, theme
@@ -123,6 +125,7 @@ export const SUITES = [
   "layouts-selection-criteria",
   "data-query-criteria",
   "multi-workspace-criteria",
+  "tenancy-criteria",
   "walkthrough-criteria",
   "read-provision-criteria",
   "small-gaps-criteria",
@@ -205,6 +208,8 @@ export const SHELL_SUITES = [
   "navigation-criteria",
   "card-toolbar-criteria",
   "shell-basics-criteria",
+  "tenancy-criteria",
+  "multi-workspace-criteria",
 ];
 
 /** How many suites run at once: `E2E_JOBS`, else 2 locally and 1 on CI. */
@@ -240,6 +245,7 @@ export const SUITE_BUILDS = {
   "history-backend-criteria": ["backend-dev"],
   "data-query-criteria": ["backend-dev"],
   "multi-workspace-criteria": ["backend-dev"],
+  "tenancy-criteria": ["backend-dev"],
   "framework-counters-criteria": ["app", "demo"],
   "assistant-dock-criteria": ["app", "backend-dev"],
   "backend-http-criteria": ["backend"],

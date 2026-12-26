@@ -60,7 +60,11 @@ export async function focusIn(
   await registry.callTool("workspace.nav.focus", { cardId }, "ui");
 }
 
-/** Calls `announce` with "Opened <title>" after each switch (decision 108); the unsubscribe. */
+/**
+ * Calls `announce` with "Opened <title>" after each switch (decision 108), "Opened <tenant>:
+ * <title>" after a tenant switch (decision 317); nothing for the empty state (decision 319). Returns
+ * the unsubscribe.
+ */
 export function announceSwitches(
   handle: WorkspacesHandle,
   strings: ShellStrings,
@@ -68,10 +72,16 @@ export function announceSwitches(
 ): () => void {
   return watch(
     handle.root,
-    (state) => state.active,
-    (id, _previous, state) => {
-      const title = state.directory.find((entry) => entry.id === id)?.title ?? "";
-      announce(fill(strings.openedWorkspace, { title }));
+    (state) => `${state.activeTenant}\n${state.active}`,
+    (_next, previous, state) => {
+      if (state.active === "") return;
+      const title = state.directory.find((entry) => entry.id === state.active)?.title ?? "";
+      if (previous.startsWith(`${state.activeTenant}\n`)) {
+        announce(fill(strings.openedWorkspace, { title }));
+        return;
+      }
+      const tenant = state.tenants.find((t) => t.id === state.activeTenant)?.name ?? "";
+      announce(fill(strings.openedTenant, { tenant, title }));
     },
   );
 }

@@ -90,11 +90,11 @@ async function classic(page) {
   await frames(page, 4);
 }
 
-/** The stored workspace's `ui.panelWidth`; null while unset. */
+/** The stored device prefs' `panelWidth` (decision 250); null while unset. */
 const storedWidth = (page) =>
   page.evaluate(() => {
-    const raw = localStorage.getItem("chlorofil:workspace");
-    return raw === null ? null : (JSON.parse(raw).ui.panelWidth ?? null);
+    const raw = localStorage.getItem("chlorofil:device");
+    return raw === null ? null : (JSON.parse(raw).panelWidth ?? null);
   });
 /** Waits until the stored width is `want`; returns what is stored then. */
 const storedAs = async (page, want) => {

@@ -118,7 +118,7 @@ const docked = (page) =>
 /** The stored workspace's `ui.dockedCardId`; null while nothing is stored or docked. */
 const storedDock = (page) =>
   page.evaluate(() => {
-    const raw = localStorage.getItem("chlorofil:workspace");
+    const raw = localStorage.getItem("chlorofil:workspace:e2e-ws");
     return raw === null ? null : (JSON.parse(raw).ui.dockedCardId ?? null);
   });
 /** Where keyboard focus is: inside the dock, the card id of a stage tile it is on, the tag. */
@@ -143,7 +143,7 @@ const settle = (page) => frames(page, 6);
  */
 const lockDock = (page, ids) =>
   page.evaluate((ids) => {
-    const key = "chlorofil:workspace";
+    const key = "chlorofil:workspace:e2e-ws";
     const s = JSON.parse(localStorage.getItem(key));
     const walk = (n) => {
       if (ids.includes(n.id)) n.capabilities = { ...n.capabilities, canDock: false };
@@ -160,7 +160,7 @@ const lockDock = (page, ids) =>
 /** The stored workspace's card ids. */
 const storedIds = (page) =>
   page.evaluate(() => {
-    const raw = localStorage.getItem("chlorofil:workspace");
+    const raw = localStorage.getItem("chlorofil:workspace:e2e-ws");
     const ids = [];
     const walk = (n) => {
       ids.push(n.id);
@@ -179,7 +179,7 @@ const storeUiOnLoad = (context, mark, patch) =>
     ([mark, patch]) => {
       if (sessionStorage.getItem(mark) !== null) return;
       sessionStorage.setItem(mark, "1");
-      const key = "chlorofil:workspace";
+      const key = "chlorofil:workspace:e2e-ws";
       const s = JSON.parse(localStorage.getItem(key));
       localStorage.setItem(key, JSON.stringify({ ...s, ui: { ...s.ui, ...patch } }));
     },
@@ -678,11 +678,11 @@ await criterion("B7", async () => {
   await context.close();
 });
 
-/** The stored workspace's `ui.dockWidth`; null while unset. */
+/** The stored device prefs' `dockWidth` (decision 250); null while unset. */
 const storedWidth = (page) =>
   page.evaluate(() => {
-    const raw = localStorage.getItem("chlorofil:workspace");
-    return raw === null ? null : (JSON.parse(raw).ui.dockWidth ?? null);
+    const raw = localStorage.getItem("chlorofil:device");
+    return raw === null ? null : (JSON.parse(raw).dockWidth ?? null);
   });
 /** The dock frame's rendered width and its handle's ARIA. */
 const dockFrame = (page) =>
@@ -1354,12 +1354,12 @@ await block(
 
 const storedHeight = (page) =>
   page.evaluate(() => {
-    const raw = localStorage.getItem("chlorofil:workspace");
-    return raw === null ? null : (JSON.parse(raw).ui.dockHeight ?? null);
+    const raw = localStorage.getItem("chlorofil:device");
+    return raw === null ? null : (JSON.parse(raw).dockHeight ?? null);
   });
 const storedBottomDock = (page) =>
   page.evaluate(() => {
-    const raw = localStorage.getItem("chlorofil:workspace");
+    const raw = localStorage.getItem("chlorofil:workspace:e2e-ws");
     return raw === null ? null : (JSON.parse(raw).ui.bottomDockedCardId ?? null);
   });
 const bottomFrame = (page) =>

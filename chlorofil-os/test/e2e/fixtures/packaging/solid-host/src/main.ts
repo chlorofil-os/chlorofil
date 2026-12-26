@@ -7,6 +7,7 @@
 import { registerCardType } from "@chlorofil-os/core";
 import { loadRuntimeConfig } from "@chlorofil-os/core/browser/runtimeConfig.js";
 import {
+  createFixedWorkspaceDirectory,
   createLocalAuditStorage,
   createLocalStorageAdapter,
   mountChlorofilSolid,
@@ -41,10 +42,10 @@ const container = document.getElementById("root");
 if (!container) throw new Error("index.html has no #root element");
 
 const mount = mountChlorofilSolid(container, {
-  storage: {
+  directory: createFixedWorkspaceDirectory({
     workspace: createLocalStorageAdapter(WORKSPACE_KEY),
     audit: createLocalAuditStorage(AUDIT_KEY),
-  },
+  }),
   seed: seedWorkspace,
   iconResolver: shellIconResolver,
   ...(await assistantOption()),

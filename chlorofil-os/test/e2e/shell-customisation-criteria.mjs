@@ -42,7 +42,7 @@ const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
  * The app scenario's module body: types + options; `{{CORE}}`, `{{MOUNT}}`, `{{CSS}}` = dev URLs.
  */
 const APP_MODULE = (variant) => `
-import { mountChlorofil } from "{{MOUNT}}";
+import { createFixedWorkspaceDirectory, mountChlorofil } from "{{MOUNT}}";
 import { registerCardType } from "{{CORE}}";
 import "{{CSS}}";
 
@@ -175,7 +175,7 @@ const VARIANT = ${JSON.stringify(variant)};
 const options = VARIANT === "unregistered-root"
   ? { builtInTypes: false, rootType: "nope" }
   : {
-      storage, seed, rootType: "studio", builtInTypes: false,
+      directory: createFixedWorkspaceDirectory(storage), seed, rootType: "studio", builtInTypes: false,
       layout: { default: "cards", userCanChange: VARIANT === "app-layout" },
       chrome: { numbers: false, cardIds: false },
       strings: STRINGS,

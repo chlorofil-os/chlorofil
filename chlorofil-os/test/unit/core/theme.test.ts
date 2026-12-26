@@ -16,6 +16,8 @@ import {
   createActiveProjection,
   createSliceStore,
   workspacesReducer,
+  LOCAL_TENANT,
+  LOCAL_USER,
   type WorkspacesState,
 } from "@/core/workspaces";
 import { apply, build, registerTestTypes } from "./fixtures";
@@ -27,14 +29,17 @@ const T0 = "2026-10-27T08:00:00.000Z";
 /** Workspaces A and B, both loaded, A active, the device prefs on. */
 function twoWorkspaces(): WorkspacesState {
   return {
+    me: LOCAL_USER,
+    tenants: [LOCAL_TENANT],
+    activeTenant: "local",
     active: "A",
     spaces: {
       A: { status: "loaded", state: build(["a1", ROOT_ID]) },
       B: { status: "loaded", state: build(["b1", ROOT_ID]) },
     },
     directory: [
-      { id: "A", title: "A", createdAt: T0, openedAt: T0 },
-      { id: "B", title: "B", createdAt: T0, openedAt: T0 },
+      { id: "A", tenantId: "local", title: "A", createdAt: T0, openedAt: T0 },
+      { id: "B", tenantId: "local", title: "B", createdAt: T0, openedAt: T0 },
     ],
     device: {},
   };

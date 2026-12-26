@@ -59,14 +59,15 @@ menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their too
 
 | Group | Items |
 | --- | --- |
-| Workspaces | the active tenant's name with Switch tenant ▸ (a `menuitemradio` per tenant, `workspace.tenant.open`; more than one tenant); per workspace a `menuitemradio` (`workspace.directory.open`); New workspace…; Manage workspaces… |
+| Tenants | "Tenants · {me.name}": a `menuitemradio` per tenant (`workspace.tenant.open`, the active one checked); more than one tenant only (decision 317) |
+| Workspaces | per workspace a `menuitemradio` (`workspace.directory.open`); New workspace…; Manage workspaces… |
 | Navigate | Jump to card… (`ui.switcher.open`); Show / Hide navigation panel (`ui.panel.toggle`); Templates; Activity (`ui.activity.open`, focuses the activity card, §5.2); Notification settings… (`ui.notifications.open`); Keyboard shortcuts (`ui.shortcuts.open`, focuses the shortcuts card, §5.4); Tool approvals (`ui.approvals.open`, focuses the approvals card, §5.6); Debug (`ui.debug.open`, focuses the debug card, §5.5) |
 | View | Theme (`ui.theme.set`); Layout: Cards / Classic (`menuitemradio`, `ui.layout.set`) |
 | Data | Export (`workspace.export`), Export as Markdown, Import… (`workspace.import`) |
 | Assistant | `menuitemcheckbox` (`ui.assistant.open`; checked while an assistant card is docked, unchecking calls `ui.card.undock`) |
 | Status | save status; sync status at L2+ (non-focusable) |
 
-- From `sm`: two columns (Workspaces + Navigate | the rest), status under both. Grows to 8px
+- From `sm`: two columns (Tenants + Workspaces + Navigate | the rest), status under both. Grows to 8px
   above the viewport bottom (≥ 60vh, `menuFitBelow`), then scrolls (decision 144).
 - Save-failure banner `role="alert"`; `<html data-save-failed>` while shown.
 - Manage workspaces (decisions 108, 253): tabs **Workspaces** (open, rename, delete — confirmed,
@@ -74,11 +75,18 @@ menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their too
   one of the mount's `rootTypes`, root type) and **Members** (`workspace.members.*`: scope
   Workspace (the active workspace's root grants) or Tenant (tenant `admin` only); name, email,
   role select, Remove; invite by email; `lastOwner` / `lastAdmin` inline; read-only without the
-  role; hidden below L4). A tenant picker heads the dialog with more than one tenant. Markers
-  `activeWorkspaceBadge`, `workspacePending`. A switch announces `openedWorkspace`, a tenant switch
-  `openedTenant`.
-- Account: the panel's workspace header shows `me.name` (avatar initial) and opens the workspace
-  menu; tenant chrome (name, Switch tenant, the picker) is hidden with one tenant, and locally.
+  role; hidden below L4; decision 318: a `tablist` Workspaces | Members while
+  `workspace.members.setRole` passes `canCall`, "You" on the user's own row, Remove without a
+  confirmation, inherited roles read-only, refusals inline `role="alert"`, reloaded after each
+  write and switch). A tenant picker (`select`) heads the dialog with more than one tenant.
+  Markers `activeWorkspaceBadge`, `workspacePending`. A switch announces `openedWorkspace`, a
+  tenant switch `openedTenant` ("Opened {tenant}: {title}").
+- Account: `me.name` labels the Tenants group (decision 317); tenant chrome (the group, the
+  picker) is hidden with one tenant, and locally.
+- Empty tenant (decision 319): with no workspace in the active tenant (a switch into an empty
+  tenant, the last one lost or deleted) the shell shows a modal dialog that does not close:
+  `emptyTenantTitle` "No workspaces in {tenant}", `emptyTenantBody`, a title field and New
+  workspace (`workspace.directory.create`), and the tenant picker with more than one tenant.
 
 ### 1.4 Dock
 
@@ -386,8 +394,10 @@ For any keydown, innermost first (bubble):
   `#/s/…` / `#/settings/channels`): focus root, `replaceState` `#/`, warning `notFound` (decision
   120). Only `""`, `#`, `#/` are silent.
 - A leaf's hash focuses its parent and reveals the leaf (§2.10).
-- Several workspaces (decision 107): `#/w/<ws>`, `#/w/<ws>/c/<uuid>`; plain forms are rewritten
-  for the last active one. A listed `<ws>` opens then focuses (refused: hash put back); unlisted:
+- Several workspaces (decision 107), always since decision 250: `#/w/<ws>`, `#/w/<ws>/c/<uuid>`
+  are the canonical forms; plain forms (`#/`, `#/c/<uuid>`, `#/c/root`) are rewritten for the
+  last active one, so old card links still resolve, and "focus root, `#/`" above means
+  `#/w/<ws>`. A listed `<ws>` opens then focuses (refused: hash put back); unlisted:
   `workspaceNotFound`. Switches push one entry; links, inbox and push targets carry the workspace.
 - `createHashSync(store): () => void` (`src/core/browser/history.ts`), started once per shell
   (React `useLayoutEffect`, WC `connectedCallback`). No router.
@@ -1028,6 +1038,7 @@ follow them.
 | --- | --- |
 | Chrome | `addCard`, `addType`, `cardActions`, `cardToolbar`, `copyId`, `idCopied`, `dismissSuggestions`, `suggestedActions`, `open`, `zoomOut`, `share`, `linkCopied`, `moreCards`, `clickToRename`, `copyLinkTitle` |
 | Workspaces | `workspacesGroup`, `newWorkspace`, `manageWorkspaces`, `manageWorkspacesTitle`, `openedWorkspace`, `workspaceNotFound`, `deleteWorkspace`, `deleteWorkspaceConfirm`, `switchToWorkspace`, `newWorkspacePlaceholder`, `addWorkspace`, `activeWorkspaceBadge`, `workspacePending`, `importIntoNew`, `importIntoCurrent` |
+| Tenants, members | `tenantsGroup`, `openedTenant`, `tenantPicker`, `workspacesTab`, `membersTab`, `membersScope`, `membersScopeWorkspace`, `membersScopeTenant`, `membersEmpty`, `membersLoading`, `membersYou`, `memberRoleOf`, `memberRemove`, `memberRemoveOf`, `memberInviteEmail`, `memberInviteRole`, `memberInvite`, `memberReadOnly`, `memberInherited`, `membersLastOwner`, `membersLastAdmin`, `membersNotAllowed`, `membersFailed`, `roleMember`, `roleAdmin`, `emptyTenantTitle`, `emptyTenantBody` |
 | Menu, panel | `workspaceMenu`, `workspaceMenuOf`, `navigateGroup`, `themeGroup`, `layoutGroup`, `themeDark`, `themeLight`, `themeSystem`, `switchToDark`, `switchToLight`, `workspaceNav`, `showPanel`, `hidePanel`, `keepPanelOpen`, `resizePanel`, `jumpShort`, `pinnedSection`, `recentSection`, `hiddenPath`, `showHiddenPath`, `layoutCards`, `layoutClassic` |
 | Dock | `dockToSide`, `undock`, `docked`, `showInDock`, `resizeDock` |
 | Save, boot | `saved`, `notSaved`, `saveError` (the `chlorofil-save-error` event keeps core's English), `bootFailed`, `tryAgain`, `sizeWarning`, `cacheFailed` |

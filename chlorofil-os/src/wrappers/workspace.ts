@@ -9,8 +9,7 @@
  * A property is set only when its value changes identity, so a re-render passing the same objects
  * never restarts the shell (each property set does, spec 09-architecture §5.2); an unset
  * `registry` or `options` is the shared empty value. An attribute is written as the element reads
- * it: `workspaces` present or absent, `layout-user-can-change` `"true"` / `"false"`, the rest as
- * text, `undefined` removing it.
+ * it: `layout-user-can-change` `"true"` / `"false"`, the rest as text, `undefined` removing it.
  */
 import {
   type ErrorInfo,
@@ -41,8 +40,7 @@ export type WorkspaceRouting = "hash" | "none";
 export interface WorkspaceProperties {
   /** Card types registered while the element is connected. */
   readonly registry?: ChlorofilWorkspace["registry"] | undefined;
-  readonly storage?: ChlorofilWorkspace["storage"] | undefined;
-  /** More than one workspace on this directory. */
+  /** The workspaces' directory (decision 250), over `options.directory`. */
   readonly directory?: ChlorofilWorkspace["directory"] | undefined;
   /** The boot and shell options of the React mount; the attribute inputs win over them. */
   readonly options?: ChlorofilWorkspace["options"] | undefined;
@@ -52,14 +50,12 @@ export interface WorkspaceProperties {
 
 /** The element's attributes (spec 09-architecture §5.2) as camelCase inputs. */
 export interface WorkspaceAttributes {
-  /** `storage-key`, default `chlorofil:workspace`. */
-  readonly storageKey?: string | undefined;
+  /** `storage-prefix`, the local directory's key prefix, default `chlorofil`. */
+  readonly storagePrefix?: string | undefined;
   readonly routing?: WorkspaceRouting | undefined;
   readonly layout?: ShellLayout | undefined;
   /** `layout-user-can-change`, default true. */
   readonly layoutUserCanChange?: boolean | undefined;
-  /** More than one workspace: the local directory, or the backend's with `options.backend`. */
-  readonly workspaces?: boolean | undefined;
   /** The active workspace the host sets; a change opens it. */
   readonly workspaceId?: string | undefined;
   /** The motion scale (decision 207), over `options.motionScale`; applies in place. */
@@ -74,7 +70,6 @@ export type WorkspaceAttributeKey = keyof WorkspaceAttributes;
 
 export const WORKSPACE_PROPERTY_KEYS: readonly WorkspacePropertyKey[] = [
   "registry",
-  "storage",
   "directory",
   "options",
   "iconResolver",
@@ -82,11 +77,10 @@ export const WORKSPACE_PROPERTY_KEYS: readonly WorkspacePropertyKey[] = [
 
 /** Each attribute input and the attribute it writes. */
 export const WORKSPACE_ATTRIBUTE_NAMES: Readonly<Record<WorkspaceAttributeKey, string>> = {
-  storageKey: "storage-key",
+  storagePrefix: "storage-prefix",
   routing: "routing",
   layout: "layout",
   layoutUserCanChange: "layout-user-can-change",
-  workspaces: "workspaces",
   workspaceId: "workspace-id",
   motionScale: "motion-scale",
 };
@@ -140,12 +134,10 @@ export function workspacePropertyValue<K extends WorkspacePropertyKey>(
 }
 
 /** An attribute input as the attribute's text; undefined = the attribute absent. */
-export function workspaceAttributeValue<K extends WorkspaceAttributeKey>(
-  key: K,
-  value: WorkspaceAttributes[K],
+export function workspaceAttributeValue(
+  value: WorkspaceAttributes[WorkspaceAttributeKey],
 ): string | undefined {
   if (value === undefined) return undefined;
-  if (key === "workspaces") return value ? "" : undefined;
   return String(value);
 }
 
@@ -156,7 +148,7 @@ export function workspaceAttributes(
   return Object.fromEntries(
     WORKSPACE_ATTRIBUTE_KEYS.map((key) => [
       WORKSPACE_ATTRIBUTE_NAMES[key],
-      workspaceAttributeValue(key, inputs[key]),
+      workspaceAttributeValue(inputs[key]),
     ]),
   );
 }
@@ -178,7 +170,7 @@ export function setWorkspaceAttribute<K extends WorkspaceAttributeKey>(
   value: WorkspaceAttributes[K],
 ): void {
   const name = WORKSPACE_ATTRIBUTE_NAMES[key];
-  const next = workspaceAttributeValue(key, value) ?? null;
+  const next = workspaceAttributeValue(value) ?? null;
   if (el.getAttribute(name) === next) return;
   if (next === null) el.removeAttribute(name);
   else el.setAttribute(name, next);

@@ -236,6 +236,7 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
   onError: (error: unknown) => void = console.error,
 ): ContextBuilder<ContextBySize[S]> {
   const { store, registry } = host;
+  const workspaceId = registry.activeWorkspace() ?? "";
   const controller = new AbortController();
   const { signal } = controller;
   const reportError = (error: unknown): void => {
@@ -621,6 +622,7 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
     }
     const base = {
       id,
+      workspaceId,
       meta,
       theme: Object.freeze({ mode }),
       signal,

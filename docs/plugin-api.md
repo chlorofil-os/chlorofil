@@ -39,7 +39,8 @@ schemas in the [07-commands §10](../specs/spec/07-commands.md) subset; an optio
 objects:
 `mount(container, ctx) → { update(ctx), unmount() }`, with `ctx` per size:
 
-- Every size (`BaseContext`) — `id`, `meta`, `theme`, `signal`, `navigate`, `zoomOut`,
+- Every size (`BaseContext`) — `id`, `workspaceId` (the card's workspace, decision 299), `meta`,
+  `theme`, `signal`, `navigate`, `zoomOut`,
   `reportError`, `notify({ level, text, action?, sticky? })` (`ui.notify` about this
   card, a toast in the shell; the notice id or a `Refusal`), and `call(tool, args?)` (below).
 - `IconContext` — nothing more (the reference shell draws icons itself from `icon`).
@@ -439,13 +440,11 @@ Read the theme tokens (`THEME_TOKENS`, `CHLOROFIL_TOKENS`) as CSS custom propert
 
 ## Mounting with an app's own storage keys
 
-`@chlorofil-os/react` exports `mountChlorofil` and the local storage factories
-([09-architecture §5.1](../specs/spec/09-architecture.md);
-`import { mountChlorofil, createLocalStorageAdapter, createLocalAuditStorage } from
-"@chlorofil-os/react"`):
-`createLocalStorageAdapter(key?)` for the workspace (default `chlorofil:workspace`) and
-`createLocalAuditStorage(key?)` for the audit log (default `chlorofil:audit:local`), passed as
-`storage: { workspace, audit }`. It also exports the built-in type definitions an app with
+`@chlorofil-os/react` exports `mountChlorofil`, the local storage factories and the fixed
+directory ([09-architecture §5.1](../specs/spec/09-architecture.md); decision 250):
+`createLocalStorageAdapter(key)` for the workspace and `createLocalAuditStorage(key)` for the
+audit log, passed as `directory: createFixedWorkspaceDirectory({ workspace, audit })`, a
+directory of that one workspace. It also exports the built-in type definitions an app with
 `builtInTypes: false` registers selectively (`containerType`, `noteType`, `linkType`, `trashType`,
 `templatesType`, `queryType`, `fileType`, `assistantType`, `appType`, `activityType`, and `dockType`, which a
 mount with a dock needs registered) and the ids core does not

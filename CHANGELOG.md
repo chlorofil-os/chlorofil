@@ -11,6 +11,43 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
+### Added
+
+- **Tenants and members** (decisions 248–253, 311–319): every workspace belongs to a tenant, and a
+  user's access is a root grant plus a tenant role. With `backend`, `GET /me` names the user and
+  their tenants; the directory lists the active tenant's workspaces. More than one tenant adds a
+  Tenants group to the workspace menu and a tenant picker to Manage workspaces; a Members tab
+  (invite, change a role, remove) shows while the backend offers member writes; a tenant with no
+  workspaces shows an empty state offering New workspace. Tools `workspace.tenant.{list,get,open,
+  create}` and `workspace.members.{list,invite,setRole,remove}`; the directory tools take
+  `tenantId`. All shells.
+- **Lost access and deleted workspaces** (decisions 252, 300, 314, 320): directory events re-list
+  the workspaces; a 410 `workspace-gone` (told apart by its problem type) stops that workspace's
+  sync for good, moves the tab to another workspace with a notice and drops the local copy, never
+  re-seeding it. In document mode the gone workspace is reported once.
+- **Root types per workspace** (decision 298): `rootTypes` lists the types a workspace's root may
+  have (default `[rootType]`); a workspace entry may name its own `rootType`.
+- **`ctx.workspaceId`** (decision 299) in every view context.
+- Contract: tenants, members, `/me.tenants`, directory events and `workspace-gone` in
+  `contract/openapi.yaml`, with OpenAPI links from each create to its reads and writes (decision
+  301); a read's ETag is carried into its writes' `If-Match`. The contract fake serves two tenants,
+  `acme` and `globex` (`--tenants`, decision 312).
+
+### Changed
+
+- **Multi-workspace is always on** (decision 250). The boot options `storage` and `workspaces` are
+  gone: pass `directory` (a `WorkspaceDirectory`; `createFixedWorkspaceDirectory(storage)` keeps
+  one workspace on the app's own keys) and `maxLoaded` (default 5) at the top level. A `directory`
+  wins over `backend`. The boot result's `workspaces` handle is always present. WC: `directory`
+  prop, `storage-prefix` attribute.
+- Local storage keys: each workspace under `chlorofil:workspace:<id>` and `chlorofil:audit:<id>`,
+  the directory under `chlorofil:tenant:*`. Data under the old one-workspace keys
+  (`chlorofil:workspace`, `chlorofil:audit:local`, `chlorofil:workspaces:*`) is not migrated.
+- Links carry the workspace: `#/w/<workspace>/c/<card>`; an old `#/c/<card>` link still opens and
+  is rewritten.
+
 ## [0.6.1] - 2026-12-26
 
 ### Fixed

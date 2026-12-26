@@ -267,9 +267,9 @@ for (const [id, kind] of [
       `${id} workspace.export and workspace.export.markdown return files (decision 167) the shell downloads for a ui call through the same path (${kind}): the chlorofil.workspace JSON and the outline; an assistant call gets the Markdown as the result's file, no download`,
       () => ({
         ok:
-          /^chlorofil-workspace-\d{4}-\d{2}-\d{2}\.json$/.test(exported?.name ?? "") &&
+          /^chlorofil-chlorofilos-workspace-\d{4}-\d{2}-\d{2}\.json$/.test(exported?.name ?? "") &&
           exportBody?.format === "chlorofil.workspace" &&
-          /^chlorofil-workspace-\d{4}-\d{2}-\d{2}\.md$/.test(markdown?.name ?? "") &&
+          /^chlorofil-chlorofilos-workspace-\d{4}-\d{2}-\d{2}\.md$/.test(markdown?.name ?? "") &&
           (markdown?.bytes.toString("utf8") ?? "").startsWith("# ") &&
           mdQuiet === null &&
           mdAssistant?.file?.mime === "text/markdown" &&

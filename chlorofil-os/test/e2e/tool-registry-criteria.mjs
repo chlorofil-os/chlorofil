@@ -14,19 +14,19 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import {
   BASE_URL,
-  REPO,
-  V3_KEY,
   consoleCheck,
   createReporter,
   frames,
+  freePort,
+  J,
   launch,
   openStage,
-  waitStage,
-  J,
-  sleep,
   registryCall,
+  REPO,
+  sleep,
   untilWith,
-  freePort,
+  V3_KEY,
+  waitStage,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";
 
@@ -262,11 +262,10 @@ if (want("E3")) {
   });
   await block("E3", { seeds: { [V3_KEY]: seed } }, async ({ page }) => {
     const shown = await waitStage(page, trash.id, 5000);
-    await call(page, "ui.panel.toggle", { open: true });
+    await call(page, "workspace.card.rename", { cardId: parent.children[0].id, title: "Saved" });
     const stored = await until(async () => {
       const raw = await page.evaluate((key) => localStorage.getItem(key), V3_KEY);
-      const ui = JSON.parse(raw ?? "{}").ui;
-      return ui?.panelVisible === true ? ui : null;
+      return raw?.includes('"Saved"') ? JSON.parse(raw).ui : null;
     }, 5000);
     R.record(
       "E3 a stored workspace focused on a card in trash boots focused on its bin, the trash (spec 01-model §3 repairUi); Recent and the expanded rows hold no trashed card",

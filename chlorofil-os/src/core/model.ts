@@ -490,6 +490,12 @@ export interface SyncStatus {
    * role of its nearest ancestor-or-self listed (`selectRole`).
    */
   readonly access?: { readonly roles: Readonly<Record<CardId, Role | null>> };
+  /**
+   * The backend no longer serves this workspace to the caller (spec 06-persistence-sync §9.6,
+   * decision 314): `deleted` after a 410 `workspace-gone` (the device cache is cleared), `lost`
+   * after a 403 `not-member`. The adapter stops for good; the boot drops the workspace.
+   */
+  readonly gone?: "deleted" | "lost";
 }
 
 /**

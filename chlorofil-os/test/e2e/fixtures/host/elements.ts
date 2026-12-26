@@ -7,7 +7,7 @@
  * §5). `?routing=none` sets `routing="none"`, `?layout=classic` the developer layout;
  * `?backend=<base URL>&ws=<workspace id>[&token=<bearer token>][&poll=<seconds>]` the `backend`
  * option, as the backend variant of the React host (test/e2e/setup.mjs); `?reset`, `?workspace=<name>`,
- * `?workspaces` (the `workspaces` attribute), `?motion=<n>` (the `motion-scale` attribute),
+ * `?maxLoaded=<n>` (`options.maxLoaded`), `?motion=<n>` (the `motion-scale` attribute),
  * `?tiles=<json>` (`options.tiles`) and `?strings=<json>` (`options.strings`) and `?locale=`
  * (`options.locale`) as on the React host page (src/devParams.ts).
  */
@@ -24,7 +24,7 @@ import {
   localeAsked,
   stringsAsked,
   tilesAsked,
-  workspacesAsked,
+  maxLoadedAsked,
   webmcpToolsAsked,
 } from "@/devParams";
 import { defineChlorofilElements } from "@/elements/workspace";
@@ -40,7 +40,7 @@ const layout = query.get("layout");
 if (layout) workspace.setAttribute("layout", layout);
 const motionScale = motionScaleAsked();
 if (motionScale !== undefined) workspace.setAttribute("motion-scale", String(motionScale));
-const workspaces = workspacesAsked();
+const maxLoaded = maxLoadedAsked();
 const flags = flagsAsked();
 const chrome = chromeAsked();
 const dock = dockAsked();
@@ -61,7 +61,7 @@ const backend = backendUrl
     }
   : undefined;
 if (
-  typeof workspaces === "object" ||
+  maxLoaded !== undefined ||
   flags ||
   chrome ||
   dock ||
@@ -73,7 +73,7 @@ if (
   backend
 ) {
   workspace.options = {
-    ...(typeof workspaces === "object" ? { workspaces } : {}),
+    ...(maxLoaded !== undefined ? { maxLoaded } : {}),
     ...(flags ? { flags } : {}),
     ...(chrome ? { chrome } : {}),
     ...(dock ? { dock } : {}),
@@ -85,7 +85,6 @@ if (
     ...(backend ? { backend } : {}),
   };
 }
-if (workspaces === true) workspace.setAttribute("workspaces", "");
 workspace.iconResolver = (name) => ICON_MARKUP[name] ?? "";
 workspace.addEventListener(THEME_CHANGE_EVENT, (event) => {
   const detail: unknown = event instanceof CustomEvent ? event.detail : undefined;

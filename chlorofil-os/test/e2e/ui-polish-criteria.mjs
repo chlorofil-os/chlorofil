@@ -25,6 +25,7 @@
 import {
   BASE_URL,
   captureConsole,
+  cardHash,
   consoleCheck,
   createReporter,
   frames,
@@ -923,7 +924,7 @@ for (const { id: kind } of shellHosts()) {
         h.backStage === t.F &&
         vt(h.forward) &&
         h.forwardStage === h.kid &&
-        h.hash === `#/c/${h.kid}`,
+        h.hash === cardHash(h.kid),
       J(h),
     );
     await trailCheck(kind, page);
