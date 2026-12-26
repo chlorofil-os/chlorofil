@@ -42,7 +42,12 @@ booted store and command registry, `undefined` until the boot resolves; the same
 `localStorage` under the `chlorofil:*` keys, the `cards` layout.
 
 ```ts
-import { createLocalAuditStorage, createLocalStorageAdapter, mountChlorofil } from "@chlorofil-os/react";
+import {
+  createFixedWorkspaceDirectory,
+  createLocalAuditStorage,
+  createLocalStorageAdapter,
+  mountChlorofil,
+} from "@chlorofil-os/react";
 import "@chlorofil-os/react/theme.css";
 import "./index.css";
 
@@ -50,10 +55,10 @@ const root = document.getElementById("root");
 if (!root) throw new Error("no #root");
 
 const mount = mountChlorofil(root, {
-  storage: {
+  directory: createFixedWorkspaceDirectory({
     workspace: createLocalStorageAdapter("my-app:workspace"),
     audit: createLocalAuditStorage("my-app:audit"),
-  },
+  }),
   layout: { default: "classic", userCanChange: true },
   chrome: { numbers: false, cardIds: false },
   onError: (error, info) => console.error(info.phase, info.cardId, error),
@@ -64,14 +69,15 @@ Options (`MountOptions`, [09-architecture §5.1](../specs/spec/09-architecture.m
 
 | Option | What |
 | --- | --- |
-| `storage` | `{ workspace, audit }`; default the app's `chlorofil:*` keys |
-| `backend` | `{ baseUrl, workspaceId, credentials?, getToken?, pollSeconds? }`: store the workspace on a backend implementing [the contract](../contract/) (L0–L5); `storage` wins |
+| `directory` | the workspace directory (decision 250); default the local one on the `chlorofil:*` keys, or the backend's with `backend`. `createFixedWorkspaceDirectory({ workspace, audit })` is one workspace on the app's own storage |
+| `backend` | `{ baseUrl, workspaceId, credentials?, getToken?, pollSeconds? }`: store the workspaces on a backend implementing [the contract](../contract/) (L0–L5); `directory` wins |
+| `maxLoaded` | how many workspaces stay loaded (default 5) |
 | `seed` | `(registry) => void \| Promise<void>`: builds a fresh workspace through registry calls |
 | `rootType` | the root card's type in a fresh workspace (default `container`; must be registered) |
+| `rootTypes` | the root types a workspace may have (default `[rootType]`; decision 298); a directory entry's `rootType` picks one |
 | `builtInTypes` | `false`: register none of the built-in types, only the app's (and any of `containerType`, `noteType`, `linkType`, `trashType`, `templatesType`, `queryType`, `fileType`, `assistantType`, `appType`, `activityType` from `@chlorofil-os/react`) |
 | `flags` | feature flags, each off unless set: `external.webmcp` (WebMCP), `iframe.appTools` (tools an app declares), `assistant.a2ui` (the declarative `a2ui` card), `assistant.htmlApps` (inline-HTML apps from the assistant); dev builds also take `?flags=a,b` |
 | `webmcpTools` | `{ fromOrigins, source? }`: offer the WebMCP tools those origins expose to this page as `workspace.webmcp.list` / `.call`, each origin used only after the user consents (decision 308) |
-| `workspaces` | `true` or `{ directory?, maxLoaded? }`: more than one workspace |
 | `layout` | `{ default: "cards" \| "classic", userCanChange }` |
 | `motionScale` | every motion's duration times this (default 1; 1.5 slower, 0.5 faster, 0 none); sets `--chlorofil-motion-scale` on the container, which page CSS on any ancestor can set instead (DS [§1.7](../specs/design-system.md)). The card that morphs on a zoom is `card`-coloured with no edge; page CSS sets `--chlorofil-zoom-surface` (a fill) and `--chlorofil-zoom-edge` (a `box-shadow`) to tint it, e.g. `color-mix(in srgb, hsl(var(--card)), hsl(var(--primary)) 14%)` and `0 0 0 1px hsl(var(--primary) / 0.45)` |
 | `chrome`, `strings` | which chrome shows (`numbers`, `cardIds`, `cardIdLine`, `crumbTrail`, `openGlyph`, `dragOpacity`, `dragSourceOpacity`; spec [05-shell §4.1](../specs/spec/05-shell.md)), and the shell's wording |
@@ -138,14 +144,14 @@ Each package has the same exports under its own name. With `<fw>` one of `vue`, 
 
 | Import | What |
 | --- | --- |
-| `@chlorofil-os/<fw>` | the mount, the binding and adapter, and the host API of `@chlorofil-os/react`: `createLocalStorageAdapter`, `createLocalAuditStorage`, the workspace directories, the built-in type definitions and ids (`noteType`, `NOTE_TYPE`, …), `MountOptions` and the shell option types |
+| `@chlorofil-os/<fw>` | the mount, the binding and adapter, and the host API of `@chlorofil-os/react`: `createLocalStorageAdapter`, `createLocalAuditStorage`, the workspace directories (`createFixedWorkspaceDirectory`, …), the built-in type definitions and ids (`noteType`, `NOTE_TYPE`, …), `MountOptions` and the shell option types |
 | `@chlorofil-os/<fw>/icons` | `shellIconResolver` (`(name) => svg markup`, "" for an unknown name) and `SHELL_ICONS`, the table it reads: the Lucide icons the shell and the built-in types draw |
 | `@chlorofil-os/<fw>/tailwind-preset` | the `chlorofil` Tailwind 3 preset (default export) and `chlorofilContent`, the package's built files |
 | `@chlorofil-os/<fw>/theme.css` | the default `:root` / `.dark` token blocks |
 
 ### Entry file
 
-Card types register before the mount; `storage` puts the workspace under the host's own keys;
+Card types register before the mount; a fixed `directory` puts the workspace under the host's own keys;
 `seed` builds a fresh workspace through registry calls; `iconResolver` draws the icons.
 
 **Vue**
@@ -154,6 +160,7 @@ Card types register before the mount; `storage` puts the workspace under the hos
 // src/main.ts
 import { type CommandRegistry, ROOT_ID } from "@chlorofil-os/core";
 import {
+  createFixedWorkspaceDirectory,
   createLocalAuditStorage,
   createLocalStorageAdapter,
   mountChlorofilVue,
@@ -175,10 +182,10 @@ const root = document.getElementById("root");
 if (!root) throw new Error("no #root");
 
 const mount = mountChlorofilVue(root, {
-  storage: {
+  directory: createFixedWorkspaceDirectory({
     workspace: createLocalStorageAdapter("my-app:workspace"),
     audit: createLocalAuditStorage("my-app:audit"),
-  },
+  }),
   seed,
   iconResolver: shellIconResolver,
 });
@@ -273,10 +280,11 @@ defineChlorofilElements();
 <chlorofil-workspace layout="classic" style="display: block; height: 100vh"></chlorofil-workspace>
 ```
 
-Attributes: `storage-key` (default `chlorofil:workspace`), `routing` (`hash` or `none` when the
-host owns the URL), `layout` (`cards` or `classic`), `layout-user-can-change`, `workspaces`,
-`workspace-id`, `motion-scale` (the `motionScale` option). Properties: `options` (the React mount's options without `builtInTypes`; the
-attributes win), `storage`, `directory`, `iconResolver` (`(name) => svg markup`); read-only
+Attributes: `storage-prefix` (the local directory's key prefix, default `chlorofil`), `routing`
+(`hash` or `none` when the host owns the URL), `layout` (`cards` or `classic`),
+`layout-user-can-change`, `workspace-id`, `motion-scale` (the `motionScale` option). Properties:
+`options` (the React mount's options without `builtInTypes`; the attributes win), `directory`,
+`iconResolver` (`(name) => svg markup`); read-only
 `store` and `commands`. Events: the outbound `chlorofil-*` events and `error`. Without a bundler,
 an import map resolves `@chlorofil-os/core`, `@chlorofil-os/core/` and `@chlorofil-os/elements`
 to the packages' `dist/` files.
@@ -284,9 +292,9 @@ to the packages' `dist/` files.
 ## Use the Web Components shell from Vue, Svelte, Solid or Lit
 
 Each framework package wraps `<chlorofil-workspace>` (spec 09-architecture §5.5) and depends on
-`@chlorofil-os/elements`. Props are the element's inputs in camelCase (`options`, `storage`,
-`directory`, `iconResolver`, `registry`, `storageKey`, `routing`, `layout`,
-`layoutUserCanChange`, `workspaces`, `workspaceId`, `motionScale`); events carry the event's
+`@chlorofil-os/elements`. Props are the element's inputs in camelCase (`options`,
+`directory`, `iconResolver`, `registry`, `storagePrefix`, `routing`, `layout`,
+`layoutUserCanChange`, `workspaceId`, `motionScale`); events carry the event's
 `detail`. Register the card types first, as for the element.
 
 ```ts
@@ -330,6 +338,27 @@ The element needs a size: `class` reaches it in Vue, Svelte and Solid; the Lit e
 styles, so size it and the element inside it (e.g. `display: block; height: 100vh` on both).
 Angular: use `<chlorofil-workspace>` itself with
 `CUSTOM_ELEMENTS_SCHEMA`.
+
+## Workspaces, tenants and members
+
+Every mount is multi-workspace (decision 250): a user works in a workspace, and every workspace
+belongs to one tenant (decisions 248, 249). Locally there is one implicit tenant and user,
+`local`, with every role, so no tenant chrome shows. With `backend`, `GET /me` names the user and
+their tenants; the workspace directory lists the active tenant's workspaces.
+
+- More than one tenant: the workspace menu gets a Tenants group and Manage workspaces a tenant
+  picker (decision 317); both call `workspace.tenant.open`.
+- Members: Manage workspaces gets a Members tab while the backend offers member writes (L4
+  share, or tenant members), listing the active workspace's root grants and, for a tenant
+  `admin`, the tenant's members; invite, change a role, remove (decision 318). The same as tools:
+  `workspace.members.{list,invite,setRole,remove}`, `workspace.tenant.{list,get,open,create}`.
+- Lost access or a deleted workspace (410 `workspace-gone`): the tab moves to another workspace
+  with a notice and the local copy is dropped, never re-seeded (decisions 300, 314). A tenant
+  left without workspaces shows the empty state, which offers New workspace (decision 319).
+
+Links carry the workspace: `#/w/<workspace>/c/<card>`; an old `#/c/<card>` link still opens and is
+rewritten (decision 250). Spec: [01-model §9](../specs/spec/01-model.md),
+[05-shell §1.3](../specs/spec/05-shell.md), [06-persistence-sync §1.4](../specs/spec/06-persistence-sync.md).
 
 ## Configure tile grids
 

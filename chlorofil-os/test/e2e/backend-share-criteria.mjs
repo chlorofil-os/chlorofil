@@ -394,7 +394,7 @@ async function shareSuite() {
     const landed = await openPage(B.context, "B", "b", `#/s/${token}`);
     const hash = await waitFor(async () => {
       const h = await landed.evaluate(() => location.hash);
-      return h === `#/c/${Y}` && (await stageId(landed)) === Y ? h : null;
+      return h === `#/w/${WS}/c/${Y}` && (await stageId(landed)) === Y ? h : null;
     }, 15000);
     const renamable = await waitFor(
       async () =>
@@ -410,7 +410,7 @@ async function shareSuite() {
       10000,
     );
     await R.check(
-      "E2a A creates an editor link on Project Y; B opens the copied #/s/<token> URL: lands on Project Y, the URL becomes #/c/<uuid>, B can rename (the server has it)",
+      "E2a A creates an editor link on Project Y; B opens the copied #/s/<token> URL: lands on Project Y, the URL becomes #/w/<ws>/c/<uuid>, B can rename (the server has it)",
       () => ({
         ok:
           !!token &&
@@ -446,9 +446,9 @@ async function shareSuite() {
     );
     const after = await again.evaluate(() => location.hash);
     await R.check(
-      'E2b A revokes the link; B opening it again sees "This link has expired" and focus goes to root',
+      'E2b A revokes the link; B opening it again sees "This link has expired" and focus goes to root (#/w/<ws>)',
       () => ({
-        ok: !!revoked && !!expired && (after === "#/" || after === ""),
+        ok: !!revoked && !!expired && after === `#/w/${WS}`,
         detail: J({ revoked: !!revoked, expired: !!expired, hash: after }),
       }),
     );
@@ -927,10 +927,10 @@ async function shareSuite() {
     await C.page.keyboard.press("Escape");
     const shareCalls = fakeLog.filter((l) => /\/(permissions|grants|links)/.test(l));
     await R.check(
-      'E4 fake at L3 (no L4): Share copies #/c/<uuid> as without a backend (clipboard = <origin><path>#/c/<uuid>, "Link copied", no dialog, no share request; card menu row 3 is Copy link)',
+      'E4 fake at L3 (no L4): Share copies the card link as without a backend (clipboard = <origin><path>#/w/<ws>/c/<uuid>, "Link copied", no dialog, no share request; card menu row 3 is Copy link)',
       () => ({
         ok:
-          clip === `${app.url}#/c/${Y}` &&
+          clip === `${app.url}#/w/${WS}/c/${Y}` &&
           !!label &&
           dialogs === 0 &&
           shareCalls.length === 0 &&

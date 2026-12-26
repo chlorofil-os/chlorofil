@@ -15,6 +15,8 @@ import {
   type CommandRegistry,
   onCardTypesChanged,
   type Value,
+  type WorkspacesState,
+  type WorkspacesStore,
   type WorkspaceState,
   type WorkspaceStore,
 } from "@/core";
@@ -44,6 +46,18 @@ export function workspaceCurrent<T>(
   sel: (state: WorkspaceState) => T,
 ): Current<T> {
   return fromStore(workspaceReadable(store, sel));
+}
+
+/** The workspaces root state (directory, tenants, user); null without a workspace directory. */
+export function workspacesCurrent(
+  root: WorkspacesStore | undefined,
+): Current<WorkspacesState | null> {
+  return root
+    ? currentOf(
+        () => root.getState(),
+        (changed) => root.subscribe(changed),
+      )
+    : { current: null };
 }
 
 /** A core `Value` (presentation state that is not workspace state). */

@@ -54,6 +54,7 @@ import {
 import { nothingFocused } from "@/lib/dom";
 import { focusStageHeading, tileSelector } from "@/shell-common/stageHeading";
 import { hashWorkspaces } from "@/shell-common/workspaces";
+import { EmptyTenantDialog } from "./Tenancy";
 import {
   dragStyleOf,
   numberShown,
@@ -669,6 +670,7 @@ export function Shell({
         }}
         onClose={dialogs.answerConfirm}
       />
+      <EmptyTenantDialog strings={strings} />
     </div>
   );
 }

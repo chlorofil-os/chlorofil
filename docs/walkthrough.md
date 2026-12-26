@@ -38,18 +38,20 @@ card the URL hash names.
    `/test/e2e/out/workspaces/<name>.json`, checks it as an import, saves it with an import's UI state and
    clears the audit log. Both strip the parameter and the hash — `main.tsx` `resetIfAsked`,
    `loadWorkspaceIfAsked` ([06-persistence-sync §2.1](../specs/spec/06-persistence-sync.md))
-2. Dev builds: `?workspaces` becomes the mount option `workspaces`; the e2e fixture types register
-   after the mount — `main.tsx`, `devParams.ts` `workspacesAsked`
+2. Dev builds: `?maxLoaded=<n>` becomes the mount option `maxLoaded`; the e2e fixture types
+   register after the mount — `main.tsx`, `devParams.ts` `maxLoadedAsked`
 3. Built-in types registered, root type checked (throws if unregistered), `createBoot` made, React
    root rendered in StrictMode — `mount.tsx` `mountChlorofil`, `builtins/register.ts`
    `registerTypesFor` ([09-architecture §5](../specs/spec/09-architecture.md))
 4. Until the boot resolves a blank frame renders; a failed boot shows `BootFailure` with Try again
    and calls `onError` — `state/WorkspaceProvider.tsx` `WorkspaceProvider`
    ([09-architecture §5](../specs/spec/09-architecture.md))
-5. Boot (once per page): load `chlorofil:workspace` (missing/invalid → fresh, unreadable → fresh +
-   `unavailable`), root-type mismatch → fresh, fresh clears the audit log and runs `seed` —
-   `shell-common/boot.ts` `createBoot`, `core/browser/storage.ts` `loadWorkspace`,
-   `createLocalStorageAdapter` ([06-persistence-sync §2.2](../specs/spec/06-persistence-sync.md))
+5. Boot (once per page): list the directory (tenant `local`; an empty one gets a first
+   workspace), load the last active workspace's `chlorofil:workspace:<id>` (missing/invalid →
+   fresh, unreadable → fresh + `unavailable`), a root outside `rootTypes` → fresh, fresh clears
+   the audit log and runs `seed` on the first workspace — `shell-common/boot.ts` `createBoot`,
+   `shell-common/workspacesBoot.ts` `bootWorkspaces`, `core/browser/storage.ts` `loadWorkspace`,
+   `core/browser/workspaces.ts` `createLocalWorkspaceDirectory` ([06-persistence-sync §2.2](../specs/spec/06-persistence-sync.md))
 6. Store, audit log and command registry created; `workspace.*`, template and `card.<type>.*` tools
    registered; trash purged now and hourly — `shell-common/boot.ts` `createBoot`, `registerTools`,
    `purgeTrash` ([07-commands](../specs/spec/07-commands.md),

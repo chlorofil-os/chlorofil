@@ -105,9 +105,12 @@ migration). First boot stores tenant `local` and one seeded workspace. `Workspac
 (§5.5); each backend workspace has its own adapter, audit stays local; only the active one is live.
 A workspace switch flushes the active slice and is refused `notSaved` when that fails; a tenant
 switch flushes every loaded slice (`notSaved` likewise), unloads them and opens the new tenant's
-last active workspace. The backend directory follows the user stream (`directory.changed`,
-`membership.changed`, §9.6) where the backend offers it, else it polls `GET /workspaces` as
-before. Another tab's directory and
+last active workspace (an empty tenant opens its empty state, no workspace created; decision 319). The backend directory (decision 313)
+reads the user and tenants from `GET /me`, keeps the active tenant on `chlorofil:tenant:active`
+(the first of `me.tenants` when the stored one is gone), lists `GET /workspaces?tenant=` and
+creates with `tenantId`; without a signed-in user it stays on tenant `local`, unscoped. It follows
+the user stream (`directory.changed`, `membership.changed`, §9.6) where the backend offers
+`directoryEvents`, re-listing on each and on the first connect. Another tab's directory and
 device prefs apply (theme rule included); each tab keeps its own active tenant and workspace.
 
 ## 2 Load
@@ -141,8 +144,9 @@ on the only listed workspace when nothing valid is stored for it (a fixed direct
 
 ### 3.1 JSON
 
-- **Export** (`Download`): `chlorofil-workspace-YYYY-MM-DD.json` (multi-workspace
-  `chlorofil-<title slug>-YYYY-MM-DD.json`) = `{ format: "chlorofil.workspace", exportedAt, tree }`;
+- **Export** (`Download`): `chlorofil-<title slug>-YYYY-MM-DD.json`, the workspace's title
+  (always several workspaces, decision 250; `chlorofil-workspace-YYYY-MM-DD.json` for an empty
+  slug) = `{ format: "chlorofil.workspace", exportedAt, tree }`;
   no `ui`, no version; flushed first; a file result (decision 167) the shell downloads for caller
   `ui`. Blobs export as references (§10).
 - **Import** (`Upload`, root empty state): `importNotJson`, `format` check, `parseTree` (unique
@@ -213,10 +217,10 @@ unadvertised one is 501 `not-implemented`. The client uses only advertised level
 | Level | Requires | Operations |
 | --- | --- | --- |
 | L0 Document | — | `GET /capabilities`; `GET`/`PUT …/document` |
-| L1 Tree | L0 | `GET`/`POST /workspaces`; `GET`/`DELETE /workspaces/{ws}`; `GET …/cards/{id}?depth`; `POST …/cards`; `PATCH`/`DELETE …/cards/{id}`; `POST …/cards/{id}/move`; `GET …/schemas` |
+| L1 Tree | L0 | `GET`/`POST /workspaces`; `GET`/`DELETE /workspaces/{ws}`; `GET …/cards/{id}?depth`; `POST …/cards`; `PATCH`/`DELETE …/cards/{id}`; `POST …/cards/{id}/move`; `GET …/schemas`; `GET /tenants`, `GET`/`PATCH /tenants/{tenantId}`, `POST /tenants` (feature `tenantCreate`) |
 | L2 Sync | L1 | `GET …/sync/pull?checkpoint&limit` → `{ changes, checkpoint, hasMore }`; `POST …/sync/push` → `{ applied, conflicts, rejected }` |
 | L3 Stream | L2 | `GET …/sync/stream` (SSE); `POST …/sync/stream-ticket` |
-| L4 Share | L1 | grants, links, `POST /links/{token}`, `GET …/cards/{id}/permissions`, `GET …/people` (§9) |
+| L4 Share | L1 | grants, links, `POST /links/{token}`, `GET …/cards/{id}/permissions`, `GET …/people` (§9); tenant members (§5.5) |
 | L5 Blobs | L0 | `POST …/blobs`, `GET`/`DELETE …/blobs/{blobId}` (§10) |
 
 `GET /capabilities` → `levels`, `features`, `auth`, `conflictPolicy` (`client` | `server-lww`),
@@ -225,7 +229,7 @@ unadvertised one is 501 `not-implemented`. The client uses only advertised level
 `assistantMaxRequestBytes`, `assistantMaxTools`; L5 `maxBlobBytes`; `history`
 `historyRetentionSeconds`). Features: `schemasWrite`, `export`, `import` (replace, `If-Match`),
 `importAsync` (202 + `GET /jobs/{id}`), `streamTicket`, `assistant` (08-assistant §5), `activity`,
-`notifications`, `history` (§11), `directoryEvents` (§9.6). `GET /me` needs an auth scheme other
+`notifications`, `history` (§11), `directoryEvents` (§9.6), `tenantCreate` (§5.5). `GET /me` needs an auth scheme other
 than `none`.
 
 **Schemas**: `GET …/schemas` returns per type `acceptsChildren`, `allowedParents`, `maxChildren`,
@@ -278,7 +282,14 @@ id, title, tenantId, rootType? }`, rename by `PATCH …/cards/root`, `DELETE /wo
 `rootType` and the caller's root `role`. Tenants: `GET /tenants`, `POST /tenants` (L1, optional:
 absent = tenants provisioned by the backend), `GET` / `PATCH /tenants/{t}`; members (L4): `GET` /
 `POST /tenants/{t}/members`, `PATCH` / `DELETE /tenants/{t}/members/{userId}` (`member | admin`;
-`last-admin` when the last admin would go). `GET /me` adds `tenants: [{ id, name, role }]`. A
+`last-admin` when the last admin would go). `GET /me` adds `tenants: [{ id, name, role }]`. Wire
+details (decision 311): tenant ids are opaque and server-assigned (`POST /tenants { name }`, the
+creator its admin); `PATCH /tenants/{tenantId}` is a merge patch with `If-Match` (admin); a member
+is `{ userId, name, email?, role }`, added by a `user` or `email` principal (upsert) and changed or
+removed without `If-Match`; removing one also removes their `user` grants and redeemed links in the
+tenant's workspaces; a tenant admin's root `owner` shows as permissions source `tenant-admin`; an
+unknown tenant is 403 `not-member`; a deleted workspace's id stays taken (`POST /workspaces` 409
+`id-conflict`). A
 `POST /workspaces` without `tenantId` from a caller in more than one tenant is 400
 `tenant-required`; a call into a tenant the caller is not in is 403 `not-member`. Paths under
 `/workspaces/{ws}/…` stay flat. L0 keeps its configured workspace in tenant `local` (one
@@ -356,12 +367,16 @@ Checkpoint replication in core, no library (decision 35).
    {title}", `parent-not-found` / `not-found` "Card was deleted: {title}", other "{title} was not
    synced: {Problem title}", several "{n} changes could not be synced." (`syncRejected*`).
 4. **Lost workspace** (push or pull 404): the next push recreates it by `PUT …/document`
-   `If-None-Match: *` from the local tree and pulls from none (decision 79).
+   `If-None-Match: *` from the local tree and pulls from none (decision 79). A 410
+   `workspace-gone` (decision 314) is not this: the engine stops for good, clears its device
+   cache and reports `SyncStatus.gone: "deleted"`; a 403 `not-member` reports `gone: "lost"`
+   (§9.6). Neither is ever recreated.
 5. **Pull / stream**: records replace shadow entries; own and late echoes skipped; unsent edits of
    a tombstoned card dropped with the delete notice; rebuilt tree delivered with the outbox on
    top. Without L3: pull per poll interval while visible, on `online` and `visibilitychange`.
 6. **Reconnect**: errors → `offline`, backoff 1s → 60s ±20%, at once on `online`; pull, then push.
-7. **Reset** (`workspace.reset`, 410): drop shadow and checkpoint, pull from none, re-push.
+7. **Reset** (`workspace.reset`, 410 `checkpoint-expired`; a 410 is told apart by its problem
+   type, decision 314): drop shadow and checkpoint, pull from none, re-push.
 8. **One trash**: on every client the smallest-id trash stays, the others' items move to its end
    keeping `binned`, the others are deleted; a direct child without `binned` gets `{ bin: "trash",
    from: root, index: 0, at }` (`at` the latest in the tree or `1970-01-01T00:00:00.000Z`); queued
@@ -463,15 +478,23 @@ Backlinks are computed over readable cards.
 ### 9.6 Lost access and deleted workspaces
 
 (decisions 252, 300.) The user stream (`GET /me/stream`, SSE; AsyncAPI `userStream`; offered with
-feature `notifications` or `directoryEvents`) sends `directory.changed` (re-list the active tenant's
-workspaces) and `membership.changed { workspaceId?, tenantId?, role | null }`. Lost access (`role:
+feature `notifications` or `directoryEvents`) sends, with `directoryEvents`, `directory.changed {
+tenantId }` (re-list the tenant's workspaces: one was created, deleted or retitled, or the tenant
+renamed) and `membership.changed { workspaceId?, tenantId, role | null }` (the user's root role in
+a workspace, or with no `workspaceId` the tenant role, changed; decision 311). Lost access (`role:
 null`, a 403 or 404 on a listed workspace, or `not-member`) drops the entry and its slice
 (`membershipSet`, 01-model §9); an active one moves to the most recently opened remaining workspace
 with "You no longer have access". A 410 `workspace-gone` also removes the workspace's stored
 document, outbox, checkpoint and audit log; the notice reads "This workspace was deleted". The
-client never re-creates or seeds a workspace under a dropped id. Losing the last workspace of a
-tenant opens the tenant's empty state (Manage workspaces); losing the tenant activates the next one
-in `me.tenants`.
+client never re-creates or seeds a workspace under a dropped id. The sync engine reports both as
+`SyncStatus.gone` (§7.1 step 4); the boot unloads the slice without a flush and never loads the id
+again in the page (decision 314). A 404 on the sync of a listed workspace stays decision 79's
+recreate (a backend that lost it); lost access is the listing's, `role: null`'s or a 403's.
+Losing the last workspace of a tenant opens the tenant's empty state (decision 319: no active
+workspace, `tenantEmptied`; the shell's dialog creates one, 05-shell §1.3); losing the tenant
+activates the next one in `me.tenants`. Document mode (§7.3) reads a `GET` or `PUT …/document`
+refused 410 `workspace-gone` or 403 `not-member` the same way: it stops for good, a deleted
+workspace's cache is cleared and the status reports `gone` (decision 320).
 
 ## 10 Attachments
 
@@ -510,4 +533,5 @@ Dev-only (decisions 85, 86): `openapi-typescript` (types), `@redocly/cli` (lint)
 `@asyncapi/parser` (validate), Schemathesis Docker image (conformance, also the fake), openapi-generator (external stubs). Scripts `contract:types`,
 `contract:lint`, `contract:check` (in `check`), `contract:fuzz`. Each create operation in
 `openapi.yaml` has `links` to the get, update and delete of what it made (decision 301), so
-`contract:fuzz` runs Schemathesis's stateful phase against the fake.
+`contract:fuzz` runs Schemathesis's stateful phase against the fake. The fake serves two tenants,
+`acme` and `globex` (decision 312).

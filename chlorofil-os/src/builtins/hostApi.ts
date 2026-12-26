@@ -1,7 +1,7 @@
 /**
  * What a native shell package exports for a host besides its mount (decision 282; spec
- * 09-architecture §7), the names `@chlorofil-os/react` exports: the localStorage factories for
- * `storage` under an app's own keys, the workspace directories for `workspaces.directory`, the
+ * 09-architecture §7), the names `@chlorofil-os/react` exports: the localStorage factories for a
+ * fixed directory's storage under an app's own keys, the workspace directories for `directory`, the
  * built-in type definitions an app with `builtInTypes: false` registers itself (`dockType` too,
  * which the dock needs; decision 285), the type ids of the built-ins core does not name, the mount
  * and shell option types, what a view needs for the shell prompts, page holds and tooltips
@@ -16,6 +16,7 @@ export {
 } from "@/core/browser/storage";
 export {
   createBackendWorkspaceDirectory,
+  createFixedWorkspaceDirectory,
   createLocalWorkspaceDirectory,
 } from "@/core/browser/workspaces";
 export {

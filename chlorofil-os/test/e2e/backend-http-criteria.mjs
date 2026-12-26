@@ -18,6 +18,7 @@ import {
   OUT,
   REPO,
   V3_KEY,
+  DEVICE_KEY,
   captureConsole,
   consoleCheck,
   createReporter,
@@ -163,7 +164,9 @@ async function httpStorageSuite() {
 
   /**
    * A profile on the backend build: its own context (own localStorage), every request to the fake
-   * recorded as `{ at, method, path, headers, status? }` (preflights excluded).
+   * recorded as `{ at, method, path, headers, status? }` (preflights excluded). Its device prefs
+   * start in the classic layout, whose top bar holds the sync indicator: the layout is a device
+   * pref (decision 250), so the seed's `ui.shellLayout` no longer sets it.
    */
   async function profile(name) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -186,6 +189,11 @@ async function httpStorageSuite() {
       const entry = requests.find((r) => r.req === res.request());
       if (entry) entry.status = res.status();
     });
+    await context.addInitScript((key) => {
+      if (localStorage.getItem(key) === null) {
+        localStorage.setItem(key, JSON.stringify({ shellLayout: "classic" }));
+      }
+    }, DEVICE_KEY);
     await page.goto(`${app.url}?backend=${encodeURIComponent(FAKE_URL)}&ws=${WS}&poll=${POLL}`, {
       waitUntil: "load",
     });

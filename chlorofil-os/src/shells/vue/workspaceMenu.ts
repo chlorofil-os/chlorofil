@@ -4,17 +4,15 @@
  * (`workspaceMenuColumns`) over the save status line, which is an item opening the conflict dialog
  * while conflicts are listed (spec 06-persistence-sync §1.1); and the save status itself
  * (`useSyncStatus`), also the classic top bar's indicator. Re-read on every workspace, tool list,
- * panel and directory change.
+ * panel and directory change, and on a tenant switch (the Tenants group, decision 317).
  */
-import { computed, type ComputedRef, onScopeDispose, shallowRef } from "vue";
+import { computed, type ComputedRef } from "vue";
 import {
   ASSISTANT_TYPE,
   type IconRef,
   selectShellLayout,
   selectSyncStatus,
   type SyncStatus,
-  type WorkspaceEntry,
-  type WorkspaceId,
 } from "@/core";
 import { useControllerSelect, useWorkspace } from "@/bindings/vue";
 import { syncStatusText } from "@/shell-common/strings";
@@ -26,6 +24,7 @@ import {
 } from "@/shell-common/workspaceMenu";
 import { type MenuEntry, modShortcut } from "./menu";
 import type { VueShell } from "./shell";
+import { useWorkspacesState } from "./tenancy";
 import { useToolRevision } from "./toolbar";
 
 /** The save status as the shell draws it: its words, icon and whether it is a problem. */
@@ -51,24 +50,6 @@ export function useSyncStatus(shell: VueShell): ComputedRef<SyncStatusView> {
   });
 }
 
-/** The workspace directory of a mount with more than one workspace, or null. */
-function useDirectory(shell: VueShell) {
-  const root = shell.workspaces?.root;
-  const read = (): { active: WorkspaceId; entries: readonly WorkspaceEntry[] } | null => {
-    const now = root?.getState();
-    return now ? { active: now.active, entries: now.directory } : null;
-  };
-  const directory = shallowRef(read());
-  if (root) {
-    onScopeDispose(
-      root.subscribe(() => {
-        directory.value = read();
-      }),
-    );
-  }
-  return directory;
-}
-
 /** Marks the `[⋯]` button, so the shell can return focus to it after a layout switch. */
 export const WORKSPACE_MENU_BUTTON_ATTR = "data-workspace-menu-button";
 
@@ -89,7 +70,7 @@ export function useWorkspaceMenu(shell: VueShell): WorkspaceMenuState {
   const state = useWorkspace(store, (now) => now);
   const revision = useToolRevision(shell);
   const panelOpen = useControllerSelect(panel, (now) => now.view.open);
-  const directory = useDirectory(shell);
+  const directory = useWorkspacesState(shell);
   const sync = useSyncStatus(shell);
   statusIds += 1;
   const statusId = `chlorofil-sync-status-${String(statusIds)}`;
@@ -110,9 +91,12 @@ export function useWorkspaceMenu(shell: VueShell): WorkspaceMenuState {
       tree: () => store.getState().tree,
       workspaces: listed
         ? {
-            directory: listed.entries,
+            directory: listed.directory,
             active: listed.active,
             manage: (create) => manageWorkspaces.set(create ? "create" : "list"),
+            tenants: listed.tenants,
+            activeTenant: listed.activeTenant,
+            me: listed.me,
           }
         : null,
     }).map(

@@ -1,0 +1,514 @@
+/**
+ * Multi-workspace M5 — tenants and members in the shell (spec 05-shell §1.3, decisions 317–320),
+ * against the contract fake (contract/fake/server.mjs, tenants `acme` and `globex`, admin `admin`
+ * in both, decision 312) on every host `E2E_SHELL` names (default `react` and `wc`; `shellHosts`).
+ * The React host is the backend variant in development mode (test/e2e/out/builds/backend-dev)
+ * served from a loopback port of its own, the others their dev-server host pages; both take
+ * `?backend=&ws=&token=user:<name>&poll=2`. Registry calls and state reads go through
+ * `window.__chlorofil.registry`, else the `<chlorofil-workspace>` element's `commands`.
+ * IDs (each prefixed with the host): T1 the workspace menu's Tenants group and the tenant picker
+ * switch tenants, a single-tenant user sees neither; T2 the Members tab lists a workspace's root
+ * grants and, for an admin, the tenant's members; T3 changing a role in either scope reaches the
+ * backend, demoting the last admin shows `lastAdmin` inline; T4 removing a member's root grant
+ * moves that member's open tab off with "You no longer have access"; T5 losing the last workspace
+ * shows the empty state, whose New workspace opens one; T6 a workspace deleted on the backend
+ * (410 `workspace-gone`, met by the next poll; at L2, as the L3 stream stays open) moves the tab
+ * off with "This workspace was deleted"; T7 the same in
+ * document mode (L0/L1, decision 320).
+ * Usage: npm run test:e2e -- tenancy-criteria   (env: ONLY=T1,T2,..., E2E_SHELL, DEBUG=1)
+ */
+import { spawn } from "node:child_process";
+import { join } from "node:path";
+import {
+  BASE_URL,
+  BUILDS,
+  REPO,
+  captureConsole,
+  createReporter,
+  J,
+  launch,
+  untilWith,
+  freePort,
+  serveBuild,
+} from "./lib.mjs";
+import { shellHosts } from "./hosts.mjs";
+
+const R = createReporter("tenancy-criteria");
+const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
+const want = (id) => !ONLY || ONLY.has(id);
+const FAKE = join(REPO, "contract", "fake", "server.mjs");
+const DIST = join(BUILDS, "backend-dev");
+const HOSTS = shellHosts();
+const until = untilWith({ timeout: 10000, swallow: true });
+
+const log = [];
+const browser = await launch({ e2eWorkspace: false });
+const app = HOSTS.some((h) => h.id === "react") ? await serveBuild(DIST) : null;
+
+/** Starts the fake on `port` with `levels` and `extra` flags; resolves once it listens. */
+function startFake(port, levels, extra = []) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [
+      FAKE,
+      "--port",
+      String(port),
+      "--levels",
+      levels,
+      ...extra,
+    ]);
+    const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
+    child.stdout.on("data", (chunk) => {
+      for (const line of String(chunk).split("\n").filter(Boolean)) {
+        if (process.env.DEBUG) console.log(`fake: ${line}`);
+        if (line.startsWith("listening")) {
+          clearTimeout(timer);
+          resolve(child);
+        }
+      }
+    });
+  });
+}
+
+/** A fake on a free port: its base URL, a fetch as a bearer user, and its stop. */
+async function fake(levels, extra = []) {
+  const port = await freePort();
+  const url = `http://127.0.0.1:${port}`;
+  const child = await startFake(port, levels, extra);
+  const api = async (method, path, body, user = "admin") => {
+    const res = await fetch(`${url}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer user:${user}`,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: J(body) }),
+    });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = null;
+    }
+    return { status: res.status, json };
+  };
+  return { url, api, stop: () => child.kill("SIGTERM") };
+}
+
+/** The page URL of `host` against the fake at `backend`, as `user`, opening `ws`. */
+function pageUrl(host, backend, user, ws) {
+  const query = `backend=${encodeURIComponent(backend)}&ws=${ws}&token=user:${user}&poll=2`;
+  return host.id === "react" ? `${app.url}?${query}` : `${BASE_URL}${host.path}?${query}`;
+}
+
+/** A new context and page at `url`, once its registry answers. */
+async function openPage(url) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  captureConsole(page, log);
+  if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
+  await page.goto(url, { waitUntil: "load" });
+  await page.waitForFunction(
+    () =>
+      !!(window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands),
+    null,
+    { timeout: 20000 },
+  );
+  return { context, page };
+}
+
+/** The tenants and the directory as the page's registry lists them. */
+const state = (page) =>
+  page.evaluate(async () => {
+    const reg =
+      window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
+    const t = await reg.callTool("workspace.tenant.list", {}, "ui");
+    const d = await reg.callTool("workspace.directory.list", {}, "ui");
+    const tenants = t.structuredContent?.tenants ?? [];
+    const workspaces = d.structuredContent?.workspaces ?? [];
+    return {
+      tenant: tenants.find((x) => x.active)?.id ?? null,
+      tenants: tenants.map((x) => x.id),
+      active: workspaces.find((w) => w.active)?.id ?? null,
+      ids: workspaces.map((w) => w.id),
+    };
+  });
+
+/** Opens the workspace menu. */
+async function openMenu(page) {
+  await page.getByRole("button", { name: "Workspace menu", exact: true }).first().click();
+  await page.locator("[data-menu-item]").first().waitFor({ state: "visible", timeout: 5000 });
+}
+
+/** Opens Manage workspaces through the menu; its dialog locator. */
+async function openManage(page) {
+  await openMenu(page);
+  await page.locator('[data-menu-item][data-label="Manage workspaces…"]').first().click();
+  const dialog = page.locator('[data-dialog="workspaces"], dialog[open]').filter({
+    has: page.locator("[data-workspace-row], [data-workspaces-tab]"),
+  });
+  await dialog.first().waitFor({ state: "visible", timeout: 5000 });
+  return dialog.first();
+}
+
+/** Closes whatever dialog or menu is open. */
+async function escape(page) {
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(150);
+}
+
+/** Whether `text` shows anywhere on the page (toasts included, open shadow roots pierced). */
+const shows = (page, text) =>
+  page
+    .getByText(text, { exact: false })
+    .first()
+    .isVisible()
+    .catch(() => false);
+
+const A1 = "a0000000-0000-4000-8000-0000000000a1";
+const A2 = "a0000000-0000-4000-8000-0000000000a2";
+const G1 = "c0000000-0000-4000-8000-0000000000c1";
+const W1 = "d0000000-0000-4000-8000-0000000000d1";
+const W2 = "d0000000-0000-4000-8000-0000000000d2";
+
+/** The root grant of `user` on workspace `ws`, as the fake lists it; null when none. */
+async function rootGrant(api, ws, user) {
+  const res = await api("GET", `/workspaces/${ws}/cards/root/grants`);
+  const items = res.json?.items ?? res.json ?? [];
+  return (Array.isArray(items) ? items : []).find(
+    (g) => g.principal?.kind === "user" && g.principal?.id === user,
+  );
+}
+
+/** `user`'s role in tenant `t` on the fake; null when not a member. */
+async function tenantRole(api, t, user) {
+  const res = await api("GET", `/tenants/${t}/members`);
+  const items = res.json?.items ?? [];
+  return items.find((m) => m.userId === user)?.role ?? null;
+}
+
+for (const host of HOSTS) {
+  const id = (n) => `${host.id} ${n}`;
+  const backend = await fake("L0,L1,L2,L3,L4", [
+    "--features",
+    "directoryEvents",
+    "--tenants",
+    "acme=admin:admin+b",
+  ]);
+  const { api } = backend;
+  const pages = [];
+  try {
+    for (const [ws, title, tenantId] of [
+      [A1, "Alpha", "acme"],
+      [A2, "Beta", "acme"],
+      [G1, "Gamma", "globex"],
+    ]) {
+      await api("POST", "/workspaces", { id: ws, title, tenantId });
+    }
+    for (const ws of [A1, A2]) {
+      await api("POST", `/workspaces/${ws}/cards/root/grants`, {
+        principal: { kind: "user", id: "b" },
+        role: "editor",
+      });
+    }
+    const admin = await openPage(pageUrl(host, backend.url, "admin", A1));
+    pages.push(admin);
+    const { page } = admin;
+    await until(async () => ((await state(page)).active === A1 ? true : null));
+
+    if (want("T1")) {
+      await openMenu(page);
+      const acme = page.locator('[data-menu-item][data-label="Acme"]').first();
+      const globex = page.locator('[data-menu-item][data-label="Globex"]').first();
+      const menu = {
+        role: await acme.getAttribute("role").catch(() => null),
+        acmeChecked: await acme.getAttribute("aria-checked").catch(() => null),
+        globex: await globex.isVisible().catch(() => false),
+        label: await shows(page, "Tenants · Admin"),
+      };
+      await globex.click().catch(() => undefined);
+      const switched = await until(async () => {
+        const s = await state(page);
+        return s.tenant === "globex" && s.active === G1 ? s : null;
+      });
+      await page.waitForTimeout(300);
+      const dialog = await openManage(page);
+      const picker = dialog.locator("[data-tenant-picker]");
+      const pickerShown = await picker.isVisible().catch(() => false);
+      await picker.selectOption("acme").catch(() => undefined);
+      const back = await until(async () => {
+        const s = await state(page);
+        return s.tenant === "acme" && s.ids.includes(A1) ? s : null;
+      });
+      await escape(page);
+      R.record(
+        id(
+          "T1 the Tenants group (Tenants · Admin, a menuitemradio per tenant, the active checked) and the tenant picker switch tenants (decision 317)",
+        ),
+        menu.role === "menuitemradio" &&
+          menu.acmeChecked === "true" &&
+          menu.globex &&
+          menu.label &&
+          !!switched &&
+          pickerShown &&
+          !!back,
+        J({ menu, switched, pickerShown, back }),
+      );
+    }
+
+    await until(async () => {
+      const s = await state(page);
+      if (s.active === A1) return true;
+      await page.evaluate(async (ws) => {
+        const reg =
+          window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
+        await reg.callTool("workspace.directory.open", { workspaceId: ws }, "ui");
+      }, A1);
+      return null;
+    });
+
+    let dialog = null;
+    if (want("T2") || want("T3") || want("T4")) {
+      dialog = await openManage(page);
+      await dialog.locator('[data-workspaces-tab="members"]').click();
+    }
+
+    if (want("T2")) {
+      const panel = dialog.locator("[data-members-panel]");
+      const workspaceRows = await until(async () => {
+        const ids = await panel
+          .locator("[data-member-row]")
+          .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-member-row")));
+        return ids.includes("b") ? ids : null;
+      });
+      const scopeShown = await dialog.locator("[data-member-scope]").isVisible();
+      await dialog.locator("[data-member-scope]").selectOption("tenant");
+      const tenantRows = await until(async () => {
+        if ((await panel.getAttribute("data-members-panel")) !== "tenant") return null;
+        const rows = await panel
+          .locator("[data-member-row]")
+          .evaluateAll((els) =>
+            els.map((r) => [
+              r.getAttribute("data-member-row"),
+              r.querySelector("[data-member-role]")?.value ?? null,
+            ]),
+          );
+        return rows.some(([u]) => u === "admin") && rows.some(([u]) => u === "b") ? rows : null;
+      });
+      const you = await panel
+        .locator('[data-member-row="admin"]')
+        .getByText("You", { exact: true })
+        .isVisible()
+        .catch(() => false);
+      R.record(
+        id(
+          "T2 the Members tab lists the workspace's root grants and, for a tenant admin, the tenant's members with their roles and You (decision 318)",
+        ),
+        !!workspaceRows &&
+          scopeShown &&
+          !!tenantRows &&
+          tenantRows.find(([u]) => u === "admin")?.[1] === "admin" &&
+          tenantRows.find(([u]) => u === "b")?.[1] === "member" &&
+          you,
+        J({ workspaceRows, scopeShown, tenantRows, you }),
+      );
+    }
+
+    if (want("T3")) {
+      const panel = dialog.locator("[data-members-panel]");
+      await dialog.locator("[data-member-scope]").selectOption("tenant");
+      await until(async () =>
+        (await panel.getAttribute("data-members-panel")) === "tenant" &&
+        (await panel.locator('[data-member-row="b"]').count()) > 0
+          ? true
+          : null,
+      );
+      await panel.locator('[data-member-row="b"] [data-member-role]').selectOption("admin");
+      const promoted = await until(async () =>
+        (await tenantRole(api, "acme", "b")) === "admin" ? true : null,
+      );
+      await until(async () =>
+        (await panel.locator('[data-member-row="b"] [data-member-role]').inputValue()) === "admin"
+          ? true
+          : null,
+      );
+      await panel.locator('[data-member-row="b"] [data-member-role]').selectOption("member");
+      const demoted = await until(async () =>
+        (await tenantRole(api, "acme", "b")) === "member" ? true : null,
+      );
+      await until(async () =>
+        (await panel.locator('[data-member-row="b"] [data-member-role]').inputValue()) === "member"
+          ? true
+          : null,
+      );
+      await panel.locator('[data-member-row="admin"] [data-member-role]').selectOption("member");
+      const lastAdmin = await until(async () => {
+        const text = await panel
+          .locator('[data-member-error][role="alert"]')
+          .textContent()
+          .catch(() => null);
+        return text?.includes("The tenant needs at least one admin") ? text : null;
+      });
+      const stillAdmin = await tenantRole(api, "acme", "admin");
+      await dialog.locator("[data-member-scope]").selectOption("workspace");
+      await until(async () =>
+        (await panel.getAttribute("data-members-panel")) === "workspace" &&
+        (await panel.locator('[data-member-row="b"]').count()) > 0
+          ? true
+          : null,
+      );
+      await panel.locator('[data-member-row="b"] [data-member-role]').selectOption("viewer");
+      const viewer = await until(async () =>
+        (await rootGrant(api, A1, "b"))?.role === "viewer" ? true : null,
+      );
+      R.record(
+        id(
+          "T3 a role change reaches the backend in both scopes; demoting the last admin shows lastAdmin inline and changes nothing (decision 318)",
+        ),
+        !!promoted && !!demoted && !!lastAdmin && stillAdmin === "admin" && !!viewer,
+        J({ promoted, demoted, lastAdmin, stillAdmin, viewer }),
+      );
+    }
+
+    if (want("T4") || want("T5")) {
+      const member = await openPage(pageUrl(host, backend.url, "b", A1));
+      pages.push(member);
+      const bPage = member.page;
+      const opened = await until(async () => {
+        const s = await state(bPage);
+        return s.active === A1 && s.ids.includes(A2) ? s : null;
+      });
+      await openMenu(bPage);
+      const noTenants =
+        (await bPage.locator('[data-menu-item][data-label="Acme"]').count()) === 0 &&
+        !(await shows(bPage, "Tenants ·"));
+      await escape(bPage);
+
+      if (want("T4")) {
+        if (!dialog) {
+          dialog = await openManage(page);
+          await dialog.locator('[data-workspaces-tab="members"]').click();
+        }
+        const panel = dialog.locator("[data-members-panel]");
+        const scope = dialog.locator("[data-member-scope]");
+        if (await scope.isVisible().catch(() => false)) await scope.selectOption("workspace");
+        const row = panel.locator('[data-member-row="b"]');
+        await row.waitFor({ state: "visible", timeout: 8000 }).catch(() => undefined);
+        await row.locator("[data-member-remove]").click();
+        const revoked = await until(async () => ((await rootGrant(api, A1, "b")) ? null : true));
+        const rowGone = await until(async () => ((await row.count()) === 0 ? true : null));
+        const movedOff = await until(async () => {
+          const s = await state(bPage);
+          return s.active === A2 && !s.ids.includes(A1) ? s : null;
+        }, 15000);
+        const notice = await until(async () =>
+          (await shows(bPage, "You no longer have access")) ? true : null,
+        );
+        R.record(
+          id(
+            'T4 Remove on a member row revokes the root grant; the member\'s open tab moves off with "You no longer have access"; a single-tenant member sees no tenant chrome (decisions 252, 317, 318)',
+          ),
+          !!opened && noTenants && !!revoked && !!rowGone && !!movedOff && !!notice,
+          J({ opened: !!opened, noTenants, revoked, rowGone, movedOff, notice }),
+        );
+      }
+      await escape(page);
+
+      if (want("T5")) {
+        const others = (await state(bPage)).ids;
+        for (const ws of others) await api("DELETE", `/workspaces/${ws}`);
+        const empty = bPage.locator("[data-empty-tenant]");
+        const shown = await until(
+          async () => ((await empty.isVisible().catch(() => false)) ? true : null),
+          15000,
+        );
+        const title = await empty.textContent().catch(() => null);
+        const tenantAttr = await empty.getAttribute("data-empty-tenant").catch(() => null);
+        await bPage.keyboard.press("Escape");
+        await bPage.waitForTimeout(200);
+        const stays = await empty.isVisible().catch(() => false);
+        await empty.getByRole("textbox", { name: "Workspace title" }).fill("Fresh");
+        await empty.getByRole("button", { name: "New workspace…" }).click();
+        const created = await until(async () => {
+          const s = await state(bPage);
+          return s.active && s.ids.length === 1 ? s : null;
+        });
+        const closed = await until(async () =>
+          (await empty.count()) === 0 || !(await empty.isVisible().catch(() => false))
+            ? true
+            : null,
+        );
+        R.record(
+          id(
+            'T5 losing the last workspace shows the empty state ("No workspaces in Acme"), which Escape does not close; its New workspace opens a new one (decision 319)',
+          ),
+          !!shown &&
+            (title ?? "").includes("No workspaces in Acme") &&
+            tenantAttr === "acme" &&
+            stays &&
+            !!created &&
+            !!closed,
+          J({ shown, title, tenantAttr, stays, created, closed }),
+        );
+      }
+    }
+  } finally {
+    for (const p of pages) await p.context.close().catch(() => undefined);
+    backend.stop();
+  }
+
+  for (const [n, levels, label] of [
+    ["T6", "L0,L1,L2", "sync mode (decision 314)"],
+    ["T7", "L0,L1", "document mode (decision 320)"],
+  ]) {
+    if (!want(n)) continue;
+    const gone = await fake(levels);
+    let opened = null;
+    try {
+      for (const [ws, title] of [
+        [W1, "One"],
+        [W2, "Two"],
+      ]) {
+        await gone.api("POST", "/workspaces", { id: ws, title, tenantId: "acme" });
+      }
+      opened = await openPage(pageUrl(host, gone.url, "admin", W1));
+      const { page } = opened;
+      const before = await until(async () => {
+        const s = await state(page);
+        return s.active === W1 && s.ids.includes(W2) ? s : null;
+      });
+      await page.waitForTimeout(500);
+      const deleted = await gone.api("DELETE", `/workspaces/${W1}`);
+      const after = await until(async () => {
+        const s = await state(page);
+        return s.active === W2 && !s.ids.includes(W1) ? s : null;
+      }, 15000);
+      const notice = await until(async () =>
+        (await shows(page, "This workspace was deleted")) ? true : null,
+      );
+      R.record(
+        id(
+          `${n} a workspace deleted on the backend (410 workspace-gone) moves the open tab off with "This workspace was deleted", ${label}`,
+        ),
+        !!before && deleted.status < 300 && !!after && !!notice,
+        J({ before: !!before, deleted: deleted.status, after, notice }),
+      );
+    } finally {
+      await opened?.context.close().catch(() => undefined);
+      gone.stop();
+    }
+  }
+}
+
+/** Console errors fail, except the refused requests the checks provoke (403, 404, 409, 410). */
+const errors = log.filter(
+  (l) =>
+    l.kind !== "console.warning" &&
+    !/Failed to load resource: the server responded with a status of (40[349]|410)/.test(l.text),
+);
+for (const e of errors) R.info(`${e.kind}: ${e.text.slice(0, 500)}`);
+R.record("console: no errors or pageerrors", errors.length === 0, `${errors.length} error(s)`);
+
+app?.close();
+await browser.close();
+R.finish();

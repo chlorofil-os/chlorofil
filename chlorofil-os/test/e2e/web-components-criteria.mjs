@@ -8,7 +8,7 @@
  */
 import {
   BASE_URL,
-  V3_KEY,
+  cardHash,
   consoleCheck,
   createReporter,
   frames,
@@ -17,8 +17,10 @@ import {
   printsNothing,
   readBaseline,
   readKey,
+  readStored,
   seedFromBaseline,
   sleep,
+  V3_KEY,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";
 
@@ -158,7 +160,7 @@ async function phase9a() {
     });
     await openTile(page, "5 New Card");
     await R.check(
-      'C1 Open on "5 New Card": URL #/c/<5>, one <main> = card 5, one data-size=full, no [role=dialog], thumbnails 5.1/5.2; chlorofil-focus-change {id, path} on <chlorofil-workspace>',
+      'C1 Open on "5 New Card": URL #/w/<ws>/c/<5>, one <main> = card 5, one data-size=full, no [role=dialog], thumbnails 5.1/5.2; chlorofil-focus-change {id, path} on <chlorofil-workspace>',
       async () => {
         const r = {
           url: short(page.url()),
@@ -170,7 +172,7 @@ async function phase9a() {
           events: short(JSON.stringify(await page.evaluate(() => window.__focusEvents))),
         };
         const ok =
-          page.url() === `${DEMO_URL}#/c/${ID.c5}` &&
+          page.url() === `${DEMO_URL}${cardHash(ID.c5)}` &&
           r.mains === 1 &&
           r.stage === "<5>" &&
           r.full === 1 &&
@@ -230,9 +232,7 @@ async function phase9a() {
     await R.check(
       "C3 history from 5.2: Back → 5, Back → root, Forward → 5 (stage and URL)",
       () => ({
-        ok: seq.every(
-          (s) => s.got === s.expect && s.hash === (s.expect === "root" ? "/" : `/c/${s.expect}`),
-        ),
+        ok: seq.every((s) => s.got === s.expect && `#${s.hash}` === cardHash(s.expect)),
         detail: short(JSON.stringify(seq)),
       }),
     );
@@ -280,7 +280,7 @@ async function phase9a() {
 
   await criterion("C5", { hash: `${DEMO}#/c/not-a-real-id` }, async ({ page }) => {
     await R.check(
-      'C5 #/c/not-a-real-id → stage root, URL #/, a "Card not found" toast',
+      'C5 #/c/not-a-real-id → stage root, URL #/w/<ws>, a "Card not found" toast',
       async () => {
         const status = page.locator("[data-chlorofil-toast] p");
         await status
@@ -295,7 +295,7 @@ async function phase9a() {
         return {
           ok:
             r.stage === "root" &&
-            r.url === `${DEMO_URL}#/` &&
+            r.url === `${DEMO_URL}${cardHash("root")}` &&
             /Card not found/.test(r.status ?? ""),
           detail: JSON.stringify(r),
         };
@@ -373,7 +373,7 @@ async function phase9a() {
       row5: await treeRow(page, ID.c5).getAttribute("aria-expanded"),
       row3: await treeRow(page, ID.c3).getAttribute("aria-expanded"),
       stage: short(await stageId(page)),
-      stored: JSON.parse(await readKey(page, V3_KEY)).ui.panelVisible,
+      stored: JSON.parse(await readStored(page)).ui.panelVisible,
     };
     await R.check("C6a-5 panel open → reload → open again (ui.panelVisible: true stored)", () => ({
       ok: post.hidden === false && post.stored === true,
@@ -469,7 +469,7 @@ async function phase9a() {
       panel: await docked.count(),
       show: await panelToggle(page, false).count(),
       layout: await layoutOf(page),
-      stored: JSON.parse(await readKey(page, V3_KEY)).ui.panelVisible,
+      stored: JSON.parse(await readStored(page)).ui.panelVisible,
     };
     await panelToggle(page, false).click();
     await frames(page, 2);

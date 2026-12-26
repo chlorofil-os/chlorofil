@@ -3,7 +3,8 @@
  * one page (F2), non-object imports refused as invalidImport (F3), copy titles numbered among
  * siblings (F5), picker heading not squashed by a long list (F6), the mount's `ready` and the
  * boot's save loop (F7, decision 267). F1/F2/F7 replace /src/main.tsx with a scenario module on
- * the dev server's own module URLs (as shell-customisation-criteria does).
+ * the dev server's own module URLs (as shell-customisation-criteria does); a mount on storage of
+ * its own passes it as `directory: createFixedWorkspaceDirectory(storage)` (decision 250).
  * Usage: npm run test:e2e -- architecture-fixes-criteria   (env: ONLY=F1,F2,..., DEBUG=1)
  */
 import {
@@ -24,7 +25,7 @@ const want = (id) => !ONLY || ONLY.has(id);
 const log = [];
 const browser = await launch();
 const NOTE_MODULE = `
-import { mountChlorofil } from "{{MOUNT}}";
+import { createFixedWorkspaceDirectory, mountChlorofil } from "{{MOUNT}}";
 import { registerCardType } from "{{CORE}}";
 import "{{CSS}}";
 const isObj = (d) => typeof d === "object" && d !== null && !Array.isArray(d);
@@ -39,12 +40,12 @@ const storage = {
   workspace: { load: async () => mem.ws ?? null, save: async (s) => { mem.ws = s; } },
   audit: { load: () => [], save: () => {}, clear: () => {} },
 };
-mountChlorofil(document.getElementById("root"), { builtInTypes: false, rootType: "box", storage,
+mountChlorofil(document.getElementById("root"), { builtInTypes: false, rootType: "box", directory: createFixedWorkspaceDirectory(storage),
   seed: async (r) => { await r.callTool("workspace.card.create", { parentId: "root", type: "note", title: "M1" }, "ui"); } });
 `;
 
 const TWO_MOUNTS = `
-import { mountChlorofil } from "{{MOUNT}}";
+import { createFixedWorkspaceDirectory, mountChlorofil } from "{{MOUNT}}";
 import { getCardType } from "{{CORE}}";
 import "{{CSS}}";
 const root = document.getElementById("root");
@@ -59,13 +60,13 @@ const storage = {
 window.__errors = [];
 const mount = (el, opts) => { try { return mountChlorofil(el, opts); } catch (e) { window.__errors.push(String(e && e.message)); return { unmount() {} }; } };
 const offA = mount(a);
-const offB = mount(b, { storage });
+const offB = mount(b, { directory: createFixedWorkspaceDirectory(storage) });
 window.__has = () => ["container", "note", "link"].map((t) => !!getCardType(t));
 window.__offA = () => offA.unmount(); window.__offB = () => offB.unmount();
 `;
 
 const READY_MODULE = `
-import { mountChlorofil } from "{{MOUNT}}";
+import { createFixedWorkspaceDirectory, mountChlorofil } from "{{MOUNT}}";
 import "{{CSS}}";
 const mem = { saves: 0 };
 const status = (roles) => ({ state: "saved", pending: 0, conflicts: [], access: { roles } });
@@ -81,7 +82,7 @@ const storage = {
   },
   audit: { load: () => [], save: () => {}, clear: () => {} },
 };
-const mount = mountChlorofil(document.getElementById("root"), { storage });
+const mount = mountChlorofil(document.getElementById("root"), { directory: createFixedWorkspaceDirectory(storage) });
 window.__mem = mem;
 window.__ready = null;
 const t0 = performance.now();

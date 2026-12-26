@@ -666,6 +666,7 @@ export function createCommandRegistry(
 
   return {
     flags,
+    activeWorkspace: () => binding?.active(),
     listTools,
     callTool,
     callToolSync,

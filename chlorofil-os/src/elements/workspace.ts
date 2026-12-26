@@ -9,18 +9,17 @@
  * loop, hash sync, the key controller, panel state, inbound and outbound events, and the polite
  * live region's wording (shell-common/announce.ts, spec 05-shell §6.1).
  *
- * Attributes: `storage-key` (default `chlorofil:workspace`; another key keeps its audit log under
- * `<key>:audit`), `routing` (`hash` default, or `none` when the host owns the URL: no hash sync,
+ * Attributes: `storage-prefix` (the local directory's key prefix, default `chlorofil`; decision
+ * 250), `routing` (`hash` default, or `none` when the host owns the URL: no hash sync,
  * and Back / Forward never move the host page), `layout` (`cards` default, or `classic`: the
- * developer default) and `layout-user-can-change` (`true` default, or `false`); with more than one
- * workspace (decision 108) `workspaces` (present: the local directory, or the
- * backend's with `options.backend`) and `workspace-id` (the active workspace the host sets: a
+ * developer default) and `layout-user-can-change` (`true` default, or `false`),
+ * `workspace-id` (the active workspace the host sets: a
  * change opens it, with `routing="none"` the host's way to switch), and `motion-scale` (decision
  * 207: on the host as `--chlorofil-motion-scale`, over `options.motionScale`; a change applies in
  * place); `options.tiles` (decision 212) puts its geometry on the host as
  * `--chlorofil-tile-column`, `-row` and `-gap`. Properties: `registry` (card types registered while
- * connected; the host may register them itself), `storage` (a `StorageAdapter`), `directory` (a
- * `WorkspaceDirectory`: more than one workspace on it), `options` (the boot and shell options of
+ * connected; the host may register them itself), `directory` (a `WorkspaceDirectory`, over
+ * `options.directory`), `options` (the boot and shell options of
  * the React mount, spec 09-architecture §5; the attributes win), `iconResolver` (`(name) => string`
  * SVG markup), read-only `store` and `commands` (the command registry, spec 07-commands; undefined
  * until booted) and `ready` (decision 267: resolves once booted with persistence attached and
@@ -85,13 +84,7 @@ import { createKeysController } from "@/shell-common/keyController";
 import { createOutboundEvents } from "@/core/browser/outbound";
 import { followSystemTheme } from "@/core/browser/theme";
 import { connectPanelViewport, isWideViewport } from "@/core/browser/panel";
-import {
-  type AuditStorage,
-  createLocalAuditStorage,
-  createLocalStorageAdapter,
-  localAuditStorage,
-  type StorageAdapter,
-} from "@/core/browser/storage";
+import { createLocalWorkspaceDirectory } from "@/core/browser/workspaces";
 import { createAnnounceController } from "@/shell-common/announceController";
 import { assistantSourceOptions, offerAssistant } from "@/shell-common/assistantOffer";
 import {
@@ -146,6 +139,7 @@ import { navPanel, type Part, panelToggle } from "./panel";
 import { adoptShellStyles, shellStyled } from "./styles";
 import { switcherPart } from "./switcher";
 import { openManageWorkspaces } from "./workspaces";
+import { followEmptyTenant } from "./tenancy";
 import { revealItem } from "@/shell-common/reveal";
 import { nothingFocused } from "@/lib/dom";
 import { createStageController, type StageFocus } from "@/shell-common/stageController";
@@ -163,7 +157,7 @@ export type WorkspaceOptions = Omit<BootOptions, "builtInTypes"> &
   ShellOptions &
   AppHostOptions & { readonly assistant?: AssistantOptions };
 
-const DEFAULT_STORAGE_KEY = "chlorofil:workspace";
+const DEFAULT_STORAGE_PREFIX = "chlorofil";
 
 /**
  * Dev builds only: the console's scripted provider (core/browser/providers/stub.ts), shared by
@@ -222,18 +216,16 @@ const ROOT_CLASS: Readonly<Record<ShellLayout, string>> = shellRoot;
 
 export class ChlorofilWorkspace extends ElementBase {
   static readonly observedAttributes = [
-    "storage-key",
+    "storage-prefix",
     "routing",
     "layout",
     "layout-user-can-change",
-    "workspaces",
     "workspace-id",
     "motion-scale",
   ];
 
   readonly #root: ShadowRoot;
   #registry: readonly CardTypeDef[] = [];
-  #storage: StorageAdapter | undefined;
   #directory: WorkspaceDirectory | undefined;
   #options: WorkspaceOptions = {};
   #iconResolver: IconResolver | undefined;
@@ -253,7 +245,7 @@ export class ChlorofilWorkspace extends ElementBase {
       const { error, ...info } = event.detail as { error: unknown } & ErrorInfo;
       this.#reportError(error, info);
     });
-    for (const name of ["registry", "storage", "directory", "options", "iconResolver"]) {
+    for (const name of ["registry", "directory", "options", "iconResolver"]) {
       if (!Object.hasOwn(this, name)) continue;
       const value: unknown = Reflect.get(this, name);
       Reflect.deleteProperty(this, name);
@@ -267,14 +259,6 @@ export class ChlorofilWorkspace extends ElementBase {
   }
   set registry(types: readonly CardTypeDef[]) {
     this.#registry = types;
-    this.#restart();
-  }
-
-  get storage(): StorageAdapter | undefined {
-    return this.#storage;
-  }
-  set storage(storage: StorageAdapter | undefined) {
-    this.#storage = storage;
     this.#restart();
   }
 
@@ -350,7 +334,7 @@ export class ChlorofilWorkspace extends ElementBase {
     }
     if (name === "workspace-id") {
       const boot = this.#boot;
-      if (boot?.workspaces && next !== null) void this.#openWorkspace(boot, next);
+      if (boot && next !== null) void this.#openWorkspace(boot, next);
       return;
     }
     this.#restart();
@@ -369,7 +353,7 @@ export class ChlorofilWorkspace extends ElementBase {
 
   /** The host's `workspace-id`: that workspace opened, when it is another one. */
   async #openWorkspace(boot: Boot, id: string): Promise<void> {
-    if (boot.workspaces?.root.getState().active === id) return;
+    if (boot.workspaces.root.getState().active === id) return;
     await boot.registry.callTool("workspace.directory.open", { workspaceId: id }, "ui");
   }
 
@@ -405,19 +389,9 @@ export class ChlorofilWorkspace extends ElementBase {
     );
     this.#root.replaceChildren(themed);
     const routing = this.getAttribute("routing") === "none" ? "none" : "hash";
-    const storage = this.#bootStorage();
-    const workspaces =
-      this.#directory !== undefined
-        ? { directory: this.#directory }
-        : this.hasAttribute("workspaces")
-          ? (true as const)
-          : this.#options.workspaces;
+    const directory = this.#bootDirectory();
     const boot = createBoot(
-      {
-        ...this.#options,
-        ...(workspaces ? { workspaces } : {}),
-        ...(storage ? { storage } : {}),
-      },
+      { ...this.#options, ...(directory ? { directory } : {}) },
       routing === "hash" ? historySteps : NO_HISTORY,
     );
     boot().then(
@@ -435,7 +409,7 @@ export class ChlorofilWorkspace extends ElementBase {
           if (run === this.#run) ready.resolve();
         });
         const wanted = this.getAttribute("workspace-id");
-        if (wanted !== null && loaded.workspaces) void this.#openWorkspace(loaded, wanted);
+        if (wanted !== null) void this.#openWorkspace(loaded, wanted);
       },
       (error: unknown) => {
         console.error("ChloroFilOS: the workspace could not be loaded.", error);
@@ -447,16 +421,17 @@ export class ChlorofilWorkspace extends ElementBase {
   }
 
   /**
-   * `storage`, else a `storage-key` other than the default; undefined = `options.storage` or the
-   * app's keys.
+   * `directory`, else the local directory under a `storage-prefix` other than the default (unless
+   * `options` name a directory or a backend); undefined = `options.directory`, the backend's or
+   * the app's keys.
    */
-  #bootStorage(): { workspace: StorageAdapter; audit: AuditStorage } | undefined {
-    const key = this.getAttribute("storage-key") ?? DEFAULT_STORAGE_KEY;
-    const custom = key !== DEFAULT_STORAGE_KEY;
-    const audit = custom ? createLocalAuditStorage(`${key}:audit`) : localAuditStorage;
-    if (this.#storage) return { workspace: this.#storage, audit };
-    if (!custom || this.#options.storage) return undefined;
-    return { workspace: createLocalStorageAdapter(key), audit };
+  #bootDirectory(): WorkspaceDirectory | undefined {
+    if (this.#directory) return this.#directory;
+    const prefix = this.getAttribute("storage-prefix") ?? DEFAULT_STORAGE_PREFIX;
+    if (prefix === DEFAULT_STORAGE_PREFIX || this.#options.directory || this.#options.backend) {
+      return undefined;
+    }
+    return createLocalWorkspaceDirectory(prefix);
   }
 
   /** The developer layout option (spec 05-shell §1.2): the attributes, else `options.layout`. */
@@ -554,7 +529,7 @@ export class ChlorofilWorkspace extends ElementBase {
     const toasts = createToastController(context);
     stops.push(toasts.start());
     const handle = boot.workspaces;
-    const optionsOf = assistantSourceOptions(this.#options, () => handle?.root.getState().active);
+    const optionsOf = assistantSourceOptions(this.#options, () => handle.root.getState().active);
     const source: AssistantSource = {
       get options() {
         return optionsOf();
@@ -562,7 +537,7 @@ export class ChlorofilWorkspace extends ElementBase {
       override: devOverride,
     };
     const appInbox = workspaceAppInbox(handle);
-    const activeServices = () => (handle?.storage.get() ?? boot.storage).workspace.services;
+    const activeServices = () => handle.storage.get().workspace.services;
     const blobs = boot.storage.workspace.services
       ? blobAccessFor(() => activeServices()?.blobs)
       : undefined;
@@ -589,7 +564,7 @@ export class ChlorofilWorkspace extends ElementBase {
     const watches = services
       ? followWatches(
           () => activeServices()?.notifications.watches,
-          (listener) => handle?.storage.subscribe(() => listener()) ?? (() => undefined),
+          (listener) => handle.storage.subscribe(() => listener()),
         )
       : undefined;
     const inboxController = createInboxController(context, {
@@ -597,12 +572,12 @@ export class ChlorofilWorkspace extends ElementBase {
         services && activeServices()
           ? { notifications: services.notifications, workspaceId: services.workspaceId }
           : null,
-      workspaceId: () => handle?.root.getState().active ?? services?.workspaceId,
-      workspaces: handle ?? null,
+      workspaceId: () => handle.root.getState().active,
+      workspaces: handle,
       dialogs,
       clicks: onNotificationOpen,
     });
-    if (handle) stops.push(handle.storage.subscribe(() => inboxController.recheck()));
+    stops.push(handle.storage.subscribe(() => inboxController.recheck()));
     const stage = document.createElement(CARD_TAG);
     if (!(stage instanceof ChlorofilCard)) throw new Error(`<${CARD_TAG}> is not defined`);
     const live = h("div", { "aria-live": "polite", "data-live-region": "", class: "sr-only" });
@@ -623,7 +598,7 @@ export class ChlorofilWorkspace extends ElementBase {
         reveal: (id) => revealItem(() => (stage.shadowRoot ? [stage.shadowRoot] : []), id),
       },
     });
-    const share = handle ? activeShare(handle) : (boot.storage.workspace.share ?? null);
+    const share = activeShare(handle);
     const shell = createShellActions({
       context,
       iconResolver: this.#iconResolver,
@@ -647,7 +622,7 @@ export class ChlorofilWorkspace extends ElementBase {
         focusLost: nothingFocused,
       },
       watches,
-      workspaces: handle?.root,
+      workspaces: handle.root,
       navigate: stageController.navigate,
       requestDelete: shell.controller.requestDelete,
       requestEmptyTrash: shell.controller.requestEmptyTrash,
@@ -670,7 +645,7 @@ export class ChlorofilWorkspace extends ElementBase {
       files: shell.toolFiles,
       persistence,
       offers: () => ({
-        importAsNew: handle?.importAsNew,
+        importAsNew: handle.importAsNew,
         blobs,
         share: share ? { api: share, link: shareLinkFor } : null,
       }),
@@ -683,7 +658,7 @@ export class ChlorofilWorkspace extends ElementBase {
         iconResolver: this.#iconResolver,
         host: frame,
         dialogs,
-        importAsNew: !!handle?.importAsNew,
+        importAsNew: !!handle.importAsNew,
         blobs,
         share,
         inbox: inboxController,
@@ -697,13 +672,9 @@ export class ChlorofilWorkspace extends ElementBase {
       stops.push(
         createHashSync(store, {
           onNotFound: () => toasts.notify("warning", strings.notFound),
-          ...(handle
-            ? {
-                workspaces: hashWorkspaces(handle, registry, () =>
-                  toasts.notify("warning", strings.workspaceNotFound),
-                ),
-              }
-            : {}),
+          workspaces: hashWorkspaces(handle, registry, () =>
+            toasts.notify("warning", strings.workspaceNotFound),
+          ),
           ...(share?.available()
             ? {
                 redeemLink: share.redeem,
@@ -732,7 +703,7 @@ export class ChlorofilWorkspace extends ElementBase {
     stops.push(
       createOutboundEvents(store, this, {
         registry,
-        ...(handle ? { workspaces: handle.root } : {}),
+        workspaces: handle.root,
       }),
     );
     stops.push(followSystemTheme(store));
@@ -777,15 +748,11 @@ export class ChlorofilWorkspace extends ElementBase {
       actions: shell.actions,
       watches,
       drag,
-      ...(handle
-        ? {
-            workspaces: {
-              root: handle.root,
-              manage: (create: boolean) =>
-                openManageWorkspaces(frame, handle, registry, strings, create, this.#iconResolver),
-            },
-          }
-        : {}),
+      workspaces: {
+        root: handle.root,
+        manage: (create: boolean) =>
+          openManageWorkspaces(frame, handle, registry, strings, create, this.#iconResolver),
+      },
       peekBlocked: () =>
         drag.snapshot().source !== null ||
         popupMenuOpen() ||
@@ -860,6 +827,7 @@ export class ChlorofilWorkspace extends ElementBase {
       frame.style.setProperty(name, value);
     }
     stops.push(createInboundEvents(frame, registry));
+    stops.push(followEmptyTenant(frame, handle, registry, strings));
 
     let bell: { readonly model: InboxModel; readonly part: Part } | null = null;
     const leading = h("div", {

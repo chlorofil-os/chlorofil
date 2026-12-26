@@ -75,7 +75,7 @@ builds only.
 | --- | --- |
 | `?reset` | clears every `chlorofil:*` localStorage key before boot |
 | `?workspace=<name>` | replaces the stored workspace with `test/e2e/out/workspaces/<name>.json` |
-| `?workspaces[=<n>]` | the mount option `workspaces` (`<n>` its `maxLoaded`); without it, one workspace |
+| `?maxLoaded=<n>` | the mount option `maxLoaded` (default 5 loaded workspaces) |
 | `?flags=<name>,<name>` | feature flags (`core/flags.ts`), e.g. `external.webmcp,iframe.appTools` |
 | `?chrome=<name>,-<name>` | `ShellChrome` switches on, or off with `-`, e.g. `?chrome=cardIdLine,-crumbTrail` |
 | `?motion=<n>` | the motion scale (`--chlorofil-motion-scale`) |
@@ -100,6 +100,10 @@ builds only.
 | `npm run contract:lint` | Redocly and the AsyncAPI parser |
 | `npm run contract:check` | lint, and fail on generated-type drift; part of `check` |
 | `npm run contract:fuzz` | Schemathesis against the contract fake, in its Docker image; `FUZZ_RUNNER=uvx` runs it with uv instead. Extra arguments go to `schemathesis run` |
+
+The fake (`contract/fake/server.mjs`) serves two tenants, `acme` and `globex`, each with admin
+`admin` (decisions 311, 312); `--tenants acme=a:admin+b,globex=c` sets their members (role
+`member` unless named). A user in no tenant joins `acme` as `member` on the first request.
 
 ## Browser suites
 

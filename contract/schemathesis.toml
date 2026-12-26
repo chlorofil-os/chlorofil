@@ -1,6 +1,7 @@
 # Schemathesis configuration for `npm run contract:fuzz` (chlorofil-os/scripts/contract-fuzz.mjs,
 # plan decision 85). Every `{ws}` path parameter is the workspace the script seeds on the fake
-# (but see `deleteWorkspace` below).
+# (but see `deleteWorkspace` below), every `{tenantId}` the tenant `acme`, whose only admin the
+# fuzz user is (`--tenants acme=fuzz:admin`, decision 312).
 # The expected statuses add what the contract documents for state the generator cannot know: a
 # generated `If-Match` is never the current ETag (412), a write without one is 428 (RFC 6585, not
 # 400), a generated checkpoint or link token has expired (410). Unknown query parameters are not
@@ -8,6 +9,7 @@
 
 [parameters]
 "path.ws" = "5c0ffee0-0000-4000-8000-00000000f022"
+"path.tenantId" = "acme"
 
 [generation]
 allow-extra-parameters = false
@@ -34,9 +36,11 @@ include-operation-id = ["deleteWorkspace", "putDocument"]
 # Operations whose contract documents a 400 for valid-shaped input the generator cannot know:
 # a cursor the server did not issue (`getHistory` too), a connector kind the backend does not
 # declare, `config` checked against the connector's `configSchema`, recipients without access to
-# the workspace.
+# the workspace; `createWorkspace` without `tenantId` once `createTenant` has put the fuzz user in
+# a second tenant (400 `tenant-required`).
 [[operations]]
 include-operation-id = [
+  "createWorkspace",
   "listActivity",
   "getHistory",
   "listNotifications",

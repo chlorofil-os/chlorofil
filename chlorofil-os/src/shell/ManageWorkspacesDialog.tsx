@@ -4,6 +4,9 @@ import { useCommandRegistry, useUiCall, useWorkspaces } from "@/bindings/react";
 import { Button, ConfirmDialog, Modal } from "@/components/ui";
 import type { WorkspaceId } from "@/core";
 import {
+  dialogTab,
+  dialogTabActive,
+  dialogTabList,
   fieldInput,
   workspaceActiveBadge,
   workspaceRow,
@@ -12,7 +15,10 @@ import {
   workspaceRowRename,
 } from "@/shell-common/classes";
 import { fill, type ShellStrings } from "@/shell-common/strings";
+import { membersOffered } from "@/shell-common/tenancy";
 import { workspaceRows } from "@/shell-common/workspaces";
+import { cn } from "@/lib/cn";
+import { MembersPanel, TenantPicker } from "./Tenancy";
 
 /**
  * "Manage workspaces…" (spec 05-shell §1.2, decision 108): one row per workspace
@@ -23,6 +29,8 @@ import { workspaceRows } from "@/shell-common/workspaces";
  * workspace…" button while it is open and takes focus (also when opened with `create`); Cancel
  * brings the button back with focus. Rows and buttons take shell-common's classes, shared with the
  * Web Components shell; Add, the form's submit, is `primary` (DS §2.9: a form's commit action).
+ * With more than one tenant the tenant picker heads it (decision 317); while member writes are
+ * offered the tabs Workspaces and Members split it, Members drawing `MembersPanel` (decision 318).
  */
 export function ManageWorkspacesDialog({
   open,
@@ -51,6 +59,9 @@ export function ManageWorkspacesDialog({
   const [pendingDelete, setPendingDelete] = useState<{ id: WorkspaceId; title: string } | null>(
     null,
   );
+  const [tab, setTab] = useState<"workspaces" | "members">("workspaces");
+  const tabsId = useId();
+  const withMembers = membersOffered(registry);
   const cancelled = useRef(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const newButtonRef = useRef<HTMLButtonElement>(null);
@@ -95,7 +106,7 @@ export function ManageWorkspacesDialog({
         <h2 id={titleId} className="text-lg font-semibold text-foreground">
           {strings.manageWorkspacesTitle}
         </h2>
-        {creating ? null : (
+        {creating || tab === "members" ? null : (
           <Button
             ref={newButtonRef}
             variant="secondary"
@@ -108,7 +119,35 @@ export function ManageWorkspacesDialog({
         )}
       </div>
 
-      {creating ? (
+      <TenantPicker strings={strings} />
+
+      {withMembers ? (
+        <div role="tablist" className={dialogTabList}>
+          {(["workspaces", "members"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              id={`${tabsId}-${key}`}
+              data-workspaces-tab={key}
+              aria-selected={tab === key}
+              aria-controls={`${tabsId}-panel`}
+              className={cn(dialogTab, tab === key && dialogTabActive)}
+              onClick={() => setTab(key)}
+            >
+              {key === "workspaces" ? strings.workspacesTab : strings.membersTab}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {withMembers && tab === "members" ? (
+        <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-members`}>
+          <MembersPanel strings={strings} />
+        </div>
+      ) : null}
+
+      {tab === "members" && withMembers ? null : creating ? (
         <form onSubmit={submitCreate} className="flex gap-2">
           <input
             ref={titleRef}
@@ -137,7 +176,12 @@ export function ManageWorkspacesDialog({
         </form>
       ) : null}
 
-      <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto">
+      <ul
+        className={cn(
+          "flex max-h-80 flex-col gap-2 overflow-y-auto",
+          tab === "members" && withMembers && "hidden",
+        )}
+      >
         {rows.map((row) => (
           <li key={row.id} data-workspace-row={row.id} className={workspaceRow}>
             <div className="flex min-w-0 flex-1 items-center gap-2">

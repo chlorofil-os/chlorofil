@@ -1,11 +1,13 @@
 /**
- * The workspace directories and the device prefs' storage (spec 06-persistence-sync §1.1, §5.2,
- * decisions 105–108). Local: the listing on `<prefix>:workspaces`, each workspace on
- * `<prefix>:workspace:<id>` with its audit log on `<prefix>:audit:<id>`, the last active one on
- * `<prefix>:workspaces:active`. Backend: L1 `listWorkspaces` / `createWorkspace`, a rename as
- * `PATCH …/cards/root`, `DELETE /workspaces/{ws}` (decision 107), each workspace on its own
- * `HttpStorageAdapter`; an L0 backend keeps its configured workspace. The device prefs live on
- * `chlorofil:device`. Browser module: nothing runs at import time.
+ * The workspace directories and the device prefs' storage (spec 06-persistence-sync §1.4, §5.5,
+ * decisions 105–108, 248, 250). Local: one tenant `local` (`<prefix>:tenant:active`), its listing
+ * on `<prefix>:tenant:local:workspaces`, each workspace on `<prefix>:workspace:<id>` with its audit
+ * log on `<prefix>:audit:<id>`, the last active one on `<prefix>:tenant:local:workspaces:active`.
+ * Backend: the tenants of `GET /me` (decision 313), L1 `listWorkspaces` / `createWorkspace` of the
+ * active tenant, a rename as `PATCH …/cards/root`, `DELETE /workspaces/{ws}` (decision 107), each
+ * workspace on its own `HttpStorageAdapter`, the user stream's directory events; an L0 backend
+ * keeps its configured workspace. Fixed: exactly one workspace on given storage. The device prefs
+ * live on `chlorofil:device`. Browser module: nothing runs at import time.
  */
 import { isApprovalKey } from "../callerPolicy";
 import { isPlainObject } from "../jsonSchema";
@@ -18,14 +20,24 @@ import {
   type WorkspaceId,
 } from "../model";
 import { auditKeyOf } from "../sync/cacheKey";
-import type {
-  DevicePrefs,
-  WorkspaceDirectory,
-  WorkspaceEntry,
-  WorkspaceStorage,
+import { ProblemError } from "../sync/problem";
+import {
+  type DevicePrefs,
+  LOCAL_TENANT,
+  LOCAL_USER,
+  type MemberEntry,
+  membershipChangeOf,
+  principalOfMe,
+  type TenantClient,
+  type TenantEntry,
+  type TenantId,
+  type WorkspaceDirectory,
+  type WorkspaceEntry,
+  type WorkspaceStorage,
+  type WorkspaceUser,
 } from "../workspaces";
 import { createHttpStorageAdapter } from "./http";
-import { createHttpClient, type HttpStorageConfig } from "./httpClient";
+import { createHttpClient, type HttpClient, type HttpStorageConfig, problemOf } from "./httpClient";
 import { createLocalAuditStorage, createLocalStorageAdapter } from "./storage";
 
 /** The device prefs' key (decision 106). */
@@ -114,8 +126,8 @@ export function subscribeDevicePrefs(listener: (prefs: DevicePrefs) => void): ()
   return () => window.removeEventListener("storage", onStorage);
 }
 
-/** The valid entries of a stored listing. */
-function parseEntries(value: unknown): WorkspaceEntry[] {
+/** The valid entries of a stored listing of tenant `tenantId`. */
+function parseEntries(value: unknown, tenantId: TenantId): WorkspaceEntry[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown) =>
     isPlainObject(item) &&
@@ -126,9 +138,11 @@ function parseEntries(value: unknown): WorkspaceEntry[] {
       ? [
           {
             id: item["id"],
+            tenantId,
             title: item["title"],
             createdAt: item["createdAt"],
             openedAt: item["openedAt"],
+            ...(typeof item["rootType"] === "string" ? { rootType: item["rootType"] } : {}),
           },
         ]
       : [],
@@ -141,32 +155,44 @@ function retitledDocument(value: unknown, title: string): unknown {
   return { ...value, tree: { ...value["tree"], title } };
 }
 
+/** The listing as stored: the entries without the tenant id their key already names. */
+const storedEntries = (entries: readonly WorkspaceEntry[]) =>
+  entries.map(({ tenantId: _tenant, pending: _pending, role: _role, ...entry }) => entry);
+
 /**
- * The local directory (decision 108): every key under `prefix` (default `chlorofil`, the app's;
- * a page with workspaces of its own passes another). A stored workspace is read only by its
- * adapter's `load`; `rename` rewrites one only when this page has not loaded it (the directory
- * tool renames a loaded one through its slice).
+ * The local directory (decisions 108, 250): one tenant `local`, every key under `prefix` (default
+ * `chlorofil`, the app's; a page with workspaces of its own passes another). A stored workspace is
+ * read only by its adapter's `load`; `rename` rewrites one only when this page has not loaded it
+ * (the directory tool renames a loaded one through its slice).
  */
 export function createLocalWorkspaceDirectory(prefix = "chlorofil"): WorkspaceDirectory {
-  const listKey = `${prefix}:workspaces`;
-  const activeKey = `${prefix}:workspaces:active`;
+  const tenantId = LOCAL_TENANT.id;
+  const tenantKey = `${prefix}:tenant:active`;
+  const listKey = `${prefix}:tenant:${tenantId}:workspaces`;
+  const activeKey = `${prefix}:tenant:${tenantId}:workspaces:active`;
   const workspaceKey = (id: WorkspaceId) => `${prefix}:workspace:${id}`;
   const auditKey = (id: WorkspaceId) => `${prefix}:audit:${id}`;
-  const read = () => parseEntries(readJson(listKey));
-  const write = (entries: readonly WorkspaceEntry[]) => writeJson(listKey, entries);
+  const read = () => parseEntries(readJson(listKey), tenantId);
+  const write = (entries: readonly WorkspaceEntry[]) => {
+    writeJson(listKey, storedEntries(entries));
+    if (readJson(tenantKey) !== tenantId) writeJson(tenantKey, tenantId);
+  };
   const update = (id: WorkspaceId, change: (entry: WorkspaceEntry) => WorkspaceEntry) =>
     write(read().map((entry) => (entry.id === id ? change(entry) : entry)));
 
   return {
-    list: () => Promise.resolve(read()),
-    create: ({ title } = {}) => {
+    tenant: () => tenantId,
+    list: (tenant = tenantId) => Promise.resolve(tenant === tenantId ? read() : []),
+    create: ({ title, rootType } = {}) => {
       const now = new Date().toISOString();
       const entries = read();
       const entry: WorkspaceEntry = {
         id: newId(),
+        tenantId,
         title: title ?? (entries.length === 0 ? UNTITLED : `${UNTITLED} ${entries.length + 1}`),
         createdAt: now,
         openedAt: now,
+        ...(rootType === undefined ? {} : { rootType }),
       };
       write([...entries, entry]);
       return Promise.resolve(entry);
@@ -215,7 +241,8 @@ export function createLocalWorkspaceDirectory(prefix = "chlorofil"): WorkspaceDi
       const onStorage = (event: StorageEvent) => {
         if (event.storageArea !== localStorage || event.key !== listKey) return;
         try {
-          listener(parseEntries(event.newValue === null ? [] : JSON.parse(event.newValue)));
+          const value: unknown = event.newValue === null ? [] : JSON.parse(event.newValue);
+          listener(parseEntries(value, tenantId));
         } catch {
           listener([]);
         }
@@ -230,21 +257,138 @@ export function createLocalWorkspaceDirectory(prefix = "chlorofil"): WorkspaceDi
 const failed = (what: string, res: Response) =>
   new Error(`The backend refused to ${what} the workspace (HTTP ${String(res.status)})`);
 
+/** The active tenant on this device (decision 250). */
+const TENANT_KEY = "chlorofil:tenant:active";
+/** The user-stream event types the backend directory follows (decisions 252, 311). */
+const DIRECTORY_EVENTS = ["directory.changed", "membership.changed", "user.reset"] as const;
+const STREAM_BACKOFF_MIN_MS = 1000;
+const STREAM_BACKOFF_MAX_MS = 30_000;
+
+/** A `TenantMember` of the wire as a `MemberEntry`; null when malformed. */
+function tenantMemberOf(item: unknown): MemberEntry | null {
+  if (!isPlainObject(item) || typeof item["userId"] !== "string") return null;
+  const { userId, name, email, role } = item;
+  return {
+    id: userId,
+    name: typeof name === "string" && name !== "" ? name : userId,
+    ...(typeof email === "string" ? { email } : {}),
+    role: typeof role === "string" ? role : "member",
+  };
+}
+
+/** A `Tenant` of the wire as a `TenantEntry`; null when malformed. */
+function tenantOf(item: unknown): TenantEntry | null {
+  if (!isPlainObject(item) || typeof item["id"] !== "string") return null;
+  const role = item["role"] === "admin" ? "admin" : "member";
+  const name = typeof item["name"] === "string" && item["name"] !== "" ? item["name"] : item["id"];
+  return { id: item["id"], name, role };
+}
+
 /**
- * The backend directory over `config`'s backend (decision 107): the listing from `GET
- * /workspaces` (every page), each workspace's `openedAt` kept on this device
- * (`chlorofil:workspaces:opened`, the backend does not know it), each on its own
- * `HttpStorageAdapter` with the audit log under `chlorofil:audit:<ws>[:<principal>]` (spec
- * 07-commands §7). Multi-workspace with a backend needs L1: at L0 the directory lists the
- * configured workspace only, refuses create and delete, and says so once on the console.
+ * `GET /me/stream` for the directory events (spec 06-persistence-sync §9.6, decision 313): each
+ * event's type and `data` to `onEvent`, `onSynced` after a connect that did not resume (and on
+ * `user.reset`), resuming after the last event id, reconnecting with backoff (1 s → 30 s). Returns
+ * the close.
+ */
+function followUserStream(
+  client: HttpClient,
+  onEvent: (type: string, data: unknown) => void,
+  onSynced: () => void,
+): () => void {
+  let closed = false;
+  let source: EventSource | null = null;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let backoff = STREAM_BACKOFF_MIN_MS;
+  let lastEventId: string | null = null;
+  const again = () => {
+    if (closed) return;
+    const wait = backoff * (0.8 + Math.random() * 0.4);
+    backoff = Math.min(STREAM_BACKOFF_MAX_MS, backoff * 2);
+    retry = setTimeout(() => void open().catch(again), wait);
+  };
+  const open = async () => {
+    const resume = lastEventId;
+    const query = new URLSearchParams();
+    if (resume) query.set("lastEventId", resume);
+    if (await client.config.getToken?.()) {
+      const res = await client.request("POST", "/me/stream-ticket");
+      if (!res.ok) throw new ProblemError(await problemOf(res));
+      const body = (await res.json()) as { ticket?: unknown };
+      if (typeof body.ticket === "string") query.set("ticket", body.ticket);
+    }
+    if (closed) return;
+    const stream = new EventSource(`${client.base}/me/stream?${query.toString()}`, {
+      withCredentials: client.config.credentials === "include",
+    });
+    source = stream;
+    stream.onopen = () => {
+      backoff = STREAM_BACKOFF_MIN_MS;
+      if (!resume) onSynced();
+    };
+    const listener = (event: Event) => {
+      const message = event as MessageEvent<string>;
+      if (message.lastEventId) lastEventId = message.lastEventId;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(message.data);
+      } catch {
+        return;
+      }
+      if (!isPlainObject(parsed) || typeof parsed["type"] !== "string") return;
+      if (parsed["type"] === "user.reset") onSynced();
+      else onEvent(parsed["type"], parsed["data"]);
+    };
+    for (const type of DIRECTORY_EVENTS) stream.addEventListener(type, listener);
+    stream.onerror = () => {
+      if (source !== stream) return;
+      stream.close();
+      source = null;
+      again();
+    };
+  };
+  void open().catch(again);
+  return () => {
+    closed = true;
+    clearTimeout(retry);
+    source?.close();
+    source = null;
+  };
+}
+
+/**
+ * The backend directory over `config`'s backend (decisions 107, 313): the user and its tenants
+ * from `GET /me` (`principalOfMe`; without a signed-in user or a tenant row tenant `local`,
+ * unscoped), the active tenant kept on `chlorofil:tenant:active`, the listing from `GET
+ * /workspaces?tenant=<t>` (every page), a create posting `tenantId`, each workspace's `openedAt`
+ * kept on this device per tenant (`chlorofil:tenant:<t>:workspaces:opened`, the backend does not
+ * know it), each on its own `HttpStorageAdapter` with the audit log under
+ * `chlorofil:audit:<ws>[:<principal>]` (spec 07-commands §7). The configured workspace
+ * (`config.workspaceId`) is the one a device opens first. More than one workspace needs L1: at L0
+ * the directory lists the configured workspace only, refuses create and delete, and says so once
+ * on the console. While the backend cannot be reached (no capabilities yet) it also lists the
+ * configured workspace only, so the boot opens it as the one-workspace boot did (its adapter
+ * retries); the next listing asks again. With `features.directoryEvents` and a listener it follows
+ * the user stream: `directory.changed` and a root `membership.changed` of the active tenant
+ * re-list it, a tenant `membership.changed` or a `directory.changed` reads `/me` again for the
+ * principal listeners, the first connect re-lists. `tenants` holds the tenant and member
+ * operations (decisions 315, 316). The first adapter of the configured workspace shares the
+ * directory's client, so a boot asks for the capabilities once.
  */
 export function createBackendWorkspaceDirectory(config: HttpStorageConfig): WorkspaceDirectory {
   const client = createHttpClient(config);
-  const openedKey = "chlorofil:workspaces:opened";
-  const activeKey = "chlorofil:workspaces:active";
+  let tenantId: TenantId = LOCAL_TENANT.id;
+  let scoped = false;
+  let chosen = false;
+  let principal: { readonly me: WorkspaceUser; readonly tenants: readonly TenantEntry[] } = {
+    me: LOCAL_USER,
+    tenants: [LOCAL_TENANT],
+  };
+  const openedKey = (tenant: TenantId) => `chlorofil:tenant:${tenant}:workspaces:opened`;
+  const activeKey = () => `chlorofil:tenant:${tenantId}:workspaces:active`;
   let level1: boolean | undefined;
-  const opened = (): Record<string, string> => {
-    const value = readJson(openedKey);
+  let handedOver = false;
+  const opened = (tenant: TenantId = tenantId): Record<string, string> => {
+    const value = readJson(openedKey(tenant));
     return isPlainObject(value)
       ? Object.fromEntries(
           Object.entries(value).filter(
@@ -253,19 +397,30 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
         )
       : {};
   };
-  const entryOf = (item: unknown, times: Record<string, string>): WorkspaceEntry | null => {
+  const entryOf = (
+    item: unknown,
+    times: Record<string, string>,
+    tenant: TenantId,
+  ): WorkspaceEntry | null => {
     if (!isPlainObject(item) || typeof item["id"] !== "string") return null;
     const createdAt = typeof item["createdAt"] === "string" ? item["createdAt"] : "";
     return {
       id: item["id"],
+      tenantId: typeof item["tenantId"] === "string" && scoped ? item["tenantId"] : tenant,
       title: typeof item["title"] === "string" ? item["title"] : UNTITLED,
       createdAt,
       openedAt: times[item["id"]] ?? createdAt,
+      ...(typeof item["rootType"] === "string" ? { rootType: item["rootType"] } : {}),
+      ...(item["role"] === "viewer" || item["role"] === "editor" || item["role"] === "owner"
+        ? { role: item["role"] }
+        : {}),
     };
   };
+  const capsNow = async () => client.caps() ?? (await client.fetchCapabilities().catch(() => null));
+  const signedIn = () => client.caps()?.auth.some((scheme) => scheme.type !== "none") ?? false;
   const hasL1 = async (): Promise<boolean> => {
     if (level1 !== undefined) return level1;
-    const caps = client.caps() ?? (await client.fetchCapabilities().catch(() => null));
+    const caps = await capsNow();
     if (!caps) return true;
     level1 = caps.levels.includes("L1");
     if (!level1) {
@@ -275,46 +430,204 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     }
     return level1;
   };
+  const json = async (res: Response): Promise<unknown> => {
+    if (!res.ok) throw new ProblemError(await problemOf(res));
+    return (await res.json()) as unknown;
+  };
+  const tenantPath = (id: TenantId) => `/tenants/${encodeURIComponent(id)}`;
 
-  return {
-    list: async () => {
-      const times = opened();
-      if (!(await hasL1())) {
-        return [
-          {
-            id: config.workspaceId,
-            title: UNTITLED,
-            createdAt: "",
-            openedAt: times[config.workspaceId] ?? "",
-          },
-        ];
+  /**
+   * `GET /me` read into `principal`; the first read (whatever its outcome) decides whether the
+   * listing is scoped and picks the active tenant (decision 313), later ones only refresh it.
+   */
+  const readPrincipal = async () => {
+    const first = !chosen;
+    chosen = true;
+    const caps = await capsNow();
+    if (!caps || !signedIn()) return principal;
+    const res = await client.request("GET", "/me").catch(() => null);
+    if (!res?.ok) {
+      void res?.body?.cancel();
+      return principal;
+    }
+    const read = principalOfMe(await res.json().catch(() => null));
+    if (!read) return principal;
+    if (read.tenants.length === 0) {
+      principal = { me: read.me, tenants: [LOCAL_TENANT] };
+      if (first) scoped = false;
+      return principal;
+    }
+    principal = read;
+    if (first) {
+      scoped = true;
+      const stored = readJson(TENANT_KEY);
+      tenantId = read.tenants.find((t) => t.id === stored)?.id ?? read.tenants[0]?.id ?? tenantId;
+    }
+    return principal;
+  };
+
+  const list = async (tenant: TenantId = tenantId): Promise<readonly WorkspaceEntry[]> => {
+    if (!scoped && tenant !== tenantId) return [];
+    const times = opened(tenant);
+    if (!(await hasL1()) || client.caps() === null) {
+      if (tenant !== tenantId) return [];
+      return [
+        {
+          id: config.workspaceId,
+          tenantId,
+          title: UNTITLED,
+          createdAt: "",
+          openedAt: times[config.workspaceId] ?? "",
+        },
+      ];
+    }
+    const entries: WorkspaceEntry[] = [];
+    let cursor: string | null = null;
+    do {
+      const query = new URLSearchParams();
+      if (scoped) query.set("tenant", tenant);
+      if (cursor !== null) query.set("cursor", cursor);
+      const search = query.toString();
+      const res = await client.request("GET", `/workspaces${search ? `?${search}` : ""}`);
+      if (!res.ok) throw failed("list", res);
+      const body: unknown = await res.json();
+      if (!isPlainObject(body) || !Array.isArray(body["items"])) break;
+      for (const item of body["items"]) {
+        const entry = entryOf(item, times, tenant);
+        if (entry) entries.push(entry);
       }
-      const entries: WorkspaceEntry[] = [];
+      cursor = typeof body["next"] === "string" ? body["next"] : null;
+    } while (cursor !== null);
+    return entries;
+  };
+
+  const entryListeners = new Set<(entries: readonly WorkspaceEntry[]) => void>();
+  const principalListeners = new Set<
+    (principal: { readonly me: WorkspaceUser; readonly tenants: readonly TenantEntry[] }) => void
+  >();
+  let closeStream: (() => void) | null = null;
+  const relist = () => {
+    const tenant = tenantId;
+    list()
+      .then((entries) => {
+        if (tenant !== tenantId) return;
+        for (const listener of [...entryListeners]) listener(entries);
+      })
+      .catch((error: unknown) => {
+        console.warn("ChloroFilOS: the workspace list was not read again.", error);
+      });
+  };
+  const rereadPrincipal = () => {
+    void readPrincipal().then((read) => {
+      for (const listener of [...principalListeners]) listener(read);
+    });
+  };
+  const onEvent = (type: string, data: unknown) => {
+    if (type === "directory.changed") {
+      if (isPlainObject(data) && data["tenantId"] === tenantId) relist();
+      rereadPrincipal();
+      return;
+    }
+    const change = membershipChangeOf(data);
+    if (!change) return;
+    if (change.scope === "tenant") rereadPrincipal();
+    else if (change.tenantId === tenantId || !scoped) relist();
+  };
+  const follow = () => {
+    if (closeStream || !signedIn() || client.caps()?.features?.directoryEvents !== true) return;
+    closeStream = followUserStream(client, onEvent, relist);
+  };
+  const unfollow = () => {
+    if (entryListeners.size > 0 || principalListeners.size > 0) return;
+    closeStream?.();
+    closeStream = null;
+  };
+
+  const tenants: TenantClient = {
+    get: async (id) => {
+      const tenant = tenantOf(await json(await client.request("GET", tenantPath(id))));
+      if (!tenant) throw new Error("The backend's tenant is invalid");
+      return tenant;
+    },
+    creates: () => scoped && client.caps()?.features?.tenantCreate === true,
+    create: async (name) => {
+      const tenant = tenantOf(
+        await json(await client.request("POST", "/tenants", { body: { name } })),
+      );
+      if (!tenant) throw new Error("The backend's new tenant is invalid");
+      return tenant;
+    },
+    managesMembers: () => scoped && (client.caps()?.levels.includes("L4") ?? false),
+    members: async (id) => {
+      const members: MemberEntry[] = [];
       let cursor: string | null = null;
       do {
         const query: string = cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`;
-        const res = await client.request("GET", `/workspaces${query}`);
-        if (!res.ok) throw failed("list", res);
-        const body: unknown = await res.json();
+        const body = await json(await client.request("GET", `${tenantPath(id)}/members${query}`));
         if (!isPlainObject(body) || !Array.isArray(body["items"])) break;
         for (const item of body["items"]) {
-          const entry = entryOf(item, times);
-          if (entry) entries.push(entry);
+          const member = tenantMemberOf(item);
+          if (member) members.push(member);
         }
         cursor = typeof body["next"] === "string" ? body["next"] : null;
       } while (cursor !== null);
-      return entries;
+      return members;
     },
-    create: async ({ title } = {}) => {
+    addMember: async (id, who, role) => {
+      const body = {
+        principal: who.kind === "user" ? { kind: "user", id: who.id } : who,
+        role,
+      };
+      const member = tenantMemberOf(
+        await json(await client.request("POST", `${tenantPath(id)}/members`, { body })),
+      );
+      if (!member) throw new Error("The backend's new member is invalid");
+      return member;
+    },
+    setMemberRole: async (id, userId, role) => {
+      const res = await client.request(
+        "PATCH",
+        `${tenantPath(id)}/members/${encodeURIComponent(userId)}`,
+        { body: { role }, headers: { "Content-Type": "application/merge-patch+json" } },
+      );
+      const member = tenantMemberOf(await json(res));
+      if (!member) throw new Error("The backend's member is invalid");
+      return member;
+    },
+    removeMember: async (id, userId) => {
+      const res = await client.request(
+        "DELETE",
+        `${tenantPath(id)}/members/${encodeURIComponent(userId)}`,
+      );
+      if (!res.ok) throw new ProblemError(await problemOf(res));
+      void res.body?.cancel();
+    },
+  };
+
+  return {
+    principal: readPrincipal,
+    tenant: () => tenantId,
+    activateTenant: (id) => {
+      tenantId = id;
+      writeJson(TENANT_KEY, id);
+    },
+    list,
+    create: async ({ title, rootType, tenantId: tenant = tenantId } = {}) => {
       if (!(await hasL1())) throw new Error("Creating a workspace needs an L1 backend");
       const id = newId();
       const res = await client.request("POST", "/workspaces", {
-        body: { id, title: title ?? UNTITLED },
+        body: {
+          id,
+          title: title ?? UNTITLED,
+          ...(rootType === undefined ? {} : { rootType }),
+          ...(scoped ? { tenantId: tenant } : {}),
+        },
       });
-      if (!res.ok) throw failed("create", res);
+      if (!res.ok) throw new ProblemError(await problemOf(res));
       const now = new Date().toISOString();
-      const entry = entryOf(await res.json(), { [id]: now });
+      const entry = entryOf(await res.json(), { [id]: now }, tenant);
       if (!entry) throw new Error("The backend's new workspace is invalid");
+      writeJson(openedKey(tenant), { ...opened(tenant), [id]: now });
       return entry;
     },
     rename: async (id, title) => {
@@ -331,12 +644,16 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     remove: async (id) => {
       if (!(await hasL1())) throw new Error("Deleting a workspace needs an L1 backend");
       const res = await client.request("DELETE", `/workspaces/${encodeURIComponent(id)}`);
-      if (!res.ok && res.status !== 404) throw failed("delete", res);
+      if (!res.ok && res.status !== 404 && res.status !== 410) throw failed("delete", res);
       const { [id]: _gone, ...times } = opened();
-      writeJson(openedKey, times);
+      writeJson(openedKey(tenantId), times);
     },
     adapterFor: (id): WorkspaceStorage => {
-      const workspace = createHttpStorageAdapter({ ...config, workspaceId: id });
+      const shared = id === config.workspaceId && !handedOver;
+      if (shared) handedOver = true;
+      const workspace = shared
+        ? createHttpStorageAdapter(config, client)
+        : createHttpStorageAdapter({ ...config, workspaceId: id });
       return {
         workspace,
         audit: createLocalAuditStorage(() => auditKeyOf(id, workspace.principal())),
@@ -344,19 +661,74 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     },
     lastActive: () => {
       try {
-        return localStorage.getItem(activeKey) ?? undefined;
+        return localStorage.getItem(activeKey()) ?? config.workspaceId;
       } catch {
-        return undefined;
+        return config.workspaceId;
       }
     },
     setLastActive: (id, at) => {
       try {
-        localStorage.setItem(activeKey, id);
+        localStorage.setItem(activeKey(), id);
       } catch {
         return;
       }
-      writeJson(openedKey, { ...opened(), [id]: at });
+      writeJson(openedKey(tenantId), { ...opened(), [id]: at });
     },
+    subscribe: (listener) => {
+      entryListeners.add(listener);
+      follow();
+      return () => {
+        entryListeners.delete(listener);
+        unfollow();
+      };
+    },
+    subscribePrincipal: (listener) => {
+      principalListeners.add(listener);
+      follow();
+      return () => {
+        principalListeners.delete(listener);
+        unfollow();
+      };
+    },
+    tenants,
     manages: () => level1 !== false,
+  };
+}
+
+/**
+ * A directory of exactly one workspace on `storage` (spec 09-architecture §5.1, decision 250), as
+ * an L0 backend's: tenant `local`, no create or delete, a rename kept in memory (the root's title
+ * travels with the workspace's own save).
+ */
+export function createFixedWorkspaceDirectory(
+  storage: WorkspaceStorage,
+  options: { readonly id?: WorkspaceId; readonly title?: string } = {},
+): WorkspaceDirectory {
+  const id = options.id ?? "workspace";
+  let entry: WorkspaceEntry = {
+    id,
+    tenantId: LOCAL_TENANT.id,
+    title: options.title ?? UNTITLED,
+    createdAt: "",
+    openedAt: "",
+  };
+  return {
+    tenant: () => LOCAL_TENANT.id,
+    list: (tenant = LOCAL_TENANT.id) => Promise.resolve(tenant === LOCAL_TENANT.id ? [entry] : []),
+    create: () => Promise.reject(new Error("This directory holds one workspace only")),
+    rename: (_id, title) => {
+      entry = { ...entry, title };
+      return Promise.resolve();
+    },
+    retitled: (_id, title) => {
+      entry = { ...entry, title };
+    },
+    remove: () => Promise.reject(new Error("This directory holds one workspace only")),
+    adapterFor: () => storage,
+    lastActive: () => id,
+    setLastActive: (_id, at) => {
+      entry = { ...entry, openedAt: at };
+    },
+    manages: () => false,
   };
 }

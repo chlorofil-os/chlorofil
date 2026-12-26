@@ -7,6 +7,9 @@
  * reason on the last workspace. Rename and delete keep the dialog; opening or creating a workspace
  * closes it. The title form replaces "New workspace…" while open and takes focus (also when opened
  * with `create`); Cancel brings the button back with focus. Focus moves after the shell flush.
+ * With more than one tenant the tenant picker heads it (decision 317); while member writes are
+ * offered the tabs Workspaces and Members split it, Members drawing `<chlorofil-lit-members>`
+ * (decision 318).
  */
 import {
   html,
@@ -18,7 +21,11 @@ import {
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { WorkspaceId } from "@/core";
+import { cn } from "@/lib/cn";
 import {
+  dialogTab,
+  dialogTabActive,
+  dialogTabList,
   fieldInput,
   workspaceActiveBadge,
   workspaceRow,
@@ -28,6 +35,7 @@ import {
 } from "@/shell-common/classes";
 import { callUi } from "@/shell-common/controller";
 import { fill } from "@/shell-common/strings";
+import { membersOffered } from "@/shell-common/tenancy";
 import { type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
 import { iconSpan } from "./controls";
 import { confirmDialog, inputValue, textButton } from "./dialogState";
@@ -35,6 +43,7 @@ import { flushShell, ShellElement, uniqueId } from "./element";
 import type { LitModalDialog } from "./ModalDialog";
 import { Listen, toolsListen } from "./reactive";
 import type { LitShell } from "./shell";
+import { tenantPicker } from "./Tenancy";
 
 /** A workspace being renamed or asked about. */
 interface WorkspaceRef {
@@ -50,6 +59,7 @@ export class LitManageWorkspaces extends ShellElement {
     creating: { state: true },
     newTitle: { state: true },
     pendingDelete: { state: true },
+    tab: { state: true },
   };
 
   declare shell: LitShell;
@@ -59,10 +69,12 @@ export class LitManageWorkspaces extends ShellElement {
   declare creating: boolean;
   declare newTitle: string;
   declare pendingDelete: WorkspaceRef | null;
+  declare tab: "workspaces" | "members";
   private started = false;
   private cancelled = false;
   private refocusNew = false;
   private readonly titleId = uniqueId();
+  private readonly tabsId = uniqueId();
 
   constructor() {
     super();
@@ -71,6 +83,7 @@ export class LitManageWorkspaces extends ShellElement {
     this.creating = false;
     this.newTitle = "";
     this.pendingDelete = null;
+    this.tab = "workspaces";
   }
 
   override connectedCallback(): void {
@@ -217,15 +230,41 @@ export class LitManageWorkspaces extends ShellElement {
     if (play) void this.updateComplete.then(play);
   }
 
+  /** The tabs Workspaces and Members while member writes are offered (decision 318). */
+  private tabs(): TemplateResult | typeof nothing {
+    const { registry, config } = this.shell.context;
+    if (!membersOffered(registry)) return nothing;
+    return html`<div role="tablist" class=${dialogTabList}>
+      ${(["workspaces", "members"] as const).map(
+        (key) =>
+          html`<button
+            type="button"
+            role="tab"
+            id=${`${this.tabsId}-${key}`}
+            data-workspaces-tab=${key}
+            aria-selected=${String(this.tab === key)}
+            aria-controls=${`${this.tabsId}-panel`}
+            class=${cn(dialogTab, this.tab === key && dialogTabActive)}
+            @click=${() => {
+              this.tab = key;
+            }}
+          >
+            ${key === "workspaces" ? config.strings.workspacesTab : config.strings.membersTab}
+          </button>`,
+      )}
+    </div>`;
+  }
+
   protected override render(): TemplateResult {
     const shell = this.shell;
     const { strings } = shell.context.config;
     const pending = this.pendingDelete;
+    const members = this.tab === "members" && membersOffered(shell.context.registry);
     const content = html`<div class="flex items-center justify-between gap-2">
         <h2 id=${this.titleId} class="text-lg font-semibold text-foreground">
           ${strings.manageWorkspacesTitle}
         </h2>
-        ${this.creating
+        ${this.creating || members
           ? nothing
           : html`<button
               type="button"
@@ -239,7 +278,17 @@ export class LitManageWorkspaces extends ShellElement {
               ${strings.newWorkspace}
             </button>`}
       </div>
-      ${this.creating
+      ${tenantPicker(shell)} ${this.tabs()}
+      ${members
+        ? html`<div
+            role="tabpanel"
+            id=${`${this.tabsId}-panel`}
+            aria-labelledby=${`${this.tabsId}-members`}
+          >
+            <chlorofil-lit-members .shell=${shell}></chlorofil-lit-members>
+          </div>`
+        : nothing}
+      ${this.creating && !members
         ? html`<form class="flex gap-2" @submit=${this.submitCreate}>
             <input
               type="text"
@@ -266,7 +315,7 @@ export class LitManageWorkspaces extends ShellElement {
             </button>
           </form>`
         : nothing}
-      <ul class="flex max-h-80 flex-col gap-2 overflow-y-auto">
+      <ul class=${cn("flex max-h-80 flex-col gap-2 overflow-y-auto", members && "hidden")}>
         ${repeat(
           this.rows(),
           (row) => row.id,

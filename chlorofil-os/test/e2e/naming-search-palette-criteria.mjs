@@ -28,6 +28,7 @@ import {
   registryCall,
   untilWith,
   appUrl,
+  cardHash,
   suiteShell,
 } from "./lib.mjs";
 
@@ -1161,8 +1162,8 @@ for (const [label, hash] of [
       stage: document.querySelector("main")?.getAttribute("data-chlorofil-card"),
     }));
     await R.check(
-      `F12 ${label} deep link ${hash}: "Card not found", stage root, URL repaired to #/`,
-      () => ({ ok: r.notice && r.stage === "root" && r.hash === "#/", detail: J(r) }),
+      `F12 ${label} deep link ${hash}: "Card not found", stage root, URL repaired to #/w/<ws>`,
+      () => ({ ok: r.notice && r.stage === "root" && r.hash === cardHash("root"), detail: J(r) }),
     );
   });
 }
@@ -1174,10 +1175,13 @@ await block(
       hash: location.hash,
       notice: document.body.innerText.includes("Card not found"),
     }));
-    await R.check("F12 #/c/root opens the root without a notice and is rewritten to #/", () => ({
-      ok: r.hash === "#/" && !r.notice,
-      detail: J(r),
-    }));
+    await R.check(
+      "F12 #/c/root opens the root without a notice and is rewritten to #/w/<ws>",
+      () => ({
+        ok: r.hash === cardHash("root") && !r.notice,
+        detail: J(r),
+      }),
+    );
   },
 );
 

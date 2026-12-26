@@ -1900,8 +1900,11 @@ try {
       captureConsole(page, lateLog, "[vue backend] ");
       if (process.env.DEBUG)
         page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-      await page.addInitScript((id) => localStorage.setItem("chlorofil:workspaces:active", id), A);
-      const query = `?backend=${encodeURIComponent(FAKE_URL)}&ws=${A}&token=user:a&poll=1&workspaces`;
+      await page.addInitScript(
+        (id) => localStorage.setItem("chlorofil:tenant:local:workspaces:active", id),
+        A,
+      );
+      const query = `?backend=${encodeURIComponent(FAKE_URL)}&ws=${A}&token=user:a&poll=1`;
       const ready = async () => {
         await page
           .locator("main[data-chlorofil-card]")

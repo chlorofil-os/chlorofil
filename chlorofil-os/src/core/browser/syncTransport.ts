@@ -4,9 +4,11 @@
  * `lastEventId` and, for bearer auth with feature `streamTicket`, a single-use `ticket`; spec
  * 06-persistence-sync §5.2), and the workspace title for a synthetic root (L4). Pull and push
  * bodies are returned unparsed (the engine parses them); the title is read from `GET
- * /workspaces/{ws}`. With `hooks`: each pushed mutation carries the `meta` of the tool call that
- * last wrote its card, and the stream's `activity.appended` events go to `hooks.activity`. Browser
- * module: nothing runs at import time.
+ * /workspaces/{ws}`. A pull's 410 is read by its problem type (decision 314): `workspace-gone`
+ * rejects with its `ProblemError`, any other (`checkpoint-expired`) is "expired". With `hooks`:
+ * each pushed mutation carries the `meta` of the tool call that last wrote its card, and the
+ * stream's `activity.appended` events go to `hooks.activity`. Browser module: nothing runs at
+ * import time.
  */
 import { ProblemError } from "../sync/problem";
 import type { SyncTransport } from "../sync/engine";
@@ -24,6 +26,8 @@ export interface TransportHooks {
 }
 
 const CARD_EVENTS = ["card.upserted", "card.moved", "card.deleted"] as const;
+/** The 410 a pull rejects with (decision 314); any other 410 is an expired checkpoint. */
+const WORKSPACE_GONE = "urn:chlorofil:problem:workspace-gone";
 /** Import attempts against a document that keeps changing (412) before giving up. */
 const IMPORT_TRIES = 3;
 
@@ -47,8 +51,11 @@ export function createSyncTransport(client: HttpClient, hooks: TransportHooks = 
       if (checkpoint) query.set("checkpoint", checkpoint);
       const res = await client.request("GET", `${wsPath}/sync/pull?${query.toString()}`);
       if (res.status === 404) return "missing";
-      if (res.status === 410) return "expired";
-      if (!res.ok) throw await refused(res);
+      if (!res.ok) {
+        const problem = await problemOf(res);
+        if (res.status === 410 && problem.type !== WORKSPACE_GONE) return "expired";
+        throw new ProblemError(problem);
+      }
       return (await res.json()) as unknown;
     },
     async push(mutations) {

@@ -3,7 +3,7 @@
  * 10-shell-conformance §1): `mountChlorofilLit` filling the viewport with the built-in card
  * types and, after them, the fixture types (`types.ts`), as the React host page (src/main.tsx)
  * mounts the React shell: the same dev-build URL parameters (src/devParams.ts: `?reset`,
- * `?workspace`, `?workspaces`, `?flags`, `?chrome`, `?motion`, `?tiles`, `?strings`, `?locale`)
+ * `?workspace`, `?maxLoaded`, `?flags`, `?chrome`, `?motion`, `?tiles`, `?strings`, `?locale`)
  * as the same options, `?backend=<base URL>&ws=<workspace id>[&token=<bearer
  * token>][&poll=<seconds>]` the `backend` option as on the Web Components host page, and
  * `window.__chlorofil` from the mount runtime. The icons are the static SVG markup of
@@ -23,7 +23,7 @@ import {
   resetIfAsked,
   stringsAsked,
   tilesAsked,
-  workspacesAsked,
+  maxLoadedAsked,
   webmcpToolsAsked,
 } from "@/devParams";
 import { mountChlorofilLit } from "@/shells/lit/mount";
@@ -36,7 +36,7 @@ if (!container) throw new Error("lit.html has no #root element");
 
 resetIfAsked();
 await loadWorkspaceIfAsked();
-const workspaces = workspacesAsked();
+const maxLoaded = maxLoadedAsked();
 const flags = flagsAsked();
 const chrome = chromeAsked();
 const motionScale = motionScaleAsked();
@@ -59,7 +59,7 @@ const backend = backendUrl
     }
   : undefined;
 mountChlorofilLit(container, {
-  ...(workspaces ? { workspaces } : {}),
+  ...(maxLoaded !== undefined ? { maxLoaded } : {}),
   ...(flags ? { flags } : {}),
   ...(chrome ? { chrome } : {}),
   ...(motionScale !== undefined ? { motionScale } : {}),

@@ -1,6 +1,7 @@
 /**
  * The directory tools (spec 07-commands §5, decision 108): `workspace.directory.list`,
- * `.create`, `.rename`, `.open` and `.delete`, registered by every boot with a directory. They
+ * `.create`, `.rename`, `.open` and `.delete`, registered by every boot with a directory; `list` and
+ * `create` take `tenantId` (decision 315, a tenant outside `me.tenants` is `notMember`). They
  * change the root store and the storage through the boot's `WorkspaceLifecycle`, need no shell,
  * write no audit entry and are not undoable (a workspace delete is hard).
  */
@@ -8,14 +9,16 @@ import type { CommandRegistry } from "../commandTypes";
 import type { WorkspaceId } from "../model";
 import { type Refusal, refuse } from "../refusal";
 import { ToolError } from "../toolResults";
-import type { WorkspaceDirectory, WorkspaceEntry, WorkspacesStore } from "../workspaces";
-import { DESTRUCTIVE, IDEMPOTENT, MUTATING, NO_ARGS, READ_ONLY } from "./common";
+import type { TenantId, WorkspaceDirectory, WorkspaceEntry, WorkspacesStore } from "../workspaces";
+import { DESTRUCTIVE, IDEMPOTENT, MUTATING, READ_ONLY } from "./common";
 
 /**
  * What the tools change, implemented by the boot (shell-common/workspacesBoot.ts). `open`: the
  * switch (flush the active workspace, load the target, activate it); `rename`: through the slice
  * when loaded, else the directory; `remove`: the hard delete, opening the most recently opened
- * other first when it is the active one; `listed`: the directory's listing into the root store.
+ * other first when it is the active one; `listed`: the directory's listing into the root store;
+ * `openTenant`: the tenant switch (decision 313), before opening a workspace created in another
+ * tenant.
  */
 export interface WorkspaceLifecycle {
   readonly root: WorkspacesStore;
@@ -24,6 +27,7 @@ export interface WorkspaceLifecycle {
   readonly rename: (id: WorkspaceId, title: string) => Promise<void>;
   readonly remove: (id: WorkspaceId) => Promise<true | Refusal>;
   readonly listed: () => Promise<readonly WorkspaceEntry[]>;
+  readonly openTenant?: (id: TenantId) => Promise<true | Refusal>;
 }
 
 export const WORKSPACE_NOT_FOUND = refuse("notFound", "Workspace not found");
@@ -35,13 +39,18 @@ export const NOT_SAVED = refuse(
 const NOT_MANAGED = refuse("refused", "Workspaces can be added or deleted with an L1 backend only");
 
 const TITLE = { type: "string", minLength: 1, maxLength: 200 } as const;
+const TENANT_ID = { type: "string", minLength: 1, maxLength: 128 } as const;
+const NOT_MEMBER = refuse("notMember", "You are not a member of this tenant");
 const WORKSPACE_ID = { type: "string", minLength: 1, maxLength: 128 } as const;
 
 const ENTRY = {
   type: "object",
   properties: {
     id: { type: "string" },
+    tenantId: { type: "string" },
     title: { type: "string" },
+    rootType: { type: "string" },
+    role: { type: "string" },
     createdAt: { type: "string" },
     openedAt: { type: "string" },
     pending: { type: "boolean" },
@@ -59,9 +68,14 @@ export function registerDirectoryTools(
   const known = (id: WorkspaceId): true | Refusal =>
     root.getState().directory.some((entry) => entry.id === id) ? true : WORKSPACE_NOT_FOUND;
   const manages = () => directory.manages?.() ?? true;
+  const member = (id: TenantId | undefined): true | Refusal =>
+    id === undefined || root.getState().tenants.some((t) => t.id === id) ? true : NOT_MEMBER;
   const entryOut = (entry: WorkspaceEntry) => ({
     id: entry.id,
+    tenantId: entry.tenantId,
     title: entry.title,
+    ...(entry.rootType === undefined ? {} : { rootType: entry.rootType }),
+    ...(entry.role === undefined ? {} : { role: entry.role }),
     createdAt: entry.createdAt,
     openedAt: entry.openedAt,
     ...(entry.pending ? { pending: true } : {}),
@@ -76,8 +90,12 @@ export function registerDirectoryTools(
       name: "workspace.directory.list",
       title: "List workspaces",
       description:
-        "Lists the workspaces: id, title (the root's), when created and last opened on this device, pending changes, which one is open.",
-      inputSchema: NO_ARGS,
+        "Lists the workspaces of the open tenant (or of tenantId): id, title (the root's), your role, when created and last opened on this device, pending changes, which one is open.",
+      inputSchema: {
+        type: "object",
+        properties: { tenantId: TENANT_ID },
+        additionalProperties: false,
+      },
       outputSchema: {
         type: "object",
         properties: { workspaces: { type: "array", items: ENTRY } },
@@ -85,7 +103,11 @@ export function registerDirectoryTools(
       },
       annotations: READ_ONLY,
       exposedTo: ["ui", "assistant", "external"],
-      handler: async () => {
+      canCall: ({ tenantId }) => member(tenantId),
+      handler: async ({ tenantId }) => {
+        if (tenantId !== undefined && tenantId !== root.getState().activeTenant) {
+          return { workspaces: (await directory.list(tenantId)).map(entryOut) };
+        }
         await lifecycle.listed();
         return { workspaces: root.getState().directory.map(entryOut) };
       },
@@ -94,17 +116,25 @@ export function registerDirectoryTools(
       name: "workspace.directory.create",
       title: "New workspace",
       description:
-        "Creates an empty workspace titled title (default: a numbered name) and opens it unless open is false.",
+        "Creates an empty workspace titled title (default: a numbered name) in the open tenant (or tenantId) and opens it unless open is false.",
       inputSchema: {
         type: "object",
-        properties: { title: TITLE, open: { type: "boolean" } },
+        properties: { title: TITLE, open: { type: "boolean" }, tenantId: TENANT_ID },
         additionalProperties: false,
       },
       annotations: MUTATING,
       exposedTo: ["ui", "assistant"],
-      canCall: () => (manages() ? true : NOT_MANAGED),
-      handler: async ({ title, open }) => {
-        const entry = await directory.create(title === undefined ? {} : { title });
+      canCall: ({ tenantId }) => (manages() ? member(tenantId) : NOT_MANAGED),
+      handler: async ({ title, open, tenantId }) => {
+        const other = tenantId !== undefined && tenantId !== root.getState().activeTenant;
+        const entry = await directory.create({
+          ...(title === undefined ? {} : { title }),
+          ...(tenantId === undefined ? {} : { tenantId }),
+        });
+        if (other) {
+          if (open === false || !lifecycle.openTenant) return { workspace: entryOut(entry) };
+          fail(await lifecycle.openTenant(entry.tenantId));
+        }
         await lifecycle.listed();
         if (open !== false) fail(await lifecycle.open(entry.id));
         const listed = root.getState().directory.find((e) => e.id === entry.id) ?? entry;

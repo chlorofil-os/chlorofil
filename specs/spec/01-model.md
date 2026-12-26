@@ -438,7 +438,8 @@ interface DevicePrefs {                 // chlorofil:device; folded into every s
   this page's `pending` markers), `workspaceRemoved`, `deviceSet` (another tab's prefs),
   `principalSet { me, tenants }` (from `/me`), `tenantActivate { tenantId, directory,
   workspaceId, at }` (the new tenant's directory and its loaded workspace active; every other slot
-  dropped) and
+  dropped), `tenantEmptied { tenantId }` (decision 319: the tenant active with no workspace,
+  `active` `""`, no slot, an empty directory) and
   `membershipSet { workspaceId, role }` (`role: null` = access lost: entry and slot dropped,
   06-persistence-sync §9.6).
 - Roles (decision 249): workspace membership is a grant on the root (`viewer | editor | owner`,

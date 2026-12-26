@@ -9,7 +9,8 @@
  * under the stage title bar in `cards`; the dock (`<chlorofil-lit-dock>`, spec 05-shell §1.4)
  * beside the stage at ≥ 1024px, else over the stage card's body; the open card menu (afresh per
  * request, `keyed`), the quick switcher, the reorder line (drag.ts), the dialogs
- * (`<chlorofil-lit-dialogs>`) and the live region of the announcements (§6.1) and the toast stack
+ * (`<chlorofil-lit-dialogs>`), the empty tenant dialog (`<chlorofil-lit-empty-tenant>`,
+ * decision 319) and the live region of the announcements (§6.1) and the toast stack
  * (`<chlorofil-lit-toasts>`, §5.1). The shell model (shell.ts) is made once per boot; its
  * controllers start after the first update (the Lit binding's `ControllerStart`), the shell tools
  * again on `capsVersion`, and the body renders once those are registered; then the rest starts on
@@ -248,6 +249,7 @@ export class LitWorkspace extends ShellElement {
     >
       ${body}
       <chlorofil-lit-dialogs .shell=${shell}></chlorofil-lit-dialogs>
+      <chlorofil-lit-empty-tenant .shell=${shell}></chlorofil-lit-empty-tenant>
       <div aria-live="polite" class="sr-only">${this.announcement?.value ?? ""}</div>
       <chlorofil-lit-toasts .shell=${shell}></chlorofil-lit-toasts>
     </div>`;

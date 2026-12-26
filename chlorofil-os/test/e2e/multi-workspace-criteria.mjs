@@ -1,18 +1,21 @@
 /**
  * Phase 11 — multi-workspace. Exit criteria of plan phase 11 (decisions
- * 105–108). IDs: E<n> = exit criterion n. The React shell runs on the dev server's `/?workspaces`
- * (`/?workspaces=2` for `maxLoaded: 2`; src/devParams.ts), the Web Components shell on
- * `test/e2e/fixtures/host/elements.html?workspaces`; registry calls go through
+ * 105–108, 250). IDs: E<n> = exit criterion n. The React shell runs on the dev server's `/`
+ * (`/?maxLoaded=2` for `maxLoaded: 2`; src/devParams.ts), the Web Components shell on
+ * `test/e2e/fixtures/host/elements.html`, each from an empty directory (`launch({ e2eWorkspace:
+ * false })`); registry calls go through
  * `window.__chlorofil.registry` (React) and the element's `commands` (WC), the root store is
  * `window.__chlorofil.workspaces`. E8 starts the contract fake (contract/fake/server.mjs, `--levels
  * L0,L1,L2,L3,L4`) on a free port and serves the backend variant in development mode
- * (test/e2e/out/builds/backend-dev, `?backend=&ws=&token=user:a&poll=2&workspaces`) from a loopback port
- * of its own. E12 checks the one-workspace mount on `/`; shell-basics-criteria and the other suites
- * cover the rest of it. U1 checks the Manage workspaces dialog's create form and the workspace
+ * (test/e2e/out/builds/backend-dev, `?backend=&ws=&token=user:a&poll=2`) from a loopback port
+ * of its own. E13 starts it with `--features directoryEvents` and checks that a revoke of the
+ * user's root grant moves the open tab off (decisions 252, 314). E12 checks a mount without options: the local directory, its keys, the device prefs. U1 checks the Manage workspaces dialog's create form and the workspace
  * menu's size (decision 144); U2 that both shells draw the workspace menu and the dialog alike
  * (shell-common's model and classes): icons, Ctrl hints, the status line, checks at the right end,
  * the same width; trash icon Delete, untruncated names, "New workspace…" with its icon, a `primary`
- * Add.
+ * Add. U3 runs on every host `E2E_SHELL` names (default `react` and `wc`; the other checks stay on
+ * those two): locally no tenant chrome, no Members tab, no empty state (decisions 317–319); the
+ * backend side is tenancy-criteria.
  * Usage: npm run test:e2e -- multi-workspace-criteria   (env: ONLY=E1,E2,..., DEBUG=1)
  */
 import { spawn } from "node:child_process";
@@ -33,16 +36,16 @@ import {
   freePort,
   serveBuild,
 } from "./lib.mjs";
-import { hostPage } from "./hosts.mjs";
+import { hostPage, shellHosts } from "./hosts.mjs";
 
 const R = createReporter("multi-workspace-criteria");
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const want = (id) => !ONLY || ONLY.has(id);
-const MULTI = `${BASE_URL}?workspaces`;
-const DEMO = `${BASE_URL}${hostPage("wc")}?workspaces`;
+const MULTI = BASE_URL;
+const DEMO = `${BASE_URL}${hostPage("wc")}`;
 
 const log = [];
-const browser = await launch();
+const browser = await launch({ e2eWorkspace: false });
 
 const until = untilWith({ timeout: 5000, swallow: false });
 
@@ -225,7 +228,7 @@ await criterion("E1", async () => {
 });
 
 await criterion("E2", async () => {
-  const { context, page } = await fresh(`${BASE_URL}?workspaces=2`);
+  const { context, page } = await fresh(`${BASE_URL}?maxLoaded=2`);
   const A = (await root(page)).active;
   await create(page, "root", "Alpha card");
   await page.waitForTimeout(400);
@@ -713,25 +716,30 @@ await criterion("E12", async () => {
   await create(page, "root", "Single card");
   await call(page, "ui.theme.set", { mode: "light" });
   await page.waitForTimeout(500);
-  const keys = await page.evaluate(() => ({
-    workspace: localStorage.getItem("chlorofil:workspace"),
-    list: localStorage.getItem("chlorofil:workspaces"),
-    device: localStorage.getItem("chlorofil:device"),
-    tools: window.__chlorofil.registry
-      .listTools("ui")
-      .some((t) => t.name.startsWith("workspace.directory")),
-    root: !!window.__chlorofil.workspaces,
-  }));
-  const stored = JSON.parse(keys.workspace ?? "{}");
+  const keys = await page.evaluate(() => {
+    const list = JSON.parse(localStorage.getItem("chlorofil:tenant:local:workspaces") ?? "[]");
+    return {
+      tenant: JSON.parse(localStorage.getItem("chlorofil:tenant:active") ?? "null"),
+      ids: list.map((entry) => entry.id),
+      workspace: list[0] ? localStorage.getItem(`chlorofil:workspace:${list[0].id}`) : null,
+      single: localStorage.getItem("chlorofil:workspace"),
+      device: JSON.parse(localStorage.getItem("chlorofil:device") ?? "{}"),
+      tools: window.__chlorofil.registry
+        .listTools("ui")
+        .some((t) => t.name.startsWith("workspace.directory")),
+      root: !!window.__chlorofil.workspaces,
+    };
+  });
   R.record(
-    "E12 without workspaces a mount runs on chlorofil:workspace, prefs in its ui",
-    JSON.stringify(stored.tree ?? {}).includes("Single card") &&
-      stored.ui?.theme === "light" &&
-      keys.list === null &&
-      keys.device === null &&
-      !keys.tools &&
-      !keys.root,
-    J({ list: keys.list, device: keys.device, tools: keys.tools, theme: stored.ui?.theme }),
+    "E12 a mount without options runs on the local directory (decision 250): tenant local, one workspace on chlorofil:workspace:<id>, prefs on chlorofil:device",
+    keys.tenant === "local" &&
+      keys.ids.length === 1 &&
+      (keys.workspace ?? "").includes("Single card") &&
+      keys.single === null &&
+      keys.device.theme === "light" &&
+      keys.tools &&
+      keys.root,
+    J({ ...keys, workspace: !!keys.workspace }),
   );
   await context.close();
 });
@@ -740,7 +748,7 @@ await criterion("E12", async () => {
 
 const FAKE = join(REPO, "contract", "fake", "server.mjs");
 const DIST = join(BUILDS, "backend-dev");
-function startFake(port) {
+function startFake(port, extra = []) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [
       FAKE,
@@ -748,6 +756,7 @@ function startFake(port) {
       String(port),
       "--levels",
       "L0,L1,L2,L3,L4",
+      ...extra,
     ]);
     const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
     child.stdout.on("data", (chunk) => {
@@ -974,13 +983,13 @@ await criterion("E8", async () => {
     const B = "b0000000-0000-4000-8000-00000000000b";
     await api("POST", "/workspaces", { id: A, title: "Alpha" });
     await api("POST", "/workspaces", { id: B, title: "Beta" });
-    const url = `${app.url}?backend=${encodeURIComponent(FAKE_URL)}&ws=${A}&token=user:a&poll=2&workspaces`;
+    const url = `${app.url}?backend=${encodeURIComponent(FAKE_URL)}&ws=${A}&token=user:a&poll=2`;
     const { context, page } = await fresh(url, {
       init: [
         STREAM_PROBE,
         () =>
           localStorage.setItem(
-            "chlorofil:workspaces:active",
+            "chlorofil:tenant:acme:workspaces:active",
             "a0000000-0000-4000-8000-00000000000a",
           ),
       ],
@@ -1083,6 +1092,103 @@ await criterion("E8", async () => {
   } finally {
     fake.kill("SIGTERM");
     app.close();
+  }
+});
+
+await criterion("E13", async () => {
+  const app = await serveBuild(DIST);
+  const port = await freePort();
+  const FAKE_URL = `http://127.0.0.1:${port}`;
+  const fake = await startFake(port, ["--features", "directoryEvents"]);
+  const api = (method, path, body, user = "admin") =>
+    fetch(`${FAKE_URL}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer user:${user}`,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: J(body) }),
+    });
+  try {
+    const A = "a0000000-0000-4000-8000-0000000000a1";
+    const B = "b0000000-0000-4000-8000-0000000000b1";
+    const grants = {};
+    for (const [id, title] of [
+      [A, "Alpha"],
+      [B, "Beta"],
+    ]) {
+      await api("POST", "/workspaces", { id, title, tenantId: "acme" });
+      const res = await api("POST", `/workspaces/${id}/cards/root/grants`, {
+        principal: { kind: "user", id: "b" },
+        role: "editor",
+      });
+      grants[id] = (await res.json()).id;
+    }
+    const url = `${app.url}?backend=${encodeURIComponent(FAKE_URL)}&ws=${A}&token=user:b&poll=2`;
+    const { context, page } = await fresh(url);
+    const before = await until(async () => {
+      const r = await root(page);
+      return r.active === A && r.directory.length === 2 ? r : null;
+    }, 8000);
+    const tenant = await page.evaluate(() => window.__chlorofil.workspaces.getState().activeTenant);
+    await page.waitForTimeout(1000);
+    const revoked = await api("DELETE", `/workspaces/${A}/cards/root/grants/${grants[A]}`);
+    const after = await until(async () => {
+      const r = await root(page);
+      return r.active === B && !r.directory.some((e) => e.id === A) && !r.loaded.includes(A)
+        ? r
+        : null;
+    }, 10000);
+    const notice = await page.evaluate(() => {
+      const s = window.__chlorofil.workspaces.getState();
+      const slot = s.spaces[s.active];
+      return slot?.status === "loaded" ? (slot.state.notices ?? []).map((n) => n.text) : [];
+    });
+    R.record(
+      'E13 a revoke on the fake (root grant deleted, membership.changed) moves the open tab off: the next workspace opens with "You no longer have access", the lost one leaves the list (decisions 252, 314)',
+      !!before &&
+        tenant === "acme" &&
+        revoked.status === 204 &&
+        !!after &&
+        notice.includes("You no longer have access"),
+      J({
+        before: !!before,
+        tenant,
+        revoked: revoked.status,
+        after: after ? { active: after.active, directory: after.directory.map((e) => e.id) } : null,
+        notice,
+      }),
+    );
+    await context.close();
+  } finally {
+    fake.kill("SIGTERM");
+    app.close();
+  }
+});
+
+await criterion("U3", async () => {
+  for (const host of shellHosts()) {
+    const url = host.id === "react" ? MULTI : `${BASE_URL}${host.path}`;
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    captureConsole(page, log);
+    await page.goto(url, { waitUntil: "load" });
+    await settleStage(page);
+    await page.getByRole("button", { name: "Workspace menu", exact: true }).first().click();
+    await page.locator("[data-menu-item]").first().waitFor({ state: "visible", timeout: 5000 });
+    const tenantItems = await page.locator('[data-menu-item][data-label="Local"]').count();
+    const tenantLabel = await page.getByText("Tenants ·").count();
+    await page.locator('[data-menu-item][data-label="Manage workspaces…"]').first().click();
+    await page.locator("[data-workspace-row]").first().waitFor({ state: "visible", timeout: 5000 });
+    const tabs = await page.locator("[data-workspaces-tab]").count();
+    const picker = await page.locator("[data-tenant-picker]").count();
+    const empty = await page.locator("[data-empty-tenant]").count();
+    R.record(
+      `U3 ${host.id}: locally (one tenant, no L4) the workspace menu has no Tenants group and Manage workspaces no tenant picker, no Members tab, no empty state (decisions 317–319)`,
+      tenantItems === 0 && tenantLabel === 0 && tabs === 0 && picker === 0 && empty === 0,
+      J({ tenantItems, tenantLabel, tabs, picker, empty }),
+    );
+    await context.close();
   }
 });
 

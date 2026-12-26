@@ -16,19 +16,21 @@
  */
 import { join } from "node:path";
 import {
-  BASE_URL,
-  OUT,
-  V3_KEY,
   appUrl,
+  BASE_URL,
   captureConsole,
+  cardHash,
   consoleCheck,
   createReporter,
   frames,
   launch,
+  OUT,
+  readStored,
   settleStage,
   sleep,
   suiteShell,
   untilWith,
+  V3_KEY,
 } from "./lib.mjs";
 
 /* ------------------------------------------------------------------ seed */
@@ -230,8 +232,7 @@ const live = async (page) =>
     .trim();
 const waitLive = async (page, text) =>
   (await until(async () => (await live(page)) === text, 2000)) ? text : live(page);
-const stored = (page) =>
-  page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), V3_KEY);
+const stored = async (page) => JSON.parse((await readStored(page)) ?? "null");
 const waitStored = async (page, pred) =>
   until(async () => {
     const s = await stored(page);
@@ -823,14 +824,17 @@ await block(
     await menu(page).getByRole("menuitem", { name: "Copy link", exact: true }).click();
     const clip = await until(async () => {
       const t = await page.evaluate(() => navigator.clipboard.readText().catch(() => ""));
-      return t.includes("#/c/") ? t : null;
+      return t.includes("/c/") ? t : null;
     }, 2000);
     const copied = await live(page);
     await R.check(
-      'C6c "Rename" puts C2\'s title into edit mode (focused input); "Copy link" puts …#/c/<uuid of C2> on the clipboard',
+      'C6c "Rename" puts C2\'s title into edit mode (focused input); "Copy link" puts …#/w/<ws>/c/<uuid of C2> on the clipboard',
       () => ({
         ok:
-          editing === 1 && value === "C2" && focused === "INPUT" && clip === appUrl(`#/c/${C2.id}`),
+          editing === 1 &&
+          value === "C2" &&
+          focused === "INPUT" &&
+          clip === appUrl(cardHash(C2.id)),
         detail: J({ editing, value, focused, clip, live: copied }),
       }),
     );

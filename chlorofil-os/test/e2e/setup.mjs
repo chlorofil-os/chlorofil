@@ -59,10 +59,10 @@ const VARIANTS = {
 
 /**
  * The backend variant (the backend suites): the public mount's `backend` option from the page URL,
- * `?backend=<base URL>&ws=<workspace id>[&token=<bearer token>][&cookie][&poll=<seconds>][&workspaces]`,
+ * `?backend=<base URL>&ws=<workspace id>[&token=<bearer token>][&cookie][&poll=<seconds>]`,
  * so a suite points it at the contract fake it started (share checks: `token=user:<name>` names
- * the user, L4; `cookie` sets `credentials: "include"`), shortens the poll interval
- * (`pollSeconds`) and (multi-workspace) turns on more than one workspace (`workspaces: true`).
+ * the user, L4; `cookie` sets `credentials: "include"`) and shortens the poll interval
+ * (`pollSeconds`); `ws` is the workspace a fresh profile opens first (decision 250).
  */
 const BACKEND_MOUNT = `const query = new URLSearchParams(location.search);
 const token = query.get("token");
@@ -75,7 +75,6 @@ mountChlorofil(container, {
     ...(query.has("cookie") ? { credentials: "include" } : {}),
     ...(poll ? { pollSeconds: Number(poll) } : {}),
   },
-  ...(query.has("workspaces") ? { workspaces: true } : {}),
 });`;
 
 /** The mount line of src/main.tsx that the variant and backend builds replace. */

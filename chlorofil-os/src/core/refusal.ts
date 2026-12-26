@@ -85,6 +85,10 @@ export const REFUSAL_CODES = [
   "templateOutOfScope",
   "lastWorkspace",
   "notSaved",
+  "notAllowed",
+  "lastOwner",
+  "lastAdmin",
+  "notMember",
   "blobsUnavailable",
   "fileTooLarge",
 ] as const;
@@ -103,7 +107,10 @@ export const REFUSAL_CODES = [
  * `canMoveChildrenOut`), `childrenClosed` (an arrival in a `canAddChildren: false` card),
  * `parentNotAllowed` (the child type's `allowedParents`), `parentFull` (`maxChildren`,
  * `maxPerParent`), `singletonExists`. Multi-workspace (decision 108): `lastWorkspace` (a delete of
- * the only workspace), `notSaved` (a switch whose flush of the current workspace failed). Files
+ * the only workspace), `notSaved` (a switch whose flush of the current workspace failed). Tenants
+ * and members (decisions 253, 316): `notAllowed` (the caller's tenant or root role does not allow
+ * it), `lastOwner` / `lastAdmin` (a root's last owner, a tenant's last admin), `notMember` (a
+ * tenant the user is not in, a member who is not there). Files
  * (decision 164): `blobsUnavailable` (a type made from an uploaded file while no blob store is
  * advertised), `fileTooLarge` `{ max, limit }` (a file over `limits.maxBlobBytes`). Templates:
  * `templateOutOfScope` (a destination outside the template's scope, decision 303).

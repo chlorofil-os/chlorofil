@@ -6,10 +6,16 @@
    * the last workspace. The dialog stays open on a rename or delete; opening or creating a
    * workspace closes it. The title form replaces "New workspace…" while open and takes focus (also
    * when opened with `create`); Cancel brings the button back with focus. State and calls:
-   * dialogs.svelte.ts `useManageWorkspaces`.
+   * dialogs.svelte.ts `useManageWorkspaces`. With more than one tenant the tenant picker heads it
+   * (decision 317); while member writes are offered the tabs Workspaces and Members split it,
+   * Members drawing `MembersPanel` (decision 318).
    */
   import { tick } from "svelte";
+  import { cn } from "@/lib/cn";
   import {
+    dialogTab,
+    dialogTabActive,
+    dialogTabList,
     fieldInput,
     workspaceActiveBadge,
     workspaceRow,
@@ -18,13 +24,16 @@
     workspaceRowRename,
   } from "@/shell-common/classes";
   import { fill } from "@/shell-common/strings";
+  import { membersOffered } from "@/shell-common/tenancy";
   import type { WorkspaceRow } from "@/shell-common/workspaces";
   import { inputValue, textButton, useManageWorkspaces } from "./dialogs.svelte";
   import { watch } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import Icon from "./Icon.svelte";
+  import MembersPanel from "./MembersPanel.svelte";
   import ModalDialog from "./ModalDialog.svelte";
+  import TenantPicker from "./TenantPicker.svelte";
 
   let {
     shell,
@@ -36,6 +45,10 @@
   const manage = useManageWorkspaces(shell, create, close);
   const uid = $props.id();
   const titleId = `${uid}-title`;
+  const TABS = ["workspaces", "members"] as const;
+  let tab: (typeof TABS)[number] = $state("workspaces");
+  const withMembers = membersOffered(shell.context.registry);
+  const members = $derived(withMembers && tab === "members");
   let titleInput: HTMLInputElement | undefined = $state();
   let newButton: HTMLButtonElement | undefined = $state();
   let renameInput: HTMLInputElement | undefined = $state();
@@ -95,7 +108,7 @@
     <h2 id={titleId} class="text-lg font-semibold text-foreground">
       {strings.manageWorkspacesTitle}
     </h2>
-    {#if !manage.creating}
+    {#if !manage.creating && !members}
       <button
         bind:this={newButton}
         type="button"
@@ -109,7 +122,33 @@
       </button>
     {/if}
   </div>
-  {#if manage.creating}
+  <TenantPicker {shell} />
+  {#if withMembers}
+    <div role="tablist" class={dialogTabList}>
+      {#each TABS as key (key)}
+        <button
+          type="button"
+          role="tab"
+          id={`${uid}-${key}`}
+          data-workspaces-tab={key}
+          aria-selected={tab === key ? "true" : "false"}
+          aria-controls={`${uid}-panel`}
+          class={cn(dialogTab, tab === key && dialogTabActive)}
+          onclick={() => {
+            tab = key;
+          }}
+        >
+          {key === "workspaces" ? strings.workspacesTab : strings.membersTab}
+        </button>
+      {/each}
+    </div>
+  {/if}
+  {#if members && shell.workspaces}
+    <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-members`}>
+      <MembersPanel {shell} root={shell.workspaces.root} />
+    </div>
+  {/if}
+  {#if manage.creating && !members}
     <form class="flex gap-2" onsubmit={submitCreate}>
       <input
         bind:this={titleInput}
@@ -126,7 +165,7 @@
       </button>
     </form>
   {/if}
-  <ul class="flex max-h-80 flex-col gap-2 overflow-y-auto">
+  <ul class={cn("flex max-h-80 flex-col gap-2 overflow-y-auto", members && "hidden")}>
     {#each manage.rows as row (row.id)}
       <li data-workspace-row={row.id} class={workspaceRow}>
         <div class="flex min-w-0 flex-1 items-center gap-2">

@@ -23,7 +23,7 @@ import type { SyncMode } from "../sync/connection";
 import { createDocumentMode } from "../sync/document";
 import { createSyncEngine, hasSyncCache } from "../sync/engine";
 import { createDocumentTransport } from "./documentTransport";
-import { cacheOf, createHttpClient, type HttpStorageConfig } from "./httpClient";
+import { cacheOf, createHttpClient, type HttpClient, type HttpStorageConfig } from "./httpClient";
 import { type BackendServices, createBackendServices } from "./services";
 import { createSharing, type ShareApi } from "./shareClient";
 import type { StorageAdapter } from "./storage";
@@ -46,9 +46,16 @@ export interface HttpStorageAdapter extends StorageAdapter {
 
 const POLL_DEFAULT_S = 30;
 
-/** Creates the adapter; `GET /capabilities` runs on the first `load`. */
-export function createHttpStorageAdapter(config: HttpStorageConfig): HttpStorageAdapter {
-  const client = createHttpClient(config);
+/**
+ * Creates the adapter; `GET /capabilities` runs on the first `load`. `client`: one already made
+ * for `config` (the backend directory's for its configured workspace, decision 250), whose
+ * capabilities, when it has them, the first `load` uses instead of asking again.
+ */
+export function createHttpStorageAdapter(
+  config: HttpStorageConfig,
+  client: HttpClient = createHttpClient(config),
+): HttpStorageAdapter {
+  let firstLoad = true;
   const cache = cacheOf(client, "sync");
   const services = createBackendServices(client);
   const documentMode = () =>
@@ -104,10 +111,14 @@ export function createHttpStorageAdapter(config: HttpStorageConfig): HttpStorage
   return {
     async load() {
       let capsError: unknown;
-      const caps = await client.fetchCapabilities().catch((error: unknown) => {
-        capsError = error;
-        return null;
-      });
+      const reused = firstLoad ? client.caps() : null;
+      firstLoad = false;
+      const caps =
+        reused ??
+        (await client.fetchCapabilities().catch((error: unknown) => {
+          capsError = error;
+          return null;
+        }));
       await client.resolvePrincipal();
       const sync = caps ? caps.levels.includes("L2") : await hasSyncCache(cache);
       mode = sync ? createSyncEngine(createSyncTransport(client, hooks), cache) : documentMode();

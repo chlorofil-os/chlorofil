@@ -12,8 +12,6 @@ import {
   selectShellLayout,
   selectSyncStatus,
   type SyncStatus,
-  type WorkspaceEntry,
-  type WorkspaceId,
 } from "@/core";
 import { controllerState } from "@/bindings/svelte";
 import { type MenuEntry, modShortcut } from "@/shell-common/menuEntries";
@@ -24,7 +22,7 @@ import {
   workspaceMenuColumns,
   workspaceMenuGroups,
 } from "@/shell-common/workspaceMenu";
-import { type Current, currentOf, toolsCurrent, workspaceCurrent } from "./reactive.svelte";
+import { type Current, toolsCurrent, workspaceCurrent, workspacesCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
 /** The save status as the shell draws it: its words, icon and whether it is a problem. */
@@ -55,26 +53,6 @@ export function useSyncStatus(shell: SvelteShell): Current<SyncStatusView> {
   };
 }
 
-/** The workspace directory of a mount with more than one workspace, or null. */
-type Directory = { active: WorkspaceId; entries: readonly WorkspaceEntry[] } | null;
-
-/** The workspace directory, re-read on every change of the directory's root store. */
-function useDirectory(shell: SvelteShell): Current<Directory> {
-  const root = shell.workspaces?.root;
-  let cached: Directory = null;
-  let seen: unknown;
-  const read = (): Directory => {
-    const now = root?.getState();
-    if (!now) return null;
-    if (now !== seen) {
-      seen = now;
-      cached = { active: now.active, entries: now.directory };
-    }
-    return cached;
-  };
-  return root ? currentOf(read, (changed) => root.subscribe(changed)) : { current: null };
-}
-
 /** Marks the `[⋯]` button, so the shell can return focus to it after a layout switch. */
 export const WORKSPACE_MENU_BUTTON_ATTR = "data-workspace-menu-button";
 
@@ -95,7 +73,7 @@ export function useWorkspaceMenu(shell: SvelteShell): WorkspaceMenuState {
   const state = workspaceCurrent(store, (now) => now);
   const revision = toolsCurrent(registry);
   const panelOpen = controllerState(panel, (now) => now.view.open);
-  const directory = useDirectory(shell);
+  const directory = workspacesCurrent(shell.workspaces?.root);
   const sync = useSyncStatus(shell);
   statusIds += 1;
   const statusId = `chlorofil-sync-status-${String(statusIds)}`;
@@ -115,9 +93,12 @@ export function useWorkspaceMenu(shell: SvelteShell): WorkspaceMenuState {
       tree: () => store.getState().tree,
       workspaces: listed
         ? {
-            directory: listed.entries,
+            directory: listed.directory,
             active: listed.active,
             manage: (create) => manageWorkspaces.set(create ? "create" : "list"),
+            tenants: listed.tenants,
+            activeTenant: listed.activeTenant,
+            me: listed.me,
           }
         : null,
     }).map(

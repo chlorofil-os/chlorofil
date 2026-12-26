@@ -395,7 +395,14 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
       tree: () => store.getState().tree,
       workspaces:
         root && workspaces
-          ? { directory: root.directory, active: root.active, manage: workspaces.manage }
+          ? {
+              directory: root.directory,
+              active: root.active,
+              manage: workspaces.manage,
+              tenants: root.tenants,
+              activeTenant: root.activeTenant,
+              me: root.me,
+            }
           : null,
     });
   };

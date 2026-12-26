@@ -69,6 +69,8 @@ export interface ModalOptions {
   readonly name: string;
   /** After it closed, for whatever reason (Escape, the backdrop, `close`). */
   readonly onClose?: () => void;
+  /** `false`: Escape and the backdrop leave it open; only `close` closes it (decision 319). */
+  readonly dismissable?: false;
 }
 
 /** An open dialog. */
@@ -117,7 +119,7 @@ export function openModal(host: Element, options: ModalOptions): Modal {
     if (event.key === "Escape") {
       if (event.defaultPrevented) return;
       event.preventDefault();
-      close();
+      if (options.dismissable !== false) close();
       return;
     }
     if (event.key !== "Tab") return;
@@ -148,7 +150,7 @@ export function openModal(host: Element, options: ModalOptions): Modal {
       event.clientX <= r.right &&
       event.clientY >= r.top &&
       event.clientY <= r.bottom;
-    if (!inside) close();
+    if (!inside && options.dismissable !== false) close();
   });
   finishExits();
   host.append(dialog);

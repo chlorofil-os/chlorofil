@@ -119,7 +119,7 @@ export function createMountRuntime(
   let booted: Boot | undefined;
   const optionsOf = assistantSourceOptions(
     options,
-    () => booted?.workspaces?.root.getState().active,
+    () => booted?.workspaces.root.getState().active,
   );
   const assistant: AssistantSource = {
     get options() {
@@ -204,7 +204,7 @@ export function createMountRuntime(
       ([{ registry, workspaces }, { createStubProvider }]) => {
         window.__chlorofil = {
           registry,
-          ...(workspaces ? { workspaces: workspaces.root } : {}),
+          workspaces: workspaces.root,
           registerCardType,
           registerFunction,
           setFunctionPolicy,

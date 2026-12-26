@@ -2,9 +2,10 @@
  * Public mount of the React shell (spec 09-architecture §5): `mountChlorofil(element, options)`
  * boots a workspace and renders the shell into `element`; it returns a `ChlorofilMount` handle
  * (decision 175). App card types register before it is called. Options absent = the default
- * ChloroFilOS. Also exports the localStorage factories for `storage` under an app's own keys
- * (`createLocalStorageAdapter`, `createLocalAuditStorage`), the workspace directories for
- * `workspaces.directory` (`createLocalWorkspaceDirectory`, `createBackendWorkspaceDirectory`), the
+ * ChloroFilOS. Also exports the localStorage factories for a fixed directory's storage under an
+ * app's own keys (`createLocalStorageAdapter`, `createLocalAuditStorage`), the workspace
+ * directories for `directory` (`createLocalWorkspaceDirectory`, `createBackendWorkspaceDirectory`,
+ * `createFixedWorkspaceDirectory`), the
  * built-in type definitions an app with `builtInTypes: false` registers itself (`containerType`,
  * `noteType`, `trashType`, `linkType`, …, src/builtins), the type ids of the built-ins core does
  * not name (`NOTE_TYPE`, `QUERY_TYPE`, `FILE_TYPE`, `ASSISTANT_TYPE`, `A2UI_TYPE`; `a2uiType`
@@ -30,6 +31,7 @@ export {
 } from "./core/browser/storage";
 export {
   createBackendWorkspaceDirectory,
+  createFixedWorkspaceDirectory,
   createLocalWorkspaceDirectory,
 } from "./core/browser/workspaces";
 export {

@@ -189,11 +189,89 @@ export function createReporter(suite) {
 /**
  * Headless Chromium, headed with `E2E_HEADED=1` (needs a display: `xvfb-run -a`, or a VNC desktop).
  * `channel: "chromium"` runs full Chromium in new-headless mode instead of the headless shell, for
- * APIs the shell lacks (notification permission, so `showNotification`).
+ * APIs the shell lacks (notification permission, so `showNotification`). Every context lists
+ * `E2E_WORKSPACE` first (`prepareE2eStorage`) unless `e2eWorkspace: false` (a suite that checks the
+ * directory from empty).
  */
-export async function launch(options = {}) {
-  return chromium.launch({ headless: process.env.E2E_HEADED !== "1", ...options });
+export async function launch({ e2eWorkspace = true, ...options } = {}) {
+  const browser = await chromium.launch({ headless: process.env.E2E_HEADED !== "1", ...options });
+  if (!e2eWorkspace) return browser;
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (...args) => {
+    const context = await newContext(...args);
+    const newPage = context.newPage.bind(context);
+    let listed = false;
+    context.newPage = async (...pageArgs) => {
+      if (!listed) {
+        listed = true;
+        await context.addInitScript(prepareE2eStorage, {
+          directoryKey: DIRECTORY_KEY,
+          activeKey: ACTIVE_WORKSPACE_KEY,
+          workspaceKey: V3_KEY,
+          deviceKey: DEVICE_KEY,
+          deviceFields: DEVICE_FIELDS,
+          id: E2E_WORKSPACE,
+        });
+      }
+      return newPage(...pageArgs);
+    };
+    return context;
+  };
+  return browser;
 }
+
+/**
+ * The init script every context `launch` makes adds before its first page, so after the suite's
+ * own (which may clear or seed storage; decision 250), on a top-level page: an origin with no local
+ * directory yet lists `E2E_WORKSPACE` under tenant `local` (nothing stored for it unless the suite
+ * seeded `V3_KEY`) as the last active one, so `V3_KEY` is the workspace a page opens; device prefs
+ * a suite seeded in `V3_KEY`'s `ui` move to `DEVICE_KEY`, where the boot reads them. `ui.theme`
+ * stays (a stored workspace needs one, spec 06-persistence-sync §2.2) and is copied only while
+ * `DEVICE_KEY` has no theme, so the theme every save writes back never overrides the device's on
+ * a reload.
+ */
+function prepareE2eStorage({ directoryKey, activeKey, workspaceKey, deviceKey, deviceFields, id }) {
+  if (window !== window.top) return;
+  try {
+    if (localStorage.getItem(directoryKey) === null) {
+      const at = "2026-01-01T00:00:00.000Z";
+      const entry = { id, title: "ChloroFilOS Workspace", createdAt: at, openedAt: at };
+      localStorage.setItem(directoryKey, JSON.stringify([entry]));
+      if (localStorage.getItem(activeKey) === null) localStorage.setItem(activeKey, id);
+    }
+    const stored = JSON.parse(localStorage.getItem(workspaceKey) ?? "null");
+    const ui = stored?.ui;
+    if (!ui || typeof ui !== "object") return;
+    const device = JSON.parse(localStorage.getItem(deviceKey) ?? "{}");
+    const fields = deviceFields.filter((f) => f in ui && !(f === "theme" && "theme" in device));
+    if (fields.length === 0) return;
+    const moved = Object.fromEntries(fields.map((f) => [f, ui[f]]));
+    const removed = fields.filter((f) => f !== "theme");
+    if (removed.length > 0) {
+      for (const f of removed) delete ui[f];
+      localStorage.setItem(workspaceKey, JSON.stringify(stored));
+    }
+    localStorage.setItem(deviceKey, JSON.stringify({ ...device, ...moved }));
+  } catch {
+    return;
+  }
+}
+
+/**
+ * `V3_KEY`'s stored workspace as JSON with the device prefs (`DEVICE_KEY`) folded into its `ui`,
+ * as one workspace stored them before decision 250; null while nothing is stored.
+ */
+export const readStored = (page) =>
+  page.evaluate(
+    ([workspaceKey, deviceKey]) => {
+      const raw = localStorage.getItem(workspaceKey);
+      if (raw === null) return null;
+      const stored = JSON.parse(raw);
+      const device = JSON.parse(localStorage.getItem(deviceKey) ?? "{}");
+      return JSON.stringify({ ...stored, ui: { ...stored.ui, ...device } });
+    },
+    [V3_KEY, DEVICE_KEY],
+  );
 
 export const frames = (page, n = 1) =>
   page.evaluate(
@@ -269,7 +347,33 @@ export function consoleCheck(reporter, log, id = "console: no errors or pageerro
 
 /* ================================================================== Stage UI (current key) */
 
-export const V3_KEY = "chlorofil:workspace";
+/** The workspace every e2e context lists first (`launch`, decision 250). */
+export const E2E_WORKSPACE = "e2e-ws";
+/** Tenant `local`'s directory and last active workspace keys (spec 06-persistence-sync §1.4). */
+export const DIRECTORY_KEY = "chlorofil:tenant:local:workspaces";
+export const ACTIVE_WORKSPACE_KEY = "chlorofil:tenant:local:workspaces:active";
+/** `E2E_WORKSPACE`'s stored document and audit log. */
+export const V3_KEY = `chlorofil:workspace:${E2E_WORKSPACE}`;
+export const E2E_AUDIT_KEY = `chlorofil:audit:${E2E_WORKSPACE}`;
+/**
+ * Card `id`'s canonical hash in `E2E_WORKSPACE` (spec 05-shell §2.5): every hash carries the
+ * workspace since decision 250, and `#/` and `#/c/<id>` are rewritten to it.
+ */
+export const cardHash = (id) => `#/w/${E2E_WORKSPACE}${id === "root" ? "" : `/c/${id}`}`;
+/** The device prefs (spec 06-persistence-sync §1.4) and the `ui` fields they hold. */
+export const DEVICE_KEY = "chlorofil:device";
+export const DEVICE_FIELDS = [
+  "theme",
+  "shellLayout",
+  "panelVisible",
+  "panelWidth",
+  "collapsedSections",
+  "dockWidth",
+  "dockHeight",
+  "singleKeys",
+  "debugModes",
+  "toolApprovals",
+];
 const SEED_MARK = "__pw_seeded__";
 
 /** Attaches console/pageerror capture (errors + warnings) to a page. */

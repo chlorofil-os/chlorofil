@@ -48,8 +48,8 @@ Features that are off, absent, or require explicit configuration unless supplied
 | Built-in card types | `true` on JS mounts (`mountChlorofil*`), **none** on `<chlorofil-workspace>` and wrappers (`src/wrappers/*`) | Pass `builtInTypes: false` on JS mounts to register none; on WC/wrappers, register types manually (e.g. `registerBuiltInCardTypes()`) or via `registry` before boot. |
 | AI Assistant | Off (`undefined`, not offered; `ui.assistant.open` unregistered) | Pass `assistant: { provider }`, `assistant: { endpoint }`, or a `backend` advertising `features.assistant` (`false` disables explicitly). |
 | Bottom dock slot | `false` (`dock.bottom` off; side slot only) | Pass `dock: { bottom: true }` (React, WC, Vue, Svelte). |
-| Multi-workspace | Off (single workspace) | Pass `workspaces: true` or `{ directory?, maxLoaded? }` (WC: `workspaces` attribute or `directory` prop). |
-| Backend storage / sync | Off (local `localStorage`) | Pass `backend: { baseUrl, workspaceId, ... }` or custom `storage` (`storage` wins over `backend`). |
+| Multi-workspace | Always on (decision 250): tenant `local`, the local directory | Pass `directory` (a `WorkspaceDirectory`; `createFixedWorkspaceDirectory(storage)` for one workspace on the app's own keys) and `maxLoaded` (default 5). WC: `directory` prop, `storage-prefix` attribute. |
+| Backend storage / sync | Off (local `localStorage`) | Pass `backend: { baseUrl, workspaceId, ... }`: the backend's directory (a `directory` option wins over `backend`). |
 | Initial seed | None (empty `root` container) | Pass `seed: (registry) => ...` (runs once on fresh boot, headless, not recorded in audit log). |
 | Iframe sandbox origin | `undefined` (opaque `null` origin) | Pass `sandboxOrigin` (must be an `http:`/`https:` origin different from `location.origin`). |
 | Error hook | `undefined` | Pass `onError: (error, info) => void`. |
@@ -81,9 +81,9 @@ Features that are off, absent, or require explicit configuration unless supplied
 
 | Setting | Default | Source |
 | --- | --- | --- |
-| Storage key (single workspace) | `"chlorofil:workspace"` | `core/browser/storage.ts`, `elements/workspace.ts` |
-| Audit log key (local) | `"chlorofil:audit:local"` | `core/browser/storage.ts` |
-| Multi-workspace keys | `chlorofil:device`, `chlorofil:workspaces:opened`, `chlorofil:workspaces:active` | `core/browser/workspaces.ts` |
+| Workspace and audit keys (local) | `chlorofil:workspace:<id>`, `chlorofil:audit:<id>` | `core/browser/workspaces.ts` |
+| Directory keys (local) | `chlorofil:tenant:active`, `chlorofil:tenant:local:workspaces`, `chlorofil:tenant:local:workspaces:active`; device prefs `chlorofil:device` | `core/browser/workspaces.ts` |
+| Directory keys (backend) | `chlorofil:tenant:local:workspaces:opened`, `chlorofil:tenant:local:workspaces:active` | `core/browser/workspaces.ts` |
 | Multi-workspace `maxLoaded` | `5` workspaces (`MAX_LOADED`) | `shell-common/workspacesBoot.ts` |
 | Persistence debounce / max wait | `300 ms` trailing / `2000 ms` max wait; flushes on `visibilitychange` (hidden) and `pagehide` | `core/browser/storage.ts` (`createPersistence`) |
 | Persisted size warning | `4 MiB` (`4,194,304` UTF-16 code units, `PERSISTED_SIZE_WARNING`) | `core/persistedSize.ts` |

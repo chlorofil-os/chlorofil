@@ -18,13 +18,23 @@ info:
     | L1    | Tree     | L0       | workspaces, cards CRUD, move |
     | L2    | Sync     | L1       | sync pull, sync push |
     | L3    | Stream   | L2       | SSE stream (see asyncapi.yaml), stream ticket |
-    | L4    | Share    | L1       | grants, link tokens, effective permissions |
+    | L4    | Share    | L1       | grants, link tokens, effective permissions, tenant members |
     | L5    | Blobs    | L0       | blob upload, read, delete |
 
     Optional features, independent of level, are flagged by `x-chlorofil-feature` and
     advertised in `capabilities.features`: `schemasWrite`, `export`, `import`, `importAsync`,
-    `streamTicket`, `assistant`, `activity`, `notifications`, `history`. `GET
-    /workspaces/{ws}/schemas` is part of L1.
+    `streamTicket`, `assistant`, `activity`, `notifications`, `history`, `directoryEvents`,
+    `tenantCreate`. `GET /workspaces/{ws}/schemas` is part of L1.
+
+    Tenants (06-persistence-sync §5.5, plan decisions 248–252, 311). Every workspace belongs to
+    one tenant (`Workspace.tenantId`), fixed at creation; paths stay flat and carry `tenantId`
+    (`GET /workspaces?tenant=`, `POST /workspaces` with `tenantId`, `/tenants/{tenantId}`).
+    Workspace membership is a grant on the root (`viewer | editor | owner`); a tenant role is
+    `member | admin`. An admin holds an implicit `owner` on every root of the tenant and manages
+    its members (L4); a member sees the workspaces it holds a grant in. Tenants are provisioned
+    by the backend; `POST /tenants` is optional (feature `tenantCreate`). `GET /me` lists the
+    caller's tenants. A deleted workspace answers 410 `workspace-gone` on every
+    `/workspaces/{ws}…` operation (plan decision 300).
 
     `activity` (06-persistence-sync §5.3, plan decision 101) needs L1 and an auth scheme other than `none`: a
     per-workspace feed of the writes the server applied (`GET /workspaces/{ws}/activity`,
@@ -109,16 +119,24 @@ tags:
     description: "Optional feature `notifications`. Inbox, per-user stream, scheduled notifications, card watches, channels, preferences, Web Push."
   - name: blobs
     description: "L5. Immutable bytes per workspace that file cards reference."
+  - name: tenants
+    description: "L1 tenants, L4 tenant members (spec 06-persistence-sync §5.5)."
 x-chlorofil-problem-types:
   - type: urn:chlorofil:problem:validation-failed
     status: 400
     meaning: Body, query or path value violates the schema or a contract rule. `errors[]` lists JSON Pointers.
+  - type: urn:chlorofil:problem:tenant-required
+    status: 400
+    meaning: "`POST /workspaces` without `tenantId` from a caller in more than one tenant."
   - type: urn:chlorofil:problem:unauthenticated
     status: 401
     meaning: No or invalid credentials for a backend that requires them.
   - type: urn:chlorofil:problem:forbidden
     status: 403
     meaning: Authenticated, but the effective role does not allow the action (L4).
+  - type: urn:chlorofil:problem:not-member
+    status: 403
+    meaning: The caller is not a member of the tenant named (a path `tenantId`, `?tenant=`, a body `tenantId`), or the tenant does not exist.
   - type: urn:chlorofil:problem:not-found
     status: 404
     meaning: Workspace, card (including a tombstoned card), grant, link, job or blob does not exist or is not visible to the caller.
@@ -161,12 +179,18 @@ x-chlorofil-problem-types:
   - type: urn:chlorofil:problem:last-owner
     status: 409
     meaning: Revoking or downgrading the last owner grant of a workspace.
+  - type: urn:chlorofil:problem:last-admin
+    status: 409
+    meaning: Removing or downgrading the last admin of a tenant.
   - type: urn:chlorofil:problem:checkpoint-expired
     status: 410
     meaning: Checkpoint is older than tombstone retention. Client discards its shadow and resyncs from the document or from an empty checkpoint.
   - type: urn:chlorofil:problem:link-expired
     status: 410
     meaning: Link token expired or revoked.
+  - type: urn:chlorofil:problem:workspace-gone
+    status: 410
+    meaning: The workspace was deleted; every `/workspaces/{ws}…` operation answers this (plan decision 300). The client drops it and never re-creates it under that id.
   - type: urn:chlorofil:problem:precondition-failed
     status: 412
     meaning: If-Match does not match the current ETag. Body carries `currentRev`.
@@ -283,6 +307,19 @@ paths:
               examples:
                 small:
                   $ref: "#/components/examples/Document"
+          links:
+            PutDocument:
+              operationId: putDocument
+              description: Replace the document read, with its ETag.
+              parameters:
+                ws: "$request.path.ws"
+                header.If-Match: "$response.header.ETag"
+            ImportWorkspace:
+              operationId: importWorkspace
+              description: Import over the document read, with its ETag.
+              parameters:
+                ws: "$request.path.ws"
+                header.If-Match: "$response.header.ETag"
         "304":
           description: Not modified since the ETag in If-None-Match (used for L0 polling).
           headers:
@@ -291,6 +328,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
     put:
       operationId: putDocument
       tags: [document]
@@ -350,6 +388,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/TreeConflict" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "428": { $ref: "#/components/responses/PreconditionRequired" }
@@ -358,7 +397,10 @@ paths:
     get:
       operationId: listWorkspaces
       tags: [workspaces]
-      summary: Workspaces visible to the caller.
+      summary: Workspaces visible to the caller, of one tenant with `tenant`.
+      description: |
+        Without `tenant`, every workspace the caller sees in any tenant. A tenant member sees the
+        workspaces it holds a grant in, a tenant admin every workspace of the tenant.
       x-chlorofil-level: L1
       parameters:
         - name: cursor
@@ -366,6 +408,11 @@ paths:
           required: false
           schema: { type: string }
         - $ref: "#/components/parameters/Limit"
+        - name: tenant
+          in: query
+          required: false
+          description: Only this tenant's workspaces; a tenant the caller is not in is 403 `not-member`.
+          schema: { $ref: "#/components/schemas/TenantId" }
       responses:
         "200":
           description: Page of workspaces.
@@ -383,11 +430,17 @@ paths:
                     description: Cursor for the next page; null or absent on the last page.
         "400": { $ref: "#/components/responses/ValidationFailed" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/NotMember" }
         "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: createWorkspace
       tags: [workspaces]
       summary: Create a workspace with an empty root card. Idempotent on `id`.
+      description: |
+        In tenant `tenantId`; without it, the caller's only tenant (400 `tenant-required` for a
+        caller in more than one). A tenant the caller is not in is 403 `not-member`. The root's
+        type is `rootType` (default `container`, plan decision 298). The creator gets an `owner`
+        grant on the root (L4). The id of a deleted workspace stays taken (409 `id-conflict`).
       x-chlorofil-level: L1
       requestBody:
         required: true
@@ -398,6 +451,7 @@ paths:
             example:
               id: 2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10
               title: ChloroFilOS Workspace
+              tenantId: acme
       responses:
         "201":
           description: Created.
@@ -407,13 +461,41 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Workspace" }
+          links:
+            GetWorkspace:
+              operationId: getWorkspace
+              description: Read the created workspace.
+              parameters:
+                ws: "$response.body#/id"
+            GetRootCard:
+              operationId: getCard
+              description: Read the created workspace's root card (its title is the workspace's).
+              parameters:
+                ws: "$response.body#/id"
+                id: root
+            ListTenantWorkspaces:
+              operationId: listWorkspaces
+              description: List the tenant the workspace was created in.
+              parameters:
+                tenant: "$response.body#/tenantId"
+            DeleteWorkspace:
+              operationId: deleteWorkspace
+              description: Delete the created workspace.
+              parameters:
+                ws: "$response.body#/id"
         "200":
           description: Replay of an identical create; existing workspace returned.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Workspace" }
-        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "400":
+          description: urn:chlorofil:problem:validation-failed or urn:chlorofil:problem:tenant-required
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ValidationProblem" }
+              example: { type: "urn:chlorofil:problem:tenant-required", title: Name the tenant, status: 400 }
         "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/NotMember" }
         "409": { $ref: "#/components/responses/TreeConflict" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
@@ -433,13 +515,36 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Workspace" }
+          links:
+            PutDocument:
+              operationId: putDocument
+              description: Replace the workspace's document, with the ETag read.
+              parameters:
+                ws: "$request.path.ws"
+                header.If-Match: "$response.header.ETag"
+            ImportWorkspace:
+              operationId: importWorkspace
+              description: Import over the workspace, with the ETag read.
+              parameters:
+                ws: "$request.path.ws"
+                header.If-Match: "$response.header.ETag"
+            DeleteWorkspace:
+              operationId: deleteWorkspace
+              description: Delete the workspace read, with its ETag.
+              parameters:
+                ws: "$request.path.ws"
+                header.If-Match: "$response.header.ETag"
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: deleteWorkspace
       tags: [workspaces]
       summary: Delete a workspace and tombstone its cards.
+      description: |
+        Needs `owner` on the root (a tenant admin holds it) at L4, else any writer. Afterwards every
+        `/workspaces/{ws}…` operation answers 410 `workspace-gone`.
       x-chlorofil-level: L1
       parameters:
         - $ref: "#/components/parameters/IfMatchOptional"
@@ -449,6 +554,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
@@ -524,6 +630,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/TreeConflict" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
@@ -547,10 +654,36 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/CardSubtree" }
+          links:
+            PatchCard:
+              operationId: patchCard
+              description: "Patch the card read (the root: a workspace rename), with its ETag."
+              parameters:
+                ws: "$request.path.ws"
+                id: "$request.path.id"
+                header.If-Match: "$response.header.ETag"
+            MoveCard:
+              operationId: moveCard
+              description: Move the card read, with its ETag.
+              parameters:
+                ws: "$request.path.ws"
+                id: "$request.path.id"
+                header.If-Match: "$response.header.ETag"
+              requestBody:
+                newParentId: root
+                orderKey: W
+            DeleteCard:
+              operationId: deleteCard
+              description: Delete the card read, with its ETag.
+              parameters:
+                ws: "$request.path.ws"
+                id: "$request.path.id"
+                header.If-Match: "$response.header.ETag"
         "400": { $ref: "#/components/responses/ValidationFailed" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
     patch:
       operationId: patchCard
@@ -584,6 +717,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415": { $ref: "#/components/responses/UnsupportedMediaType" }
@@ -609,6 +743,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/TreeConflict" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
         "428": { $ref: "#/components/responses/PreconditionRequired" }
         "501": { $ref: "#/components/responses/NotImplemented" }
@@ -651,6 +786,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/TreeConflict" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
         "428": { $ref: "#/components/responses/PreconditionRequired" }
         "501": { $ref: "#/components/responses/NotImplemented" }
@@ -692,6 +828,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/blobs:
@@ -724,6 +861,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
@@ -758,6 +896,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: deleteBlob
@@ -774,6 +913,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/sync/pull:
@@ -904,6 +1044,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
@@ -954,6 +1095,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/sync/stream-ticket:
@@ -974,6 +1116,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/cards/{id}/permissions:
@@ -997,6 +1140,7 @@ paths:
                 actions: { read: true, write: true, create: true, delete: true, move: true, share: false }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/cards/{id}/grants:
@@ -1023,6 +1167,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: createGrant
@@ -1056,6 +1201,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/TreeConflict" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/cards/{id}/grants/{grantId}:
@@ -1077,6 +1223,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/TreeConflict" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/cards/{id}/links:
@@ -1103,6 +1250,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: createLinkToken
@@ -1138,6 +1286,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/cards/{id}/links/{linkId}:
@@ -1158,6 +1307,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /links/{token}:
@@ -1217,8 +1367,16 @@ paths:
                           additionalProperties: false
                         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }
                   client: { acceptsChildren: [project, note, files, container, link] }
+          links:
+            PutSchemas:
+              operationId: putSchemas
+              description: Publish over the schemas read, with their ETag.
+              parameters:
+                ws: "$request.path.ws"
+                header.If-Match: "$response.header.ETag"
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
     put:
       operationId: putSchemas
@@ -1245,6 +1403,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
         "428": { $ref: "#/components/responses/PreconditionRequired" }
         "501": { $ref: "#/components/responses/NotImplemented" }
@@ -1272,6 +1431,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/import:
@@ -1320,6 +1480,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/TreeConflict" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "412": { $ref: "#/components/responses/PreconditionFailed" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "428": { $ref: "#/components/responses/PreconditionRequired" }
@@ -1394,6 +1555,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "422":
           description: urn:chlorofil:problem:unsupported-attachment
@@ -1448,8 +1610,271 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
-              example: { id: "u_42", name: Ada Lovelace, email: ada@example.com }
+              example:
+                id: u_42
+                name: Ada Lovelace
+                email: ada@example.com
+                tenants: [{ id: acme, name: Acme, role: admin }, { id: globex, name: Globex, role: member }]
         "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /tenants:
+    get:
+      operationId: listTenants
+      tags: [tenants]
+      summary: The caller's tenants, with its role in each.
+      x-chlorofil-level: L1
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Page of tenants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Tenant" }
+                  next:
+                    type: [string, "null"]
+                    description: Cursor for the next page; null or absent on the last page.
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    post:
+      operationId: createTenant
+      tags: [tenants]
+      summary: Create a tenant; the caller becomes its admin.
+      description: Optional (feature `tenantCreate`); a backend that provisions tenants itself answers 501.
+      x-chlorofil-level: L1
+      x-chlorofil-feature: tenantCreate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TenantCreate" }
+            example: { name: Initech }
+      responses:
+        "201":
+          description: Created.
+          headers:
+            Location: { $ref: "#/components/headers/Location" }
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tenant" }
+          links:
+            GetTenant:
+              operationId: getTenant
+              description: Read the created tenant.
+              parameters:
+                tenantId: "$response.body#/id"
+            UpdateTenant:
+              operationId: updateTenant
+              description: Rename the created tenant.
+              parameters:
+                tenantId: "$response.body#/id"
+                header.If-Match: "$response.header.ETag"
+            ListTenantMembers:
+              operationId: listTenantMembers
+              description: List the created tenant's members (the caller, as admin).
+              parameters:
+                tenantId: "$response.body#/id"
+            AddTenantMember:
+              operationId: addTenantMember
+              description: Add a member to the created tenant.
+              parameters:
+                tenantId: "$response.body#/id"
+            ListTenantWorkspaces:
+              operationId: listWorkspaces
+              description: List the created tenant's workspaces (none yet).
+              parameters:
+                tenant: "$response.body#/id"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /tenants/{tenantId}:
+    parameters:
+      - $ref: "#/components/parameters/TenantIdPath"
+    get:
+      operationId: getTenant
+      tags: [tenants]
+      summary: One tenant of the caller.
+      x-chlorofil-level: L1
+      responses:
+        "200":
+          description: Tenant.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tenant" }
+          links:
+            UpdateTenant:
+              operationId: updateTenant
+              description: Rename the tenant read, with its ETag.
+              parameters:
+                tenantId: "$request.path.tenantId"
+                header.If-Match: "$response.header.ETag"
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/NotMember" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    patch:
+      operationId: updateTenant
+      tags: [tenants]
+      summary: Rename a tenant (admin).
+      x-chlorofil-level: L1
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: "#/components/schemas/TenantPatch" }
+            example: { name: Acme Corp }
+      responses:
+        "200":
+          description: Renamed.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tenant" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/NotMember" }
+        "412": { $ref: "#/components/responses/PreconditionFailed" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "428": { $ref: "#/components/responses/PreconditionRequired" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /tenants/{tenantId}/members:
+    parameters:
+      - $ref: "#/components/parameters/TenantIdPath"
+    get:
+      operationId: listTenantMembers
+      tags: [tenants]
+      summary: The tenant's members by name (any member may read).
+      x-chlorofil-level: L4
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Page of members.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/TenantMember" }
+                  next:
+                    type: [string, "null"]
+                    description: Cursor for the next page; null or absent on the last page.
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/NotMember" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    post:
+      operationId: addTenantMember
+      tags: [tenants]
+      summary: Add a member or set its role (admin). Upserts on the user.
+      description: |
+        An `email` principal names the user it resolves to (an invite where the backend has no
+        such user yet). Downgrading the last admin is 409 `last-admin`.
+      x-chlorofil-level: L4
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TenantMemberCreate" }
+            example:
+              principal: { kind: email, email: pm@example.com }
+              role: member
+      responses:
+        "201":
+          description: Member added or its role set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TenantMember" }
+          links:
+            UpdateTenantMember:
+              operationId: updateTenantMember
+              description: Change the added member's role.
+              parameters:
+                tenantId: "$request.path.tenantId"
+                userId: "$response.body#/userId"
+            RemoveTenantMember:
+              operationId: removeTenantMember
+              description: Remove the added member.
+              parameters:
+                tenantId: "$request.path.tenantId"
+                userId: "$response.body#/userId"
+            ListTenantMembers:
+              operationId: listTenantMembers
+              description: List the tenant's members, the added one among them.
+              parameters:
+                tenantId: "$request.path.tenantId"
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/NotMember" }
+        "409": { $ref: "#/components/responses/LastAdmin" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+
+  /tenants/{tenantId}/members/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/TenantIdPath"
+      - $ref: "#/components/parameters/UserId"
+    patch:
+      operationId: updateTenantMember
+      tags: [tenants]
+      summary: Change a member's role (admin).
+      x-chlorofil-level: L4
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: "#/components/schemas/TenantMemberPatch" }
+            example: { role: admin }
+      responses:
+        "200":
+          description: The member with its new role.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TenantMember" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/NotMember" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/LastAdmin" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+    delete:
+      operationId: removeTenantMember
+      tags: [tenants]
+      summary: Remove a member (admin); its user grants and redeemed links in the tenant's workspaces go too.
+      x-chlorofil-level: L4
+      responses:
+        "204":
+          description: Removed.
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/NotMember" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/LastAdmin" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/people:
@@ -1491,6 +1916,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/activity:
@@ -1548,6 +1974,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /me/notifications:
@@ -1691,6 +2118,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/notifications/batch:
@@ -1779,6 +2207,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/notifications/scheduled/{key}:
@@ -1809,6 +2238,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /me/stream:
@@ -1820,7 +2250,9 @@ paths:
         `text/event-stream`, framed as the workspace stream: `id:` = a position in the caller's
         event feed (opaque), `event:` = the CloudEvents `type`, `data:` = one CloudEvent. Events
         `notification.created`, `notification.read`, `notification.deleted`, `watch.changed`,
-        `watch.deleted` and `user.reset`. Resume with `Last-Event-ID` or `lastEventId`: the
+        `watch.deleted` and `user.reset`; with feature `directoryEvents` also `directory.changed`
+        and `membership.changed` (spec 06-persistence-sync §9.6). Offered with feature
+        `notifications` or `directoryEvents`. Resume with `Last-Event-ID` or `lastEventId`: the
         server replays every event of the caller after that position, in order, then follows the
         feed. A position it cannot replay from (unknown, from before a restart, or older than the
         events it keeps) gets one `user.reset` first, then the stream continues from the head; the
@@ -2030,6 +2462,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
     post:
       operationId: createWorkspaceChannel
@@ -2071,6 +2504,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/notification-channels/{channelId}:
@@ -2098,6 +2532,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
     delete:
       operationId: deleteWorkspaceChannel
@@ -2110,6 +2545,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/notification-channels/{channelId}/test:
@@ -2127,6 +2563,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /workspaces/{ws}/notification-channels/connect/{kind}:
@@ -2154,6 +2591,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/WorkspaceGone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
 
   /me/notification-preferences:
@@ -2355,6 +2793,18 @@ components:
         must carry the CSRF header named in `capabilities.auth[].csrf.header`.
 
   parameters:
+    TenantIdPath:
+      name: tenantId
+      in: path
+      required: true
+      description: Tenant id (server-assigned).
+      schema: { $ref: "#/components/schemas/TenantId" }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      description: A `user` principal id.
+      schema: { type: string, minLength: 1, maxLength: 128 }
     WorkspaceId:
       name: ws
       in: path
@@ -2500,7 +2950,7 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
           example: { type: "urn:chlorofil:problem:precondition-required", title: If-Match required, status: 428 }
     Gone:
-      description: urn:chlorofil:problem:checkpoint-expired or urn:chlorofil:problem:link-expired
+      description: urn:chlorofil:problem:checkpoint-expired, urn:chlorofil:problem:link-expired or urn:chlorofil:problem:workspace-gone
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
@@ -2523,6 +2973,24 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
           example: { type: "urn:chlorofil:problem:not-implemented", title: Level L2 not implemented, status: 501 }
+    WorkspaceGone:
+      description: urn:chlorofil:problem:workspace-gone
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:workspace-gone", title: Workspace deleted, status: 410 }
+    NotMember:
+      description: urn:chlorofil:problem:not-member or urn:chlorofil:problem:forbidden
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:not-member", title: Not a member of this tenant, status: 403 }
+    LastAdmin:
+      description: urn:chlorofil:problem:last-admin
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          example: { type: "urn:chlorofil:problem:last-admin", title: The tenant needs at least one admin, status: 409 }
 
   examples:
     Document:
@@ -2631,6 +3099,14 @@ components:
               type: boolean
               default: false
               description: '`GET /workspaces/{ws}/cards/{id}/history` (needs L1; spec 06-persistence-sync §11, decision 162); versions kept at least `limits.historyRetentionSeconds`.'
+            directoryEvents:
+              type: boolean
+              default: false
+              description: '`directory.changed` and `membership.changed` on `GET /me/stream` (needs an auth scheme other than `none`; spec 06-persistence-sync §9.6, decision 252).'
+            tenantCreate:
+              type: boolean
+              default: false
+              description: '`POST /tenants` is available (needs L1); without it the backend provisions tenants (decision 251).'
           additionalProperties: { type: boolean }
         auth:
           type: array
@@ -2742,10 +3218,12 @@ components:
 
     Workspace:
       type: object
-      required: [id, title, rev, updatedAt]
+      required: [id, tenantId, title, rev, updatedAt]
       properties:
         id: { type: string, format: uuid }
+        tenantId: { $ref: "#/components/schemas/TenantId" }
         title: { type: string, maxLength: 200, description: Title of the root card. }
+        rootType: { type: string, minLength: 1, maxLength: 64, description: The root card's type (plan decision 298). }
         rev: { $ref: "#/components/schemas/Rev" }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         updatedAt: { $ref: "#/components/schemas/Timestamp" }
@@ -2758,6 +3236,83 @@ components:
       properties:
         id: { type: string, format: uuid }
         title: { type: string, maxLength: 200, description: Title of the root card. }
+        tenantId:
+          $ref: "#/components/schemas/TenantId"
+          description: The tenant to create it in; required for a caller in more than one tenant.
+        rootType: { type: string, minLength: 1, maxLength: 64, description: "The root card's type; default `container`." }
+
+    TenantId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Opaque server-assigned tenant id.
+    TenantRole:
+      type: string
+      enum: [member, admin]
+    TenantMembership:
+      type: object
+      description: One tenant of the caller, as `GET /me` lists it.
+      required: [id, name, role]
+      properties:
+        id: { $ref: "#/components/schemas/TenantId" }
+        name: { type: string, maxLength: 200 }
+        role: { $ref: "#/components/schemas/TenantRole" }
+    Tenant:
+      type: object
+      required: [id, name, role, rev]
+      properties:
+        id: { $ref: "#/components/schemas/TenantId" }
+        name: { type: string, maxLength: 200 }
+        role:
+          $ref: "#/components/schemas/TenantRole"
+          description: The caller's role in the tenant.
+        rev: { $ref: "#/components/schemas/Rev" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    TenantCreate:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+    TenantPatch:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+    MemberPrincipal:
+      type: object
+      description: Who to add to a tenant, a user or an email address.
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [user, email] }
+        id: { type: string, minLength: 1, maxLength: 128, description: A `user` principal id. }
+        email: { type: string, format: email, description: For an invite to someone without an account. }
+      if:
+        properties:
+          kind: { const: email }
+      then:
+        required: [email]
+      else:
+        required: [id]
+    TenantMember:
+      type: object
+      required: [userId, name, role]
+      properties:
+        userId: { type: string, description: "A `user` principal id." }
+        name: { type: string }
+        email: { type: string, format: email }
+        role: { $ref: "#/components/schemas/TenantRole" }
+        addedAt: { $ref: "#/components/schemas/Timestamp" }
+    TenantMemberCreate:
+      type: object
+      required: [principal, role]
+      properties:
+        principal: { $ref: "#/components/schemas/MemberPrincipal" }
+        role: { $ref: "#/components/schemas/TenantRole" }
+    TenantMemberPatch:
+      type: object
+      required: [role]
+      properties:
+        role: { $ref: "#/components/schemas/TenantRole" }
 
     TileSpan:
       type: object
@@ -3086,7 +3641,7 @@ components:
         source:
           type: object
           properties:
-            kind: { type: string, enum: [grant, link, workspace-owner, anonymous] }
+            kind: { type: string, enum: [grant, link, workspace-owner, tenant-admin, anonymous] }
             cardId: { $ref: "#/components/schemas/CardId" }
         actions:
           type: object
@@ -3327,12 +3882,16 @@ components:
 
     Me:
       type: object
-      required: [id, name]
+      required: [id, name, tenants]
       properties:
         id: { type: string, description: "The `user` principal id grants use (spec 06-persistence-sync)." }
         name: { type: string }
         email: { type: string, format: email }
         avatarUrl: { type: string, format: uri }
+        tenants:
+          type: array
+          description: The caller's tenants with its role in each (plan decision 251).
+          items: { $ref: "#/components/schemas/TenantMembership" }
     Person:
       type: object
       required: [id, name]

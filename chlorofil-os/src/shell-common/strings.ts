@@ -442,6 +442,39 @@ export interface ShellStrings {
   readonly workspacePending: string;
   readonly importIntoNew: string;
   readonly importIntoCurrent: string;
+  /**
+   * Tenants and members (decisions 317–319): the workspace menu's Tenants group ("Tenants ·
+   * {name}", the account), a tenant switch's announcement, the tenant picker, Manage workspaces'
+   * tabs, the Members tab (scope, rows, invite, the read-only and inherited reasons, the inline
+   * refusals) and the tenant roles; the empty state's title and text.
+   */
+  readonly tenantsGroup: string;
+  readonly openedTenant: string;
+  readonly tenantPicker: string;
+  readonly workspacesTab: string;
+  readonly membersTab: string;
+  readonly membersScope: string;
+  readonly membersScopeWorkspace: string;
+  readonly membersScopeTenant: string;
+  readonly membersEmpty: string;
+  readonly membersLoading: string;
+  readonly membersYou: string;
+  readonly memberRoleOf: string;
+  readonly memberRemove: string;
+  readonly memberRemoveOf: string;
+  readonly memberInviteEmail: string;
+  readonly memberInviteRole: string;
+  readonly memberInvite: string;
+  readonly memberReadOnly: string;
+  readonly memberInherited: string;
+  readonly membersLastOwner: string;
+  readonly membersLastAdmin: string;
+  readonly membersNotAllowed: string;
+  readonly membersFailed: string;
+  readonly roleMember: string;
+  readonly roleAdmin: string;
+  readonly emptyTenantTitle: string;
+  readonly emptyTenantBody: string;
   readonly navigateGroup: string;
   readonly themeGroup: string;
   readonly layoutGroup: string;
@@ -1247,6 +1280,33 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   workspacePending: "Not synced yet",
   importIntoNew: "Import as new workspace",
   importIntoCurrent: "Replace current workspace",
+  tenantsGroup: "Tenants · {name}",
+  openedTenant: "Opened {tenant}: {title}",
+  tenantPicker: "Tenant",
+  workspacesTab: "Workspaces",
+  membersTab: "Members",
+  membersScope: "Members of",
+  membersScopeWorkspace: "This workspace",
+  membersScopeTenant: "The tenant",
+  membersEmpty: "No members",
+  membersLoading: "Loading members…",
+  membersYou: "You",
+  memberRoleOf: "Role of {name}",
+  memberRemove: "Remove",
+  memberRemoveOf: "Remove {name}",
+  memberInviteEmail: "Email address",
+  memberInviteRole: "Role",
+  memberInvite: "Invite",
+  memberReadOnly: "Only an owner or a tenant admin can change members",
+  memberInherited: "This role comes from the tenant or a group",
+  membersLastOwner: "The workspace needs at least one owner.",
+  membersLastAdmin: "The tenant needs at least one admin.",
+  membersNotAllowed: "You are not allowed to change these members.",
+  membersFailed: "Not changed: {reason}",
+  roleMember: "Member",
+  roleAdmin: "Admin",
+  emptyTenantTitle: "No workspaces in {tenant}",
+  emptyTenantBody: "There is no workspace here you can open. Create one to start.",
   navigateGroup: "Navigate",
   themeGroup: "Theme",
   layoutGroup: "Layout",

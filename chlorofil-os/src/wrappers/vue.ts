@@ -62,21 +62,22 @@ export const ChlorofilWorkspace = defineComponent({
   name: "ChlorofilWorkspace",
   props: {
     registry: { type: Array as PropType<WorkspaceInputs["registry"]>, default: undefined },
-    storage: { type: Object as PropType<WorkspaceInputs["storage"]>, default: undefined },
     directory: { type: Object as PropType<WorkspaceInputs["directory"]>, default: undefined },
     options: { type: Object as PropType<WorkspaceInputs["options"]>, default: undefined },
     iconResolver: {
       type: Function as PropType<WorkspaceInputs["iconResolver"]>,
       default: undefined,
     },
-    storageKey: { type: String as PropType<WorkspaceInputs["storageKey"]>, default: undefined },
+    storagePrefix: {
+      type: String as PropType<WorkspaceInputs["storagePrefix"]>,
+      default: undefined,
+    },
     routing: { type: String as PropType<WorkspaceInputs["routing"]>, default: undefined },
     layout: { type: String as PropType<WorkspaceInputs["layout"]>, default: undefined },
     layoutUserCanChange: {
       type: Boolean as PropType<WorkspaceInputs["layoutUserCanChange"]>,
       default: undefined,
     },
-    workspaces: { type: Boolean as PropType<WorkspaceInputs["workspaces"]>, default: undefined },
     workspaceId: { type: String as PropType<WorkspaceInputs["workspaceId"]>, default: undefined },
     motionScale: { type: Number as PropType<WorkspaceInputs["motionScale"]>, default: undefined },
   },

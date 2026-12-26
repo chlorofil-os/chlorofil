@@ -3,7 +3,7 @@
  * Components shell (`<chlorofil-workspace>`, §5.2) as a Lit element, defined by
  * `defineChlorofilLitWorkspace()`. Its reactive properties are the element's inputs in camelCase
  * (wrappers/workspace.ts), the attribute ones also read from the same attributes
- * (`storage-key`, `routing`, `layout`, `layout-user-can-change`, `workspaces`, `workspace-id`,
+ * (`storage-prefix`, `routing`, `layout`, `layout-user-can-change`, `workspace-id`,
  * `motion-scale`); before each update the changed ones are put on the inner element (a property
  * only when it changes identity), which it renders into its light DOM, so it starts once with the
  * first ones. The outbound events (spec 09-architecture §6) bubble out of it as they are; the
@@ -56,29 +56,25 @@ const isAttributeKey = (key: PropertyKey): key is WorkspaceAttributeKey =>
 export class ChlorofilLitWorkspace extends LitElement {
   static override properties: PropertyDeclarations = {
     registry: { attribute: false },
-    storage: { attribute: false },
     directory: { attribute: false },
     options: { attribute: false },
     iconResolver: { attribute: false },
-    storageKey: { attribute: "storage-key" },
+    storagePrefix: { attribute: "storage-prefix" },
     routing: {},
     layout: {},
     layoutUserCanChange: { attribute: "layout-user-can-change", converter: userCanChange },
-    workspaces: { type: Boolean },
     workspaceId: { attribute: "workspace-id" },
     motionScale: { attribute: "motion-scale", type: Number },
   };
 
   declare registry: WorkspaceInputs["registry"];
-  declare storage: WorkspaceInputs["storage"];
   declare directory: WorkspaceInputs["directory"];
   declare options: WorkspaceInputs["options"];
   declare iconResolver: WorkspaceInputs["iconResolver"];
-  declare storageKey: string | undefined;
+  declare storagePrefix: string | undefined;
   declare routing: WorkspaceRouting | undefined;
   declare layout: ShellLayout | undefined;
   declare layoutUserCanChange: boolean | undefined;
-  declare workspaces: boolean | undefined;
   declare workspaceId: string | undefined;
   declare motionScale: number | undefined;
 

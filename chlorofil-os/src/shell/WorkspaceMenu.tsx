@@ -139,11 +139,14 @@ function useWorkspaceMenu({
       assistantOpen: assistantDocked(store.getState(), ASSISTANT_TYPE),
       tree: () => store.getState().tree,
       workspaces:
-        workspaces && activeId
+        workspaces && activeId !== null
           ? {
               directory: wsEntries,
               active: activeId,
               manage: (create) => onManageWorkspaces?.(create),
+              tenants: workspaces.root.getState().tenants,
+              activeTenant: workspaces.root.getState().activeTenant,
+              me: workspaces.root.getState().me,
             }
           : null,
     }).map(

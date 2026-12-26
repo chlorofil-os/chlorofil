@@ -100,6 +100,9 @@ export class LitWorkspaceMenu extends ShellElement {
             manage: (create) => {
               manageWorkspaces.set(create ? "create" : "list");
             },
+            tenants: directory.tenants,
+            activeTenant: directory.activeTenant,
+            me: directory.me,
           }
         : null,
     }).map(

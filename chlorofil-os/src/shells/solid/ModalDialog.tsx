@@ -6,7 +6,7 @@
  * kept). Tab and Shift+Tab wrap inside it; a press on the backdrop dismisses it. Focus goes to
  * `initialFocus` (a getter), else the first focusable element, and returns on dispose to the
  * element that had it; it fades in and leaves an exit copy. `placement` `top` is the quick
- * switcher's.
+ * switcher's. `dismissable` `false` keeps it open on Escape and the backdrop (decision 319).
  *
  * @jsxImportSource solid-js
  */
@@ -26,6 +26,7 @@ export function ModalDialog(props: {
   placement?: keyof typeof dialogPlacement | undefined;
   initialFocus?: (() => HTMLElement | null | undefined) | undefined;
   panelClass?: string | undefined;
+  dismissable?: false | undefined;
   onDismiss: () => void;
   children?: JSX.Element;
 }): JSX.Element {
@@ -74,7 +75,7 @@ export function ModalDialog(props: {
     if (event.key === "Escape") {
       if (event.defaultPrevented) return;
       event.preventDefault();
-      dismiss();
+      if (props.dismissable !== false) dismiss();
       return;
     }
     const el = dialog;
@@ -104,7 +105,7 @@ export function ModalDialog(props: {
       event.clientX <= r.right &&
       event.clientY >= r.top &&
       event.clientY <= r.bottom;
-    if (!inside) dismiss();
+    if (!inside && props.dismissable !== false) dismiss();
   };
   return (
     <dialog

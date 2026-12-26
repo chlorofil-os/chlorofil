@@ -3,7 +3,7 @@
  * (`vue.html`, `svelte.html`, `solid.html`, `lit.html` here) mounts the Web Components shell
  * through its framework's wrapper (src/wrappers) as the Web Components host page (../elements.ts)
  * mounts `<chlorofil-workspace>`: the built-in and fixture card types registered first, the same
- * dev-build URL parameters (`?reset`, `?workspace`, `?workspaces`, `?flags`, `?chrome`, `?motion`,
+ * dev-build URL parameters (`?reset`, `?workspace`, `?maxLoaded`, `?flags`, `?chrome`, `?motion`,
  * `?tiles`, `?strings`, `?locale`, `?routing=none`, `?layout=`) as the same inputs, the icons of
  * `iconMarkup.ts`, and `html.dark` following the theme-change event. Each event a wrapper hands its
  * page is kept in `window.__chlorofilWrapper.events` (camelCase name and `detail`), for the
@@ -23,7 +23,7 @@ import {
   resetIfAsked,
   stringsAsked,
   tilesAsked,
-  workspacesAsked,
+  maxLoadedAsked,
   webmcpToolsAsked,
 } from "@/devParams";
 import type { WorkspaceEventKey, WorkspaceInputs } from "@/wrappers/workspace";
@@ -65,7 +65,7 @@ export async function prepareWrapperPage(framework: string): Promise<WorkspaceIn
   window.__chlorofilWrapper = { framework, events: [], ...(cardSheet ? { cardSheet } : {}) };
   const layout = query.get("layout");
   const motionScale = motionScaleAsked();
-  const workspaces = workspacesAsked();
+  const maxLoaded = maxLoadedAsked();
   const flags = flagsAsked();
   const chrome = chromeAsked();
   const tiles = tilesAsked();
@@ -74,7 +74,7 @@ export async function prepareWrapperPage(framework: string): Promise<WorkspaceIn
   const strings = stringsAsked();
   const locale = localeAsked();
   const options = {
-    ...(typeof workspaces === "object" ? { workspaces } : {}),
+    ...(maxLoaded !== undefined ? { maxLoaded } : {}),
     ...(flags ? { flags } : {}),
     ...(chrome ? { chrome } : {}),
     ...(tiles ? { tiles } : {}),
@@ -88,7 +88,6 @@ export async function prepareWrapperPage(framework: string): Promise<WorkspaceIn
     ...(query.get("routing") === "none" ? { routing: "none" as const } : {}),
     ...(layout === "classic" || layout === "cards" ? { layout } : {}),
     ...(motionScale !== undefined ? { motionScale } : {}),
-    ...(workspaces === true ? { workspaces: true } : {}),
     ...(Object.keys(options).length > 0 ? { options } : {}),
     iconResolver: (name: string) => ICON_MARKUP[name] ?? "",
   };

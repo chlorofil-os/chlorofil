@@ -19,26 +19,28 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import {
-  BUILDS,
-  REPO,
-  V3_KEY,
   appUrl,
+  BUILDS,
+  cardHash,
   consoleCheck,
   createReporter,
   frames,
   launch,
   openStage,
-  readBaseline,
-  readKey,
-  reloadStage,
-  seedFromBaseline,
-  serveDist,
-  stageId,
-  waitStage,
   plusAdd,
   printsNothing,
+  readBaseline,
+  readKey,
+  readStored,
+  reloadStage,
+  REPO,
+  seedFromBaseline,
+  serveDist,
   sleep,
+  stageId,
   suiteShell,
+  V3_KEY,
+  waitStage,
 } from "./lib.mjs";
 
 await suiteShell();
@@ -206,7 +208,7 @@ await criterion("C1", {}, async ({ page }) => {
         thumbs: await thumbNames(page),
       };
       const ok =
-        page.url().endsWith(`#/c/${ID.c5}`) &&
+        page.url().endsWith(cardHash(ID.c5)) &&
         r.mains === 1 &&
         r.stage &&
         r.full === 1 &&
@@ -268,9 +270,7 @@ await criterion("C3", {}, async ({ page }) => {
   await nav(() => page.goBack(), "root");
   await nav(() => page.goForward(), ID.c5);
   await R.check("C3 history from 5.2: Back → 5, Back → root, Forward → 5 (stage and URL)", () => {
-    const ok = seq.every(
-      (s) => s.got === s.expect && s.url === (s.expect === "root" ? "/" : `/c/${s.expect}`),
-    );
+    const ok = seq.every((s) => s.got === s.expect && `#${s.url}` === cardHash(s.expect));
     return { ok, detail: short(JSON.stringify(seq)) };
   });
 });
@@ -346,7 +346,10 @@ await criterion("C5", { hash: "#/c/not-a-real-id" }, async ({ page }) => {
       status: (await status.count()) ? (await status.first().innerText()).trim() : null,
     };
     return {
-      ok: r.stage === "root" && r.url === appUrl("#/") && /Card not found/.test(r.status ?? ""),
+      ok:
+        r.stage === "root" &&
+        r.url === appUrl(cardHash("root")) &&
+        /Card not found/.test(r.status ?? ""),
       detail: JSON.stringify(r),
     };
   });
@@ -456,7 +459,7 @@ await criterion("C6a", { viewport: { width: 1000, height: 800 } }, async ({ page
     row5: await row(ID.c5).getAttribute("aria-expanded"),
     row3: await row(ID.c3).getAttribute("aria-expanded"),
     stage: short(await stageId(page)),
-    stored: JSON.parse(await readKey(page, V3_KEY)).ui.panelVisible,
+    stored: JSON.parse(await readStored(page)).ui.panelVisible,
   };
   await R.check("C6a-5 drawer open → reload → open again (ui.panelVisible:true stored)", () => ({
     ok: post.hidden === false && post.stored === true,
@@ -564,7 +567,7 @@ await criterion("C6b", { seeds: { [V3_KEY]: CLASSIC_SEED } }, async ({ page }) =
     sidebar: await sidebar.count(),
     showBtn: await panelToggle(page, false).count(),
     layout: await layoutOf(page),
-    stored: JSON.parse(await readKey(page, V3_KEY)).ui.panelVisible,
+    stored: JSON.parse(await readStored(page)).ui.panelVisible,
   };
   await panelToggle(page, false).click();
   await frames(page, 2);
@@ -658,7 +661,7 @@ await criterion("C8", { permissions: ["clipboard-read", "clipboard-write"] }, as
   const clip0 = await page.evaluate(async () => {
     for (let i = 0; i < 40; i++) {
       const t = await navigator.clipboard.readText().catch((e) => `ERR ${e}`);
-      if (t.includes("#/c/")) return t;
+      if (t.includes("/c/")) return t;
       await new Promise((r) => setTimeout(r, 50));
     }
     return navigator.clipboard.readText().catch((e) => `ERR ${e}`);
@@ -666,9 +669,9 @@ await criterion("C8", { permissions: ["clipboard-read", "clipboard-write"] }, as
   const r0 = { clip: clip0, fallback: (await page.locator("[role=dialog]").count()) > 0 };
   const stage = await stageId(page);
   await R.check(
-    "C8a Copy link (card menu) on tile 3: clipboard holds <origin>/#/c/<uuid of 3>; no fallback dialog; stage unchanged",
+    "C8a Copy link (card menu) on tile 3: clipboard holds <origin>/#/w/<ws>/c/<uuid of 3>; no fallback dialog; stage unchanged",
     () => ({
-      ok: r0.clip === appUrl(`#/c/${ID.c3}`) && !r0.fallback && stage === "root",
+      ok: r0.clip === appUrl(cardHash(ID.c3)) && !r0.fallback && stage === "root",
       detail: short(
         `clipboard=${JSON.stringify(r0.clip)} fallbackDialog=${r0.fallback} stage=${stage}`,
       ),
@@ -706,7 +709,7 @@ await criterion("C8", { permissions: ["clipboard-read", "clipboard-write"] }, as
         dur >= 1800 &&
         dur <= 2400 &&
         r.sameBtn &&
-        r.clip === appUrl(`#/c/${ID.c3}`) &&
+        r.clip === appUrl(cardHash(ID.c3)) &&
         !r.fallback,
       detail: short(
         `labels=${JSON.stringify(r.labels.map((l) => ({ dt: Math.round(l.t - tClick), label: l.label })))} shown=${dur}ms clip=${r.clip}`,
@@ -800,7 +803,7 @@ await criterion("C9", {}, async ({ page }) => {
       ok:
         /1 card inside/.test(msg2) &&
         afterDel.stage === ID.c5 &&
-        afterDel.url.endsWith(`#/c/${ID.c5}`) &&
+        afterDel.url.endsWith(cardHash(ID.c5)) &&
         backs.every((b) => b.stage !== ID.c5_2 && !b.url.includes(ID.c5_2)) &&
         urlBefore.endsWith(ID.c5_2),
       detail: short(`msg="${msg2}" after=${afterDel.stage} backs=${JSON.stringify(backs)}`),
@@ -1317,7 +1320,7 @@ await criterion("C16", {}, async ({ page }) => {
   await page.evaluate(() => (window.__noReload = 1));
   const fresh = {
     layout: await layoutOf(page),
-    stored: JSON.parse((await readKey(page, V3_KEY)) ?? "{}").ui?.shellLayout ?? null,
+    stored: JSON.parse((await readStored(page)) ?? "{}").ui?.shellLayout ?? null,
   };
   await openTile(page, "5 New Card");
   const before = {
@@ -1372,7 +1375,7 @@ await criterion("C16", {}, async ({ page }) => {
   await R.check(
     "C16-2 Back after the switch goes where it went before (root), layout stays classic",
     () => ({
-      ok: back.stage === "root" && back.url === "/" && back.layout === "classic",
+      ok: back.stage === "root" && `#${back.url}` === cardHash("root") && back.layout === "classic",
       detail: JSON.stringify(back),
     }),
   );
@@ -1380,7 +1383,7 @@ await criterion("C16", {}, async ({ page }) => {
   await reloadStage(page);
   const rl = {
     layout: await layoutOf(page),
-    stored: JSON.parse(await readKey(page, V3_KEY)).ui.shellLayout,
+    stored: JSON.parse(await readStored(page)).ui.shellLayout,
     stage: short(await stageId(page)),
     sidebar: await page.locator(SIDEBAR).isVisible(),
   };
@@ -1440,7 +1443,7 @@ await criterion(
     };
     await plusAdd(page, stageHeader(page));
     await sleep(700);
-    const st = JSON.parse(await readKey(page, V3_KEY));
+    const st = JSON.parse(await readStored(page));
     r.storedAfterSave = st.ui.shellLayout;
     r.rootChildren = st.tree.children.length;
     await R.check(
@@ -1463,7 +1466,7 @@ await criterion(
 await criterion("C17", { setup: variant("default-classic") }, async ({ page }) => {
   const r = {
     prod: await isProd(page),
-    stored: await readKey(page, V3_KEY),
+    stored: await readStored(page),
     layout: await layoutOf(page),
     sidebar: await page
       .locator(SIDEBAR)
@@ -1484,7 +1487,7 @@ await criterion("C17", { setup: variant("default-classic") }, async ({ page }) =
 });
 await criterion("C17", { setup: variant("default-classic"), seeds: {} }, async ({ page }) => {
   const r = {
-    stored: await readKey(page, V3_KEY),
+    stored: await readStored(page),
     layout: await layoutOf(page),
     ...(await menuLayoutItems(page)),
   };
@@ -1513,7 +1516,7 @@ await criterion(
     };
     await stageHeader(page).getByRole("button", { name: "Add card" }).click();
     await sleep(700);
-    r.storedAfterSave = JSON.parse(await readKey(page, V3_KEY)).ui.shellLayout;
+    r.storedAfterSave = JSON.parse(await readStored(page)).ui.shellLayout;
     await R.check(
       'C17-4 (builder\'s variant) [LAYOUT={default:"classic",userCanChange:false}; stored "cards"] renders classic; no Layout item; stored "cards" kept',
       () => ({

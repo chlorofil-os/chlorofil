@@ -14,7 +14,23 @@
  *     [--conflict-policy client|server-lww] [--tombstone-retention <s>] [--drop-next-response]
  *     [--max-document-bytes <n>] [--max-card-data-bytes <n>] [--max-blob-bytes <n>] [--auth bearer]
  *     [--features import,importAsync,export,assistant,activity,notifications,history]
- *     [--assistant-script <file>] [--groups crew=c+d,ops=e]
+ *     [--assistant-script <file>] [--groups crew=c+d,ops=e] [--tenants acme=a:admin+b,globex=c]
+ *
+ * Tenants (spec 06-persistence-sync §5.5, decisions 248–252, 311, 312): two, `acme` and `globex`,
+ * each with admin `admin`. `--tenants` replaces the members of the tenants it names (`<user>[:role]`
+ * joined by `+`, role `member` by default) or adds a tenant. A user in no tenant joins `acme` as
+ * `member` on their first request (the anonymous caller without bearer auth: as `admin`). A
+ * workspace belongs to the tenant `POST /workspaces` names (else the caller's only one; 400
+ * `tenant-required` with more) or, created by a document `PUT`, the caller's first. A tenant admin
+ * is an implicit owner of every root in it (source `tenant-admin`); `GET /me` lists the caller's
+ * tenants; `POST /tenants` (feature `tenantCreate`, advertised at L1) makes the caller admin of a
+ * new one; members at L4 (`last-admin`; removing one drops their user grants and redeemed links in
+ * the tenant's workspaces). A deleted workspace's id answers 410 `workspace-gone` on every
+ * `/workspaces/{ws}…` call and 409 `id-conflict` on `POST /workspaces`. `--features
+ * directoryEvents` (needs bearer auth) serves `GET /me/stream` (also without `notifications`) with
+ * `directory.changed { tenantId }` (a workspace of the tenant created, deleted or its root retitled
+ * by a card patch, the tenant renamed) to the tenant's members and the users with access, and
+ * `membership.changed` to a user whose tenant role or root role changed.
  *
  * `--groups`: group principals and their member users (a grant to `{kind: "group",
  * id: "crew"}` reaches users c and d). `--features activity` (needs L1 and bearer auth) records
@@ -150,6 +166,10 @@ const ACTIVITY = FEATURES.includes("activity") && BEARER && LEVELS.includes("L1"
 const NOTIFICATIONS = FEATURES.includes("notifications") && BEARER;
 /** `--features history` (needs L1): card versions, `GET …/cards/{id}/history`. */
 const HISTORY = FEATURES.includes("history") && LEVELS.includes("L1");
+/** `directory.changed` / `membership.changed` on `GET /me/stream` (decisions 252, 311). */
+const DIRECTORY_EVENTS = FEATURES.includes("directoryEvents") && BEARER;
+/** `GET /me/stream` and its tickets: with `notifications` or `directoryEvents`. */
+const USER_STREAM = NOTIFICATIONS || DIRECTORY_EVENTS;
 /**
  * `limits.historyRetentionSeconds` with feature history; versions past 10000 per workspace drop.
  */
@@ -226,10 +246,11 @@ const workspaces = new Map();
  *   parents: Map<string, string | null> }} Workspace
  */
 
-function newWorkspace(id) {
+function newWorkspace(id, tenantId) {
   const at = now();
   const ws = {
     id,
+    tenantId,
     records: new Map(),
     seqs: new Map(),
     seq: 0,
@@ -287,6 +308,7 @@ function access(ws, user, id, path = lineage(ws, id)) {
   const consider = (role, source) => {
     if (!best.role || RANK[role] > RANK[best.role]) best = { role, source };
   };
+  if (tenantAdminOf(ws, user) && path.length > 0) consider("owner", { kind: "tenant-admin" });
   const ids = new Set(path);
   for (const g of ws.grants.values()) {
     if (ids.has(g.cardId) && names(g.principal, user)) consider(g.role, { kind: "grant", cardId: g.cardId });
@@ -313,6 +335,7 @@ function need(ws, user, id, min) {
 /** Whether `user` reaches any card of `ws` (a grant or a redeemed link). */
 const hasAccess = (ws, user) =>
   !SHARE ||
+  tenantAdminOf(ws, user) ||
   [...ws.grants.values()].some((g) => names(g.principal, user)) ||
   (ws.redeemed.get(user)?.size ?? 0) > 0;
 
@@ -926,7 +949,9 @@ const requireLevel = (level, what) => {
 
 const workspaceInfo = (ws) => ({
   id: ws.id,
+  tenantId: ws.tenantId,
   title: ws.records.get("root")?.title ?? "",
+  ...(ws.records.get("root")?.type ? { rootType: ws.records.get("root").type } : {}),
   rev: ws.docRev,
   createdAt: ws.createdAt,
   updatedAt: ws.updatedAt,
@@ -947,6 +972,8 @@ function capabilities() {
       activity: ACTIVITY,
       notifications: NOTIFICATIONS,
       history: HISTORY,
+      directoryEvents: DIRECTORY_EVENTS,
+      tenantCreate: LEVELS.includes("L1"),
     },
     auth: BEARER ? [{ type: "bearer" }] : [{ type: "none" }],
     conflictPolicy: CONFLICT_POLICY,
@@ -1024,12 +1051,13 @@ function putDocument(req, wsId, doc, user) {
   if (!UUID.test(wsId)) throw invalid("/ws", "workspace id is not a UUID");
   const bad = treeProblem(doc) ?? metaProblem(doc.meta);
   if (bad) throw invalid(...bad);
-  const ws = existing ?? newWorkspace(wsId);
+  const ws = existing ?? newWorkspace(wsId, defaultTenant(user));
   if (!exists) ownerGrant(ws, user);
   const [, writes] = collect(() => replaceTree(ws, doc.tree));
   ws.ui = doc.ui;
   touch(ws);
   if (exists) appendActivity(ws, user, writes, doc.meta, doc.meta ? undefined : "replace");
+  if (!exists) notifyDirectory(ws.tenantId, ws);
   return {
     status: exists ? 200 : 201,
     body: { rev: ws.docRev },
@@ -1134,25 +1162,33 @@ function createWorkspace(body, user) {
   if (typeof body.title !== "string" || chars(body.title) > 200) {
     throw invalid("/title", "title must be a string of at most 200 characters");
   }
+  if (body.rootType !== undefined && (typeof body.rootType !== "string" || chars(body.rootType) < 1 || chars(body.rootType) > 64)) {
+    throw invalid("/rootType", "rootType must be a string of 1 to 64 characters");
+  }
+  if (goneWorkspaces.has(body.id)) throw problem(409, "id-conflict", "A deleted workspace had this id");
+  const tenantId = tenantForCreate(body.tenantId, user);
+  const rootType = body.rootType ?? "container";
   const existing = workspaces.get(body.id);
   if (existing?.records.has("root")) {
-    if (existing.records.get("root").title === body.title) {
+    const root = existing.records.get("root");
+    if (root.title === body.title && existing.tenantId === tenantId && root.type === rootType) {
       return { status: 200, body: workspaceInfo(existing) };
     }
     throw problem(409, "id-conflict", "Workspace exists with different content");
   }
-  const ws = newWorkspace(body.id);
+  const ws = newWorkspace(body.id, tenantId);
   ownerGrant(ws, user);
   writeRecord(ws, "root", {
     parentId: null,
     orderKey: "V",
-    type: "container",
+    type: rootType,
     title: body.title,
     autoTitle: false,
     data: {},
     capabilities: { canDelete: false, canResize: false, canMove: false },
   });
   touch(ws);
+  notifyDirectory(ws.tenantId, ws);
   return {
     status: 201,
     body: workspaceInfo(ws),
@@ -1174,10 +1210,17 @@ function deleteWorkspace(req, wsId, user) {
   } else {
     need(ws, user, "root", "editor");
   }
+  const listed = usersWithAccess(ws);
   for (const id of [...ws.records.keys()]) {
     tombstone(ws, id);
   }
   workspaces.delete(wsId);
+  goneWorkspaces.add(wsId);
+  if (DIRECTORY_EVENTS) {
+    const users = new Set([...listed, ...(tenants.get(ws.tenantId)?.members.keys() ?? [])]);
+    users.delete(ANONYMOUS);
+    for (const u of users) sendUserEvent(u, "directory.changed", { tenantId: ws.tenantId });
+  }
   return { status: 204 };
 }
 
@@ -1400,6 +1443,7 @@ function patchCard(req, ws, id, body, user) {
   const [updated, writes] = collect(() => writeRecord(ws, id, next));
   touch(ws);
   appendActivity(ws, user, writes);
+  if (id === "root" && record.title !== updated.title) notifyDirectory(ws.tenantId, ws);
   return { status: 200, body: updated, headers: { ETag: quoted(updated.rev) } };
 }
 
@@ -1753,7 +1797,10 @@ function createGrant(ws, user, id, body) {
     if (existing.role !== body.role && lastOwner(ws, existing)) throw LAST_OWNER();
     const changedRole = existing.role !== body.role;
     existing.role = body.role;
-    if (changedRole) notifyGrant(ws, user, existing);
+    if (changedRole) {
+      notifyGrant(ws, user, existing);
+      notifyRootGrant(ws, existing);
+    }
     return { status: 201, body: existing };
   }
   const grant = {
@@ -1770,6 +1817,7 @@ function createGrant(ws, user, id, body) {
   };
   ws.grants.set(grant.id, grant);
   notifyGrant(ws, user, grant);
+  notifyRootGrant(ws, grant);
   return { status: 201, body: grant };
 }
 
@@ -1780,6 +1828,7 @@ function deleteGrant(ws, user, id, grantId) {
   if (!grant || grant.cardId !== id) throw problem(404, "not-found", "Grant not found");
   if (lastOwner(ws, grant)) throw LAST_OWNER();
   ws.grants.delete(grantId);
+  notifyRootGrant(ws, grant);
   return { status: 204 };
 }
 
@@ -1856,7 +1905,8 @@ const knownUsers = new Set();
 /** `GET /me`: the bearer user (`user:<name>`), as the principal grants name. */
 function getMe(user) {
   if (!BEARER) throw notImplemented("GET /me without auth");
-  return { status: 200, body: { id: user, name: nameOf(user), email: `${user}@example.com` } };
+  const mine = tenantsOf(user).map((t) => ({ id: t.id, name: t.name, role: t.members.get(user).role }));
+  return { status: 200, body: { id: user, name: nameOf(user), email: `${user}@example.com`, tenants: mine } };
 }
 
 /** The users a principal stands for: a user, an email's local part, a group's members. */
@@ -2754,7 +2804,7 @@ function deleteWatch(user, id) {
  * older than the kept feed gets one `user.reset` (id = the head) instead.
  */
 function userStream(req, res, url, headerUser) {
-  requireNotifications();
+  if (!USER_STREAM) throw notImplemented("Features notifications and directoryEvents");
   const ticket = url.searchParams.get("ticket");
   let user = headerUser;
   if (ticket !== null) {
@@ -3199,6 +3249,304 @@ function deleteBlob(ws, id, user) {
 
 /* ------------------------------------------------------------------ routing */
 
+/* ------------------------------------------------------------------ tenants (L1, members L4) */
+
+/**
+ * Tenants (spec 06-persistence-sync §5.5, decisions 248–252, 311, 312): `acme` and `globex`, each
+ * with admin `admin`, unless `--tenants` replaces a tenant's members. Members map a user to
+ * `{ role, addedAt, email? }`.
+ * @type {Map<string, { id: string, name: string, rev: string, createdAt: string,
+ *   members: Map<string, { role: "member" | "admin", addedAt: string, email?: string }> }>}
+ */
+const tenants = new Map();
+/** The tenant a user not in any tenant joins (as `member`) on their first request. */
+const FIRST_TENANT = "acme";
+const TENANT_ROLES = ["member", "admin"];
+/** The caller without bearer auth: the single anonymous user, admin of `acme`. */
+const ANONYMOUS = "anonymous";
+/** Users already provisioned into a tenant (a removed member does not join again). */
+const provisioned = new Set();
+/** Ids of deleted workspaces: every `/workspaces/{ws}…` call on one is 410 `workspace-gone`. */
+const goneWorkspaces = new Set();
+
+/** A tenant record with `members` as given. */
+function addTenant(id, name, members) {
+  const at = now();
+  const tenant = { id, name, rev: nextRev(), createdAt: at, members: new Map() };
+  for (const [user, role] of members) tenant.members.set(user, { role, addedAt: at });
+  tenants.set(id, tenant);
+  return tenant;
+}
+
+const capitalized = (id) => id.charAt(0).toUpperCase() + id.slice(1);
+addTenant("acme", "Acme", [["admin", "admin"]]);
+addTenant("globex", "Globex", [["admin", "admin"]]);
+for (const entry of flag("tenants", "").split(",").filter(Boolean)) {
+  const [id, list = ""] = entry.split("=");
+  const members = list
+    .split("+")
+    .filter(Boolean)
+    .map((m) => {
+      const [user, role = "member"] = m.split(":");
+      return [user, TENANT_ROLES.includes(role) ? role : "member"];
+    });
+  addTenant(id, tenants.get(id)?.name ?? capitalized(id), members);
+  for (const [user] of members) provisioned.add(user);
+}
+for (const tenant of tenants.values()) for (const user of tenant.members.keys()) provisioned.add(user);
+
+/** `user`'s member key: the bearer user, else the anonymous caller. */
+const memberOf = (user) => user ?? ANONYMOUS;
+
+/** A user seen first joins `acme` (`member` with bearer auth, `admin` as the anonymous caller). */
+function provision(user) {
+  const key = memberOf(user);
+  if (provisioned.has(key)) return;
+  provisioned.add(key);
+  if ([...tenants.values()].some((t) => t.members.has(key))) return;
+  tenants.get(FIRST_TENANT)?.members.set(key, { role: user ? "member" : "admin", addedAt: now() });
+}
+
+/** The tenants `user` is in, in creation order. */
+const tenantsOf = (user) => [...tenants.values()].filter((t) => t.members.has(memberOf(user)));
+
+/** `user`'s role in tenant `id`, else null. */
+const tenantRole = (id, user) => tenants.get(id)?.members.get(memberOf(user))?.role ?? null;
+
+const NOT_MEMBER = () => problem(403, "not-member", "Not a member of this tenant");
+
+/** Tenant `id` when `user` is in it, else 403 `not-member` (an unknown tenant too, decision 311). */
+function tenantFor(id, user) {
+  const tenant = tenants.get(id);
+  if (!tenant || !tenant.members.has(memberOf(user))) throw NOT_MEMBER();
+  return tenant;
+}
+
+/** 403 `forbidden` unless `user` is an admin of `tenant`. */
+function needAdmin(tenant, user) {
+  if (tenant.members.get(memberOf(user))?.role !== "admin") {
+    throw problem(403, "forbidden", "Not allowed", { detail: "Only a tenant admin can do this" });
+  }
+}
+
+/** Whether `user` is an admin of `ws`'s tenant: an implicit owner of its root (decision 249). */
+const tenantAdminOf = (ws, user) => SHARE && !!user && tenantRole(ws.tenantId, user) === "admin";
+
+/** The tenant a new workspace of `user` goes into: `requested`, else their only tenant. */
+function tenantForCreate(requested, user) {
+  if (requested !== undefined) {
+    if (typeof requested !== "string" || chars(requested) < 1 || chars(requested) > 128) {
+      throw invalid("/tenantId", "tenantId must be a string of 1 to 128 characters");
+    }
+    return tenantFor(requested, user).id;
+  }
+  const mine = tenantsOf(user);
+  if (mine.length > 1) {
+    throw problem(400, "tenant-required", "Name the tenant", {
+      detail: "You are in more than one tenant; give tenantId.",
+    });
+  }
+  if (mine.length === 0) throw NOT_MEMBER();
+  return mine[0].id;
+}
+
+/** The tenant a workspace created by a document `PUT` goes into: the caller's first. */
+const defaultTenant = (user) => tenantsOf(user)[0]?.id ?? FIRST_TENANT;
+
+const tenantView = (tenant, user) => ({
+  id: tenant.id,
+  name: tenant.name,
+  role: tenant.members.get(memberOf(user))?.role ?? "member",
+  rev: tenant.rev,
+  createdAt: tenant.createdAt,
+});
+
+const memberView = (tenant, userId) => {
+  const m = tenant.members.get(userId);
+  return {
+    userId,
+    name: nameOf(userId),
+    ...(m.email === undefined ? {} : { email: m.email }),
+    role: m.role,
+    addedAt: m.addedAt,
+  };
+};
+
+const admins = (tenant) => [...tenant.members.values()].filter((m) => m.role === "admin").length;
+
+const LAST_ADMIN = () =>
+  problem(409, "last-admin", "The tenant needs at least one admin", {
+    detail: "This is the tenant's only admin.",
+  });
+
+/** A path segment decoded, or as given when it is not valid percent-encoding. */
+function segment(raw) {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/** `directory.changed` to the tenant's members and everyone with access to `ws` (decision 311). */
+function notifyDirectory(tenantId, ws) {
+  if (!DIRECTORY_EVENTS) return;
+  const users = new Set([...(tenants.get(tenantId)?.members.keys() ?? [])]);
+  if (ws) for (const u of usersWithAccess(ws)) users.add(u);
+  users.delete(ANONYMOUS);
+  for (const u of users) sendUserEvent(u, "directory.changed", { tenantId });
+}
+
+/** `membership.changed` to `user`: a root role in `ws`, or without it the tenant role. */
+function notifyMembership(user, tenantId, ws) {
+  if (!DIRECTORY_EVENTS || !user || user === ANONYMOUS) return;
+  const role = ws ? roleOf(ws, user, "root") : tenantRole(tenantId, user);
+  sendUserEvent(user, "membership.changed", { ...(ws ? { workspaceId: ws.id } : {}), tenantId, role });
+}
+
+/** After a grant change on `ws`'s root: `membership.changed` to every user the grant names. */
+function notifyRootGrant(ws, grant) {
+  if (grant.cardId !== "root") return;
+  for (const u of usersOfPrincipal(grant.principal)) notifyMembership(u, ws.tenantId, ws);
+}
+
+function listTenants(user, url) {
+  requireLevel("L1", "listTenants");
+  limitOf(url);
+  return { status: 200, body: { items: tenantsOf(user).map((t) => tenantView(t, user)), next: null } };
+}
+
+function createTenant(user, body) {
+  requireLevel("L1", "createTenant");
+  if (!isObject(body) || typeof body.name !== "string" || chars(body.name) < 1 || chars(body.name) > 200) {
+    throw invalid("/name", "name must be a string of 1 to 200 characters");
+  }
+  const tenant = addTenant(randomUUID(), body.name, [[memberOf(user), "admin"]]);
+  return {
+    status: 201,
+    body: tenantView(tenant, user),
+    headers: { Location: `/tenants/${tenant.id}`, ETag: quoted(tenant.rev) },
+  };
+}
+
+function getTenant(id, user) {
+  requireLevel("L1", "getTenant");
+  const tenant = tenantFor(id, user);
+  return { status: 200, body: tenantView(tenant, user), headers: { ETag: quoted(tenant.rev) } };
+}
+
+function updateTenant(req, id, body, user) {
+  requireLevel("L1", "updateTenant");
+  if (!(req.headers["content-type"] ?? "").startsWith("application/merge-patch+json")) {
+    throw problem(415, "unsupported-media-type", "Use application/merge-patch+json");
+  }
+  requireIfMatch(req);
+  const tenant = tenantFor(id, user);
+  needAdmin(tenant, user);
+  requireMatch(req, tenant.rev);
+  if (!isObject(body) || typeof body.name !== "string" || chars(body.name) < 1 || chars(body.name) > 200) {
+    throw invalid("/name", "name must be a string of 1 to 200 characters");
+  }
+  tenant.name = body.name;
+  tenant.rev = nextRev();
+  notifyDirectory(tenant.id);
+  return { status: 200, body: tenantView(tenant, user), headers: { ETag: quoted(tenant.rev) } };
+}
+
+function listTenantMembers(id, user, url) {
+  requireLevel("L4", "listTenantMembers");
+  limitOf(url);
+  const tenant = tenantFor(id, user);
+  const items = [...tenant.members.keys()]
+    .map((u) => memberView(tenant, u))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.userId < b.userId ? -1 : 1));
+  return { status: 200, body: { items, next: null } };
+}
+
+/** The problem with a member principal (`/pointer`, detail), else null. */
+function memberPrincipalProblem(principal) {
+  if (!isObject(principal) || !["user", "email"].includes(principal.kind)) {
+    return ["/principal/kind", "kind must be user or email"];
+  }
+  if (principal.kind === "email") {
+    if (typeof principal.email !== "string" || !EMAIL.test(principal.email)) {
+      return ["/principal/email", "email must be an email address"];
+    }
+  } else if (typeof principal.id !== "string" || chars(principal.id) < 1 || chars(principal.id) > 128) {
+    return ["/principal/id", "id must be a string of 1 to 128 characters"];
+  }
+  if (principal.id !== undefined && (typeof principal.id !== "string" || chars(principal.id) < 1 || chars(principal.id) > 128)) {
+    return ["/principal/id", "id must be a string of 1 to 128 characters"];
+  }
+  if (principal.email !== undefined && (typeof principal.email !== "string" || !EMAIL.test(principal.email))) {
+    return ["/principal/email", "email must be an email address"];
+  }
+  return null;
+}
+
+function addTenantMember(id, user, body) {
+  requireLevel("L4", "addTenantMember");
+  const tenant = tenantFor(id, user);
+  needAdmin(tenant, user);
+  if (!isObject(body)) throw invalid("", "body must be an object");
+  const bad = memberPrincipalProblem(body.principal);
+  if (bad) throw invalid(...bad);
+  if (!TENANT_ROLES.includes(body.role)) throw invalid("/role", "role must be member or admin");
+  const { principal } = body;
+  const userId = principal.kind === "user" ? principal.id : principal.email.split("@")[0].toLowerCase();
+  const existing = tenant.members.get(userId);
+  if (existing?.role === "admin" && body.role !== "admin" && admins(tenant) === 1) throw LAST_ADMIN();
+  if (existing) {
+    existing.role = body.role;
+  } else {
+    tenant.members.set(userId, {
+      role: body.role,
+      addedAt: now(),
+      ...(principal.kind === "email" ? { email: principal.email } : {}),
+    });
+    provisioned.add(userId);
+  }
+  notifyMembership(userId, tenant.id);
+  return { status: 201, body: memberView(tenant, userId) };
+}
+
+function updateTenantMember(req, id, userId, body, user) {
+  requireLevel("L4", "updateTenantMember");
+  if (!(req.headers["content-type"] ?? "").startsWith("application/merge-patch+json")) {
+    throw problem(415, "unsupported-media-type", "Use application/merge-patch+json");
+  }
+  const tenant = tenantFor(id, user);
+  needAdmin(tenant, user);
+  if (!isObject(body) || !TENANT_ROLES.includes(body.role)) throw invalid("/role", "role must be member or admin");
+  const member = tenant.members.get(userId);
+  if (!member) throw problem(404, "not-found", "Member not found");
+  if (member.role === "admin" && body.role !== "admin" && admins(tenant) === 1) throw LAST_ADMIN();
+  member.role = body.role;
+  notifyMembership(userId, tenant.id);
+  return { status: 200, body: memberView(tenant, userId) };
+}
+
+/** Removes `userId` from the tenant and their user grants and redeemed links in its workspaces. */
+function removeTenantMember(id, userId, user) {
+  requireLevel("L4", "removeTenantMember");
+  const tenant = tenantFor(id, user);
+  needAdmin(tenant, user);
+  const member = tenant.members.get(userId);
+  if (!member) throw problem(404, "not-found", "Member not found");
+  if (member.role === "admin" && admins(tenant) === 1) throw LAST_ADMIN();
+  tenant.members.delete(userId);
+  notifyMembership(userId, tenant.id);
+  for (const ws of workspaces.values()) {
+    if (ws.tenantId !== tenant.id) continue;
+    for (const [grantId, g] of ws.grants) {
+      if (g.principal.kind === "user" && g.principal.id === userId) ws.grants.delete(grantId);
+    }
+    ws.redeemed.delete(userId);
+    notifyMembership(userId, tenant.id, ws);
+  }
+  return { status: 204 };
+}
+
 const ROUTES = [
   ["GET", /^\/capabilities$/, () => ({ status: 200, body: capabilities() })],
   ["GET", /^\/workspaces\/([^/]+)\/document$/, (c) => getDocument(c.req, c.m[1], c.user)],
@@ -3210,8 +3558,11 @@ const ROUTES = [
     requireLevel("L1", "listWorkspaces");
     const limit = c.url.searchParams.get("limit");
     if (limit !== null && !/^[1-9]\d*$/.test(limit)) throw invalid("/limit", "limit must be an integer ≥ 1");
+    const tenant = c.url.searchParams.get("tenant");
+    if (tenant !== null) tenantFor(tenant, c.user);
     const items = [...workspaces.values()]
       .filter((ws) => ws.records.has("root") && hasAccess(ws, c.user))
+      .filter((ws) => tenant === null || ws.tenantId === tenant)
       .map(workspaceInfo);
     return { status: 200, body: { items, next: null } };
   }],
@@ -3253,6 +3604,14 @@ const ROUTES = [
   ["DELETE", /^\/workspaces\/([^/]+)\/blobs\/([^/]+)$/, (c) => (requireLevel("L5", "deleteBlob"), deleteBlob(workspaceOr404(c.m[1]), decodeURIComponent(c.m[2]), c.user))],
   ["POST", /^\/workspaces\/([^/]+)\/assistant\/turns$/, (c) => assistantTurn(c.res, c.m[1], c.body, c.user)],
   ["GET", /^\/me$/, (c) => getMe(c.user)],
+  ["GET", /^\/tenants$/, (c) => listTenants(c.user, c.url)],
+  ["POST", /^\/tenants$/, (c) => createTenant(c.user, c.body)],
+  ["GET", /^\/tenants\/([^/]+)$/, (c) => getTenant(segment(c.m[1]), c.user)],
+  ["PATCH", /^\/tenants\/([^/]+)$/, (c) => updateTenant(c.req, segment(c.m[1]), c.body, c.user)],
+  ["GET", /^\/tenants\/([^/]+)\/members$/, (c) => listTenantMembers(segment(c.m[1]), c.user, c.url)],
+  ["POST", /^\/tenants\/([^/]+)\/members$/, (c) => addTenantMember(segment(c.m[1]), c.user, c.body)],
+  ["PATCH", /^\/tenants\/([^/]+)\/members\/([^/]+)$/, (c) => updateTenantMember(c.req, segment(c.m[1]), segment(c.m[2]), c.body, c.user)],
+  ["DELETE", /^\/tenants\/([^/]+)\/members\/([^/]+)$/, (c) => removeTenantMember(segment(c.m[1]), segment(c.m[2]), c.user)],
   ["GET", /^\/workspaces\/([^/]+)\/people$/, (c) => listPeople(workspaceOr404(c.m[1]), c.user, c.url)],
   ["GET", /^\/workspaces\/([^/]+)\/activity$/, (c) => (requireLevel("L1", "listActivity"), listActivity(workspaceOr404(c.m[1]), c.user, c.url))],
   ["GET", /^\/me\/notifications$/, (c) => listNotifications(c.user, c.url)],
@@ -3266,7 +3625,10 @@ const ROUTES = [
   ["GET", /^\/workspaces\/([^/]+)\/notifications\/scheduled$/, (c) => listScheduled(workspaceOr404(c.m[1]), c.user, c.url)],
   ["DELETE", /^\/workspaces\/([^/]+)\/notifications\/scheduled\/([^/]+)$/, (c) => cancelScheduled(workspaceOr404(c.m[1]), c.user, decodeURIComponent(c.m[2]), c.url)],
   ["GET", /^\/me\/stream$/, (c) => userStream(c.req, c.res, c.url, c.user)],
-  ["POST", /^\/me\/stream-ticket$/, (c) => (requireNotifications(), streamTicket(c.user))],
+  ["POST", /^\/me\/stream-ticket$/, (c) => {
+    if (!USER_STREAM) throw notImplemented("Features notifications and directoryEvents");
+    return streamTicket(c.user);
+  }],
   ["POST", /^\/me\/notification-channels\/connect\/([^/]+)$/, (c) => connectChannel(c.req, c.user, decodeURIComponent(c.m[1]), c.body)],
   ["GET", /^\/me\/notification-channels$/, (c) => (requireNotifications(), { status: 200, body: { items: channelsOf(c.user).map(listedChannel) } })],
   ["POST", /^\/me\/notification-channels$/, (c) => createChannel(c.user, c.body)],
@@ -3362,6 +3724,11 @@ const server = createServer({ maxHeaderSize: MAX_HEADER_BYTES }, async (req, res
       throw problem(401, "unauthenticated", "Sign in required");
     }
     if (user) knownUsers.add(user);
+    if (!open && (user || !BEARER)) provision(user);
+    const wsPath = /^\/workspaces\/([^/]+)(\/|$)/.exec(url.pathname);
+    if (wsPath && goneWorkspaces.has(segment(wsPath[1]))) {
+      throw problem(410, "workspace-gone", "Workspace deleted");
+    }
     const repeated = [...url.searchParams.keys()].find(
       (k, i, keys) => keys.indexOf(k) !== i,
     );

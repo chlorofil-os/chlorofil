@@ -13,7 +13,9 @@
  * E2E_SHELL=<host>[,<host>…])
  */
 import {
+  cardHash,
   consoleCheck,
+  DEVICE_KEY,
   createReporter,
   frames,
   launch,
@@ -404,8 +406,8 @@ await block("U4", {}, async ({ page }) => {
   await box.uncheck();
   const stored = await page
     .waitForFunction(
-      (k) => JSON.parse(localStorage.getItem(k) ?? "{}").ui?.singleKeys === false,
-      V3_KEY,
+      (k) => JSON.parse(localStorage.getItem(k) ?? "{}").singleKeys === false,
+      DEVICE_KEY,
       { timeout: 3000 },
     )
     .then(
@@ -430,7 +432,7 @@ await block("U4", {}, async ({ page }) => {
     .getByRole("checkbox", { name: "Single-key shortcuts (?)" })
     .isChecked());
   R.record(
-    "U4 single-key shortcuts (spec 05-shell §6.2, WCAG 2.1.4, decision 204): ? focuses the shortcuts card (its checkbox on); unchecking stores ui.singleKeys false; after zooming out ? does nothing, also after a reload; Ctrl+/ still focuses the card, the checkbox off",
+    "U4 single-key shortcuts (spec 05-shell §6.2, WCAG 2.1.4, decision 204): ? focuses the shortcuts card (its checkbox on); unchecking stores singleKeys false (a device pref, decision 250); after zooming out ? does nothing, also after a reload; Ctrl+/ still focuses the card, the checkbox off",
     checked && stored === false && !offOpens && !offAfterReload && stillUnchecked,
     J({ checked, stored, offOpens, offAfterReload, stillUnchecked }),
   );
@@ -545,8 +547,8 @@ await block("U8", {}, async ({ page }) => {
     results.push({ hash, stage, url, warned });
   }
   R.record(
-    'U8 malformed hashes (spec 05-shell §2.5): #/c/, a bad percent-escape, extra segments, an unknown path → root, URL #/, a warning toast "Card not found"',
-    results.every((r) => r.stage === "root" && r.url === "#/" && r.warned),
+    'U8 malformed hashes (spec 05-shell §2.5): #/c/, a bad percent-escape, extra segments, an unknown path → root, URL #/w/<ws>, a warning toast "Card not found"',
+    results.every((r) => r.stage === "root" && r.url === cardHash("root") && r.warned),
     J(results),
   );
 });

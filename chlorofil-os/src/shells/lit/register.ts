@@ -28,6 +28,7 @@ import { LitFieldRow, LitSettingsDialog, LitSettingsView } from "./SettingsDialo
 import { LitShareDialog } from "./ShareDialog";
 import { LitSyncIndicator } from "./SyncIndicator";
 import { LitTabsLayout } from "./TabsLayout";
+import { LitEmptyTenant, LitMembersPanel } from "./Tenancy";
 import { LitThumbnail } from "./Thumbnail";
 import { LitBreadcrumb } from "./Breadcrumb";
 import { LitCardMenu } from "./CardMenu";
@@ -100,6 +101,8 @@ export function defineLitShellElements(): void {
   defineShellElement("chlorofil-lit-card-picker", LitCardPicker);
   defineShellElement("chlorofil-lit-conflict-dialog", LitConflictDialog);
   defineShellElement("chlorofil-lit-manage-workspaces", LitManageWorkspaces);
+  defineShellElement("chlorofil-lit-members", LitMembersPanel);
+  defineShellElement("chlorofil-lit-empty-tenant", LitEmptyTenant);
   defineShellElement("chlorofil-lit-reorder-line", LitReorderLine);
   defineShellElement("chlorofil-lit-toasts", LitToastStack);
 }

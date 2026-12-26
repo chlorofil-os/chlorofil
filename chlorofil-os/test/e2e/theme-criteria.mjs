@@ -16,18 +16,19 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import {
   APP,
+  appUrl,
   BASE_URL,
-  OUT,
-  V3_KEY,
   captureConsole,
   consoleCheck,
   createReporter,
+  DEVICE_KEY,
   frames,
-  launch,
-  settleStage,
   J,
-  appUrl,
+  launch,
+  OUT,
+  settleStage,
   suiteShell,
+  V3_KEY,
 } from "./lib.mjs";
 import { auditText, tokenPairs } from "./contrast.mjs";
 
@@ -234,22 +235,22 @@ async function firstFrames(page, wantDark) {
 const storedTheme = (page) =>
   page.evaluate((k) => {
     try {
-      return JSON.parse(localStorage.getItem(k)).ui.theme;
+      return JSON.parse(localStorage.getItem(k)).theme;
     } catch {
       return null;
     }
-  }, V3_KEY);
+  }, DEVICE_KEY);
 async function waitStored(page, mode, timeout = 4000) {
   try {
     await page.waitForFunction(
       ([k, m]) => {
         try {
-          return JSON.parse(localStorage.getItem(k)).ui.theme === m;
+          return JSON.parse(localStorage.getItem(k)).theme === m;
         } catch {
           return false;
         }
       },
-      [V3_KEY, mode],
+      [DEVICE_KEY, mode],
       { timeout },
     );
   } catch {}

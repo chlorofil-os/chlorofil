@@ -13,8 +13,7 @@ import {
   selectShellLayout,
   selectSyncStatus,
   type SyncStatus,
-  type WorkspaceEntry,
-  type WorkspaceId,
+  type WorkspacesState,
 } from "@/core";
 import { useControllerSelect, useWorkspace } from "@/bindings/solid";
 import { syncStatusText } from "@/shell-common/strings";
@@ -51,14 +50,12 @@ export function useSyncStatus(shell: SolidShell): Accessor<SyncStatusView> {
   });
 }
 
-/** The workspace directory of a mount with more than one workspace, or null. */
-function useDirectory(shell: SolidShell) {
+/** The workspaces root state (directory, active one, tenants, user), or null without it. */
+export function useWorkspacesState(shell: SolidShell): Accessor<WorkspacesState | null> {
   const root = shell.workspaces?.root;
-  const read = (): { active: WorkspaceId; entries: readonly WorkspaceEntry[] } | null => {
-    const now = root?.getState();
-    return now ? { active: now.active, entries: now.directory } : null;
-  };
-  return root ? accessorOf(read, (changed) => root.subscribe(changed)) : () => null;
+  return root
+    ? accessorOf<WorkspacesState | null>(root.getState, (changed) => root.subscribe(changed))
+    : () => null;
 }
 
 /** Marks the `[⋯]` button, so the shell can return focus to it after a layout switch. */
@@ -84,7 +81,7 @@ export function useWorkspaceMenu(shell: SolidShell, opened: Accessor<boolean>): 
   const state = useWorkspace(store, (now) => now);
   const revision = toolsAccessor(registry);
   const panelOpen = useControllerSelect(panel, (now) => now.view.open);
-  const directory = useDirectory(shell);
+  const directory = useWorkspacesState(shell);
   const sync = useSyncStatus(shell);
   statusIds += 1;
   const statusId = `chlorofil-sync-status-${String(statusIds)}`;
@@ -106,11 +103,14 @@ export function useWorkspaceMenu(shell: SolidShell, opened: Accessor<boolean>): 
       tree: () => store.getState().tree,
       workspaces: listed
         ? {
-            directory: listed.entries,
+            directory: listed.directory,
             active: listed.active,
             manage: (create) => {
               manageWorkspaces.set(create ? "create" : "list");
             },
+            tenants: listed.tenants,
+            activeTenant: listed.activeTenant,
+            me: listed.me,
           }
         : null,
     }).map(
