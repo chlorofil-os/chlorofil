@@ -1107,8 +1107,6 @@ await criterion(
     const b = await newPage();
     await page.evaluate(() => {
       window.__writes.length = 0;
-      window.__hid = null;
-      window.__tEnter = undefined;
       window.addEventListener(
         "keydown",
         (e) => {
@@ -1116,29 +1114,25 @@ await criterion(
         },
         { capture: true },
       );
-      document.addEventListener("chlorofil-tool-called", (e) => {
-        if (window.__hid || window.__tEnter === undefined) return;
-        if (e.detail.tool !== "workspace.card.rename" || e.detail.isError) return;
-        const before = window.__writes.length;
-        const tDispatch = performance.now();
-        Object.defineProperty(document, "visibilityState", {
-          configurable: true,
-          get: () => "hidden",
-        });
-        document.dispatchEvent(new Event("visibilitychange"));
-        window.__hid = {
-          before,
-          sinceEnter: tDispatch - window.__tEnter,
-          tDispatch,
-          tAfter: performance.now(),
-          tEnter: window.__tEnter,
-        };
-      });
     });
     await renameTile(page, ID.c1, "Hidden Flush");
-    const hid = await (
-      await page.waitForFunction(() => window.__hid, null, { timeout: 2000 })
-    ).jsonValue();
+    const hid = await page.evaluate(() => {
+      const before = window.__writes.length;
+      const tDispatch = performance.now();
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "hidden",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+      const tAfter = performance.now();
+      return {
+        before,
+        sinceEnter: tDispatch - window.__tEnter,
+        tDispatch,
+        tAfter,
+        tEnter: window.__tEnter,
+      };
+    });
     const tB0 = Date.now();
     let bSeen = null;
     try {
