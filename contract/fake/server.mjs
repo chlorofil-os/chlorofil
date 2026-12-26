@@ -1216,6 +1216,7 @@ function deleteWorkspace(req, wsId, user) {
   }
   workspaces.delete(wsId);
   goneWorkspaces.add(wsId);
+  for (const { res } of [...ws.streams]) res.end();
   if (DIRECTORY_EVENTS) {
     const users = new Set([...listed, ...(tenants.get(ws.tenantId)?.members.keys() ?? [])]);
     users.delete(ANONYMOUS);

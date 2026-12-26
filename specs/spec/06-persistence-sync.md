@@ -491,10 +491,11 @@ a workspace, or with no `workspaceId` the tenant role, changed; decision 311). L
 null`, a 403 or 404 on a listed workspace, or `not-member`) drops the entry and its slice
 (`membershipSet`, 01-model §9); an active one moves to the most recently opened remaining workspace
 with "You no longer have access". A 410 `workspace-gone` also removes the workspace's stored
-document, outbox, checkpoint and audit log; the notice reads "This workspace was deleted". The
-client never re-creates or seeds a workspace under a dropped id. The sync engine reports both as
-`SyncStatus.gone` (§7.1 step 4); the boot unloads the slice without a flush and never loads the id
-again in the page (decision 314). A 404 on the sync of a listed workspace stays decision 79's
+document, outbox, checkpoint and audit log; the notice reads "This workspace was deleted". A
+backend ends a deleted workspace's open `GET /workspaces/{id}/stream` responses; the client's
+reconnect pulls first and so meets the 410 (decision 321). The client never re-creates or seeds a
+workspace under a dropped id. The sync engine reports both as `SyncStatus.gone` (§7.1 step 4); the
+boot unloads the slice without a flush and never loads the id again in the page (decision 314). A 404 on the sync of a listed workspace stays decision 79's
 recreate (a backend that lost it); lost access is the listing's, `role: null`'s or a 403's.
 Losing the last workspace of a tenant opens the tenant's empty state (decision 319: no active
 workspace, `tenantEmptied`; the shell's dialog creates one, 05-shell §1.3); losing the tenant
