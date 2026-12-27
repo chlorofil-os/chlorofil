@@ -1531,7 +1531,8 @@ function pull(ws, url, user) {
   );
   const page = entries.slice(0, limit);
   const hasMore = entries.length > limit;
-  const last = hasMore ? page.at(-1)[0] : ws.seq;
+  const unchanged = checkpoint !== null && page.length === 0;
+  const last = unchanged ? from : hasMore ? page.at(-1)[0] : ws.seq;
   return {
     status: 200,
     body: { changes: page.map(([, r]) => visible(ws, user, r)), checkpoint: checkpointOf(last), hasMore },

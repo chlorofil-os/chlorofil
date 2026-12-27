@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 const FAKE = fileURLToPath(new URL("../../../../contract/fake/server.mjs", import.meta.url));
 const WS = "11111111-1111-4111-8111-111111111111";
 const CARD = "22222222-2222-4222-8222-222222222222";
+const OTHER = "33333333-3333-4333-8333-333333333333";
 const MERGE_PATCH = "application/merge-patch+json";
 
 interface Answer {
@@ -191,5 +192,26 @@ describe("PUT …/document over a workspace with open streams (openapi putDocume
     expect(resets.map((e) => e.data)).toEqual([
       { reason: "document-replaced", rev: put.body["rev"] },
     ]);
+  });
+});
+
+describe("an empty pull (openapi syncPull)", () => {
+  it("answers the request's checkpoint when only unreadable cards changed", async () => {
+    await start("--levels", "L0,L1,L2,L4");
+    await createWorkspace();
+    const cards = `/workspaces/${WS}/cards`;
+    await api("a", "POST", cards, card(CARD));
+    await grant("b", "viewer", CARD);
+    const pull = `/workspaces/${WS}/sync/pull`;
+    const first = await api("b", "GET", pull);
+    const checkpoint = String(first.body["checkpoint"]);
+    await api("a", "POST", cards, card(OTHER));
+
+    const empty = await api("b", "GET", `${pull}?checkpoint=${checkpoint}`);
+    expect(empty.body).toEqual({ changes: [], checkpoint, hasMore: false });
+
+    const own = await api("a", "GET", `${pull}?checkpoint=${checkpoint}`);
+    expect(own.body["changes"]).toMatchObject([{ id: OTHER }]);
+    expect(own.body["checkpoint"]).not.toBe(checkpoint);
   });
 });
