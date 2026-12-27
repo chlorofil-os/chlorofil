@@ -227,9 +227,10 @@ job once the others pass.
   - the shell-only tools (`tools/`: ui, open, panel, pin, pref, notice, selection, share, transfer,
     template, Markdown export, files: `ui.file.add` and file-result downloads)
   - layouts (`layouts.ts`: items, groups, columns, lanes, month grid, timeline, cell and drop
-    calls), selection and bulk items (`selection.ts`), runtime-field forms (`fields.ts`), type
-    entries and badges (`typeEntries.ts`), inline reference tiles (`inlineTile.ts`)
-  - toasts (`toasts.ts`), the shortcut sheet rows (`shortcuts.ts`), the activity card's feed
+    calls; `tabsLayout.ts`, `canvas.ts`), selection and bulk items (`selection.ts`), runtime-field
+    forms (`fields.ts`), type entries and badges (`typeEntries.ts`), inline reference tiles
+    (`inlineTile.ts`)
+  - toasts (`toasts.ts`), the shortcut card's rows (`shortcuts.ts`), the activity card's feed
     (`activity.ts`), card history rows and restore (`history.ts`)
   - models: tree, breadcrumb, icon folding, menu items, the card menu, picker, settings, share,
     delete / import dialog, recommended action, reveal, confirmation and switcher
