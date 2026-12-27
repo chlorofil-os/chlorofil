@@ -141,7 +141,9 @@ function invalid(cardId: CardId, details: string): Refusal {
  * resolved limits, a shape outside the type's `tileShapes` or an unknown breakpoint
  * (`invalidArguments`), a parent whose data cannot take the entry (`notEditable`). The breakpoint
  * is the one asked for, else `active(cardId)` (the shell's grid, only with breakpoints
- * configured), else `base`; a `canvas` grid is always `base` (G7).
+ * configured), else `base`; a `canvas` grid is always `base` (G7). Stored in the parent, the card's
+ * own override, which comes first (decision 211) and would hide the parent's entries, moves into
+ * them.
  */
 export function planTile(
   state: WorkspaceState,
@@ -207,8 +209,6 @@ export function planTile(
   }
   const parentEditable = editProblem(state.tree, parent.id);
   if (parentEditable !== true) return parentEditable;
-  // The card's own override comes first (decision 211) and would hide the parent's entries: it moves
-  // into them.
   const own = node.tile;
   const clear: WorkspaceAction[] = own
     ? [{ type: "setTile", id: cardId, tile: undefined, stamp }]
