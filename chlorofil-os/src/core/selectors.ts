@@ -740,15 +740,17 @@ export function selectWakeups(tree: CardNode): readonly Wakeup[] {
 
 /**
  * Where Zoom out (button or Escape) goes: the focused card's parent, if it may resize (spec
- * 05-shell §4.8); past a docked parent (in either slot) to its own parent, since a docked card is
- * never the stage card (spec 05-shell §1.4).
+ * 05-shell §4.8); past every docked ancestor (in any slot) to the first that is not docked, since a
+ * docked card is never the stage card (spec 05-shell §1.4).
  */
 export function selectZoomOutTarget(state: WorkspaceState): CardId | undefined {
   const node = selectNode(state.tree, state.ui.focusId);
   if (!node || !capabilitiesOf(node).canResize) return undefined;
-  const parent = selectParent(state.tree, node.id);
-  if (!parent || selectDockSlot(state, parent.id) === undefined) return parent?.id;
-  return selectParent(state.tree, parent.id)?.id;
+  let parent = selectParent(state.tree, node.id);
+  while (parent && selectDockSlot(state, parent.id) !== undefined) {
+    parent = selectParent(state.tree, parent.id);
+  }
+  return parent?.id;
 }
 
 /**
