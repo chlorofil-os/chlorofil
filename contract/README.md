@@ -157,8 +157,9 @@ Smallest valid backend: L0 with `auth: [{type: none}]` — a key/value blob stor
 
 ### More than one workspace
 
-A client mounted with `workspaces` lists the caller's workspaces with `GET /workspaces` (every
-page, `next`), creates one with `POST /workspaces` (`{ id, title }`), renames one it has not
+On an L1 backend the client always works with several workspaces (decision 250; no mount option):
+it lists the caller's workspaces with `GET /workspaces` (every page, `next`; `?tenant=`, below),
+creates one with `POST /workspaces` (`{ id, title, tenantId?, rootType? }`), renames one it has not
 loaded with `PATCH /workspaces/{ws}/cards/root` (`If-Match`, `application/merge-patch+json`) and
 deletes one with `DELETE /workspaces/{ws}` (L1; `If-Match` optional; `owner` on the root at L4,
 else any writer; the workspace's cards are tombstoned, 204). `Workspace.title` is the root card's
