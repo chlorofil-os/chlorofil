@@ -6,7 +6,8 @@
  * `ui.card.beginRename` (the element is bound as that tool's target of its card while connected).
  * Enter or blur commits the trimmed draft (`workspace.card.rename`; blur in a microtask, a
  * re-render inside a store listener that removes the input blurs it); a whitespace-only draft
- * reverts (DS §2.2); the draft is capped at the title's maximum. Enter and Escape are consumed (the
+ * reverts (DS §2.2); until something is typed the input follows the title, a typed draft stays when
+ * it changes; the draft is capped at the title's maximum. Enter and Escape are consumed (the
  * shell must not also zoom out, spec 05-shell §2.4). The input takes focus once rendered (the shell
  * flush); after Enter or Escape focus returns where the edit started: there inside the title's own
  * card, or a visible control outside every card (a docked panel's row) other than the stage
@@ -55,7 +56,7 @@ export class LitEditableTitle extends ShellElement {
   declare textClass: string | undefined;
   declare textId: string | undefined;
   declare editing: boolean;
-  declare draft: string;
+  declare draft: string | null;
   private editable: WorkspaceController<boolean> | undefined;
   private boundId: string | undefined;
   private unbind: (() => void) | undefined;
@@ -66,7 +67,7 @@ export class LitEditableTitle extends ShellElement {
   constructor() {
     super();
     this.editing = false;
-    this.draft = "";
+    this.draft = null;
   }
 
   override connectedCallback(): void {
@@ -102,7 +103,6 @@ export class LitEditableTitle extends ShellElement {
 
   protected override willUpdate(): void {
     if (this.isConnected) this.bind();
-    if (!this.editing) this.draft = this.node.title;
   }
 
   protected override updated(): void {
@@ -119,7 +119,7 @@ export class LitEditableTitle extends ShellElement {
 
   private begin(from: FocusTarget | null): void {
     this.returnTo = from;
-    this.draft = this.node.title;
+    this.draft = null;
     this.editing = true;
     this.focusInput = true;
   }
@@ -137,8 +137,8 @@ export class LitEditableTitle extends ShellElement {
 
   private commit(): void {
     if (!this.editing) return;
-    const next = this.draft.trim();
-    this.draft = next || this.node.title;
+    const next = (this.draft ?? this.node.title).trim();
+    this.draft = null;
     this.end();
     if (next) this.shell.actions.rename(this.node.id, next);
   }
@@ -156,7 +156,7 @@ export class LitEditableTitle extends ShellElement {
     this.restore = true;
     if (event.key === "Enter") this.commit();
     else {
-      this.draft = this.node.title;
+      this.draft = null;
       this.end();
     }
   };
@@ -181,7 +181,7 @@ export class LitEditableTitle extends ShellElement {
       return html`<input
         id=${id}
         aria-label=${strings.titleLabel}
-        .value=${live(this.draft)}
+        .value=${live(this.draft ?? this.node.title)}
         class=${cn(BASE, "bg-transparent text-foreground outline-none", this.textClass)}
         @input=${this.onInput}
         @blur=${this.onBlur}

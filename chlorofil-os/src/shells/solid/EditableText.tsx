@@ -4,13 +4,14 @@
  * click or `startEditing` (handed to `ref`, the target of `ui.card.beginRename`). Enter or blur
  * commits the trimmed draft through `onChange` (blur in a microtask: a re-render inside a store
  * listener that removes the input blurs it), an unchanged one too; a whitespace-only draft reverts
- * (DS §2.2); the draft is capped at `maxLength` after trimming. Enter and Escape are consumed (the
+ * (DS §2.2); until something is typed the input follows `value`, a typed draft stays when it
+ * changes; the draft is capped at `maxLength` after trimming. Enter and Escape are consumed (the
  * shell must not also zoom out, spec 05-shell §2.4). Focus then returns where the edit started
  * (`returnTarget`), else to the title. Not editable: plain text.
  *
  * @jsxImportSource solid-js
  */
-import { createSignal, type JSX, Match, Switch, untrack } from "solid-js";
+import { createSignal, type JSX, Match, Switch } from "solid-js";
 import { capTitleDraft, MAX_TITLE_LENGTH } from "@/core";
 import { cn } from "@/lib/cn";
 import { activeFocusTarget, type FocusTarget } from "@/lib/dom";
@@ -55,18 +56,12 @@ export function EditableText(props: {
 }): JSX.Element {
   const editable = () => props.editable ?? true;
   const [editing, setEditing] = createSignal(false);
-  const [draft, setDraft] = createSignal(untrack(() => props.value));
+  const [draft, setDraft] = createSignal<string | null>(null);
   let input: HTMLInputElement | undefined;
   let display: HTMLButtonElement | undefined;
   let returnTo: FocusTarget | null = null;
   let restore = false;
 
-  watch(
-    () => props.value,
-    (next) => {
-      setDraft(next);
-    },
-  );
   watch(
     () => editing(),
     (now) => {
@@ -85,13 +80,13 @@ export function EditableText(props: {
 
   const begin = (from: FocusTarget | null) => {
     returnTo = from;
-    setDraft(props.value);
+    setDraft(null);
     setEditing(true);
   };
   const commit = () => {
     if (!editing()) return;
-    const next = draft().trim();
-    setDraft(next || props.value);
+    const next = (draft() ?? props.value).trim();
+    setDraft(null);
     setEditing(false);
     if (next) props.onChange?.(next);
   };
@@ -107,7 +102,7 @@ export function EditableText(props: {
     restore = true;
     if (event.key === "Enter") commit();
     else {
-      setDraft(props.value);
+      setDraft(null);
       setEditing(false);
     }
   };
@@ -138,7 +133,7 @@ export function EditableText(props: {
           id={props.textId}
           ref={input}
           aria-label={props.label ?? "Card title"}
-          value={draft()}
+          value={draft() ?? props.value}
           class={cn(BASE, "bg-transparent text-foreground outline-none", props.textClass)}
           on:input={onInput}
           on:blur={onBlur}

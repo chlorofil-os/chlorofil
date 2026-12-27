@@ -4,7 +4,8 @@
    * `EditableText`: a button showing the title (`hint` its tooltip) that turns into an input on a
    * click or `startEditing` (exported, the target of `ui.card.beginRename`). Enter or blur commits
    * the trimmed draft through `onchange`, an unchanged one too; a whitespace-only draft reverts
-   * (DS §2.2); the draft is capped at `maxLength` after trimming. Enter and Escape are consumed
+   * (DS §2.2); until something is typed the input follows `value`, a typed draft stays when it
+   * changes; the draft is capped at `maxLength` after trimming. Enter and Escape are consumed
    * (the shell must not also zoom out, spec 05-shell §2.4), and focus returns where the edit
    * started, else to the title. Not editable: plain text.
    */
@@ -34,18 +35,12 @@
     onchange?: (title: string) => void;
   } = $props();
   let editing = $state(false);
-  let draft = $state(value);
+  let draft: string | null = $state(null);
   let input: HTMLInputElement | undefined = $state();
   let display: HTMLButtonElement | undefined = $state();
   let returnTo: FocusTarget | null = null;
   let restore = false;
 
-  watch(
-    () => value,
-    (next) => {
-      draft = next;
-    },
-  );
   watch(
     () => editing,
     async (now) => {
@@ -65,13 +60,13 @@
 
   const begin = (from: FocusTarget | null) => {
     returnTo = from;
-    draft = value;
+    draft = null;
     editing = true;
   };
   const commit = () => {
     if (!editing) return;
-    const next = draft.trim();
-    draft = next || value;
+    const next = (draft ?? value).trim();
+    draft = null;
     editing = false;
     if (next) onchange?.(next);
   };
@@ -82,7 +77,7 @@
     restore = true;
     if (event.key === "Enter") commit();
     else {
-      draft = value;
+      draft = null;
       editing = false;
     }
   };
@@ -109,7 +104,7 @@
     id={textId}
     bind:this={input}
     aria-label={label}
-    value={draft}
+    value={draft ?? value}
     class={cn(base, "bg-transparent text-foreground outline-none", textClass)}
     oninput={onInput}
     onblur={commit}

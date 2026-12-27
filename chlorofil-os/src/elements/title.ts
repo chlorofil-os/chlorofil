@@ -46,6 +46,7 @@ export class EditableTitle {
   #value = "";
   #editable = false;
   #input: HTMLInputElement | null = null;
+  #typed = false;
   #display: HTMLElement | null = null;
   #displayEditable = false;
 
@@ -58,15 +59,15 @@ export class EditableTitle {
   }
 
   /**
-   * Shows `value`. While editing, the draft stays until the title changes: a new title (a rename
-   * from elsewhere) replaces the draft, as the React shell's `EditableText` does.
+   * Shows `value`. While editing, the input follows a new title (a rename from elsewhere) until
+   * something is typed; a typed draft stays, as in the React shell's `EditableText`.
    */
   set(value: string, editable: boolean): void {
     const changed = value !== this.#value;
     this.#value = value;
     this.#editable = editable;
     if (!this.#input) this.#show(false);
-    else if (changed) this.#input.value = value;
+    else if (changed && !this.#typed) this.#input.value = value;
   }
 
   /** Enters edit mode with the whole title selected; false when the title is not editable. */
@@ -83,7 +84,9 @@ export class EditableTitle {
       class: cn(BASE, "bg-transparent text-foreground outline-none", className),
     });
     input.value = this.#value;
+    this.#typed = false;
     input.addEventListener("input", () => {
+      this.#typed = true;
       const capped = capTitleDraft(input.value);
       if (capped !== input.value) input.value = capped;
     });

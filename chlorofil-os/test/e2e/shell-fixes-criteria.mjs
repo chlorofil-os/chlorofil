@@ -6,9 +6,10 @@
  * line (dev probe, spec 02-card-types §1.1, DS §3.9), single-key shortcuts off (spec 05-shell §6.2,
  * WCAG 2.1.4), worded key caps, the workspace menu's refusal reasons (spec 05-shell §1.2), Open /
  * Zoom out refused `notResizable` (spec 05-shell §4.8), the worded confirmation dialog (spec
- * 07-commands §4) and malformed hashes (spec 05-shell §2.5). Dev server (the probe is dev-only).
+ * 07-commands §4), malformed hashes (spec 05-shell §2.5) and the rename in place (spec 05-shell
+ * §4.3). Dev server (the probe is dev-only).
  * The shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react` and `wc`; U2c and U2d run
- * on `wc`, the other checks on each other shell.
+ * on `wc`, U9 on every shell, the other checks on each shell but `wc`.
  * Usage: npm run test:e2e -- shell-fixes-criteria   (env: ONLY=U1,U2,..., DEBUG=1,
  * E2E_SHELL=<host>[,<host>…])
  */
@@ -550,6 +551,66 @@ await block("U8", {}, async ({ page }) => {
     'U8 malformed hashes (spec 05-shell §2.5): #/c/, a bad percent-escape, extra segments, an unknown path → root, URL #/w/<ws>, a warning toast "Card not found"',
     results.every((r) => r.stage === "root" && r.url === cardHash("root") && r.warned),
     J(results),
+  );
+});
+
+/** `call` on any host's registry: `window.__chlorofil`, else the `wc` element's. */
+const callAny = registryCall({
+  registry:
+    "window.__chlorofil?.registry ?? document.querySelector('chlorofil-workspace')?.commands",
+});
+
+/** Runs check `id` in a fresh stage context on every shell of the run, `wc` too. */
+async function everywhere(id, body) {
+  if (!want(id)) return;
+  for (const shell of SHELLS) {
+    let c;
+    try {
+      c = await openStage(browser, {
+        seeds: { [V3_KEY]: SEED },
+        consoleLog: log,
+        ...(shell.path ? { hash: shell.path } : {}),
+      });
+      await c.page.locator(tileSel(ID.a)).waitFor({ state: "visible", timeout: 15000 });
+      await body(c.page, shell.id);
+    } catch (e) {
+      R.record(`${id} setup/flow (${shell.id})`, false, `threw: ${String(e?.message ?? e)}`);
+    } finally {
+      await c?.context.close().catch(() => {});
+    }
+  }
+}
+
+/** Card `id`'s stored title, read through the registry. */
+const titleOf = async (page, id) =>
+  (await callAny(page, "workspace.card.get", { cardId: id })).data?.meta?.title ?? null;
+/** Puts tile `id`'s title in edit mode; resolves to its input. */
+async function editTitle(page, id) {
+  await page.locator(`${tileSel(id)} [data-tile-title] button`).click();
+  const input = page.locator(`${tileSel(id)} [data-tile-title] input`);
+  await input.waitFor({ timeout: 3000 });
+  return input;
+}
+
+await everywhere("U9", async (page, shell) => {
+  const typed = await editTitle(page, ID.a);
+  await typed.fill("My draft");
+  await callAny(page, "workspace.card.rename", { cardId: ID.a, title: "Elsewhere" });
+  await frames(page, 4);
+  const draft = await typed.inputValue();
+  await typed.press("Enter");
+  await frames(page, 4);
+  const committed = await titleOf(page, ID.a);
+  const untouched = await editTitle(page, ID.still);
+  await callAny(page, "workspace.card.rename", { cardId: ID.still, title: "Renamed there" });
+  await frames(page, 4);
+  await untouched.press("Enter");
+  await frames(page, 4);
+  const kept = await titleOf(page, ID.still);
+  R.record(
+    `U9 a rename from elsewhere while a title is edited (spec 05-shell §4.3): the typed draft stays and Enter commits it; an edit with nothing typed does not put the old title back (${shell})`,
+    draft === "My draft" && committed === "My draft" && kept === "Renamed there",
+    J({ draft, committed, kept }),
   );
 });
 
