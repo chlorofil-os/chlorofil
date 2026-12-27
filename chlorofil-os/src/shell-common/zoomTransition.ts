@@ -96,11 +96,25 @@ async function targetOf(to: () => Element | null | undefined): Promise<Element |
 interface ViewTransitionLike {
   readonly ready: Promise<void>;
   readonly finished: Promise<void>;
+  readonly skipTransition: () => void;
 }
 
 type StartViewTransition = (update: () => Promise<void>) => ViewTransitionLike;
 
 let running = 0;
+
+/** The scoped zooms whose focus change has not run yet: the old state is still being captured. */
+const waiting = new Set<ViewTransitionLike>();
+
+/**
+ * Makes every zoom that still waits to apply its focus change apply it now, without its animation;
+ * one that has applied it plays on. The page takes input while a scoped zoom waits, so what acts
+ * on the focused card (the quick switcher's commands, spec 05-shell §2.7) calls this as it opens,
+ * or it would act on the card being left.
+ */
+export function landZooms(): void {
+  for (const transition of [...waiting]) transition.skipTransition();
+}
 
 /** The `finished` of every zoom view transition still playing. */
 const playing = new Set<Promise<void>>();
@@ -487,6 +501,7 @@ export function zoomTransition(
   let after = new Map<string, Element>();
   let target: Element | null | undefined = null;
   const transition = (start as StartViewTransition).call(owner, async () => {
+    waiting.delete(transition);
     clearName(source);
     for (const el of before.values()) clearName(el);
     if (source instanceof HTMLElement) source.style.contentVisibility = paints;
@@ -503,6 +518,7 @@ export function zoomTransition(
     for (const [key, el] of after) nameOf(el, swapName(key));
   });
   if (owner instanceof Element) {
+    waiting.add(transition);
     const captured = transition.ready.then(
       () => undefined,
       () => undefined,

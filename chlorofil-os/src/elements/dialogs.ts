@@ -9,7 +9,7 @@
  * registry's confirmation (spec 07-commands §4). Each is a native modal `<dialog>` in the shell's
  * frame; the answers go back to the controller.
  */
-import { type BlobAccess, selectTrashItems } from "@/core";
+import { type CardId, type ContextHost, selectTrashItems } from "@/core";
 import type { NotificationsApi } from "@/core/browser/services";
 import type { ShareApi } from "@/core/browser/shareClient";
 import type { ShellContext } from "@/shell-common/controller";
@@ -46,8 +46,8 @@ export interface DialogSources {
   readonly dialogs: DialogController;
   /** More than one workspace (decision 108): the import asks where to go. */
   readonly importAsNew: boolean;
-  /** The file views' `ctx.blobs` in the Settings dialog (decision 164). */
-  readonly blobs?: BlobAccess | undefined;
+  /** Where the context functions of a Settings view go (the stage card's `viewHost`). */
+  readonly viewHost: (id: CardId) => ContextHost | undefined;
   /** The adapter's share API at L4 (spec 06-persistence-sync §9.3); null below. */
   readonly share: ShareApi | null;
   /** The inbox (its model and rules) behind the bell. */
@@ -103,7 +103,11 @@ export function drawShellDialogs(sources: DialogSources): () => void {
       return share ? openShareDialog(host, { store, registry, strings, share }, cardId) : null;
     },
     settings: (id) =>
-      openSettingsDialog(host, { store, registry, config, blobs: sources.blobs, iconResolver }, id),
+      openSettingsDialog(
+        host,
+        { store, registry, config, viewHost: sources.viewHost, iconResolver },
+        id,
+      ),
     history: (id) => openHistoryDialog(host, sheetSources, id),
     picker: (request) => openPicker(host, sheetSources, request),
     sheet: (name) => {

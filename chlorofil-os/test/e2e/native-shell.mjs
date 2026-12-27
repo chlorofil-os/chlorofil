@@ -87,6 +87,24 @@
  * before it and when another tile moves past it; V55 after Alt+Shift+← on a focused tile the focus
  * is on that card's rendered tile, connected, in its new place; V56 a card moved into a sibling
  * container and back shows one tile with one view container (no doubled mount), its title intact.
+ * Views and edits, each in a fresh page: V57 Reload card on a view whose lazy load failed loads it
+ * again and shows the view (03-views §1.2 rule 5); V58 a tab strip's Plus activates only the card it
+ * added, also through the link picker, and a cancelled picker activates nothing later (§3.1).
+ * V59 a table cell keeps its draft and focus while cards change.
+ * V60 a change of a card does not load its failed view again.
+ * V61 a change of a card does not mount its icon view again.
+ * V62 calendar items and timeline bars keep focus while cards change.
+ * V63 a refused cell edit puts a checkbox back.
+ * V64 a refused cell edit puts a select back; V65 a refused role change puts the Share dialog's role
+ * select back (the contract fake as backend).
+ * V66 Settings mounts no settings view of the type on invalid data.
+ * V67 a canvas ignores `group`.
+ * V68 `ctx.mountFields` draws the runtime fields form in a full view (03-views §3.4).
+ * V69 a panel row's hover ⋮ and long-press open its card menu (05-shell §2.3); it hovers again when
+ * a pointermove of Chromium's own (packaging-criteria.mjs `openSeeded`) ended the hover.
+ * V70 a board drop acts on the card it carries, never on one dragged earlier.
+ * V71 a runtime field's select follows a change from elsewhere after the user has chosen in it.
+ * V72 the Add channel form's select is empty again after an add (the contract fake as backend).
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -121,10 +139,10 @@ const log = [];
 const browser = await launch();
 
 /** A fresh context (empty storage) on the shell's host page, the stage and registry up. */
-async function fresh(query = "") {
+async function fresh(query = "", into = log) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  captureConsole(page, log, `[${SHELL}] `);
+  captureConsole(page, into, `[${SHELL}] `);
   if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
   await page.goto(new URL(hostPage(SHELL) + query, BASE_URL).href, { waitUntil: "load" });
   await page.locator("main[data-chlorofil-card]").waitFor({ state: "visible", timeout: 15000 });
@@ -134,9 +152,10 @@ async function fresh(query = "") {
 }
 
 /**
- * The contract fake (contract/fake/server.mjs) at levels L0–L4 on `port`; resolves to its process.
+ * The contract fake (contract/fake/server.mjs) at levels L0–L4 on `port`, with `args` besides;
+ * resolves to its process.
  */
-function startFake(port) {
+function startFake(port, args = []) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [
       join(REPO, "contract", "fake", "server.mjs"),
@@ -144,6 +163,7 @@ function startFake(port) {
       String(port),
       "--levels",
       "L0,L1,L2,L3,L4",
+      ...args,
     ]);
     const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
     child.stdout.on("data", (chunk) => {
@@ -163,6 +183,96 @@ async function create(page, parentId, title) {
   const r = await call(page, "workspace.card.create", { parentId, title });
   if (r.isError) throw new Error(`create ${title}: ${r.text}`);
   return r.data.id;
+}
+
+/** Runs `body(page)` in a fresh context of its own when check `id` is wanted. */
+async function apart(id, body) {
+  if (!want(id)) return;
+  const { context, page } = await fresh();
+  try {
+    await body(page);
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
+/**
+ * A container on the stage in `layout` (its `layoutOptions` = `options`) with two `v-cell` leaves,
+ * whose `{ label, done, tone, due }` are facts with a `set*` action each; the type refuses `done`
+ * and the tone "refused", has an icon view, and counts its icon mounts in `window.__iconMounts`.
+ * Resolves to the ids `{ box, first, second }`.
+ */
+async function cellsStage(p, layout, options = {}) {
+  await p.evaluate(async () => {
+    const core = await import("/src/core/index.ts");
+    const view = {
+      mount: (el) => {
+        el.textContent = "cell";
+        return { update() {}, unmount() {} };
+      },
+    };
+    const set = (key, schema) =>
+      core.cardAction({
+        title: `Set ${key}`,
+        description: `Sets ${key}.`,
+        inputSchema: {
+          type: "object",
+          properties: { value: schema },
+          required: ["value"],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+        run: (data, { value }) => {
+          if (value === true || value === "refused") throw new Error("Refused");
+          return { data: { ...data, [key]: value }, result: null };
+        },
+      });
+    window.__iconMounts = 0;
+    core.registerCardType({
+      type: "v-cell",
+      label: "Cell",
+      icon: { name: "file-text" },
+      defaultData: () => ({ label: "", done: false, tone: "calm" }),
+      isValid: (d) => typeof d === "object" && d !== null,
+      acceptsChildren: false,
+      summarize: (d) => ({ text: d.label, facts: { ...d } }),
+      actions: {
+        setLabel: set("label", { type: "string" }),
+        setDone: set("done", { type: "boolean" }),
+        setTone: set("tone", { type: "string", enum: ["calm", "refused"] }),
+      },
+      views: {
+        thumbnail: view,
+        full: view,
+        icon: {
+          mount: (el, ctx) => {
+            window.__iconMounts += 1;
+            return view.mount(el, ctx);
+          },
+        },
+      },
+    });
+  });
+  const box = await create(p, "root", "Cells");
+  const due = await p.evaluate(() => {
+    const now = new Date();
+    const two = (n) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  });
+  const ids = [];
+  for (const title of ["First", "Second"]) {
+    const data = { label: "", done: false, tone: "calm", due };
+    const args = { parentId: box, type: "v-cell", title, data };
+    ids.push((await call(p, "workspace.card.create", args)).data.id);
+  }
+  await call(p, "workspace.card.setData", {
+    cardId: box,
+    data: { layout, layoutOptions: options },
+  });
+  await call(p, "workspace.nav.focus", { cardId: box });
+  await p.locator(`main [data-layout-item="${ids[1]}"]`).waitFor({ timeout: 5000 });
+  await frames(p, 6);
+  return { box, first: ids[0], second: ids[1] };
 }
 
 /** The stage's card id, its heading text and whether focus is on the tile of `tileId`. */
@@ -2098,6 +2208,621 @@ try {
       );
     } finally {
       await context.close().catch(() => {});
+    }
+  }
+
+  await apart("V57", async (p) => {
+    await p.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      const view = (text) => ({
+        mount: (el) => {
+          el.textContent = text;
+          return { update() {}, unmount() {} };
+        },
+      });
+      window.__loads = 0;
+      core.registerCardType({
+        type: "v57-lazy",
+        label: "Lazy",
+        icon: { name: "file-text" },
+        defaultData: () => ({}),
+        isValid: (d) => typeof d === "object" && d !== null,
+        acceptsChildren: false,
+        summarize: () => ({ text: "lazy" }),
+        views: {
+          thumbnail: view("thumb"),
+          full: async () => {
+            window.__loads += 1;
+            if (window.__loads === 1) throw new Error("chunk gone");
+            return { default: view("loaded at last") };
+          },
+        },
+      });
+    });
+    const made = await call(p, "workspace.card.create", { parentId: "root", type: "v57-lazy" });
+    await call(p, "workspace.nav.focus", { cardId: made.data.id });
+    const alert = p.locator("main [role=alert]");
+    await alert.waitFor({ state: "visible", timeout: 5000 });
+    const failed = await alert.innerText();
+    await alert.getByRole("button", { name: "Reload card" }).click();
+    const shown = await until(() =>
+      p.evaluate(() =>
+        document.querySelector("main [data-stage-body]")?.textContent.includes("loaded at last"),
+      ),
+    );
+    const loads = await p.evaluate(() => window.__loads);
+    R.record(
+      "V57 Reload card on a view whose lazy load failed loads it again and shows the view",
+      /chunk gone/.test(failed) && !!shown && loads === 2,
+      J({ failed, shown, loads }),
+    );
+  });
+
+  await apart("V58", async (p) => {
+    const target = await create(p, "root", "V58 target");
+    const box = await create(p, "root", "V58 box");
+    const first = await create(p, box, "V58 first");
+    await call(p, "workspace.card.setData", { cardId: box, data: { layout: "tabs" } });
+    await call(p, "workspace.nav.focus", { cardId: box });
+    const strip = p.locator("main [data-tab-strip]");
+    await strip.waitFor({ timeout: 5000 });
+    const selected = () =>
+      strip.locator('[role="tab"][aria-selected="true"]').getAttribute("data-layout-item");
+    const linkFromPlus = async () => {
+      await strip.getByRole("button", { name: "Add card", exact: true }).click();
+      await p.getByRole("menuitem", { name: "Link to existing card…" }).click();
+      const dialog = p.locator("dialog:not([data-exit-copy])[open]");
+      await dialog.locator(`[data-picker-id="${target}"]`).waitFor({ timeout: 5000 });
+      return dialog;
+    };
+    await linkFromPlus();
+    await p.keyboard.press("Escape");
+    await until(async () => (await p.locator("dialog:not([data-exit-copy])[open]").count()) === 0);
+    const other = await create(p, box, "V58 from elsewhere");
+    await strip.locator(`[data-layout-item="${other}"]`).waitFor({ timeout: 5000 });
+    await frames(p, 10);
+    const afterCancel = await selected();
+    const dialog = await linkFromPlus();
+    await dialog.locator(`[data-picker-id="${target}"]`).click();
+    const linked = await until(async () => {
+      const id = await selected();
+      return id !== first && id !== other ? id : null;
+    });
+    R.record(
+      "V58 a tab strip's Plus activates the card it added: a cancelled link picker leaves the active tab alone when a card arrives later; a chosen link becomes the active tab",
+      afterCancel === first && !!linked,
+      J({ first, other, afterCancel, linked }),
+    );
+  });
+
+  await apart("V59", async (p) => {
+    const { first, second } = await cellsStage(p, "table", {
+      columns: [{ ref: { fact: "label" }, label: "Label", edit: "setLabel" }],
+    });
+    const input = p.locator(`main [data-layout-item="${first}"] [data-cell] input`);
+    await input.click();
+    await input.pressSequentially("typed");
+    await call(p, "workspace.card.rename", { cardId: second, title: "Renamed elsewhere" });
+    await call(p, "workspace.card.rename", { cardId: first, title: "Its own row too" });
+    await frames(p, 6);
+    const draft = await input.inputValue();
+    const focused = await input.evaluate((el) => el === document.activeElement);
+    R.record(
+      "V59 a value being typed into a table cell keeps its draft and focus when another card and its own row change",
+      draft === "typed" && focused,
+      J({ draft, focused }),
+    );
+  });
+
+  await apart("V60", async (p) => {
+    await p.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      window.__loads = 0;
+      core.registerCardType({
+        type: "v60-broken",
+        label: "Broken",
+        icon: { name: "file-text" },
+        defaultData: () => ({}),
+        isValid: (d) => typeof d === "object" && d !== null,
+        acceptsChildren: false,
+        summarize: () => ({ text: "broken" }),
+        views: {
+          thumbnail: { mount: () => ({ update() {}, unmount() {} }) },
+          full: () => {
+            window.__loads += 1;
+            return Promise.reject(new Error("chunk gone"));
+          },
+        },
+      });
+    });
+    const made = await call(p, "workspace.card.create", { parentId: "root", type: "v60-broken" });
+    await call(p, "workspace.nav.focus", { cardId: made.data.id });
+    await p.locator("main [role=alert]").waitFor({ state: "visible", timeout: 5000 });
+    for (const title of ["Once", "Twice"]) {
+      await call(p, "workspace.card.rename", { cardId: made.data.id, title });
+      await frames(p, 6);
+    }
+    const loads = await p.evaluate(() => window.__loads);
+    const alerts = await p.locator("main [role=alert]").count();
+    R.record(
+      "V60 a view whose lazy load failed is not loaded again by a change of the card, only by Reload card",
+      loads === 1 && alerts === 1,
+      J({ loads, alerts }),
+    );
+  });
+
+  await apart("V61", async (p) => {
+    const { first } = await cellsStage(p, "icons");
+    await settleAnimations(p);
+    const view = p.locator(`main [data-layout-item="${first}"] [data-size="icon"]`);
+    const mark = await view.evaluate((el) => {
+      el.__mark = true;
+      return window.__iconMounts;
+    });
+    await call(p, "workspace.card.rename", { cardId: first, title: "Renamed" });
+    await frames(p, 6);
+    const kept = await view.evaluate((el) => el.__mark === true && el.textContent === "cell");
+    const mounts = await p.evaluate(() => window.__iconMounts);
+    R.record(
+      "V61 a type's icon view stays mounted when its card changes (03-views §1.2 rules 2-3)",
+      kept && mounts === mark,
+      J({ kept, mark, mounts }),
+    );
+  });
+
+  await apart("V62", async (p) => {
+    const due = { fact: "due" };
+    const { box, first, second } = await cellsStage(p, "calendar", { date: due });
+    const kept = {};
+    for (const layout of ["calendar", "timeline"]) {
+      await call(p, "workspace.card.setData", {
+        cardId: box,
+        data: { layout, layoutOptions: { date: due, start: due } },
+      });
+      const item = p.locator(`main [data-layout="${layout}"] [data-layout-item="${second}"]`);
+      await item.waitFor({ timeout: 5000 });
+      await item.focus();
+      await call(p, "workspace.card.rename", { cardId: first, title: `Renamed in ${layout}` });
+      await call(p, "workspace.card.rename", { cardId: second, title: `Mine in ${layout}` });
+      await frames(p, 6);
+      kept[layout] = await p.evaluate(() => {
+        const el = document.activeElement;
+        return { id: el?.getAttribute("data-layout-item"), text: el?.textContent };
+      });
+    }
+    R.record(
+      "V62 a focused calendar item and a focused timeline bar keep focus when cards change, and show their own new title",
+      Object.entries(kept).every(
+        ([layout, el]) => el.id === second && !!el.text?.includes(`Mine in ${layout}`),
+      ),
+      J({ second, kept }),
+    );
+  });
+
+  await apart("V63", async (p) => {
+    const { first } = await cellsStage(p, "table", {
+      columns: [{ ref: { fact: "done" }, label: "Done", edit: "setDone" }],
+    });
+    const box = p.locator(`main [data-layout-item="${first}"] [data-cell] input[type=checkbox]`);
+    await box.click();
+    await p.locator("[data-toast-stack] [data-level=error]").waitFor({ timeout: 5000 });
+    await frames(p, 6);
+    const checked = await box.isChecked();
+    R.record(
+      "V63 a table cell's checkbox shows the stored value again when the type refuses the edit",
+      !checked,
+      J({ checked }),
+    );
+  });
+
+  await apart("V64", async (p) => {
+    const { first } = await cellsStage(p, "table", {
+      columns: [{ ref: { fact: "tone" }, label: "Tone", edit: "setTone" }],
+    });
+    const select = p.locator(`main [data-layout-item="${first}"] [data-cell] select`);
+    await select.selectOption("refused");
+    await p.locator("[data-toast-stack] [data-level=error]").waitFor({ timeout: 5000 });
+    await frames(p, 6);
+    const shown = await select.inputValue();
+    R.record(
+      "V64 a table cell's select shows the stored value again when the type refuses the edit",
+      shown === "calm",
+      J({ shown }),
+    );
+  });
+
+  if (want("V65")) {
+    const port = await freePort();
+    const url = `http://127.0.0.1:${port}`;
+    const fake = await startFake(port);
+    const ws = "a0000000-0000-4000-8000-0000000000c5";
+    const lateLog = [];
+    let context;
+    try {
+      await fetch(`${url}/workspaces`, {
+        method: "POST",
+        headers: { Authorization: "Bearer user:a", "Content-Type": "application/json" },
+        body: J({ id: ws, title: "Shared" }),
+      });
+      const query = `?backend=${encodeURIComponent(url)}&ws=${ws}&token=user:a&poll=1`;
+      const opened = await fresh(query, lateLog);
+      context = opened.context;
+      const p = opened.page;
+      await until(async () => !(await call(p, "ui.share.open", { cardId: "root" })).isError);
+      const role = p.getByLabel("Role of a", { exact: true });
+      await role.waitFor({ timeout: 5000 });
+      await role.selectOption("editor");
+      const alert = await p.locator("dialog [role=alert]").innerText({ timeout: 5000 });
+      await frames(p, 20);
+      const shown = await role.inputValue();
+      R.record(
+        "V65 the Share dialog's role select shows the stored role again when a role change is refused",
+        /owner/.test(alert) && shown === "owner",
+        J({ alert, shown }),
+      );
+    } finally {
+      await context?.close().catch(() => {});
+      fake.kill("SIGTERM");
+      log.push(...lateLog.filter((l) => !/Failed to load resource|EventSource/.test(l.text)));
+    }
+  }
+
+  await apart("V66", async (p) => {
+    await p.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      const view = (text) => ({
+        mount: (el) => {
+          el.textContent = text;
+          return { update() {}, unmount() {} };
+        },
+      });
+      const def = {
+        type: "v66-strict",
+        label: "Strict",
+        icon: { name: "file-text" },
+        defaultData: () => ({ ok: true }),
+        isValid: (d) => typeof d === "object" && d !== null,
+        acceptsChildren: false,
+        summarize: () => ({ text: "strict" }),
+        views: { thumbnail: view("thumb"), full: view("full"), settings: view("own settings") },
+      };
+      const remove = core.registerCardType(def);
+      window.__stricter = () => {
+        remove();
+        core.registerCardType({ ...def, isValid: (d) => d?.ok === true });
+      };
+    });
+    const shown = {};
+    const ids = {};
+    for (const ok of [true, false]) {
+      const args = { parentId: "root", type: "v66-strict", title: `V66 ${ok}`, data: { ok } };
+      ids[ok] = (await call(p, "workspace.card.create", args)).data.id;
+    }
+    await p.evaluate(() => window.__stricter());
+    for (const ok of [true, false]) {
+      await call(p, "ui.settings.open", { cardId: ids[ok] });
+      const dialog = p.locator("dialog:not([data-exit-copy])[open]");
+      await dialog.locator("[data-settings-uuid]").waitFor({ timeout: 5000 });
+      await frames(p, 6);
+      shown[ok] = (await dialog.innerText()).includes("own settings");
+      await p.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached", timeout: 5000 });
+    }
+    R.record(
+      "V66 Settings mounts the type's settings view on data the type accepts, not on invalid data",
+      shown.true && !shown.false,
+      J(shown),
+    );
+  });
+
+  await apart("V67", async (p) => {
+    const box = await create(p, "root", "V67 box");
+    for (const title of ["V67 a", "V67 b"]) await create(p, box, title);
+    await call(p, "workspace.card.setData", {
+      cardId: box,
+      data: { layout: "canvas", layoutOptions: { group: { meta: "type" } } },
+    });
+    await call(p, "workspace.nav.focus", { cardId: box });
+    await p.locator("main [data-canvas-item]").nth(1).waitFor({ timeout: 5000 });
+    const groups = await p.locator("main [data-layout-group]").count();
+    R.record(
+      "V67 a canvas ignores `group`: no group section or heading",
+      groups === 0,
+      J({ groups }),
+    );
+  });
+
+  await apart("V68", async (p) => {
+    await p.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      const plain = { mount: () => ({ update() {}, unmount() {} }) };
+      core.registerCardType({
+        type: "v68-item",
+        label: "Item",
+        icon: { name: "file-text" },
+        defaultData: () => ({}),
+        isValid: (d) => typeof d === "object" && d !== null,
+        acceptsChildren: false,
+        fields: true,
+        summarize: () => ({ text: "item" }),
+        views: {
+          thumbnail: plain,
+          full: {
+            mount: (el, ctx) => {
+              const place = document.createElement("div");
+              place.dataset.formPlace = "";
+              el.append(place);
+              const form = ctx.mountFields?.(place);
+              window.__dropForm = () => form?.unmount();
+              return { update() {}, unmount: () => form?.unmount() };
+            },
+          },
+        },
+      });
+    });
+    const parent = await create(p, "root", "V68 parent");
+    const schema = { type: "object", properties: { note: { type: "string", title: "Note" } } };
+    await call(p, "workspace.card.setData", {
+      cardId: parent,
+      data: { fieldsFor: { "v68-item": schema } },
+    });
+    const made = await call(p, "workspace.card.create", { parentId: parent, type: "v68-item" });
+    const item = made.data.id;
+    await call(p, "workspace.nav.focus", { cardId: item });
+    await p.locator("main [data-form-place]").waitFor({ state: "attached", timeout: 5000 });
+    const input = p.locator(
+      `main [data-form-place] [data-fields-form="${item}"] input[data-field="note"]`,
+    );
+    const drawn = await input
+      .waitFor({ timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    let saved = null;
+    if (drawn) {
+      await input.fill("written");
+      await input.press("Enter");
+      saved = await until(async () => {
+        const got = await call(p, "workspace.card.get", { cardId: item });
+        return got.data?.data?.fields?.note === "written" ? true : null;
+      });
+      await p.evaluate(() => window.__dropForm());
+      await frames(p, 4);
+    }
+    const left = await p.locator("main [data-fields-form]").count();
+    R.record(
+      "V68 ctx.mountFields draws the runtime fields form in the element a full view hands over, saves to data.fields, and goes when the view lets it go",
+      drawn && !!saved && left === 0,
+      J({ drawn, saved, left }),
+    );
+  });
+
+  await apart("V69", async (p) => {
+    const one = await create(p, "root", "V69 one");
+    await call(p, "ui.pins.add", { cardId: one });
+    await call(p, "ui.panel.toggle", { open: true });
+    const menu = p.locator("#chlorofil-card-menu");
+    const seen = {};
+    for (const tree of ["pinned", "cards"]) {
+      const row = p.locator(`#chlorofil-nav-${tree} [data-tree-id="${one}"]`);
+      await row.waitFor({ timeout: 5000 });
+      await p.mouse.move(1200, 700);
+      const dots = row.locator("[data-row-menu]");
+      const there = (await dots.count()) === 1;
+      const atRest = there && (await dots.isVisible());
+      let onHover = false;
+      let clicked = false;
+      for (let tries = 0; there && !clicked && tries < 5; tries += 1) {
+        await row.hover();
+        if (!(await dots.isVisible())) continue;
+        onHover = true;
+        clicked = await dots
+          .click({ timeout: 1000 })
+          .then(() => true)
+          .catch(() => false);
+      }
+      let opened = false;
+      let back = false;
+      if (clicked) {
+        opened = await menu
+          .waitFor({ timeout: 5000 })
+          .then(() => true)
+          .catch(() => false);
+        await p.keyboard.press("Escape");
+        await menu.waitFor({ state: "detached", timeout: 5000 });
+        back = await row.evaluate((el) => el === document.activeElement);
+      }
+      const press = (type, extra = {}) =>
+        row.evaluate(
+          (el, [name, init]) => {
+            const { left, top } = el.getBoundingClientRect();
+            const Kind = name.startsWith("pointer") ? PointerEvent : MouseEvent;
+            const event = new Kind(name, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              clientX: left + 40,
+              clientY: top + 8,
+              ...init,
+            });
+            el.lastElementChild.dispatchEvent(event);
+          },
+          [type, extra],
+        );
+      const touch = { pointerId: 7, pointerType: "touch" };
+      await press("pointerdown", touch);
+      const held = await menu
+        .waitFor({ timeout: 3000 })
+        .then(() => true)
+        .catch(() => false);
+      await press("pointerup", touch);
+      await press("click");
+      await frames(p, 6);
+      const stayed = (await stage(p)).id === "root";
+      if (held) {
+        await p.keyboard.press("Escape");
+        await menu.waitFor({ state: "detached", timeout: 5000 });
+      }
+      await call(p, "workspace.nav.focus", { cardId: "root" });
+      seen[tree] = { there, atRest, onHover, opened, back, held, stayed };
+    }
+    R.record(
+      "V69 a panel row's ⋮ shows on hover and opens the card menu (focus returns to the row); a touch long-press opens it too, its click swallowed",
+      Object.values(seen).every(
+        (s) => s.there && !s.atRest && s.onHover && s.opened && s.back && s.held && s.stayed,
+      ),
+      J(seen),
+    );
+  });
+
+  await apart("V70", async (p) => {
+    const { first, second } = await cellsStage(p, "board", {
+      by: { fact: "label" },
+      lanes: ["", "wanted"],
+      dropAction: "setLabel",
+    });
+    await settleAnimations(p);
+    const labels = async () => {
+      const out = [];
+      for (const cardId of [first, second]) {
+        out.push((await call(p, "workspace.card.get", { cardId })).data?.data?.label);
+      }
+      return out;
+    };
+    await p.evaluate((id) => {
+      const el = document.querySelector(`main [data-lane] article[data-chlorofil-card="${id}"]`);
+      const dataTransfer = new DataTransfer();
+      const init = { bubbles: true, cancelable: true, composed: true, dataTransfer };
+      el.dispatchEvent(new DragEvent("dragstart", init));
+      window.__endDrag = () => el.dispatchEvent(new DragEvent("dragend", init));
+    }, first);
+    await frames(p, 4);
+    await call(p, "workspace.card.move", { cardId: first, newParentId: "root" });
+    await p.locator(`main [data-layout-item="${first}"]`).waitFor({ state: "detached" });
+    await p.evaluate(() => window.__endDrag());
+    /** A drag from outside the board over the "wanted" lane, carrying `type`: `text`. */
+    const dropFromOutside = (type, text) =>
+      p.evaluate(
+        async ([type, text]) => {
+          const lane = document.querySelector(`main [data-lane='"wanted"']`);
+          const dataTransfer = new DataTransfer();
+          dataTransfer.setData(type, text);
+          const init = { bubbles: true, cancelable: true, composed: true, dataTransfer };
+          for (const name of ["dragover", "drop"]) {
+            lane.dispatchEvent(new DragEvent(name, init));
+            await new Promise((done) => requestAnimationFrame(done));
+          }
+        },
+        [type, text],
+      );
+    await dropFromOutside("text/plain", "not a card");
+    await frames(p, 6);
+    const afterText = await labels();
+    await dropFromOutside("application/x-chlorofil-card", second);
+    await until(async () => ((await labels()).includes("wanted") ? true : null));
+    const afterCard = await labels();
+    R.record(
+      "V70 a drop on a board lane acts on the card it carries, not on one dragged earlier whose tile left the board mid-drag; a drop without a card does nothing",
+      J(afterText) === J(["", ""]) && J(afterCard) === J(["", "wanted"]),
+      J({ afterText, afterCard }),
+    );
+  });
+
+  await apart("V71", async (p) => {
+    await p.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      const plain = { mount: () => ({ update() {}, unmount() {} }) };
+      core.registerCardType({
+        type: "v71-item",
+        label: "Item",
+        icon: { name: "file-text" },
+        defaultData: () => ({}),
+        isValid: (d) => typeof d === "object" && d !== null,
+        acceptsChildren: false,
+        fields: true,
+        summarize: () => ({ text: "item" }),
+        views: { thumbnail: plain, full: plain },
+      });
+    });
+    const parent = await create(p, "root", "V71 parent");
+    const level = { type: "string", title: "Level", enum: ["low", "mid", "high"] };
+    await call(p, "workspace.card.setData", {
+      cardId: parent,
+      data: { fieldsFor: { "v71-item": { type: "object", properties: { level } } } },
+    });
+    const made = await call(p, "workspace.card.create", {
+      parentId: parent,
+      type: "v71-item",
+      data: { fields: { level: "low" } },
+    });
+    const item = made.data.id;
+    await call(p, "ui.settings.open", { cardId: item });
+    const select = p.locator(`[data-fields-form="${item}"] select[data-field="level"]`);
+    await select.waitFor({ timeout: 5000 });
+    const shown = () => select.evaluate((el) => el.selectedOptions[0]?.textContent?.trim() ?? null);
+    const storedLevel = async () =>
+      (await call(p, "workspace.card.get", { cardId: item })).data?.data?.fields?.level;
+    const first = await shown();
+    await select.selectOption({ label: "high" });
+    await until(async () => (await storedLevel()) === "high");
+    await frames(p, 4);
+    const chosen = await shown();
+    const seen = [];
+    for (const next of ["low", "high"]) {
+      await call(p, "workspace.card.setData", { cardId: item, data: { fields: { level: next } } });
+      await frames(p, 6);
+      seen.push(await shown());
+    }
+    R.record(
+      "V71 a runtime field's select shows the stored value when it changes elsewhere after the user has chosen in it",
+      first === "low" && chosen === "high" && J(seen) === J(["low", "high"]),
+      J({ first, chosen, seen }),
+    );
+  });
+
+  if (want("V72")) {
+    const port = await freePort();
+    const url = `http://127.0.0.1:${port}`;
+    const fake = await startFake(port, ["--features", "notifications"]);
+    const ws = "a0000000-0000-4000-8000-0000000000c6";
+    const lateLog = [];
+    let context;
+    try {
+      await fetch(`${url}/workspaces`, {
+        method: "POST",
+        headers: { Authorization: "Bearer user:a", "Content-Type": "application/json" },
+        body: J({ id: ws, title: "Channels" }),
+      });
+      const query = `?backend=${encodeURIComponent(url)}&ws=${ws}&token=user:a&poll=1`;
+      const opened = await fresh(query, lateLog);
+      context = opened.context;
+      const p = opened.page;
+      await until(async () => !(await call(p, "ui.notifications.open")).isError);
+      const section = p.locator('[data-sheet="notifications"] [data-section="channels"]');
+      const add = section.locator("[data-add-channel]");
+      await add.locator("select").first().selectOption("ticket-desk");
+      await add.locator('[data-field="queue"] input').fill("OPS");
+      const priority = add.locator('[data-field="priority"] select');
+      for (const value of ["high", "", "high"]) {
+        await priority.selectOption(value);
+        await frames(p, 4);
+      }
+      const chosen = await priority.inputValue();
+      await add.getByRole("button", { name: "Add channel" }).click();
+      await section.locator('[data-channel-kind="ticket-desk"]').waitFor({ timeout: 5000 });
+      await frames(p, 6);
+      const after = {
+        queue: await add.locator('[data-field="queue"] input').inputValue(),
+        priority: await priority.inputValue(),
+      };
+      R.record(
+        "V72 the Add channel form is empty again after an add, its select too when the user had chosen the empty option in it before",
+        chosen === "high" && after.queue === "" && after.priority === "",
+        J({ chosen, after }),
+      );
+    } finally {
+      await context?.close().catch(() => {});
+      fake.kill("SIGTERM");
+      log.push(...lateLog.filter((l) => !/Failed to load resource|EventSource/.test(l.text)));
     }
   }
 } catch (e) {

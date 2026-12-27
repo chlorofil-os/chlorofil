@@ -11,12 +11,12 @@
 import type { CommandRegistry } from "../commandTypes";
 import type { JsonObject } from "../jsonSchema";
 import type { WorkspaceId } from "../model";
-import { messageOf, type Refusal, refuse } from "../refusal";
-import { ProblemError } from "../sync/problem";
+import { type Refusal, refuse } from "../refusal";
 import { ToolError } from "../toolResults";
 import type { MemberEntry, TenantEntry, TenantId, WorkspacesStore } from "../workspaces";
 import { WORKSPACE_NOT_FOUND } from "./directoryTools";
 import { DESTRUCTIVE, IDEMPOTENT, MUTATING, READ_ONLY } from "./common";
+import { via } from "./requestRefusal";
 
 /**
  * The members of one scope (decision 316): `list` always; the writes only where the backend
@@ -96,36 +96,6 @@ const MEMBER = {
   },
   required: ["id", "name", "role"],
 } as const;
-
-const REFUSAL_OF_PROBLEM: Readonly<Record<string, Refusal["code"]>> = {
-  "urn:chlorofil:problem:last-owner": "lastOwner",
-  "urn:chlorofil:problem:last-admin": "lastAdmin",
-  "urn:chlorofil:problem:not-member": "notMember",
-  "urn:chlorofil:problem:forbidden": "notAllowed",
-};
-
-/** A rejected tenant or member request as its refusal (decision 316). */
-export function memberRefusal(error: unknown): Refusal {
-  if (error instanceof ToolError) return error.refusal;
-  if (error instanceof ProblemError) {
-    const { type, title } = error.problem;
-    const code = REFUSAL_OF_PROBLEM[type];
-    return code
-      ? refuse(code, title, { problem: type })
-      : refuse("refused", title, { problem: type });
-  }
-  const message = messageOf(error);
-  return refuse("failed", message, { message });
-}
-
-/** Runs `request`, a rejection becoming its refusal (`ToolError`). */
-async function via<T>(request: () => Promise<T>): Promise<T> {
-  try {
-    return await request();
-  } catch (error) {
-    throw new ToolError(memberRefusal(error));
-  }
-}
 
 const memberOut = (member: MemberEntry): JsonObject => ({
   id: member.id,

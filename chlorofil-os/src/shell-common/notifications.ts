@@ -17,6 +17,7 @@ import {
   selectNode,
   validate,
 } from "@/core";
+import { pushEndpoint, pushSupported } from "@/core/browser/push";
 import type { ChannelTarget, NotificationsApi, UserEvent } from "@/core/browser/services";
 import {
   type Channel,
@@ -312,6 +313,28 @@ export function preferenceChannels(
   ];
 }
 
+/**
+ * Reads whether this browser gets Web Push, as the settings open (spec 05-shell §5.3): `set` gets
+ * `unavailable` without a `vapid` key or browser support, else `on` or `off`. A read the browser
+ * refuses is `unavailable`, its error to `fail`.
+ */
+export async function readPushState(
+  vapid: string | null | undefined,
+  set: (state: "on" | "off" | "unavailable") => void,
+  fail: (error: unknown) => void,
+): Promise<void> {
+  if (!vapid || !pushSupported()) {
+    set("unavailable");
+    return;
+  }
+  try {
+    set((await pushEndpoint()) ? "on" : "off");
+  } catch (error) {
+    set("unavailable");
+    fail(error);
+  }
+}
+
 /** Connectors a channel of `target` can be added from: by form or OAuth, for that target. */
 export function addableConnectors(
   connectors: readonly Connector[],
@@ -323,6 +346,26 @@ export function addableConnectors(
 /** A refusal that means the caller has no workspace channels to manage (403, 404, 501). */
 export function channelsRefused(error: unknown): boolean {
   return error instanceof ProblemError && [403, 404, 501].includes(error.problem.status);
+}
+
+/**
+ * The settings' draft with its quiet hours changed by `change`: an incomplete one stays, as the
+ * inputs show the draft; `preferencesToSave` drops it. The zone defaults to `zone`.
+ */
+export function quietHoursDraft(
+  prefs: NotificationPreferences,
+  change: Partial<NonNullable<NotificationPreferences["quietHours"]>>,
+  zone: string,
+): NotificationPreferences {
+  return { ...prefs, quietHours: { start: "", end: "", tz: zone, ...prefs.quietHours, ...change } };
+}
+
+/** The settings' draft as it is saved: only complete quiet hours, an empty zone being `zone`. */
+export function preferencesToSave(
+  draft: NotificationPreferences,
+  zone: string,
+): NotificationPreferences {
+  return withQuietHours(draft, draft.quietHours?.tz ? {} : { tz: zone }, zone);
 }
 
 /**

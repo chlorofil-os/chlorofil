@@ -3,14 +3,22 @@
  * `.create`, `.rename`, `.open` and `.delete`, registered by every boot with a directory; `list` and
  * `create` take `tenantId` (decision 315, a tenant outside `me.tenants` is `notMember`). They
  * change the root store and the storage through the boot's `WorkspaceLifecycle`, need no shell,
- * write no audit entry and are not undoable (a workspace delete is hard).
+ * write no audit entry and are not undoable (a workspace delete is hard). A request the backend
+ * refuses is named as the member tools name it (`memberRefusal`).
  */
 import type { CommandRegistry } from "../commandTypes";
-import type { WorkspaceId } from "../model";
+import { DEFAULT_CARD_TYPE, type WorkspaceId } from "../model";
 import { type Refusal, refuse } from "../refusal";
 import { ToolError } from "../toolResults";
-import type { TenantId, WorkspaceDirectory, WorkspaceEntry, WorkspacesStore } from "../workspaces";
+import {
+  LOCAL_TENANT,
+  type TenantId,
+  type WorkspaceDirectory,
+  type WorkspaceEntry,
+  type WorkspacesStore,
+} from "../workspaces";
 import { DESTRUCTIVE, IDEMPOTENT, MUTATING, READ_ONLY } from "./common";
+import { via } from "./requestRefusal";
 
 /**
  * What the tools change, implemented by the boot (shell-common/workspacesBoot.ts). `open`: the
@@ -18,7 +26,8 @@ import { DESTRUCTIVE, IDEMPOTENT, MUTATING, READ_ONLY } from "./common";
  * when loaded, else the directory; `remove`: the hard delete, opening the most recently opened
  * other first when it is the active one; `listed`: the directory's listing into the root store;
  * `openTenant`: the tenant switch (decision 313), before opening a workspace created in another
- * tenant.
+ * tenant; `rootTypes`: the types a workspace's root may have, default `[container]`, `rootType` the
+ * one of a new workspace that names none (decision 298; absent = the directory's default).
  */
 export interface WorkspaceLifecycle {
   readonly root: WorkspacesStore;
@@ -28,6 +37,8 @@ export interface WorkspaceLifecycle {
   readonly remove: (id: WorkspaceId) => Promise<true | Refusal>;
   readonly listed: () => Promise<readonly WorkspaceEntry[]>;
   readonly openTenant?: (id: TenantId) => Promise<true | Refusal>;
+  readonly rootTypes?: readonly string[];
+  readonly rootType?: string;
 }
 
 export const WORKSPACE_NOT_FOUND = refuse("notFound", "Workspace not found");
@@ -36,10 +47,20 @@ export const NOT_SAVED = refuse(
   "notSaved",
   "The current workspace could not be saved, so it stays open",
 );
+const NOT_OWNER = refuse(
+  "notAllowed",
+  "Only an owner of the workspace or a tenant admin can delete it",
+);
 const NOT_MANAGED = refuse("refused", "Workspaces can be added or deleted with an L1 backend only");
 
 const TITLE = { type: "string", minLength: 1, maxLength: 200 } as const;
 const TENANT_ID = { type: "string", minLength: 1, maxLength: 128 } as const;
+const ROOT_TYPE = {
+  type: "string",
+  minLength: 1,
+  maxLength: 128,
+  description: "The root card's type, one this app allows; default the app's.",
+} as const;
 const NOT_MEMBER = refuse("notMember", "You are not a member of this tenant");
 const WORKSPACE_ID = { type: "string", minLength: 1, maxLength: 128 } as const;
 
@@ -70,6 +91,27 @@ export function registerDirectoryTools(
   const manages = () => directory.manages?.() ?? true;
   const member = (id: TenantId | undefined): true | Refusal =>
     id === undefined || root.getState().tenants.some((t) => t.id === id) ? true : NOT_MEMBER;
+  const { rootTypes = [DEFAULT_CARD_TYPE] } = lifecycle;
+  const rootTypeFits = (type: string | undefined): true | Refusal =>
+    type === undefined || rootTypes.includes(type)
+      ? true
+      : refuse("invalidArguments", `Root type ${type} is not one of ${rootTypes.join(", ")}`, {
+          details: `/rootType must be one of ${rootTypes.join(", ")}`,
+        });
+  /**
+   * Whether the user may delete `id` (decision 249): root `owner` or tenant `admin`. An entry
+   * without a role (locally, below L4) says nothing against it; the implicit tenant `local` of a
+   * backend without tenants makes nobody an admin.
+   */
+  const owns = (id: WorkspaceId): boolean => {
+    const { directory: entries, tenants, activeTenant } = root.getState();
+    const role = entries.find((entry) => entry.id === id)?.role;
+    if (role === undefined || role === "owner") return true;
+    return (
+      activeTenant !== LOCAL_TENANT.id &&
+      tenants.find((t) => t.id === activeTenant)?.role === "admin"
+    );
+  };
   const entryOut = (entry: WorkspaceEntry) => ({
     id: entry.id,
     tenantId: entry.tenantId,
@@ -106,9 +148,9 @@ export function registerDirectoryTools(
       canCall: ({ tenantId }) => member(tenantId),
       handler: async ({ tenantId }) => {
         if (tenantId !== undefined && tenantId !== root.getState().activeTenant) {
-          return { workspaces: (await directory.list(tenantId)).map(entryOut) };
+          return { workspaces: (await via(() => directory.list(tenantId))).map(entryOut) };
         }
-        await lifecycle.listed();
+        await via(lifecycle.listed);
         return { workspaces: root.getState().directory.map(entryOut) };
       },
     }),
@@ -119,23 +161,35 @@ export function registerDirectoryTools(
         "Creates an empty workspace titled title (default: a numbered name) in the open tenant (or tenantId) and opens it unless open is false.",
       inputSchema: {
         type: "object",
-        properties: { title: TITLE, open: { type: "boolean" }, tenantId: TENANT_ID },
+        properties: {
+          title: TITLE,
+          open: { type: "boolean" },
+          tenantId: TENANT_ID,
+          rootType: ROOT_TYPE,
+        },
         additionalProperties: false,
       },
       annotations: MUTATING,
       exposedTo: ["ui", "assistant"],
-      canCall: ({ tenantId }) => (manages() ? member(tenantId) : NOT_MANAGED),
-      handler: async ({ title, open, tenantId }) => {
+      canCall: ({ tenantId, rootType }) => {
+        if (!manages()) return NOT_MANAGED;
+        const fits = rootTypeFits(rootType);
+        return fits === true ? member(tenantId) : fits;
+      },
+      handler: async ({ title, open, tenantId, rootType = lifecycle.rootType }) => {
         const other = tenantId !== undefined && tenantId !== root.getState().activeTenant;
-        const entry = await directory.create({
-          ...(title === undefined ? {} : { title }),
-          ...(tenantId === undefined ? {} : { tenantId }),
-        });
+        const entry = await via(() =>
+          directory.create({
+            ...(title === undefined ? {} : { title }),
+            ...(tenantId === undefined ? {} : { tenantId }),
+            ...(rootType === undefined ? {} : { rootType }),
+          }),
+        );
         if (other) {
           if (open === false || !lifecycle.openTenant) return { workspace: entryOut(entry) };
           fail(await lifecycle.openTenant(entry.tenantId));
         }
-        await lifecycle.listed();
+        await via(lifecycle.listed);
         if (open !== false) fail(await lifecycle.open(entry.id));
         const listed = root.getState().directory.find((e) => e.id === entry.id) ?? entry;
         return { workspace: entryOut(listed) };
@@ -155,7 +209,7 @@ export function registerDirectoryTools(
       exposedTo: ["ui", "assistant"],
       canCall: ({ workspaceId }) => known(workspaceId),
       handler: async ({ workspaceId, title }) => {
-        await lifecycle.rename(workspaceId, title);
+        await via(() => lifecycle.rename(workspaceId, title));
         return { workspaceId, title };
       },
     }),
@@ -195,10 +249,11 @@ export function registerDirectoryTools(
         if (!manages()) return NOT_MANAGED;
         const exists = known(workspaceId);
         if (exists !== true) return exists;
+        if (!owns(workspaceId)) return NOT_OWNER;
         return root.getState().directory.length > 1 ? true : LAST_WORKSPACE;
       },
       handler: async ({ workspaceId }) => {
-        fail(await lifecycle.remove(workspaceId));
+        fail(await via(() => lifecycle.remove(workspaceId)));
         return { workspaceId };
       },
     }),

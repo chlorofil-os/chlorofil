@@ -19,6 +19,7 @@ import {
   type WorkspacesState,
   type WorkspacesStore,
 } from "@/core";
+import { GONE_MESSAGES } from "@/core/sync/problem";
 import { type Controller, createController } from "./controller";
 import { roleLabel } from "./share";
 import { fill, resultText, type ShellStrings } from "./strings";
@@ -49,6 +50,30 @@ export async function openTenant(registry: CommandRegistry, id: TenantId): Promi
 }
 
 /**
+ * The tenant picker's choice (`openTenant`): refused, `select` goes back to the active tenant, as
+ * no state change redraws it.
+ */
+export async function pickTenant(
+  registry: CommandRegistry,
+  root: WorkspacesStore | undefined,
+  select: { value: string },
+): Promise<void> {
+  const opened = await openTenant(registry, select.value);
+  if (!opened && root) select.value = root.getState().activeTenant;
+}
+
+/** A member row's role choice: once written or refused, `select` shows the role in force. */
+export async function pickRole(
+  controller: MembersController,
+  userId: string,
+  select: { value: string },
+): Promise<void> {
+  await controller.setRole(userId, select.value);
+  const row = controller.snapshot().rows.find((r) => r.id === userId);
+  if (row) select.value = row.role;
+}
+
+/**
  * Whether Manage workspaces shows its Members tab (decision 318): a scope's member writes are
  * offered (`workspace.members.setRole` passes `canCall` for the active workspace or tenant).
  */
@@ -73,7 +98,10 @@ export interface EmptyTenantView {
   readonly tenants: readonly TenantChoice[] | null;
 }
 
-/** The empty state while the active tenant has no active workspace; null otherwise. */
+/**
+ * The empty state while the active tenant has no active workspace; null otherwise. Its body starts
+ * with why, when the last workspace was deleted or its access lost (decision 314).
+ */
 export function emptyTenantView(
   state: WorkspacesState,
   strings: ShellStrings,
@@ -83,7 +111,9 @@ export function emptyTenantView(
   return {
     tenantId: state.activeTenant,
     title: fill(strings.emptyTenantTitle, { tenant }),
-    body: strings.emptyTenantBody,
+    body: state.emptied
+      ? `${GONE_MESSAGES[state.emptied]}. ${strings.emptyTenantBody}`
+      : strings.emptyTenantBody,
     tenants: tenantChoices(state),
   };
 }
@@ -240,6 +270,7 @@ export function createMembersController(
         root,
         (s) => `${s.activeTenant}\n${s.active}`,
         () => {
+          members = [];
           const current = state.get();
           if (current.scope === "tenant" && !tenantAdmin(root.getState())) {
             state.set(shape("workspace", [], { loading: true, error: null }));

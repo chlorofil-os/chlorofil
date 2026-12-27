@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ROOT_ID, type WorkspaceState } from "@/core/model";
 import { type CommandEntry, registerCommands, type Summary } from "@/core/registry";
 import { DEFAULT_SHELL_STRINGS } from "@/shell-common/strings";
-import { entrySources, typeEntries } from "@/shell-common/typeEntries";
+import { entrySources, menuEntries, typeEntries } from "@/shell-common/typeEntries";
 import { apply, build, card, harness, registerTestTypes, STAMP } from "../core/fixtures";
 
 registerTestTypes();
@@ -193,6 +193,32 @@ describe("typeEntries icon, label and from", () => {
       "menu",
     ).map((e) => e.label);
     expect(labels).toEqual(["Shown"]);
+  });
+});
+
+describe("menuEntries", () => {
+  it("lists a toolbar entry past the cap whose tool a menu entry calls with other arguments", () => {
+    const state = build(["n1", ROOT_ID, "note"]);
+    const { registry } = harness(state);
+    const query = (label: string, limit: number): CommandEntry => ({
+      label,
+      tool: { name: "workspace.card.query", args: (cardId) => ({ cardId, query: { limit } }) },
+    });
+    offs.push(
+      registerCommands({
+        types: ["note"],
+        menu: [query("Ten", 10)],
+        toolbar: [query("One", 1), query("Two", 2), query("Ten again", 10)],
+      }),
+    );
+    const labels = menuEntries(
+      registry,
+      DEFAULT_SHELL_STRINGS,
+      state.tree,
+      card(state, "n1"),
+      SUMMARY,
+    ).map((e) => e.label);
+    expect(labels).toEqual(["Ten", "Two"]);
   });
 });
 

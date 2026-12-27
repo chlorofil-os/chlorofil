@@ -2,9 +2,11 @@
  * The tile resize controller (spec 05-shell §1.6, plan decisions 211, 214, 222, 229): where a
  * tile shows its resize handle and with which attributes, and the session's limits and commit.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { TileSpan } from "@/core";
 import { ROOT_ID } from "@/core/model";
 import { shellConfigOf } from "@/shell-common/strings";
+import { attachTileResize } from "@/shell-common/tileResize";
 import { createTileResizeController } from "@/shell-common/tileResizeController";
 import { build, card, harness, registerTestTypes } from "../core/fixtures";
 import { flush } from "./fixtures";
@@ -20,6 +22,34 @@ function resizeOf(keys = true) {
   const config = shellConfigOf(undefined, undefined, { resize: { keys } });
   return { store, controller: createTileResizeController({ store, registry, config }) };
 }
+
+describe("tile resize keys (spec 05-shell §1.6)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** The spans Shift+`key` commits from `span` on a tile in a grid of two columns. */
+  const committed = (key: string, span: TileSpan) => {
+    const grid = { clientWidth: 200 };
+    vi.stubGlobal("getComputedStyle", () => ({ gridTemplateColumns: "100px 100px" }));
+    const handle = new EventTarget() as HTMLElement;
+    const commits: TileSpan[] = [];
+    attachTileResize(handle, {
+      frame: () => ({ closest: () => grid }) as unknown as HTMLElement,
+      span: () => span,
+      limits: () => ({ min: { cols: 1, rows: 1 }, max: { cols: 4, rows: 4 } }),
+      keys: () => true,
+      commit: (next) => commits.push(next),
+      valueText: () => "",
+    });
+    handle.dispatchEvent(Object.assign(new Event("keydown"), { key, shiftKey: true }));
+    return commits;
+  };
+
+  it("stop at the grid's columns, as a drag does", () => {
+    expect(committed("ArrowRight", { cols: 1, rows: 1 })).toEqual([{ cols: 2, rows: 1 }]);
+    expect(committed("ArrowRight", { cols: 2, rows: 1 })).toEqual([]);
+    expect(committed("ArrowDown", { cols: 2, rows: 1 })).toEqual([{ cols: 2, rows: 2 }]);
+  });
+});
 
 describe("tile resize controller", () => {
   it("gives a tile in a grid a named slider handle, none outside a grid or for no card", () => {

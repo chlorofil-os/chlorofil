@@ -40,6 +40,29 @@ export interface DragLike {
   stopPropagation(): void;
 }
 
+/**
+ * The card a drag over a board lane or a calendar day carries (spec 03-views §3.2): its own data,
+ * readable on the drop only, until then `dragged`, the card whose drag started in the layout; null
+ * for a drag without a card.
+ */
+export function carriedCard(event: DragEvent, dragged: CardId | null): CardId | null {
+  const data = event.dataTransfer;
+  if (!data?.types.includes(CARD_MIME)) return null;
+  return data.getData(CARD_MIME) || dragged;
+}
+
+/**
+ * Runs `end` once the drag that `event` (its `dragstart`) starts is over, listening on the source
+ * itself: a source that left the page mid-drag gets its `dragend` alone, no ancestor hears it, and
+ * a prevented `dragstart` has none.
+ */
+export function whenDragEnds(event: DragEvent, end: () => void): void {
+  event.target?.addEventListener("dragend", end, { once: true });
+  setTimeout(() => {
+    if (event.defaultPrevented) end();
+  });
+}
+
 /** Drag handlers for one element. */
 export interface DragProps {
   readonly onDragEnter: (e: DragLike) => void;

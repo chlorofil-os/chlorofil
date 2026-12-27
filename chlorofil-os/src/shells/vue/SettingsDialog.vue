@@ -22,7 +22,7 @@ const props = defineProps({
 const emit = defineEmits<{ close: [] }>();
 const { strings } = props.shell.context.config;
 const settings = useCardSettings(props.shell, props.cardId);
-const { node, title, rows, readOnly, view, copied, copyId } = settings;
+const { node, title, rows, view, copied, copyId } = settings;
 const titleId = useId();
 const closeButton = ref<HTMLButtonElement | null>(null);
 const focusClose = () => closeButton.value;
@@ -65,7 +65,7 @@ const focusClose = () => closeButton.value;
       </div>
     </dl>
     <div class="mt-4 empty:hidden">
-      <FieldsForm :shell="shell" :card-id="node.id" :read-only="readOnly" />
+      <FieldsForm :shell="shell" :card-id="node.id" />
     </div>
     <SettingsView v-if="view" :shell="shell" :card-id="node.id" :view="view" />
     <div class="mt-6 flex justify-end">

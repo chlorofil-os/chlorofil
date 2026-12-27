@@ -11,7 +11,7 @@
  * it (decision 317); while member writes are offered the tabs Workspaces and Members split it
  * (decision 318, elements/tenancy.ts).
  */
-import { type CommandRegistry, watch, type WorkspacesHandle } from "@/core";
+import { type CommandRegistry, watch, type WorkspaceId, type WorkspacesHandle } from "@/core";
 import { cn } from "@/lib/cn";
 import {
   buttonBase,
@@ -20,6 +20,7 @@ import {
   dialogTabActive,
   dialogTabList,
   fieldInput,
+  rootTypeSelect,
   workspaceActiveBadge,
   workspaceRow,
   workspaceRowDelete,
@@ -27,7 +28,7 @@ import {
   workspaceRowRename,
 } from "@/shell-common/classes";
 import { fill, type ShellStrings } from "@/shell-common/strings";
-import { workspaceRows } from "@/shell-common/workspaces";
+import { newWorkspaceArgs, rootTypeChoices, workspaceRows } from "@/shell-common/workspaces";
 import { confirmDialog, dialogId, openModal, textButton } from "@/shell-common/dialog";
 import { h, iconElement, type IconResolver } from "@/shell-common/dom";
 import { membersOffered } from "@/shell-common/tenancy";
@@ -54,7 +55,21 @@ export function openManageWorkspaces(
   });
   const add = textButton(strings.addWorkspace, "primary", { type: "submit" });
   const cancel = textButton(strings.cancel, "ghost");
-  const form = h("form", { class: "mt-4 gap-2" }, titleField, add, cancel);
+  const rootTypes = rootTypeChoices(handle, strings);
+  const typeField = rootTypes
+    ? h(
+        "select",
+        {
+          name: "rootType",
+          "data-new-workspace-root-type": "",
+          class: rootTypeSelect,
+          "aria-label": strings.newWorkspaceRootType,
+        },
+        ...rootTypes.options.map((type) => h("option", { value: type.value }, type.label)),
+      )
+    : null;
+  if (typeField && rootTypes) typeField.value = rootTypes.value;
+  const form = h("form", { class: "mt-4 gap-2" }, titleField, typeField, add, cancel);
   const newButton = textButton(
     strings.newWorkspace,
     "secondary",
@@ -71,7 +86,14 @@ export function openManageWorkspaces(
   showForm(create);
   const close = textButton(strings.close);
 
+  let renaming: { readonly id: WorkspaceId; readonly drop: () => void } | null = null;
+  /** Draws the rows; an open rename field stays, drawn over once it ends or its workspace is gone. */
   const draw = () => {
+    const open = renaming;
+    if (open) {
+      if (handle.root.getState().directory.some((entry) => entry.id === open.id)) return;
+      open.drop();
+    }
     list.replaceChildren(
       ...workspaceRows(handle, registry, strings).map((row) => {
         const name = h("button", { type: "button", class: workspaceRowName }, row.title);
@@ -109,9 +131,13 @@ export function openManageWorkspaces(
             value: row.title,
           });
           let done = false;
+          const drop = () => {
+            done = true;
+            renaming = null;
+          };
           const finish = (save: boolean) => {
             if (done) return;
-            done = true;
+            drop();
             const title = field.value.trim();
             if (save && title && title !== row.title) {
               call("workspace.directory.rename", { workspaceId: row.id, title });
@@ -130,6 +156,7 @@ export function openManageWorkspaces(
           field.addEventListener("blur", () => finish(true));
           label.replaceChildren(field);
           rename.hidden = true;
+          renaming = { id: row.id, drop };
           field.focus();
           field.select();
         });
@@ -166,58 +193,66 @@ export function openManageWorkspaces(
   const picker = tenantPicker(handle, registry, strings);
   picker.element.classList.add("mt-4");
   const listBox = h("div", { class: "mt-4" }, list);
-  const tabParts: Node[] = [];
   let stopMembers: (() => void) | null = null;
-  if (membersOffered(registry)) {
-    const panelId = dialogId("workspaces-panel");
-    const members = h("div", { role: "tabpanel", id: panelId, class: "mt-4 hidden" });
-    members.hidden = true;
-    const tabs = (["workspaces", "members"] as const).map((key) =>
-      h(
-        "button",
-        {
-          type: "button",
-          role: "tab",
-          id: `${panelId}-${key}`,
-          "data-workspaces-tab": key,
-          "aria-controls": panelId,
-          "aria-selected": key === "workspaces" ? "true" : "false",
-          class: cn(dialogTab, key === "workspaces" && dialogTabActive),
-        },
-        key === "workspaces" ? strings.workspacesTab : strings.membersTab,
-      ),
-    );
-    const select = (key: "workspaces" | "members") => {
-      for (const tab of tabs) {
-        const on = tab.getAttribute("data-workspaces-tab") === key;
-        tab.setAttribute("aria-selected", on ? "true" : "false");
-        tab.className = cn(dialogTab, on && dialogTabActive);
-      }
-      const showMembers = key === "members";
-      members.hidden = !showMembers;
-      members.classList.toggle("hidden", !showMembers);
-      members.setAttribute("aria-labelledby", `${panelId}-members`);
-      listBox.classList.toggle("hidden", showMembers);
-      if (showMembers) {
-        showForm(false);
-        newButton.hidden = true;
-        newButton.classList.add("hidden");
-        if (!stopMembers) {
-          const panel = membersPanel(handle, registry, strings);
-          members.replaceChildren(panel.element);
-          stopMembers = panel.stop;
-        }
-      } else {
-        showForm(false);
-      }
-    };
+  const panelId = dialogId("workspaces-panel");
+  const members = h("div", { role: "tabpanel", id: panelId, class: "mt-4 hidden" });
+  members.hidden = true;
+  const tabs = (["workspaces", "members"] as const).map((key) =>
+    h(
+      "button",
+      {
+        type: "button",
+        role: "tab",
+        id: `${panelId}-${key}`,
+        "data-workspaces-tab": key,
+        "aria-controls": panelId,
+        "aria-selected": key === "workspaces" ? "true" : "false",
+        class: cn(dialogTab, key === "workspaces" && dialogTabActive),
+      },
+      key === "workspaces" ? strings.workspacesTab : strings.membersTab,
+    ),
+  );
+  const select = (key: "workspaces" | "members") => {
     for (const tab of tabs) {
-      tab.addEventListener("click", () =>
-        select(tab.getAttribute("data-workspaces-tab") === "members" ? "members" : "workspaces"),
-      );
+      const on = tab.getAttribute("data-workspaces-tab") === key;
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.className = cn(dialogTab, on && dialogTabActive);
     }
-    tabParts.push(h("div", { role: "tablist", class: dialogTabList }, ...tabs), members);
+    const showMembers = key === "members";
+    members.hidden = !showMembers;
+    members.classList.toggle("hidden", !showMembers);
+    members.setAttribute("aria-labelledby", `${panelId}-members`);
+    listBox.classList.toggle("hidden", showMembers);
+    if (showMembers) {
+      showForm(false);
+      newButton.hidden = true;
+      newButton.classList.add("hidden");
+      if (!stopMembers) {
+        const panel = membersPanel(handle, registry, strings);
+        members.replaceChildren(panel.element);
+        stopMembers = panel.stop;
+      }
+    } else {
+      showForm(false);
+    }
+  };
+  for (const tab of tabs) {
+    tab.addEventListener("click", () =>
+      select(tab.getAttribute("data-workspaces-tab") === "members" ? "members" : "workspaces"),
+    );
   }
+  const tabList = h("div", { role: "tablist" });
+  /** The tabs only while member writes are offered; without them the Workspaces tab shows. */
+  const offerMembers = () => {
+    const offered = membersOffered(registry);
+    tabList.hidden = !offered;
+    tabList.className = offered ? dialogTabList : "hidden";
+    if (offered !== tabList.hasChildNodes()) tabList.replaceChildren(...(offered ? tabs : []));
+    if (!offered && !members.hidden) select("workspaces");
+  };
+  offerMembers();
+  const offTools = registry.onListChanged(offerMembers);
+  const offRoot = handle.root.subscribe(offerMembers);
 
   const modal = openModal(host, {
     name: "workspaces",
@@ -236,7 +271,8 @@ export function openManageWorkspaces(
         newButton,
       ),
       picker.element,
-      ...tabParts,
+      tabList,
+      members,
       form,
       listBox,
       h("div", { class: "mt-6 flex justify-end" }, close),
@@ -245,6 +281,8 @@ export function openManageWorkspaces(
       stop();
       picker.stop();
       stopMembers?.();
+      offTools();
+      offRoot();
     },
   });
   const stop = watch(handle.root, (state) => state.directory, draw);
@@ -260,8 +298,8 @@ export function openManageWorkspaces(
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const title = titleField.value.trim();
-    void registry.callTool("workspace.directory.create", title ? { title } : {}, "ui");
+    const args = newWorkspaceArgs(titleField.value, form);
+    void registry.callTool("workspace.directory.create", args, "ui");
     modal.close();
   });
   close.addEventListener("click", modal.close);

@@ -27,8 +27,6 @@ const UI_ACTIONS = [
   "focus",
   "select",
   "togglePanel",
-  "dock",
-  "undock",
   "activateDockTab",
   "setDockWidth",
   "setDockHeight",
@@ -53,6 +51,9 @@ const UI_ACTIONS = [
 ] as const satisfies readonly WorkspaceAction["type"][];
 
 const UI_ACTION_SET: ReadonlySet<string> = new Set(UI_ACTIONS);
+
+/** The actions that change a slot's dock card (decision 247). */
+const DOCK_ACTIONS: ReadonlySet<string> = new Set(["dock", "undock", "activateDockTab"]);
 
 /** An action that changes only this device's UI state. */
 export type UiAction = Extract<WorkspaceAction, { type: (typeof UI_ACTIONS)[number] }>;
@@ -125,15 +126,20 @@ export function readOnlyRefusal(id: CardId): Refusal {
  * Why a tool dispatching `action` with `args` will be refused for a card the caller may only
  * view, or true: the check before `canCall`, so the controls show disabled. Every action but the
  * UI-state ones counts; the card arguments are checked (a copy's sources are only read, so for
- * `copy` the destination: `newParentId`, else each source's parent). The dispatch itself is
- * checked again on every card it changes (`writeProblem`).
+ * `copy` the destination: `newParentId`, else each source's parent). The dock actions change the
+ * dock card, a child of the root (decision 247), not the card they name, so they need the root. The
+ * dispatch itself is checked again on every card it changes (`writeProblem`).
  */
 export function readOnlyProblem(
   state: WorkspaceState,
   action: string | undefined,
   args: unknown,
 ): true | Refusal {
-  if (!action || UI_ACTION_SET.has(action) || !state.sync?.access) return true;
+  if (!action || !state.sync?.access) return true;
+  if (DOCK_ACTIONS.has(action)) {
+    return selectReadOnly(state, state.tree.id) ? readOnlyRefusal(state.tree.id) : true;
+  }
+  if (UI_ACTION_SET.has(action)) return true;
   const named = cardArgs(args);
   const target = isPlainObject(args) ? args["newParentId"] : undefined;
   const ids =

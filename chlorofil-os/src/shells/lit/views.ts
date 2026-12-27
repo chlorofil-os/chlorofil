@@ -23,6 +23,13 @@ export class LazyView {
     this.host = host;
   }
 
+  /** A failed load starts again with the host's next update (Reload card, rule 5). */
+  retry(): void {
+    if (!(this.value instanceof Error)) return;
+    this.followed = false;
+    this.host.requestUpdate();
+  }
+
   /** Follows `lazy` (read in the host's `willUpdate`); a change starts its load. */
   follow<C>(
     lazy: Lazy<CardView<C>> | undefined,

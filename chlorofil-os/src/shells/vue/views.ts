@@ -51,12 +51,14 @@ export type LoadedView<C> = CardView<C> | "loading" | Error | undefined;
 
 /**
  * The view `lazy()` names, loaded once per loader (`loadView`) and shared by every card of the
- * type; a failed load is reported to `onViewError` as the card's view failure.
+ * type; a failed load is reported to `onViewError` as the card's view failure, and loads again when
+ * `attempt` changes (Reload card, rule 5).
  */
 export function useLoadedView<C>(
   shell: VueShell,
   lazy: () => Lazy<CardView<C>> | undefined,
   card: () => { readonly id: CardId; readonly size: MountSize },
+  attempt: () => number = () => 0,
 ): Readonly<ShallowRef<LoadedView<C>>> {
   const value = shallowRef<LoadedView<C>>(undefined);
   let live = true;
@@ -64,8 +66,8 @@ export function useLoadedView<C>(
     live = false;
   });
   watch(
-    lazy,
-    (current) => {
+    [lazy, attempt] as const,
+    ([current]) => {
       if (current === undefined) {
         value.value = undefined;
         return;
@@ -139,6 +141,8 @@ export interface MountedView {
   readonly layouts: Readonly<ShallowRef<readonly Portal<LayoutSpec>[]>>;
   /** The inline tiles of reference tokens (`ctx.renderTile`): the target's id per element. */
   readonly tiles: Readonly<ShallowRef<readonly Portal<CardId>[]>>;
+  /** Where the view asked for the card's runtime fields form (`ctx.mountFields`). */
+  readonly forms: Readonly<ShallowRef<readonly Portal<null>[]>>;
   readonly icons: Readonly<ShallowRef<HTMLElement | null>>;
   /** The thumbnail's latest `ctx.tile`. */
   readonly tileBox: Readonly<ShallowRef<TileBox | undefined>>;
@@ -149,13 +153,14 @@ export interface MountedView {
 /**
  * Runs `mountCardView` on `box` once it is rendered, and again for another card, size, view or
  * box; the stop runs before the next mount and with the scope. `ctx.mountLayout`,
- * `ctx.renderTile` and `ctx.mountChildIcons` add the handed element to the portal lists until the
- * view lets it go.
+ * `ctx.renderTile`, `ctx.mountFields` and `ctx.mountChildIcons` add the handed element to the
+ * portal lists until the view lets it go.
  */
 export function useMountedView<S extends HostSize>(options: MountedViewOptions<S>): MountedView {
   const { shell, size } = options;
   const layouts = shallowRef<readonly Portal<LayoutSpec>[]>([]);
   const tiles = shallowRef<readonly Portal<CardId>[]>([]);
+  const forms = shallowRef<readonly Portal<null>[]>([]);
   const icons = shallowRef<HTMLElement | null>(null);
   const tileBox = shallowRef<TileBox | undefined>(undefined);
   const shown = shallowRef<FullContext | null>(null);
@@ -189,6 +194,8 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
   }
   const mountLayout = portalInto(layouts);
   const renderTile = portalInto(tiles);
+  const formInto = portalInto(forms);
+  const mountFields = (el: HTMLElement) => formInto(el, null);
   const mountChildIcons = (el: HTMLElement): Disposable => {
     icons.value = el;
     return {
@@ -217,6 +224,7 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
           mountLayout,
           mountChildIcons,
           renderTile,
+          mountFields,
           confirm,
           pick,
         },
@@ -236,7 +244,7 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
     { immediate: true, flush: "post" },
   );
   onScopeDispose(unmount);
-  return { layouts, tiles, icons, tileBox, shown, confirmAsk, pickAsk };
+  return { layouts, tiles, forms, icons, tileBox, shown, confirmAsk, pickAsk };
 }
 
 /** Adds an element a view hands over to `list` with what it shows, until the view lets it go. */

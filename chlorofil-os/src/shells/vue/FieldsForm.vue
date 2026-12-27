@@ -1,11 +1,13 @@
 <script setup lang="ts">
 /**
- * The generic form of a card's runtime fields (spec 03-views §3.4, decision 166) in the Settings
- * dialog, as the React shell's `FieldsForm`: a section headed "Fields" with one row per field of
- * the parent's `fieldsFor` schema (`data-fields-form`); nothing while no schema applies.
+ * The generic form of a card's runtime fields (spec 03-views §3.4, decision 166), in the Settings
+ * dialog and where a view calls `ctx.mountFields`, as the React shell's `FieldsForm`: a section
+ * headed "Fields" with one row per field of the parent's `fieldsFor` schema (`data-fields-form`),
+ * disabled on a read-only card; nothing while no schema applies.
  */
 import { type PropType, useId } from "vue";
-import type { CardId } from "@/core";
+import { type CardId, selectReadOnly } from "@/core";
+import { useWorkspace } from "@/bindings/vue";
 import { useFieldsForm } from "./fields";
 import type { VueShell } from "./shell";
 import FieldRow from "./FieldRow.vue";
@@ -13,9 +15,11 @@ import FieldRow from "./FieldRow.vue";
 const props = defineProps({
   shell: { type: Object as PropType<VueShell>, required: true },
   cardId: { type: String as PropType<CardId>, required: true },
-  readOnly: { type: Boolean, default: false },
 });
 const form = useFieldsForm(props.shell, props.cardId);
+const readOnly = useWorkspace(props.shell.context.store, (state) =>
+  selectReadOnly(state, props.cardId),
+);
 const headingId = useId();
 const { strings } = props.shell.context.config;
 </script>

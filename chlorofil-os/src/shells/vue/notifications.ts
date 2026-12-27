@@ -11,7 +11,7 @@
 import { computed, type ComputedRef, onScopeDispose, type Ref, ref, shallowRef } from "vue";
 import { messageOf, ROOT_ID, type Role, selectRole } from "@/core";
 import { channelsReturnUrl } from "@/core/browser/history";
-import { pushEndpoint, pushSupported, subscribePush, unsubscribePush } from "@/core/browser/push";
+import { subscribePush, unsubscribePush } from "@/core/browser/push";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import {
   ANY_KIND,
@@ -39,7 +39,9 @@ import {
   kindLabel,
   type PreferenceChannel,
   preferenceChannels,
-  withQuietHours,
+  preferencesToSave,
+  quietHoursDraft,
+  readPushState,
 } from "@/shell-common/notifications";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, type WatchRow, watchRows } from "@/shell-common/watches";
@@ -108,11 +110,13 @@ export function useNotificationSettings(
   api.preferences().then((loaded) => {
     if (live) prefs.value = loaded;
   }, fail);
-  if (!vapid || !pushSupported()) push.value = "unavailable";
-  else
-    void pushEndpoint().then((endpoint) => {
-      if (live) push.value = endpoint ? "on" : "off";
-    });
+  void readPushState(
+    vapid,
+    (state) => {
+      if (live) push.value = state;
+    },
+    fail,
+  );
 
   return {
     rootRole,
@@ -133,10 +137,10 @@ export function useNotificationSettings(
       prefs.value = { ...prefs.value, digest };
     },
     setQuiet: (change) => {
-      prefs.value = withQuietHours(prefs.value, change, browserZone());
+      prefs.value = quietHoursDraft(prefs.value, change, browserZone());
     },
     savePrefs: () =>
-      void api.setPreferences(prefs.value).then((saved) => {
+      void api.setPreferences(preferencesToSave(prefs.value, browserZone())).then((saved) => {
         if (!live) return;
         prefs.value = saved;
         status.value = strings.preferencesSaved;

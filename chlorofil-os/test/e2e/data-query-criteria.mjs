@@ -339,6 +339,14 @@ await block("C2", async ({ page }) => {
     const r = await rows();
     return J(r) === J([k1, k4]) ? r : null;
   });
+  const offered = await page.locator("main fieldset").first().locator("label").allInnerTexts();
+  await R.check(
+    "C2d the query type picker offers the ordinary types, never the dock's (decision 246, spec 02-card-types §4)",
+    () => ({
+      ok: offered.includes("fxdq-facts") && !offered.some((t) => /^dock$/i.test(t.trim())),
+      detail: J(offered),
+    }),
+  );
   await call(page, "workspace.card.setData", { cardId: k3, data: { s: "open" } });
   const live = await until(async () => {
     const r = await rows();

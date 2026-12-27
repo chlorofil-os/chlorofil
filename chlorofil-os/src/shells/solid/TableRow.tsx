@@ -8,7 +8,7 @@
  *
  * @jsxImportSource solid-js
  */
-import { createMemo, For, type JSX, Show } from "solid-js";
+import { createMemo, type JSX, Show } from "solid-js";
 import { type JsonValue, selectReadOnly, type WorkspaceState } from "@/core";
 import { useWorkspace } from "@/bindings/solid";
 import { binFactText } from "@/shell-common/binFacts";
@@ -25,6 +25,7 @@ import {
 } from "@/shell-common/layouts";
 import { fill } from "@/shell-common/strings";
 import { CellInput } from "./CellInput";
+import { KeyedFor } from "./dom";
 import { type LayoutSelection, rowEvents } from "./layouts";
 import { toolsAccessor } from "./reactive";
 import type { SolidShell } from "./shell";
@@ -104,21 +105,21 @@ export function TableRow(props: {
       class={layoutTableRow(selected())}
       {...events}
     >
-      <For each={cells()}>
+      <KeyedFor each={cells()} by={(cell) => cell.key}>
         {(cell) => (
-          <td data-cell={cell.key} data-bin-fact={cell.bin} class={layoutTd}>
+          <td data-cell={cell().key} data-bin-fact={cell().bin} class={layoutTd}>
             <Show
-              when={cell.kind === "title"}
+              when={cell().kind === "title"}
               fallback={
                 <Show
-                  when={cell.kind === "editor" ? cell.editor : undefined}
-                  fallback={<span class="text-sm">{cell.text}</span>}
+                  when={cell().kind === "editor" ? cell().editor : undefined}
+                  fallback={<span class="text-sm">{cell().text}</span>}
                 >
                   {(editor) => (
                     <CellInput
                       editor={editor()}
-                      value={cell.value}
-                      label={cell.label}
+                      value={cell().value}
+                      label={cell().label}
                       onCommit={(next) => commit(editor(), next)}
                     />
                   )}
@@ -127,14 +128,14 @@ export function TableRow(props: {
             >
               <span class="flex min-w-0 items-center gap-2">
                 <button type="button" tabindex={-1} class={layoutRowTitle} on:click={onTitle}>
-                  {cell.text}
+                  {cell().text}
                 </button>
                 <SummaryBadge summary={props.item.read.summary} />
               </span>
             </Show>
           </td>
         )}
-      </For>
+      </KeyedFor>
     </tr>
   );
 }

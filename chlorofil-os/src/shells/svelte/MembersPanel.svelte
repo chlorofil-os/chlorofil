@@ -19,7 +19,7 @@
     workspaceRow,
   } from "@/shell-common/classes";
   import { fill } from "@/shell-common/strings";
-  import { createMembersController, type MembersScope } from "@/shell-common/tenancy";
+  import { createMembersController, type MembersScope, pickRole } from "@/shell-common/tenancy";
   import { inputValue, textButton } from "./dialogs.svelte";
   import type { SvelteShell } from "./shell";
 
@@ -90,7 +90,7 @@
             value={row.role}
             disabled={row.lockedReason !== null}
             title={row.lockedReason ?? undefined}
-            onchange={(event) => void controller.setRole(row.id, inputValue(event))}
+            onchange={(event) => void pickRole(controller, row.id, event.currentTarget)}
           >
             {#each view.roles as r (r.value)}
               <option value={r.value}>{r.label}</option>

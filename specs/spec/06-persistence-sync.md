@@ -13,7 +13,7 @@ export interface StorageAdapter {
   load(): Promise<PersistedState | null>;                // null = nothing stored
   save(state: PersistedState): Promise<void>;            // rejects on failure
   subscribe?(listener: (state: PersistedState) => void): () => void;
-  setLive?(live: boolean): void;                         // stop / restart the live connection
+  setLive?(live: boolean): Promise<void>;                // stop / restart the live connection
   replace?(state: PersistedState): Promise<void>;        // import (§3.3)
   share?: ShareApi;                                      // L4 (§9.3)
   services?: BackendServices;                            // §8
@@ -29,36 +29,36 @@ resolves.
   `replaceWorkspace` when the value passes §2.2. The tab takes the other tab's tree, keeps its own
   `ui` pruned of missing cards (pins included, decision 66) except `ui.theme`, which it takes
   (decision 68). Reports only `saved` and `error`.
-- **HTTP**: `GET /capabilities` picks the mode. L0/L1 **document mode**: `load` = `GET
+- **HTTP**: `GET /capabilities` sets the mode. L0/L1 **document mode**: `load` = `GET
   …/document` (ETag), `save` = `PUT` with `If-Match` (`If-None-Match: *` first), `subscribe`
-  polls with `If-None-Match` every `max(pollSeconds, limits.pollMinSeconds)` while visible; a 200
-  or a 412 merges (§7.3). L2/L3 **sync mode**: `save` diffs into the outbox, the engine pushes,
-  pulls and (L3) streams (§7). `ui` travels in the document at L0/L1, stays per device in sync
-  mode.
+  polls with `If-None-Match` every `max(pollSeconds, limits.pollMinSeconds)` while visible (from
+  the capabilities on when they arrive late); a 200 or a 412 merges (§7.3). L2/L3 **sync mode**:
+  `save` diffs into the outbox, the engine pushes, pulls and (L3) streams (§7). `ui` travels in the
+  document at L0/L1, stays per device in sync mode.
 - **Cache** (decision 268): IndexedDB, database `chlorofil-cache`, store `records`, keys `[scope,
   key]`; scope `chlorofil:cache:<origin-hash>:<ws>[:<principal>]` (document mode: records `etag`,
   `server`, `pending`) or `…:sync` (sync mode: one record per shadow card `s:<id>` and per outbox
-  entry `o:<mutationId>` with its place in the outbox, plus `checkpoint`, `title`, device `ui`). A
-  change writes only the records it touched, the changes of one turn in one transaction. `load`
-  reads the cache before the mode starts and resolves offline; pending edits survive reload. A
-  failed write sets `SyncStatus.cacheFailed` (§1.3) and the next write rewrites the cache whole;
-  the first that succeeds clears it. No IndexedDB (not a browser): the cache lives in memory.
-  `<principal>` = `u<hash of /me id>`, else `t<hash of bearer token>`, none for cookie auth
-  without `/me` or no auth; resolved after `/capabilities`, recorded in `localStorage` under
-  `…:<ws>:principal` (the only `localStorage` entry under the prefix) and reused when
-  unresolvable. Other principals' caches and audit logs for that origin and workspace are
-  deleted.
+  entry `o:<mutationId>` with its place in the outbox, plus `checkpoint`, `title`, device `ui`).
+  - A change writes only the records it touched, the changes of one turn in one transaction. `load`
+    reads the cache before the mode starts and resolves offline; pending edits survive reload.
+  - A failed write sets `SyncStatus.cacheFailed` (§1.3) and the next write rewrites the cache whole;
+    the first that succeeds clears it. No IndexedDB (not a browser): the cache lives in
+    memory.
+  - `<principal>` = `u<hash of /me id>`, else `t<hash of bearer token>`, none for cookie auth
+    without `/me` or no auth; resolved after `/capabilities`, recorded in `localStorage` under
+    `…:<ws>:principal` (the only `localStorage` entry under the prefix) and reused when
+    unresolvable. Other principals' caches and audit logs for that origin and workspace are deleted.
 
 ### 1.2 Debounced persistence
 
 (decisions 43, 54.) No action saves synchronously. One trailing timer per loop: 300ms after the
-last change, max wait 2s; only the latest state is saved. Flush now on `visibilitychange` →
-hidden, `pagehide`, before import, before Export and before applying any external state. Sync
-mode: the debounce times the diff into the outbox; `save` writes the outbox before resolving, so
-local edits rebase on top of remote state. Local `storage` event: flush first; if that write
-lands, ignore the event, else apply the value now stored (last write wins). Audit and undo record
-at dispatch. Exposure: ≤ 2s of edits on a crash. The boot attaches the loop before it resolves,
-so every change after load is saved; unmount flushes and stops it (decision 267).
+last change, max wait 2s (a crash loses ≤ 2s of edits); only the latest state is saved. Flush now on
+`visibilitychange` → hidden, `pagehide`, before import, before Export and before applying any
+external state. Sync mode: the debounce times the diff into the outbox; `save` writes the outbox
+before resolving, so local edits rebase on top of remote state. Local `storage` event: flush first;
+if that write lands, ignore the event, else apply the value now stored (last write wins). Audit and
+undo record at dispatch. The boot attaches the loop before it resolves, so every change after load is
+saved; unmount flushes and stops it (decision 267).
 
 ### 1.3 Save failure and sync status
 
@@ -82,6 +82,7 @@ export interface SyncStatus {         // WorkspaceState.sync, not persisted; abs
   rejected?: { id: CardId; title: string; code: string; message: string }[]; // one-shot, §7.1
   dropped?: { id: CardId; title: string }[];                                // one-shot, §7.3
   access?: { roles: Record<CardId, Role | null> };                          // L4, §9.1
+  gone?: "deleted" | "lost";          // the backend no longer serves the workspace (§7.1 step 4)
 }
 ```
 
@@ -95,23 +96,34 @@ on `loginUrl`). The polite live region announces `offline`, `conflict` and `erro
 
 ### 1.4 Workspaces and tenants
 
-(decisions 105–108, 143, 248–252.) Always on. Keys: `chlorofil:tenant:active`,
-`chlorofil:tenant:<t>:workspaces` (the tenant's directory), `chlorofil:tenant:<t>:workspaces:active`,
-`chlorofil:workspace:<id>`, `chlorofil:audit:<id>`, `chlorofil:device`; the older
-`chlorofil:workspace`, `chlorofil:workspaces` and `chlorofil:workspaces:active` are not read (no
-migration). First boot stores tenant `local` and one seeded workspace. `WorkspaceDirectory`
-(`me`, `listTenants`, `activateTenant`, `list`, `create`, `rename`, `remove`, `adapterFor`,
-`lastActive`, `setLastActive`, `subscribe`) is local (one tenant `local`) or the backend's
-(§5.5); each backend workspace has its own adapter, audit stays local; only the active one is live.
-A workspace switch flushes the active slice and is refused `notSaved` when that fails; a tenant
-switch flushes every loaded slice (`notSaved` likewise), unloads them and opens the new tenant's
-last active workspace (an empty tenant opens its empty state, no workspace created; decision 319). The backend directory (decision 313)
-reads the user and tenants from `GET /me`, keeps the active tenant on `chlorofil:tenant:active`
-(the first of `me.tenants` when the stored one is gone), lists `GET /workspaces?tenant=` and
-creates with `tenantId`; without a signed-in user it stays on tenant `local`, unscoped. It follows
-the user stream (`directory.changed`, `membership.changed`, §9.6) where the backend offers
-`directoryEvents`, re-listing on each and on the first connect. Another tab's directory and
-device prefs apply (theme rule included); each tab keeps its own active tenant and workspace.
+(decisions 105–108, 143, 248–252.) Always on.
+
+- Keys: `chlorofil:tenant:active`, `chlorofil:tenant:<t>:workspaces` (the tenant's directory),
+  `chlorofil:tenant:<t>:workspaces:active`, `chlorofil:workspace:<id>`, `chlorofil:audit:<id>`,
+  `chlorofil:device`; the older `chlorofil:workspace`, `chlorofil:workspaces` and
+  `chlorofil:workspaces:active` are not read (no migration). First boot stores tenant `local` and
+  one seeded workspace.
+- `WorkspaceDirectory` (`list(tenantId?)`, `create`, `rename`, `remove`, `adapterFor`, `lastActive`,
+  `setLastActive`; optional `principal`, `tenant`, `activateTenant`, `retitled`, `subscribe`,
+  `subscribePrincipal`, `tenants` (the tenant and member operations), `manages`) is local (one
+  tenant `local`) or the backend's (§5.5): each backend workspace has its own adapter, audit stays
+  local; only the active one is live.
+- A workspace switch flushes the active slice, a tenant switch every loaded slice; a failed flush
+  refuses it `notSaved`. A tenant switch then unloads them and opens the new tenant's last active
+  workspace (an empty tenant opens its empty state, no workspace created; decision 319).
+- The backend directory (decision 313) reads the user and tenants from `GET /me`, keeps the active
+  tenant on `chlorofil:tenant:active` (the first of `me.tenants` when the stored one is gone), lists
+  `GET /workspaces?tenant=` and creates with `tenantId`; without a signed-in user it stays on tenant
+  `local`, unscoped. Where the backend offers `directoryEvents` it follows the user stream
+  (`directory.changed`, `membership.changed`, §9.6), re-listing on each and on the first connect;
+  `user.reset` (events were lost) lists and reads `/me` again. A first `/me` that fails is asked
+  again (1 s → 30 s, at once on `online`), but not after a 401, 404 or 501.
+- Backend unreachable: it lists one workspace, the device's last active one (of the tenant chosen
+  last), else the configured `workspaceId`, opened from its adapter's cache; with neither the boot
+  fails (Try again). The first `/me` answer sets the scoping and the tenant, then it lists again;
+  the boot opens that tenant, with no lost-access notice when it leaves `local` (decision 321).
+- Another tab's directory and device prefs apply (theme rule included); each tab keeps its own
+  active tenant and workspace.
 
 ## 2 Load
 
@@ -129,16 +141,18 @@ Missing → initial workspace. Not JSON or not the current shape (every required
 `CardNode`, `UiState` field with its type, §3.1 tree rules, no defaults filled) → initial
 workspace and one `console.warn`. `getItem` throws → initial workspace and the save banner. Then:
 `data` per type; `ui.dismissedActions` must be a string array (unknown ids dropped); `ui.singleKeys`
-only `false`; `ui.debugModes` an array of debug modes (decision 216); a second trash card fails; `binned` `{ bin, from, index ≥ 0, at: ISO }` exactly on bin
-items (01-model §4: `"trash"` on the trash's direct children, `"archive"` on an archive owner's
-binned children; `from` need not exist). Purge runs after load. Placement rules are not load checks
-(decision 95). Multi-workspace: each slice loads on first open with the root-type check, the seed
-rule and its purge. The seed runs only on the first workspace, which the boot creates in an empty
-directory: fresh, or stored by the directory with a root without children (a backend's `POST
-/workspaces`), which is seeded in place and saved at once (decision 267); without a backend also
-on the only listed workspace when nothing valid is stored for it (a fixed directory's, decision
-250). Any other listed workspace is never seeded. A backend directory opens the configured
-`workspaceId` first on a device that has no last active workspace.
+only `false`; `ui.debugModes` an array of debug modes (decision 216); a second trash card fails;
+`binned` `{ bin, from, index ≥ 0, at: ISO }` exactly on bin items (01-model §4: `"trash"` on the
+trash's direct children, `"archive"` on an archive owner's binned children; `from` need not exist).
+Placement rules are not load checks (decision 95). Each slice loads on first open with the root-type
+check, the seed rule and, after load, its purge.
+
+Seed: only the first workspace, which the boot creates in an empty directory: fresh, or stored by
+the directory with a root without children (a backend's `POST /workspaces`), which is seeded in
+place and saved at once (decision 267); without a backend also the only listed workspace when
+nothing valid is stored for it (a fixed directory's, decision 250). Any other listed workspace is
+never seeded. A backend directory opens the configured `workspaceId` first on a device that has no
+last active workspace.
 
 ## 3 Export and import
 
@@ -146,26 +160,28 @@ on the only listed workspace when nothing valid is stored for it (a fixed direct
 
 - **Export** (`Download`): `chlorofil-<title slug>-YYYY-MM-DD.json`, the workspace's title
   (always several workspaces, decision 250; `chlorofil-workspace-YYYY-MM-DD.json` for an empty
-  slug) = `{ format: "chlorofil.workspace", exportedAt, tree }`;
-  no `ui`, no version; flushed first; a file result (decision 167) the shell downloads for caller
-  `ui`. Blobs export as references (§10).
+  slug) = `{ format: "chlorofil.workspace", exportedAt, tree }`; no `ui`, no version; flushed
+  first; a file result (decision 167) the shell downloads for caller `ui`. Blobs export as
+  references (§10).
 - **Import** (`Upload`, root empty state): `importNotJson`, `format` check, `parseTree` (unique
-  ids, root `"root"`, complete nodes); root type ≠ `BootOptions.rootType` refused; a non-object
-  `file` is `invalidImport`; failures show the first error (`importFailed`). Confirm "Replace the
-  current workspace (N cards) with the imported one (M cards)?" → flush → `replaceWorkspace` with
-  fresh UI state (focus root, nothing recent / pinned / expanded but root), device prefs kept,
-  undo cleared. Replace, never merge (decision 14); placement rules unchecked (decision 95).
+  ids, root `"root"`, complete nodes); the root's type must be one of the mount's `rootTypes` for
+  an import as a new workspace, the open root's type for one into the current workspace (01-model
+  §9, decision 298), else refused; a non-object `file` is `invalidImport`; failures show the first
+  error (`importFailed`). Confirm "Replace the current workspace (N cards) with the imported
+  one (M cards)?" → flush → `replaceWorkspace` with fresh UI state (focus root, nothing recent /
+  pinned / expanded but root), device prefs kept, undo cleared. Replace, never merge (decision 14);
+  placement rules unchecked (decision 95).
 - Multi-workspace (decision 108): `into: "new" | "current"` (default `new`, "Import as new
-  workspace"): a new workspace titled by the file's root, ids kept.
+  workspace"): a new workspace with the title and root type of the file's root, ids kept.
 
 ### 3.2 Markdown
 
 `workspace.export.markdown` (decision 100): whole workspace as one outline
 `chlorofil-workspace-YYYY-MM-DD.md`, a file result (decision 167): downloaded for caller `ui` only,
-the text in `structuredContent.file.text` for all. Card = heading at its depth (root `#`), past depth 6 a list item `- title: text`;
-then `describe(data)`. Titles escape `[`, `]`, `\`, leading `#`. Link cards become links to the
-target heading's GitHub-style anchor (repeats `-1`, `-2`), plain text when not exported. Bins and
-the templates card are left out. No subtree export.
+the text in `structuredContent.file.text` for all. Card = heading at its depth (root `#`), past
+depth 6 a list item `- title: text`; then `describe(data)`. Titles escape `[`, `]`, `\`, leading
+`#`. Link cards become links to the target heading's GitHub-style anchor (repeats `-1`, `-2`),
+plain text when not exported. Bins and the templates card are left out. No subtree export.
 
 ### 3.3 With a backend
 
@@ -178,15 +194,15 @@ ETag from `GET …/document`, imports, rereads from no checkpoint); else the nor
 The framework registers no service worker and ships no manifest (decision 147). Against the
 host's worker: `push` (`{ title, body, cardId?, workspaceId? }`) → `showNotification`;
 `notificationclick` posts `{ type: "chlorofil:open", cardId, workspaceId }` to an open window
-(`onNotificationOpen` → `workspace.nav.focus`), else opens `#/c/<id>`. `subscribePush`
-(`core/browser/push.ts`, `capabilities.notifications.webPush.vapidPublicKey`) runs only from the
-settings' "Turn on push".
+(`onNotificationOpen` → `workspace.nav.focus`), else opens `#/w/<ws>/c/<id>` (`#/c/<id>` without
+a `workspaceId`). `subscribePush` (`core/browser/push.ts`,
+`capabilities.notifications.webPush.vapidPublicKey`) runs only from the settings' "Turn on push".
 
 ## 5 Backend contract
 
 Assistant attachments require L5. An absent `limits.assistantAttachmentMimes` disables upload.
-Apply `assistantMaxAttachments` per message and the smaller of `assistantMaxAttachmentBytes`
-and `maxBlobBytes` per file. Unsupported attachments return 422 `unsupported-attachment`.
+`assistantMaxAttachments` applies per message, the smaller of `assistantMaxAttachmentBytes` and
+`maxBlobBytes` per file. Unsupported attachments return 422 `unsupported-attachment`.
 
 ### 5.1 Conventions
 
@@ -275,26 +291,29 @@ Enforced on create, move (a reorder is a move) and push (decision 95). Cycle, ro
 
 ### 5.5 Workspaces and tenants
 
-Needs L1 (decisions 107, 251, 298): `GET /workspaces?tenant=` (every page), `POST /workspaces` `{
-id, title, tenantId, rootType? }`, rename by `PATCH …/cards/root`, `DELETE /workspaces/{ws}`
-(`If-Match` optional; root `owner` or tenant `admin` at L4, else any writer; cards tombstoned, then
-410 `workspace-gone` on every `/workspaces/{ws}…` call). `Workspace` carries `tenantId` (required),
-`rootType` and the caller's root `role`. Tenants: `GET /tenants`, `POST /tenants` (L1, optional:
-absent = tenants provisioned by the backend), `GET` / `PATCH /tenants/{t}`; members (L4): `GET` /
-`POST /tenants/{t}/members`, `PATCH` / `DELETE /tenants/{t}/members/{userId}` (`member | admin`;
-`last-admin` when the last admin would go). `GET /me` adds `tenants: [{ id, name, role }]`. Wire
-details (decision 311): tenant ids are opaque and server-assigned (`POST /tenants { name }`, the
-creator its admin); `PATCH /tenants/{tenantId}` is a merge patch with `If-Match` (admin); a member
-is `{ userId, name, email?, role }`, added by a `user` or `email` principal (upsert) and changed or
-removed without `If-Match`; removing one also removes their `user` grants and redeemed links in the
-tenant's workspaces; a tenant admin's root `owner` shows as permissions source `tenant-admin`; an
-unknown tenant is 403 `not-member`; a deleted workspace's id stays taken (`POST /workspaces` 409
-`id-conflict`). A
-`POST /workspaces` without `tenantId` from a caller in more than one tenant is 400
-`tenant-required`; a call into a tenant the caller is not in is 403 `not-member`. Paths under
-`/workspaces/{ws}/…` stay flat. L0 keeps its configured workspace in tenant `local` (one
-`console.info`). Card ids are unique per workspace; a cross-workspace move refuses a taken id
-(`id-conflict`).
+Needs L1 (decisions 107, 251, 298, 311). L0 keeps its configured workspace in tenant `local` (one
+`console.info`).
+
+- **Workspaces**: `GET /workspaces?tenant=` (every page), `POST /workspaces` `{ id, title,
+  tenantId, rootType? }`, rename by `PATCH …/cards/root`, `DELETE /workspaces/{ws}` (`If-Match`
+  optional; root `owner` or tenant `admin` at L4, else any writer; cards tombstoned, then 410
+  `workspace-gone` on every `/workspaces/{ws}…` call). `Workspace` carries `tenantId` (required),
+  `rootType` and the caller's root `role`. A deleted workspace's id stays taken
+  (`POST /workspaces` 409 `id-conflict`).
+- **Tenants**: `GET /tenants`, `POST /tenants { name }` (L1, optional: absent = tenants provisioned
+  by the backend; the creator its admin), `GET` / `PATCH /tenants/{t}`
+  (`PATCH /tenants/{tenantId}`: a merge patch with `If-Match`, admin). Ids are opaque and
+  server-assigned. `GET /me` adds `tenants: [{ id, name, role }]`.
+- **Members** (L4): `GET` / `POST /tenants/{t}/members`, `PATCH` /
+  `DELETE /tenants/{t}/members/{userId}` (`member | admin`; `last-admin` when the last admin would
+  go). A member is `{ userId, name, email?, role }`, added by a `user` or `email` principal (upsert),
+  changed or removed without `If-Match`; removing one also removes their `user` grants and redeemed
+  links in the tenant's workspaces. A tenant admin's root `owner` shows as permissions source
+  `tenant-admin`.
+- `POST /workspaces` without `tenantId` from a caller in more than one tenant is 400
+  `tenant-required`; a tenant that is unknown or that the caller is not in is 403 `not-member`.
+  Paths under `/workspaces/{ws}/…` stay flat. A cross-workspace move refuses a taken card id
+  (`id-conflict`); ids are unique per workspace.
 
 ## 6 Wire model
 
@@ -309,6 +328,7 @@ interface CardRecord {
   type: string; title: string; autoTitle: boolean;
   data: unknown;                        // opaque JSON
   capabilities: Partial<CardCapabilities>;
+  tile?: TileOverride;                  // own span, shape, breakpoints (01-model §1.2, decision 214)
   binned?: { bin: "trash" | "archive"; from: CardId; index: number; at: string }; // 01-model §4
   rev: string;                          // server-assigned, new on every write
   createdAt: string; createdBy?: string; // server-assigned on create (decision 150)
@@ -360,12 +380,17 @@ Checkpoint replication in core, no library (decision 35).
 1. **Start**: load cache, pull until `hasMore: false`, tree = shadow + outbox, open the stream.
 2. **Edit**: `save` appends `{ mutationId, baseRev, record, meta? }`; mutations of a card not in
    flight coalesce (latest record, first `baseRev`); a sent mutation never coalesces again.
+   A coalesced move or delete goes last in the outbox, after what it depends on; deleting a card
+   the server never had drops its create and the creates queued inside it.
 3. **Push**: one batch in flight, ≤ `maxPushMutations`, stopping before a card's second mutation;
    retries reuse `mutationId`s. `applied` → shadow, `alsoDeleted` → tombstones, later mutations
    take the new `rev`. `conflicts` → §7.2. `rejected` → drop it and creates queued under it,
    restore from shadow, `SyncStatus.rejected`, error toast: `move-cycle` "Moved elsewhere:
    {title}", `parent-not-found` / `not-found` "Card was deleted: {title}", other "{title} was not
    synced: {Problem title}", several "{n} changes could not be synced." (`syncRejected*`).
+   A push refused as a whole for its content (400 `validation-failed`, 413): the mutations its
+   `errors` point at, or the only one sent, count as `rejected`; else the next push sends half as
+   many.
 4. **Lost workspace** (push or pull 404): the next push recreates it by `PUT …/document`
    `If-None-Match: *` from the local tree and pulls from none (decision 79). A 410
    `workspace-gone` (decision 314) is not this: the engine stops for good, clears its device
@@ -376,7 +401,8 @@ Checkpoint replication in core, no library (decision 35).
    top. Without L3: pull per poll interval while visible, on `online` and `visibilitychange`.
 6. **Reconnect**: errors → `offline`, backoff 1s → 60s ±20%, at once on `online`; pull, then push.
 7. **Reset** (`workspace.reset`, 410 `checkpoint-expired`; a 410 is told apart by its problem
-   type, decision 314): drop shadow and checkpoint, pull from none, re-push.
+   type, decision 314): drop the checkpoint and pull from none; the old shadow shows until that read
+   is complete and replaces it; the outbox stays and is pushed again.
 8. **One trash**: on every client the smallest-id trash stays, the others' items move to its end
    keeping `binned`, the others are deleted; a direct child without `binned` gets `{ bin: "trash",
    from: root, index: 0, at }` (`at` the latest in the tree or `1970-01-01T00:00:00.000Z`); queued
@@ -386,8 +412,8 @@ Checkpoint replication in core, no library (decision 35).
 
 Per card and field in the client (decision 38); `server-lww` backends never return conflicts.
 Three-way merge of base (shadow at `baseRev`), local, current over `MERGE_FIELDS` (`title`,
-`autoTitle`, `data` as a whole, `capabilities`, `binned`) plus place. One side changed → it wins;
-equal → none; both differ → server value applied, card in `SyncStatus.conflicts`, dialog "Keep
+`autoTitle`, `data` as a whole, `capabilities`, `tile`, `binned`) plus place. One side changed → it
+wins; equal → none; both differ → server value applied, card in `SyncStatus.conflicts`, dialog "Keep
 mine" (re-queue with `baseRev = current.rev`) or "Keep theirs" (default). Current tombstoned or
 null → delete wins. `mergeRecord` (`core/sync/outbox.ts`, place = `(parentId, orderKey)`) and
 `mergeTrees` (`core/sync/merge.ts`, place = parent + sibling order).
@@ -425,8 +451,8 @@ document as base and the next save recreates it (decision 77). Co-editing inside
 subtree; effective role = highest of grants on the card and its ancestors and redeemed links.
 Pull, stream and `GET …/cards` return readable cards only. Without a role on the root the client
 builds a synthetic root (`core/sync/synthetic.ts`: id `root`, `container`, all capabilities
-false, title from `GET /workspaces/{ws}`, never sent). Document mode: `GET …/document` is 403
-without a role on the root.
+false, title from `GET /workspaces/{ws}`, never sent; it takes no cards and no dock). Document mode:
+`GET …/document` is 403 without a role on the root.
 
 `SyncStatus.access` (decision 80): `GET …/cards/{id}/permissions`, cached, for the root and its
 children, the focused card and its children, and a redeemed link's card; the focused card again on
@@ -445,7 +471,7 @@ feeds titles, tile drag, `ui.card.beginRename`, `ui.movePicker.open` (Copy mode 
 
 ### 9.3 Share
 
-(decisions 19, 40.) Below L4: Share copies `origin + pathname + "#/c/<uuid>"`; "Link copied"
+(decisions 19, 40.) Below L4: Share copies `origin + pathname + "#/w/<ws>/c/<uuid>"`; "Link copied"
 tooltip / `aria-label` for 2s, announced; without the clipboard API a "Copy link" `Modal` (local:
 "works only in a browser profile holding this workspace"); card-menu row 3 is Copy link. L4:
 `ui.share.open` and `workspace.share.*`; the Share dialog shows title, path and role (read-only
@@ -454,10 +480,12 @@ title>`"; add by email; `last-owner` inline), **Link access** (role, expiry, Rev
 viewer / editor → `#/s/<token>` copied, shown once), **Copy link**; it dispatches nothing to the
 store. `ShareApi`: `available`, `permissions`, `grants`, `grant` (upsert), `revokeGrant`,
 `links`, `createLink(card, role, expiresAt | null)`, `revokeLink`, `redeem(token)` → `{ cardId } |
-"expired" | { workspaceId, cardId }` (the last for a link to another workspace). `#/s/<token>` (`createHashSync`, L4): redeem, focus the card once loaded
-(≤ 10s), replace the hash with `#/c/<uuid>`; 404 / 410 → root + "This link has expired"; another
-`workspaceId` → redeem there when listed, else "Card not found". `GET …/people?cardId`: `user`
-principals with access, groups expanded, by name; 403 without read (decision 110).
+"expired" | { workspaceId, cardId }` (the last for a link to another workspace).
+
+`#/s/<token>` (`createHashSync`, L4): redeem, focus the card once loaded (≤ 10s), replace the hash
+with `#/w/<ws>/c/<uuid>`; 404 / 410 → root + "This link has expired"; another `workspaceId` → redeem
+there when listed, else "Card not found". `GET …/people?cardId`: `user` principals with access,
+groups expanded, by name; 403 without read (decision 110).
 
 ### 9.4 Private paths
 
@@ -472,49 +500,56 @@ No roles → no stripping. Summaries and facts never derive from private paths.
 
 (decisions 151, 153.) The store holds exactly the readable cards: a reference reads a target
 outside the reader's scope only with a grant on it. With roles (L4) a target absent from the store
-resolves `noAccess`; without roles, `missing` (04-facts-query §4).
-Backlinks are computed over readable cards.
+resolves `noAccess`; without roles, `missing` (04-facts-query §4). Backlinks cover readable cards.
 
 ### 9.6 Lost access and deleted workspaces
 
 (decisions 252, 300.) The user stream (`GET /me/stream`, SSE; AsyncAPI `userStream`; offered with
 feature `notifications` or `directoryEvents`) sends, with `directoryEvents`, `directory.changed {
-tenantId }` (re-list the tenant's workspaces: one was created, deleted or retitled, or the tenant
-renamed) and `membership.changed { workspaceId?, tenantId, role | null }` (the user's root role in
-a workspace, or with no `workspaceId` the tenant role, changed; decision 311). Lost access (`role:
-null`, a 403 or 404 on a listed workspace, or `not-member`) drops the entry and its slice
-(`membershipSet`, 01-model §9); an active one moves to the most recently opened remaining workspace
-with "You no longer have access". A 410 `workspace-gone` also removes the workspace's stored
-document, outbox, checkpoint and audit log; the notice reads "This workspace was deleted". The
-client never re-creates or seeds a workspace under a dropped id. The sync engine reports both as
-`SyncStatus.gone` (§7.1 step 4); the boot unloads the slice without a flush and never loads the id
-again in the page (decision 314). A 404 on the sync of a listed workspace stays decision 79's
-recreate (a backend that lost it); lost access is the listing's, `role: null`'s or a 403's.
-Losing the last workspace of a tenant opens the tenant's empty state (decision 319: no active
-workspace, `tenantEmptied`; the shell's dialog creates one, 05-shell §1.3); losing the tenant
-activates the next one in `me.tenants`. Document mode (§7.3) reads a `GET` or `PUT …/document`
-refused 410 `workspace-gone` or 403 `not-member` the same way: it stops for good, a deleted
-workspace's cache is cleared and the status reports `gone` (decision 320).
+tenantId }` (a workspace of the tenant was created, deleted or retitled, or the tenant renamed:
+re-list) and `membership.changed { workspaceId?, tenantId, role | null }` (the user's root role, or
+with no `workspaceId` the tenant role, changed; decision 311).
+
+Lost access (`role: null`, a 403 or 404 on a listed workspace, or `not-member`) drops the entry and
+its slice (`membershipSet`, 01-model §9); an active one moves to the most recently opened remaining
+workspace with "You no longer have access". A 410 `workspace-gone` also removes the workspace's
+stored document, outbox, checkpoint and audit log; the notice reads "This workspace was deleted".
+The sync engine reports both as `SyncStatus.gone` (§7.1 step 4); the boot unloads the slice without
+a flush and never loads the id again in the page (decision 314). The client never re-creates or
+seeds a workspace under a dropped id.
+
+- L3 stream: a tombstone of the root (the root goes only with its workspace) is not applied: the
+  engine pulls at once and so meets the 410 (decision 321).
+- A 404 on the sync of a listed workspace stays decision 79's recreate (a backend that lost it);
+  lost access is the listing's, `role: null`'s or a 403's.
+- Losing the last workspace of a tenant opens the tenant's empty state (decision 319: no
+  active workspace, `tenantEmptied`, then `emptiedBecause` with the reason; the shell's dialog says
+  it and creates one, 05-shell §1.3); losing the tenant activates the next one in `me.tenants`.
+- Document mode (§7.3) reads a `GET` or `PUT …/document` refused 410 `workspace-gone` or 403
+  `not-member` the same way: it stops for good, a deleted workspace's cache is cleared and the
+  status reports `gone` (decision 320).
 
 ## 10 Attachments
 
 (decision 164.) L5 Blobs: immutable bytes per workspace. `POST /workspaces/{ws}/blobs` (raw body,
 `Content-Type`; > `limits.maxBlobBytes` → 413) → 201 `BlobInfo { id, mime, size }`, server UUID.
 `GET …/blobs/{blobId}` → bytes, strong `ETag`, immutable caching. `DELETE` → 204; unknown → 404. At
-L4 any role in the workspace may read, `editor` anywhere in it may write. The leaf type `file` holds
-`{ blob: BlobInfo, name }` (02-card-types §4), is created after the upload lands and is offered only
-while L5 is advertised (never with the local adapter); without it existing `file` cards show the
-blob unavailable. Copies share the blob id. The client deletes a blob once it is orphaned (decision
-200): no card in its store holds it (a type's `blobs(data)`, 02-card-types §2.1; live, binned and
-archived cards alike) and no snapshot in this device's undo history (07-commands §7) holds it. It
-checks when a purge removes cards (a permanent delete while the workspace has a trash, Empty trash
-or the expiry purge): their blobs and those their undo entries recorded (the file a Replace swapped
-out), the purged cards' own snapshots no longer counting; and when undo entries leave the history
-(the cap or size limit, a coalesced `setData`, the log cleared by an import): the blobs only they
-held. An undoable delete or a Replace deletes nothing at once. The local adapter has no blob store.
-Export / import carry references, not bytes. `services.blobs`: `upload`, `read`, `url`, `remove`;
-full views reach it as `ctx.blobs` (03-views §1.1). An upload over `maxBlobBytes` is refused
-`fileTooLarge` before it is sent.
+L4 any role in the workspace may read, `editor` anywhere in it may write.
+
+- The leaf type `file` holds `{ blob: BlobInfo, name }` (02-card-types §4), is created after the
+  upload lands and is offered only while L5 is advertised (never with the local adapter, which has
+  no blob store); without it existing `file` cards show the blob unavailable. Copies share the
+  blob id. Export / import carry references, not bytes.
+- `services.blobs`: `upload`, `read`, `url`, `remove`; full views reach it as `ctx.blobs` (03-views
+  §1.1). An upload over `maxBlobBytes` is refused `fileTooLarge` before it is sent.
+- The client deletes a blob once it is orphaned (decision 200): no card in its store holds it (a
+  type's `blobs(data)`, 02-card-types §2.1; live, binned and archived alike) and no snapshot in this
+  device's undo history (07-commands §7) does. An undoable delete or a Replace deletes nothing at
+  once. It checks when a purge removes cards (a permanent delete while the workspace has a trash,
+  Empty trash or the expiry purge): their blobs and those their undo entries recorded (the
+  file a Replace swapped out), the purged cards' own snapshots no longer counting; and when undo
+  entries leave the history (the cap or size limit, a coalesced `setData`, the log cleared by an
+  import): the blobs only they held.
 
 ## 11 History
 
@@ -530,8 +565,8 @@ cards are not restorable.
 ## 12 Tooling
 
 Dev-only (decisions 85, 86): `openapi-typescript` (types), `@redocly/cli` (lint),
-`@asyncapi/parser` (validate), Schemathesis Docker image (conformance, also the fake), openapi-generator (external stubs). Scripts `contract:types`,
-`contract:lint`, `contract:check` (in `check`), `contract:fuzz`. Each create operation in
-`openapi.yaml` has `links` to the get, update and delete of what it made (decision 301), so
-`contract:fuzz` runs Schemathesis's stateful phase against the fake. The fake serves two tenants,
-`acme` and `globex` (decision 312).
+`@asyncapi/parser` (validate), Schemathesis Docker image (conformance, also the fake),
+openapi-generator (external stubs). Scripts `contract:types`, `contract:lint`, `contract:check` (in
+`check`), `contract:fuzz`. Each create operation in `openapi.yaml` has `links` to the get, update
+and delete of what it made (decision 301), for Schemathesis's stateful phase in `contract:fuzz`. The
+fake serves two tenants, `acme` and `globex` (decision 312).

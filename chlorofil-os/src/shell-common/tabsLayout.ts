@@ -7,6 +7,7 @@
  * - `partitionTabs`: splits tabs into visible strip and "+N" overflow menu.
  * - `tabsThatFit`: how many measured tabs fit beside the "+N" button.
  * - `activateTabCall` / `closeTabCalls`: tool calls to activate or close/undock a tab.
+ * - `closeTab`: runs the close, through the shell's Delete where that asks first.
  */
 import {
   type CardId,
@@ -20,6 +21,18 @@ import {
   liveChildren,
   selectNode,
 } from "@/core";
+import type { ShellContext } from "./controller";
+import { deleteToolFor } from "./controls";
+import { runLayoutCall } from "./layouts";
+
+/** A tool and its arguments. */
+interface ToolCallArgs {
+  readonly tool: string;
+  readonly args: JsonObject;
+}
+
+/** The call to run just before a delete, read once it runs; undefined for none. */
+export type BeforeDelete = () => ToolCallArgs | undefined;
 
 /** One item in the tabs layout strip (spec 03-views §3.1, 10-shell-conformance §3.6). */
 export interface TabItem {
@@ -261,24 +274,44 @@ export function activateTabCall(
 }
 
 /**
+ * The call that makes the card `addedId` Plus added to `containerId` its active tab (spec 03-views
+ * §3.1, decision 263); undefined when it is not a tab there.
+ */
+export function activateAddedCall(
+  tree: CardNode,
+  containerId: CardId,
+  addedId: CardId,
+): ReturnType<typeof activateTabCall> | undefined {
+  const container = selectNode(tree, containerId);
+  const tab = container && tabsModelOf(tree, container).items.find((it) => it.id === addedId);
+  return container && tab ? activateTabCall(container, tab) : undefined;
+}
+
+/** The `layoutOptions` stored in `container`'s data; empty when it has none. */
+function storedOptions(container: CardNode): JsonObject {
+  const data = isPlainObject(container.data) ? (container.data as JsonObject) : {};
+  return isPlainObject(data["layoutOptions"]) ? data["layoutOptions"] : {};
+}
+
+/**
  * The tool calls that close `tab` in `container`, in order (spec 03-views §3.1, decision 261).
  * A dock card: `ui.card.undock` with `{ cardId: tab.targetId }` (core activates the neighbour).
  * Else, when `tab` is the active one and not the first (whose right neighbour becomes the first,
- * the default), first `activateTabCall` on its right neighbour, else its left; then
- * `workspace.card.trash` with `{ cardId: tab.id }` (the shell's Delete, spec 05-shell §4.6); with
- * `layoutOptions.close` `delete`, then `workspace.card.delete` on the binned child (it deletes bin
- * items only).
+ * the default), first `activateTabCall` on its right neighbour, else its left; then `remove`, the
+ * shell's Delete tool for the child (`deleteToolFor`, spec 05-shell §4.6), with
+ * `{ cardId: tab.id }`. When that is `workspace.card.trash` and `layoutOptions.close` is `delete`,
+ * then `workspace.card.delete` on the binned child (with a trash it deletes bin items only).
  */
 export function closeTabCalls(
   container: CardNode,
   tab: TabItem,
-): readonly { readonly tool: string; readonly args: JsonObject }[] {
+  remove: ReturnType<typeof deleteToolFor> = "workspace.card.trash",
+): readonly ToolCallArgs[] {
   if (container.type === DOCK_TYPE) {
     return [{ tool: "ui.card.undock", args: { cardId: tab.targetId } }];
   }
-  const data = isPlainObject(container.data) ? (container.data as JsonObject) : {};
-  const options = isPlainObject(data["layoutOptions"]) ? data["layoutOptions"] : {};
-  const trash = { tool: "workspace.card.trash", args: { cardId: tab.id } };
+  const options = storedOptions(container);
+  const removal = { tool: remove, args: { cardId: tab.id } };
   const children = liveChildren(container);
   const at = children.findIndex((c) => c.id === tab.id);
   const active = typeof options["active"] === "string" ? options["active"] : undefined;
@@ -286,7 +319,43 @@ export function closeTabCalls(
     active === undefined || !children.some((c) => c.id === active) ? at === 0 : active === tab.id;
   const next = isActive && at > 0 ? (children[at + 1] ?? children[at - 1]) : undefined;
   const activate = next ? [activateTabCall(container, { ...tab, id: next.id })] : [];
-  return options["close"] === "delete"
-    ? [...activate, trash, { tool: "workspace.card.delete", args: { cardId: tab.id } }]
-    : [...activate, trash];
+  return options["close"] === "delete" && remove === "workspace.card.trash"
+    ? [...activate, removal, { tool: "workspace.card.delete", args: { cardId: tab.id } }]
+    : [...activate, removal];
+}
+
+/**
+ * Closes `tab` of container `ownerId` by `closeTabCalls`, stopping at a refusal (posted as a
+ * notice). Where the shell's Delete would delete rather than trash the child (a workspace without a
+ * trash) and `layoutOptions.close` is not `delete`, `requestDelete` runs that Delete, which asks
+ * first (spec 05-shell §4.6), with the neighbour's activation to run before it; without
+ * `requestDelete` (a card outside a shell) the child is deleted at once.
+ */
+export async function closeTab(
+  shell: Pick<ShellContext, "store" | "registry" | "config">,
+  ownerId: CardId,
+  tab: TabItem,
+  requestDelete?: (id: CardId, before?: BeforeDelete) => void,
+): Promise<void> {
+  const { store, registry, config } = shell;
+  const callsNow = () => {
+    const { tree } = store.getState();
+    const container = selectNode(tree, ownerId);
+    return container ? closeTabCalls(container, tab, deleteToolFor(tree, tab.id)) : [];
+  };
+  const { tree } = store.getState();
+  const container = selectNode(tree, ownerId);
+  const asks =
+    container !== undefined &&
+    container.type !== DOCK_TYPE &&
+    storedOptions(container)["close"] !== "delete" &&
+    deleteToolFor(tree, tab.id) === "workspace.card.delete" &&
+    registry.checkCall("workspace.card.delete", { cardId: tab.id }, "ui") === true;
+  if (requestDelete && asks) {
+    requestDelete(tab.id, () => callsNow().slice(0, -1)[0]);
+    return;
+  }
+  for (const call of callsNow()) {
+    if (!(await runLayoutCall(registry, config.strings, call))) return;
+  }
 }

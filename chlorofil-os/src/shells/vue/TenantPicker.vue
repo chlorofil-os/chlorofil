@@ -6,8 +6,7 @@
  */
 import { computed, type PropType } from "vue";
 import { tenantPickerSelect } from "@/shell-common/classes";
-import { openTenant, tenantChoices } from "@/shell-common/tenancy";
-import { inputValue } from "./dialogs";
+import { pickTenant, tenantChoices } from "@/shell-common/tenancy";
 import type { VueShell } from "./shell";
 import { useWorkspacesState } from "./tenancy";
 
@@ -20,8 +19,8 @@ const state = useWorkspacesState(props.shell);
 const tenants = computed(() => (state.value ? tenantChoices(state.value) : null));
 const chosen = computed(() => tenants.value?.find((tenant) => tenant.checked)?.id ?? "");
 const pick = (event: Event) => {
-  const next = tenants.value?.find((tenant) => tenant.id === inputValue(event));
-  if (next) void openTenant(registry, next.id);
+  const { workspaces } = props.shell;
+  void pickTenant(registry, workspaces?.root, event.target as HTMLSelectElement);
 };
 </script>
 

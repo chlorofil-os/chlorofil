@@ -88,10 +88,50 @@ export function liveOf(record: ServerRecord | undefined): WireCard | null {
   return wireOf(record) as WireCard;
 }
 
+/** Whether `next` puts the card elsewhere than `queued` does, or deletes it. */
+const relocates = (queued: WireWrite, next: WireWrite): boolean =>
+  isTombstone(next) || isTombstone(queued) || queued.parentId !== next.parentId;
+
+/**
+ * Moves the unsent mutation at `at` to the end of `outbox`, then the unsent ones that put a card
+ * inside that card, and so on down: a parent still goes before its children.
+ */
+function moveLast(outbox: Pending[], at: number): void {
+  const [moved] = outbox.splice(at, 1);
+  if (!moved) return;
+  outbox.push(moved);
+  if (isTombstone(moved.record)) return;
+  const inside = outbox.filter(
+    (p) => !p.sent && !isTombstone(p.record) && p.record.parentId === moved.record.id,
+  );
+  for (const p of inside) moveLast(outbox, outbox.indexOf(p));
+}
+
+/**
+ * Removes the unsent create at `at` with what is queued inside the card: a create goes too, a card
+ * the server has (`reached`), moved there, is deleted instead.
+ */
+function dropCreate(outbox: Pending[], at: number, reached: (id: CardId) => boolean): void {
+  const [create] = outbox.splice(at, 1);
+  if (!create) return;
+  const inside = outbox.filter(
+    (p) => !p.sent && !isTombstone(p.record) && p.record.parentId === create.record.id,
+  );
+  for (const p of inside) {
+    const { id } = p.record;
+    if (reached(id)) {
+      outbox.splice(outbox.indexOf(p), 1);
+      outbox.push({ ...p, record: { id, deleted: true } });
+    } else dropCreate(outbox, outbox.indexOf(p), reached);
+  }
+}
+
 /**
  * The outbox with `writes` (core/sync/diff.ts `changesBetween`) appended. A card with an unsent
- * mutation coalesces into it (latest record, first `baseRev`); deleting a card the server never had
- * removes its create.
+ * mutation coalesces into it (latest record, first `baseRev`), in its place unless the change
+ * moves or deletes the card: that goes last, after what it depends on (the create of its new
+ * parent, the moves out of a deleted card). Deleting a card the server never had removes its
+ * create and those inside it.
  */
 export function enqueue(
   state: SyncState,
@@ -99,14 +139,19 @@ export function enqueue(
   newId: () => string,
 ): Pending[] {
   const outbox = [...state.outbox];
+  const reachedBy = (id: CardId) =>
+    state.shadow.has(id) || outbox.some((p) => p.sent && p.record.id === id);
   for (const record of writes) {
     const known = state.shadow.get(record.id);
-    const reached = !!known || outbox.some((p) => p.sent && p.record.id === record.id);
+    const reached = reachedBy(record.id);
     const at = outbox.findIndex((p) => !p.sent && p.record.id === record.id);
     const queued = outbox[at];
     if (queued) {
-      if (isTombstone(record) && !reached) outbox.splice(at, 1);
-      else outbox[at] = { ...queued, record };
+      if (isTombstone(record) && !reached) dropCreate(outbox, at, reachedBy);
+      else {
+        outbox[at] = { ...queued, record };
+        if (relocates(queued.record, record)) moveLast(outbox, at);
+      }
       continue;
     }
     if (isTombstone(record) && !reached) continue;
@@ -193,14 +238,21 @@ const slugOf = (type: string) => type.slice(type.lastIndexOf(":") + 1);
  * (listed); otherwise the latest local record is merged and re-queued against `current.rev` when it
  * still differs. `rejected` → the card's mutations are dropped (with the creates queued under a
  * rejected create) and the card shows the shadow again. Mutations the response does not mention
- * stay queued.
+ * stay queued. A record that reached the shadow since the push was first sent (`before` = each
+ * card's rev then) at another rev than the response's is kept: it is newer, or the feed brings
+ * what is.
  */
 export function settle(
   state: SyncState,
   sent: readonly Pending[],
   outcome: PushOutcome,
   newId: () => string,
+  before?: ReadonlyMap<CardId, string | null>,
 ): Settled {
+  const arrived = (id: CardId, rev: string | undefined): ServerRecord | undefined => {
+    const known = state.shadow.get(id);
+    return before && known && known.rev !== rev && known.rev !== before.get(id) ? known : undefined;
+  };
   const byId = new Map(sent.map((p) => [p.mutationId, p]));
   const answered = new Set([
     ...outcome.applied.map((a) => a.mutationId),
@@ -220,7 +272,7 @@ export function settle(
     if (!m) continue;
     const id = m.record.id;
     const record: ServerRecord = { ...wireOf(m.record), rev: a.rev };
-    shadow.set(id, record);
+    shadow.set(id, arrived(id, a.rev) ?? record);
     for (const gone of a.alsoDeleted ?? []) shadow.set(gone, { id: gone, deleted: true, rev: "" });
     const base = liveOf(record);
     outbox = outbox.map((p) => (p.record.id === id ? { ...p, baseRev: a.rev, base } : p));
@@ -231,7 +283,7 @@ export function settle(
     const m = byId.get(c.mutationId);
     if (!m) continue;
     const id = m.record.id;
-    const current = c.current;
+    const current = arrived(id, c.current?.rev) ?? c.current;
     shadow.set(id, current ?? { id, deleted: true, rev: "" });
     const local = outbox.filter((p) => p.record.id === id).at(-1)?.record ?? m.record;
     outbox = outbox.filter((p) => p.record.id !== id);

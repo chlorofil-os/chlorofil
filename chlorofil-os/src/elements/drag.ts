@@ -145,8 +145,8 @@ export function tileDrag(
 ): { readonly refresh: () => void; readonly dispose: () => void } {
   let pressOnNoDrag = false;
   const refresh = () => {
-    const movable = !docked() && drag.canDrag(id);
-    if (el.draggable !== movable) el.draggable = movable;
+    const movable = String(!docked() && drag.canDrag(id));
+    if (el.getAttribute("draggable") !== movable) el.setAttribute("draggable", movable);
   };
   const source = drag.sourceProps(id);
   const onPointerDown = (event: PointerEvent) => {

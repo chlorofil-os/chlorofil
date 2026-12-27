@@ -135,12 +135,18 @@ function viewOf<S extends HostSize>(node: CardNode, size: S, strings: ShellStrin
 /** The view box: fills the frame's body; the container a DOM view gets has the same classes. */
 const VIEW_BOX = "flex min-h-0 flex-1 flex-col";
 
-/** A lazy view's module, awaited once per loader and shared by every card of the type. */
+/**
+ * A lazy view's module, awaited once per loader and shared by every card of the type; a failed load
+ * starts again when `attempt` changes (Reload card, rule 5).
+ */
 function useView<C>(
   lazy: Lazy<CardView<C>> | undefined,
+  attempt = 0,
 ): CardView<C> | "loading" | Error | undefined {
   const [, setTick] = useState(0);
-  const [failure, setFailure] = useState<Error | null>(null);
+  const [failed, setFailed] = useState<{ error: Error; lazy: unknown; attempt: number } | null>(
+    null,
+  );
   const pending = lazy !== undefined && !loadedView(lazy);
   useEffect(() => {
     if (!pending) return;
@@ -150,14 +156,19 @@ function useView<C>(
         if (live) setTick((n) => n + 1);
       },
       (error: unknown) => {
-        if (live) setFailure(error instanceof Error ? error : new Error(String(error)));
+        if (!live) return;
+        setFailed({
+          error: error instanceof Error ? error : new Error(String(error)),
+          lazy,
+          attempt,
+        });
       },
     );
     return () => {
       live = false;
     };
-  }, [lazy, pending]);
-  if (failure) return failure;
+  }, [lazy, pending, attempt]);
+  if (failed && failed.lazy === lazy && failed.attempt === attempt) return failed.error;
   if (lazy === undefined) return undefined;
   return loadedView(lazy) ?? "loading";
 }
@@ -308,7 +319,8 @@ function ViewSlot<S extends HostSize>({
   strings = DEFAULT_SHELL_STRINGS,
   ...rest
 }: SlotProps<S>) {
-  const view = useView(lazy);
+  const [attempt, setAttempt] = useState(0);
+  const view = useView(lazy, attempt);
   const store = useWorkspaceStore();
   const onViewError = useErrorHook();
   const loadFailed = view instanceof Error ? view : null;
@@ -316,7 +328,6 @@ function ViewSlot<S extends HostSize>({
     if (loadFailed) reportViewError({ store, onViewError }, loadFailed, rest.node.id, rest.size);
   }, [loadFailed, store, onViewError, rest.node.id, rest.size]);
   const [failure, setFailure] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
   const onError = useCallback((error: unknown) => setFailure(() => error), []);
   const problem = view instanceof Error ? view : failure;
   if (problem !== null) {
@@ -487,7 +498,9 @@ function MountedView<S extends HostSize>({
       {tiles.map((p) =>
         createPortal(<InlineTile id={p.what} strings={strings} />, p.el, String(p.key)),
       )}
-      {forms.map((p) => createPortal(<FieldsForm cardId={id} />, p.el, String(p.key)))}
+      {forms.map((p) =>
+        createPortal(<FieldsForm cardId={id} strings={strings} />, p.el, String(p.key)),
+      )}
       {drawnIcons.map((p) => {
         const Icon = resolveIcon(p.what.icon);
         return createPortal(

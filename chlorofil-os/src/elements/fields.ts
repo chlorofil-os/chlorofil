@@ -46,7 +46,7 @@ function fieldRow(
   const commit = (raw: string | boolean) => {
     const node = selectNode(store.getState().tree, cardId);
     if (!node) return;
-    const parsed = parseFieldInput(control, raw);
+    const parsed = parseFieldInput(control, raw, config.strings);
     if ("message" in parsed) {
       show(parsed.message);
       return;
@@ -120,7 +120,8 @@ function fieldRow(
 
 /**
  * Renders card `cardId`'s runtime-field form into `el` (spec 03-views §3.4), redrawn when the
- * card's data or schema changes (unless a control has focus); nothing while no schema applies.
+ * card's data or schema changes (while a control has focus, once it leaves the form) and disabled
+ * as soon as the card is read-only; nothing while no schema applies.
  */
 export function fieldsFormInto(
   el: HTMLElement,
@@ -135,6 +136,12 @@ export function fieldsFormInto(
   const draw = () => {
     const state = store.getState();
     const controls = fieldForm(state.tree, cardId);
+    const readOnly = selectReadOnly(state, cardId);
+    for (const control of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+      "[data-field]",
+    )) {
+      control.disabled = readOnly;
+    }
     const key = JSON.stringify(
       controls?.map((c) => [c.field.name, c.control, c.value, c.field.options]) ?? null,
     );
@@ -142,7 +149,6 @@ export function fieldsFormInto(
     const active = (form.getRootNode() as Document | ShadowRoot).activeElement;
     if (active instanceof Element && form.contains(active)) return;
     drawn = key;
-    const readOnly = selectReadOnly(state, cardId);
     form.hidden = !controls || controls.length === 0;
     form.replaceChildren(
       ...(controls && controls.length > 0
@@ -160,6 +166,7 @@ export function fieldsFormInto(
     );
   };
   draw();
+  form.addEventListener("focusout", () => queueMicrotask(draw));
   const off = store.subscribe(draw);
   return {
     unmount: () => {

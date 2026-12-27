@@ -260,7 +260,8 @@ export function binList(first: BinListProps, place: (element: HTMLElement) => vo
         if (!started) return;
         const changed = measure();
         if (changed) {
-          const row = document.activeElement?.closest("[data-trash-item]");
+          const { activeElement } = element.getRootNode() as Document | ShadowRoot;
+          const row = activeElement?.closest("[data-trash-item]");
           if (row && element.contains(row) && inView(row, scroller)) {
             settle ??= row.getAttribute("data-trash-item") ?? undefined;
           }

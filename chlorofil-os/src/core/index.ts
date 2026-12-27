@@ -613,8 +613,8 @@ export {
   WORKSPACE_NOT_FOUND,
   type WorkspaceLifecycle,
 } from "./tools/directoryTools";
+export { memberRefusal } from "./tools/requestRefusal";
 export {
-  memberRefusal,
   NOT_MEMBER,
   registerTenantTools,
   type MemberClient,

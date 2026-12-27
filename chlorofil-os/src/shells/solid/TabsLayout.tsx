@@ -15,7 +15,14 @@ import {
   onCleanup,
   Show,
 } from "solid-js";
-import { DOCK_TYPE, isLeafType, type LayoutSpec, selectDisplayNumber, selectNode } from "@/core";
+import {
+  type CardId,
+  DOCK_TYPE,
+  isLeafType,
+  type LayoutSpec,
+  selectDisplayNumber,
+  selectNode,
+} from "@/core";
 import { useControllerSelect, useWorkspace } from "@/bindings/solid";
 import { cn } from "@/lib/cn";
 import {
@@ -35,8 +42,9 @@ import { runLayoutCall } from "@/shell-common/layouts";
 import type { MenuEntry } from "@/shell-common/menuEntries";
 import { fill } from "@/shell-common/strings";
 import {
+  activateAddedCall,
   activateTabCall,
-  closeTabCalls,
+  closeTab,
   nextTabId,
   partitionTabs,
   type TabItem,
@@ -88,7 +96,6 @@ export function TabsLayout(props: {
   const [measureEl, setMeasureEl] = createSignal<HTMLElement>();
   const [addEl, setAddEl] = createSignal<HTMLElement>();
   const [maxVisible, setMaxVisible] = createSignal(Number.POSITIVE_INFINITY);
-  const [pendingAdd, setPendingAdd] = createSignal<ReadonlySet<string> | null>(null);
   const partitioned = createMemo(() => partitionTabs(items(), maxVisible()));
   const visible = createMemo(() => partitioned().visible);
   const overflow = createMemo(() => partitioned().overflow);
@@ -132,31 +139,15 @@ export function TabsLayout(props: {
     onCleanup(() => observer.disconnect());
   });
 
-  createEffect(() => {
-    const list = items();
-    const current = owner();
-    const before = pendingAdd();
-    const fresh = before && current ? list.find((item) => !before.has(item.id)) : undefined;
-    if (!fresh || !current) return;
-    setPendingAdd(null);
-    queueMicrotask(() => void runLayoutCall(registry, strings, activateTabCall(current, fresh)));
-  });
-
   const onActivate = (tab: TabItem) => {
     const current = owner();
     if (current) void runLayoutCall(registry, strings, activateTabCall(current, tab));
   };
-  const onClose = (tab: TabItem) => {
-    const current = owner();
-    if (!current) return;
-    void (async () => {
-      for (const call of closeTabCalls(current, tab)) {
-        if (!(await runLayoutCall(registry, strings, call))) return;
-      }
-    })();
-  };
-  const onAdd = () => {
-    setPendingAdd(new Set(items().map((item) => item.id)));
+  const onClose = (tab: TabItem) =>
+    void closeTab(shell.context, props.ownerId, tab, shell.actions.requestDelete);
+  const onAdd = (id: CardId) => {
+    const activate = activateAddedCall(store.getState().tree, props.ownerId, id);
+    if (activate) void runLayoutCall(registry, strings, activate);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const target =

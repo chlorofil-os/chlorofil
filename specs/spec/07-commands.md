@@ -8,7 +8,7 @@ the assistant that uses it is 08-assistant, the iframe protocol that feeds it 02
 - `core/commands.ts` (registry), `core/commandTypes.ts` (types): zero dependencies, no framework,
   no DOM.
 - Every caller goes through it: toolbar, palette, keys, `ctx` functions, inbound DOM events,
-  assistant, iframe app cards, external bridges.
+  assistant, iframe app cards, external bridges (§4).
 - A tool is schema + validation + scope + confirmation + dispatch. The reducer (01-model) is the
   only state transition; a handler never edits state. Client-only tools dispatch UI actions or
   call shell hooks.
@@ -107,11 +107,11 @@ Every shell downloads the `file` of a `ui` call; other callers get the result on
 
 **`callTool` steps:** resolve name → check `options?.signal?.aborted` (`declined`, `"cancelled by
 the caller"`) → caller visibility (`notExposed`) → validate args (§10; `invalidArguments` with JSON
-Pointer) → scope (§4) → locks (§4) → `canCall` → confirmation (the handler gets the signal; an abort while
-the dialog is open returns `declined` "cancelled by the caller" at once and closes the dialog,
-decision 307; rechecks `signal?.aborted` after the answer) → audit "before" capture → `handler` → dev `outputSchema` check → audit entry →
-`chlorofil-tool-called` event → return. A mutating dispatch that returns the same state is
-`rejected`.
+Pointer) → scope (§4) → locks (§4) → `canCall` → confirmation (the handler gets the signal; an
+abort while the dialog is open returns `declined` "cancelled by the caller" at once and closes the
+dialog in every shell, decision 307; rechecks `signal?.aborted` after the answer) → audit "before"
+capture → `handler` → dev `outputSchema` check → audit entry → `chlorofil-tool-called` event →
+return. A mutating dispatch that returns the same state is `rejected`.
 
 ## 3 Naming
 
@@ -134,14 +134,14 @@ decision 307; rechecks `signal?.aborted` after the answer) → audit "before" ca
 | Caller | Who | Sees | Scope | Confirms |
 | --- | --- | --- | --- | --- |
 | `ui` | toolbar, keys, palette, `ctx`, inbound events | `exposedTo` ∋ `ui` | workspace; capability, lock and grant checks | none; UI dialogs run first |
-| `assistant` | 08-assistant turn loop | `workspace.*` but `nav.back`/`forward`, `card.setData`, `trash.purge`, `directory.open`/`delete`, `tenant.open`; `card.<type>.*`; `ui.theme.set`, `ui.panel.toggle`, `ui.layout.set`, `ui.pins.*`, `ui.notify`, `ui.notify.dismiss` | its scope (08-assistant) | destructive, bulk (> 5 mutating calls per turn), `workspace.import`, `ui/open-link`, app-exposed iframe tools, `confirmWhen` (an inline-HTML app with domains, decision 179) |
+| `assistant` | 08-assistant turn loop | `workspace.*` but `nav.back`/`forward`, `card.setData`, `trash.purge`, `template.setScope`, `directory.open`/`delete`, `tenant.open`; `card.<type>.*`; `ui.theme.set`, `ui.panel.toggle`, `ui.layout.set`, `ui.pins.*`, `ui.notify`, `ui.notify.dismiss` | its scope (08-assistant) | destructive, bulk (> 5 mutating calls per turn), `workspace.import`, `ui/open-link`, app-exposed iframe tools, `confirmWhen` (an inline-HTML app with domains, decision 179) |
 | `iframe:<id>` | an app card's frame | own type's `card.*` exposed to `iframe`, plus `PROVISION_TOOLS` | own card | destructive tools of its type |
 | `card:<id>` | a view's `ctx.call` (decision 111) | `PROVISION_TOOLS` only | own card | as `iframe` |
 | `external` | WebMCP, other bridges | `exposedTo` ∋ `external` | workspace | every mutating call |
 
 - `PROVISION_TOOLS` (`core/callerPolicy.ts`): `workspace.notify`, `workspace.notify.batch`
-  (decision 306), `workspace.notify.cancel`, `workspace.people.list`; a closed list. A card's call naming no `cardId` gets its own
-  (`withOwnCard`).
+  (decision 306), `workspace.notify.cancel`, `workspace.people.list`; a closed list. A card's call
+  naming no `cardId` gets its own (`withOwnCard`).
 - Scope covers `cardId`, `cardIds`, `parentId`, `newParentId`. A template lies in every scope as
   the source of `workspace.template.use` (only `parentId` checked); `workspace.card.copy`, `.get`,
   `.list` keep the check, so scoped callers find templates through `workspace.template.list`
@@ -167,17 +167,22 @@ Confirmation is decided by caller and annotations (plus `confirmWhen`), not per 
 **Pre-approval (decision 265).** Any non-`ui` caller (`external`, `assistant`, `iframe`, `card`)
 may be pre-approved, keyed by `approvalKey(caller, tool)` = `<CallerKind>:<tool>`:
 
-1. **Host policy** (`RegistryOptions.autoAllow` / `BootOptions.confirm`): `{ allow: [{ caller, tools }] }`, where `tools` is `string[]` or `"*"`. Static per mount; can pre-approve destructive and `confirmWhen` calls.
-2. **Session** (in-memory `Set<string>` in the registry, lost on reload): added when the dialog answers `"session"`, or via `ui.toolApprovals.set`.
-3. **Always** (device pref `ui.toolApprovals`, persisted locally in `UiState` / `DevicePrefs`, kept on import, never exported, never synced, and never leaves the device—even with a backend in one-workspace mode): added when the dialog answers `"always"`, or via `ui.toolApprovals.set`.
+1. **Host policy** (`RegistryOptions.autoAllow` / `BootOptions.confirm`):
+   `{ allow: [{ caller, tools }] }`, where `tools` is `string[]` or `"*"`. Static per mount; can
+   pre-approve destructive and `confirmWhen` calls.
+2. **Session** (in-memory `Set<string>` in the registry, lost on reload): added when the dialog
+   answers `"session"`, or via `ui.toolApprovals.set`.
+3. **Always** (device pref `ui.toolApprovals`, persisted locally in `UiState` / `DevicePrefs`, kept
+   on import, never exported, never synced, and never leaves the device, even with a backend in
+   one-workspace mode): added when the dialog answers `"always"`, or via `ui.toolApprovals.set`.
 
-Lookup happens in `askThenExecute` (after `onToolPending`, before calling the confirm handler) in
-the order **policy → session → always**; a hit runs the call without opening a dialog and records
-`approval` on its `AuditEntry`. `callToolSync` keeps throwing for calls that need confirmation, even
-pre-approved ones. `ConfirmRequest.remember` is set only when the tool is not `destructiveHint`
-and `confirmWhen` is not triggered (and session/always never skip the dialog for destructive or
-`confirmWhen` calls). `registry.confirm()` requests (assistant bulk, `ui/open-link`) are never
-rememberable and never auto-allowed.
+`askThenExecute` looks up **policy → session → always** after `onToolPending`, before the confirm
+handler; a hit runs the call without a dialog and records `approval` on its `AuditEntry`.
+`callToolSync` keeps throwing for calls that need confirmation, even pre-approved ones.
+`ConfirmRequest.remember` is set only when the tool is not `destructiveHint` and `confirmWhen` is
+not triggered (and session/always never skip the dialog for destructive or `confirmWhen` calls).
+`registry.confirm()` requests (assistant bulk, `ui/open-link`) are never rememberable and never
+auto-allowed.
 
 ### 4.2 Refusals
 
@@ -212,12 +217,12 @@ interface Refusal {
   `structuredContent`. `checkCall` returns the same refusal; there is no `registry.canCall`.
 - Shells word a refusal `strings.refusals[code](params)`, else `reason`; a `byType` refusal shows
   its `reason`. Controls hide for permanent codes; Plus drops types refused `parentFull` (by
-  `maxPerParent`) or `singletonExists`, is disabled for a full `maxChildren`.
+  `maxPerParent`) or `singletonExists`, is disabled for a full `maxChildren` (01-model §6).
 
 ### 4.3 Permission matrix
 
-`registry.toolPermissions()` (decision 273) answers "what may each caller do, and what will it ask
-me?" from the rules above, for every tool at least one non-`ui` caller sees. Each row is
+`registry.toolPermissions()` (decision 273) lists what each caller may do and what it asks, from the
+rules above, for every tool at least one non-`ui` caller sees. Each row is
 `{ title, tool, group, kind, cells }`: `kind` is `read` (`readOnlyHint`), `destructive`
 (`destructiveHint`) or `write`; `cells` holds one cell per `AGENT_CALLERS` kind (`external`,
 `assistant`, `iframe`, `card`, judged by `visibleTo` and `needsConfirmation`):
@@ -232,11 +237,11 @@ me?" from the rules above, for every tool at least one non-`ui` caller sees. Eac
 | `session` / `always` | confirms and that pre-approval holds `key` |
 | `asks` | confirms, rememberable, no pre-approval; `key` = `approvalKey` |
 
-The lookup order is §4.1's: policy first, then a destructive tool asks every time, then session,
-then always. `group` (`toolGroup`) names what a tool works on, in `TOOL_GROUPS` order: `find`
-(search, watch, get, list, query), `items`, `type:<type>` for a card type's own actions
-(`card.<type>.*`), `trash`, `history`, `templates`, `notices`, `people`, `navigation`, `transfer`,
-`workspaces`, `other`. Rows sort by group, title, then tool name. `ui.toolPermissions.list` (§5.3)
+Order: policy, then a destructive tool asks every time, then session, then always (§4.1). `group`
+(`toolGroup`) names what a tool works on, in `TOOL_GROUPS` order: `find` (search, watch, get, list,
+query), `items`, `type:<type>` for a card type's own actions (`card.<type>.*`), `trash`, `history`,
+`templates`, `notices`, `people`, `navigation`, `transfer`, `workspaces`, `other`. Rows sort by
+group, title, then tool name. `ui.toolPermissions.list` (§5.3)
 returns them; the approvals card shows them (05-shell §5.6).
 
 ## 5 Tool catalogue
@@ -267,8 +272,8 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.card.copy` | `cardId` \| `cardIds`, `newParentId?`, `index?` | — | `copy` / `createCard` each | U A E | default: source's parent, just after it; `CREATE_OUTPUT` |
 | `workspace.card.delete` | `cardId` \| `cardIds` | D | `delete` / `deleteCard` | U A E | permanent; `{ id, title, deleted }`; with a trash removes the blobs it orphans (06 §10) |
 | `workspace.card.setData` | `cardId`, `data` | I | `setData` / `patchCard` | U | `ctx.setData`, `chlorofil-set-data` |
-| `workspace.card.setTile` | `cardId`, `cols?` 1–6, `rows?` 1–6, `shape?`, `breakpoint?` | I | `setTile` (or the parent's `setData`) / `patchCard` | U A E | decision 214: one axis omitted keeps its current value, all of `cols`, `rows`, `shape` omitted resets the span at `breakpoint` (at `base`: the span and every breakpoint entry; the shape stays); `shape` (decision 257) one of the type's `tileShapes`, not stored when it equals the layer below; `breakpoint` (decision 260) a configured name or `base`, omitted = the grid's active one (`base` without breakpoints), the span goes in that breakpoint's `bp` entry; `tiles.storage` `card` → `CardNode.tile`, `parent` → the parent's `layoutOptions.childSpans` / `childShapes`; `{ id, cols, rows, shape, breakpoint }` the result there; a shape outside `tileShapes` or an unknown breakpoint `invalidArguments`; refused: the root or `resizable: false` `notResizable`, in a bin, locked (the parent too with `parent`), the parent's grid outside `tiles.scope.layouts` or `spans: "off"` `layoutFixed`, outside the type's `tileSpans`, the container's and the mount's maxima `invalidArguments` `{ details }`, a parent whose data cannot keep `childSpans` `notEditable` |
-| `workspace.card.setPosition` | `cardId`, `x?` 0–999, `y?` 0–999 | I | the parent's `setData` / `patchCard` | U A E | decision 255: a `canvas` child's cell in the parent's `layoutOptions.positions`; one omitted keeps its drawn value, both omitted remove the entry (auto-place, 03-views §3.1); a set raises the tile (`z` = highest other + 1, nothing when already alone on top); prunes entries of non-children; `{ id, x, y, z }` the drawn position after; refused: the root or a parent whose layout is not `canvas` `layoutFixed`, the card or the parent in a bin or locked, a viewer `readOnly`, a parent whose data cannot keep `positions` `notEditable` |
+| `workspace.card.setTile` | `cardId`, `cols?` 1–6, `rows?` 1–6, `shape?`, `breakpoint?` | I | `setTile` (or the parent's `setData`) / `patchCard` | U A E | decision 214: one axis omitted keeps its current value, all of `cols`, `rows`, `shape` omitted resets the span at `breakpoint` (at `base`: the span and every breakpoint entry; the shape stays); `shape` (decision 257) one of the type's `tileShapes`, not stored when it equals the layer below; `breakpoint` (decision 260) a configured name or `base`, omitted = the grid's active one (`base` without breakpoints), the span goes in that breakpoint's `bp` entry; `tiles.storage` `card` → `CardNode.tile`, `parent` → the parent's `layoutOptions.childSpans` / `childShapes` (a card's own `tile`, which would come first, moves there and is cleared, one undo step); `{ id, cols, rows, shape, breakpoint }` the result there; a shape outside `tileShapes` or an unknown breakpoint `invalidArguments`; refused: the root or `resizable: false` `notResizable`, in a bin, locked (the parent too with `parent`), the parent's grid outside `tiles.scope.layouts` or `spans: "off"` `layoutFixed`, outside the type's `tileSpans`, the container's and the mount's maxima `invalidArguments` `{ details }`, a parent whose data cannot keep `childSpans` `notEditable` |
+| `workspace.card.setPosition` | `cardId`, `x?` 0–999, `y?` 0–999 | I | the parent's `setData` / `patchCard` | U A E | decision 255: a `canvas` child's cell in the parent's `layoutOptions.positions`; one omitted keeps its drawn value, both omitted remove the entry (auto-place, 03-views §3.1); a set raises the tile (`z` = highest other + 1, nothing when already alone on top); prunes entries of non-children; leaf cards take no cell and count for no placement (decision 156); `{ id, x, y, z }` the drawn position after; refused: the root, a leaf or a parent whose layout is not `canvas` `layoutFixed`, the card or the parent in a bin or locked, a viewer `readOnly`, a parent whose data cannot keep `positions` `notEditable` |
 | `workspace.card.trash` | `cardId` \| `cardIds` | — | `trash` / `moveCard`+`patchCard` | U A E | undoable; `MOVE_OUTPUT`; `external` (decision 297): how a client removes a card when the workspace has a trash, confirmed like its other writes |
 | `workspace.card.archive` | `cardId` \| `cardIds` | — | `archive` / `moveCard`+`patchCard` | U A | into the nearest archive owner (`noArchive`); undoable; `MOVE_OUTPUT` |
 | `workspace.card.restore` | `cardId` \| `cardIds` | — | `restore` / same | U A E | from any bin; fallback the bin owner (root for the trash); `MOVE_OUTPUT`; `external` with `workspace.card.trash` (decision 297) |
@@ -309,7 +314,7 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.directory.create` | `title?`, `open?`, `tenantId?`, `rootType?` | — | — | U A | refused without L1; `rootType` one of the mount's `rootTypes` (decision 298), else `invalidArguments`; `notAllowed` without the tenant role; `notMember`; in another tenant opened after a tenant switch (decision 315) |
 | `workspace.directory.rename` | `workspaceId`, `title` | I | — | U A | the root's title |
 | `workspace.directory.open` | `workspaceId` | — | — | U | `notSaved`, `notFound` |
-| `workspace.directory.delete` | `workspaceId` | D | — | U | `lastWorkspace`, `notAllowed` (root `owner` or tenant `admin` at L4); active → most recently opened other |
+| `workspace.directory.delete` | `workspaceId` | D | — | U | `lastWorkspace` for the tenant's last one (only one lost or deleted elsewhere leaves the tenant empty, decision 319), `notAllowed` (root `owner` or tenant `admin` at L4); active → most recently opened other |
 | `workspace.members.list` | `scope` `workspace`\|`tenant`, `workspaceId?`, `tenantId?` | R | — / `listGrants` / `listTenantMembers` | U A | `{ members: [{ id, name, email?, role, inherited? }] }`; without L4 the user alone (locally `[local]`); workspace scope on a loaded workspace (decision 316), else `notFound` |
 | `workspace.members.invite` | `scope`, `email`, `role`, `workspaceId?`, `tenantId?` | — | — / `createGrant` / `addTenantMember` | U A | L4 (else `refused`); workspace roles `viewer`\|`editor`\|`owner` on the root, tenant roles `member`\|`admin` (else `invalidArguments`); `notAllowed` |
 | `workspace.members.setRole` | `scope`, `userId`, `role`, `workspaceId?`, `tenantId?` | I | — / `createGrant` / `updateTenantMember` | U A | L4; `lastOwner`, `lastAdmin`, `notAllowed`, `notMember` |
@@ -321,17 +326,18 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
   audited by the backend (they change no tree, so no local audit entry; decision 316), not
   undoable (decision 253). Workspace-scope members are the root's grants through `ShareClient`
   (06-persistence-sync §9.3); `workspaceId` / `tenantId` default to the active ones. Backend
-  problems map to refusals: `last-owner` `lastOwner`, `last-admin` `lastAdmin`, `not-member`
-  `notMember`, `forbidden` `notAllowed`, others `refused` `{ problem }`.
-  Palette: "Switch to workspace ▸ {title}", "New workspace…", "Switch to tenant ▸ {name}" (more
+  problems of the directory, tenant and member tools map to refusals: `last-owner` `lastOwner`,
+  `last-admin` `lastAdmin`, `not-member` `notMember`, `forbidden` `notAllowed`, others `refused`
+  `{ problem }`; a network failure is `failed`.
+- Palette: "Switch to workspace ▸ {title}", "New workspace…", "Switch to tenant ▸ {name}" (more
   than one tenant).
 - `workspace.card.copy` is not idempotent and not offered by a backend MCP server (`copyData` and
   ref re-pointing read `data`).
 - Bin rules (decision 159): `delete` is permanent on a direct bin item (trash or archive), on the
   empty trash card, or anywhere without a trash; elsewhere `notInTrash`. Permanent deletes run
   `onDelete`; `archive` never does, and archive bins have no purge.
-- Placement (decision 95): `create` at an index is one arrival (no `canMoveChildren` check);
-  `move` to the same place changes nothing; reorder needs `canMove`, the parent's
+- Placement (decision 95; 01-model §6): `create` at an index is one arrival (no `canMoveChildren`
+  check); `move` to the same place changes nothing; reorder needs `canMove`, the parent's
   `canMoveChildren`; leave also `canMoveOut`, `canMoveChildrenOut` and arrival; `copy` checks
   `canCopy` on every copied card and arrival.
 
@@ -340,8 +346,8 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 (decision 157) Tools marked `cardId | cardIds` take 1–500 ids (exactly one of the two). The call
 is all-or-nothing: every id passes scope, lock and `canCall`, else the first refusal with its
 `cardId`. One registry call: it may dispatch several reducer actions (one per card, each checked
-first on the state the ones before it leave), and audit and undo still see one entry and one
-step. Ids keep the given order on arrival.
+first on the state the ones before it leave), and audit and undo still see one entry and one step.
+Ids keep the given order on arrival.
 
 ### 5.3 UI tools
 
@@ -368,11 +374,11 @@ All client-only, exposed U unless noted; none logged.
 | `ui.toolApprovals.list` | — | R | `{ policy, session, always }` sorted `<CallerKind>:<tool>` keys (decision 265) |
 | `ui.toolApprovals.set` | `key`, `scope` `session`\|`always`, `allowed` | I | grants or revokes session or `ui.toolApprovals` pre-approval (decision 265) |
 | `ui.toolPermissions.list` | — | R | `{ rows }`: the permission matrix of §4.3, `ui` only, `clientOnly` (decision 273) |
-| `ui.debug.set` | `mode` `grid`, `on` | I | device pref `ui.debugModes` (decision 216) |
-| `ui.card.dock` / `.undock` | `cardId` / — | I | `notDockable`; decision 247: `ui.card.dock {cardId, position?}` adds a link to the slot's dock card and activates it (already docked there: activates; in the other slot: moves); `ui.card.undock {cardId?, position?}` deletes one link: `cardId` (X) wherever docked, else the active tab of `position`'s slot (unnamed: side, else bottom); `notDocked` `{ cardId }`; both logged as the link's create / delete (one entry, undoable) |
-| `ui.dock.activate` | `cardId` | I | makes X's tab active in its slot (the dock card's `layoutOptions.active`), not logged; `notDocked` `{ cardId }` |
+| `ui.debug.set` | `mode` `grid`\|`spacing`, `on` | I | device pref `ui.debugModes` (decision 216) |
+| `ui.card.dock` / `.undock` | `cardId`, `position?` / `cardId?`, `position?` | I | `position` `side`\|`bottom` only with the bottom slot (decision 239); `notDockable`; decision 247: `ui.card.dock {cardId, position?}` adds a link to the slot's dock card and activates it (already docked there: activates; in the other slot: moves); `ui.card.undock {cardId?, position?}` deletes one link: `cardId` (X) wherever docked, else the active tab of `position`'s slot (unnamed: side, else bottom); `notDocked` `{ cardId }`; both logged as the link's create / delete (one entry, undoable) |
+| `ui.dock.activate` | `cardId`, `position?` | I | makes X's tab active in its slot (the dock card's `layoutOptions.active`), not logged; `notDocked` `{ cardId }` |
 | `ui.dock.setWidth` | `width` 280–640 | I | |
-| `ui.dock.setHeight` | `height` 200–480 | I | only with the bottom slot (decision 239); there `ui.card.dock` / `.undock` also take `position?` `side`\|`bottom` |
+| `ui.dock.setHeight` | `height` 200–480 | I | only with the bottom slot (decision 239); there `ui.card.dock` / `.undock` and `ui.dock.activate` also take `position?` |
 | `ui.assistant.open` | — | — | while a model provider resolves (decision 116) |
 | `ui.switcher.open` | `query?` | — | leading `>`: command mode |
 | `ui.selection.set` | `cardIds`, `mode?` `replace`\|`add`\|`toggle` | I | decision 157, 03-views §3.3; siblings only |
@@ -397,14 +403,14 @@ All client-only, exposed U unless noted; none logged.
 - `CardActionDef` flags: `batch: true` (§6.2), `whileLocked: true` (runs on a locked card, the way
   to unlock; 01-model §5), `audited: false` (`chlorofil/unaudited`).
 - Async actions (decision 304): a single-card action may declare
-  `load(data, args, { cardId, signal? }): Promise<JsonValue>`, the server-backed half (a fetch of
-  the application's API). Its tool is not `sync`: after the checks the handler awaits `load`, then
-  runs `run(data, args, loaded)` on the card's data at that moment, after the card's checks again
-  (gone `notFound`, binned, locked, another type); `runCardAction` carries `loaded`, so the
-  reducer's run is the same pure run. An aborted call (`env.signal`, the assistant's Stop) is
-  `declined` "cancelled by the caller" and changes nothing; a `load` that throws or resolves a
-  non-JSON value is `actionFailed`. `run` stays pure and synchronous; `load` never writes. A
-  batch action takes no `load` (registration refuses it).
+  `load(data, args, { cardId, signal? }): Promise<JsonValue>`, the server-backed half
+  (a fetch of the application's API). Its tool is not `sync`: after the checks the handler awaits
+  `load`, then repeats the card's checks (gone `notFound`, binned, locked, another type) and runs
+  `run(data, args, loaded)` on the card's data at that moment; `runCardAction` carries `loaded`, so
+  the reducer's run is the same pure run. `run` stays pure and synchronous; `load` never writes. An
+  aborted call (`env.signal`, the assistant's Stop) is `declined` "cancelled by the caller" and
+  changes nothing; a `load` that throws or resolves a non-JSON value is `actionFailed`. A batch
+  action takes no `load` (registration refuses it).
 - The audit entry's `before` of any call is the state before its first change (§7), so a change
   made while an async handler awaited is not undone with it.
 - Operation: none of its own; syncs as `patchCard` of `data`. Client-only unless the backend runs
@@ -445,8 +451,8 @@ the join. `container` has no actions.
 // core/audit.ts
 interface AuditEntry {
   id: string; at: string; caller: Caller; tool: string; args: JsonValue;
-  by?: PrincipalId;                          // the user, when a backend knows one
   before: CardSnapshot[]; after: CardSnapshot[]; undoneBy?: string;
+  redoneBy?: string;                         // on an undo entry, the redo that reversed it (§7.2)
   approval?: "session" | "always" | "policy"; // set only when pre-approval skipped dialog (decision 265)
 }
 ```
@@ -458,9 +464,9 @@ interface AuditEntry {
 - `workspace.card.setData` from the same caller on the same card within 1s coalesces (first
   `before`, latest `after`).
 - Limits: 200 entries and 1MB serialised per workspace per device, oldest dropped
-  (`MAX_AUDIT_ENTRIES`, `MAX_AUDIT_LENGTH`). Keys: `chlorofil:audit:local`, with a backend
-  `chlorofil:audit:<workspace>[:<principal>]` (other principals' logs deleted on load), with a
-  directory `chlorofil:audit:<id>`; same debounced loop as the workspace; not exported, not synced.
+  (`MAX_AUDIT_ENTRIES`, `MAX_AUDIT_LENGTH`). Keys: `chlorofil:audit:<id>`, with a backend
+  `chlorofil:audit:<workspace>[:<principal>]` (other principals' logs deleted on load); same
+  debounced loop as the workspace; not exported, not synced.
 - Each workspace has its own log; a call records into its bound workspace's.
 
 ### 7.2 Undo
@@ -512,34 +518,39 @@ stored.
 
 - **Iframe bridge** (02-card-types, app card): JSON-RPC 2.0 over `postMessage`; `tools/list`,
   `tools/call`, `resources/read` map 1:1 with caller `iframe:<id>`.
-- **WebMCP** (flag `external.webmcp`, off; decisions 179, 264): with a page
-  model context (`document.modelContext`, else `navigator.modelContext`), each tool exposed to
-  `external` is registered through `registerTool({ name, description, inputSchema, outputSchema?,
-  annotations: { readOnlyHint, consequentialHint, untrustedContentHint }, execute }, { signal })`
-  with `consequentialHint = !readOnlyHint` and `untrustedContentHint: true`, following the tool
-  list (`onListChanged`; removed or changed tools abort their `AbortController`, and app-exposed
-  tools come and go). `execute(input, client)` parses string JSON (non-objects fall back to `{}`),
-  passes `client?.signal` to `callTool` as caller `external` (every mutating call confirms; an
-  abort while its dialog is open closes the dialog, decision 307), and
-  always resolves an MCP result (`isError: true` on refusal or thrown error). Rejected `registerTool`
-  calls are caught: `NotAllowedError` logs one console info line and stops the edge; other errors
-  warn naming the tool. Without a model context: a no-op and one console info line. Module
-  `core/browser/webmcp.ts`, started by the boot. Sources: Chrome WebMCP imperative API
-  (`developer.chrome.com/docs/ai/webmcp/imperative-api`, `webmachinelearning.github.io/webmcp`).
+- **WebMCP** (flag `external.webmcp`, off; decisions 179, 264; module `core/browser/webmcp.ts`,
+  started by the boot):
+  - With a page model context (`document.modelContext`, else `navigator.modelContext`), each tool
+    exposed to `external` is registered through
+    `registerTool({ name, description, inputSchema, outputSchema?, annotations, execute }, { signal })`,
+    its `annotations: { readOnlyHint, consequentialHint, untrustedContentHint }` with
+    `consequentialHint = !readOnlyHint` and `untrustedContentHint: true`, following the tool list
+    (`onListChanged`; removed or changed tools abort their `AbortController`, and app-exposed tools
+    come and go).
+  - `execute(input, client)` parses string JSON (non-objects fall back to `{}`), passes
+    `client?.signal` to `callTool` as caller `external` (every mutating call confirms; an abort
+    while its dialog is open closes the dialog, decision 307) and always resolves an MCP result
+    (`isError: true` on refusal or thrown error).
+  - Rejected `registerTool` calls are caught: `NotAllowedError` logs one console info line and stops
+    the edge; other errors warn naming the tool. Without a model context: a no-op and one console
+    info line.
+  - Sources: Chrome WebMCP imperative API (`developer.chrome.com/docs/ai/webmcp/imperative-api`,
+    `webmachinelearning.github.io/webmcp`).
 - **Other origins' WebMCP tools** (mount option `webmcpTools: { fromOrigins, source? }`, absent
-  = off; decision 308): the consumer side of WebMCP. Tools come from the page model context's
-  `getTools({ fromOrigins })`, else its `tools` array (a `ToolSource`), else the host's `source`
-  (an object with either); each tool carries `origin`, `name`, `title?`, `description`,
-  `inputSchema?`, `annotations?`. Only tools whose `origin` is in `fromOrigins` and is not the
-  page's own are offered; `fromOrigins` entries that are not secure origins (`https:`, or
-  `http://localhost` / `127.0.0.1`) are dropped with one console warning. The list is read on
-  every `workspace.webmcp.list` and `.call` (so a `toolchange` needs no listener). A call runs
-  `tool.execute(args, { signal })`, else `executeTool(tool, args, { signal })`, with `args` an
-  object (never a JSON string); a result `{ content, structuredContent?, isError? }` maps to
-  `structuredContent`, else the joined text; any other value is taken as is. Consent is per
-  origin and per session (in-memory, lost on reload): the first call asks through
-  `registry.confirm` with title "Use tools of <origin>", never rememberable or auto-allowed.
-  Module `core/browser/webmcpTools.ts`, registered by the boot.
+  = off; decision 308; module `core/browser/webmcpTools.ts`, registered by the boot):
+  - Tools come from the page model context's `getTools({ fromOrigins })`, else its `tools` array (a
+    `ToolSource`), else the host's `source` (an object with either); each carries `origin`, `name`,
+    `title?`, `description`, `inputSchema?`, `annotations?`. The list is read on every
+    `workspace.webmcp.list` and `.call` (so a `toolchange` needs no listener).
+  - Only tools whose `origin` is in `fromOrigins` and is not the page's own are offered;
+    `fromOrigins` entries that are not secure origins (`https:`, or `http://localhost` /
+    `127.0.0.1`) are dropped with one console warning.
+  - A call runs `tool.execute(args, { signal })`, else `executeTool(tool, args, { signal })`, with
+    `args` an object (never a JSON string); a result `{ content, structuredContent?, isError? }` maps
+    to `structuredContent`, else the joined text; any other value is taken as is.
+  - Consent is per origin and per session (in-memory, lost on reload): the first call asks through
+    `registry.confirm` with title "Use tools of <origin>", never rememberable or
+    auto-allowed.
 - **Known WebMCP limits** (G8): the declarative form API (not in the WebMCP spec yet),
   `chlorofil://` resources (§8, no WebMCP equivalent) and `requestUserInteraction` (unresolved in
   the WebMCP spec) are not built; Chrome's API carries no destructive hint (decision 297).

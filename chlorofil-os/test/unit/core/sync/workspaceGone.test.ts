@@ -169,6 +169,35 @@ describe("410 workspace-gone on the sync path (decision 314)", () => {
     expect((await store.read()).size).toBe(0);
   });
 
+  it("an L3 stream's root tombstone pulls at once, and the pull's 410 drops the workspace", async () => {
+    const store = createMemoryCacheStore();
+    const { t, calls, refuse } = transport();
+    let card: ((data: string, id: string) => void) | undefined;
+    const streaming: SyncTransport = {
+      ...t,
+      streams: () => true,
+      openStream: (_checkpoint, handlers) => {
+        card = handlers.card;
+        return Promise.resolve(() => undefined);
+      },
+    };
+    const engine = createSyncEngine(streaming, store);
+    const statuses: SyncStatus[] = [];
+    engine.channel.onStatus((s) => statuses.push(s));
+    await engine.load();
+    engine.start();
+    await settle();
+    expect(card).toBeDefined();
+    const pulls = calls.pulls;
+
+    refuse(GONE);
+    card?.(JSON.stringify({ data: { id: ROOT_ID, deleted: true, rev: "r9" } }), "e9");
+    await settle();
+    expect(calls.pulls).toBeGreaterThan(pulls);
+    expect(statuses.at(-1)).toMatchObject({ gone: "deleted", state: "error" });
+    expect((await store.read()).size).toBe(0);
+  });
+
   it("403 not-member is lost access: gone lost, the device cache stays", async () => {
     const store = createMemoryCacheStore();
     const { t, refuse } = transport();

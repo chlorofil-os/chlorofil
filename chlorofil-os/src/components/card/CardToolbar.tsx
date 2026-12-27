@@ -142,8 +142,8 @@ export function CardToolbar({ size, node, actions }: CardToolbarProps) {
  * link type is listed as `strings.linkExisting` and opens the picker, the trash as
  * `strings.trashLabel` (only while none exists); then "New from template ▸ <title>" for each
  * template that may arrive (`workspace.template.use`). Menu or direct add follows the store: `many`
- * is a subscription. `onAdd` runs just before an add (the tabs strip's new card button makes the
- * new child active).
+ * is a subscription. `onAdd` runs with the id of the card it added (the tabs strip's new card
+ * button makes that card active), never after a refused or cancelled add.
  */
 export function AddButton({
   size,
@@ -160,7 +160,7 @@ export function AddButton({
   types: readonly CardTypeDef[];
   actions: CardActions;
   disabledReason: string | null;
-  onAdd?: () => void;
+  onAdd?: (id: CardId) => void;
 }) {
   const registry = useCommandRegistry();
   const store = useWorkspaceStore();
@@ -177,10 +177,7 @@ export function AddButton({
   const cardId = node.id;
   const allowed = () =>
     addEntries(registry, actions.config.strings, node, types, store.getState().tree);
-  const add = (entry: AddEntry) => {
-    onAdd?.();
-    actions.add(cardId, entry);
-  };
+  const add = (entry: AddEntry) => actions.add(cardId, entry, onAdd);
   /** With at most one type the card accepts now, Plus adds it (or does nothing) without a menu. */
   const activate = () => {
     const choices = allowed();

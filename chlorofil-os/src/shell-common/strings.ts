@@ -65,6 +65,14 @@ export interface ShellStrings {
   readonly commandsSection: string;
   readonly contentSection: string;
   readonly switcherCurrent: string;
+  /**
+   * A card row's accessible name (spec 05-shell §2.7): `{title}` in its parent `{path}`, and the
+   * current card's; the rows' live count (`{n}` ≠ 1; one).
+   */
+  readonly switcherIn: string;
+  readonly switcherCurrentName: string;
+  readonly resultCount: string;
+  readonly resultCountOne: string;
   readonly commandBack: string;
   readonly commandRun: string;
   readonly commandFailed: string;
@@ -424,7 +432,7 @@ export interface ShellStrings {
   /**
    * More than one workspace (decision 108): the menu group, "New workspace…",
    * "Manage workspaces…" and its dialog, the switch's announcement, an unknown `#/w/<ws>`, delete,
-   * the palette's switch entry, the new workspace's title field, the active and pending markers,
+   * the palette's switch entry, the new workspace's title field and root type, the active and pending markers,
    * the import's two choices.
    */
   readonly workspacesGroup: string;
@@ -436,7 +444,10 @@ export interface ShellStrings {
   readonly deleteWorkspace: string;
   readonly deleteWorkspaceConfirm: string;
   readonly switchToWorkspace: string;
+  /** The palette's tenant switch (spec 07-commands §5.1), with more than one tenant. */
+  readonly switchToTenant: string;
   readonly newWorkspacePlaceholder: string;
+  readonly newWorkspaceRootType: string;
   readonly addWorkspace: string;
   readonly activeWorkspaceBadge: string;
   readonly workspacePending: string;
@@ -1011,6 +1022,10 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   commandsSection: "Commands",
   contentSection: "In content",
   switcherCurrent: "Current",
+  switcherIn: "{title}, in {path}",
+  switcherCurrentName: "{title}, current",
+  resultCount: "{n} results",
+  resultCountOne: "1 result",
   commandBack: "Back",
   commandRun: "Run",
   commandFailed: "The command failed",
@@ -1274,7 +1289,9 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   deleteWorkspace: "Delete workspace",
   deleteWorkspaceConfirm: "Delete workspace {title}? Cards in it will be permanently deleted.",
   switchToWorkspace: "Switch to workspace ▸ {title}",
+  switchToTenant: "Switch to tenant ▸ {name}",
   newWorkspacePlaceholder: "Workspace title",
+  newWorkspaceRootType: "Root type",
   addWorkspace: "Add",
   activeWorkspaceBadge: "Active",
   workspacePending: "Not synced yet",

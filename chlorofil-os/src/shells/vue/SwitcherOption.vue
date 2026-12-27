@@ -22,7 +22,8 @@ const props = defineProps({
 });
 const emit = defineEmits<{ hover: []; choose: [] }>();
 const tree = useWorkspace(props.shell.context.store, (state) => state.tree);
-const view = computed(() => optionView(props.option, tree.value));
+const { strings } = props.shell.context.config;
+const view = computed(() => optionView(props.option, tree.value, strings));
 const terminal = { name: "square-terminal" };
 const row = computed(() =>
   cn(
@@ -73,7 +74,7 @@ const muted = computed(() => (props.active ? "text-accent-foreground" : "text-mu
           <span
             v-if="view.current"
             class="shrink-0 rounded-sm bg-primary px-1.5 text-[11px] font-medium text-primary-foreground"
-            >Current</span
+            >{{ strings.switcherCurrent }}</span
           >
           <span
             v-if="view.badge"

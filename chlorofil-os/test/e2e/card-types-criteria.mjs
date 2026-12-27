@@ -227,7 +227,12 @@ const registerTestType = (page, spec) =>
           ? throwing
           : spec.full === "lazy"
             ? () => new Promise((res) => setTimeout(() => res({ default: view("lazy full") }), 600))
-            : view("full");
+            : spec.full === "flaky"
+              ? () =>
+                  window.__flakyUp
+                    ? Promise.resolve({ default: view("flaky full") })
+                    : Promise.reject(new Error("chunk gone"))
+              : view("full");
     try {
       window.__chlorofil.registerCardType({
         type: spec.type,
@@ -1240,6 +1245,26 @@ await block("S5", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
     ok: skeleton === 1 && loaded === 1 && skeletonAfter === 0,
     detail: J({ skeleton, loaded, skeletonAfter }),
   }));
+  await registerTestType(page, { type: "fxct-flaky", accepts: false, full: "flaky" });
+  const f = (await call(page, "workspace.card.create", { parentId: "root", type: "fxct-flaky" }))
+    .structured.id;
+  await call(page, "workspace.nav.focus", { cardId: f });
+  await waitStage(page, f);
+  const reload = page.getByRole("alert").getByRole("button", { name: "Reload card" });
+  await reload.waitFor({ state: "visible", timeout: 5000 });
+  await page.evaluate(() => {
+    window.__flakyUp = true;
+  });
+  await reload.click();
+  await page
+    .locator("main p", { hasText: "flaky full" })
+    .waitFor({ timeout: 3000 })
+    .catch(() => {});
+  const retried = await page.locator("main p", { hasText: "flaky full" }).count();
+  await R.check(
+    "S5c a lazy full view whose load failed: Reload card loads it again and shows the view",
+    () => ({ ok: retried === 1, detail: J({ retried }) }),
+  );
 });
 
 await block("S8", { seedJson: seedOf([card("A")]) }, async ({ page }) => {

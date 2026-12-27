@@ -1,10 +1,9 @@
 # 10 Shell conformance
 
-Decisions 222, 227, 228, 240. What a ChloroFilOS shell must offer and expose to count as one: the
-features of [05-shell](05-shell.md) per shell (§2) and the DOM contract the e2e suites in
-`chlorofil-os/test/e2e/` query (§3). One set of suites is the conformance gate for every shell; a shell conforms when the
-suites pass on its host page (§1). The contract is what the suites query; it adds no behaviour to
-05-shell. Layering and mounts:
+Decisions 222, 227, 228, 240. What a ChloroFilOS shell must offer and expose: the features of
+[05-shell](05-shell.md) per shell (§2) and the DOM contract the e2e suites in
+`chlorofil-os/test/e2e/` query (§3), which adds no behaviour to 05-shell. A shell conforms when the
+one set of suites passes on its host page (§1). Layering and mounts:
 [09-architecture §5](09-architecture.md).
 
 ## 1 Shells and host pages
@@ -26,9 +25,8 @@ host page. Every host page:
 1. mounts one shell filling the viewport, on `<html class="dark h-full …">` and `<body>` as
    05-shell §9 gives them, the theme class set before first paint;
 2. reads the dev-build URL parameters of `src/devParams.ts` (`?reset`, `?workspace`, `?maxLoaded`,
-   `?flags`, `?chrome`, `?motion`, `?tiles`, `?confirm`, `?webmcpTools`, `?strings`, `?locale`,
-   `?dock`;
-   `docs/dev-reference.md`) and passes them to the mount as the same options;
+   `?rootTypes`, `?flags`, `?chrome`, `?motion`, `?tiles`, `?confirm`, `?webmcpTools`, `?strings`,
+   `?locale`, `?dock`; `docs/dev-reference.md`) and passes them to the mount as the same options;
 3. uses the storage keys of 06-persistence-sync §1.4 (`chlorofil:tenant:*`,
    `chlorofil:workspace:<id>`, `chlorofil:audit:<id>`, `chlorofil:device`) and `chlorofil:cache`,
    `chlorofil:problem`, so a suite seeds `localStorage` before the first script runs;
@@ -41,31 +39,37 @@ host page. Every host page:
    `store`, `options` and `focusCard` plus `window.__chlorofil.assistant`. A native shell's host
    page gives `window.__chlorofil` as `react` does.
 
-Suites that open the `wc` host page (others run on `react` only): the four `backend-*`,
-`trash`, `activity-bin`, `lifecycle`, `history-backend`, `dock-tabs`, `drag-drop`, `files-blobs`, `highlight`, `icons-layout`, `layouts-selection`, `motion`, `motion-scale`,
-`multi-workspace`, `panel-resize`, `placement-rules`, `read-provision`, `shell-fixes`,
-`shortcuts-card`, `small-gaps`, `tabs-layout`, `tile-preview`, `tiles`, `tool-approvals`, `tool-registry`,
-`top-layer`, `ui-defects`, `ui-polish`, `view-ui`, `walkthrough`, the three `web-components*`. Each names the
-page through the registry (`hostPage("wc")`). The shell-generic suites (`E2E_SUITES=shell-suites`) run
-on the hosts
-`E2E_SHELL=<name>[,<name>…]` names, any registered shell; unset, each keeps its default
-(`react`, or `react` and `wc`): `assistant-dock`, `card-toolbar`, `card-types`,
-`core-performance`, `dock`, `dock-tabs`, `drag-drop`, `highlight`, `icons-layout`,
-`layouts-selection`, `motion`, `motion-scale`, `move-copy-link-export`, `naming-search-palette`, `navigation`, `panel-resize`,
-`placement-rules`, `shell-basics`, `shell-fixes`, `shortcuts-card`, `small-gaps`,
-`styling-tokens`, `tabs-layout`, `tenancy`, `theme`, `tile-preview`, `tiles`, `tool-approvals`, `top-layer`, `ui-defects`,
-`ui-polish`, `view-ui`, and `multi-workspace`'s M5 checks (U3; its other checks stay on `react` and `wc`). CI also runs them with `E2E_SHELL=vue`, `svelte`, `solid` and `lit`. Checks
-of the React mount API, the backend builds and the `wc` element API stay on their host; the runner
-refuses a name that is not registered.
+Suites that open the `wc` host page by default, through the registry (`hostPage("wc")`; others run
+on `react` unless `E2E_SHELL` names a host): the four `backend-*`, `trash`, `activity-bin`,
+`lifecycle`, `history-backend`, `canvas`, `dock-tabs`, `drag-drop`, `files-blobs`, `highlight`,
+`icons-layout`, `layouts-selection`, `motion`, `motion-scale`, `multi-workspace`, `panel-resize`,
+`placement-rules`, `read-provision`, `shell-fixes`, `shortcuts-card`, `small-gaps`, `tabs-layout`,
+`tenancy`, `tile-preview`, `tile-shapes`, `tiles`, `tiles-responsive`, `tool-approvals`,
+`tool-registry`, `top-layer`, `ui-defects`, `ui-polish`, `view-ui`, `walkthrough`, the three
+`web-components*`.
+
+The shell-generic suites (`E2E_SUITES=shell-suites`) run on the hosts `E2E_SHELL=<name>[,<name>…]`
+names, any registered shell (others are refused); unset, each keeps its default (`react`, or `react`
+and `wc`). A suite whose default hosts leave `wc` out reaches it through the harness
+(`test/e2e/wcBridge.mjs`): its in-page DOM reads walk the open shadow roots and slots as drawn, and
+`window.__chlorofil` is made from the element's `commands` and `store` (rule 5). CI also runs them
+with `E2E_SHELL=wc`, `vue`, `svelte`, `solid` and `lit`:
+`assistant-composer`, `assistant-dock`, `canvas`, `card-toolbar`, `card-types`, `core-performance`,
+`dock`, `dock-tabs`, `drag-drop`, `highlight`, `icons-layout`, `layouts-selection`, `motion`,
+`motion-scale`, `move-copy-link-export`, `naming-search-palette`, `navigation`, `panel-resize`,
+`placement-rules`, `shell-basics`, `shell-fixes`, `shortcuts-card`, `small-gaps`, `styling-tokens`,
+`tabs-layout`, `tenancy`, `theme`, `tile-preview`, `tile-shapes`, `tiles`, `tiles-responsive`,
+`tool-approvals`, `top-layer`, `ui-defects`, `ui-polish`, `view-ui`, and `multi-workspace`'s M5
+checks (U3; its other checks stay on `react` and `wc`). Checks of the React mount API, the backend
+builds and the `wc` element API stay on their host.
 
 ## 2 Feature × shell matrix
 
-Rows are the sections of 05-shell. `yes`: implemented, at full parity; there are
-no optional rows. Suites: the ones whose checks touch the feature (name without `-criteria`); `*`
-marks a suite that also opens the `wc` host page; `web-components` stands for the three
-`web-components*` suites. A native shell's column
-(decisions 237, 240, 241, 242) is proved by the shared suites and `<shell>-shell-criteria` on CI
-with `E2E_SHELL=<shell>`.
+Rows are the sections of 05-shell. `yes`: implemented, at full parity; no row is optional. Suites:
+the ones whose checks touch the feature (name without `-criteria`); `*` marks a suite that also
+opens the `wc` host page; `web-components` stands for the three `web-components*` suites. A native
+shell's column (decisions 237, 240, 241, 242) is proved by the shared suites and
+`<shell>-shell-criteria` on CI with `E2E_SHELL=<shell>`.
 
 | 05-shell | Feature | React | WC | Vue | Svelte | Solid | Lit | Suites |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -74,7 +78,8 @@ with `E2E_SHELL=<shell>`.
 | §1.3 | Workspace menu, save-failure banner, Manage workspaces, tenants, members, empty tenant | yes | yes | yes | yes | yes | yes | navigation, shell-basics, theme, multi-workspace\*, tenancy\*, web-components\* |
 | §1.4 | Dock: slot, placeholder tile, resize, drop targets | yes | yes (`<chlorofil-card dock>`) | yes | yes | yes | yes | dock, assistant-dock, tiles\*, web-components\* |
 | §1.5 | Page holds: indicator, leave guard | yes | yes | yes | yes | yes | yes | view-ui\* |
-| §1.6 | Tile spans, option `tiles`, resize handle and keys | yes | yes | yes | yes | yes | yes | tiles\* |
+| §1.6 | Tile spans, shapes and breakpoints, option `tiles`, resize handle and keys | yes | yes | yes | yes | yes | yes | tiles\*, tile-shapes\*, tiles-responsive\* |
+| §1.7 | Canvas layout: placed tiles, move handle and keys | yes | yes | yes | yes | yes | yes | canvas\* |
 | §2.1 | Zoom in and out, focus after | yes | yes | yes | yes | yes | yes | shell-basics, navigation, motion\*, motion-scale\*, web-components\* |
 | §2.2 | Breadcrumb: crumb menus, `…`, widths, forward trail, spring-loaded crumbs | yes | yes | yes | yes | yes | yes | navigation, ui-polish\*, placement-rules\*, web-components\* |
 | §2.3 | Navigation panel: modes, peek, sections, tree, pins, selection, width | yes | yes | yes | yes | yes | yes | navigation, panel-resize\*, ui-defects\*, ui-polish\*, web-components\* |
@@ -109,7 +114,7 @@ with `E2E_SHELL=<shell>`.
 | §8, §9 | Theme tokens, styling rules, the classes of `shell-common/classes.ts` | yes | yes (shadow-root stylesheet, 09-architecture §5.4) | yes | yes | yes | yes | styling-tokens, theme, contrast |
 | §10 | Rendering limits | yes | yes | yes | yes | yes | yes | core-performance, shell-basics |
 | §11 | Shell strings, plural blocks | yes | yes | yes | yes | yes | yes | shell-customisation, shell-fixes\* |
-| 03-views §3 | The seven layouts and layout selection | yes | yes | yes | yes | yes | yes | layouts-selection\*, icons-layout\*, tiles\* |
+| 03-views §3 | The layouts and layout selection | yes | yes | yes | yes | yes | yes | layouts-selection\*, icons-layout\*, tiles\* |
 | 03-views §4 | Drag and drop, reorder line, snap-back | yes | yes | yes | yes | yes | yes | drag-drop\*, motion\*, dock |
 
 Not shell work, so not rows: card views and the built-in types (`builtins/`, framework-free,
@@ -166,6 +171,8 @@ defaults (05-shell §11, key in brackets); a suite that overrides `strings` expe
 | `data-docked-tile` | the docked card's placeholder tile | |
 | `data-tile-title` | a thumbnail's title box | click to rename (`clickToRename`) |
 | `data-tile-size`, `data-tile-span` | a tile | its size class; its resolved span |
+| `data-tile-shape` | a tile | `rect` \| `circle` \| `pill` \| `hexagon` (§1.6.1) |
+| `data-tile-breakpoint` | a tile grid, with the option's `breakpoints`; a tile off `base` | the active breakpoint's name, on the grid also `base` (§1.6.2) |
 | `data-tile-count` | a thumbnail bar | rollup count |
 | `data-tile-grid` | each tile grid | with `data-fit` (`row` \| `none`) |
 | `data-tile-resize`, `data-tile-resize-outline` | resize handle (`role="slider"`, `aria-valuetext`); top-layer outline | §1.6 |
@@ -243,7 +250,7 @@ the tooltip (05-shell intro, decision 67).
 
 | Hook | On | Value / meaning |
 | --- | --- | --- |
-| `data-layout` + `data-layout-count` | a card's layout root | `grid` \| `icons` \| `list` \| `table` \| `board` \| `calendar` \| `timeline`; item count |
+| `data-layout` + `data-layout-count` | a card's layout root | `grid` \| `icons` \| `list` \| `table` \| `tabs` \| `board` \| `calendar` \| `timeline` \| `canvas`; item count |
 | `data-layout-icons` | the Icons layout's cell grid | |
 | `data-layout-item` | every layout item (row, cell, board card, calendar item, timeline bar) | card id; `aria-selected` when selectable |
 | `data-layout-group` | a group section | group key |
@@ -253,6 +260,9 @@ the tooltip (05-shell intro, decision 67).
 | `data-lane` | a board lane | lane key |
 | `data-layout-calendar`, `data-day`, `data-today`, `data-day-more` | calendar | month; ISO day; `"true"`; overflow count |
 | `data-layout-timeline` | timeline root | |
+| `data-canvas` | the canvas's grid (§1.7) | also a `data-tile-grid` |
+| `data-canvas-item` | a canvas tile's frame | card id; its cell in `data-canvas-x`, `data-canvas-y`, its stacking in `data-canvas-z`; `data-canvas-auto` while auto-placed; `data-moving="true"` while it moves |
+| `data-canvas-move` | a canvas tile's move handle | card id |
 | `data-bulk-bar`, `data-bulk` | bulk toolbar (`role="toolbar"`, `bulkActions` "Selected cards"); its buttons | action key |
 | `data-layout-tabs` | the `tabs` layout root | value `tabs` in `data-layout` too |
 | `role="tablist"` + `data-tab-strip` | the tab strip | `aria-orientation="horizontal"`; the "+N" menu button `data-tab-more` (count) inside |
@@ -296,7 +306,7 @@ Accessible names the suites locate by (role, default wording, strings key):
 
 | Role | Names |
 | --- | --- |
-| `button` | "Card actions" (`cardActions`), "Workspace menu" / "Workspace menu: {title}" (`workspaceMenu`, `workspaceMenuOf`), "Add card" / "Add {type}" (`addCard`, `addType`), "Open" and "Open {number} {title}" on an icon tile (`open`), "Zoom out" (`zoomOut`), "Share" (`share`), "Show / Hide navigation panel" (`showPanel`, `hidePanel`), "Keep panel open" (`keepPanelOpen`), "Jump to card" (05-shell §2.3; text `jumpShort`), "Undock" / "Show in dock" (`undock`, `showInDock`), "Switch to dark / light theme" (`switchToDark`, `switchToLight`), "Copy card ID" (`copyId`), "Cancel", "Close", "Delete", "Allow", "Allow for this session" (`allowSession`), "Always allow" (`allowAlways`), "Revoke" (`approvalsRevoke`), "Reset", "Reload", "Undo", "Restore", "Delete permanently", "Empty trash", "Import", "Export", "Replace", "Add note", "Link to existing card…", "New workspace…", "Delete workspace" |
+| `button` | "Card actions" (`cardActions`), "Workspace menu" / "Workspace menu: {title}" (`workspaceMenu`, `workspaceMenuOf`), "Add card" / "Add {type}" (`addCard`, `addType`), "Open" and "Open {number} {title}" on an icon tile (`open`), "Zoom out" (`zoomOut`), "Share" (`share`), "Show / Hide navigation panel" (`showPanel`, `hidePanel`), "Keep panel open" (`keepPanelOpen`), "Jump to…" (the panel's, named by its text `jumpShort`, 05-shell §2.3), "Jump to card" (the `classic` top bar's icon button, `jumpLabel`), "Undock" / "Show in dock" (`undock`, `showInDock`), "Switch to dark / light theme" (`switchToDark`, `switchToLight`), "Copy card ID" (`copyId`), "Cancel", "Close", "Delete", "Allow", "Allow for this session" (`allowSession`), "Always allow" (`allowAlways`), "Revoke" (`approvalsRevoke`), "Reset", "Reload", "Undo", "Restore", "Delete permanently", "Empty trash", "Import", "Export", "Replace", "Add note", "Link to existing card…", "New workspace…", "Delete workspace" |
 | `menu` | "Add card", "Workspace menu", "Actions for {title}" (`cardMenuOf`), "Actions for {n} cards" (`bulkMenuOf`), "Cards in {title}", "Hidden path", "Size of {title}" |
 | `menuitem` | "Open", "Rename", "Pin to panel", "Dock to side", "Undock", "Copy link", "Share…", "Copy card ID", "Watch", "Stop watching", "Move to…", "Duplicate", "Archive", "History", "Settings", "Restore", "Delete", "Jump to card…", "Templates", "Tool approvals" (`approvalsTitle`), "Export", "Export as Markdown", "Import…", "New workspace…", "Manage workspaces…", each addable type's label |
 | `menuitemradio` | Theme "Dark", "Light", "System"; Layout "Cards", "Classic"; one per workspace; one per Size preset |
@@ -323,11 +333,11 @@ shadow roots) after each action is what 05-shell §2.1, §2.3 and §3.2 give.
 
 ### 3.10 Outside the contract
 
-- Shell-specific hooks, which only shell-specific checks use: `react` and `vue`
-  `data-workspace-menu-button`; `wc` `data-workspace-header`, `data-top-bar-action`,
-  `data-sync-indicator`, `data-switcher`, `data-live-region`, `data-tool-confirm`,
-  `data-invalid-data`, `data-reset-data`, and the `<chlorofil-card>` attributes. A shared check
-  uses the role and name instead.
+- Hooks only shell-specific checks use: `data-workspace-menu-button` (every shell's workspace menu
+  button); `wc` `data-workspace-header`, `data-top-bar-action`, `data-sync-indicator`,
+  `data-switcher`, `data-live-region`, `data-tool-confirm`, `data-invalid-data`,
+  `data-reset-data`, and the `<chlorofil-card>` attributes. A shared check uses the role and name
+  instead.
 - Host-page and fixture hooks (`data-probe`, `data-tally`, `data-demo`, `data-ready`, `data-pw`,
   `data-fx*`, `data-host-*`, `data-query*` of the fixture types, `window.__*` init-script
   helpers): the host page's, §1 rule 4.

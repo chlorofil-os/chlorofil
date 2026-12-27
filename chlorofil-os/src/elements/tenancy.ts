@@ -26,7 +26,7 @@ import {
   emptyTenantView,
   type MembersScope,
   type MembersSnapshot,
-  openTenant,
+  pickTenant,
   tenantChoices,
 } from "@/shell-common/tenancy";
 
@@ -70,7 +70,7 @@ export function tenantPicker(
       tenants.find((t) => t.checked)?.id ?? "",
       tenantPickerSelect,
     );
-    select.addEventListener("change", () => void openTenant(registry, select.value));
+    select.addEventListener("change", () => void pickTenant(registry, handle.root, select));
     element.replaceChildren(strings.tenantPicker, select);
   };
   draw();
@@ -248,7 +248,11 @@ export function followEmptyTenant(
 ): () => void {
   let modal: Modal | null = null;
   let stopPicker: (() => void) | null = null;
-  let shown: { readonly heading: HTMLElement; readonly frame: HTMLElement } | null = null;
+  let shown: {
+    readonly heading: HTMLElement;
+    readonly body: HTMLElement;
+    readonly frame: HTMLElement;
+  } | null = null;
   const sync = () => {
     const view = emptyTenantView(handle.root.getState(), strings);
     if (!view) {
@@ -257,6 +261,7 @@ export function followEmptyTenant(
     }
     if (modal && shown) {
       shown.heading.textContent = view.title;
+      shown.body.textContent = view.body;
       shown.frame.setAttribute("data-empty-tenant", view.tenantId);
       return;
     }
@@ -292,7 +297,7 @@ export function followEmptyTenant(
       picker.element,
       form,
     );
-    shown = { heading, frame };
+    shown = { heading, body, frame };
     modal = openModal(host, {
       name: "empty-tenant",
       labelledBy: titleId,
@@ -309,7 +314,11 @@ export function followEmptyTenant(
     });
   };
   sync();
-  const stop = watch(handle.root, (s) => `${s.activeTenant}\n${s.active}`, sync);
+  const stop = watch(
+    handle.root,
+    (s) => `${s.activeTenant}\n${s.active}\n${s.emptied ?? ""}`,
+    sync,
+  );
   return () => {
     stop();
     modal?.close();

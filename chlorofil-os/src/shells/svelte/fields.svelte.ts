@@ -63,7 +63,7 @@ export function useFieldRow(
       const node = selectNode(context.store.getState().tree, cardId);
       if (!node) return;
       const now = control();
-      const parsed = parseFieldInput(now, raw);
+      const parsed = parseFieldInput(now, raw, context.config.strings);
       if ("message" in parsed) {
         draft = raw;
         message = parsed.message;

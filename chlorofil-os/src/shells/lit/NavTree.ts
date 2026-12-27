@@ -4,15 +4,16 @@
  * Pinned, Recent (flat) or Cards (the hierarchy, multi-selectable). Rows keyed by card id
  * (`repeat`), 32px (44px on coarse pointers), with the chevron (pointer-only, hidden
  * from the accessibility tree), the type icon, the title (the home path as tooltip, never a
- * number) and the summary badge. One tab stop with a roving tabindex (the last active row, reset
- * to the focused card's row when focus moves; a row not shown hands it to its nearest shown
- * ancestor), the focused card's row revealed after the render and `aria-current="page"`, the
- * card moves animated (`cardMotion`). Cards toggles rows (chevron, → / ←) and is multi-selectable
- * among one parent's rows (Ctrl/Cmd/Shift+click, Space, Shift+↑/↓; decision 157); Pinned shows a
- * card in a bin muted with its suffix and reorders with Alt+Shift+↑/↓ (`ui.pins.move`). A
- * right-click, Shift+F10 or the ContextMenu key on a row opens its card menu (on a Pinned row with
- * Move up / Move down, spec 05-shell §3). Plain keys are consumed (spec 05-shell §2.4 rule 1);
- * other chords are left to the shell.
+ * number), the summary badge and the hover `⋮` (pointer-only too). One tab stop with a roving
+ * tabindex (the last active row, reset to the focused card's row when focus moves; a row not shown
+ * hands it to its nearest shown ancestor), the focused card's row revealed after the render and
+ * `aria-current="page"`, the card moves animated (`cardMotion`). Cards toggles rows (chevron, → /
+ * ←) and is multi-selectable among one parent's rows (Ctrl/Cmd/Shift+click, Space, Shift+↑/↓;
+ * decision 157); Pinned shows a card in a bin muted with its suffix and reorders with
+ * Alt+Shift+↑/↓ (`ui.pins.move`). A right-click, a long-press, the hover `⋮`, Shift+F10 or the
+ * ContextMenu key on a row opens its card menu (on a Pinned row with Move up / Move down, spec
+ * 05-shell §3). Plain keys are consumed (spec 05-shell §2.4 rule 1); other chords are left to the
+ * shell.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -35,6 +36,7 @@ import {
   treeChevronSpace,
   treeList,
   treeRow,
+  treeRowMenu,
 } from "@/shell-common/classes";
 import { callUi } from "@/shell-common/controller";
 import { typeIconRef } from "@/shell-common/icons";
@@ -46,6 +48,7 @@ import {
   treeKeyAction,
   treeRowIndent,
 } from "@/shell-common/tree";
+import { treeLongPress } from "@/shell-common/treeLongPress";
 import { iconSpan } from "./controls";
 import { ShellElement } from "./element";
 import { CardTypesRevision } from "./reactive";
@@ -76,6 +79,7 @@ export class LitNavTree extends ShellElement {
   private seenFocus: CardId | undefined;
   private revealDue = true;
   private stopMotion: (() => void) | undefined;
+  private stopPress: (() => void) | undefined;
   private motionOn: HTMLElement | undefined;
 
   constructor() {
@@ -100,6 +104,8 @@ export class LitNavTree extends ShellElement {
     super.disconnectedCallback();
     this.stopMotion?.();
     this.stopMotion = undefined;
+    this.stopPress?.();
+    this.stopPress = undefined;
     this.motionOn = undefined;
   }
 
@@ -128,8 +134,12 @@ export class LitNavTree extends ShellElement {
     const list = this.list();
     if (list && list !== this.motionOn) {
       this.stopMotion?.();
+      this.stopPress?.();
       this.motionOn = list;
       this.stopMotion = cardMotion(list);
+      this.stopPress = treeLongPress(list, (row, id, at) => {
+        this.openMenu(row, id, at);
+      });
     }
     if (this.revealDue) {
       this.revealDue = false;
@@ -234,6 +244,13 @@ export class LitNavTree extends ShellElement {
     if (expanded !== undefined) this.toggle(id, !expanded);
   }
 
+  /** A click on a row's hover `⋮`: its card menu, the row as opener. */
+  private onDots(event: MouseEvent, id: CardId): void {
+    event.stopPropagation();
+    const row = this.rowElement(id);
+    if (row) this.openMenu(row, id);
+  }
+
   private row(r: TreeRow, root: CardNode, tabbable: CardId | undefined): TemplateResult {
     const shell = this.shell;
     const { strings } = shell.context.config;
@@ -297,6 +314,16 @@ export class LitNavTree extends ShellElement {
         >${node.title}${inBinBadge}</span
       >
       ${summaryBadgeOf(selectSummary(root, id))}
+      <span
+        aria-hidden="true"
+        tabindex="-1"
+        data-row-menu=""
+        class=${treeRowMenu}
+        @click=${(event: MouseEvent) => {
+          this.onDots(event, id);
+        }}
+        >${iconSpan({ name: "ellipsis-vertical" }, TREE_CONTROL_ICON, "", shell.iconResolver)}</span
+      >
     </div>`;
   }
 

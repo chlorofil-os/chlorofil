@@ -23,7 +23,7 @@ import {
   type ShellContext,
   type Stop,
 } from "./controller";
-import { resultText } from "./strings";
+import { fill, resultText } from "./strings";
 import {
   argOf,
   commandQuery,
@@ -37,6 +37,7 @@ import {
   switcherCommands,
   switcherGroups,
 } from "./switcher";
+import { tenantChoices } from "./tenancy";
 
 /** "N results" is announced this long after typing stops (spec 05-shell §2.7). */
 export const ANNOUNCE_MS = 500;
@@ -207,7 +208,11 @@ export function createSwitcherController(
             shell.layout,
             config,
             watches?.get() ?? EMPTY_WATCHES,
-            directory && { directory: directory.directory, activeId: directory.active },
+            directory && {
+              directory: directory.directory,
+              activeId: directory.active,
+              tenants: tenantChoices(directory),
+            },
           );
     groups = switcherGroups({
       query,
@@ -261,7 +266,7 @@ export function createSwitcherController(
     armed = key;
     if (key === null) return;
     timer = setTimeout(() => {
-      announcement = `${String(n)} ${n === 1 ? "result" : "results"}`;
+      announcement = n === 1 ? strings.resultCountOne : fill(strings.resultCount, { n });
       emit();
     }, ANNOUNCE_MS);
   };
@@ -401,7 +406,7 @@ export function createSwitcherController(
         if (session !== ran) return;
         if (!result.isError) closeThen();
         else if (form?.command === current.command) {
-          form = { ...current, error: resultText(strings, result) ?? strings.commandFailed };
+          form = { ...form, error: resultText(strings, result) ?? strings.commandFailed };
           emit();
         }
       });

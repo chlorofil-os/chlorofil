@@ -20,13 +20,13 @@ import {
   type CardHistoryEntry,
   type CardId,
   type CardNode,
+  cardTypeStatus,
   type CardView,
   type ConfirmRequest,
   type FullContext,
   getCardType,
   type Lazy,
   selectNode,
-  selectReadOnly,
   selectTrashItems,
   type WorkspaceId,
 } from "@/core";
@@ -40,7 +40,7 @@ import { historyFailed, historyRows, loadHistory, restoreVersion } from "@/shell
 import { type SettingsRowModel, settingsRows, settingsTitle } from "@/shell-common/settings";
 import { fill, numberShown, refusalText } from "@/shell-common/strings";
 import { wordedViewsOf } from "@/shell-common/wordedViews";
-import { type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
+import { newWorkspaceArgs, type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
 import type { SolidShell } from "./shell";
 
 /** A text button's classes (DS §2.9), as the React shell's `Button`. */
@@ -98,7 +98,6 @@ export interface CardSettingsState {
   readonly node: Accessor<CardNode | undefined>;
   readonly title: Accessor<string>;
   readonly rows: Accessor<SettingsRowModel[]>;
-  readonly readOnly: Accessor<boolean>;
   /** The type's `views.settings` (its worded one, if any), else undefined. */
   readonly view: Accessor<Lazy<CardView<FullContext>> | undefined>;
   readonly copied: Accessor<boolean>;
@@ -121,10 +120,9 @@ export function useCardSettings(shell: SolidShell, id: CardId): CardSettingsStat
       const now = node();
       return now ? settingsRows(config, state().tree, now) : [];
     }),
-    readOnly: createMemo(() => selectReadOnly(state(), id)),
     view: createMemo(() => {
       const now = node();
-      const def = now && getCardType(now.type);
+      const def = now && cardTypeStatus(now) === "ok" ? getCardType(now.type) : undefined;
       return def && (wordedViewsOf(def)?.(config.strings).settings ?? def.views.settings);
     }),
     copied,
@@ -212,7 +210,7 @@ export interface ManageWorkspacesState {
   readonly startRename: (row: WorkspaceRow) => void;
   readonly cancelRename: () => void;
   /** Creates a workspace with the typed title, then `close`. */
-  readonly submitCreate: () => void;
+  readonly submitCreate: (form: HTMLFormElement) => void;
   /** Opens `row`'s workspace (unless it is the active one), then `close`. */
   readonly open: (row: WorkspaceRow) => void;
   readonly confirmDelete: () => void;
@@ -274,9 +272,8 @@ export function useManageWorkspaces(
       cancelled = true;
       setEditing(null);
     },
-    submitCreate: () => {
-      const title = newTitle().trim();
-      void callUi(context, "workspace.directory.create", title ? { title } : {});
+    submitCreate: (form) => {
+      void callUi(context, "workspace.directory.create", newWorkspaceArgs(newTitle(), form));
       setNewTitle("");
       setCreating(false);
       close();

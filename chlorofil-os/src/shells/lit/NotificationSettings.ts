@@ -21,7 +21,7 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { type CardNode, messageOf, ROOT_ID, type Role, selectRole } from "@/core";
 import { channelsReturnUrl } from "@/core/browser/history";
-import { pushEndpoint, pushSupported, subscribePush, unsubscribePush } from "@/core/browser/push";
+import { subscribePush, unsubscribePush } from "@/core/browser/push";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import {
   ANY_KIND,
@@ -50,7 +50,9 @@ import {
   channelValues,
   kindLabel,
   preferenceChannels,
-  withQuietHours,
+  preferencesToSave,
+  quietHoursDraft,
+  readPushState,
 } from "@/shell-common/notifications";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
@@ -112,10 +114,10 @@ function channelFieldInput(
             onChange(inputValue(event));
           }}
         >
-          <option value="" ?selected=${text === ""}></option>
+          <option value="" .selected=${live(text === "")}></option>
           ${(field.options ?? []).map(
             (option) =>
-              html`<option value=${option} ?selected=${text === option}>${option}</option>`,
+              html`<option value=${option} .selected=${live(text === option)}>${option}</option>`,
           )}
         </select>`
       : html`<input
@@ -200,11 +202,13 @@ export class LitNotificationSettings extends ShellElement {
     api.preferences().then((loaded) => {
       if (this.alive) this.prefs = loaded;
     }, this.fail);
-    if (!this.vapid || !pushSupported()) this.push = "unavailable";
-    else
-      void pushEndpoint().then((endpoint) => {
-        if (this.alive) this.push = endpoint ? "on" : "off";
-      });
+    void readPushState(
+      this.vapid,
+      (state) => {
+        if (this.alive) this.push = state;
+      },
+      this.fail,
+    );
   }
 
   override disconnectedCallback(): void {
@@ -236,11 +240,11 @@ export class LitNotificationSettings extends ShellElement {
   }
 
   private setQuiet(change: QuietChange): void {
-    this.prefs = withQuietHours(this.prefs, change, browserZone());
+    this.prefs = quietHoursDraft(this.prefs, change, browserZone());
   }
 
   private readonly savePrefs = () =>
-    void this.api.setPreferences(this.prefs).then((saved) => {
+    void this.api.setPreferences(preferencesToSave(this.prefs, browserZone())).then((saved) => {
       if (!this.alive) return;
       this.prefs = saved;
       this.status = this.strings.preferencesSaved;
@@ -368,7 +372,7 @@ export class LitNotificationSettings extends ShellElement {
           >
             ${DIGESTS.map(
               (digest) =>
-                html`<option value=${digest} ?selected=${prefs.digest === digest}>
+                html`<option value=${digest} .selected=${live(prefs.digest === digest)}>
                   ${strings.digestOptions[digest]}
                 </option>`,
             )}
@@ -969,7 +973,7 @@ export class LitAddChannel extends ShellElement {
       >
         ${this.choices.map(
           (choice) =>
-            html`<option value=${choice.kind} ?selected=${choice.kind === connector.kind}>
+            html`<option value=${choice.kind} .selected=${live(choice.kind === connector.kind)}>
               ${choice.title}
             </option>`,
         )}

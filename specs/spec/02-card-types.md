@@ -15,47 +15,47 @@ Size follows depth relative to the focused card; it is not stored.
 | 2 | `icon` | parent thumbnail body, 3 columns (6 in a tile ≥ 36rem wide, container query) | 80px tile, badge, caption: name only, word-boundary wrap (no hyphenation), ≤ 2 lines then an ellipsis; the number in the accessible name and tooltip (decision 181) |
 | ≥ 3 | — | — | — |
 
-- **Icon** (DS §2.4.1): the tile is one Open button that focuses the card (its corner `Maximize2`
-  glyph only with `chrome.openGlyph`, decision 208). `views.icon`
-  mounts inside it (`data-size="icon"`), nothing interactive; the default (type icon, title)
-  shows while it loads, for unknown type or invalid data, and when it fails (still reported
-  to `onError`) (decision 120).
+- **Icon** (DS §2.4.1): the tile is one Open button that focuses the card (corner `Maximize2` glyph
+  only with `chrome.openGlyph`, decision 208). `views.icon` mounts inside it (`data-size="icon"`),
+  nothing interactive; the default (type icon, title) shows while it loads, for unknown type or
+  invalid data, and when it fails (still reported to `onError`) (decision 120).
 - **Thumbnail** (DS §2.4.2): a tile spans `cols` columns × `rows` row units of its grid
   (decisions 211–213; default 1×2 = 288×320; the shorthand `thumbnailSize` `compact` 1×1 = 288×148,
-  `wide` 2×2 = 600×320). Its span resolves: the card's own `tile` → the parent's grid option
-  `childSpans` entry → the type's `tileSpan` (or `thumbnailSize`) → 1×2, clamped by the type's
-  `tileSpans`, the container's `maxCols` / `maxRows` and the mount's `tiles.maxCols` / `maxRows`,
-  then fitted to the grid's columns by `tiles.clamp` (`shrink`: at most the columns that fit,
-  `keep`: the grid scrolls). Layouts outside `tiles.scope.layouts` (default `grid`), a docked
-  container's grid with `scope.docked: false` and a container with `spans: "off"` draw every tile
-  1×2.
-  Responsive spans (decisions 259–260): with `tiles.breakpoints` (05-shell §1.6.2) each span layer
-  (`tile`, the `childSpans` entry, `tileSpan`) may carry `bp: { [breakpoint]: { cols, rows } }`
-  over its `cols` / `rows` (the `base`). At a grid's active breakpoint the first layer present
-  wins as above; within it the entry for that breakpoint, else the next smaller breakpoint's,
-  else its base; then the clamps above, with the breakpoint's `maxCols`. A `canvas` grid uses
-  `base` spans.
-  Shapes (decision 257): a tile is `rect` (default), `circle`, `pill` or `hexagon`, a closed set.
-  Its shape resolves: the card's `tile.shape` → the parent's grid option `childShapes` entry →
-  the type's `tileShape` → `rect`; a shape outside the type's `tileShapes` is skipped, and a grid
-  that draws every tile 1×2 draws it `rect`. The framework keeps the span's aspect: a type that
-  wants a round circle limits its `tileSpans` (for example `allowed: [{ cols: 1, rows: 2 }]`).
-  A one-row tile has room for one summary line and no child icons. One bar (decision 181): the title is edited in it; the rollup count is
-  the card's live children ("3", "3 cards" as tooltip and accessible text, none without
-  children). Body never scrolls; overflow is clipped with "+N more". The child icons are the
-  shell's `ctx.mountChildIcons`; a type's `childPreview(data)` makes them `list` rows (type icon 16,
-  title, one line, 28px, 2px apart) or a `table` (header Title, Type, Changed: the child's
-  `updatedAt`, local time today, else short date), as many as fit (7 rows, 6 under the header,
-  the last "+N more" on overflow); each row opens its child as its icon would (same accessible
-  name, refusal, menu entry points, drag source and drop target; decision 189). UUID only in the number's
-  tooltip and Settings. The bar's toolbar shows on hover, keyboard focus inside the tile or an
-  open menu, always without hover (touch), and stays in the tab order; the rollup count sits at
-  the bar's right end under the toolbar's room, shown at rest (decision 181).
+  `wide` 2×2 = 600×320).
+  - Span: the card's own `tile` → the parent's grid option `childSpans` entry → the type's
+    `tileSpan` (or `thumbnailSize`) → 1×2, clamped by the type's `tileSpans`, the container's
+    `maxCols` / `maxRows` and the mount's `tiles.maxCols` / `maxRows`, then fitted to the grid's
+    columns by `tiles.clamp` (`shrink`: at most the columns that fit, `keep`: the grid scrolls).
+    Layouts outside `tiles.scope.layouts` (default `grid`), a docked container's grid with
+    `scope.docked: false` and a container with `spans: "off"` draw every tile 1×2.
+  - Responsive spans (decisions 259–260): with `tiles.breakpoints` (05-shell §1.6.2) each span layer
+    (`tile`, the `childSpans` entry, `tileSpan`) may carry `bp: { [breakpoint]: { cols, rows } }`
+    over its `cols` / `rows` (the `base`). At a grid's active breakpoint the first layer present
+    wins as above; within it the entry for that breakpoint, else the next smaller breakpoint's,
+    else its base; then the clamps above, with the breakpoint's `maxCols`. A `canvas` grid uses
+    `base` spans.
+  - Shape (decision 257): `rect` (default), `circle`, `pill` or `hexagon`, a closed set. Resolves:
+    the card's `tile.shape` → the parent's grid option `childShapes` entry → the type's `tileShape`
+    → `rect`; a shape outside the type's `tileShapes` is skipped, and a grid that draws every tile
+    1×2 draws it `rect`. The framework keeps the span's aspect: a type that wants a round circle
+    limits its `tileSpans` (for example `allowed: [{ cols: 1, rows: 2 }]`).
+  - Bar (decision 181): the title is edited in it. The rollup count is the card's live children
+    ("3", "3 cards" as tooltip and accessible text, none without children), at the bar's right end
+    under the toolbar's room, shown at rest. The toolbar shows on hover, keyboard focus inside the
+    tile or an open menu, always without hover (touch), and stays in the tab order. UUID only in the
+    number's tooltip and Settings.
+  - Body: never scrolls; overflow is clipped with "+N more". A one-row tile has room for one summary
+    line and no child icons.
+  - Child icons (decision 189): the shell's `ctx.mountChildIcons`. A type's `childPreview(data)`
+    makes them `list` rows (type icon 16, title, one line, 28px, 2px apart) or a `table` (header
+    Title, Type, Changed: the child's `updatedAt`, local time today, else short date), as many as
+    fit (7 rows, 6 under the header, the last "+N more" on overflow). Each row opens its child as
+    its icon would (same accessible name, refusal, menu entry points, drag source and drop target).
 - **Full**: one frame for every card, root included; the title bar is the shell's, `views.full`
   mounts in the body. Layout `cards` adds panel toggle and breadcrumb before the icon and the
   workspace menu after the toolbar; `classic` puts them in the top bar. The UUID line under the
   title (monospace, truncated, with Copy) shows only with `chrome.cardIdLine` (default off,
-  decision 182); Copy card ID is in the card menu and the UUID in Settings.
+  decision 182); Copy card ID is in the card menu, the UUID in Settings.
 - **Docked** (decisions 90, 93): the full frame beside the stage; one-row title bar (H2), toolbar
   Add, Share, card menu, Undock; no Zoom out; container children in the dock's grid (the stage's
   tracks, centred: one column at the default width; spans clamped to it, decision 211). The only
@@ -65,38 +65,39 @@ Size follows depth relative to the focused card; it is not stored.
 - Empty state (DS §3.8, §3.9): root "Welcome to ChloroFilOS. This workspace is empty." + Add card,
   Add note, Import workspace…; other containers "This nested card is empty." + Add card, Add note,
   Link to existing card… (while `link` is registered).
-- Motion (decisions 120, 184, 205, 224, 225, 226, 292): Open on a tile or icon, Zoom out (button, Escape, Alt+Up), a
-  breadcrumb crumb, a navigation tree row, a quick-switcher pick and a hash change within the
-  workspace (Back, Forward, a pasted URL) run as a view transition where
-  `document.startViewTransition` exists and motion is allowed (`zoomTransition`, ends by
-  `zoomEnds`): the element zoomed from (the tile or icon, else the stage frame; the stage frame on
-  a zoom out) and the one zoomed to (the stage frame; on a zoom out the tile of the card left)
-  share `view-transition-name: chlorofil-zoom`; focus, history and announcements as without it.
-  A zoom in from a tile, at any depth, takes 320ms `cubic-bezier(0.2, 0, 0, 1)`; every other zoom
-  220ms `cubic-bezier(0.16, 1, 0.3, 1)`; both times the motion scale (decision 292). The shared
-  element morphs as one solid card from one end's box and look to the other's: its fill, edge and
-  corners start as the element zoomed from (read from what paints it: the element, or while it
-  paints nothing the child filling its box, as the Web Components shell's `<chlorofil-card>` host
-  and its `<article>`; its background, `card` when it has none; its border as an inset ring; its
-  corner radii) and end as the element zoomed to (the stage body: its
-  background, no ring, the stage frame's corners where it sits flush in them), unless
-  `--chlorofil-zoom-surface` (a fill) or `--chlorofil-zoom-edge` (a `box-shadow`) is set on an
-  ancestor of that end. A zoom in ends on the whole stage body: the tile's image fills the growing
-  card and fades out by 20%, the stage's image, drawn unscaled from the card's top-left corner,
-  fades in from 12% to 50%, so the card uncovers the new content as it grows. The stage title bar
-  (and in the React shell the `classic` top bar and navigation panel) is its own layer that swaps
-  from the old state to the new in one frame: at 30% on a zoom in, at once otherwise. On a zoom
-  out the old image is gone in the first 5% of the time and the new one fades in from 50% to 80%,
-  so neither shows stretched to the other's box; a jump whose ends are the same box (a card with
-  no tile on the stage: a sibling or a card under another parent from the tree, the quick
-  switcher, Back / Forward) slides instead, clipped to the box, in tree order (depth first, as the
-  Cards tree lists them, `slideStep`): to a later card the old image leaves to the left and the
-  new one enters from the right, to an earlier one the reverse, both at full opacity over the
-  whole duration.
-  Otherwise (and for every other focus change: `ctx.navigate`) a fresh stage body per focus, none on first render; zoom out from
-  104%, zoom in and jumps from 96%, opacity from 0, 220ms, no fill mode (`zoomMotion`,
-  `zoomDirection`, `animate-zoom-in` / `-zoom-out` / `-fade-in`); under `motion-reduce:` no view
-  transition, a cross-fade.
+- Motion (decisions 120, 184, 205, 224, 225, 226, 292):
+  - View transition: Open on a tile or icon, Zoom out (button, Escape, Alt+Up), a breadcrumb crumb,
+    a navigation tree row, a quick-switcher pick and a hash change within the workspace (Back,
+    Forward, a pasted URL), where `document.startViewTransition` exists and motion is allowed
+    (`zoomTransition`, ends by `zoomEnds`). The element zoomed from (the tile or icon, else the
+    stage frame; the stage frame on a zoom out) and the one zoomed to (the stage frame; on a zoom
+    out the tile of the card left) share `view-transition-name: chlorofil-zoom`. Focus, history and
+    announcements are as without it.
+  - Time: a zoom in from a tile, at any depth, 320ms `cubic-bezier(0.2, 0, 0, 1)`; every other zoom
+    220ms `cubic-bezier(0.16, 1, 0.3, 1)`; both times the motion scale (decision 292).
+  - Shared element: one solid card morphing from one end's box, fill, edge and corners to the
+    other's. The start is read from what paints the element zoomed from (the element, or while it
+    paints nothing the child filling its box, as the Web Components shell's `<chlorofil-card>` host
+    and its `<article>`): its background, `card` when it has none; its border as an inset ring; its
+    corner radii. The end is the stage body: its background, no ring, the stage frame's corners
+    where it sits flush in them. `--chlorofil-zoom-surface` (a fill) or `--chlorofil-zoom-edge` (a
+    `box-shadow`) on an ancestor of an end overrides it.
+  - Zoom in: ends on the whole stage body. The tile's image fills the growing card and fades out by
+    20%; the stage's image, drawn unscaled from the card's top-left corner, fades in from 12% to 50%,
+    so the card uncovers the new content as it grows.
+  - Zoom out: the old image is gone in the first 5% of the time; the new one fades in from 50% to
+    80%, so neither shows stretched to the other's box.
+  - Title bar: the stage's (and in the React shell the `classic` top bar and navigation panel) is
+    its own layer that swaps in one frame, at 30% on a zoom in, at once otherwise.
+  - Same box at both ends (a card with no tile on the stage: a sibling or a card under another
+    parent from the tree, the quick switcher, Back / Forward): slides instead, clipped to the box,
+    in tree order (depth first, as the Cards tree lists them, `slideStep`). To a later
+    card the old image leaves to the left and the new one enters from the right, to an earlier one
+    the reverse, both at full opacity throughout.
+  - Otherwise (and for every other focus change: `ctx.navigate`): a fresh stage body per focus, none
+    on first render; zoom out from 104%, zoom in and jumps from 96%, opacity from 0, 220ms, no fill
+    mode (`zoomMotion`, `zoomDirection`, `animate-zoom-in` / `-zoom-out` / `-fade-in`). Under
+    `motion-reduce:` no view transition, a cross-fade.
 
 ### 1.1 Three-size contract
 
@@ -202,14 +203,16 @@ type RecommendedAction = { label: string; icon: IconRef; intent?: "primary" | "s
     | { tool: { name: string; args: JsonObject } });
 ```
 
-Tile fields (decision 213): `tileSpan` is the tile's default span (`tileSpan` wins over the shorthand
-`thumbnailSize`, which maps `compact` 1×1, `regular` 1×2, `wide` 2×2); `tileSpans` bounds what the
+Tile fields (decision 213): `tileSpan` is the tile's default span and wins over the shorthand
+`thumbnailSize`, which maps `compact` 1×1, `regular` 1×2, `wide` 2×2. `tileSpans` bounds what the
 tile resolves to and what `workspace.card.setTile` accepts (an `allowed` list snaps to its nearest
-entry); `resizable: false` refuses `setTile` (`notResizable`). `TileShape` is `"rect" | "circle" |
-"pill" | "hexagon"` (decision 257): `tileShape` is the tile's default shape (default the first of `tileShapes`, else `rect`), `tileShapes` the
-shapes `setTile { shape }` accepts and the Size submenu offers (it must hold `tileShape`; one
-shape = no Shape choice). `tileSpan.bp` keys are breakpoint names (decision 260); an entry for a
-breakpoint the mount does not configure is ignored. Invalid values fail registration.
+entry); `resizable: false` refuses `setTile` (`notResizable`). `TileShape` (decision 257) is
+`"rect" | "circle" | "pill" | "hexagon"`. `tileShape` is the tile's default shape (default the
+first of `tileShapes`, else `rect`); `tileShapes` are the shapes `setTile { shape }` accepts and
+the Size submenu offers (it must hold `tileShape`; one shape = no Shape choice). `tileSpan.bp` keys
+are breakpoint names (decision 260); an entry for a breakpoint the mount does not configure is
+ignored. Invalid values fail registration.
+
 `CardActionDef` and `cardAction()`: 07-commands. Core calls type functions only with valid data,
 `privatePaths` removed and function references resolved.
 
@@ -240,7 +243,7 @@ breakpoint the mount does not configure is ignored. Invalid values fail registra
 
 ### 2.4 Leaf types (decision 156)
 
-`leaf: true` holds no children and renders inside its parent's full view and layout rows
+A `leaf: true` type holds no children and renders inside its parent's full view and layout rows
 (03-views), not as a grid tile or navigation-tree row. It stays a card for tools, audit, search,
 references, deep links and focus. Comments, entries and line items are leaf types.
 
@@ -249,9 +252,9 @@ references, deep links and focus. Comments, entries and line items are leaf type
 - `{ fn, args }` may appear anywhere in data, facts and filters.
 - `registerFunction({ name, description, argsSchema, run(args, env: { now }): JsonValue })`: app
   registered, pure, sync.
-- Resolved where read: data for `summarize`, `describe`, `locked`, `provideContext`; fact values
-  in rollups and queries; filter operands. Stored data keeps the reference; views evaluate through
-  `ctx.evaluate(value)` (03-views §1.1).
+- Resolved where read: data for `summarize`, `describe`, `locked`, `provideContext`,
+  `childPreview`, `fieldsFor`, `queryOf`; fact values in rollups and queries; filter operands.
+  Stored data keeps the reference; views evaluate through `ctx.evaluate(value)` (03-views §1.1).
 - Policy: the type's `functions` and `setFunctionPolicy(workspaceId, { allow?, deny? })`; deny
   wins. Unregistered, denied, throwing or non-conforming → `null`, logged once.
 - The workspace policy that applies is the mounted workspace's (`backend.workspaceId`); with more
@@ -262,9 +265,9 @@ references, deep links and focus. Comments, entries and line items are leaf type
 
 `fieldsFor(data)` gives a card a schema per child type (07-commands subset). A child type with
 `fields: true` keeps values in `data.fields`, which `isValid` ignores; `workspace.card.create` and
-`.setData` validate them against the parent's schema (`invalidData`), as do the shell's field editors; a
-move does not. The shell
-renders a generic form and table columns from the schema (03-views).
+`.setData` validate them against the parent's schema (`invalidData`), as do the shell's field
+editors; a move does not. The shell renders a generic form and table columns from the schema
+(03-views).
 
 ### 2.7 Type-defined commands and badges (decision 161)
 
@@ -278,20 +281,21 @@ type CommandEntry = {
 type CommandEntries = { menu?: CommandEntry[]; toolbar?: CommandEntry[]; palette?: CommandEntry[] };
 ```
 
-`action` is one of the type's actions (`cardId` filled; label defaults to its `title`). A `tool`
-entry's `args` may be a function of the id of the card the entry is shown for (decision 199);
-`commandEntryCall(card, entry)` resolves either form to the `ui` call. `when` hides the entry
-while it returns false (or throws); its third argument is the card's id and type, so an entry can
-single out the root by comparing with `ROOT_ID` (decision 270). `icon` and `label` may be
-functions of the same arguments. `from` names a card type: `when`, `icon` and `label` then read
-the data and summary of the first live card of that type in tree order (outside the bins, not a
-dock; `selectFirstOfType`) instead of the shown card's, the third argument still the shown card;
-the entry is hidden while there is no such card, and shells redraw it when that card changes, so
-an entry can show another card's state (a play button that turns to pause, decision 293). A `when`,
-`icon` or `label` that throws hides the entry. Entries
-run as caller `ui` with normal confirmation; an entry whose tool is not registered is hidden. The app adds entries with
-`registerCommands({ types?, ...CommandEntries })`. Placement in menu, toolbar and palette: 05-shell.
-`Summary.badge` shows on the icon tile, thumbnail header and navigation-tree row.
+- `action` is one of the type's actions (`cardId` filled; label defaults to its `title`). A `tool`
+  entry's `args` may be a function of the id of the card the entry is shown for (decision 199).
+  `commandEntryCall(card, entry)` resolves either form to the `ui` call.
+- `when` hides the entry while it returns false (or throws). `icon` and `label` may be functions of
+  the same arguments; the third is the shown card's id and type, so an entry can single out the
+  root by comparing with `ROOT_ID` (decision 270). A `when`, `icon` or `label` that throws hides
+  the entry.
+- `from` names a card type: `when`, `icon` and `label` then read the data and summary of the first
+  live card of that type in tree order (outside the bins, not a dock; `selectFirstOfType`), the
+  third argument still the shown card. The entry is hidden while there is no such card and redrawn
+  when that card changes, so an entry can show another card's state (a play button that turns to
+  pause, decision 293).
+- Entries run as caller `ui` with normal confirmation; one whose tool is not registered is hidden.
+  The app adds entries with `registerCommands({ types?, ...CommandEntries })`. Placement: 05-shell.
+- `Summary.badge` shows on the icon tile, thumbnail header and navigation-tree row.
 
 ### 2.8 Controls and messages
 
@@ -328,15 +332,15 @@ with dismiss (`strings.dismissSuggestions`, `ui.actions.dismiss`, per card in
 
 ## 4 Built-in types
 
-Domain-free (decision 110), framework-free DOM views (decision 220), opt-out with `builtInTypes: false` (then
-registered by the app from the exports `containerType` … `fileType`). Views take shell wording per
-definition object.
+Domain-free (decision 110), framework-free DOM views (decision 220), opt-out with
+`builtInTypes: false` (then registered by the app from the exports `containerType` … `fileType`).
+Views take shell wording per definition object.
 
 | Type | data | Children | Summary | Full view |
 | --- | --- | --- | --- | --- |
 | `container` | `{ fieldsFor?, layout?, layoutOptions?, preview? }` | `"any"` | `text` "N cards"; number facts summed | child layout (`grid` unless `layout`, one of 03-views §3.1 with `icons` the stage of icon cells, decision 209; picker in its Settings view) + recommended actions; thumbnail: child icons, or `preview` `list` / `table` (decision 189; "Tile preview" in its Settings view) |
 | `note` | `{ text }`: a string, or rich text `(string \| { ref })[]` (decision 168), ≤ 100 000 chars | none | `text` first 140 chars (a token as `@card`) | `textarea` (tokens as `[[<card id>]]`), `setData` per input (decision 71), the rich text with inline tiles under it; Escape focuses the note container |
-| `link` | `{ target: CardRef }` | none | status "Link", no facts | target summary + Open (04-facts-query §6) |
+| `link` | `{ target: CardRef }` | none | status "Link"; one fact, `link.target` (04-facts-query §6, decision 295) | target summary + Open (04-facts-query §6) |
 | `app` | `AppCardData` | none | app `summary`, else host / "Inline app" / "No app yet" | MCP Apps host (§5) |
 | `assistant` | `{ messages, transcript }` ≤ 64KB, file parts via `blobs(data)` | none | last text; metric "Questions" | conversation (08-assistant) |
 | `templates` | `{ scopes? }` (decision 303), plus the `container` fields | `"any"` | "N templates", no facts | as `container` |
@@ -364,37 +368,34 @@ definition object.
   the stage, docked itself, renamed, moved, copied, trashed or archived; layout fixed to `tabs`
   (`layoutFixed`). Children are `link` cards only, at most one per target; `layoutOptions.active`
   names the active link. Dropped by import (no dock after import). Docking rules: 05-shell §1.4.
-- `activity` (decision 187): singleton, no children, `{ canMoveOut: false, canCopy: false }`,
-  never in Plus; workspace menu "Activity" (`ui.activity.open`) focuses it, creating it under the
-  root first when none is live. Its views read the shell's feed `ctx.activity` (03-views §1), not
-  its data (05-shell §5.2).
-- `shortcuts` ("Keyboard shortcuts", decision 204): singleton, no children, `{ canMoveOut: false,
-  canCopy: false }`, never in Plus; the workspace menu's "Keyboard shortcuts", `?` and Ctrl/Cmd+/
-  (`ui.shortcuts.open`) focus it, creating it under the root first when none is live. Its views
-  read the shell's shortcut rows (`shortcutSections`, the single source) and its full view the
-  device switch `ctx.singleKeys` (03-views §1), not its data (05-shell §5.4).
-- `approvals` ("Tool approvals", decision 265): singleton, no children, `{ canMoveOut: false,
-  canCopy: false }`, never in Plus nor the query type picker; the workspace menu's "Tool
-  approvals" (`ui.approvals.open`) focuses it, creating it under the root first when none is live.
-  Its full view reads, grants and revokes pre-approvals and reads the permission matrix through
-  `ctx.approvals` (`ui.toolApprovals.list` / `.set`, `ui.toolPermissions.list`, 03-views §1), not
-  its data.
-- `debug` ("Debug", decision 216): singleton, no children, `{ canMoveOut: false, canCopy: false }`,
-  never in Plus nor the query type picker; the workspace menu's "Debug" (`ui.debug.open`) focuses
-  it, creating it under the root first when none is live. Its full view reads the device's debug
-  modes `ctx.debug` (03-views §1), not its data (05-shell §5.5).
-- `templates` (decision 100): singleton directly under the root, `{ canMoveOut: false, canCopy:
-  false }`, never in Plus; workspace menu "Templates" focuses or creates it. Its children are
-  offered as "New from template ▸ `<title>`" (`workspace.template.use`, copy rules apply). Search,
-  switcher and Markdown export skip its subtree.
-  A template may be scoped (decision 303): `data.scopes[<template id>]` =
-  `TemplateScope { under?: CardId[]; parentTypes?: string[] }`, set by
-  `workspace.template.setScope`. `under` offers it only inside those cards (the card itself or any
-  descendant), `parentTypes` only into a parent of those types; with both, both hold. Out of scope,
-  `workspace.template.use` refuses `templateOutOfScope`, so Plus and the palette do not offer it
-  there; `workspace.template.list { parentId }` lists only the templates usable there. A scope
-  whose `under` cards are all gone offers the template nowhere until it is changed. A copy carries
-  no scope.
+- `activity`, `shortcuts`, `approvals`, `debug`: singletons, no children,
+  `{ canMoveOut: false, canCopy: false }`. A workspace menu item focuses each, creating it under
+  the root first when none is live. Their views read the shell, not their data (`ctx` fields:
+  03-views §1):
+  - `activity` (decision 187): never in Plus nor the query type picker; menu "Activity"
+    (`ui.activity.open`); its views read the feed `ctx.activity` (05-shell §5.2).
+  - `shortcuts` (decision 204): never in Plus nor the query type picker; menu "Keyboard shortcuts",
+    also `?` and Ctrl/Cmd+/ (`ui.shortcuts.open`); its views read the shell's shortcut rows
+    (`shortcutSections`, the single source) and its full view the device switch `ctx.singleKeys`
+    (05-shell §5.4).
+  - `approvals` (decision 265): never in Plus nor the query type picker; menu "Tool approvals"
+    (`ui.approvals.open`); the full view reads, grants and revokes pre-approvals and reads the
+    permission matrix through `ctx.approvals` (`ui.toolApprovals.list` / `.set`,
+    `ui.toolPermissions.list`).
+  - `debug` (decision 216): never in Plus nor the query type picker; menu "Debug"
+    (`ui.debug.open`); the full view reads the device's debug modes `ctx.debug` (05-shell §5.5).
+- `templates` (decision 100): singleton directly under the root,
+  `{ canMoveOut: false, canCopy: false }`, never in Plus; workspace menu "Templates"
+  focuses or creates it. Its children are offered as "New from template ▸ `<title>`"
+  (`workspace.template.use`, copy rules apply). Search, switcher and Markdown export skip its subtree.
+  - Scope (decision 303): `data.scopes[<template id>]` =
+    `TemplateScope { under?: CardId[]; parentTypes?: string[] }`, set by
+    `workspace.template.setScope`. `under` offers it only inside those cards (the card itself or any
+    descendant), `parentTypes` only into a parent of those types; with both, both hold.
+  - Out of scope, `workspace.template.use` refuses `templateOutOfScope`, so Plus and the palette do
+    not offer it there; `workspace.template.list { parentId }` lists only the templates usable
+    there. A scope whose `under` cards are all gone offers the template nowhere until it is changed.
+    A copy carries no scope.
 - `assistant` (decision 89): any number, scoped to its parent's subtree; `copyData` drops
   `auditId`s; `card.assistant.record` (caller `ui`, `audited: false`); lazy chunks.
 - `query` ("Filtered view", decisions 141, 155): `readScope: "parent"`, `reads: ["query"]`;
@@ -460,8 +461,9 @@ JSON-RPC 2.0 over `postMessage`.
 
 - `sandboxOrigin` set: proxy frame there (`allow-scripts allow-same-origin`), app in an inner
   frame. The proxy page is `<sandboxOrigin>/sandbox-proxy.html`, the app serving
-  `@chlorofil-os/core/sandbox-proxy.html` (decision 175). Unset: one opaque-origin frame (`allow-scripts`), `srcdoc` or `src`. No `allow-popups`,
-  `-top-navigation`, `-modals`, `-forms`; never `allow-same-origin` on shell-origin content.
+  `@chlorofil-os/core/sandbox-proxy.html` (decision 175). Unset: one opaque-origin frame
+  (`allow-scripts`), `srcdoc` or `src`. No `allow-popups`, `-top-navigation`, `-modals`, `-forms`;
+  never `allow-same-origin` on shell-origin content.
 - Inline CSP: `default-src 'none'`; `script-src` / `style-src 'unsafe-inline'` + resource domains;
   `img-src data:` + resource; `font-src`, `media-src` resource; `connect-src` connect domains;
   `frame-src 'none'`; `base-uri 'none'`. Exact `https://` origins, no wildcards.
@@ -473,8 +475,8 @@ JSON-RPC 2.0 over `postMessage`.
 - Iframe types: `getState`, `setState { state, summary? }`; `app` adds `setSource` (destructive,
   not callable by the frame).
 - Caller `iframe:<cardId>`: only `card.<type>.*` on its own card, own resources, and
-  `workspace.notify`, `.notify.cancel`, `workspace.people.list` (decision 111). No reads of other
-  cards (decision 142).
+  `workspace.notify`, `.notify.batch`, `.notify.cancel`, `workspace.people.list` (decisions 111,
+  306). No reads of other cards (decision 142).
 - App-exposed tools (flag `iframe.appTools`, decision 179): an app that declares
   `appCapabilities.tools` in `ui/initialize` is asked `tools/list` once it is initialized and again
   on its `notifications/tools/list_changed`; the first 20 tools (names `[A-Za-z0-9_-]`, ≤ 40) are

@@ -12,13 +12,13 @@ import {
   type CardHistoryEntry,
   type CardId,
   type CardNode,
+  cardTypeStatus,
   type CardView,
   type ConfirmRequest,
   type FullContext,
   getCardType,
   type Lazy,
   selectNode,
-  selectReadOnly,
   selectTrashItems,
   type Value,
   type WorkspaceId,
@@ -33,7 +33,7 @@ import { historyFailed, historyRows, loadHistory, restoreVersion } from "@/shell
 import { type SettingsRowModel, settingsRows, settingsTitle } from "@/shell-common/settings";
 import { fill, numberShown, refusalText } from "@/shell-common/strings";
 import { wordedViewsOf } from "@/shell-common/wordedViews";
-import { type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
+import { newWorkspaceArgs, type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
 import type { VueShell } from "./shell";
 
 /** A text button's classes (DS §2.9), as the React shell's `Button`. */
@@ -89,7 +89,6 @@ export interface CardSettingsState {
   readonly node: ComputedRef<CardNode | undefined>;
   readonly title: ComputedRef<string>;
   readonly rows: ComputedRef<SettingsRowModel[]>;
-  readonly readOnly: ComputedRef<boolean>;
   /** The type's `views.settings` (its worded one, if any), else undefined. */
   readonly view: ComputedRef<Lazy<CardView<FullContext>> | undefined>;
   readonly copied: Readonly<Ref<boolean>>;
@@ -106,9 +105,9 @@ export function useCardSettings(shell: VueShell, id: CardId): CardSettingsState 
     node,
     title: computed(() => (node.value ? settingsTitle(node.value) : "")),
     rows: computed(() => (node.value ? settingsRows(config, state.value.tree, node.value) : [])),
-    readOnly: computed(() => selectReadOnly(state.value, id)),
     view: computed(() => {
-      const def = node.value && getCardType(node.value.type);
+      const now = node.value;
+      const def = now && cardTypeStatus(now) === "ok" ? getCardType(now.type) : undefined;
       return def && (wordedViewsOf(def)?.(config.strings).settings ?? def.views.settings);
     }),
     copied: on,
@@ -189,7 +188,7 @@ export interface ManageWorkspacesState {
   readonly startRename: (row: WorkspaceRow) => void;
   readonly cancelRename: () => void;
   /** Creates a workspace with the typed title, then `close`. */
-  readonly submitCreate: () => void;
+  readonly submitCreate: (form: HTMLFormElement) => void;
   /** Opens `row`'s workspace (unless it is the active one), then `close`. */
   readonly open: (row: WorkspaceRow) => void;
   readonly confirmDelete: () => void;
@@ -247,9 +246,8 @@ export function useManageWorkspaces(
       cancelled = true;
       editing.value = null;
     },
-    submitCreate: () => {
-      const title = newTitle.value.trim();
-      void callUi(context, "workspace.directory.create", title ? { title } : {});
+    submitCreate: (form) => {
+      void callUi(context, "workspace.directory.create", newWorkspaceArgs(newTitle.value, form));
       newTitle.value = "";
       creating.value = false;
       close();

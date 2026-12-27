@@ -32,7 +32,7 @@ import {
 import { MAX_TITLE_LENGTH, normalizeTitle } from "../naming";
 import { selectPathEntries } from "../pathContext";
 import { idTaken, isRefusal, NOT_FOUND, outsideScope, type Refusal, refuse } from "../refusal";
-import { dataValid, describeCard, getCardType } from "../registry";
+import { dataValid, describeCard, getCardType, isLeafType } from "../registry";
 import { deletedCards, deleteProblem, runDeleteHooks } from "../trash";
 import {
   addChildProblem,
@@ -69,6 +69,7 @@ import {
   READ_ONLY,
   renamable,
   requireCard,
+  titleProblem,
 } from "./common";
 
 /**
@@ -118,14 +119,18 @@ const CANVAS_AXIS = {
   description: "Grid cells from the top-left, 0-999.",
 } as const;
 
-/** Where `parent`'s live children draw on its canvas (core `canvasPlacements`, decision 254). */
+/**
+ * Where `parent`'s live children draw on its canvas (core `canvasPlacements`, decision 254); leaf
+ * cards have no cell, they are rows under it (decision 156).
+ */
 function placementsIn(
   parent: CardNode,
   data: unknown,
   tiles: TileConfig,
 ): readonly CanvasPlacement[] {
   const grid = tileGridOf({ ...parent, data });
-  const items = liveChildren(parent).map((child) => ({
+  const tileCards = liveChildren(parent).filter((child) => !isLeafType(child.type));
+  const items = tileCards.map((child) => ({
     id: child.id,
     span: resolveTileSpan(child, getCardType(child.type), tiles, grid),
   }));
@@ -135,7 +140,7 @@ function placementsIn(
 /**
  * `workspace.card.setPosition` worked out on `state` (decision 255): the parent's `setData` that
  * stores the cell (none when it is already so) and the drawn position after; or the refusal: the
- * card missing, the root or a parent whose layout is not `canvas` (`layoutFixed`), the card or
+ * card missing, the root, a leaf or a parent whose layout is not `canvas` (`layoutFixed`), the card or
  * the parent in a bin or locked, a parent whose data cannot take a `positions` entry
  * (`notEditable`).
  */
@@ -151,7 +156,7 @@ function planPosition(
   if (isRefusal(node)) return node;
   const parent = selectParent(state.tree, cardId);
   if (!parent) return refuse("layoutFixed", "The workspace root has no position", { cardId });
-  if (tileGridOf(parent).layout !== "canvas") {
+  if (tileGridOf(parent).layout !== "canvas" || isLeafType(node.type)) {
     const reason = "Cards here are not placed freely";
     return refuse("layoutFixed", reason, { cardId, parentId: parent.id });
   }
@@ -228,16 +233,6 @@ export const MOVE_OUTPUT = {
 } as const;
 
 const BLANK_TITLE = refuse("blankTitle", "The title is blank");
-
-/**
- * A title longer than `MAX_TITLE_LENGTH` characters (code points) once trimmed, as the schema
- * check would word it (`invalidArguments`); a blank one is the handler's `blankTitle`.
- */
-function titleProblem(title: string | undefined): true | Refusal {
-  if (title === undefined || Array.from(title.trim()).length <= MAX_TITLE_LENGTH) return true;
-  const details = `/title must have at most ${MAX_TITLE_LENGTH} characters once trimmed`;
-  return refuse("invalidArguments", `Invalid arguments: ${details}`, { details });
-}
 
 /**
  * The arguments of `workspace.card.create` under `parentId`, each optional part left out when
@@ -615,7 +610,10 @@ export function registerCardTools(
       handler: ({ cardId, ...ask }, env) => {
         const plan = planTile(env.state, env.tiles, cardId, ask, env.stamp(), env.tileBreakpoint);
         if (isRefusal(plan)) throw new ToolError(plan);
-        if (plan.action) commit(env, plan.action, "The tile size could not be set");
+        let { state } = env;
+        for (const action of plan.actions) {
+          state = commit(env, action, "The tile size could not be set", state);
+        }
         const { span, shape, breakpoint } = plan;
         return { id: cardId, cols: span.cols, rows: span.rows, shape, breakpoint };
       },

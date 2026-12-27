@@ -17,7 +17,7 @@ import type {
   WorkspaceDirectory,
   WorkspaceEntry,
 } from "@/core/workspaces";
-import { workspacesReducer } from "@/core/workspaces";
+import { LOCAL_TENANT, workspacesReducer } from "@/core/workspaces";
 import { createBoot, NO_HISTORY } from "@/shell-common/boot";
 import { DEFAULT_SHELL_STRINGS as S } from "@/shell-common/strings";
 import {
@@ -250,6 +250,94 @@ describe("empty tenant (decision 319)", () => {
   });
 });
 
+describe("why a tenant became empty (spec 06-persistence-sync §9.6, decisions 314, 319)", () => {
+  type Listen = NonNullable<WorkspaceDirectory["subscribe"]>;
+  type ListenPrincipal = NonNullable<WorkspaceDirectory["subscribePrincipal"]>;
+
+  /** A boot on `acme` (workspace a1) with its directory's and its adapter's listeners. */
+  async function bootLosing(tenants: readonly TenantEntry[]) {
+    stubPage();
+    const byTenant: Record<string, string[]> = { acme: ["a1"], globex: [] };
+    const { directory } = directoryOf(tenants, byTenant, tenantClient([]));
+    const tell: {
+      list?: Parameters<Listen>[0];
+      principal?: Parameters<ListenPrincipal>[0];
+      status?: Parameters<NonNullable<StorageAdapter["onStatus"]>>[0];
+    } = {};
+    const boot = await createBoot(
+      {
+        directory: {
+          ...directory,
+          subscribe: (listener) => {
+            tell.list = listener;
+            return () => undefined;
+          },
+          subscribePrincipal: (listener) => {
+            tell.principal = listener;
+            return () => undefined;
+          },
+          adapterFor: (id) => {
+            const storage = directory.adapterFor(id);
+            return {
+              ...storage,
+              workspace: {
+                ...storage.workspace,
+                onStatus: (listener) => {
+                  tell.status = listener;
+                  listener(SAVED_STATUS);
+                  return () => undefined;
+                },
+              },
+            };
+          },
+        },
+      },
+      NO_HISTORY,
+    )();
+    const view = () => emptyTenantView(boot.workspaces.root.getState(), S);
+    return { boot, tell, view, byTenant };
+  }
+
+  it("says that access to the last workspace was lost, until a workspace is open again", async () => {
+    const { boot, tell, view, byTenant } = await bootLosing([ACME, GLOBEX]);
+    try {
+      byTenant["acme"] = [];
+      tell.list?.([]);
+      await settle();
+      expect(view()?.body).toBe(`You no longer have access. ${S.emptyTenantBody}`);
+      await boot.registry.callTool("workspace.directory.create", { title: "Fresh" }, "ui");
+      expect(view()).toBeNull();
+      await boot.registry.callTool("workspace.tenant.open", { tenantId: "globex" }, "ui");
+      expect(view()?.body).toBe(S.emptyTenantBody);
+    } finally {
+      boot.dispose();
+    }
+  });
+
+  it("says that the last workspace was deleted", async () => {
+    const { boot, tell, view } = await bootLosing([ACME]);
+    try {
+      tell.status?.({ ...SAVED_STATUS, gone: "deleted" });
+      await settle();
+      expect(view()?.body).toBe(`This workspace was deleted. ${S.emptyTenantBody}`);
+    } finally {
+      boot.dispose();
+    }
+  });
+
+  it("says that access to the tenant was lost when the next one is empty", async () => {
+    const { boot, tell, view } = await bootLosing([ACME, GLOBEX]);
+    try {
+      tell.principal?.({ me: ME, tenants: [GLOBEX] });
+      await settle();
+      expect(view()?.tenantId).toBe("globex");
+      expect(view()?.body).toBe(`You no longer have access. ${S.emptyTenantBody}`);
+    } finally {
+      boot.dispose();
+    }
+  });
+});
+
 describe("the Members tab (decision 318)", () => {
   it("lists the tenant's members, changes a role and shows last-admin inline", async () => {
     stubPage();
@@ -312,6 +400,151 @@ describe("the Members tab (decision 318)", () => {
       expect(view.rows.map((r) => r.lockedReason)).toEqual([S.memberReadOnly]);
     } finally {
       stop();
+      boot.dispose();
+    }
+  });
+});
+
+describe("a workspace list that arrives during a tenant switch (decision 313)", () => {
+  /** A boot on `acme` whose directory lists `globex` to its listener while it is being opened. */
+  async function bootRelisting(fails: boolean) {
+    stubPage();
+    const { directory } = directoryOf(
+      [ACME, GLOBEX],
+      { acme: ["a1", "a2"], globex: ["g1"] },
+      tenantClient([]),
+    );
+    let tell: ((entries: readonly WorkspaceEntry[]) => void) | undefined;
+    const boot = await createBoot(
+      {
+        directory: {
+          ...directory,
+          list: async (tenantId) => {
+            const entries = await directory.list(tenantId);
+            if (directory.tenant?.() === "globex") {
+              tell?.(entries);
+              if (fails) throw new Error("offline");
+            }
+            return entries;
+          },
+          subscribe: (listener) => {
+            tell = listener;
+            return () => {
+              tell = undefined;
+            };
+          },
+        },
+      },
+      NO_HISTORY,
+    )();
+    const open = (tenantId: string) =>
+      boot.registry.callTool("workspace.tenant.open", { tenantId }, "ui");
+    return { boot, open, root: boot.workspaces.root };
+  }
+
+  it("keeps the workspaces of the tenant it leaves: switching back opens them", async () => {
+    const { boot, open, root } = await bootRelisting(false);
+    try {
+      expect((await open("globex")).isError).toBeFalsy();
+      await settle();
+      expect(root.getState().active).toBe("g1");
+      expect((await open("acme")).isError).toBeFalsy();
+      await settle();
+      expect(root.getState().directory.map((e) => e.id)).toEqual(["a1", "a2"]);
+      expect(root.getState().active).toBe("a1");
+    } finally {
+      boot.dispose();
+    }
+  });
+
+  it("a switch that fails keeps the open workspace and the tenant's own list", async () => {
+    const { boot, open, root } = await bootRelisting(true);
+    try {
+      expect((await open("globex")).isError).toBe(true);
+      await settle();
+      expect(root.getState().activeTenant).toBe("acme");
+      expect(root.getState().active).toBe("a1");
+      expect(root.getState().directory.map((e) => e.id)).toEqual(["a1", "a2"]);
+    } finally {
+      boot.dispose();
+    }
+  });
+});
+
+describe("a delete the backend refuses (spec 05-shell §1.3)", () => {
+  it("keeps the workspace with its unsaved edits", async () => {
+    stubPage();
+    const { directory } = directoryOf([ACME], { acme: ["a1", "a2"] }, tenantClient([]));
+    const boot = await createBoot(
+      { directory: { ...directory, remove: () => Promise.reject(new Error("forbidden")) } },
+      NO_HISTORY,
+    )();
+    try {
+      const { registry, store, workspaces } = boot;
+      const opened = await registry.callTool(
+        "workspace.directory.open",
+        { workspaceId: "a2" },
+        "ui",
+      );
+      expect(opened.isError).toBeFalsy();
+      workspaces.root.dispatch({
+        type: "rename",
+        id: "a1-card",
+        title: "Edited",
+        stamp: { at: "2026-12-26T00:00:00.000Z", by: "local" },
+        workspaceId: "a1",
+      });
+      const refused = await registry.callTool(
+        "workspace.directory.delete",
+        { workspaceId: "a1" },
+        "ui",
+      );
+      expect(refused.isError).toBe(true);
+      expect(workspaces.root.getState().directory.map((e) => e.id)).toEqual(["a1", "a2"]);
+      const back = await registry.callTool("workspace.directory.open", { workspaceId: "a1" }, "ui");
+      expect(back.isError).toBeFalsy();
+      expect(store.getState().tree.children[0]?.title).toBe("Edited");
+    } finally {
+      boot.dispose();
+    }
+  });
+});
+
+describe("the first principal read after an offline start (decision 313)", () => {
+  it("opens the directory's tenant, not the first one, without the lost-access notice", async () => {
+    stubPage();
+    const { directory } = directoryOf(
+      [LOCAL_TENANT],
+      { local: ["w1"], acme: ["a1"], globex: ["w1", "g2"] },
+      tenantClient([]),
+    );
+    let tell: ((read: { me: typeof ME; tenants: readonly TenantEntry[] }) => void) | undefined;
+    const boot = await createBoot(
+      {
+        directory: {
+          ...directory,
+          subscribePrincipal: (listener) => {
+            tell = listener;
+            return () => {
+              tell = undefined;
+            };
+          },
+        },
+      },
+      NO_HISTORY,
+    )();
+    try {
+      expect(boot.workspaces.root.getState().activeTenant).toBe("local");
+      directory.activateTenant?.("globex");
+      tell?.({ me: ME, tenants: [ACME, GLOBEX] });
+      await settle();
+      const root = boot.workspaces.root.getState();
+      expect(root.activeTenant).toBe("globex");
+      expect(root.active).toBe("w1");
+      expect(root.directory.map((e) => e.id)).toEqual(["w1", "g2"]);
+      const notices = (boot.store.getState().notices ?? []).map((n) => n.text);
+      expect(notices).not.toContain("You no longer have access");
+    } finally {
       boot.dispose();
     }
   });

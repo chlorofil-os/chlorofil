@@ -16,14 +16,13 @@ import {
   type WorkspaceState,
 } from "@/core";
 import { useControllerSnapshot, useControllerStart } from "@/bindings/solid";
-import { CARD_MIME } from "@/shell-common/cardDrag";
+import { CARD_MIME, carriedCard, whenDragEnds } from "@/shell-common/cardDrag";
 import {
   dropAllowed,
   dropCall,
-  type LayoutItem,
+  nextTableSort,
   runLayoutCall,
-  sortItems,
-  type TableColumn,
+  type TableSort,
 } from "@/shell-common/layouts";
 import { createSelectionController, selectionView } from "@/shell-common/selectionController";
 import type { SolidShell } from "./shell";
@@ -42,6 +41,8 @@ export interface LayoutSelection {
    * selection; `open` runs on Enter. True = handled.
    */
   readonly onItemKey: (event: KeyboardEvent, id: CardId, open: () => void) => boolean;
+  /** The layout's table sort, which `ordered` follows. */
+  readonly table: TableSortState;
 }
 
 /** The DOM element of item `id` in the layout `root`. */
@@ -56,6 +57,7 @@ function itemElement(root: Element | null, id: CardId): HTMLElement | null {
 export function useLayoutSelection(
   shell: SolidShell,
   ordered: () => readonly CardId[],
+  table: TableSortState,
 ): LayoutSelection {
   const controller = createSelectionController(shell.context);
   useControllerStart(controller);
@@ -68,6 +70,7 @@ export function useLayoutSelection(
     get active() {
       return view().active;
     },
+    table,
     setActive: controller.setActive,
     onItemClick: (event, id) => {
       if (!controller.press(ordered(), id, event)) return false;
@@ -148,14 +151,15 @@ export function useLayoutDrop(
   const { registry, config } = shell.context;
   let dragged: CardId | null = null;
   const [over, setOver] = createSignal<string | null>(null);
-  const idOf = (event: DragEvent): string | null => {
-    if (dragged !== null) return dragged;
-    const data = event.dataTransfer?.getData(CARD_MIME);
-    return data === undefined || data === "" ? null : data;
+  const idOf = (event: DragEvent) => carriedCard(event, dragged);
+  const end = () => {
+    dragged = null;
+    setOver(null);
   };
   return {
     start: (event, id) => {
       dragged = id;
+      whenDragEnds(event, end);
       event.dataTransfer?.setData(CARD_MIME, id);
       if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
     },
@@ -163,7 +167,9 @@ export function useLayoutDrop(
       const item =
         event.target instanceof Element ? event.target.closest("[data-layout-item]") : null;
       const id = item?.getAttribute("data-layout-item");
-      if (id) dragged = id;
+      if (!id) return;
+      dragged = id;
+      whenDragEnds(event, end);
     },
     target: (key, value) => ({
       get "data-drop"() {
@@ -207,57 +213,25 @@ export function useLayoutDrop(
         },
       },
     }),
-    end: () => {
-      dragged = null;
-      setOver(null);
-    },
+    end,
   };
 }
 
-/** A table's sort: by which column, which way. */
-export interface TableSort {
-  readonly key: string;
-  readonly dir: "asc" | "desc";
-}
-
-/** A table's sort state and its rows in it. */
+/** A layout's table sort (spec 03-views §3.2): `cycle` is a header button's press. */
 export interface TableSortState {
   readonly sort: TableSort | null;
-  readonly rows: readonly LayoutItem[];
   readonly cycle: (key: string) => void;
 }
 
-/**
- * A table's rows in its sort (spec 03-views §3.2): a header button cycles its column ascending,
- * descending, then the source's order.
- */
-export function useTableSort(
-  state: () => WorkspaceState,
-  items: () => readonly LayoutItem[],
-  columns: () => readonly TableColumn[],
-): TableSortState {
+/** The table sort of one layout (shell-common `nextTableSort`). */
+export function useTableSort(): TableSortState {
   const [sort, setSort] = createSignal<TableSort | null>(null);
-  const rows = createMemo(() => {
-    const current = sort();
-    const column = current ? columns().find((c) => c.key === current.key) : undefined;
-    return current && column ? sortItems(state(), items(), column, current.dir) : items();
-  });
   return {
     get sort() {
       return sort();
     },
-    get rows() {
-      return rows();
-    },
     cycle: (key) => {
-      const current = sort();
-      setSort(
-        current?.key !== key
-          ? { key, dir: "asc" }
-          : current.dir === "asc"
-            ? { key, dir: "desc" }
-            : null,
-      );
+      setSort((current) => nextTableSort(current, key));
     },
   };
 }

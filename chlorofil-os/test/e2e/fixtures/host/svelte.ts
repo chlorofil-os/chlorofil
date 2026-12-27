@@ -21,6 +21,7 @@ import {
   stringsAsked,
   tilesAsked,
   maxLoadedAsked,
+  rootTypesAsked,
   webmcpToolsAsked,
 } from "@/devParams";
 import { mountChlorofilSvelte } from "@/shells/svelte/mount";
@@ -34,6 +35,7 @@ if (!container) throw new Error("svelte.html has no #root element");
 resetIfAsked();
 await loadWorkspaceIfAsked();
 const maxLoaded = maxLoadedAsked();
+const rootTypes = rootTypesAsked();
 const flags = flagsAsked();
 const chrome = chromeAsked();
 const dock = dockAsked();
@@ -57,6 +59,7 @@ const backend = backendUrl
   : undefined;
 mountChlorofilSvelte(container, {
   ...(maxLoaded !== undefined ? { maxLoaded } : {}),
+  ...(rootTypes ? { rootTypes } : {}),
   ...(flags ? { flags } : {}),
   ...(chrome ? { chrome } : {}),
   ...(dock ? { dock } : {}),

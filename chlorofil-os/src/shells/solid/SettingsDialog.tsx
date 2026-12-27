@@ -71,7 +71,7 @@ export function SettingsDialog(props: {
             </dl>
           </Show>
           <div class="mt-4 empty:hidden">
-            <FieldsForm shell={shell} cardId={node().id} readOnly={settings.readOnly()} />
+            <FieldsForm shell={shell} cardId={node().id} />
           </div>
           <Show when={settings.view()}>
             {(view) => <SettingsView shell={shell} cardId={node().id} view={view()} />}

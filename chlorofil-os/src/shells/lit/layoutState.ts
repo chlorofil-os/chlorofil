@@ -18,8 +18,14 @@ import {
   type WorkspaceState,
 } from "@/core";
 import { ControllerStart, ControllerState } from "@/bindings/lit";
-import { CARD_MIME } from "@/shell-common/cardDrag";
-import { dropAllowed, dropCall, runLayoutCall } from "@/shell-common/layouts";
+import { CARD_MIME, carriedCard, whenDragEnds } from "@/shell-common/cardDrag";
+import {
+  dropAllowed,
+  dropCall,
+  nextTableSort,
+  runLayoutCall,
+  type TableSort,
+} from "@/shell-common/layouts";
 import {
   createSelectionController,
   type SelectionController,
@@ -37,9 +43,13 @@ function itemElement(root: Element | null, id: CardId): HTMLElement | null {
 export class LayoutSelection {
   private readonly controller: SelectionController;
   private readonly snapshot: ControllerState<SelectionSnapshot>;
+  private readonly host: ReactiveControllerHost;
   ordered: readonly CardId[] = [];
+  /** The layout's table sort, which `ordered` follows. */
+  sort: TableSort | null = null;
 
   constructor(host: ReactiveControllerHost, shell: LitShell) {
+    this.host = host;
     this.controller = createSelectionController(shell.context);
     new ControllerStart(host, this.controller);
     this.snapshot = new ControllerState(host, this.controller);
@@ -49,6 +59,12 @@ export class LayoutSelection {
   view(): { readonly selected: readonly CardId[]; readonly active: CardId | undefined } {
     return selectionView(this.snapshot.value, this.ordered);
   }
+
+  /** A press on the table header of column `key`; the host draws the new order. */
+  readonly cycleSort = (key: string) => {
+    this.sort = nextTableSort(this.sort, key);
+    this.host.requestUpdate();
+  };
 
   readonly setActive = (id: CardId) => {
     this.controller.setActive(id);
@@ -128,14 +144,13 @@ export class LayoutDrop {
   }
 
   private idOf(event: DragEvent): string | null {
-    if (this.dragged !== null) return this.dragged;
-    const data = event.dataTransfer?.getData(CARD_MIME);
-    return data === undefined || data === "" ? null : data;
+    return carriedCard(event, this.dragged);
   }
 
   /** A drag starts on item `id` (a calendar item). */
   readonly start = (event: DragEvent, id: CardId) => {
     this.dragged = id;
+    whenDragEnds(event, this.end);
     event.dataTransfer?.setData(CARD_MIME, id);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
   };
@@ -147,7 +162,9 @@ export class LayoutDrop {
       const item =
         event.target instanceof Element ? event.target.closest("[data-layout-item]") : null;
       const id = item?.getAttribute("data-layout-item");
-      if (id) this.dragged = id;
+      if (!id) return;
+      this.dragged = id;
+      whenDragEnds(event, this.end);
     },
   };
 

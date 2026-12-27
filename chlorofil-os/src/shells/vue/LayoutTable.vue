@@ -5,12 +5,12 @@
  * column (`data-column`, `aria-sort`) cycles its sort ascending, descending, then the source's
  * order (layouts.ts `useTableSort`); a `TableRow` per item.
  */
-import type { PropType } from "vue";
+import { computed, type PropType } from "vue";
 import type { WorkspaceState } from "@/core";
 import { cn } from "@/lib/cn";
 import { focusRing, layoutTable, layoutTh } from "@/shell-common/classes";
-import type { LayoutItem, TableColumn } from "@/shell-common/layouts";
-import { type LayoutSelection, useTableSort } from "./layouts";
+import { type LayoutItem, type TableColumn, tableRows } from "@/shell-common/layouts";
+import type { LayoutSelection } from "./layouts";
 import type { VueShell } from "./shell";
 import Icon from "./Icon.vue";
 import TableRow from "./TableRow.vue";
@@ -23,11 +23,8 @@ const props = defineProps({
   selection: { type: Object as PropType<LayoutSelection>, required: true },
   label: { type: String, required: true },
 });
-const { sort, rows, cycle } = useTableSort(
-  () => props.state,
-  () => props.items,
-  () => props.columns,
-);
+const { sort, cycle } = props.selection.table;
+const rows = computed(() => tableRows(props.state, props.items, props.columns, sort.value));
 const dirOf = (key: string) => (sort.value?.key === key ? sort.value.dir : undefined);
 const ariaSort = (key: string) => {
   const dir = dirOf(key);

@@ -5,7 +5,7 @@
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
-import type { CardNode, CardTypeDef } from "@/core";
+import type { CardId, CardNode, CardTypeDef } from "@/core";
 import { addEntries, templateChoices } from "@/shell-common/controls";
 import type { MenuEntry } from "@/shell-common/menuEntries";
 import { iconButton } from "./controls";
@@ -30,7 +30,7 @@ export class LitAddButton extends ShellElement {
   declare types: readonly CardTypeDef[];
   declare size: "xs" | "sm";
   declare reason: string | null | undefined;
-  declare onAdd: (() => void) | undefined;
+  declare onAdd: ((id: CardId) => void) | undefined;
 
   private readonly button = new MenuButton(this, () => {
     const choices = this.entries();
@@ -55,10 +55,7 @@ export class LitAddButton extends ShellElement {
         key: entry.type,
         label: entry.label,
         icon: entry.icon,
-        onSelect: () => {
-          this.onAdd?.();
-          this.shell.actions.add(node.id, entry);
-        },
+        onSelect: () => this.shell.actions.add(node.id, entry, this.onAdd),
       }),
     );
   }

@@ -1,10 +1,10 @@
 import { useId, useRef } from "react";
 import { Check, Copy } from "lucide-react";
-import { type CardId, getCardType, selectNode, selectReadOnly } from "@/core";
+import { type CardId, getCardType, selectNode } from "@/core";
 import { copyText } from "@/core/browser/history";
 import { useFlash } from "@/components/hooks";
 import { Button, IconButton, Modal } from "@/components/ui";
-import { useWorkspace, useWorkspaceTree } from "@/bindings/react";
+import { useWorkspaceTree } from "@/bindings/react";
 import { FieldsForm } from "@/components/FieldsForm";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { settingsRows, settingsTitle } from "@/shell-common/settings";
@@ -30,7 +30,6 @@ export function CardSettings({
   onClose: () => void;
 }) {
   const tree = useWorkspaceTree();
-  const state = useWorkspace((s) => s);
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const [copied, flashCopied] = useFlash(2000);
@@ -84,7 +83,7 @@ export function CardSettings({
         </dl>
       ) : null}
       <div className="mt-4 empty:hidden">
-        <FieldsForm cardId={node.id} readOnly={selectReadOnly(state, node.id)} strings={strings} />
+        <FieldsForm cardId={node.id} strings={strings} />
       </div>
       {def?.views.settings ? (
         <div data-chlorofil-card={node.id} className="mt-4 flex flex-col">

@@ -4,9 +4,10 @@
  * `EditableText`: a button showing the title (`hint` its tooltip) that turns into an input on a
  * click or `startEditing` (exposed, the target of `ui.card.beginRename`). Enter or blur commits the
  * trimmed draft through `change`, an unchanged one too; a whitespace-only draft reverts (DS §2.2);
- * the draft is capped at `maxLength` after trimming. Enter and Escape are consumed (the shell must
- * not also zoom out, spec 05-shell §2.4), and focus returns where the edit started, else to the
- * title. Not editable: plain text.
+ * until something is typed the input follows `value`, a typed draft stays when it changes; the draft
+ * is capped at `maxLength` after trimming. Enter and Escape are consumed (the shell must not also
+ * zoom out, spec 05-shell §2.4), and focus returns where the edit started, else to the title. Not
+ * editable: plain text.
  */
 import { nextTick, ref, watch } from "vue";
 import { capTitleDraft, MAX_TITLE_LENGTH } from "@/core";
@@ -24,18 +25,12 @@ const props = defineProps({
 });
 const emit = defineEmits<{ change: [title: string] }>();
 const editing = ref(false);
-const draft = ref(props.value);
+const draft = ref<string | null>(null);
 const input = ref<HTMLInputElement | null>(null);
 const display = ref<HTMLButtonElement | null>(null);
 let returnTo: FocusTarget | null = null;
 let restore = false;
 
-watch(
-  () => props.value,
-  (value) => {
-    draft.value = value;
-  },
-);
 watch(editing, async (now) => {
   await nextTick();
   if (now) {
@@ -52,24 +47,24 @@ watch(editing, async (now) => {
 
 const begin = (from: FocusTarget | null) => {
   returnTo = from;
-  draft.value = props.value;
+  draft.value = null;
   editing.value = true;
 };
 const commit = () => {
   if (!editing.value) return;
-  const next = draft.value.trim();
-  draft.value = next || props.value;
+  const next = (draft.value ?? props.value).trim();
+  draft.value = null;
   editing.value = false;
   if (next) emit("change", next);
 };
 const onKeydown = (event: KeyboardEvent) => {
-  if (event.key !== "Enter" && event.key !== "Escape") return;
+  if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
   event.preventDefault();
   event.stopPropagation();
   restore = true;
   if (event.key === "Enter") commit();
   else {
-    draft.value = props.value;
+    draft.value = null;
     editing.value = false;
   }
 };
@@ -99,7 +94,7 @@ defineExpose({
     :id="textId"
     ref="input"
     :aria-label="label"
-    :value="draft"
+    :value="draft ?? value"
     :class="cn(base, 'bg-transparent text-foreground outline-none', textClass)"
     @input="onInput"
     @blur="commit"

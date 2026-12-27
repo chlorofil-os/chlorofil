@@ -8,7 +8,13 @@
  */
 import { hashFor, routeOf } from "../hashRoute";
 import { type CardId, ROOT_ID, type WorkspaceId } from "../model";
-import { selectDockSlot, selectBinItem, selectBinOf, selectNode } from "../selectors";
+import {
+  selectBinItem,
+  selectBinOf,
+  selectDockSlot,
+  selectNode,
+  selectStageCard,
+} from "../selectors";
 import { watch } from "../store";
 import type { WorkspaceStore } from "../workspace";
 import type { LinkRedemption } from "./shareClient";
@@ -158,6 +164,11 @@ export interface HashSyncOptions {
    * is dispatched at once.
    */
   navigate?: (targetId: CardId, focus: () => void) => void;
+  /**
+   * The hash named leaf card `id`, whose parent is on the stage or in the dock: the shell scrolls
+   * its row into view and focuses it (spec 05-shell §2.10). Called at the start too.
+   */
+  onReveal?: (id: CardId) => void;
 }
 
 /**
@@ -176,10 +187,9 @@ export interface HashSyncOptions {
  * within the active workspace runs through `navigate` (the shell's zoom, decision 205); the start
  * does not. Returns a disposer.
  */
-export function createHashSync(
-  store: WorkspaceStore,
-  { onNotFound, workspaces, redeemLink, onLinkExpired, onSettings, navigate }: HashSyncOptions = {},
-): () => void {
+export function createHashSync(store: WorkspaceStore, options: HashSyncOptions = {}): () => void {
+  const { onNotFound, workspaces, redeemLink, onLinkExpired, onSettings, navigate, onReveal } =
+    options;
   const replace = (hash: string) => history.replaceState(history.state, "", hash);
   let disposed = false;
   let pendingLinks = 0;
@@ -229,8 +239,7 @@ export function createHashSync(
     pendingLinks--;
     if (disposed || location.hash !== hash) return;
     if (card && shown) {
-      replace(here(card.cardId));
-      store.dispatch({ type: "focus", id: card.cardId });
+      focusCard(card.cardId, here(card.cardId));
       return;
     }
     toRoot();
@@ -239,8 +248,9 @@ export function createHashSync(
   };
 
   /**
-   * Card `id` of the active workspace focused, its hash made canonical (`hash`); with `zoom`,
-   * through `navigate`, skipped when the hash has moved on by the time it runs.
+   * Card `id` of the active workspace focused, its hash made canonical (`hash`; a leaf's becomes its
+   * parent's, and the leaf is revealed); with `zoom`, through `navigate`, skipped when the hash has
+   * moved on by the time it runs.
    */
   const focusCard = (id: CardId, hash: string, zoom = false) => {
     const { tree } = store.getState();
@@ -250,18 +260,27 @@ export function createHashSync(
       return;
     }
     const item = selectBinItem(tree, id);
-    const shown = (item && selectBinOf(tree, item.id)?.id) ?? id;
-    const { ui } = store.getState();
-    const { focusId } = ui;
-    if (selectDockSlot(ui, id) !== undefined) {
+    const stage = item ? id : selectStageCard(tree, id);
+    const shown = (item && selectBinOf(tree, item.id)?.id) ?? stage;
+    const reveal = () => {
+      if (stage !== id) onReveal?.(id);
+    };
+    const { focusId } = store.getState().ui;
+    if (selectDockSlot(store.getState(), stage) !== undefined) {
       replace(here(focusId));
+      reveal();
       return;
     }
     const canonical = shown === id ? hash : here(shown);
     if (location.hash !== canonical) replace(canonical);
-    if (id === focusId) return;
+    if (stage === focusId) {
+      reveal();
+      return;
+    }
     const focus = () => {
-      if (!disposed && location.hash === canonical) store.dispatch({ type: "focus", id });
+      if (disposed || location.hash !== canonical) return;
+      store.dispatch({ type: "focus", id });
+      reveal();
     };
     if (zoom && navigate) navigate(shown, focus);
     else focus();
@@ -291,9 +310,10 @@ export function createHashSync(
    * trash's, which the focus redirects to (spec 02-card-types §4), so Back never returns to it. A
    * hash naming the focused card (this sync's own push) dispatches nothing, which keeps
    * `ui.binItem`. One naming the docked card is put back to the focus: that card is never the stage
-   * card (spec 05-shell §1.2 "Dock"). Not found, and any hash that is no URL of spec 05-shell §2.5
-   * (`#/c/` without an id, a bad percent-escape, extra segments, an unknown path): the URL is
-   * rewritten to root before focusing it and `onNotFound` reports it.
+   * card (spec 05-shell §1.2 "Dock"). One naming a leaf becomes its parent's (or the focus's, with
+   * the parent docked) and reveals the leaf. Not found, and any hash that is no URL of spec
+   * 05-shell §2.5 (`#/c/` without an id, a bad percent-escape, extra segments, an unknown path): the
+   * URL is rewritten to root before focusing it and `onNotFound` reports it.
    */
   const applyHash = (zoom: boolean) => {
     if (onSettings && location.hash === SETTINGS_CHANNELS) {

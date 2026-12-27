@@ -993,17 +993,15 @@ export function summaryNow(): string {
   return clock().toISOString();
 }
 
-/** A card's data as its type reads it: function references evaluated (spec 02-card-types §2.5). */
-export function readableData(def: CardTypeDef, data: unknown, now: string): unknown {
-  return evaluate(data, { now, ...(def.functions ? { policy: def.functions } : {}) });
-}
-
 /**
- * The data `summarize` and `locked` see (spec 01-model §8): every private path removed, at every
- * grant, then function references evaluated.
+ * A card's data as its type's functions get it (spec 02-card-types §2.1, spec 01-model §8): every
+ * private path removed, at every grant, then function references evaluated.
  */
 export function publicData(def: CardTypeDef, data: unknown, now: string): unknown {
-  return readableData(def, stripPaths(data, def.privatePaths), now);
+  return evaluate(stripPaths(data, def.privatePaths), {
+    now,
+    ...(def.functions ? { policy: def.functions } : {}),
+  });
 }
 
 /** Whether cards of `type` are archive bins (spec 01-model §4, decision 159). */
@@ -1132,7 +1130,7 @@ export function describeText(node: CardNode): string {
   try {
     text =
       def?.describe && dataValid(def, node.data)
-        ? def.describe(readableData(def, node.data, summaryNow()))
+        ? def.describe(publicData(def, node.data, summaryNow()))
         : "";
   } catch (error) {
     console.error(error);

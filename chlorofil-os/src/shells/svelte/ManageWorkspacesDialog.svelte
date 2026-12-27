@@ -17,6 +17,7 @@
     dialogTabActive,
     dialogTabList,
     fieldInput,
+    rootTypeSelect,
     workspaceActiveBadge,
     workspaceRow,
     workspaceRowDelete,
@@ -25,9 +26,9 @@
   } from "@/shell-common/classes";
   import { fill } from "@/shell-common/strings";
   import { membersOffered } from "@/shell-common/tenancy";
-  import type { WorkspaceRow } from "@/shell-common/workspaces";
+  import { rootTypeChoices, type WorkspaceRow } from "@/shell-common/workspaces";
   import { inputValue, textButton, useManageWorkspaces } from "./dialogs.svelte";
-  import { watch } from "./reactive.svelte";
+  import { currentOf, watch } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import Icon from "./Icon.svelte";
@@ -43,11 +44,24 @@
   const { strings } = shell.context.config;
   const close = () => onclose?.();
   const manage = useManageWorkspaces(shell, create, close);
+  const rootTypes = rootTypeChoices(shell.workspaces, strings);
   const uid = $props.id();
   const titleId = `${uid}-title`;
   const TABS = ["workspaces", "members"] as const;
   let tab: (typeof TABS)[number] = $state("workspaces");
-  const withMembers = membersOffered(shell.context.registry);
+  const { registry } = shell.context;
+  const offered = currentOf(
+    () => membersOffered(registry),
+    (changed) => {
+      const offTools = registry.onListChanged(changed);
+      const offRoot = shell.workspaces?.root.subscribe(changed);
+      return () => {
+        offTools();
+        offRoot?.();
+      };
+    },
+  );
+  const withMembers = $derived(offered.current);
   const members = $derived(withMembers && tab === "members");
   let titleInput: HTMLInputElement | undefined = $state();
   let newButton: HTMLButtonElement | undefined = $state();
@@ -92,9 +106,9 @@
       manage.cancelRename();
     }
   };
-  const submitCreate = (event: SubmitEvent) => {
+  const submitCreate = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();
-    manage.submitCreate();
+    manage.submitCreate(event.currentTarget);
   };
 </script>
 
@@ -159,6 +173,20 @@
         value={manage.newTitle}
         oninput={setNewTitle}
       />
+      {#if rootTypes}
+        <select
+          name="rootType"
+          data-new-workspace-root-type=""
+          class={rootTypeSelect}
+          aria-label={strings.newWorkspaceRootType}
+        >
+          {#each rootTypes.options as type (type.value)}
+            <option value={type.value} selected={type.value === rootTypes.value}>
+              {type.label}
+            </option>
+          {/each}
+        </select>
+      {/if}
       <button type="submit" class={textButton("primary")}>{strings.addWorkspace}</button>
       <button type="button" class={textButton("ghost")} onclick={cancelCreate}>
         {strings.cancel}

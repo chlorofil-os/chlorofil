@@ -4,11 +4,13 @@
  * commits, Escape cancels; both are consumed (`preventDefault`), so the shell's key controller
  * does not also zoom out (spec 05-shell §2.4); blur commits, in a microtask: a re-render inside a
  * store listener that removes the input blurs it, and a tool call from there is refused
- * (`ReentrantCall`). Focus returns to the title after Enter or Escape. The draft is held to 200
- * characters after trimming (`capTitleDraft`).
+ * (`ReentrantCall`). After Enter or Escape focus returns where the rename started
+ * (`returnTarget`), else to the title. The draft is held to 200 characters after trimming
+ * (`capTitleDraft`).
  */
 import { capTitleDraft } from "@/core";
 import { cn } from "@/lib/cn";
+import { deepActiveElement } from "@/shell-common/dialog";
 import { h } from "@/shell-common/dom";
 
 const BASE = "block w-full truncate text-left text-sm";
@@ -40,6 +42,31 @@ export interface TitleTargets {
 /** The targets of a card without a workspace shell: nothing to bind to. */
 export const NO_TITLE_TARGETS: TitleTargets = { bind: () => () => undefined };
 
+/** The card frames `el` is drawn in, the nearest first, through slots and shadow roots. */
+function cardsAround(el: Element): Element[] {
+  const cards: Element[] = [];
+  let at: Element | null = el;
+  while (at) {
+    if (at.matches("[data-chlorofil-card]")) cards.push(at);
+    const root: Node = at.getRootNode();
+    at = at.assignedSlot ?? at.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+  }
+  return cards;
+}
+
+/**
+ * Where focus goes back after a rename that started on `from`, as in every shell: `from` inside the
+ * title's own card, or a visible control outside every card (a docked panel's row); else null (the
+ * title).
+ */
+function returnTarget(from: HTMLElement | null, title: Element): HTMLElement | null {
+  if (!from || from === document.body) return null;
+  const cards = cardsAround(from);
+  const [own] = cardsAround(title);
+  if (own && cards.includes(own)) return from;
+  return cards.length === 0 && from.checkVisibility() ? from : null;
+}
+
 export class EditableTitle {
   /** Holds the button, text or input. */
   readonly element: HTMLSpanElement;
@@ -48,6 +75,7 @@ export class EditableTitle {
   #input: HTMLInputElement | null = null;
   #display: HTMLElement | null = null;
   #displayEditable = false;
+  #returnTo: HTMLElement | null = null;
 
   constructor(private readonly options: EditableTitleOptions) {
     this.element = h("span", { class: "block min-w-0" });
@@ -58,8 +86,8 @@ export class EditableTitle {
   }
 
   /**
-   * Shows `value`. While editing, the draft stays until the title changes: a new title (a rename
-   * from elsewhere) replaces the draft, as the React shell's `EditableText` does.
+   * Shows `value`. While editing, a new title (a rename from elsewhere) replaces the draft, so
+   * leaving the field keeps the new title, not a stale draft (web-components-parity-b V7).
    */
   set(value: string, editable: boolean): void {
     const changed = value !== this.#value;
@@ -76,6 +104,12 @@ export class EditableTitle {
       this.#input.focus();
       return true;
     }
+    this.#begin(returnTarget(deepActiveElement(), this.element));
+    return true;
+  }
+
+  #begin(returnTo: HTMLElement | null): void {
+    this.#returnTo = returnTo;
     const { id, className, label } = this.options;
     const input = h("input", {
       id,
@@ -88,6 +122,7 @@ export class EditableTitle {
       if (capped !== input.value) input.value = capped;
     });
     input.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
       if (event.key === "Enter") {
         event.preventDefault();
         this.#finish(true, true);
@@ -102,7 +137,6 @@ export class EditableTitle {
     this.element.replaceChildren(input);
     input.focus();
     input.select();
-    return true;
   }
 
   #finish(commit: boolean, refocus: boolean): void {
@@ -122,7 +156,7 @@ export class EditableTitle {
     const display = this.#display;
     display.textContent = this.#value;
     if (this.element.firstChild !== display) this.element.replaceChildren(display);
-    if (focus) requestAnimationFrame(() => display.focus());
+    if (focus) (this.#returnTo?.isConnected ? this.#returnTo : display).focus();
   }
 
   #makeDisplay(): HTMLElement {
@@ -136,7 +170,7 @@ export class EditableTitle {
     });
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      this.startEditing();
+      this.#begin(null);
     });
     return button;
   }

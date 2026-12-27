@@ -58,7 +58,7 @@
       </dl>
     {/if}
     <div class="mt-4 empty:hidden">
-      <FieldsForm {shell} cardId={node.id} readOnly={settings.readOnly} />
+      <FieldsForm {shell} cardId={node.id} />
     </div>
     {#if settings.view}
       <SettingsView {shell} cardId={node.id} view={settings.view} />

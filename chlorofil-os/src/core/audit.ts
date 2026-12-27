@@ -3,9 +3,10 @@
  * tool call that changed cards; undo turns the newest entry back into an `applyRecords` action.
  * Persisted per device by core/browser/storage.ts through the debounced save loop.
  */
-import { isUiAction } from "./access";
+import { isUiAction, type UiAction } from "./access";
 import { snapshotOf, subtreeIds } from "./cardInfo";
 import type { Caller } from "./commandTypes";
+import { changedDockTabs } from "./dock";
 import { isJsonValue, isPlainObject, jsonEqual, type JsonValue, stringProp } from "./jsonSchema";
 import { type CardId, type CardNode, type CardSnapshot, ROOT_ID } from "./model";
 import { selectBinOf, selectInBin, selectNode, selectTrash } from "./selectors";
@@ -63,13 +64,27 @@ export const CHANGED_SINCE = "Changed since; cannot undo";
 /**
  * Cards whose snapshots an accepted action changed (spec 07-commands §7): the renamed, created,
  * moved, trashed, archived or restored card (ids from the action); for `delete` the whole subtree;
- * for `copy` every copied card (the copy of the source and everything inside it). UI-only actions
+ * for `copy` every copied card (the copy of the source and everything inside it); for `dock` and
+ * `undock` the tab's link, created or deleted (§5.3, decision 247). A dock tab that goes with the
+ * card it shows counts with it, so undo brings both back. UI-only actions
  * and `replaceWorkspace` (import, not undoable) touch no card and are not logged, nor are cards
  * that were in a bin when deleted, or the trash itself: a permanent delete is not undoable (spec
  * 02-card-types §4, 05-shell §4.6).
  */
 export function touchedBy(action: WorkspaceAction, before: CardNode, after: CardNode): CardId[] {
   if (isUiAction(action)) return [];
+  const tabs = changedDockTabs(before, after);
+  if (action.type === "dock" || action.type === "undock") return tabs;
+  const cards = touchedCards(action, before, after);
+  return cards.length === 0 ? [] : [...new Set([...cards, ...tabs])];
+}
+
+/** The cards themselves an action other than a UI or dock one changed (`touchedBy`). */
+function touchedCards(
+  action: Exclude<WorkspaceAction, UiAction | { type: "dock" | "undock" }>,
+  before: CardNode,
+  after: CardNode,
+): CardId[] {
   switch (action.type) {
     case "rename":
     case "setData":

@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import {
   type CardNode,
   type LayoutSpec,
@@ -26,7 +26,9 @@ import {
   type LayoutItem,
   layoutOrder,
   layoutSource,
+  nextTableSort,
   tableColumns,
+  type TableSort,
   valueText,
 } from "@/shell-common/layouts";
 import { binDetails } from "@/shell-common/binFacts";
@@ -72,9 +74,10 @@ export function CardLayout({ ownerId, spec, actions, renderTiles }: CardLayoutPr
   const state = useWorkspace(selectState);
   const { strings } = actions.config;
   const source = useMemo(() => layoutSource(state, ownerId, spec), [state, ownerId, spec]);
+  const [sort, setSort] = useState<TableSort | null>(null);
   const ordered = useMemo(
-    () => layoutOrder(state, source, spec, strings),
-    [state, source, spec, strings],
+    () => layoutOrder(state, source, spec, strings, sort),
+    [state, source, spec, strings, sort],
   );
   const selection = useLayoutSelection(ordered);
   const owner = selectNode(state.tree, ownerId);
@@ -166,6 +169,8 @@ export function CardLayout({ ownerId, spec, actions, renderTiles }: CardLayoutPr
             state={state}
             items={items}
             columns={columns}
+            sort={sort}
+            onSort={(key) => setSort((current) => nextTableSort(current, key))}
             actions={actions}
             selection={selection}
             label={label}

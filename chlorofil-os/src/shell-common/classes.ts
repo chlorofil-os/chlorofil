@@ -849,6 +849,9 @@ export const dialogTabActive = "border-border border-b-card bg-card text-foregro
 /** The tenant picker heading Manage workspaces and the empty state (decision 317). */
 export const tenantPickerSelect = `${fieldSelect} min-w-40`;
 
+/** The New workspace form's root type select (decision 298). */
+export const rootTypeSelect = `${fieldSelect} w-32 shrink-0`;
+
 /** A member row's role select and the invite form's (decision 318). */
 export const memberRoleSelect = `${fieldSelect} w-28 shrink-0`;
 

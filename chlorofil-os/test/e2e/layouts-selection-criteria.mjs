@@ -4,7 +4,11 @@
  * exit criterion n; C11 repeats 1, 6, 7 and 8 in the Web Components shell (W1, W6, W7, W8). C12
  * (W12 in the Web Components shell) is decision 201: grid tiles, board tiles, calendar items and
  * timeline bars are selectable as list rows are. C13 / W13 the layout picker's structured controls
- * in each shell (decision 202). The unit
+ * in each shell (decision 202). W14–W16 a redraw keeps the Web Components
+ * shell's controls and tiles: a table cell's draft, mounted tiles, keyboard focus. C14 / W17 a board
+ * or calendar drop acts on the card it carries. C15 / W18 Settings mounts no settings view of the
+ * type on invalid data. C16 the form of `ctx.mountFields` is disabled on a card the caller may only
+ * view; C19 it speaks the app's strings. The unit
  * side is test/unit/core/{workspace,audit,rules,jsonSchema,navTools}.test.ts (in `npm run check`).
  *
  * Runs on the dev server: the React shell at `/` and `<chlorofil-workspace>` at
@@ -504,6 +508,28 @@ async function leafCheck(id, page, kind) {
     ok: !edit.isError && entry?.tool === "card.fxls-entry.edit",
     detail: J({ edit: edit.text.slice(0, 60), tool: entry?.tool }),
   }));
+  await focus(page, "root");
+  const before = await page.evaluate((leaf) => {
+    document.activeElement?.blur();
+    const { length } = window.history;
+    window.location.hash = `#/c/${leaf}`;
+    return length;
+  }, t.E2);
+  const atLink = await until(async () => {
+    const now = await page.evaluate(() => ({
+      hash: window.location.hash,
+      length: window.history.length,
+      row: window.__fxls.active()?.getAttribute?.("data-layout-item") ?? null,
+    }));
+    return now.row === t.E2 && (await stageOf(page)) === t.P ? now : null;
+  });
+  await R.check(
+    `${id}e a pasted URL of the leaf puts its parent on the stage, in the URL too, and focuses its row, with no further history entry`,
+    () => ({
+      ok: !!atLink?.hash.endsWith(`/c/${t.P}`) && atLink.length === before + 1,
+      detail: J({ before, atLink }),
+    }),
+  );
   return t;
 }
 
@@ -1078,6 +1104,359 @@ await block("C13", "react", async ({ page }) => {
 });
 await block("W13", "wc", async ({ page }) => {
   await pickerControlsCheck("W13", page);
+});
+
+/** Marks the first element of `selector` in the page, so that `isMarked` can tell a new one. */
+const mark = (page, selector) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      el.__fxlsMark = true;
+    });
+const isMarked = (page, selector) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => el.__fxlsMark === true);
+
+await block("W14", "wc", async ({ page }) => {
+  const t = await seed(page);
+  await call(page, "workspace.card.setData", {
+    cardId: t.P,
+    data: { ...layoutData("table"), fieldsFor: { "fxls-item": FIELDS } },
+  });
+  await focus(page, t.P);
+  const cell = page.locator(`main [data-layout-item="${t.I1}"] input[type="number"]`).first();
+  await cell.waitFor({ timeout: 4000 });
+  await cell.click();
+  await page.keyboard.type("4");
+  await call(page, "workspace.card.rename", { cardId: t.I2, title: "Item two renamed" });
+  const renamed = await until(async () =>
+    (await page.locator(`main [data-layout-item="${t.I2}"]`).innerText()).includes("renamed"),
+  );
+  await page.keyboard.type("2");
+  const draft = await cell.inputValue();
+  await page.keyboard.press("Enter");
+  const saved = await until(async () => (await get(page, t.I1))?.data?.fields?.estimate === 42);
+  await R.check("W14 a table cell keeps its draft and focus while another card changes", () => ({
+    ok: !!renamed && draft === "42" && !!saved,
+    detail: J({ renamed, draft, saved }),
+  }));
+});
+
+await block("W15", "wc", async ({ page }) => {
+  const t = await seed(page);
+  const Q = await create(page, "root", "query", {
+    title: "All items",
+    data: { types: ["fxls-item"], where: [], layout: "grid" },
+  });
+  const kept = {};
+  const probe = async (name, selector) => {
+    await page.locator(selector).first().waitFor({ timeout: 4000 });
+    await page
+      .locator(selector)
+      .first()
+      .evaluate((el) => {
+        const host = el.getRootNode().host;
+        const box = host.parentElement;
+        window.__fxlsMoves = 0;
+        window.__fxlsWatch = new MutationObserver((l) => (window.__fxlsMoves += l.length));
+        window.__fxlsWatch.observe(box, { childList: true });
+        box.__fxlsMark = true;
+      });
+    await call(page, "ui.selection.set", { cardIds: [t.I2] });
+    await frames(page, 3);
+    kept[name] = await page
+      .locator(selector)
+      .first()
+      .evaluate((el) => {
+        window.__fxlsWatch.disconnect();
+        const box = el.getRootNode().host.parentElement;
+        return box.__fxlsMark === true && window.__fxlsMoves === 0;
+      });
+    await call(page, "ui.selection.clear");
+  };
+  await focus(page, Q);
+  await probe("query", `main [data-layout="grid"] article[data-chlorofil-card="${t.I1}"]`);
+  await focus(page, t.P);
+  await setLayout(page, t.P, "grid", { group: { fact: "status" } });
+  await probe("grouped", `main [data-layout-group] article[data-chlorofil-card="${t.I1}"]`);
+  await setLayout(page, t.P, "board");
+  await probe("board", `main [data-lane] article[data-chlorofil-card="${t.I1}"]`);
+  await R.check(
+    "W15 the tiles of a query grid, a grouped grid and a board stay mounted when the selection changes",
+    () => ({ ok: kept.query && kept.grouped && kept.board, detail: J(kept) }),
+  );
+});
+
+await block("W16", "wc", async ({ page }) => {
+  const t = await seed(page);
+  await focus(page, t.P);
+  const focusKept = {};
+  const press = async (name, selector) => {
+    await page.locator(selector).first().focus();
+    await mark(page, selector);
+    await page.keyboard.press("Enter");
+    await frames(page, 3);
+    focusKept[name] =
+      (await isMarked(page, selector)) &&
+      (await page
+        .locator(selector)
+        .first()
+        .evaluate((el) => window.__fxls.active() === el));
+  };
+  await setLayout(page, t.P, "table");
+  await press("sort", "main th button[data-column]");
+  await setLayout(page, t.P, "calendar");
+  await press("month", 'main button[aria-label="Next month"]');
+  await setLayout(page, t.P, "list");
+  await call(page, "ui.selection.set", { cardIds: [t.I1, t.I2] });
+  await press("bulk", 'main [data-bulk="batch:bump"]');
+  await R.check(
+    "W16 a sort header, a month button and a bulk button keep keyboard focus when pressed",
+    () => ({ ok: focusKept.sort && focusKept.month && focusKept.bulk, detail: J(focusKept) }),
+  );
+});
+
+/**
+ * Drags `stale` in `layout` and moves it into `parentId` mid-drag (its tile leaves the layout
+ * before `dragend`), or without `parentId` starts the drag on its title, which the tile cancels (no
+ * `dragend` follows); then drops plain text and card `carried` from outside on `toSel`. Resolves
+ * to both cards' `fact` after each drop.
+ */
+async function dropAfterStaleDrag(page, { parentId, layout, stale, carried, fact, toSel }) {
+  const facts = async () => {
+    const out = [];
+    for (const c of [stale, carried]) out.push((await get(page, c))?.summary?.facts?.[fact]);
+    return out;
+  };
+  const item = page.locator(`main [data-layout="${layout}"] [data-layout-item="${stale}"]`);
+  await item.waitFor({ timeout: 4000 });
+  await settleAnimations(page);
+  if (!parentId) await item.locator("[data-no-drag]").first().dispatchEvent("pointerdown");
+  const source = layout === "board" ? item.locator("article").first() : item;
+  const cancelled = await source.evaluate((el) => {
+    const init = { bubbles: true, cancelable: true, composed: true };
+    init.dataTransfer = new DataTransfer();
+    window.__endDrag = () => el.dispatchEvent(new DragEvent("dragend", init));
+    return !el.dispatchEvent(new DragEvent("dragstart", init));
+  });
+  await frames(page, 4);
+  if (parentId) {
+    await call(page, "workspace.card.move", { cardId: stale, newParentId: parentId });
+    await item.waitFor({ state: "detached", timeout: 4000 });
+    await page.evaluate(() => window.__endDrag());
+  }
+  const drop = (type, text) =>
+    page
+      .locator(toSel)
+      .first()
+      .evaluate(
+        async (el, [type, text]) => {
+          const init = { bubbles: true, cancelable: true, composed: true };
+          init.dataTransfer = new DataTransfer();
+          init.dataTransfer.setData(type, text);
+          for (const name of ["dragover", "drop"]) {
+            el.dispatchEvent(new DragEvent(name, init));
+            await new Promise((done) => requestAnimationFrame(done));
+          }
+        },
+        [type, text],
+      );
+  const before = await facts();
+  await drop("text/plain", "not a card");
+  await frames(page, 6);
+  const afterText = await facts();
+  await drop("application/x-chlorofil-card", carried);
+  await until(async () => J(await facts()) !== J(before));
+  await frames(page, 6);
+  return { cancelled, before, afterText, afterCard: await facts() };
+}
+
+async function carriedDropCheck(id, page) {
+  const right = (seen, to) =>
+    J(seen.afterText) === J(seen.before) && J(seen.afterCard) === J([seen.before[0], to]);
+  const t = await seed(page);
+  await focus(page, t.P);
+  await setLayout(page, t.P, "board");
+  const title = await dropAfterStaleDrag(page, {
+    layout: "board",
+    stale: t.I4,
+    carried: t.I1,
+    fact: "status",
+    toSel: `main [data-lane='"doing"']`,
+  });
+  await R.check(
+    `${id}c nor on a card whose drag the tile cancelled (a press on its title, which sends no dragend)`,
+    () => ({ ok: title.cancelled && right(title, "doing"), detail: J(title) }),
+  );
+  const board = await dropAfterStaleDrag(page, {
+    parentId: t.X,
+    layout: "board",
+    stale: t.I1,
+    carried: t.I2,
+    fact: "status",
+    toSel: `main [data-lane='"done"']`,
+  });
+  await setLayout(page, t.P, "calendar", { dropAction: "setDue" });
+  const calendar = await dropAfterStaleDrag(page, {
+    parentId: t.X,
+    layout: "calendar",
+    stale: t.I4,
+    carried: t.I3,
+    fact: "due",
+    toSel: `main [data-day="${day(15)}"]`,
+  });
+  for (const [part, layout, seen, to] of [
+    ["a", "board lane", board, "done"],
+    ["b", "calendar day", calendar, day(15)],
+  ]) {
+    await R.check(
+      `${id}${part} a drop on a ${layout} acts on the card it carries, not on one dragged earlier whose tile left mid-drag; a drop without a card does nothing`,
+      () => ({ ok: right(seen, to), detail: J(seen) }),
+    );
+  }
+}
+
+await block("C14", "react", async ({ page }) => {
+  await carriedDropCheck("C14", page);
+});
+await block("W17", "wc", async ({ page }) => {
+  await carriedDropCheck("W17", page);
+});
+
+async function invalidSettingsCheck(id, page) {
+  await page.evaluate(async () => {
+    const core = await import("/src/core/index.ts");
+    const view = (text) => ({
+      mount: (el) => {
+        el.textContent = text;
+        return { update() {}, unmount() {} };
+      },
+    });
+    const def = {
+      type: "fxls-strict",
+      label: "Strict",
+      icon: { name: "file-text" },
+      defaultData: () => ({ ok: true }),
+      isValid: (d) => typeof d === "object" && d !== null,
+      acceptsChildren: false,
+      summarize: () => ({ text: "strict" }),
+      views: { thumbnail: view("thumb"), full: view("full"), settings: view("own settings") },
+    };
+    const remove = core.registerCardType(def);
+    window.__stricter = () => {
+      remove();
+      core.registerCardType({ ...def, isValid: (d) => d?.ok === true });
+    };
+  });
+  const valid = await create(page, "root", "fxls-strict", { data: { ok: true } });
+  const invalid = await create(page, "root", "fxls-strict", { data: { ok: false } });
+  await page.evaluate(() => window.__stricter());
+  const shows = async (cardId) => {
+    await call(page, "ui.settings.open", { cardId });
+    const dialog = page.locator("dialog:not([data-exit-copy])[open]");
+    await dialog.locator("[data-settings-uuid]").waitFor({ timeout: 4000 });
+    await frames(page, 6);
+    const shown = (await dialog.innerText()).includes("own settings");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached", timeout: 4000 });
+    return shown;
+  };
+  const seen = { valid: await shows(valid), invalid: await shows(invalid) };
+  await R.check(
+    `${id} Settings mounts the type's settings view on data the type accepts, not on invalid data`,
+    () => ({ ok: seen.valid && !seen.invalid, detail: J(seen) }),
+  );
+}
+
+await block("C15", "react", async ({ page }) => {
+  await invalidSettingsCheck("C15", page);
+});
+await block("W18", "wc", async ({ page }) => {
+  await invalidSettingsCheck("W18", page);
+});
+
+/**
+ * Focuses a new card whose full view hands an element to `ctx.mountFields`, its schema one text
+ * field `note`; resolves to that field's input, drawn.
+ */
+async function formedStage(page) {
+  await page.evaluate(async () => {
+    const core = await import("/src/core/index.ts");
+    const thumbnail = { mount: () => ({ update() {}, unmount() {} }) };
+    core.registerCardType({
+      type: "fxls-formed",
+      label: "Formed",
+      icon: { name: "file-text" },
+      defaultData: () => ({}),
+      isValid: (d) => typeof d === "object" && d !== null,
+      acceptsChildren: false,
+      fields: true,
+      summarize: () => ({ text: "formed" }),
+      views: {
+        thumbnail,
+        full: {
+          mount: (el, ctx) => {
+            const place = document.createElement("div");
+            place.dataset.formPlace = "";
+            el.append(place);
+            const form = ctx.mountFields?.(place);
+            return { update() {}, unmount: () => form?.unmount() };
+          },
+        },
+      },
+    });
+  });
+  const parent = await create(page, "root", "container", { title: "Formed" });
+  const schema = { type: "object", properties: { note: { type: "string", title: "Note" } } };
+  await call(page, "workspace.card.setData", {
+    cardId: parent,
+    data: { fieldsFor: { "fxls-formed": schema } },
+  });
+  await focus(page, await create(page, parent, "fxls-formed"));
+  const input = page.locator('main [data-form-place] input[data-field="note"]');
+  await input.waitFor({ timeout: 4000 });
+  return input;
+}
+
+await block("C16", "react", async ({ page }) => {
+  const input = await formedStage(page);
+  const editor = await input.isDisabled();
+  const viewer = await until(async () => {
+    await page.evaluate(() =>
+      window.__chlorofil.mount.store.dispatch({
+        type: "setSyncStatus",
+        status: {
+          state: "saved",
+          pending: 0,
+          conflicts: [],
+          access: { roles: { root: "viewer" } },
+        },
+      }),
+    );
+    await frames(page, 3);
+    return input.isDisabled();
+  });
+  await R.check(
+    "C16 ctx.mountFields draws disabled controls on a card the caller may only view, working ones otherwise",
+    () => ({ ok: !editor && !!viewer, detail: J({ editor, viewer }) }),
+  );
+});
+
+await block("C19", "react", async ({ page }) => {
+  const url = new URL(page.url());
+  url.searchParams.set("strings", J({ fieldsHeading: "Angaben" }));
+  await page.goto(url.href, { waitUntil: "load" });
+  await page.waitForFunction(() => !!window.__fxls?.registry(), null, { timeout: 15000 });
+  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
+  await formedStage(page);
+  const heading = await page.locator("main [data-form-place] [data-fields-form] h3").innerText();
+  await R.check("C19 the form of ctx.mountFields speaks the app's strings", () => ({
+    ok: heading === "Angaben",
+    detail: J({ heading }),
+  }));
 });
 
 consoleCheck(

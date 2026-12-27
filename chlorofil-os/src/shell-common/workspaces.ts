@@ -15,7 +15,7 @@ import { type AppInbox, createAppInbox } from "@/core/assistant/appInbox";
 import type { HashWorkspaces } from "@/core/browser/history";
 import type { ShareApi } from "@/core/browser/shareClient";
 import { toolReason } from "./controls";
-import { fill, type ShellStrings } from "./strings";
+import { fill, type ShellStrings, typeNameOf } from "./strings";
 
 /** Opens workspace `id` (a registry call); true once it is the active one. */
 export async function openWorkspace(registry: CommandRegistry, id: WorkspaceId): Promise<boolean> {
@@ -115,6 +115,40 @@ export function workspaceRows(
   }));
 }
 
+/** The New workspace form's root type select: its options and the one chosen first. */
+export interface RootTypeChoices {
+  readonly value: string;
+  readonly options: readonly { readonly value: string; readonly label: string }[];
+}
+
+/**
+ * The root types a new workspace may have (spec 05-shell §1.3, decision 298), the mount's
+ * `rootType` chosen; null with one, so the form shows no select.
+ */
+export function rootTypeChoices(
+  handle: Pick<WorkspacesHandle, "rootType" | "rootTypes"> | null | undefined,
+  strings: ShellStrings,
+): RootTypeChoices | null {
+  if (!handle || handle.rootTypes.length < 2) return null;
+  return {
+    value: handle.rootType,
+    options: handle.rootTypes.map((type) => ({ value: type, label: typeNameOf(strings, type) })),
+  };
+}
+
+/**
+ * The New workspace form's `workspace.directory.create` arguments: the title unless blank and,
+ * when `form` has the root type select (named `rootType`), its value.
+ */
+export function newWorkspaceArgs(title: string, form: HTMLFormElement): Record<string, string> {
+  const trimmed = title.trim();
+  const rootType = new FormData(form).get("rootType");
+  return {
+    ...(trimmed ? { title: trimmed } : {}),
+    ...(typeof rootType === "string" ? { rootType } : {}),
+  };
+}
+
 /**
  * The share API of whichever workspace is active (spec 06-persistence-sync §9.3): each call goes to
  * the active workspace's adapter, so a shell that wires share once follows a switch; null when
@@ -135,6 +169,29 @@ export function activeShare(handle: WorkspacesHandle): ShareApi | null {
     createLink: (cardId, role, expiresAt) => share().createLink(cardId, role, expiresAt),
     revokeLink: (cardId, linkId) => share().revokeLink(cardId, linkId),
     redeem: handle.redeem,
+  };
+}
+
+/**
+ * Follows the active workspace's backend capabilities (decision 129): `onCaps` on each change of
+ * the active workspace's own services (each workspace has its own client), moved to the new
+ * workspace's on a switch, where `onSwitch` runs. Returns the stop.
+ */
+export function followCapabilities(
+  handle: WorkspacesHandle,
+  onCaps: () => void,
+  onSwitch: () => void,
+): () => void {
+  const follow = () => handle.storage.get().workspace.services?.onCapabilities(onCaps);
+  let off = follow();
+  const offSwitch = handle.storage.subscribe(() => {
+    off?.();
+    off = follow();
+    onSwitch();
+  });
+  return () => {
+    offSwitch();
+    off?.();
   };
 }
 

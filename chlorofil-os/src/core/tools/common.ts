@@ -6,6 +6,7 @@ import { readOnlyRefusal, selectReadOnly } from "../access";
 import type { ToolAnnotations, ToolEnv } from "../commandTypes";
 import { ToolError } from "../toolResults";
 import { capabilitiesOf, type CardId, type CardNode, type WorkspaceState } from "../model";
+import { MAX_TITLE_LENGTH } from "../naming";
 import { selectNode } from "../selectors";
 import { isRefusal, NOT_FOUND, type Refusal, refuse } from "../refusal";
 import { editProblem } from "../rules";
@@ -67,6 +68,16 @@ export function renamable(state: WorkspaceState, id: CardId): true | Refusal {
   return capabilitiesOf(node).canRename
     ? true
     : refuse("notRenamable", "This card cannot be renamed");
+}
+
+/**
+ * A title longer than `MAX_TITLE_LENGTH` characters (code points) once trimmed, as the schema
+ * check would word it (`invalidArguments`); a blank one is the caller's to handle.
+ */
+export function titleProblem(title: string | undefined): true | Refusal {
+  if (title === undefined || Array.from(title.trim()).length <= MAX_TITLE_LENGTH) return true;
+  const details = `/title must have at most ${MAX_TITLE_LENGTH} characters once trimmed`;
+  return refuse("invalidArguments", `Invalid arguments: ${details}`, { details });
 }
 
 /** The card, or a `ToolError` (for handlers, after `canCall` passed on the same state). */

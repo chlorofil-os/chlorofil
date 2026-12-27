@@ -18,8 +18,8 @@ export interface FnRef { fn: string; args: JsonValue }       // a function refer
 ```
 
 `data`, facts, filters and tool arguments hold any `JsonValue` (decision 148). An object whose only
-key is `ref` (a string) is a `CardRef`; an object whose keys are exactly `fn` (a string) and `args`
-is an `FnRef`. Both stay plain JSON: synced, exported, audited and diffed like any value.
+key is `ref` (a string) is a `CardRef`; one whose keys are exactly `fn` (a string) and `args` is an
+`FnRef`. Both stay plain JSON: synced, exported, audited and diffed like any value.
 
 ### 1.2 Card node
 
@@ -52,25 +52,25 @@ export interface CardNode {
 }
 ```
 
-- `tile` (decision 214): the card's own span in its parent's grid, set by
-  `workspace.card.setTile` with `tiles.storage: "card"` (the same in every parent; with
-  `"parent"` the span goes in the parent's grid option `childSpans` instead, 03-views §3.1).
-  Absent = the parent's `childSpans` entry, else the type's `tileSpan` (02-card-types §2.1).
-  It may also carry `shape` (decision 257) and `bp: { [breakpoint]: { cols, rows } }` (decision
-  260); a shape or breakpoint edit on a card without `tile` stores the base span it had.
-  Validated on load (integers 1–6), in snapshots, undo and history (field `tile`), exports, sync
-  records and the contract (`TileSpan`), merged like `title`; a copy keeps it.
-
+- `tile` (decision 214): the card's own span in its parent's grid.
+  - Set by `workspace.card.setTile` with `tiles.storage: "card"` (the same in every parent; with
+    `"parent"` the span goes in the parent's grid option `childSpans`, 03-views §3.1).
+  - Absent = the parent's `childSpans` entry, else the type's `tileSpan` (02-card-types §2.1).
+  - May carry `shape` (decision 257) and `bp: { [breakpoint]: { cols, rows } }` (decision 260); a
+    shape or breakpoint edit on a card without `tile` stores the base span it had.
+  - Validated on load (integers 1–6), in snapshots, undo and history (field `tile`), exports, sync
+    records and the contract (`TileSpan`), merged like `title`; a copy keeps it.
 - Capabilities are the developer's policy (seed, backend records, import, a type's
-  `defaultCapabilities`); there is no end-user capability editor. Persisted, synced, in the
-  contract (decision 95).
-- Meta stamps (decision 150): `createdAt` / `createdBy` set by `addChild` and `copy` (the copy is
-  new); `updatedAt` / `updatedBy` by every action that changes the card's own record (title,
-  data, capabilities, `tile`, parent, index, `binned`), not by changes to its children. The principal is
-  the session's user id; `"local"` on a mount without identity. Assistant and iframe calls stamp
-  the user they act for. Stamps arrive in the action (§3); the reducer reads no clock. A record
-  without stamps (hand-written seed, fixture, import) loads with `createdAt` / `updatedAt` =
-  epoch and `*By` = `"local"`.
+  `defaultCapabilities`), with no end-user editor. Persisted, synced, in the contract (decision 95).
+- Meta stamps (decision 150):
+  - `addChild` and `copy` (the copy is new) set `createdAt` / `createdBy`; every action
+    that changes the card's own record (title, data, capabilities, `tile`, parent, index,
+    `binned`; not its children) sets `updatedAt` / `updatedBy`.
+  - The principal is the session's user id, `"local"` on a mount without identity; assistant and
+    iframe calls stamp the user they act for.
+  - Stamps arrive in the action (§3); the reducer reads no clock.
+  - A record without stamps (hand-written seed, fixture, import) loads with `createdAt` /
+    `updatedAt` = epoch and `*By` = `"local"`.
 
 ```ts
 export interface CardMeta {             // what a non-focused card exposes with its summary
@@ -102,11 +102,13 @@ export interface UiState {
   selection?: CardId[];                 // multi-select (03-views; decision 157); not persisted
   theme: "dark" | "light" | "system";   // default "dark"; system follows prefers-color-scheme
   singleKeys?: false;                   // device pref; unset = on (decision 118)
-  debugModes?: DebugMode[];             // device pref; "grid"; unset = none (decision 216)
+  debugModes?: DebugMode[];             // device pref; "grid" | "spacing"; unset = none (decision 216)
   toolApprovals?: string[];             // device pref; <CallerKind>:<tool>; unset = none (decision 265)
-  dockedCardId?: CardId;                // never root, the focus, a binned or canDock:false card;
-                                        // the side slot's dock card (decision 246)
+  dockedCardId?: CardId;                // the side slot's shown card (decision 246); never root, the
+                                        // focus, a binned or canDock:false card
+  bottomDockedCardId?: CardId;          // the bottom slot's, same rules (decision 239)
   dockWidth?: number;                   // px, 280–640, unset = 360 (decision 123)
+  dockHeight?: number;                  // px, 200–480, unset = 280 (decision 239)
   panelWidth?: number;                  // px, 240–480, unset = 288 (decision 206)
   binItem?: CardId;                     // the bin item highlighted while its bin is focused (§4)
 }
@@ -127,8 +129,8 @@ Store-only fields are never persisted, exported or logged.
 
 Pure, memoised: the same inputs return the same reference (array- and object-returning selectors
 are memoised on the input node or `(tree, focusId)` identity; bindings rely on `===`). Updates are
-immutable, so a `WeakMap<CardNode, …>` cache stays valid: an edit replaces only the edited node
-and its ancestors.
+immutable: an edit replaces only the edited node and its ancestors, so a `WeakMap<CardNode, …>`
+cache stays valid.
 
 ```ts
 selectNode(tree, id): CardNode | undefined
@@ -164,7 +166,8 @@ export type WorkspaceAction =
       ids: Record<CardId, CardId>; stamp: Stamp }                  // source id → copy id, whole subtree
   | { type: "setData"; id: CardId; data: JsonValue; stamp: Stamp }
   | { type: "setTile"; id: CardId; tile?: CardNode["tile"]; stamp: Stamp } // absent = remove; the whole value
-  | { type: "runCardAction"; ids: CardId[]; name: string; args: JsonObject; stamp: Stamp }
+  | { type: "runCardAction"; ids: CardId[]; name: string; args: JsonObject;
+      loaded?: JsonValue; stamp: Stamp }                           // loaded: what the action's `load` read
   | { type: "trash"; id: CardId; stamp: Stamp }                    // §4
   | { type: "archive"; id: CardId; stamp: Stamp }                  // §4
   | { type: "restore"; id: CardId; stamp: Stamp }                  // §4
@@ -172,8 +175,12 @@ export type WorkspaceAction =
   | { type: "replaceWorkspace"; state: WorkspaceState }            // import, storage subscribe
   | { type: "select"; ids: CardId[] }                              // ui.selection (decision 157)
   | { type: "togglePanel"; open: boolean }
-  | { type: "dock"; id: CardId } | { type: "undock" }
+  | { type: "dock"; id: CardId; position?: DockPosition;           // default "side" (decision 247)
+      linkId?: CardId; stamp?: Stamp }                             // the new tab's, from the tool
+  | { type: "undock"; id?: CardId; position?: DockPosition }       // no id: the slot's active tab
+  | { type: "activateDockTab"; id: CardId; position?: DockPosition }
   | { type: "setDockWidth"; width: number }                        // rounded, clamped 280–640
+  | { type: "setDockHeight"; height: number }                      // rounded, clamped 200–480
   | { type: "setPanelWidth"; width: number }                       // rounded, clamped 240–480
   | { type: "setShellLayout"; layout: "cards" | "classic" }        // clears panelVisible
   | { type: "setRowExpanded"; id: CardId; expanded: boolean }
@@ -184,6 +191,9 @@ export type WorkspaceAction =
   | { type: "setTheme"; theme: "dark" | "light" | "system" }
   | { type: "setSystemTheme"; mode: "dark" | "light" }             // store-only
   | { type: "setSingleKeys"; on: boolean }
+  | { type: "setDebugMode"; mode: DebugMode; on: boolean }         // decision 216
+  | { type: "setToolApproval"; key: string; allowed: boolean }     // decision 265
+  | { type: "tick"; at: string }                                   // store-only: a wakeAt passed
   | { type: "setSyncStatus"; status: SyncStatus }                  // store-only
   | { type: "setOversize"; oversize: boolean }                     // store-only
   | { type: "notify"; notice: Notice } | { type: "dismissNotice"; id: string };
@@ -191,10 +201,11 @@ export type WorkspaceAction =
 ```
 
 The reducer is the only state transition and is pure: no ids, no clock. New ids (`addChild.id`,
-`copy.ids`) come from the tool via the registry's `newId`, stamps from the tool's clock and
-session. The command registry validates, checks scope and confirmation, then dispatches exactly
-these actions (07-commands). `runCardAction` and `applyRecords` are dispatched only by the
-registry. A rejected action returns the same state object.
+`copy.ids`, `dock.linkId`) come from the tool via the registry's `newId`, stamps from the tool's
+clock and session; a `dock` without them derives the tab's id from the card's and slot's and stamps
+it with the epoch. The command registry validates, checks scope and confirmation, then dispatches
+exactly these actions (07-commands); only it dispatches `runCardAction` and `applyRecords`. A
+rejected action returns the same state object.
 
 Invariants:
 
@@ -210,18 +221,23 @@ Invariants:
   card's own subtree is allowed (the source is snapshotted first). All-or-nothing. References to
   cards inside the copied subtree are re-pointed to the copies, others kept (§7).
 - `delete` rejects root, `canDelete: false`, a type with `controls.delete: "never"` and a locked
-  card (§5): one `deletable` rule (`rules.ts`, code `notDeletable` / `locked`) shared by `trash`,
-  `archive` and the delete tools. A bin item (trash or archive) is always deletable (Delete
-  permanently, Empty trash, purge).
+  card (§5): one `deletable` rule (`rules.ts`, code `notDeletable` / `locked`) shared by `trash`
+  and the delete tools; `archive` asks none of these of the card, only an unlocked parent and an
+  archive (§4). A bin item (trash or archive) is always deletable (Delete permanently, Empty trash,
+  purge).
 - A `move` to the card's own place (same parent, same clamped index) is one `samePlace` rule for
   the reducer, `canCall` and the tool: idempotent success.
-- `setData` comes only from the card's own bound `ctx.setData` (full view) or the shell's
-  runtime-field editors (03-views §3.4); no card writes another card's data. `runCardAction` changes only the `data` of the cards it names, through
-  their type's pure action (02-card-types); more than one id needs a `batch` action and applies
-  all-or-nothing as one step (decision 157). An `iframe:<cardId>` caller names only its own card.
-  Rejects: unknown card or action, `run` throwing, a result failing `def.isValid`, a locked card
-  unless the action is `whileLocked` (§5), a binned card. A read-only action returns the same
-  `data` reference: state unchanged, nothing persisted or logged.
+- A view writes only its own card's data, through its bound `ctx.setData` (full view); no card
+  writes another card's data. The shell and core tools dispatch `setData` on a card too: the
+  runtime-field editors (03-views §3.4), the layout settings and a `tabs` layout's active tab, and
+  on a parent `workspace.card.setTile` with `tiles.storage: "parent"`,
+  `workspace.card.setPosition` and `workspace.template.setScope`.
+- `runCardAction` changes only the `data` of the cards it names, through their type's pure action
+  (02-card-types); more than one id needs a `batch` action and applies all-or-nothing as one step
+  (decision 157). An `iframe:<cardId>` caller names only its own card. Rejects: unknown card or
+  action, `run` throwing, a result failing `def.isValid`, a locked card unless the action is
+  `whileLocked` (§5), a binned card. A read-only action returns the same `data` reference: state
+  unchanged, nothing persisted or logged.
 - `rename`, `setData`, `setTile` and `runCardAction` reject a card in a bin; `setTile` also a
   span that is not integers 1–6 (its limits are the tool's, 07-commands §5.1).
 - `applyRecords` writes snapshots and removes `deletes` with their subtrees, all-or-nothing under
@@ -230,8 +246,8 @@ Invariants:
 - `ui.recent` and `ui.pinned` hold existing ids at most once; `pin` of a pinned card and `unpin`
   / `movePin` of an unpinned one are rejected; `recent` keeps ≤ 10.
 - `togglePanel` carries `open` only; the tool resolves a toggle against the effective layout.
-- `focus` on a binned card (or one inside a bin item) focuses the bin — the trash card or the
-  archive owner — and sets `ui.binItem` to the bin item; every other focus clears it. `focusId`
+- `focus` on a binned card (or one inside a bin item) focuses the bin (the trash card or the
+  archive owner) and sets `ui.binItem` to the bin item; every other focus clears it. `focusId`
   is never in a bin. The hash sync rewrites such a URL to the bin's (`replaceState`).
 - `focusId` is never a leaf (02-card-types, decision 156): the `workspace.nav.focus` tool focuses
   a leaf's parent and answers `{ id, reveal }` (05-shell §2.10).
@@ -297,29 +313,33 @@ A locked card refuses, code `locked { cardId }` (the locked card or the locking 
 - moving the card itself (reorder or leave).
 
 Allowed: focus, read, query, copy of it (the copy is locked when its data says so), `archive` of
-the card itself into an unlocked owner, `restore` of it. Shells hide permanently refused
-controls and disable the rest with the reason (decision 67). Locks apply to operations only:
-not on load, import, sync merge or `applyRecords`.
+the card itself into an unlocked owner, `restore` of it. Shells hide permanently refused controls
+and disable the rest with the reason (decision 67). Locks apply to operations only: not on load,
+import, sync merge or `applyRecords`.
 
 ## 6 Placement rules
 
-Each rule is enforced once in core `rules.ts` as a refusal (code + reason, 07-commands) every
-caller obeys: `ui`, `assistant`, `external`, iframe, drag, Move picker, Plus, Duplicate, restore,
-copy of subtrees. Shells only reflect `checkCall`. Checks: `placeProblem(tree, id, newParentId,
-copy, index?)` (reorder and leave) and `arrivalProblem(tree, parentId, type)` (create, move, copy,
-restore; copy checks the whole subtree). Type fields are 02-card-types (decision 95).
+Core `rules.ts` enforces each rule once, as a refusal (code + reason, 07-commands) every caller
+obeys: `ui`, `assistant`, `external`, iframe, drag, Move picker, Plus, Duplicate, restore, copy of
+subtrees. Shells only reflect `checkCall`. Checks: `placeProblem(tree, id, newParentId, copy,
+index?)` (reorder and leave) and `arrivalProblem(tree, parentId, type)` (create, move, copy,
+restore; copy checks the whole subtree). Type fields: 02-card-types (decision 95).
 
 C = the card, P = its parent, D = the destination, T = a type.
 
-**arrival(D, T)**, first failure wins: D missing → `notFound`; D is or lies in a bin →
-`intoTrash` / `intoArchive`; D locked → `locked`; D's type unregistered → `unknownParentType`;
-D `canAddChildren: false` → `childrenClosed { parentId }`; D's type `leaf` or `acceptsChildren`
-refuses T → `acceptsNone` / `notAccepted` (worded by `cannotHold`); T's `allowedParents`
-excludes D's type → `parentNotAllowed { parent, child }` (worded by `cannotLiveIn`); D's live
-children ≥ `maxChildren` → `parentFull { parent, max }`; D's live children of T ≥ T's
-`maxPerParent` → `parentFull { parent, child, max }`; T `singleton` and one exists outside bins →
-`singletonExists { child }`; T is `trash` and one exists → `trashExists`. A leave runs arrival
-without the last two steps.
+**arrival(D, T)**, first failure wins (wording message in brackets); a leave skips steps 10 and 11:
+
+1. D missing → `notFound`
+2. D is or lies in a bin → `intoTrash` / `intoArchive`
+3. D locked → `locked`
+4. D's type unregistered → `unknownParentType`
+5. D `canAddChildren: false` → `childrenClosed { parentId }`
+6. D's type `leaf` or `acceptsChildren` refuses T → `acceptsNone` / `notAccepted` [`cannotHold`]
+7. T's `allowedParents` excludes D's type → `parentNotAllowed { parent, child }` [`cannotLiveIn`]
+8. D's live children ≥ `maxChildren` → `parentFull { parent, max }`
+9. D's live children of T ≥ T's `maxPerParent` → `parentFull { parent, child, max }`
+10. T `singleton` and one exists outside bins → `singletonExists { child }`
+11. T is `trash` and one exists → `trashExists`
 
 | Operation | Checks, in order | Not checked |
 | --- | --- | --- |
@@ -348,19 +368,20 @@ without the last two steps.
 Rules apply to operations, never to state: not checked on load, import, sync merge or
 `applyRecords`, nothing repaired. Trash, archive, delete and restore are not moves.
 
-Shell presentation (decisions 67, 95): permanent codes hide the control — `notMovable`,
+Shell presentation (decisions 67, 95): permanent codes hide the control: `notMovable`,
 `cannotLeave`, `childrenLocked`, `childrenKept`, `notCopyable`, `childrenClosed`, `acceptsNone`;
 recommended actions refused with one are left out. Plus lists only types `checkCall` accepts now
 (a type at `maxPerParent` or an existing singleton drops out); a card at `maxChildren` disables
 Plus with the `parentFull` reason. Other controls refused with `parentFull`, `singletonExists` or
-`locked` are disabled with the reason. A type's `controls` may override hide / disable.
+`locked` are disabled with the reason. A type's `controls` may override hide / disable
+(02-card-types §2.8).
 
 ## 7 References (data side)
 
 A `CardRef` (`{ ref: CardId }`) anywhere in a card's `data` or summary facts names another card
-of the same workspace (decision 151). Reading through references, backlinks
-(`ctx.query({ refersTo })`) and rollups across them are 04-facts-query; the `link` type is a
-placed shortcut whose data holds one reference (02-card-types).
+of the same workspace (decision 151). Reads through references, backlinks
+(`ctx.query({ refersTo })`) and rollups across them: 04-facts-query. The `link` type is a placed
+shortcut holding one reference (02-card-types).
 
 A reference resolves to a `RefRead` (04-facts-query §4):
 
@@ -390,8 +411,10 @@ the card (decision 165):
 - The backend strips the paths from every record it sends to a lower grant and keeps the stored
   value when such a caller writes the card (an absent private path in a write is not a delete);
   enforcement and grants are 06-persistence-sync.
-- `summarize`, `locked` and facts receive `data` with every private path removed, at every grant,
-  so summaries, rollups, locks and query results are the same for all callers.
+- A type's functions of its data (`summarize`, `locked`, `describe`, `provideContext`,
+  `childPreview`, `fieldsFor`, `queryOf`; 02-card-types §2.1) receive `data` with every private path
+  removed, at every grant, so summaries, facts, rollups, locks, search, path context and query
+  results are the same for all callers.
 - A mount without a backend holds one user with every grant: nothing is stripped.
 - A full view reads a missing private path as absent; writing it from a lower grant is refused
   `privatePath`.
@@ -413,6 +436,7 @@ export interface WorkspacesState {
   spaces: Record<WorkspaceId, WorkspaceSlot>;
   directory: WorkspaceEntry[];          // the active tenant's workspaces
   device: DevicePrefs;                  // decision 106
+  emptied?: "deleted" | "lost";         // why the active tenant has no workspace open (decision 319)
 }
 interface WorkspaceEntry {
   id: WorkspaceId; tenantId: TenantId; title: string; createdAt: string; openedAt: string;
@@ -425,30 +449,34 @@ type WorkspaceSlot =
   | { status: "failed"; reason: string };
 interface DevicePrefs {                 // chlorofil:device; folded into every slice's ui
   theme?: "dark" | "light" | "system"; shellLayout?: "cards" | "classic"; panelVisible?: boolean;
-  collapsedSections?: PanelSection[]; dockWidth?: number; panelWidth?: number; singleKeys?: false;
-  debugModes?: DebugMode[]; toolApprovals?: string[];
+  collapsedSections?: PanelSection[]; dockWidth?: number; dockHeight?: number;
+  panelWidth?: number; singleKeys?: false; debugModes?: DebugMode[]; toolApprovals?: string[];
   systemTheme?: "light";                // store-only, never saved; every slice's systemTheme
 }
 ```
 
 - Every `WorkspaceAction` takes `workspaceId?` (absent = `active`); `workspacesReducer`
-  (`core/workspaces.ts`) runs the §3 reducer on that slice. Root actions: `workspaceLoading`,
-  `workspaceLoaded`, `workspaceFailed`, `workspaceUnloaded` (never the active slot), `activate {
-  workspaceId, at }` (loaded slots only; stamps this device's `openedAt`), `directorySet` (keeps
-  this page's `pending` markers), `workspaceRemoved`, `deviceSet` (another tab's prefs),
-  `principalSet { me, tenants }` (from `/me`), `tenantActivate { tenantId, directory,
-  workspaceId, at }` (the new tenant's directory and its loaded workspace active; every other slot
-  dropped), `tenantEmptied { tenantId }` (decision 319: the tenant active with no workspace,
-  `active` `""`, no slot, an empty directory) and
-  `membershipSet { workspaceId, role }` (`role: null` = access lost: entry and slot dropped,
-  06-persistence-sync §9.6).
+  (`core/workspaces.ts`) runs the §3 reducer on that slice. Root actions:
+  - `workspaceLoading`, `workspaceLoaded`, `workspaceFailed`, `workspaceRemoved`,
+    `workspaceUnloaded` (never the active slot)
+  - `activate { workspaceId, at }`: loaded slots only; stamps this device's `openedAt`
+  - `directorySet` (keeps this page's `pending` markers), `deviceSet` (another tab's prefs),
+    `principalSet { me, tenants }` (from `/me`)
+  - `tenantActivate { tenantId, directory, workspaceId, at }`: the new tenant's directory and its
+    loaded workspace active; every other slot dropped
+  - `tenantEmptied { tenantId }` (decision 319): the tenant active with no workspace, `active` `""`,
+    no slot, an empty directory
+  - `emptiedBecause { reason }`: sets `emptied`, only while no workspace is active; the next
+    `tenantEmptied` clears it
+  - `membershipSet { workspaceId, role }`: `role: null` = access lost, entry and slot dropped
+    (06-persistence-sync §9.6)
 - Roles (decision 249): workspace membership is a grant on the root (`viewer | editor | owner`,
   06-persistence-sync §9.1), no second role system. A tenant `admin` creates and deletes the
   tenant's workspaces, manages its members and holds an implicit `owner` on every root in it; a
   `member` creates workspaces (owner of each) and sees those it holds a grant in. A tenant keeps at
   least one admin, a root at least one owner.
-- `setTheme`, `setShellLayout`, `togglePanel`, `setSectionCollapsed`,
-  `setDockWidth`, `setPanelWidth`, `setSingleKeys`, `setDebugMode`, `setToolApproval` change
+- `setTheme`, `setShellLayout`, `togglePanel`, `setSectionCollapsed`, `setDockWidth`,
+  `setDockHeight`, `setPanelWidth`, `setSingleKeys`, `setDebugMode`, `setToolApproval` change
   `device` only (one set for every tenant); a field unset there is the default.
 - A workspace's name is its root's title; a loaded slice and a root rename set the entry's
   `title`, the sync status its `pending` marker.
@@ -457,14 +485,14 @@ interface DevicePrefs {                 // chlorofil:device; folded into every s
   projection changes.
 - Lazy loading: a workspace loads on first open (the stage keeps the previous one until active),
   then stays; at most `workspaces.maxLoaded` (default 5). Beyond that the least recently active
-  clean slice is unloaded (state and audit log dropped from memory) — never the active one, the
-  one opening, nor one with unsaved changes, a save in flight or a non-empty outbox. Seed (first
+  clean slice is unloaded (state and audit log dropped from memory), never the active one, the one
+  opening, nor one with unsaved changes, a save in flight or a non-empty outbox. Seed (first
   workspace of an empty directory only), the root-type check and the trash purge run per slice.
-  Root type (decision 298): a slice loads with its entry's `rootType` (absent = the mount's
+- Root type (decision 298): a slice loads with its entry's `rootType` (absent = the mount's
   `rootType`); a stored root outside the mount's `rootTypes` is invalid stored data (one warning,
   a fresh root of the entry's type, its audit log cleared).
 - One persistence loop per loaded slice; only the active workspace keeps a live connection
   (`setLive`); an inactive slice pushes its outbox then idles, and pulls from its checkpoint on
   `activate` (06-persistence-sync).
-- Card ids are unique per workspace. Move, copy, references and search across workspaces are out
-  of scope (00-overview).
+- Card ids are unique per workspace. Move, copy, references and search across workspaces are out of
+  scope (00-overview).

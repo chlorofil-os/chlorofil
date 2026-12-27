@@ -898,6 +898,52 @@ async function shareSuite() {
     }
   }
 
+  if (want("W2")) {
+    await freshFake(L4);
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    try {
+      const page = await context.newPage();
+      captureConsole(page, log, `[W${++n}] `);
+      await page.goto(
+        `${BASE_URL}${WC_PAGE}?backend=${encodeURIComponent(FAKE_URL)}&ws=${WS}&poll=${POLL}&token=user:a#/c/${Y}`,
+        { waitUntil: "load" },
+      );
+      await page.waitForFunction(
+        () => !!document.querySelector("chlorofil-workspace")?.commands,
+        null,
+        { timeout: 15000 },
+      );
+      await waitFor(async () => (await stageId(page)) === Y, 10000, 100);
+      const dialog = await openShare(page, "Project Y");
+      await dialog.getByLabel("Email", { exact: true }).fill("b@example.com");
+      await dialog.getByRole("button", { name: "Add", exact: true }).click();
+      const role = dialog.getByRole("listitem", { name: "b@example.com" }).locator("select");
+      await role.waitFor({ timeout: 5000 });
+      await role.focus();
+      await role.selectOption("editor");
+      const changed = await waitFor(
+        async () =>
+          (await items(`/workspaces/${WS}/cards/${Y}/grants`))?.some(
+            (g) => g.principal.email === "b@example.com" && g.role === "editor",
+          ),
+        5000,
+      );
+      const kept = await waitFor(
+        () => role.evaluate((el) => el.value === "editor" && el.getRootNode().activeElement === el),
+        3000,
+      );
+      await R.check(
+        "W2 Web Components shell: a person's role select keeps keyboard focus when its change draws the Share dialog again",
+        () => ({ ok: !!changed && !!kept, detail: J({ changed: !!changed, kept: !!kept }) }),
+      );
+    } catch (e) {
+      R.record("W2 setup/flow", false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
+      if (process.env.DEBUG) console.log(e);
+    } finally {
+      await context.close();
+    }
+  }
+
   if (want("E4")) {
     await freshFake(L3);
     const C = await profile("A", "a", `#/c/${Y}`);

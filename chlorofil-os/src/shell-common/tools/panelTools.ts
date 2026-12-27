@@ -214,7 +214,7 @@ function registerSideTools(registry: CommandRegistry): (() => void)[] {
       sync: true,
       canCall: ({ cardId }, { state }) => dockProblem(state.tree, cardId),
       handler: ({ cardId }, env) => {
-        env.dispatch({ type: "dock", id: cardId });
+        env.dispatch({ type: "dock", id: cardId, linkId: env.newId(), stamp: env.stamp() });
         return { id: cardId };
       },
       _meta: { "chlorofil/action": "dock", "chlorofil/clientOnly": true },
@@ -285,7 +285,13 @@ function registerSlotTools(registry: CommandRegistry): (() => void)[] {
       sync: true,
       canCall: ({ cardId }, { state }) => dockProblem(state.tree, cardId),
       handler: ({ cardId, position }, env) => {
-        env.dispatch({ type: "dock", id: cardId, position: position ?? "side" });
+        env.dispatch({
+          type: "dock",
+          id: cardId,
+          position: position ?? "side",
+          linkId: env.newId(),
+          stamp: env.stamp(),
+        });
         return { id: cardId };
       },
       _meta: { "chlorofil/action": "dock", "chlorofil/clientOnly": true },
@@ -435,9 +441,13 @@ export function registerAssistantOpen(registry: CommandRegistry, type: string): 
     exposedTo: ["ui"],
     sync: true,
     canCall: (_args, { state }) => {
-      if (nearestOfType(state.tree, state.ui.focusId, type)) return true;
-      const parent = parentFor(state.tree, state.ui.focusId, type);
-      return typeof parent === "string" ? true : parent;
+      const { tree, ui } = state;
+      const found = nearestOfType(tree, ui.focusId, type);
+      if (found !== undefined) return dockProblem(tree, found);
+      const parent = parentFor(tree, ui.focusId, type);
+      if (typeof parent !== "string") return parent;
+      const docking = dockProblem(tree, parent);
+      return docking !== true && docking.code === "readOnly" ? docking : true;
     },
     handler: (_args, env) => {
       const { tree, ui } = env.state;
@@ -453,7 +463,7 @@ export function registerAssistantOpen(registry: CommandRegistry, type: string): 
           "The card could not be added",
         );
       }
-      env.dispatch({ type: "dock", id });
+      env.dispatch({ type: "dock", id, linkId: env.newId(), stamp: env.stamp() });
       return { id, created };
     },
     _meta: { "chlorofil/action": "dock", "chlorofil/clientOnly": true },

@@ -137,7 +137,7 @@ export function bulkItems(
       key: "move",
       label: strings.moveTo,
       icon: "move",
-      disabledReason: reason("ui.movePicker.open", { cardId: first.id }),
+      disabledReason: reason("ui.movePicker.open", { cardId: first.id, cardIds }),
       onSelect: () => actions.openPicker({ mode: "move", cardId: first.id, cardIds }),
     },
     {

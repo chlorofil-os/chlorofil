@@ -10,6 +10,7 @@ import { LitConflictDialog } from "./ConflictDialog";
 import { LitDialogs } from "./Dialogs";
 import { LitDockedCard } from "./DockedCard";
 import { LitEditableTitle } from "./EditableTitle";
+import { LitFieldsForm } from "./FieldsForm";
 import { LitHistoryDialog } from "./HistoryDialog";
 import { LitInboxButton } from "./InboxButton";
 import { LitInboxDialog } from "./InboxDialog";
@@ -91,6 +92,7 @@ export function defineLitShellElements(): void {
   defineShellElement("chlorofil-lit-share-dialog", LitShareDialog);
   defineShellElement("chlorofil-lit-settings-dialog", LitSettingsDialog);
   defineShellElement("chlorofil-lit-settings-view", LitSettingsView);
+  defineShellElement("chlorofil-lit-fields-form", LitFieldsForm);
   defineShellElement("chlorofil-lit-field-row", LitFieldRow);
   defineShellElement("chlorofil-lit-history-dialog", LitHistoryDialog);
   defineShellElement("chlorofil-lit-inbox-dialog", LitInboxDialog);

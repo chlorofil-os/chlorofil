@@ -5,6 +5,7 @@
    * and the active child's full view (or thumbnail if leaf) in the tabpanel.
    */
   import {
+    type CardId,
     DOCK_TYPE,
     isLeafType,
     type LayoutSpec,
@@ -30,8 +31,9 @@
   import type { MenuEntry } from "@/shell-common/menuEntries";
   import { fill } from "@/shell-common/strings";
   import {
+    activateAddedCall,
     activateTabCall,
-    closeTabCalls,
+    closeTab,
     nextTabId,
     partitionTabs,
     type TabItem,
@@ -83,7 +85,6 @@
   let measureRef: HTMLElement | undefined = $state();
   let addRef: HTMLElement | undefined = $state();
   let maxVisible = $state(Number.POSITIVE_INFINITY);
-  let pendingAdd = $state.raw<ReadonlySet<string> | null>(null);
   const partitioned = $derived(partitionTabs(items, maxVisible));
   const visible = $derived(partitioned.visible);
   const overflow = $derived(partitioned.overflow);
@@ -119,28 +120,14 @@
     return () => ro.disconnect();
   });
 
-  $effect(() => {
-    const before = pendingAdd;
-    const fresh = before && owner ? items.find((it) => !before.has(it.id)) : undefined;
-    if (!fresh || !owner) return;
-    pendingAdd = null;
-    void runLayoutCall(registry, strings, activateTabCall(owner, fresh));
-  });
-
   const onActivate = (tab: TabItem) => {
     if (owner) void runLayoutCall(registry, strings, activateTabCall(owner, tab));
   };
-  const onClose = (tab: TabItem) => {
-    if (!owner) return;
-    const current = owner;
-    void (async () => {
-      for (const call of closeTabCalls(current, tab)) {
-        if (!(await runLayoutCall(registry, strings, call))) return;
-      }
-    })();
-  };
-  const onAdd = () => {
-    pendingAdd = new Set(items.map((it) => it.id));
+  const onClose = (tab: TabItem) =>
+    void closeTab(shell.context, ownerId, tab, shell.actions.requestDelete);
+  const onAdd = (id: CardId) => {
+    const activate = activateAddedCall(store.getState().tree, ownerId, id);
+    if (activate) void runLayoutCall(registry, strings, activate);
   };
   const onKeydown = (e: KeyboardEvent) => {
     const target =

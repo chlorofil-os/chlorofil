@@ -7,7 +7,10 @@
 import { describe, expect, it } from "vitest";
 import { type CardNode, ROOT_ID, selectDockLinks, selectDockNode } from "@/core";
 import {
+  activateAddedCall,
   activateTabCall,
+  type BeforeDelete,
+  closeTab,
   closeTabCalls,
   nextActiveAfterClose,
   nextTabId,
@@ -17,7 +20,9 @@ import {
   tabsModelOf,
   tabsThatFit,
 } from "@/shell-common/tabsLayout";
-import { apply, build, card, registerTestTypes, STAMP } from "../core/fixtures";
+import { deleteToolFor } from "@/shell-common/controls";
+import { shellConfigOf } from "@/shell-common/strings";
+import { apply, build, card, harness, registerTestTypes, STAMP } from "../core/fixtures";
 
 registerTestTypes();
 
@@ -226,6 +231,42 @@ describe("the strip's visible and overflow tabs", () => {
   });
 });
 
+/**
+ * `closeTab` on tab `index` of `t` holding `ids` in a workspace without a trash: the deletes it
+ * asked the shell for, and `t`'s children and data after it.
+ */
+async function closing(ids: readonly string[], index: number, options: Record<string, unknown>) {
+  const { store, registry } = harness({ ...build(), tree: tabsOf(ids, options).tree });
+  const { tree } = store.getState();
+  const container = card(store.getState(), "t");
+  const asked: { id: string; before: ReturnType<BeforeDelete> }[] = [];
+  await closeTab(
+    { store, registry, config: shellConfigOf() },
+    "t",
+    tabAt(tree, container, index),
+    (id, before) => asked.push({ id, before: before?.() }),
+  );
+  const now = card(store.getState(), "t");
+  return { asked, left: now.children.map((c) => c.id), data: now.data };
+}
+
+describe("closing a tab without a trash (spec 05-shell §4.6, decision 261)", () => {
+  it("asks the shell's Delete, with the neighbour's activation to run before it", async () => {
+    const { asked, left } = await closing(["c1", "c2", "c3"], 1, { active: "c2" });
+    expect(left).toEqual(["c1", "c2", "c3"]);
+    expect(asked.map((a) => a.id)).toEqual(["c2"]);
+    expect(asked[0]?.before?.args["data"]).toMatchObject({ layoutOptions: { active: "c3" } });
+  });
+
+  it("deletes at once with layoutOptions.close delete, activating the neighbour", async () => {
+    const options = { active: "c2", close: "delete" };
+    const { asked, left, data } = await closing(["c1", "c2", "c3"], 1, options);
+    expect(asked).toEqual([]);
+    expect(left).toEqual(["c1", "c3"]);
+    expect(data).toMatchObject({ layoutOptions: { active: "c3" } });
+  });
+});
+
 describe("the calls that activate and close a tab", () => {
   it("activates a container's tab by its layoutOptions.active and closes it to the trash", () => {
     const { tree, container } = tabsOf(["c1"]);
@@ -237,6 +278,16 @@ describe("the calls that activate and close a tab", () => {
     expect(closeTabCalls(container, tab)).toEqual([
       { tool: "workspace.card.trash", args: { cardId: "c1" } },
     ]);
+  });
+
+  it("activates a card Plus added only while it is a tab of the container (decision 263)", () => {
+    const { tree } = tabsOf(["c1", "c2"], { active: "c1" });
+    expect(activateAddedCall(tree, "t", "c2")?.args).toEqual({
+      cardId: "t",
+      data: { layout: "tabs", layoutOptions: { active: "c2" } },
+    });
+    expect(activateAddedCall(tree, "t", "gone")).toBeUndefined();
+    expect(activateAddedCall(tree, "gone", "c2")).toBeUndefined();
   });
 
   it("activates the right neighbour, else the left, before closing the active tab (spec 03-views §3.1)", () => {
@@ -265,6 +316,16 @@ describe("the calls that activate and close a tab", () => {
       { tool: "workspace.card.trash", args: { cardId: "c1" } },
       { tool: "workspace.card.delete", args: { cardId: "c1" } },
     ]);
+  });
+
+  it("deletes the child in a workspace without a trash, whatever layoutOptions.close says", () => {
+    for (const options of [undefined, { close: "delete" }]) {
+      const { tree, container } = tabsOf(["c1"], options);
+      const tab = tabAt(tree, container, 0);
+      expect(closeTabCalls(container, tab, deleteToolFor(tree, "c1"))).toEqual([
+        { tool: "workspace.card.delete", args: { cardId: "c1" } },
+      ]);
+    }
   });
 
   it("activates a dock card's tab by ui.dock.activate and closes it by ui.card.undock, both on the target card", () => {

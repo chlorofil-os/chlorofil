@@ -8,6 +8,7 @@
 import {
   type CardId,
   type CardNode,
+  type CardSnapshot,
   type DockPosition,
   type Stamp,
   createdStamps,
@@ -16,10 +17,13 @@ import {
   DOCK_SIDE_ID,
   DOCK_TYPE,
   LINK_TYPE,
+  LOCAL_PRINCIPAL,
   newId,
+  UNSTAMPED,
+  type WorkspaceState,
 } from "./model";
 import { linkData, linkTargetId } from "./links";
-import { selectDockable, selectNode } from "./selectors";
+import { selectDockable, selectDocked, selectNode } from "./selectors";
 import type { CardLayoutOptions } from "./view";
 
 export { DOCK_BOTTOM_ID, DOCK_SIDE_ID };
@@ -84,13 +88,13 @@ export function selectDockActiveTargetId(
   return link ? linkTargetId(link) : undefined;
 }
 
-/** Creates a fresh system dock card. */
+/** Creates a fresh system dock card; without a `stamp`, stamped `now` (the clock's by default). */
 export function createDockCard(
   position: DockPosition = "side",
-  now = new Date(),
+  now?: Date,
   stamp?: Stamp,
 ): CardNode {
-  const meta = createdStamps(stamp ?? { at: now.toISOString(), by: "local" });
+  const meta = createdStamps(stamp ?? { at: (now ?? new Date()).toISOString(), by: "local" });
   return {
     ...meta,
     id: dockCardId(position),
@@ -113,19 +117,20 @@ export function createDockCard(
 }
 
 /**
- * Creates a link card for `targetId`, a dock card's tab (a fresh UUID id, as the contract
- * requires).
+ * Creates a link card for `targetId`, a dock card's tab: `id` (a UUID, as the contract requires),
+ * a fresh one by default; without a `stamp`, stamped `now` (the clock's by default).
  */
 export function createDockLink(
   targetId: CardId,
   targetTitle: string,
-  now = new Date(),
+  now?: Date,
   stamp?: Stamp,
+  id?: CardId,
 ): CardNode {
-  const meta = createdStamps(stamp ?? { at: now.toISOString(), by: "local" });
+  const meta = createdStamps(stamp ?? { at: (now ?? new Date()).toISOString(), by: "local" });
   return {
     ...meta,
-    id: newId(),
+    id: id ?? newId(),
     type: LINK_TYPE,
     title: targetTitle,
     autoTitle: true,
@@ -142,12 +147,32 @@ export interface DockResult {
   readonly linkId: CardId;
 }
 
-/** Docks card `cardId` into `position` (decision 247). */
+/**
+ * The id of `cardId`'s tab in `position` when the caller gave none: always the same UUID for the
+ * same card and slot (32-bit FNV-1a, four seeds), since the reducer makes no ids (spec 01-model
+ * §3). A tab that changes slot is a new link, so each slot has its own.
+ */
+function derivedLinkId(cardId: CardId, position: DockPosition): CardId {
+  const word = (seed: number) => {
+    let hash = 0x811c9dc5 ^ seed;
+    for (const char of `${position}:${cardId}`)
+      hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 0x01000193);
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  };
+  const hex = [1, 2, 3, 4].map(word).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * Docks card `cardId` into `position` (decision 247). Pure: a new tab gets `linkId` and `stamp`,
+ * which the tool gives; without them a derived id and `UNSTAMPED`.
+ */
 export function dockCardInTree(
   tree: CardNode,
   cardId: CardId,
   position: DockPosition = "side",
-  stamp?: Stamp,
+  stamp: Stamp = UNSTAMPED,
+  newLinkId: CardId = derivedLinkId(cardId, position),
 ): DockResult | undefined {
   if (!selectDockable(tree, cardId)) return undefined;
   const target = selectNode(tree, cardId);
@@ -158,14 +183,13 @@ export function dockCardInTree(
 
   const dId = dockCardId(position);
   const dockCard = nextTree.children.find((c) => c.id === dId && c.type === DOCK_TYPE);
-  const now = new Date();
   const existing = dockCard?.children.find((c) => linkTargetId(c) === cardId);
-  const linkNode = existing ?? createDockLink(cardId, target.title, now, stamp);
+  const linkNode = existing ?? createDockLink(cardId, target.title, undefined, stamp, newLinkId);
   const linkId = linkNode.id;
 
   if (!dockCard) {
     const newDockCard: CardNode = {
-      ...createDockCard(position, now, stamp),
+      ...createDockCard(position, undefined, stamp),
       data: { layout: "tabs", layoutOptions: { active: linkId } },
       children: [linkNode],
     };
@@ -187,7 +211,7 @@ export function dockCardInTree(
         },
         children: newChildren,
       },
-      stamp ?? { at: now.toISOString(), by: "local" },
+      stamp,
     );
     nextTree = {
       ...nextTree,
@@ -256,7 +280,7 @@ export function removeDockLink(
   };
 }
 
-/** Activates tab for `cardId` in `position`. */
+/** Activates tab for `cardId` in `position`; the same tree when that tab shows already. */
 export function activateDockTabInTree(
   tree: CardNode,
   cardId: CardId,
@@ -279,6 +303,7 @@ export function activateDockTabInTree(
 
   const prevOptions =
     (dockCard.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions ?? {};
+  if (prevOptions.active === link.id) return tree;
   const updatedDock: CardNode = {
     ...dockCard,
     data: {
@@ -291,6 +316,70 @@ export function activateDockTabInTree(
     ...tree,
     children: tree.children.map((c) => (c.id === dId ? updatedDock : c)),
   };
+}
+
+/** The tabs of `tree`: every card inside a dock card, by id. */
+function dockTabIds(tree: CardNode): CardId[] {
+  return tree.children.filter(isDockCard).flatMap((d) => d.children.map((l) => l.id));
+}
+
+/** The tabs only one of `before` and `after` has: what docking, undocking or a prune changed. */
+export function changedDockTabs(before: CardNode, after: CardNode): CardId[] {
+  const was = new Set(dockTabIds(before));
+  const now = new Set(dockTabIds(after));
+  return [...[...was].filter((id) => !now.has(id)), ...[...now].filter((id) => !was.has(id))];
+}
+
+/**
+ * `tree` ready for records that write or delete dock tabs (undo and redo, decision 247): the tabs
+ * in `deletes` are closed as undocking does (their ids are left out of the returned `deletes`),
+ * and a slot that gets a tab in `upserts` has its dock card, stamped by `stamp`, else as that tab.
+ */
+export function prepareDockRecords(
+  tree: CardNode,
+  upserts: readonly CardSnapshot[],
+  deletes: readonly CardId[],
+  stamp?: Stamp,
+): { readonly tree: CardNode; readonly deletes: readonly CardId[] } {
+  let next = tree;
+  const rest: CardId[] = [];
+  for (const id of deletes) {
+    const position = (["side", "bottom"] as const).find((p) =>
+      selectDockNode(next, p)?.children.some((l) => l.id === id),
+    );
+    if (position) next = removeDockLink(next, id, position);
+    else rest.push(id);
+  }
+  for (const position of ["side", "bottom"] as const) {
+    const id = dockCardId(position);
+    const tab = upserts.find((r) => r.parentId === id);
+    if (!tab || upserts.some((r) => r.id === id) || selectNode(next, id)) continue;
+    const made = stamp ?? { at: tab.updatedAt, by: tab.updatedBy };
+    next = { ...next, children: [...next.children, createDockCard(position, undefined, made)] };
+  }
+  return { tree: next, deletes: rest };
+}
+
+/**
+ * `state` with a dock card for each slot whose `ui` names a card that is in none (a `ui` stored
+ * before dock cards, or put on another tree; spec 05-shell §1.4), its tab a fresh id. For whoever
+ * brings a whole workspace in (load, another tab's state): the reducer makes no ids, and empties
+ * such a slot.
+ */
+export function adoptDocked<S extends Pick<WorkspaceState, "tree" | "ui">>(state: S): S {
+  let { tree } = state;
+  for (const position of ["side", "bottom"] as const) {
+    const held = selectDocked(state.ui, position);
+    if (held === undefined || held === state.ui.focusId) continue;
+    if (selectDockActiveTargetId(tree, position) !== undefined) continue;
+    if (
+      tree.children.some((c) => isDockCard(c) && c.children.some((l) => linkTargetId(l) === held))
+    )
+      continue;
+    const stamp = { at: new Date().toISOString(), by: LOCAL_PRINCIPAL };
+    tree = dockCardInTree(tree, held, position, stamp, newId())?.tree ?? tree;
+  }
+  return tree === state.tree ? state : { ...state, tree };
 }
 
 /**

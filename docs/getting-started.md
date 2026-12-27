@@ -1,10 +1,13 @@
 # Getting started with the packages
 
-ChloroFilOS ships as seven packages: `@chlorofil-os/core` (framework-free core and plugin API),
-`@chlorofil-os/react` (the React shell `mountChlorofil`, binding, `fromReact`, Tailwind preset),
-`@chlorofil-os/elements` (the Web Components shell), and `vue`, `svelte`, `solid` and `lit` (each
-a native shell, binding, adapter, Tailwind preset and icons). Every package imports core as `@chlorofil-os/core` and its framework by bare name, so a
-host resolves one core and one copy per framework.
+ChloroFilOS ships as seven packages:
+
+- `@chlorofil-os/core`: framework-free core and plugin API
+- `@chlorofil-os/react`: the React shell `mountChlorofil`, binding, `fromReact`, Tailwind preset
+- `@chlorofil-os/elements`: the Web Components shell
+- `vue`, `svelte`, `solid`, `lit`: each a native shell, binding, adapter, Tailwind preset and icons
+
+Every package imports core and its framework by bare name, so a host resolves one copy of each.
 
 0.x: a minor version may break the API ([CHANGELOG.md](../CHANGELOG.md)).
 
@@ -36,10 +39,10 @@ Node 24.18+ for the tooling (`engines`); the output targets ES2022 browsers.
 ## Mount the React shell
 
 `mountChlorofil(element, options?)` boots a workspace, renders the shell into `element` and
-returns a `ChlorofilMount` handle: `unmount()`, `focusCard(id)`, `hold(reason)` (a page hold), and `store` and `commands` (the
-booted store and command registry, `undefined` until the boot resolves; the same names as
-`<chlorofil-workspace>`'s). Without options it is the default ChloroFilOS: the built-in card types,
-`localStorage` under the `chlorofil:*` keys, the `cards` layout.
+returns a `ChlorofilMount` handle: `unmount()`, `focusCard(id)`, `hold(reason)` (a page hold), and
+`store` and `commands` (the booted store and command registry, `undefined` until the boot resolves;
+the same names as `<chlorofil-workspace>`'s). Defaults: the built-in card types, `localStorage`
+under the `chlorofil:*` keys, the `cards` layout.
 
 ```ts
 import {
@@ -75,7 +78,7 @@ Options (`MountOptions`, [09-architecture §5.1](../specs/spec/09-architecture.m
 | `seed` | `(registry) => void \| Promise<void>`: builds a fresh workspace through registry calls |
 | `rootType` | the root card's type in a fresh workspace (default `container`; must be registered) |
 | `rootTypes` | the root types a workspace may have (default `[rootType]`; decision 298); a directory entry's `rootType` picks one |
-| `builtInTypes` | `false`: register none of the built-in types, only the app's (and any of `containerType`, `noteType`, `linkType`, `trashType`, `templatesType`, `queryType`, `fileType`, `assistantType`, `appType`, `activityType` from `@chlorofil-os/react`) |
+| `builtInTypes` | `false`: register none of the built-in types, only the app's (and any of `containerType`, `noteType`, `linkType`, `trashType`, `templatesType`, `queryType`, `fileType`, `assistantType`, `appType`, `activityType`, and `dockType`, which docking needs (decision 285), from `@chlorofil-os/react`) |
 | `flags` | feature flags, each off unless set: `external.webmcp` (WebMCP), `iframe.appTools` (tools an app declares), `assistant.a2ui` (the declarative `a2ui` card), `assistant.htmlApps` (inline-HTML apps from the assistant); dev builds also take `?flags=a,b` |
 | `webmcpTools` | `{ fromOrigins, source? }`: offer the WebMCP tools those origins expose to this page as `workspace.webmcp.list` / `.call`, each origin used only after the user consents (decision 308) |
 | `layout` | `{ default: "cards" \| "classic", userCanChange }` |
@@ -90,8 +93,7 @@ Once booted, `mount.commands?.callTool("workspace.card.create", { parentId: "roo
 NOTE_TYPE }, "ui")` calls a tool as the shell does (`NOTE_TYPE` from `@chlorofil-os/react`),
 `mount.commands?.listTools("ui")` lists them, and `mount.unmount()` removes the shell.
 
-App card types register before the mount ([Write a card type](#write-a-card-type)). In this
-repository the sample is `chlorofil-os/test/e2e/fixtures/host/tally.ts`.
+App card types register before the mount ([Write a card type](#write-a-card-type)).
 
 ### Styles
 
@@ -122,11 +124,9 @@ token on `:root` / `.dark` to theme. `@tailwindcss/forms` is used when installed
 ## Mount a native shell
 
 `@chlorofil-os/vue`, `svelte`, `solid` and `lit` each hold the whole shell written in that
-framework: `mountChlorofilVue`, `mountChlorofilSvelte`, `mountChlorofilSolid`, `mountChlorofilLit`.
-Each takes `(element, options?)` with the React mount's options plus `iconResolver`, returns the
-same `ChlorofilMount` handle, and renders light DOM with the React shell's Tailwind classes. A host
-installs the shell's package, `@chlorofil-os/core`, the framework and Tailwind 3; neither
-`@chlorofil-os/react` nor React.
+framework. Each mount takes `(element, options?)` with the React mount's options plus
+`iconResolver`, returns the same `ChlorofilMount` handle, and renders light DOM with the React
+shell's Tailwind classes. A host needs neither `@chlorofil-os/react` nor React.
 
 | Framework | Install | Vite plugin | Mount |
 | --- | --- | --- | --- |
@@ -151,8 +151,8 @@ Each package has the same exports under its own name. With `<fw>` one of `vue`, 
 
 ### Entry file
 
-Card types register before the mount; a fixed `directory` puts the workspace under the host's own keys;
-`seed` builds a fresh workspace through registry calls; `iconResolver` draws the icons.
+Card types register before the mount. A fixed `directory` puts the workspace under the host's own
+keys; `seed` builds a fresh workspace through registry calls; `iconResolver` draws the icons.
 
 **Vue**
 
@@ -222,8 +222,7 @@ The mount element needs a height (`h-full` on `html`, `body` and the element, or
 ### Styles
 
 A native shell ships no compiled CSS: the host's Tailwind 3 build generates it. The preset and
-`chlorofilContent` come from the shell's own package; the host's `content` lists its own files
-with its framework's extensions.
+`chlorofilContent` come from the shell's own package; the host's `content` lists its own files.
 
 ```js
 // tailwind.config.js (Vue)
@@ -254,17 +253,17 @@ export default { plugins: { tailwindcss: {}, autoprefixer: {} } };
 @tailwind utilities;
 ```
 
-`@chlorofil-os/<fw>/theme.css` is the file `@chlorofil-os/react/theme.css` is: a host with its own
-shadcn/ui tokens skips it. Solid hosts set `"jsx": "preserve"` and `"jsxImportSource": "solid-js"`
-in `tsconfig.json`; an entry with top-level `await` needs Vite's `build.target` at `es2022`.
+`@chlorofil-os/<fw>/theme.css` is the same file as `@chlorofil-os/react/theme.css`: a host with its
+own shadcn/ui tokens skips it. Solid hosts set `"jsx": "preserve"` and
+`"jsxImportSource": "solid-js"` in `tsconfig.json`; an entry with top-level `await` needs Vite's
+`build.target` at `es2022`.
 
 ## Use the Web Components shell
 
 `<chlorofil-workspace>` is the whole shell in a shadow root; its stylesheet is in the bundle. It
-registers no card types of its own: register at least the root type (default `container`), then
-define the elements. The package ships every built-in type with framework-free (vanilla DOM)
-views: register them one by one (`containerType`, `noteType`, …) or all at once
-with `registerBuiltInCardTypes()`.
+registers no card types: register at least the root type (default `container`), then define the
+elements. The package ships every built-in type with framework-free (vanilla DOM) views: register
+them one by one (`containerType`, `noteType`, …) or all at once with `registerBuiltInCardTypes()`.
 
 ```ts
 import { registerCardType } from "@chlorofil-os/core";
@@ -280,22 +279,22 @@ defineChlorofilElements();
 <chlorofil-workspace layout="classic" style="display: block; height: 100vh"></chlorofil-workspace>
 ```
 
-Attributes: `storage-prefix` (the local directory's key prefix, default `chlorofil`), `routing`
-(`hash` or `none` when the host owns the URL), `layout` (`cards` or `classic`),
-`layout-user-can-change`, `workspace-id`, `motion-scale` (the `motionScale` option). Properties:
-`options` (the React mount's options without `builtInTypes`; the attributes win), `directory`,
-`iconResolver` (`(name) => svg markup`); read-only
-`store` and `commands`. Events: the outbound `chlorofil-*` events and `error`. Without a bundler,
-an import map resolves `@chlorofil-os/core`, `@chlorofil-os/core/` and `@chlorofil-os/elements`
-to the packages' `dist/` files.
+- **Attributes:** `storage-prefix` (the local directory's key prefix, default `chlorofil`),
+  `routing` (`hash` or `none` when the host owns the URL), `layout` (`cards` or `classic`),
+  `layout-user-can-change`, `workspace-id`, `motion-scale` (the `motionScale` option).
+- **Properties:** `options` (the React mount's options without `builtInTypes`; the attributes win),
+  `directory`, `iconResolver` (`(name) => svg markup`); read-only `store` and `commands`.
+- **Events:** the outbound `chlorofil-*` events and `error`.
+
+Without a bundler, an import map resolves `@chlorofil-os/core`, `@chlorofil-os/core/` and
+`@chlorofil-os/elements` to the packages' `dist/` files.
 
 ## Use the Web Components shell from Vue, Svelte, Solid or Lit
 
 Each framework package wraps `<chlorofil-workspace>` (spec 09-architecture §5.5) and depends on
-`@chlorofil-os/elements`. Props are the element's inputs in camelCase (`options`,
-`directory`, `iconResolver`, `registry`, `storagePrefix`, `routing`, `layout`,
-`layoutUserCanChange`, `workspaceId`, `motionScale`); events carry the event's
-`detail`. Register the card types first, as for the element.
+`@chlorofil-os/elements`. Props are the element's inputs in camelCase (`options`, `directory`,
+`iconResolver`, `registry`, `storagePrefix`, `routing`, `layout`, `layoutUserCanChange`,
+`workspaceId`, `motionScale`); events carry the event's `detail`. Register the card types first.
 
 ```ts
 import { registerBuiltInCardTypes } from "@chlorofil-os/elements";
@@ -336,15 +335,14 @@ defineChlorofilLitWorkspace();
 
 The element needs a size: `class` reaches it in Vue, Svelte and Solid; the Lit element adds no
 styles, so size it and the element inside it (e.g. `display: block; height: 100vh` on both).
-Angular: use `<chlorofil-workspace>` itself with
-`CUSTOM_ELEMENTS_SCHEMA`.
+Angular: use `<chlorofil-workspace>` itself with `CUSTOM_ELEMENTS_SCHEMA`.
 
 ## Workspaces, tenants and members
 
-Every mount is multi-workspace (decision 250): a user works in a workspace, and every workspace
-belongs to one tenant (decisions 248, 249). Locally there is one implicit tenant and user,
-`local`, with every role, so no tenant chrome shows. With `backend`, `GET /me` names the user and
-their tenants; the workspace directory lists the active tenant's workspaces.
+Every mount is multi-workspace (decision 250), and every workspace belongs to one tenant
+(decisions 248, 249). Locally there is one implicit tenant and user, `local`, with every role, so no
+tenant chrome shows. With `backend`, `GET /me` names the user and their tenants; the workspace
+directory lists the active tenant's workspaces.
 
 - More than one tenant: the workspace menu gets a Tenants group and Manage workspaces a tenant
   picker (decision 317); both call `workspace.tenant.open`.
@@ -358,14 +356,15 @@ their tenants; the workspace directory lists the active tenant's workspaces.
 
 Links carry the workspace: `#/w/<workspace>/c/<card>`; an old `#/c/<card>` link still opens and is
 rewritten (decision 250). Spec: [01-model §9](../specs/spec/01-model.md),
-[05-shell §1.3](../specs/spec/05-shell.md), [06-persistence-sync §1.4](../specs/spec/06-persistence-sync.md).
+[05-shell §1.3](../specs/spec/05-shell.md),
+[06-persistence-sync §1.4](../specs/spec/06-persistence-sync.md).
 
 ## Configure tile grids
 
-A grid layout draws each child as a tile spanning `cols` columns × `rows` row units ([05-shell §1.6](../specs/spec/05-shell.md), [03-views §3.1](../specs/spec/03-views.md)).
-The columns stretch to share the grid's width (as many as fit at least `column` wide). The mount
-option `tiles` (`options.tiles` on `<chlorofil-workspace>`) sets the app's defaults; every key is
-optional:
+A grid layout draws each child as a tile spanning `cols` columns × `rows` row units
+([05-shell §1.6](../specs/spec/05-shell.md), [03-views §3.1](../specs/spec/03-views.md)). The columns
+stretch to share the grid's width (as many as fit at least `column` wide). The mount option `tiles`
+(`options.tiles` on `<chlorofil-workspace>`) sets the defaults; every key is optional:
 
 | Key | Default | What |
 | --- | --- | --- |
@@ -385,8 +384,8 @@ A container overrides `packing`, `fit`, `spans` (`"off"`: uniform tiles), `colum
 mount's value. Precedence: the card's own size → the container's `childSpans` → the type's
 `tileSpan` → 1×2, clamped by the type's, the container's and the mount's limits.
 
-A dashboard app: widgets keep the size they were given (`fit: "none"`; the default `"row"`
-narrows tiles so no hole is left for packing to fill), four-column spans, holes back-filled.
+A dashboard app: widgets keep their size (`fit: "none"`; the default `"row"` narrows tiles, so it
+leaves no hole for packing to fill), four-column spans, holes back-filled.
 
 ```ts
 mountChlorofil(root, { tiles: { packing: "dense", fit: "none", maxCols: 4 } });
@@ -474,10 +473,9 @@ registerCardType(counterType);
 ```
 
 Views in a framework go through its adapter: `fromReact(Component)` (`@chlorofil-os/react`),
-`fromVue`, `fromSvelte`, `fromSolid`, `fromLit(tagName)` (the other packages). The full guide,
-including actions, placement rules, the read provision and iframe app types:
-[plugin-api.md](plugin-api.md); a step-by-step tutorial: [card-type-guide.md](card-type-guide.md).
-A sample vanilla type: `chlorofil-os/test/e2e/fixtures/host/tally.ts` (an e2e fixture).
+`fromVue`, `fromSvelte`, `fromSolid`, `fromLit(tagName)` (the other packages). Full guide:
+[plugin-api.md](plugin-api.md); tutorial: [card-type-guide.md](card-type-guide.md); vanilla sample:
+`chlorofil-os/test/e2e/fixtures/host/tally.ts` (an e2e fixture).
 
 ## Public API
 

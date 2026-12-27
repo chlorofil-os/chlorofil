@@ -54,7 +54,9 @@ export interface CardActions {
    * Plus's entry (spec 05-shell §4.2): the new card's tile then takes focus with its title in edit
    * mode.
    */
-  readonly add: (parentId: CardId, entry: AddEntry) => void;
+  readonly add: (parentId: CardId, entry: AddEntry, onAdded?: (id: CardId) => void) => void;
+  /** Delete, with its confirmation when needed (spec 05-shell §4.6). */
+  readonly requestDelete: CardActionsController<HTMLElement>["requestDelete"];
   /**
    * Share (spec 06-persistence-sync §9.3): the Share dialog at L4, else `workspace.share.copyLink`
    * (the dialog with the link when the clipboard is unavailable). Resolves true when the link was
@@ -208,6 +210,7 @@ export function createShellActions(sources: ShellActionSources): ShellActions {
         };
       },
       add: controller.add,
+      requestDelete: controller.requestDelete,
       share: controller.shareButton,
       shareTool: controller.shareTool,
     },

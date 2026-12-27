@@ -21,23 +21,23 @@ Design system: [design-system.md](../design-system.md) (DS).
 
 ChloroFilOS is a framework for browser workspaces made of one tree of cards. Every card has the
 same toolbar, number and name, holds child cards to any depth, and hosts a small app from its card
-type. The user zooms into a card so it fills the stage and backs out along a breadcrumb, with a
-navigation panel (pinned, recent, card tree) and a quick switcher one key away. The target is
+type. The user zooms into a card so it fills the stage and backs out along a breadcrumb; a
+navigation panel (pinned, recent, card tree) and a quick switcher are one key away. The target is
 hierarchical work that needs different small tools at different levels.
 
 The framework is the card system plus the contracts, provisions and APIs an application builds
-on; domain features are the application's (decision 110). What belongs to an application:
+on. Domain features are the application's (decision 110):
 [app-requirements.md](../app-requirements.md) (decision 147).
 
-- **AI native.** Every action — toolbar, keys, palette, card views, the assistant, iframe apps,
-  external agents — is a call into one in-app, MCP-shaped command registry (07-commands). The
-  assistant drives cards and their apps through it with the user's permissions (08-assistant).
+- **AI native.** Every action (toolbar, keys, palette, card views, the assistant, iframe apps,
+  external agents) is a call into one in-app, MCP-shaped command registry (07-commands). The
+  assistant uses it with the user's permissions (08-assistant).
 - **Framework-agnostic contract.** Core (model, store, selectors, rules, registry, rollups, query,
   persistence, sync), the card-type contract and the theme tokens are plain TypeScript, DOM and CSS
   custom properties, usable from React, Vue 3, Svelte 5, Solid, Lit / Web Components (Angular
   through them) and vanilla JS (03-views, 09-architecture).
-- **Reference shell stack** is fixed: Vite, React 18, TypeScript, Tailwind 3, lucide-react;
-  implementation details of that shell and the built-in types, not of the contract.
+- **Reference shell stack** is fixed: Vite, React 18, TypeScript, Tailwind 3, lucide-react. It is a
+  detail of that shell and the built-in types, not of the contract.
 
 ## 2 Glossary
 
@@ -65,7 +65,7 @@ on; domain features are the application's (decision 110). What belongs to an app
 | Bin | Holder of removed cards with their origin: the trash (root's) or an archive (owned by an `archive: true` card) (decision 159). |
 | Lock | A type's `locked(data, summary)` making a card, or its subtree, read-only to every caller (decision 158). |
 | Private path | A JSON Pointer into a type's data visible only from a grant level (decision 165). |
-| Layout | How a set of cards renders: `grid`, `icons`, `list`, `table`, `board`, `calendar`, `timeline`, `tabs` (decisions 154, 209, 245). |
+| Layout | How a set of cards renders: `grid`, `icons`, `list`, `table`, `board`, `calendar`, `timeline`, `tabs`, `canvas` (decisions 154, 209, 245, 254). |
 | Saved view | A `query` card persisting filters, sort, group, layout and columns (decision 155). |
 | Runtime fields | A field schema a card applies to children of a type, values in `data.fields` (decision 166). |
 | Selection | Cards multi-selected in the panel or a layout; target of batch actions (decision 157). |
@@ -95,24 +95,23 @@ on; domain features are the application's (decision 110). What belongs to an app
 
 ## 3 Principles
 
-1. The framework ships generic primitives only: an item is generic over all card types and
-   domains, or is a contract, provision or API (decision 110).
+1. Generic primitives only: an item is generic over all card types and domains, or is a contract,
+   provision or API (decision 110).
 2. Everything is a card: root, trash, assistant, saved views, comments and line items (leaf
    cards). Hierarchy is nesting.
 3. Every state change is a command-registry tool call; the reducer is the only transition and is
    pure (01-model §3).
 4. Repurpose before adding: boards and tables are layouts of cards, archive is trash logic bound to
    an entity, link cards are references.
-5. Anything JSON can express is allowed in data, facts and filters. No numeric-only or similar
-   restrictions, no speculative volume limits.
+5. Data, facts and filters hold anything JSON can express: no numeric-only or similar restrictions,
+   no speculative volume limits.
 6. Rules apply to operations, never to stored state; a backend enforces the same rules by
    importing core's pure functions.
 7. Cards and shell talk through the store, `ctx` and DOM events, never a framework context.
 
 ## 4 Developer-owned
 
-The framework provides none of these; the application developer builds them on its primitives
-(decision 170):
+Built by the application developer on the framework's primitives, not provided (decision 170):
 
 - domain rules, state machines and approvals beyond locks; automation logic;
 - numbering and sequential keys (`WEB-12`);
@@ -133,7 +132,7 @@ their members.
 
 Out:
 
-- Co-editing inside one card's `data` (conflicts resolve per card field); redo.
+- Co-editing inside one card's `data` (conflicts resolve per card field).
 - Multi-parent cards; rendering another card's full view inside a card (embeds render tiles,
   decision 168).
 - Floating, tiled or split windows; free / grid desktop modes.
@@ -153,8 +152,7 @@ Out:
 
 ## 6 Domain fit
 
-Which of the decisions 148–168 each domain relies on; the rest of each domain is the developer's
-(§4).
+The decisions among 148–168 each domain relies on; the rest is the developer's (§4).
 
 | Domain | Needs |
 | --- | --- |

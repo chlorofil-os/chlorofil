@@ -53,6 +53,7 @@ import {
   treeKeyAction,
   treeRowIndent,
 } from "@/shell-common/tree";
+import { treeLongPress } from "@/shell-common/treeLongPress";
 import { badgeOf } from "@/shell-common/typeEntries";
 import type { VueShell } from "./shell";
 
@@ -210,6 +211,8 @@ export interface NavTreeState {
   readonly onContextmenu: (event: MouseEvent, id: CardId) => void;
   readonly onFocusRow: (id: CardId) => void;
   readonly onChevron: (id: CardId) => void;
+  /** A click on a row's hover `⋮`: its card menu, the row as opener. */
+  readonly onDots: (event: MouseEvent, id: CardId) => void;
 }
 
 const plain = (e: KeyboardEvent) => !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
@@ -221,9 +224,10 @@ const plain = (e: KeyboardEvent) => !e.altKey && !e.ctrlKey && !e.metaKey && !e.
  * `aria-current="page"`, the card moves animated (`cardMotion`). Cards toggles rows (chevron,
  * → / ←) and is multi-selectable among one parent's rows (Ctrl/Cmd/Shift+click, Space, Shift+↑/↓;
  * decision 157); Pinned shows a card in a bin muted with its suffix and reorders with
- * Alt+Shift+↑/↓ (`ui.pins.move`). A right-click, Shift+F10 or the ContextMenu key on a row opens
- * its card menu (on a Pinned row with Move up / Move down, spec 05-shell §3). Plain keys are
- * consumed (spec 05-shell §2.4 rule 1); other chords are left to the shell.
+ * Alt+Shift+↑/↓ (`ui.pins.move`). A right-click, a long-press, the hover `⋮`, Shift+F10 or the
+ * ContextMenu key on a row opens its card menu (on a Pinned row with Move up / Move down, spec
+ * 05-shell §3). Plain keys are consumed (spec 05-shell §2.4 rule 1); other chords are left to the
+ * shell.
  */
 export function useNavTree(
   shell: VueShell,
@@ -359,12 +363,25 @@ export function useNavTree(
     if (expanded !== undefined) toggle(id, !expanded);
   };
 
+  const onDots = (event: MouseEvent, id: CardId) => {
+    event.stopPropagation();
+    const row = rowElement(id);
+    if (row) openMenu(row, id);
+  };
+
   let stopMotion: (() => void) | undefined;
+  let stopPress: (() => void) | undefined;
   onMounted(() => {
-    if (list.value) stopMotion = cardMotion(list.value);
+    if (list.value) {
+      stopMotion = cardMotion(list.value);
+      stopPress = treeLongPress(list.value, openMenu);
+    }
     reveal();
   });
-  onBeforeUnmount(() => stopMotion?.());
+  onBeforeUnmount(() => {
+    stopMotion?.();
+    stopPress?.();
+  });
 
   return {
     rows,
@@ -376,5 +393,6 @@ export function useNavTree(
       activeId.value = id;
     },
     onChevron,
+    onDots,
   };
 }

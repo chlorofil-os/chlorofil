@@ -317,6 +317,19 @@ describe("switcher controller: the argument form", () => {
     expect(switcher.snapshot().form?.values).toEqual({ text: "hello" });
   });
 
+  it("keeps what is typed while a refused command was running", async () => {
+    const { switcher } = switcherOf();
+    const refused = { ...WITH_FIELD, tool: "workspace.nav.focus", args: { cardId: "gone" } };
+    switcher.open(">");
+    switcher.choose({ kind: "command", key: refused.key, command: refused });
+    switcher.setField("text", "first");
+    expect(switcher.run()).toBeUndefined();
+    switcher.setField("text", "second");
+    await flush();
+    expect(switcher.snapshot().form?.error).toEqual(expect.any(String));
+    expect(switcher.snapshot().form?.values).toEqual({ text: "second" });
+  });
+
   it("runs nothing without a form", () => {
     const { switcher } = switcherOf();
     switcher.open(">");

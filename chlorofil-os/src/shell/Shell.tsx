@@ -119,7 +119,9 @@ const stageFrame = () => document.querySelector<HTMLElement>("main[data-chlorofi
 /**
  * The React shell's page for the stage controller (shell-common/stageController.ts): the stage
  * body and the tiles under `<main>`; the controller's own tool call renders synchronously
- * (`flushSync`), a caller's change is given one task to render; a reveal searches the document.
+ * (`flushSync`), a caller's change is given one task to render; a reveal searches the document. The
+ * hash sync calls `reveal` here, not on the controller: StrictMode's second effect run stops that,
+ * and a reveal it started at load with it.
  */
 const STAGE_PAGE: StagePage = {
   stage: () => stageFrame()?.querySelector("[data-stage-body]") ?? stageFrame(),
@@ -384,6 +386,7 @@ export function Shell({
           : {}),
         ...(settingsOpen ? { onSettings: () => dialogs.showSheet("notifications") } : {}),
         navigate: (id, focus) => navigateRef.current(id, focus),
+        onReveal: (id) => void STAGE_PAGE.reveal?.(id),
       }),
     [store, strings, notify, share, settingsOpen, workspaces, registry, dialogs],
   );
@@ -461,6 +464,7 @@ export function Shell({
   const offers = useMemo<ShellToolOffers>(
     () => ({
       importAsNew: workspaces?.importAsNew,
+      rootTypes: workspaces?.rootTypes,
       blobs: services ? blobAccessOf(services.blobs) : undefined,
       share: share ? { api: share, link: shareLinkFor } : null,
     }),

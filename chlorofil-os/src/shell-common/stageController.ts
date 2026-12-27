@@ -114,6 +114,11 @@ export interface StageController extends Controller<StageSnapshot> {
    */
   readonly navigate: (id: CardId, change?: () => Promise<void>) => void;
   /**
+   * Reveals leaf card `id` through the page, in place of a reveal still under way (a leaf's URL,
+   * spec 05-shell §2.5; a `workspace.nav.focus` result does it by itself).
+   */
+  readonly reveal: (id: CardId) => void;
+  /**
    * The shell has rendered the current snapshot: after a focus change since the last call, the
    * body scrolls to its top and keyboard focus goes to the tile of the card just left when the
    * zoom went out one or two levels, else to the stage heading. Without `focus` the snapshot is
@@ -131,11 +136,15 @@ export function createStageController(
   const transition = options.transition ?? zoomTransition;
   const focusNow = () => store.getState().ui.focusId;
   const first = focusNow();
+  let cancelReveal: Stop = () => undefined;
+  const reveal = (id: CardId) => {
+    cancelReveal();
+    cancelReveal = page.reveal?.(id) ?? (() => undefined);
+  };
 
   const { controller, state } = createController<StageSnapshot>(
     { focusId: first, left: first, zoom: null },
     () => {
-      let cancelReveal: Stop = () => undefined;
       return [
         follow(
           store,
@@ -152,11 +161,9 @@ export function createStageController(
             ),
         ),
         shell.registry.onToolCalled(({ detail, result }) => {
-          if (detail.tool !== "workspace.nav.focus" || detail.isError || !page.reveal) return;
+          if (detail.tool !== "workspace.nav.focus" || detail.isError) return;
           const id = revealOf(result);
-          if (id === undefined) return;
-          cancelReveal();
-          cancelReveal = page.reveal(id);
+          if (id !== undefined) reveal(id);
         }),
         () => cancelReveal(),
       ];
@@ -220,6 +227,7 @@ export function createStageController(
       }
       transition(() => page.apply(run, { own, landed: ends.to }), { ...scoped(), ...ends });
     },
+    reveal,
     settle: (focus) => {
       const left = settled;
       const { focusId } = state.get();

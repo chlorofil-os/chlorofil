@@ -29,7 +29,15 @@ import { fill, localDateTime, refusalText, type ShellStrings } from "@/shell-com
 import { toastRole } from "@/shell-common/toasts";
 import type { ToastController } from "@/shell-common/toastController";
 import { deepActiveElement, textButton } from "@/shell-common/dialog";
-import { h, iconButton, type IconResolver, reconcile, setAttrs } from "@/shell-common/dom";
+import {
+  FOCUS_KEY_ATTR,
+  h,
+  iconButton,
+  type IconResolver,
+  keepFocus,
+  reconcile,
+  setAttrs,
+} from "@/shell-common/dom";
 import type { Part } from "./panel";
 
 /** What the toasts and sheets work with. */
@@ -148,6 +156,7 @@ export function openSheet(
   const dialog = h(
     "dialog",
     {
+      role: "dialog",
       "aria-labelledby": `chlorofil-${name}-title`,
       "data-sheet": name,
       class: cn(sheetPanel, "m-auto", dialogBackdrop),
@@ -248,40 +257,47 @@ export function openHistoryDialog(
         );
         return;
       }
-      list.replaceChildren(
-        ...historyRows(registry, strings, cardId, entries).map((row) => {
-          const restore = row.restorable
-            ? h(
-                "button",
-                { type: "button", "data-history-restore": "", class: toastAction },
-                strings.historyRestore,
-              )
-            : null;
-          restore?.addEventListener("click", () => {
-            void restoreVersion(registry, cardId, row.id).then((outcome) => {
-              error.textContent = outcome === true ? "" : refusalText(strings, outcome);
+      keepFocus(list, () =>
+        list.replaceChildren(
+          ...historyRows(registry, strings, cardId, entries).map((row) => {
+            const restore = row.restorable
+              ? h(
+                  "button",
+                  {
+                    type: "button",
+                    "data-history-restore": "",
+                    [FOCUS_KEY_ATTR]: row.id,
+                    class: toastAction,
+                  },
+                  strings.historyRestore,
+                )
+              : null;
+            restore?.addEventListener("click", () => {
+              void restoreVersion(registry, cardId, row.id).then((outcome) => {
+                error.textContent = outcome === true ? "" : refusalText(strings, outcome);
+              });
             });
-          });
-          return h(
-            "li",
-            {
-              "data-history-entry": row.id,
-              class: "flex items-start gap-3 rounded-md border border-border px-3 py-2 text-sm",
-            },
-            h(
-              "div",
-              { class: "min-w-0 flex-1" },
+            return h(
+              "li",
+              {
+                "data-history-entry": row.id,
+                class: "flex items-start gap-3 rounded-md border border-border px-3 py-2 text-sm",
+              },
               h(
-                "p",
-                { class: "text-xs text-muted-foreground" },
-                `${localDateTime(row.at)} · ${row.who}`,
+                "div",
+                { class: "min-w-0 flex-1" },
+                h(
+                  "p",
+                  { class: "text-xs text-muted-foreground" },
+                  `${localDateTime(row.at)} · ${row.who}`,
+                ),
+                h("p", { class: "font-medium" }, row.what),
+                row.fields ? h("p", { class: "text-xs text-muted-foreground" }, row.fields) : null,
               ),
-              h("p", { class: "font-medium" }, row.what),
-              row.fields ? h("p", { class: "text-xs text-muted-foreground" }, row.fields) : null,
-            ),
-            restore,
-          );
-        }),
+              restore,
+            );
+          }),
+        ),
       );
     });
   };

@@ -6,14 +6,14 @@
  *
  * @jsxImportSource solid-js
  */
-import { For, type JSX, Show } from "solid-js";
+import { createMemo, For, type JSX, Show } from "solid-js";
 import type { WorkspaceState } from "@/core";
 import { cn } from "@/lib/cn";
 import { focusRing, layoutTable, layoutTh } from "@/shell-common/classes";
-import type { LayoutItem, TableColumn } from "@/shell-common/layouts";
+import { type LayoutItem, type TableColumn, tableRows } from "@/shell-common/layouts";
 import { KeyedFor } from "./dom";
 import { Icon } from "./Icon";
-import { type LayoutSelection, useTableSort } from "./layouts";
+import type { LayoutSelection } from "./layouts";
 import type { SolidShell } from "./shell";
 import { TableRow } from "./TableRow";
 
@@ -25,12 +25,12 @@ export function LayoutTable(props: {
   selection: LayoutSelection;
   label: string;
 }): JSX.Element {
-  const table = useTableSort(
-    () => props.state,
-    () => props.items,
-    () => props.columns,
-  );
-  const dirOf = (key: string) => (table.sort?.key === key ? table.sort.dir : undefined);
+  const sort = () => props.selection.table.sort;
+  const rows = createMemo(() => tableRows(props.state, props.items, props.columns, sort()));
+  const dirOf = (key: string) => {
+    const now = sort();
+    return now?.key === key ? now.dir : undefined;
+  };
   const ariaSort = (key: string) => {
     const dir = dirOf(key);
     return dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none";
@@ -53,7 +53,7 @@ export function LayoutTable(props: {
                   type="button"
                   data-column={c.key}
                   class={headerButton}
-                  on:click={() => table.cycle(c.key)}
+                  on:click={() => props.selection.table.cycle(c.key)}
                 >
                   {c.label}
                   <Show when={dirOf(c.key)}>
@@ -70,7 +70,7 @@ export function LayoutTable(props: {
         </tr>
       </thead>
       <tbody>
-        <KeyedFor each={table.rows} by={(item) => item.id}>
+        <KeyedFor each={rows()} by={(item) => item.id}>
           {(item) => (
             <TableRow
               shell={props.shell}

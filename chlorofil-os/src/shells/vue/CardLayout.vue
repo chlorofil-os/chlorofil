@@ -19,7 +19,7 @@ import { cn } from "@/lib/cn";
 import { layoutFrame, layoutGroupHeading, tabsLayoutFrame } from "@/shell-common/classes";
 import { layoutOrder, layoutSource, tableColumns, valueText } from "@/shell-common/layouts";
 import { layoutItemAt } from "@/shell-common/selection";
-import { useLayoutSelection } from "./layouts";
+import { useLayoutSelection, useTableSort } from "./layouts";
 import type { VueShell } from "./shell";
 import BulkBar from "./BulkBar.vue";
 import LayoutBoard from "./LayoutBoard.vue";
@@ -38,12 +38,15 @@ const props = defineProps({
 const { strings } = props.shell.context.config;
 const state = useWorkspace(props.shell.context.store, (now) => now);
 const source = computed(() => layoutSource(state.value, props.ownerId, props.spec));
-const ordered = computed(() => layoutOrder(state.value, source.value, props.spec, strings));
-const selection = useLayoutSelection(props.shell, () => ordered.value);
+const table = useTableSort();
+const ordered = computed(() =>
+  layoutOrder(state.value, source.value, props.spec, strings, table.sort.value),
+);
+const selection = useLayoutSelection(props.shell, () => ordered.value, table);
 const selected = selection.selected;
 const label = computed(() => selectNode(state.value.tree, props.ownerId)?.title ?? "");
 const query = computed(() => props.spec.source !== "children");
-const grouped = computed(() => !!props.spec.options?.group);
+const grouped = computed(() => props.spec.layout !== "canvas" && !!props.spec.options?.group);
 const columns = computed(() =>
   props.spec.layout === "table"
     ? tableColumns(state.value, source.value.items, props.spec.options, strings, !query.value)

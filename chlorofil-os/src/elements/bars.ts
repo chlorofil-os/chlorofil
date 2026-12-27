@@ -78,8 +78,18 @@ import {
   workspaceMenuGroups,
 } from "@/shell-common/workspaceMenu";
 import { dialogId } from "@/shell-common/dialog";
-import { h, iconButton, iconElement, type IconResolver, setAttrs } from "@/shell-common/dom";
-import { itemElement, openListMenu } from "./menu";
+import {
+  type Attrs,
+  FOCUS_KEY_ATTR,
+  h,
+  iconButton,
+  iconElement,
+  type IconResolver,
+  keepFocus,
+  placed,
+  setAttrs,
+} from "@/shell-common/dom";
+import { itemElement, openListMenu, openOnArrows } from "./menu";
 import { dropOnCrumb } from "./drag";
 import type { Part } from "./panel";
 
@@ -163,11 +173,12 @@ export function breadcrumb({
         title: label,
         "aria-haspopup": "menu",
         "aria-expanded": "false",
+        [FOCUS_KEY_ATTR]: `in:${owner.id}`,
         class: crumbSeparator,
       },
       iconElement({ name: "chevron-right" }, iconResolver, 12),
     );
-    button.addEventListener("click", () => {
+    const open = (focusLast: boolean) => {
       const children = selectChildren(store.getState().tree, owner.id);
       const items = children.map((child) => ({
         label: child.title,
@@ -175,8 +186,10 @@ export function breadcrumb({
         current: child.id === onPath.id,
         onSelect: () => focus(child.id),
       }));
-      openListMenu(button, label, items, iconResolver, { align: "start" });
-    });
+      openListMenu(button, label, items, iconResolver, { align: "start", focusLast });
+    };
+    button.addEventListener("click", () => open(false));
+    openOnArrows(button, open);
     return button;
   };
   const draw = (path: readonly CardNode[]) => {
@@ -205,19 +218,21 @@ export function breadcrumb({
             title: strings.showHiddenPath,
             "aria-haspopup": "menu",
             "aria-expanded": "false",
+            [FOCUS_KEY_ATTR]: "more",
             class: crumbMore,
           },
           "…",
         );
-        more.addEventListener("click", () =>
+        const open = (focusLast: boolean) =>
           openListMenu(
             more,
             strings.hiddenPath,
             item.hidden.map((crumb) => ({ label: crumb.title, onSelect: () => focus(crumb.id) })),
             iconResolver,
-            { align: "start" },
-          ),
-        );
+            { align: "start", focusLast },
+          );
+        more.addEventListener("click", () => open(false));
+        openOnArrows(more, open);
         li.append(more);
         return li;
       }
@@ -226,6 +241,7 @@ export function breadcrumb({
         {
           type: "button",
           "data-crumb": "",
+          [FOCUS_KEY_ATTR]: item.crumb.id,
           title: item.crumb.title,
           class: crumbClass,
         },
@@ -254,7 +270,7 @@ export function breadcrumb({
       const li = h("li", { class: "flex min-w-0 shrink-[8] items-center" });
       const crumb = h(
         "button",
-        { type: "button", title: node.title, class: crumbForward },
+        { type: "button", title: node.title, [FOCUS_KEY_ATTR]: node.id, class: crumbForward },
         node.title,
       );
       crumb.addEventListener("click", () => focus(node.id));
@@ -277,7 +293,7 @@ export function breadcrumb({
   };
   const refit = () => {
     folded = 0;
-    fit();
+    keepFocus(list, fit);
   };
   refit();
   let stopSpace = (): void => undefined;
@@ -323,12 +339,14 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
   const { store, registry, panel, layout, workspaces, iconResolver } = sources;
   const { strings } = sources.config;
   const statusId = dialogId("workspace-status");
+  const popupId = dialogId("workspace-menu");
   const popup = h("div", {
+    id: popupId,
     role: "menu",
     "aria-label": strings.workspaceMenu,
     "aria-describedby": statusId,
-    hidden: true,
     popover: "manual",
+    "data-menu-popup": "",
     class: cn(
       menuPopup,
       menuAnchored(header ? "start" : "end"),
@@ -339,8 +357,8 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
   });
   let release = (): void => undefined;
   const onToggle = () => {
-    if (popup.hidden) openMenu();
-    else closeMenu(true);
+    if (popup.isConnected) closeMenu(true);
+    else openMenu(false);
   };
   const toggle = header
     ? headerTrigger(sources, onToggle)
@@ -349,7 +367,11 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
           {
             icon: "ellipsis",
             label: strings.workspaceMenu,
-            attrs: { "aria-haspopup": "menu", "aria-expanded": "false" },
+            attrs: {
+              "aria-haspopup": "menu",
+              "aria-expanded": "false",
+              "data-workspace-menu-button": "",
+            },
             onClick: onToggle,
           },
           iconResolver,
@@ -358,13 +380,14 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
       };
   const items = () => [...popup.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
   const closeMenu = (refocus: boolean) => {
-    if (popup.hidden) return;
+    if (!popup.isConnected) return;
     const play = captureExit(popup, true);
     if (popup.matches(":popover-open")) popup.hidePopover();
-    popup.hidden = true;
+    popup.remove();
     release();
     play?.();
     toggle.element.setAttribute("aria-expanded", "false");
+    toggle.element.removeAttribute("aria-controls");
     if (refocus) toggle.element.focus();
   };
   const status = h("div", { id: statusId, class: menuSyncStatus });
@@ -406,7 +429,7 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
           : null,
     });
   };
-  const openMenu = () => {
+  const openMenu = (focusLast: boolean) => {
     const columns = workspaceMenuColumns(groups(), (group) => group.key).map((column, i) =>
       h(
         "div",
@@ -424,12 +447,16 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
       h("div", { role: "presentation", class: menuNote }, status),
     );
     finishExits();
-    popup.hidden = false;
+    wrapper.append(popup);
     release = anchorMenu(popup, toggle.element);
     popup.showPopover();
     toggle.element.setAttribute("aria-expanded", "true");
-    items()[0]?.focus();
+    toggle.element.setAttribute("aria-controls", popupId);
+    items()
+      .at(focusLast ? -1 : 0)
+      ?.focus();
   };
+  openOnArrows(toggle.element, openMenu);
   const groupBox = (group: WorkspaceMenuGroup) => {
     const box = h(
       "div",
@@ -485,14 +512,13 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
     "div",
     { class: header ? "flex min-w-0 flex-1" : "relative shrink-0" },
     toggle.element,
-    popup,
   );
   const onPointerDown = (event: PointerEvent) => {
-    if (!popup.hidden && !event.composedPath().includes(wrapper)) closeMenu(false);
+    if (popup.isConnected && !event.composedPath().includes(wrapper)) closeMenu(false);
   };
   document.addEventListener("pointerdown", onPointerDown, true);
   const offStatus = watch(store, selectSyncStatus, () => {
-    if (!popup.hidden) drawStatus();
+    if (popup.isConnected) drawStatus();
   });
   return {
     element: wrapper,
@@ -648,37 +674,49 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
 }
 
 /**
+ * The storage banner's lines, each in the tree only while it shows, directly under the bar above
+ * them (the stage card's `banner` slot, or the top bar).
+ */
+export interface BannerPart extends Pick<Part, "dispose"> {
+  readonly nodes: () => Node[];
+}
+
+/** One line of the banner: `draw` shows `text`, or nothing for "". */
+function bannerLine(attrs: Attrs, className: string) {
+  const element = h("div", { slot: "banner", ...attrs, class: cn("shrink-0", className) });
+  const { node, show } = placed(element);
+  const draw = (text: string) => {
+    element.textContent = text;
+    show(text !== "");
+  };
+  return { node, draw };
+}
+
+/**
  * The storage banner (spec 06-persistence-sync §1.1, 05-shell §10), one at a time: "Not saved"
  * (`role="alert"`) while the save status is `error`, else (`role="status"`) the failed device cache
  * write (decision 268) or the persisted size warning while the serialised workspace is over 4MB.
  * Not dismissable. Under it the page-hold indicator (spec 05-shell §1.5): the newest hold's reason
  * while `holds` has any.
  */
-export function saveBanner({ store, config }: BarSources, holds: PageHolds): Part {
-  const failure = h("div", { role: "alert", class: saveFailureBanner });
-  const size = h("div", { role: "status", class: sizeWarningBanner });
-  const held = h("div", { role: "status", "data-page-hold": "", class: pageHoldBanner });
-  const drawHeld = () => {
-    const text = pageHoldText(config.strings, holds.get());
-    held.hidden = !text;
-    held.textContent = text;
-  };
+export function saveBanner({ store, config }: BarSources, holds: PageHolds): BannerPart {
+  const failure = bannerLine({ role: "alert" }, saveFailureBanner);
+  const size = bannerLine({ role: "status" }, sizeWarningBanner);
+  const held = bannerLine({ role: "status", "data-page-hold": "" }, pageHoldBanner);
+  const drawHeld = () => held.draw(pageHoldText(config.strings, holds.get()));
   drawHeld();
   const offHolds = holds.subscribe(drawHeld);
   const draw = () => {
     const state = store.getState();
     const banner = storageBanner(config.strings, selectSyncStatus(state), selectOversize(state));
-    failure.hidden = banner?.kind !== "error";
-    failure.textContent = banner?.kind === "error" ? banner.text : "";
-    const warning = banner && banner.kind !== "error" ? banner.text : "";
-    size.hidden = !warning;
-    size.textContent = warning;
+    failure.draw(banner?.kind === "error" ? banner.text : "");
+    size.draw(banner && banner.kind !== "error" ? banner.text : "");
   };
   draw();
   const offStatus = watch(store, selectSyncStatus, draw);
   const offSize = watch(store, selectOversize, draw);
   return {
-    element: h("div", { class: "shrink-0" }, failure, size, held),
+    nodes: () => [failure, size, held].map((line) => line.node()),
     dispose: () => {
       offStatus();
       offSize();

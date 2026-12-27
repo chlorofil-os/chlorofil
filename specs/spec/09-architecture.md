@@ -16,7 +16,8 @@ Everything with behaviour is plain TypeScript written once; each framework only 
 | Built-in card types | `src/builtins/` | framework-free views of every built-in (decision 220) | core, shell rules |
 | React shell, components | `src/shell/`, `src/components/`, `src/state/` | reference UI | core, shell rules, built-ins, bindings, adapters, React |
 | Web Components shell | `src/elements/` | `<chlorofil-workspace>`, `<chlorofil-card>`, vanilla DOM | core, shell rules, built-ins, compiled `index.css` (`?inline`) |
-| Native wrappers | `src/wrappers/` | `<chlorofil-workspace>` as a Vue, Svelte, Solid component or Lit element (§5.5, decision 238); `workspace.ts` their framework-free half | core, `elements/workspace`, that framework |
+| Native shells | `src/shells/<fw>/` | full Vue, Svelte, Solid and Lit shells (decision 222) | core, shell rules, built-ins, bindings, that framework |
+| Native wrappers | `src/wrappers/` | `<chlorofil-workspace>` as a React, Vue, Svelte, Solid component or Lit element (§5.5, decisions 238, 280); `workspace.ts` their framework-free half | core, `elements/workspace`, that framework |
 
 `src/mount.tsx` is the public React mount; `src/main.tsx` is the dev and e2e host, in no package.
 
@@ -58,65 +59,61 @@ drop (`drop.ts`, `cardDrag.ts`), class sets (`classes.ts`), overlay placement an
 (`overlays.ts`), the zoom view transition (`zoomTransition.ts`), and the shell-only tools (`tools/`:
 ui, open, panel, pin, pref, notice, share, transfer, template, Markdown export; decision 99).
 
-**Controllers** (`controller.ts`, decisions 222, 229). A shell feature's logic is written once as a
-controller: `snapshot()` returns the feature's presentation state (the same object until it
-changes), `subscribe(listener)` reports changes, `start()` attaches store watches, tools and timers
-and returns the stop. Creating a controller has no side effect, and a stopped one starts again. A
-controller is made from the shell's `ShellContext` (`store`, `registry`, `layout`, `config`) and
-its own options (other controllers, the shell's DOM callbacks); it reads the store, changes
-workspace state only by a `ui` tool call (07-commands), and never touches the DOM through the
-interface. A shell renders snapshots and wires its events to the controller's methods. An effect
-that must follow the shell's render (keyboard focus after a view change) is a `settle` method the
-shell calls once it has rendered the snapshot, with the DOM moves as its argument (decision 230).
-Unit tests: `test/unit/shell-common/`. Controllers: the navigation panel (`panelController.ts`),
-the dock (`dockController.ts`), the stage (`stageController.ts`: the card shown, the card left and
-the zoom; Open, Zoom out and Navigate as a zoom around the tool call; focus after a zoom; the
-reveal of a leaf) and the quick switcher (`switcherController.ts`: open state, query, rows, the
-active row and its keys, choosing, the argument form, the "N results" announcement), the menus
-(`menuController.ts`: one open menu's keys, type-ahead, submenu and close reasons; the touch
-long-press; the card menu's request and its model), the card actions (`cardActionsController.ts`:
-what a card asks of the shell, Delete with its confirmation and focus after, Share, Plus's reveal
-of the card added, the title targets of `ui.card.beginRename`) and the shell tools
-(`shellToolsController.ts`: the `ui.*`, transfer, file and share tools registered while started,
-the import flow; the shell renders its body once they are), the dialog queue
-(`dialogController.ts`: which dialog is open with what request, one slot each, the confirmations'
-answers, the registry's confirmation one at a time; `drawDialogs` keeps an imperative shell's
-dialogs in step), the toasts (`toastController.ts`: the notices with their blocked actions, the
-clear timers, the sync notices), the inbox (`inboxController.ts`: on while the backend offers
-notifications, its sheet tools, which notification opens its card) and the live region
-(`announceController.ts`: the routing of finished calls, the opened-card, purge, sync-status and
-workspace-switch announcements), the selection (`selectionController.ts`: one layout's
-selection and roving tab stop, what a modified click or a key on an item does, the Cards tree's
-selection among one parent's rows) and the keyboard shortcuts (`keyController.ts`: the window's
-key controller while started, with the panel's floating state and the stage's zoom out), the
-drag of cards (`dragController.ts`: the drag session, its drop rules as DOM drag handlers, and the
-snapshot a shell highlights: the dragged card, the nest or trash target, the reorder line) and the
-tile resize handle (`tileResizeController.ts`: where a tile shows its handle and with which
-attributes, the session's limits and its `workspace.card.setTile`). What a
-controller needs of the page (the stage body, a tile, the next frame) is a `page` option the shell
-fills in.
+**Controllers** (`controller.ts`, decisions 222, 229; unit tests `test/unit/shell-common/`). A shell
+feature's logic is written once as a controller:
 
-**Bindings** (decisions 222, 231). A framework binds any controller through one generic binding
-over core's `SnapshotSource` / `StartableSource` (`core/snapshot.ts`), which `Controller` extends,
-so `bindings/<fw>.ts` imports core alone. React (`bindings/react.ts`): `useControllerSnapshot`
-(`useSyncExternalStore`, an optional server snapshot), `useControllerSelect` (a slice),
-`useControllerStart` (started while mounted, in a passive or layout effect, restarted on
-`restartOn`) and `useControllerWatch` (imperative work on a slice change, no re-render). Vue
-(`bindings/vue.ts`, decision 232): the same four as composables, each released when its effect
-scope is disposed: `useControllerSnapshot` and `useControllerSelect` return a `shallowRef`,
-`useControllerStart` starts on mount in a component (at once in a bare effect scope) and restarts
-on a `restartOn` ref or getter, `useControllerWatch` runs on a slice change. Svelte
-(`bindings/svelte.ts`, decision 233): stores `controllerReadable` and `controllerSelect` (`$value`),
-the runes form `controllerState` (`fromStore`, `.current`), `controllerStart` (`restartOn` a store)
-and `controllerWatch` returning their stop for `onMount` or `$effect`. Solid (`bindings/solid.ts`,
-decision 234): the same four names under a Solid owner, released when it is disposed:
-`useControllerSnapshot` and `useControllerSelect` return an accessor, `useControllerStart` starts
-in an effect (after the first render; restarts on a `restartOn` accessor),
-`useControllerWatch` runs on a slice change. Lit (`bindings/lit.ts`, decision 235): reactive
-controllers attached while the host is connected: `ControllerState` (snapshot or slice in
-`value`, an update requested on a change), `ControllerStart` (started after an update, stopped on
-disconnect, restarted on a `restartOn` getter change) and `ControllerWatch`. Unit tests:
-`test/unit/bindings/`.
+- `snapshot()` returns the feature's presentation state (the same object until it changes),
+  `subscribe(listener)` reports changes, `start()` attaches store watches, tools and timers and
+  returns the stop. Creating a controller has no side effect; a stopped one starts again.
+- It is made from the shell's `ShellContext` (`store`, `registry`, `layout`, `config`) and its own
+  options (other controllers, the shell's DOM callbacks; what it needs of the page, such as the
+  stage body, a tile or the next frame, is a `page` option). It reads the store, changes workspace
+  state only by a `ui` tool call (07-commands) and never touches the DOM through the interface.
+- A shell renders snapshots and wires its events to the controller's methods. An effect that must
+  follow the render (keyboard focus after a view change) is a `settle` method the shell calls once
+  it has rendered the snapshot, with the DOM moves as its argument (decision 230).
+
+| Controller | Covers |
+| --- | --- |
+| `panelController.ts` | the navigation panel |
+| `dockController.ts` | the dock |
+| `stageController.ts` | the card shown, the card left and the zoom; Open, Zoom out and Navigate as a zoom around the tool call; focus after a zoom; the reveal of a leaf |
+| `switcherController.ts` | the quick switcher: open state, query, rows, the active row and its keys, choosing, the argument form, the "N results" announcement |
+| `menuController.ts` | one open menu's keys, type-ahead, submenu and close reasons; the touch long-press; the card menu's request and its model |
+| `cardActionsController.ts` | what a card asks of the shell, Delete with its confirmation and focus after, Share, Plus's reveal of the card added, the title targets of `ui.card.beginRename` |
+| `shellToolsController.ts` | the `ui.*`, transfer, file and share tools registered while started, the import flow; the shell renders its body once they are |
+| `dialogController.ts` | which dialog is open with what request, one slot each, the confirmations' answers, the registry's confirmation one at a time; `drawDialogs` keeps an imperative shell's dialogs in step |
+| `toastController.ts` | the notices with their blocked actions, the clear timers, the sync notices |
+| `inboxController.ts` | on while the backend offers notifications: its sheet tools, which notification opens its card |
+| `announceController.ts` | the live region: the routing of finished calls, the opened-card, purge, sync-status and workspace-switch announcements |
+| `selectionController.ts` | one layout's selection and roving tab stop, what a modified click or a key on an item does, the Cards tree's selection among one parent's rows |
+| `keyController.ts` | the window's key controller while started, with the panel's floating state and the stage's zoom out |
+| `dragController.ts` | the drag session, its drop rules as DOM drag handlers, and the snapshot a shell highlights: the dragged card, the nest or trash target, the reorder line |
+| `tileResizeController.ts` | where a tile shows its resize handle and with which attributes, the session's limits and its `workspace.card.setTile` |
+
+**Bindings** (decisions 222, 231; unit tests `test/unit/bindings/`). A framework binds any controller
+through one generic binding over core's `SnapshotSource` / `StartableSource` (`core/snapshot.ts`),
+which `Controller` extends, so `bindings/<fw>.ts` imports core alone.
+
+- React (`bindings/react.ts`): `useControllerSnapshot` (`useSyncExternalStore`, an optional server
+  snapshot), `useControllerSelect` (a slice), `useControllerStart` (started while mounted, in a
+  passive or layout effect, restarted on `restartOn`), `useControllerWatch` (imperative work on a
+  slice change, no re-render).
+- Vue (`bindings/vue.ts`, decision 232): the same four as composables, released when the effect scope
+  is disposed. The first two return a `shallowRef`; `useControllerStart` starts on mount in a
+  component (at once in a bare effect scope) and restarts on a `restartOn` ref or getter;
+  `useControllerWatch` runs on a slice change.
+- Svelte (`bindings/svelte.ts`, decision 233): stores `controllerReadable` and `controllerSelect`
+  (`$value`), the runes form `controllerState` (`fromStore`, `.current`), `controllerStart`
+  (`restartOn` a store) and `controllerWatch` returning their stop for `onMount` or `$effect`.
+- Solid (`bindings/solid.ts`, decision 234): the same four names under a Solid owner, released when
+  it is disposed. The first two return an accessor; `useControllerStart` starts in an effect (after
+  the first render) and restarts on a `restartOn` accessor; `useControllerWatch` runs on a slice
+  change.
+- Lit (`bindings/lit.ts`, decision 235): reactive controllers attached while the host is connected:
+  `ControllerState` (snapshot or slice in `value`, an update requested on a change),
+  `ControllerStart` (started after an update, stopped on disconnect, restarted on a `restartOn`
+  getter change) and `ControllerWatch`.
 
 ### 1.3 Rules
 
@@ -201,9 +198,9 @@ non-React ones also take the store and subscribe through `watch`.
 
 ## 5 Shells
 
-The React shell is the reference; `<chlorofil-workspace>` is the framework-neutral second shell
-running the same shell-common rules and offering the same features (05-shell). What every shell,
-the native ones included (decision 222), offers and exposes to the e2e suites:
+The React shell is the reference; `<chlorofil-workspace>` is the framework-neutral second shell on
+the same shell-common rules with the same features (05-shell). What every shell, native ones
+included (decision 222), offers and exposes to the e2e suites:
 [10-shell-conformance](10-shell-conformance.md).
 
 ### 5.1 `mountChlorofil`
@@ -260,7 +257,6 @@ interface ChlorofilMount {      // decision 175; names as <chlorofil-workspace>'
 - `hold(reason)`: work that outlives its card view (an upload engine) holds the page: the shell
   shows `reason` in its chrome and a `beforeunload` guard asks the browser to confirm leaving,
   until `release()` (05-shell §1.5). A view's own work uses `ctx.holdPage` (03-views §1.7).
-
 - `onError` gets every failure the shell shows (view throw, `reportError`, lazy load failure,
   boot failure); a throwing hook is logged. No telemetry (decision 100).
 - Always multi-workspace (decision 250): there is no single-workspace mode, `storage` option or
@@ -333,9 +329,10 @@ standalone card has no `⋮` or card menu); attributes `size` (`full` | `thumbna
 The Web Components shell (§5.2) as each framework's own component (decisions 222, 238, 280), in that
 framework's package; the shell, its DOM and behaviour are the element's. A wrapper takes the
 element's inputs as camelCase props (`registry`, `directory`, `options`, `iconResolver`,
-`storagePrefix`, `routing`, `layout`, `layoutUserCanChange`, `workspaceId`, `motionScale`), puts them on the element before it is inserted (it starts once
-with them) and sets a property again only when it changes identity (each property set restarts
-the shell). The events reach the framework's handlers with the event's `detail`.
+`storagePrefix`, `routing`, `layout`, `layoutUserCanChange`, `workspaceId`, `motionScale`), puts
+them on the element before it is inserted (it starts once with them) and sets a property again only
+when it changes identity (each property set restarts the shell). The events reach the framework's
+handlers with the event's `detail`.
 
 | Framework | Package | Export | Events | Element access |
 | --- | --- | --- | --- | --- |
@@ -346,11 +343,11 @@ the shell). The events reach the framework's handlers with the event's `detail`.
 | Lit | `@chlorofil-os/lit` | `<chlorofil-lit-workspace>` (`ChlorofilLitWorkspace`, `defineChlorofilLitWorkspace()`), reactive properties with the element's attribute names, the element in its light DOM | the outbound events bubble out of it; `error` dispatched again on it | `element`, `store`, `commands`, `focusCard(id)`, `hold(reason)` |
 | Angular | — | `<chlorofil-workspace>` with `CUSTOM_ELEMENTS_SCHEMA` | — | — |
 
-React passes `className`, Vue, Svelte and Solid `class`, to the element; the Lit element adds no styles (the host sizes
-it and the element inside). The wrappers register no card types: the host registers them
-(`registerBuiltInCardTypes` from `@chlorofil-os/elements`, its own) before mounting, or passes
-`registry`. They import the element from `@chlorofil-os/elements` (a dependency of each wrapper
-package), never bundle it. Demo pages: `test/e2e/fixtures/host/wrappers/<framework>.html`, host names
+React passes `className`, Vue, Svelte and Solid `class`, to the element; the Lit element adds no
+styles (the host sizes it and the element inside). The wrappers register no card types: the host
+registers them (`registerBuiltInCardTypes` from `@chlorofil-os/elements`, its own) before mounting,
+or passes `registry`. They import the element from `@chlorofil-os/elements` (a dependency of each
+wrapper package), never bundle it. Demo pages: `test/e2e/fixtures/host/wrappers/<framework>.html`, host names
 `wc-react`, `wc-vue`, `wc-svelte`, `wc-solid`, `wc-lit` (10-shell-conformance §1).
 
 ## 6 Cross-card and shell signals
@@ -417,6 +414,7 @@ published from `v*` tags to the npm registry, public, with provenance (decision 
   factories, workspace directories, built-in type definitions and ids, `MountOptions`, the shell
   option types and the view UI types and constant. Every shell package also exports `dockType`,
   `STAGE_HEADING_ID` and `focusStageHeading(root?)` (decision 285): the stage heading's element
-  id and the shell's own focus move to it (`root` the shadow root in the Web Components shell). With `./tailwind-preset`, `./theme.css` and
-  `./icons` a host of a native shell installs that package, `@chlorofil-os/core`, its framework
-  and Tailwind 3, and neither `@chlorofil-os/react` nor React.
+  id and the shell's own focus move to it (`root` the shadow root in the Web Components shell).
+  With `./tailwind-preset`, `./theme.css` and `./icons` a host of a native shell installs that
+  package, `@chlorofil-os/core`, its framework and Tailwind 3, and neither `@chlorofil-os/react`
+  nor React.

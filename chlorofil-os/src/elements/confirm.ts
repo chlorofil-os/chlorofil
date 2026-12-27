@@ -87,6 +87,7 @@ export function openToolConfirm(
   const dialog = h(
     "dialog",
     {
+      role: "dialog",
       "aria-labelledby": "chlorofil-confirm-title",
       "aria-describedby": "chlorofil-confirm-message",
       "aria-modal": "true",

@@ -24,6 +24,7 @@ import {
   stringsAsked,
   tilesAsked,
   maxLoadedAsked,
+  rootTypesAsked,
   webmcpToolsAsked,
 } from "@/devParams";
 import { mountChlorofilLit } from "@/shells/lit/mount";
@@ -37,6 +38,7 @@ if (!container) throw new Error("lit.html has no #root element");
 resetIfAsked();
 await loadWorkspaceIfAsked();
 const maxLoaded = maxLoadedAsked();
+const rootTypes = rootTypesAsked();
 const flags = flagsAsked();
 const chrome = chromeAsked();
 const motionScale = motionScaleAsked();
@@ -60,6 +62,7 @@ const backend = backendUrl
   : undefined;
 mountChlorofilLit(container, {
   ...(maxLoaded !== undefined ? { maxLoaded } : {}),
+  ...(rootTypes ? { rootTypes } : {}),
   ...(flags ? { flags } : {}),
   ...(chrome ? { chrome } : {}),
   ...(motionScale !== undefined ? { motionScale } : {}),

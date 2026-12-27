@@ -7,7 +7,8 @@
  */
 import { type CardNode, type IconRef, selectSummary } from "@/core";
 import { typeIconRef } from "./icons";
-import { commandName, type Group, type Highlight, type Option } from "./switcher";
+import type { ShellStrings } from "./strings";
+import { cardOptionName, commandName, type Group, type Highlight, type Option } from "./switcher";
 import { badgeOf } from "./typeEntries";
 
 /** The listbox's id, the combobox's `aria-controls`. */
@@ -70,7 +71,7 @@ export type OptionView =
  * no location), never with a display number, a content match adds its snippet; a command is named
  * "<title> · <target>".
  */
-export function optionView(option: Option, tree: CardNode): OptionView {
+export function optionView(option: Option, tree: CardNode, strings: ShellStrings): OptionView {
   if (option.kind === "command") {
     const { command } = option;
     return {
@@ -81,11 +82,9 @@ export function optionView(option: Option, tree: CardNode): OptionView {
     };
   }
   const { node, location, current, match, snippet } = option;
-  const name = location ? `${node.title}, in ${location}` : node.title;
-  const label = snippet === undefined ? name : `${name}: ${snippet}`;
   return {
     kind: "card",
-    label: current ? `${label}, current` : label,
+    label: cardOptionName(option, strings),
     title: snippet === undefined ? marked(node.title, match) : [node.title, "", ""],
     snippet: snippet === undefined ? null : marked(snippet, match),
     location,

@@ -8,10 +8,11 @@
  * when it throws (rule 5). The layouts a view mounts (`ctx.mountLayout`) and its child icons
  * (`ctx.mountChildIcons`) are the render props `layout` and `icons`, moved into the elements the
  * view handed over (dom.tsx `MovedInto`), as are its reference tokens' inline tiles
- * (`ctx.renderTile`, `InlineTile`). Full size with `recommended`: the type's recommended actions
- * (DS §3.9), centred under an empty card, else a dismissable strip above it. The view's
- * `ctx.confirm` and `ctx.pick` (spec 03-views §1.7) show the shell's `ConfirmDialog` and a
- * `PopupMenu` of `menuitemradio` items under the anchor.
+ * (`ctx.renderTile`, `InlineTile`) and its runtime fields form (`ctx.mountFields`, `FieldsForm`).
+ * Full size with `recommended`: the type's recommended actions (DS §3.9), centred under an empty
+ * card, else a dismissable strip above it. The view's `ctx.confirm` and `ctx.pick` (spec 03-views
+ * §1.7) show the shell's `ConfirmDialog` and a `PopupMenu` of `menuitemradio` items under the
+ * anchor.
  *
  * @jsxImportSource solid-js
  */
@@ -39,6 +40,7 @@ import { cardTypesAccessor } from "./reactive";
 import type { SolidShell } from "./shell";
 import { useLoadedView, useMountedView, useRecommended, VIEW_BOX } from "./views";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { FieldsForm } from "./FieldsForm";
 import { Icon } from "./Icon";
 import { InlineTile } from "./InlineTile";
 import { PopupMenu } from "./PopupMenu";
@@ -74,6 +76,7 @@ export function CardView(props: {
               : true)),
     },
   );
+  const [attempt, setAttempt] = createSignal(0);
   const loaded = useLoadedView(
     shell,
     () => {
@@ -81,6 +84,7 @@ export function CardView(props: {
       return at.kind === "view" ? at.lazy : undefined;
     },
     () => ({ id: props.node.id, size }),
+    attempt,
   );
   const [thrown, setThrown] = createSignal<{ readonly error: unknown } | null>(null);
   const failure = createMemo(() => {
@@ -158,6 +162,7 @@ export function CardView(props: {
   };
   const reload = () => {
     setThrown(null);
+    setAttempt((n) => n + 1);
   };
   const stateKind = createMemo(() => {
     if (failure()) return "failure";
@@ -252,6 +257,13 @@ export function CardView(props: {
         {(entry) => (
           <MovedInto target={entry.el}>
             <InlineTile shell={shell} id={entry.what} />
+          </MovedInto>
+        )}
+      </For>
+      <For each={mounted.forms}>
+        {(entry) => (
+          <MovedInto target={entry.el}>
+            <FieldsForm shell={shell} cardId={props.node.id} />
           </MovedInto>
         )}
       </For>

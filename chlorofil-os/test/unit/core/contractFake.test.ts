@@ -1,0 +1,363 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+
+/** The contract fake against contract/openapi.yaml and spec 06-persistence-sync, over HTTP. */
+const FAKE = fileURLToPath(new URL("../../../../contract/fake/server.mjs", import.meta.url));
+const WS = "11111111-1111-4111-8111-111111111111";
+const CARD = "22222222-2222-4222-8222-222222222222";
+const OTHER = "33333333-3333-4333-8333-333333333333";
+const MERGE_PATCH = "application/merge-patch+json";
+
+interface Answer {
+  status: number;
+  etag: string;
+  body: Record<string, unknown>;
+}
+
+let child: ChildProcess | null = null;
+let base = "";
+
+/** Starts a fake on a free port with `flags`. */
+async function start(...flags: string[]): Promise<void> {
+  const fake = spawn(process.execPath, [FAKE, "--port", "0", ...flags]);
+  child = fake;
+  base = await new Promise<string>((resolve, reject) => {
+    fake.once("exit", () => reject(new Error("the fake exited")));
+    fake.stdout.on("data", (chunk: Buffer) => {
+      const url = /listening (\S+)/.exec(chunk.toString())?.[1];
+      if (url) resolve(url);
+    });
+  });
+}
+
+afterEach(() => {
+  child?.kill();
+  child = null;
+});
+
+const auth = (user: string) => ({ Authorization: `Bearer user:${user}` });
+
+/** One request as `user`; `headers` override the JSON defaults. */
+async function api(
+  user: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Answer> {
+  const res = await fetch(base + path, {
+    method,
+    headers: { ...auth(user), "Content-Type": "application/json", ...headers },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await res.text();
+  return {
+    status: res.status,
+    etag: res.headers.get("ETag") ?? "",
+    body: text ? (JSON.parse(text) as Record<string, unknown>) : {},
+  };
+}
+
+const card = (id: string, data: unknown = {}) => ({
+  id,
+  parentId: "root",
+  orderKey: "V",
+  type: "vault",
+  title: "Vault",
+  autoTitle: false,
+  data,
+});
+
+interface StreamEvent {
+  type: string;
+  subject?: string;
+  data: Record<string, unknown>;
+}
+
+/** Opens the workspace stream; the result reads the events up to one about card `subject`. */
+async function openStream(user = "a"): Promise<(subject: string) => Promise<StreamEvent[]>> {
+  const res = await fetch(`${base}/workspaces/${WS}/sync/stream`, { headers: auth(user) });
+  const reader = res.body?.getReader();
+  if (!res.ok || !reader) throw new Error(`the stream answered ${res.status}`);
+  const decoder = new TextDecoder();
+  let text = "";
+  return async (subject) => {
+    for (;;) {
+      const events = [...text.matchAll(/^data: (.*)\n\n/gm)].map(
+        (m) => JSON.parse(m[1] ?? "") as StreamEvent,
+      );
+      if (events.some((e) => e.subject === subject)) return events;
+      const { done, value } = await reader.read();
+      if (done) throw new Error("the stream ended");
+      text += decoder.decode(value, { stream: true });
+    }
+  };
+}
+
+const createWorkspace = (user = "a") =>
+  api(user, "POST", "/workspaces", { id: WS, title: "Workspace" });
+
+const grant = (user: string, role: string, cardId = "root") =>
+  api("a", "POST", `/workspaces/${WS}/cards/${cardId}/grants`, {
+    principal: { kind: "user", id: user },
+    role,
+  });
+
+describe("private paths on card writes (spec 06-persistence-sync §9.4)", () => {
+  it("strips them from the records create, patch and move answer an editor with", async () => {
+    await start("--levels", "L0,L1,L4");
+    await createWorkspace();
+    await grant("b", "editor");
+    const schemas = await api("a", "GET", `/workspaces/${WS}/schemas`);
+    const published = await api(
+      "a",
+      "PUT",
+      `/workspaces/${WS}/schemas`,
+      { types: { vault: { privatePaths: [{ path: "/secret", level: "owner" }] } } },
+      { "If-Match": schemas.etag },
+    );
+    expect(published.status).toBe(200);
+    const path = `/workspaces/${WS}/cards`;
+    const created = await api("a", "POST", path, card(CARD, { secret: "s3", n: 1 }));
+    expect(created.body["data"]).toEqual({ secret: "s3", n: 1 });
+
+    const replayed = await api("b", "POST", path, card(CARD, { secret: "s3", n: 1 }));
+    expect(replayed.status).toBe(200);
+    expect(replayed.body["data"]).toEqual({ n: 1 });
+
+    const patched = await api(
+      "b",
+      "PATCH",
+      `${path}/${CARD}`,
+      { data: { n: 2 } },
+      { "If-Match": created.etag, "Content-Type": MERGE_PATCH },
+    );
+    expect(patched.status).toBe(200);
+    expect(patched.body["data"]).toEqual({ n: 2 });
+
+    const moved = await api(
+      "b",
+      "POST",
+      `${path}/${CARD}/move`,
+      { newParentId: "root", orderKey: "W" },
+      { "If-Match": patched.etag },
+    );
+    expect(moved.status).toBe(200);
+    expect(moved.body["data"]).toEqual({ n: 2 });
+
+    const own = await api("a", "GET", `${path}/${CARD}`);
+    expect(own.body["records"]).toMatchObject([{ data: { secret: "s3", n: 2 } }]);
+  });
+});
+
+describe("private paths on a create (spec 06-persistence-sync §9.4)", () => {
+  const cards = `/workspaces/${WS}/cards`;
+  /** A workspace of owner `a` with editor `b`, `/secret` of type `vault` owner-only. */
+  const vaults = async (...flags: string[]) => {
+    await start("--levels", "L0,L1,L2,L4", ...flags);
+    await createWorkspace();
+    await grant("b", "editor");
+    const schemas = await api("a", "GET", `/workspaces/${WS}/schemas`);
+    const types = { vault: { privatePaths: [{ path: "/secret", level: "owner" }] } };
+    const put = await api(
+      "a",
+      "PUT",
+      `/workspaces/${WS}/schemas`,
+      { types },
+      { "If-Match": schemas.etag },
+    );
+    expect(put.status).toBe(200);
+  };
+  const ownerReads = async (id: string) => {
+    const read = await api("a", "GET", `${cards}/${id}`);
+    return (read.body["records"] as { data: unknown }[] | undefined)?.[0]?.data;
+  };
+
+  it("ignores an editor's value there, on POST …/cards and on its replay", async () => {
+    await vaults();
+    const sent = card(CARD, { secret: "mine", n: 1 });
+    expect((await api("b", "POST", cards, sent)).status).toBe(201);
+    expect(await ownerReads(CARD)).toEqual({ n: 1 });
+    const replayed = await api("b", "POST", cards, sent);
+    expect([replayed.status, replayed.body["data"]]).toEqual([200, { n: 1 }]);
+  });
+
+  it("ignores an editor's value there on a push, and on the same create pushed again", async () => {
+    await vaults();
+    const push = (mutationId: string) =>
+      api("b", "POST", `/workspaces/${WS}/sync/push`, {
+        mutations: [{ mutationId, baseRev: null, record: card(CARD, { secret: "mine", n: 1 }) }],
+      });
+    expect((await push(CARD)).body["applied"]).toHaveLength(1);
+    expect(await ownerReads(CARD)).toEqual({ n: 1 });
+    expect((await push(OTHER)).body["applied"]).toHaveLength(1);
+  });
+
+  it("keeps an owner's value, also in an import that runs as a job", async () => {
+    await vaults("--features", "import,importAsync");
+    await api("a", "POST", cards, card(CARD, { secret: "s3" }));
+    expect(await ownerReads(CARD)).toEqual({ secret: "s3" });
+    const read = await api("a", "GET", `/workspaces/${WS}/document`);
+    const tree = read.body["tree"] as { children: object[] };
+    const added = { ...card(OTHER, { secret: "new" }), children: [] };
+    const file = {
+      format: "chlorofil.workspace",
+      exportedAt: new Date().toISOString(),
+      tree: { ...tree, children: [...tree.children, added] },
+    };
+    const job = await api("a", "POST", `/workspaces/${WS}/import`, file, { "If-Match": read.etag });
+    expect(job.status).toBe(202);
+    await expect.poll(() => ownerReads(OTHER), { timeout: 5000 }).toEqual({ secret: "new" });
+  });
+});
+
+describe("the caller's root role on a workspace (spec 06-persistence-sync §5.5)", () => {
+  it("is on the create's answer and on every listed workspace at L4", async () => {
+    await start("--levels", "L0,L1,L4");
+    const created = await createWorkspace();
+    await grant("b", "viewer");
+    const roles = async (user: string) => {
+      const list = await api(user, "GET", "/workspaces");
+      return (list.body["items"] as { role?: string }[]).map((w) => w.role);
+    };
+    expect(await roles("a")).toEqual(["owner"]);
+    expect(await roles("b")).toEqual(["viewer"]);
+    expect(await roles("admin")).toEqual(["owner"]);
+    expect(created.body["role"]).toBe("owner");
+  });
+
+  it("is absent for a caller with access below the root only", async () => {
+    await start("--levels", "L0,L1,L4");
+    await createWorkspace();
+    await api("a", "POST", `/workspaces/${WS}/cards`, card(CARD));
+    await grant("b", "editor", CARD);
+    const list = await api("b", "GET", "/workspaces");
+    const items = list.body["items"] as object[];
+    expect(items).toHaveLength(1);
+    expect(items[0]).not.toHaveProperty("role");
+  });
+});
+
+describe("PUT …/document over a workspace with open streams (openapi putDocument)", () => {
+  it("sends workspace.reset with the new rev, reason document-replaced", async () => {
+    await start("--levels", "L0,L1,L2,L3");
+    await createWorkspace();
+    const path = `/workspaces/${WS}/document`;
+    const read = await api("a", "GET", path);
+    const eventsUpTo = await openStream();
+    const put = await api("a", "PUT", path, read.body, { "If-Match": read.etag });
+    expect(put.status).toBe(200);
+    await api("a", "POST", `/workspaces/${WS}/cards`, card(CARD));
+    const resets = (await eventsUpTo(CARD)).filter((e) => e.type === "workspace.reset");
+    expect(resets.map((e) => e.data)).toEqual([
+      { reason: "document-replaced", rev: put.body["rev"] },
+    ]);
+  });
+});
+
+describe("an empty pull (openapi syncPull)", () => {
+  it("answers the request's checkpoint when only unreadable cards changed", async () => {
+    await start("--levels", "L0,L1,L2,L4");
+    await createWorkspace();
+    const cards = `/workspaces/${WS}/cards`;
+    await api("a", "POST", cards, card(CARD));
+    await grant("b", "viewer", CARD);
+    const pull = `/workspaces/${WS}/sync/pull`;
+    const first = await api("b", "GET", pull);
+    const checkpoint = String(first.body["checkpoint"]);
+    await api("a", "POST", cards, card(OTHER));
+
+    const empty = await api("b", "GET", `${pull}?checkpoint=${checkpoint}`);
+    expect(empty.body).toEqual({ changes: [], checkpoint, hasMore: false });
+
+    const own = await api("a", "GET", `${pull}?checkpoint=${checkpoint}`);
+    expect(own.body["changes"]).toMatchObject([{ id: OTHER }]);
+    expect(own.body["checkpoint"]).not.toBe(checkpoint);
+  });
+});
+
+describe("capabilities in a card patch (openapi CardPatch)", () => {
+  it("takes the known booleans only", async () => {
+    await start("--levels", "L0,L1");
+    await createWorkspace();
+    const created = await api("a", "POST", `/workspaces/${WS}/cards`, card(CARD));
+    const patch = (capabilities: unknown, etag = created.etag) =>
+      api(
+        "a",
+        "PATCH",
+        `/workspaces/${WS}/cards/${CARD}`,
+        { capabilities },
+        { "If-Match": etag, "Content-Type": MERGE_PATCH },
+      );
+    for (const bad of [{ canFly: true }, { canMove: "no" }, { canMove: null }, []]) {
+      const refused = await patch(bad);
+      expect([bad, refused.status]).toEqual([bad, 400]);
+      expect(refused.body["errors"]).toMatchObject([{ pointer: "/capabilities" }]);
+    }
+    const patched = await patch({ canMove: false });
+    expect(patched.status).toBe(200);
+    expect(patched.body["capabilities"]).toEqual({ canMove: false });
+  });
+});
+
+describe("deleting a workspace (spec 06-persistence-sync §5.5)", () => {
+  it("drops its scheduled notifications: nobody has access and none can be cancelled", async () => {
+    await start("--levels", "L0,L1,L4", "--features", "notifications");
+    await createWorkspace();
+    const deliverAt = new Date(Date.now() + 1000).toISOString();
+    const reminder = { kind: "task.due", level: "info", text: "Due", deliverAt };
+    const path = `/workspaces/${WS}/notifications`;
+    const scheduled = await api("a", "POST", path, {
+      ...reminder,
+      recipients: { principals: ["a"] },
+      key: "due",
+    });
+    expect(scheduled.body["status"]).toBe("scheduled");
+    expect((await api("a", "DELETE", `/workspaces/${WS}`)).status).toBe(204);
+    expect((await api("a", "DELETE", `${path}/scheduled/due`)).status).toBe(410);
+
+    const kept = "44444444-4444-4444-8444-444444444444";
+    await api("a", "POST", "/workspaces", { id: kept, title: "Kept" });
+    await api("a", "POST", `/workspaces/${kept}/notifications`, {
+      ...reminder,
+      text: "Still due",
+      recipients: { principals: ["a"] },
+    });
+    const inbox = async () => {
+      const list = await api("a", "GET", "/me/notifications");
+      return (list.body["items"] as { text: string }[]).map((n) => n.text);
+    };
+    await expect.poll(inbox, { timeout: 5000 }).toContain("Still due");
+    expect(await inbox()).toEqual(["Still due"]);
+  });
+});
+
+describe("tenant member ids (openapi UserId)", () => {
+  const add = (principal: unknown) =>
+    api("a", "POST", "/tenants/acme/members", { principal, role: "member" });
+  const remove = (id: string) =>
+    api("a", "DELETE", `/tenants/acme/members/${encodeURIComponent(id)}`);
+
+  it("may hold any characters, percent signs and controls included", async () => {
+    await start("--levels", "L0,L1,L4", "--tenants", "acme=a:admin");
+    const id = decodeURIComponent(
+      "%C3%B4%250t%F1%89%A4%9B~%C2%81%C3%83%C2%8A%F0%AC%A5%A3%C3%B0%C3%A2%25%F3%BD%BD%88%7C%18%E9%A6%A2%C2%98%C2%B2%F1%87%A3%B5%C2%A5",
+    );
+    expect((await add({ kind: "user", id })).body["userId"]).toBe(id);
+    expect((await remove(id)).status).toBe(204);
+  });
+
+  it("are at most 128 characters when they come from an email", async () => {
+    await start("--levels", "L0,L1,L4", "--tenants", "acme=a:admin");
+    const longest = "x".repeat(128);
+    expect((await add({ kind: "email", email: `${longest}@example.com` })).status).toBe(201);
+    expect((await remove(longest)).status).toBe(204);
+
+    const tooLong = "x".repeat(129);
+    const added = await add({ kind: "email", email: `${tooLong}@example.com` });
+    const removed = await remove(tooLong);
+    expect([added.status, removed.status]).toEqual([400, 404]);
+    expect(added.body["errors"]).toMatchObject([{ pointer: "/principal/email" }]);
+  });
+});

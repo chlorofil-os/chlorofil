@@ -49,6 +49,59 @@ export function refill(el: Element, ...children: Child[]): void {
   );
 }
 
+/** An element that is in the tree only while it shows (`placed`). */
+export interface Placed {
+  /** What stands in the element's place now: append it where the element goes. */
+  readonly node: () => ChildNode;
+  /** Puts the element in its place, or takes it out of the tree. */
+  readonly show: (shown: boolean) => void;
+}
+
+/**
+ * `el` as a part a toolbar, section or bar leaves out while there is nothing to show, as the
+ * framework shells do (a hidden one is still found by its role); a comment keeps its place. Not
+ * shown at first.
+ */
+export function placed(el: Element): Placed {
+  const mark = document.createComment("");
+  let at: ChildNode = mark;
+  return {
+    node: () => at,
+    show: (shown) => {
+      const next = shown ? el : mark;
+      if (next === at) return;
+      at.replaceWith(next);
+      at = next;
+    },
+  };
+}
+
+/** Names a control over redraws that make it again (`keepFocus`). */
+export const FOCUS_KEY_ATTR = "data-focus-key";
+
+/**
+ * Runs `draw`, which replaces elements in `root`, and gives keyboard focus back to the control that
+ * had it: itself when it is still there, else the new one with its `FOCUS_KEY_ATTR`.
+ */
+export function keepFocus(root: HTMLElement, draw: () => void): void {
+  const focused = () => {
+    const { activeElement } = root.getRootNode() as Document | ShadowRoot;
+    return activeElement instanceof HTMLElement && root.contains(activeElement)
+      ? activeElement
+      : null;
+  };
+  const before = focused();
+  draw();
+  if (!before || focused()) return;
+  const key = before.getAttribute(FOCUS_KEY_ATTR);
+  const next = root.contains(before)
+    ? before
+    : key === null
+      ? null
+      : root.querySelector<HTMLElement>(`[${FOCUS_KEY_ATTR}="${CSS.escape(key)}"]`);
+  next?.focus({ preventScroll: true });
+}
+
 /** Glyphs for the names the shell draws itself, when the host resolves none. */
 const GLYPHS: Readonly<Record<string, string>> = {
   "panel-left-open": "☰",
@@ -236,7 +289,8 @@ export function toolbarDivider(compact: boolean): HTMLSpanElement {
 /**
  * Keeps the children of `parent` in the order of `keys`: reuses the element made for a key,
  * makes one for a new key, removes those whose key is gone. Elements are moved only when out of
- * place, so focus inside an unmoved one stays.
+ * place, so focus inside an unmoved one stays; one moved keeps it too where the browser has the
+ * atomic `moveBefore`.
  */
 export function reconcile<E extends Element>(
   parent: Element,
@@ -260,6 +314,14 @@ export function reconcile<E extends Element>(
       made.set(key, element);
     }
     if (element === at) at = at.nextSibling;
-    else parent.insertBefore(element, at);
+    else moveInto(parent, element, at);
   }
+}
+
+/** Puts `element` in `parent` before `at`: atomically when it only changes place there. */
+function moveInto(parent: Element, element: Element, at: ChildNode | null): void {
+  const move: unknown = Reflect.get(parent, "moveBefore");
+  if (typeof move === "function" && parent.isConnected && element.parentNode === parent) {
+    move.call(parent, element, at);
+  } else parent.insertBefore(element, at);
 }

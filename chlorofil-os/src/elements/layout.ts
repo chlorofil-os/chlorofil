@@ -38,7 +38,7 @@ import {
   canvasMovable,
   canvasOptions,
 } from "@/shell-common/canvas";
-import { CARD_MIME } from "@/shell-common/cardDrag";
+import { CARD_MIME, carriedCard, whenDragEnds } from "@/shell-common/cardDrag";
 import {
   boardLane,
   boardLaneCount,
@@ -99,10 +99,13 @@ import {
   layoutOrder,
   layoutSource,
   layoutValue,
+  nextTableSort,
   runLayoutCall,
   shiftMonth,
-  sortItems,
+  type TableColumn,
   tableColumns,
+  tableRows,
+  type TableSort,
   textOf,
   timeline,
   todayOf,
@@ -125,7 +128,7 @@ import {
 } from "@/shell-common/tiles";
 import { badgeOf } from "@/shell-common/typeEntries";
 import type { CardActions } from "./actions";
-import { h, iconElement, type IconResolver, setAttrs } from "@/shell-common/dom";
+import { h, iconElement, type IconResolver, refill, setAttrs } from "@/shell-common/dom";
 import { contextMenuTriggers } from "./menu";
 import { createTabsLayout, type TabsLayoutHandle } from "./tabsLayout";
 
@@ -174,6 +177,12 @@ interface IconEntry {
   readonly node: unknown;
   readonly summary: Summary;
   readonly docked: string;
+}
+
+/** An element kept between draws, and what to run when it is dropped. */
+interface Kept {
+  readonly element: HTMLElement;
+  readonly offs: readonly (() => void)[];
 }
 
 /** One list or leaf row and how to redraw it. */
@@ -258,7 +267,7 @@ export function mountLayout(
   const binTiles = new Map<CardId, { readonly box: HTMLElement; readonly caption: HTMLElement }>();
   const icons = new Map<CardId, IconEntry>();
   let month = currentMonth(new Date(summaryNow()));
-  let sort: { key: string; dir: "asc" | "desc" } | null = null;
+  let sort: TableSort | null = null;
   let grid: { readonly box: HTMLElement; readonly off: Disposable } | undefined;
   let tabsLayout: TabsLayoutHandle | undefined;
   let canvas:
@@ -270,7 +279,29 @@ export function mountLayout(
     | undefined;
   let ordered: readonly CardId[] = [];
   let dragged: CardId | null = null;
-  let cleanups: (() => void)[] = [];
+  const kept = new Map<string, Kept>();
+  const asked = new Set<string>();
+  let drawing = false;
+  const cellInputs = new WeakMap<HTMLElement, CellInput>();
+  let bulkNow: ReadonlyMap<string, ReturnType<typeof bulkItems>[number]> = new Map();
+
+  /**
+   * The element drawn under `key`, made on its first draw and kept while each draw asks for it
+   * again, so its focus, draft and mounted tiles stay (spec 03-views §1.2). `make` gets a function
+   * registering what to run when it is dropped.
+   */
+  const keep = <T extends HTMLElement>(
+    key: string,
+    make: (onDrop: (off: () => void) => void) => T,
+  ): T => {
+    asked.add(key);
+    const entry = kept.get(key);
+    if (entry) return entry.element as T;
+    const offs: (() => void)[] = [];
+    const element = make((off) => offs.push(off));
+    kept.set(key, { element, offs });
+    return element;
+  };
 
   const selection = createSelectionController({ store, registry });
   const selectionNow = () => selectionView(selection.snapshot(), ordered);
@@ -412,14 +443,17 @@ export function mountLayout(
     };
   };
 
-  /** The rows of `items` in a listbox, keeping each row's element. */
-  const listbox = (items: readonly LayoutItem[], state: WorkspaceState, used: Set<CardId>) => {
-    const box = h("div", {
-      role: "listbox",
-      "aria-multiselectable": "true",
-      "aria-label": selectNode(state.tree, ownerId)?.title ?? "",
-      class: layoutRows,
-    });
+  /** The rows of `items` in the listbox of `group`, keeping each row's element. */
+  const listbox = (
+    items: readonly LayoutItem[],
+    state: WorkspaceState,
+    used: Set<CardId>,
+    group = "",
+  ) => {
+    const box = keep(`list:${group}`, () =>
+      h("div", { role: "listbox", "aria-multiselectable": "true", class: layoutRows }),
+    );
+    box.setAttribute("aria-label", selectNode(state.tree, ownerId)?.title ?? "");
     const { selected, active: tab } = selectionNow();
     const elements = items.map((item) => {
       let row = rows.get(item.id);
@@ -476,6 +510,7 @@ export function mountLayout(
     items: readonly LayoutItem[],
     used: Set<CardId>,
     own: boolean,
+    group: string,
   ) => {
     const parts: Element[] = [];
     if (own) {
@@ -489,8 +524,8 @@ export function mountLayout(
       if (tileItems.length > 0) {
         const bins = tileItems.some((i) => i.bin);
         const packing = gridPacking(config.tiles, options);
-        const box = h("div", {
-          "data-tile-grid": "",
+        const box = keep(`grid:${group}`, () => h("div", { "data-tile-grid": "" }));
+        setAttrs(box, {
           "data-packing": packing,
           "data-fit": gridFit(config.tiles, options),
           class: bins ? binTileGrid : cn(tileGrid, tileGridPacking[packing]),
@@ -530,7 +565,7 @@ export function mountLayout(
       }
     }
     const leaves = items.filter((i) => i.leaf);
-    if (leaves.length > 0) parts.push(listbox(leaves, state, used));
+    if (leaves.length > 0) parts.push(listbox(leaves, state, used, group));
     return parts;
   };
 
@@ -585,8 +620,15 @@ export function mountLayout(
    * (`data-layout-item`, so `draw` focuses it again and a reveal finds it), kept while its card,
    * summary and the docked card are unchanged.
    */
-  const drawIcons = (state: WorkspaceState, items: readonly LayoutItem[], used: Set<CardId>) => {
-    const box = h("div", { "data-layout-icons": "", class: layoutIconGrid });
+  const drawIcons = (
+    state: WorkspaceState,
+    items: readonly LayoutItem[],
+    used: Set<CardId>,
+    group: string,
+  ) => {
+    const box = keep(`icons:${group}`, () =>
+      h("div", { "data-layout-icons": "", class: layoutIconGrid }),
+    );
     const docked = dockedKey(state);
     place(
       box,
@@ -620,150 +662,169 @@ export function mountLayout(
   const groupsOf = (
     state: WorkspaceState,
     groups: readonly LayoutGroup[],
-    render: (items: readonly LayoutItem[]) => Element[],
+    render: (items: readonly LayoutItem[], group: string) => Element[],
   ): Element[] =>
     options?.group
-      ? groups.map((g) =>
-          h(
-            "section",
-            { "data-layout-group": g.key, class: "flex flex-col gap-2" },
-            h("h3", { class: layoutGroupHeading }, valueText(state, g.value) || "—"),
-            ...render(g.items),
-          ),
-        )
-      : render(groups.flatMap((g) => g.items));
+      ? groups.map((g) => {
+          const section = keep(`group:${g.key}`, () =>
+            h("section", { "data-layout-group": g.key, class: "flex flex-col gap-2" }),
+          );
+          const heading = keep(`heading:${g.key}`, () => h("h3", { class: layoutGroupHeading }));
+          heading.textContent = valueText(state, g.value) || "—";
+          place(section, [heading, ...render(g.items, g.key)]);
+          return section;
+        })
+      : render(
+          groups.flatMap((g) => g.items),
+          "",
+        );
+
+  /** The header cell of column `c`: its button sorts the table by it. */
+  const headCell = (c: TableColumn, group: string) => {
+    const dir = sort?.key === c.key ? sort.dir : undefined;
+    const button = keep(`sort:${group}:${c.key}`, () => {
+      const made = h("button", {
+        type: "button",
+        "data-column": c.key,
+        class: cn("inline-flex items-center gap-1 rounded-sm", focusRing),
+      });
+      made.addEventListener("click", () => {
+        sort = nextTableSort(sort, c.key);
+        draw();
+      });
+      return made;
+    });
+    refill(
+      button,
+      c.label,
+      dir
+        ? iconElement({ name: dir === "asc" ? "arrow-up" : "arrow-down" }, iconResolver, 12)
+        : null,
+    );
+    const cell = keep(`th:${group}:${c.key}`, () =>
+      h("th", { scope: "col", class: layoutTh }, button),
+    );
+    cell.setAttribute(
+      "aria-sort",
+      dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none",
+    );
+    return cell;
+  };
+
+  /** What cell `key` of `item` shows: its title, its bin fact, an inline editor or its text. */
+  const cellContent = (
+    state: WorkspaceState,
+    item: LayoutItem,
+    c: TableColumn,
+    readOnly: boolean,
+    key: string,
+  ): HTMLElement => {
+    if (c.bin) {
+      return h("span", { class: "text-sm" }, item.bin ? binFactText(item.bin.item, c.bin) : "");
+    }
+    const { ref } = c.column;
+    if ("meta" in ref && ref.meta === "title") {
+      const title = keep(`title:${key}`, () => {
+        const made = h("button", { type: "button", tabindex: -1, class: layoutRowTitle });
+        made.addEventListener("click", (event) => {
+          event.stopPropagation();
+          open(item.id);
+        });
+        return made;
+      });
+      title.textContent = item.read.meta.title;
+      const line = keep(`titleLine:${key}`, () =>
+        h("span", { class: "flex min-w-0 items-center gap-2" }),
+      );
+      place(
+        line,
+        [title, badgeElement(item)].filter((e) => e !== null),
+      );
+      return line;
+    }
+    const value = layoutValue(state, item, ref);
+    const editor = cellEditor(registry, state, item, c.column, readOnly);
+    if (!editor) return h("span", { class: "text-sm" }, valueText(state, value));
+    const editorKey = `editor:${key}:${JSON.stringify([editor.kind, editor.options ?? []])}`;
+    const input = keep(editorKey, () => {
+      const made = cellInput(editor, () => drawing);
+      cellInputs.set(made.element, made);
+      return made.element;
+    });
+    cellInputs.get(input)?.update({
+      value,
+      label: fill(strings.layoutEditCell, { column: c.label, title: item.read.meta.title }),
+      onCommit: (next) => void runLayoutCall(registry, strings, cellCall(editor, item, next)),
+    });
+    return input;
+  };
 
   /** The `table` layout (spec 03-views §3.1, §3.2). */
   const drawTable = (
     state: WorkspaceState,
     items: readonly LayoutItem[],
     all: readonly LayoutItem[],
+    group: string,
   ) => {
     const columns = tableColumns(state, all, options, strings, !query);
-    const sortColumn = sort && columns.find((c) => c.key === sort?.key);
-    const shown = sortColumn && sort ? sortItems(state, items, sortColumn, sort.dir) : items;
+    const shown = tableRows(state, items, columns, sort);
     const { selected, active: tab } = selectionNow();
-    const head = h(
-      "tr",
-      {},
-      ...columns.map((c) => {
-        const dir = sort?.key === c.key ? sort.dir : undefined;
-        const button = h(
-          "button",
-          {
-            type: "button",
-            "data-column": c.key,
-            class: cn("inline-flex items-center gap-1 rounded-sm", focusRing),
-          },
-          c.label,
-          dir
-            ? iconElement({ name: dir === "asc" ? "arrow-up" : "arrow-down" }, iconResolver, 12)
-            : null,
-        );
-        button.addEventListener("click", () => {
-          sort =
-            sort?.key !== c.key
-              ? { key: c.key, dir: "asc" }
-              : sort.dir === "asc"
-                ? { key: c.key, dir: "desc" }
-                : null;
-          draw();
-        });
-        return h(
-          "th",
-          {
-            scope: "col",
-            "aria-sort": dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none",
-            class: layoutTh,
-          },
-          button,
-        );
-      }),
+    const head = keep(`head:${group}`, () => h("tr"));
+    place(
+      head,
+      columns.map((c) => headCell(c, group)),
     );
-    const body = h(
-      "tbody",
-      {},
-      ...shown.map((item) => {
+    const rowsBody = keep(`tbody:${group}`, () => h("tbody"));
+    place(
+      rowsBody,
+      shown.map((item) => {
         const readOnly = selectReadOnly(state, item.id);
         const isSelected = selected.includes(item.id);
-        const tr = h("tr", {
+        const rowKey = `${group}:${item.id}`;
+        const tr = keep(`tr:${rowKey}`, (onDrop) => {
+          const made = h("tr", { "data-layout-item": item.id, "data-chlorofil-card": item.id });
+          onDrop(wireItem(made, item.id));
+          return made;
+        });
+        setAttrs(tr, {
           "aria-selected": String(isSelected),
-          "data-layout-item": item.id,
-          "data-chlorofil-card": item.id,
           tabindex: tab === item.id ? 0 : -1,
           class: layoutTableRow(isSelected),
         });
-        cleanups.push(wireItem(tr, item.id));
-        for (const c of columns) {
-          if (c.bin) {
-            tr.append(
-              h(
-                "td",
-                { "data-cell": c.key, "data-bin-fact": c.bin, class: layoutTd },
-                h("span", { class: "text-sm" }, item.bin ? binFactText(item.bin.item, c.bin) : ""),
-              ),
+        place(
+          tr,
+          columns.map((c) => {
+            const key = `${rowKey}:${c.key}`;
+            const td = keep(`td:${key}`, () =>
+              h("td", { "data-cell": c.key, "data-bin-fact": c.bin ?? null, class: layoutTd }),
             );
-            continue;
-          }
-          const { ref } = c.column;
-          const value = layoutValue(state, item, ref);
-          const td = h("td", { "data-cell": c.key, class: layoutTd });
-          if ("meta" in ref && ref.meta === "title") {
-            const title = h(
-              "button",
-              { type: "button", tabindex: -1, class: layoutRowTitle },
-              item.read.meta.title,
-            );
-            title.addEventListener("click", (event) => {
-              event.stopPropagation();
-              open(item.id);
-            });
-            td.append(
-              h("span", { class: "flex min-w-0 items-center gap-2" }, title, badgeElement(item)),
-            );
-          } else {
-            const editor = cellEditor(registry, state, item, c.column, readOnly);
-            const label = fill(strings.layoutEditCell, {
-              column: c.label,
-              title: item.read.meta.title,
-            });
-            td.append(
-              editor
-                ? cellInput(
-                    editor,
-                    value,
-                    label,
-                    (next) => void runLayoutCall(registry, strings, cellCall(editor, item, next)),
-                  )
-                : h("span", { class: "text-sm" }, valueText(state, value)),
-            );
-          }
-          tr.append(td);
-        }
+            place(td, [cellContent(state, item, c, readOnly, key)]);
+            return td;
+          }),
+        );
         return tr;
       }),
     );
-    return h(
-      "table",
-      {
-        role: "grid",
-        "aria-multiselectable": "true",
-        "aria-label": selectNode(state.tree, ownerId)?.title ?? "",
-        "data-layout-table": "",
-        class: layoutTable,
-      },
-      h("thead", {}, head),
-      body,
+    const table = keep(`table:${group}`, () =>
+      h(
+        "table",
+        {
+          role: "grid",
+          "aria-multiselectable": "true",
+          "data-layout-table": "",
+          class: layoutTable,
+        },
+        h("thead", {}, head),
+        rowsBody,
+      ),
     );
+    table.setAttribute("aria-label", selectNode(state.tree, ownerId)?.title ?? "");
+    return table;
   };
 
   /** A lane or day as a drop target calling `dropAction` with `value` (spec 03-views §3.2). */
   const dropTarget = (target: HTMLElement, value: JsonValue) => {
-    const idOf = (event: DragEvent): CardId | null => {
-      if (dragged !== null) return dragged;
-      const data = event.dataTransfer?.getData(CARD_MIME);
-      return data === undefined || data === "" ? null : data;
-    };
+    const idOf = (event: DragEvent) => carriedCard(event, dragged);
     target.addEventListener(
       "dragover",
       (event) => {
@@ -802,39 +863,51 @@ export function mountLayout(
 
   /** The `board` layout: a lane per value, the tiles in it (spec 03-views §3.1). */
   const drawBoard = (state: WorkspaceState, items: readonly LayoutItem[], used: Set<CardId>) => {
-    const board = h("div", { "data-layout-board": "", class: boardLanesClass });
-    board.addEventListener(
-      "dragstart",
-      (event) => {
-        const item =
-          event.target instanceof Element ? event.target.closest("[data-layout-item]") : null;
-        dragged = item?.getAttribute("data-layout-item") ?? dragged;
-      },
-      { capture: true },
-    );
-    board.addEventListener("dragend", () => (dragged = null), { capture: true });
-    for (const lane of boardLanes(state, items, options, strings)) {
-      const section = h(
-        "section",
-        { "data-lane": lane.key, "aria-label": lane.label, class: boardLane },
-        h(
-          "h3",
-          { class: "flex items-center gap-2 text-sm font-semibold text-foreground" },
-          h("span", { class: "min-w-0 truncate" }, lane.label),
-          h("span", { "data-lane-count": "", class: boardLaneCount }, String(lane.items.length)),
-        ),
+    const board = keep("board", () => {
+      const made = h("div", { "data-layout-board": "", class: boardLanesClass });
+      made.addEventListener(
+        "dragstart",
+        (event) => {
+          const item =
+            event.target instanceof Element ? event.target.closest("[data-layout-item]") : null;
+          const id = item?.getAttribute("data-layout-item");
+          if (!id) return;
+          dragged = id;
+          whenDragEnds(event, () => (dragged = null));
+        },
+        { capture: true },
       );
-      const boardGrid = tileGridFor("board", options);
-      for (const item of lane.items) {
+      return made;
+    });
+    const boardGrid = tileGridFor("board", options);
+    const lanes = boardLanes(state, items, options, strings).map((lane) => {
+      const section = keep(`lane:${lane.key}`, () => {
+        const made = h("section", { "data-lane": lane.key, class: boardLane });
+        dropTarget(made, lane.value);
+        return made;
+      });
+      section.setAttribute("aria-label", lane.label);
+      const heading = keep(`laneHeading:${lane.key}`, () =>
+        h("h3", { class: "flex items-center gap-2 text-sm font-semibold text-foreground" }),
+      );
+      refill(
+        heading,
+        h("span", { class: "min-w-0 truncate" }, lane.label),
+        h("span", { "data-lane-count": "", class: boardLaneCount }, String(lane.items.length)),
+      );
+      const laneTiles = lane.items.map((item) => {
         used.add(item.id);
         const tile = tileOf(item.id);
         tile.span = { cols: 1, rows: tileSpanIn(item.node, config.tiles, boardGrid, 1).rows };
         tile.tileGrid = undefined;
-        section.append(h("div", { "data-layout-item": item.id }, tile));
-      }
-      dropTarget(section, lane.value);
-      board.append(section);
-    }
+        const box = keep(`laneItem:${item.id}`, () => h("div", { "data-layout-item": item.id }));
+        place(box, [tile]);
+        return box;
+      });
+      place(section, [heading, ...laneTiles]);
+      return section;
+    });
+    place(board, lanes);
     return board;
   };
 
@@ -852,32 +925,29 @@ export function mountLayout(
       undefined,
       todayOf(new Date(summaryNow())),
     );
-    const prev = h(
-      "button",
-      {
-        type: "button",
-        "aria-label": strings.layoutPrevMonth,
-        class: cn("rounded-sm p-1.5", focusRing),
-      },
-      iconElement({ name: "chevron-left" }, iconResolver, 16),
+    const step = (by: -1 | 1) =>
+      keep(`month:${by}`, () => {
+        const button = h(
+          "button",
+          {
+            type: "button",
+            "aria-label": by < 0 ? strings.layoutPrevMonth : strings.layoutNextMonth,
+            class: cn("rounded-sm p-1.5", focusRing),
+          },
+          iconElement({ name: by < 0 ? "chevron-left" : "chevron-right" }, iconResolver, 16),
+        );
+        button.addEventListener("click", () => {
+          month = shiftMonth(month, by);
+          draw();
+        });
+        return button;
+      });
+    const heading = keep("monthLabel", () =>
+      h("h3", { class: "min-w-40 text-center text-sm font-semibold text-foreground" }),
     );
-    const next = h(
-      "button",
-      {
-        type: "button",
-        "aria-label": strings.layoutNextMonth,
-        class: cn("rounded-sm p-1.5", focusRing),
-      },
-      iconElement({ name: "chevron-right" }, iconResolver, 16),
-    );
-    prev.addEventListener("click", () => {
-      month = shiftMonth(month, -1);
-      draw();
-    });
-    next.addEventListener("click", () => {
-      month = shiftMonth(month, 1);
-      draw();
-    });
+    heading.textContent = view.label;
+    const nav = keep("monthNav", () => h("div", { class: "flex items-center gap-2" }));
+    place(nav, [step(-1), heading, step(1)]);
     const gridEl = h(
       "div",
       { role: "grid", "aria-label": view.label, class: calendarGrid },
@@ -941,23 +1011,14 @@ export function mountLayout(
       gridEl.append(row);
     }
     const undated = undatedText(strings, view.undated);
-    return h(
-      "div",
-      { "data-layout-calendar": month, class: "flex flex-col gap-2" },
-      h(
-        "div",
-        { class: "flex items-center gap-2" },
-        prev,
-        h(
-          "h3",
-          { class: "min-w-40 text-center text-sm font-semibold text-foreground" },
-          view.label,
-        ),
-        next,
-      ),
+    const calendar = keep("calendar", () => h("div", { class: "flex flex-col gap-2" }));
+    calendar.setAttribute("data-layout-calendar", month);
+    place(calendar, [
+      nav,
       gridEl,
-      undated ? h("p", { class: "text-xs text-muted-foreground" }, undated) : null,
-    );
+      ...(undated ? [h("p", { class: "text-xs text-muted-foreground" }, undated)] : []),
+    ]);
+    return calendar;
   };
 
   /** The `timeline` layout: a bar per card from its start to its end (spec 03-views §3.1). */
@@ -1028,23 +1089,30 @@ export function mountLayout(
         );
       },
     });
-    bar.replaceChildren(
-      h(
-        "span",
-        { role: "status", "aria-live": "polite", class: "font-medium" },
-        selectedText(strings, ids.length),
-      ),
+    const count = keep("bulkCount", () =>
+      h("span", { role: "status", "aria-live": "polite", class: "font-medium" }),
+    );
+    const text = selectedText(strings, ids.length);
+    if (count.textContent !== text) count.textContent = text;
+    bulkNow = new Map(items.map((item) => [item.key, item]));
+    place(bar, [
+      count,
       ...items.map((item) => {
-        const button = h(
-          "button",
-          {
-            type: "button",
-            "data-bulk": item.key,
-            "aria-disabled": item.disabledReason !== null ? "true" : null,
-            title: item.disabledReason,
-            "aria-description": item.disabledReason,
-            class: bulkButton,
-          },
+        const button = keep(`bulk:${item.key}`, () => {
+          const made = h("button", { type: "button", "data-bulk": item.key, class: bulkButton });
+          made.addEventListener("click", () => {
+            const now = bulkNow.get(item.key);
+            if (now?.disabledReason === null) now.onSelect();
+          });
+          return made;
+        });
+        setAttrs(button, {
+          "aria-disabled": item.disabledReason !== null ? "true" : null,
+          title: item.disabledReason,
+          "aria-description": item.disabledReason,
+        });
+        refill(
+          button,
           iconElement(
             typeof item.icon === "string" ? { name: item.icon } : item.icon,
             iconResolver,
@@ -1052,43 +1120,48 @@ export function mountLayout(
           ),
           item.label,
         );
-        button.addEventListener("click", () => {
-          if (item.disabledReason === null) item.onSelect();
-        });
         return button;
       }),
-    );
+    ]);
   };
 
   const draw = () => {
     const state = store.getState();
     const source = layoutSource(state, ownerId, spec);
-    ordered = layoutOrder(state, source, spec, strings);
+    ordered = layoutOrder(state, source, spec, strings, sort);
     root.setAttribute("data-layout-count", String(source.items.length));
     const focused = focusedItem(root);
-    for (const off of cleanups.splice(0)) off();
-    cleanups = [];
+    const active = activeIn(root);
+    drawing = true;
+    asked.clear();
     const used = new Set<CardId>();
     let parts: Element[];
     switch (spec.layout) {
       case "grid":
-        parts = groupsOf(state, source.groups, (items) =>
+        parts = groupsOf(state, source.groups, (items, group) =>
           drawGrid(
             state,
             items,
             used,
             !query && !options?.group && selectNode(state.tree, ownerId)?.type !== TRASH_TYPE,
+            group,
           ),
         );
         break;
       case "icons":
-        parts = groupsOf(state, source.groups, (items) => drawIcons(state, items, used));
+        parts = groupsOf(state, source.groups, (items, group) =>
+          drawIcons(state, items, used, group),
+        );
         break;
       case "list":
-        parts = groupsOf(state, source.groups, (items) => [listbox(items, state, used)]);
+        parts = groupsOf(state, source.groups, (items, group) => [
+          listbox(items, state, used, group),
+        ]);
         break;
       case "table":
-        parts = groupsOf(state, source.groups, (items) => [drawTable(state, items, source.items)]);
+        parts = groupsOf(state, source.groups, (items, group) => [
+          drawTable(state, items, source.items, group),
+        ]);
         break;
       case "board":
         parts = [drawBoard(state, source.items, used)];
@@ -1122,6 +1195,15 @@ export function mountLayout(
       icons.delete(id);
     }
     drawBar(state);
+    for (const [key, entry] of kept) {
+      if (asked.has(key)) continue;
+      for (const off of entry.offs) off();
+      kept.delete(key);
+    }
+    drawing = false;
+    if (active && active !== activeIn(root) && root.contains(active)) {
+      active.focus({ preventScroll: true });
+    }
     if (focused !== undefined) {
       const again = itemEl(focused);
       if (again && again !== focusedItemElement(root)) again.focus({ preventScroll: true });
@@ -1157,7 +1239,7 @@ export function mountLayout(
       stopSelection();
       offTypes();
       sizes.disconnect();
-      for (const stop of cleanups) stop();
+      for (const entry of kept.values()) for (const stop of entry.offs) stop();
       for (const row of rows.values()) row.dispose();
       for (const entry of icons.values()) entry.cell.dispose();
       tabsLayout?.dispose();
@@ -1168,71 +1250,108 @@ export function mountLayout(
   };
 }
 
-/** The element of the focused layout item inside `root`, if any. */
-function focusedItemElement(root: HTMLElement): Element | null {
+/** The focused element inside `root`, if any. */
+function activeIn(root: HTMLElement): HTMLElement | null {
   const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
-  return active instanceof Element && root.contains(active)
-    ? active.closest("[data-layout-item]")
-    : null;
+  return active instanceof HTMLElement && root.contains(active) ? active : null;
 }
 
-/** A table cell's inline editor (spec 03-views §3.2): commits a changed value only. */
-function cellInput(
-  editor: CellEditor,
-  value: JsonValue | undefined,
-  label: string,
-  onCommit: (value: JsonValue | undefined) => void,
-): HTMLElement {
-  const shown = textOf(value);
+/** The element of the focused layout item inside `root`, if any. */
+function focusedItemElement(root: HTMLElement): Element | null {
+  return activeIn(root)?.closest("[data-layout-item]") ?? null;
+}
+
+/** What a cell's editor shows, and what commits its value. */
+interface CellShown {
+  readonly value: JsonValue | undefined;
+  readonly label: string;
+  readonly onCommit: (value: JsonValue | undefined) => void;
+}
+
+/** A table cell's inline editor and how to redraw it. */
+interface CellInput {
+  readonly element: HTMLElement;
+  readonly update: (shown: CellShown) => void;
+}
+
+/**
+ * A table cell's inline editor (spec 03-views §3.2): commits a changed value only. An update keeps
+ * the draft being typed; a blur while `drawing` (the layout moving the cell) does not commit it.
+ */
+function cellInput(editor: CellEditor, drawing: () => boolean): CellInput {
+  let now: CellShown = { value: undefined, label: "", onCommit: () => undefined };
   const commit = (raw: string | boolean) => {
     const next = editorValue(editor, raw);
-    if (textOf(next) === shown) return;
-    onCommit(next);
+    if (textOf(next) !== textOf(now.value)) now.onCommit(next);
   };
   const stop = (event: Event) => event.stopPropagation();
+  const updater = (element: HTMLElement, show: () => void) => (shown: CellShown) => {
+    now = shown;
+    element.setAttribute("aria-label", shown.label);
+    show();
+  };
   if (editor.kind === "boolean") {
-    const box = h("input", { type: "checkbox", "aria-label": label, class: fieldCheckbox });
-    box.checked = value === true;
+    const box = h("input", { type: "checkbox", class: fieldCheckbox });
+    const show = () => (box.checked = now.value === true);
     box.addEventListener("click", stop);
-    box.addEventListener("change", () => commit(box.checked));
-    return box;
+    box.addEventListener("change", () => {
+      commit(box.checked);
+      show();
+    });
+    return { element: box, update: updater(box, show) };
   }
   if (editor.kind === "select") {
+    const none = h("option", { value: "" }, "—");
     const select = h(
       "select",
-      { "aria-label": label, class: cn(fieldSelect, "w-36") },
-      shown === "" ? h("option", { value: "" }, "—") : null,
+      { class: cn(fieldSelect, "w-36") },
       ...(editor.options ?? []).map((option) =>
         h("option", { value: textOf(option) }, textOf(option)),
       ),
     );
-    select.value = shown;
+    const show = () => {
+      const shown = textOf(now.value);
+      if (shown !== "") none.remove();
+      else if (!none.isConnected) select.prepend(none);
+      select.value = shown;
+    };
     select.addEventListener("click", stop);
     select.addEventListener("keydown", stop);
-    select.addEventListener("change", () => commit(select.value));
-    return select;
+    select.addEventListener("change", () => {
+      commit(select.value);
+      show();
+    });
+    return { element: select, update: updater(select, show) };
   }
   const input = h("input", {
     type: editor.kind === "number" ? "number" : "text",
-    "aria-label": label,
     class: cn(fieldInput, "w-36"),
   });
-  input.value = shown;
   let dirty = false;
+  const show = () => {
+    const shown = textOf(now.value);
+    if (!dirty && input.value !== shown) input.value = shown;
+  };
+  const finish = () => {
+    if (!dirty) return;
+    dirty = false;
+    commit(input.value);
+    show();
+  };
   input.addEventListener("click", stop);
   input.addEventListener("input", () => (dirty = true));
   input.addEventListener("blur", () => {
-    if (dirty) commit(input.value);
-    dirty = false;
+    if (!drawing()) finish();
   });
   input.addEventListener("keydown", (event) => {
     event.stopPropagation();
-    if (event.key === "Enter") {
+    if (event.key === "Enter") finish();
+    if (event.key === "Escape") {
       dirty = false;
-      commit(input.value);
+      show();
     }
   });
-  return input;
+  return { element: input, update: updater(input, show) };
 }
 
 /**

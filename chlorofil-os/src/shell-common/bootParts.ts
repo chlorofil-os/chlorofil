@@ -237,18 +237,6 @@ export function serverHistoryOf(services: BackendServices): ServerHistory {
   };
 }
 
-/** The provision tools' hooks over a backend's services. */
-export function notifyHooks(services: BackendServices) {
-  const { notifications } = services;
-  return {
-    available: notifications.available,
-    create: notifications.create,
-    createMany: notifications.createMany,
-    cancel: notifications.cancel,
-    people: services.people,
-  };
-}
-
 /**
  * Each audited call's cards and `{ tool, auditId, caller }` to the services, so their push
  * mutations carry it and the backend's activity entry keeps the tool. Only calls whose entry is

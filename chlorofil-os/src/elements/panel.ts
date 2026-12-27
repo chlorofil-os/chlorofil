@@ -8,7 +8,8 @@
  * title, opening the workspace menu) and the Hide button ("Keep panel open" during a peek), "Jump
  * to…" (`ui.switcher.open`), then the Pinned, Recent and Cards sections, each a collapsible tree
  * (Pinned and Recent hidden while empty). Opening focuses the stage card's row in Cards; hiding
- * with focus inside returns it to the stage H1; a peek never moves focus. A row of any section
+ * with focus inside returns it to where it was before an overlay opened, else to the stage H1, and
+ * closes a card menu one of its rows opened; a peek never moves focus. A row of any section
  * opens its card's menu (spec 05-shell §3) by right-click, Shift+F10 or the ContextMenu key,
  * long-press and its hover `⋮`; on a Pinned row the menu adds Move up / Move down. Every change is
  * a registry call with caller `ui`.
@@ -36,7 +37,7 @@ import {
 } from "@/core";
 import { createHoverPeek } from "@/core/browser/panel";
 import { cn } from "@/lib/cn";
-import { modKeyHint, modKeyShortcut } from "@/lib/dom";
+import { modKeyHint, modKeyShortcut, nothingFocused } from "@/lib/dom";
 import { cardMotion } from "@/shell-common/cardMotion";
 import {
   focusRing,
@@ -54,6 +55,8 @@ import {
   treeRow,
   treeRowMenu,
 } from "@/shell-common/classes";
+import { deepActiveElement } from "@/shell-common/dialog";
+import type { CardMenuController } from "@/shell-common/menuController";
 import type { PanelController, PanelFocus } from "@/shell-common/panelController";
 import { captureExit } from "@/shell-common/overlays";
 import { attachResizeHandle } from "@/shell-common/resizeHandle";
@@ -78,6 +81,8 @@ import {
   iconElement,
   type IconButtonHandle,
   type IconResolver,
+  type Placed,
+  placed,
   reconcile,
   setAttrs,
 } from "@/shell-common/dom";
@@ -156,17 +161,21 @@ export function panelToggle({ registry, panel, config, iconResolver }: PanelSour
   return { element: button.element, dispose: onPanel(panel, draw) };
 }
 
+/** What can be pressed without closing a floating panel besides the panel: a row's menu too. */
+const NOT_OUTSIDE = `[${PANEL_TOGGLE_ATTR}], [data-menu-popup], [aria-modal="true"]`;
+
 /** One row of a tree (spec 05-shell §2.3): its element and what it last drew. */
 interface RowElement extends HTMLElement {
   chlorofilDrawn?: string;
 }
 
-/** One section of the panel: its heading, its tree and how to redraw them. */
+/** One section of the panel: its heading, its tree (left out while collapsed), its redraw. */
 interface Section {
-  readonly element: HTMLElement;
   readonly tree: HTMLElement;
   readonly heading: HTMLButtonElement;
   readonly draw: (state: WorkspaceState, shows: boolean) => void;
+  /** Its place among the sections: left out while it is hidden. */
+  readonly place: Placed;
 }
 
 const plain = (e: KeyboardEvent) => !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
@@ -207,6 +216,7 @@ function section(
     "aria-multiselectable": multiselect ? "true" : null,
     class: treeList,
   });
+  const treePlace = placed(tree);
   /**
    * The shell selection (spec 05-shell §2.3, decision 157): Cards only, among one parent's rows.
    */
@@ -216,8 +226,9 @@ function section(
     "section",
     { "aria-labelledby": `${treeId}-label`, class: "mt-2 first:mt-0" },
     h("h2", { id: `${treeId}-label` }, heading),
-    tree,
+    treePlace.node(),
   );
+  const place = placed(element);
   const rows = new Map<string, RowElement>();
   let shownRows: readonly TreeRow[] = [];
   let activeId: CardId | undefined;
@@ -347,7 +358,7 @@ function section(
     lastState = state;
     collapsed = state.ui.collapsedSections?.includes(name) ?? false;
     const all = shows ? rowsOf(state) : [];
-    element.hidden = hideEmpty && all.length === 0;
+    place.show(!hideEmpty || all.length > 0);
     setAttrs(heading, { "aria-expanded": String(!collapsed) });
     heading.replaceChildren(
       iconElement(
@@ -358,8 +369,9 @@ function section(
       ),
       title,
     );
-    tree.hidden = collapsed;
-    if (state.ui.focusId !== lastFocus) {
+    treePlace.show(!collapsed);
+    const refocused = state.ui.focusId !== lastFocus;
+    if (refocused) {
       lastFocus = state.ui.focusId;
       activeId = lastFocus;
     }
@@ -378,6 +390,7 @@ function section(
         drawRow(row, data, state.tree, current, data.node.id === tabbable);
       }
     }
+    if (refocused) rows.get(state.ui.focusId)?.scrollIntoView({ block: "nearest" });
   };
 
   tree.addEventListener("keydown", (event) => {
@@ -431,7 +444,7 @@ function section(
   heading.addEventListener("click", () =>
     call(registry, "ui.panel.setSection", { section: name, collapsed: !collapsed }),
   );
-  return { element, tree, heading, draw };
+  return { tree, heading, draw, place };
 }
 
 /**
@@ -443,7 +456,13 @@ function section(
  * the panel controller's (shell-common/panelController.ts); this part draws its snapshot and
  * forwards the events.
  */
-export function navPanel(sources: PanelSources & { panelController: PanelController }): Part {
+export function navPanel(
+  sources: PanelSources & {
+    panelController: PanelController;
+    /** The card menu: one a row opened closes as the panel hides. */
+    cardMenu: Pick<CardMenuController<HTMLElement>, "snapshot" | "close">;
+  },
+): Part {
   const { store, registry, panel, layout, config, iconResolver, focusStage } = sources;
   const controller = sources.panelController;
   const { strings } = config;
@@ -458,6 +477,7 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
     event.stopPropagation();
     controller.toggle(false);
   });
+  const scrimPlace = placed(scrim);
   const hide = iconButton(
     {
       icon: "panel-left-close",
@@ -511,7 +531,7 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
     h(
       "div",
       { class: cn("min-h-0 flex-1 overflow-y-auto mr-2 px-1 pb-2", scrollArea) },
-      ...sections.map((s) => s.element),
+      ...sections.map((s) => s.place.node()),
     ),
   );
   const resize = h("div", {
@@ -571,7 +591,7 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
       peeking ? strings.keepPanelOpen : strings.hidePanel,
       peeking ? "panel-left-open" : "panel-left-close",
     );
-    scrim.hidden = !(view.floating && !view.peek);
+    scrimPlace.show(view.floating && !view.peek);
     leaving?.();
   };
 
@@ -587,6 +607,21 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
     toStage: (nextFrame) => {
       if (nextFrame) requestAnimationFrame(focusStage);
       else focusStage();
+    },
+    capture: deepActiveElement,
+    restore: (captured) => {
+      if (!(captured instanceof HTMLElement) || captured === document.body) return false;
+      if (!captured.isConnected) return false;
+      captured.focus();
+      return true;
+    },
+    lost: () => nothingFocused() || container.contains(deepActiveElement()),
+    closeOrphanMenu: () => {
+      const { request } = sources.cardMenu.snapshot();
+      if (!request) return false;
+      if (request.opener.isConnected && !container.contains(request.opener)) return false;
+      sources.cardMenu.close();
+      return true;
     },
   };
   let drawn = controller.snapshot();
@@ -608,7 +643,7 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
         (target) =>
           target === container ||
           target === scrim ||
-          (target instanceof Element && target.hasAttribute(PANEL_TOGGLE_ATTR)),
+          (target instanceof Element && target.matches(NOT_OUTSIDE)),
       );
     if (!inside) controller.pressOutside();
   };
@@ -621,7 +656,7 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
 
   drawFrame();
   drawTrees();
-  const element = h("div", { class: "contents" }, scrim, container);
+  const element = h("div", { class: "contents" }, scrimPlace.node(), container);
   const offPanel = controller.subscribe(onChange);
   const stopMotion = sections.map((each) => cardMotion(each.tree));
   let seen: readonly unknown[] = [];

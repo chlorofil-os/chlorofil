@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { messageOf, ROOT_ID, selectRole } from "@/core";
 import { channelsReturnUrl } from "@/core/browser/history";
-import { pushEndpoint, pushSupported, subscribePush, unsubscribePush } from "@/core/browser/push";
+import { subscribePush, unsubscribePush } from "@/core/browser/push";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import {
   ANY_KIND,
@@ -30,7 +30,9 @@ import {
   channelValues,
   kindLabel,
   preferenceChannels,
-  withQuietHours,
+  preferencesToSave,
+  quietHoursDraft,
+  readPushState,
 } from "@/shell-common/notifications";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
@@ -82,8 +84,7 @@ export function NotificationSettings({
     setFailure(null);
     void api.watches.refresh();
     api.preferences().then(setPrefs, fail);
-    if (!vapid || !pushSupported()) setPush("unavailable");
-    else void pushEndpoint().then((endpoint) => setPush(endpoint ? "on" : "off"));
+    void readPushState(vapid, setPush, fail);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per open
   }, [open, api]);
 
@@ -115,7 +116,7 @@ export function NotificationSettings({
     }
   };
   const savePrefs = () =>
-    api.setPreferences(prefs).then((saved) => {
+    api.setPreferences(preferencesToSave(prefs, browserZone())).then((saved) => {
       setPrefs(saved);
       setStatus(strings.preferencesSaved);
     }, fail);
@@ -309,15 +310,15 @@ export function NotificationSettings({
   );
 }
 
-/**
- * `prefs` with its quiet hours changed (shell-common `withQuietHours`), the browser's zone the
- * default.
- */
+/** The browser's time zone, quiet hours' default. */
+const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** The draft with its quiet hours changed (shell-common `quietHoursDraft`). */
 function quiet(
   prefs: NotificationPreferences,
   change: Partial<NonNullable<NotificationPreferences["quietHours"]>>,
 ): NotificationPreferences {
-  return withQuietHours(prefs, change, Intl.DateTimeFormat().resolvedOptions().timeZone);
+  return quietHoursDraft(prefs, change, browserZone());
 }
 
 /**

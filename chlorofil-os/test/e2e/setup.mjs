@@ -192,14 +192,14 @@ function freePort() {
 }
 
 /**
- * Opens every host page in a headless browser so Vite's dependency optimisation has finished
- * before a suite starts: the optimiser misses some hosts' dependencies (`vue`, `lit`) in its scan,
- * and finding them later re-optimises and reloads every open page, including other suites' pages
- * when they share the dev server (`E2E_JOBS`). A second pass with the react page open throws if a
- * host still reloads it.
+ * Opens every host page in a browser (headless unless `E2E_HEADED=1`, as `launch` in lib.mjs) so
+ * Vite's dependency optimisation has finished before a suite starts: the optimiser misses some
+ * hosts' dependencies (`vue`, `lit`) in its scan, and finding them later re-optimises and reloads
+ * every open page, including other suites' pages when they share the dev server (`E2E_JOBS`). A
+ * second pass with the react page open throws if a host still reloads it.
  */
 async function warmUp(url) {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: process.env.E2E_HEADED !== "1" });
   const open = (page, name) =>
     page.goto(`${url}${host(name).page}`, { waitUntil: "networkidle", timeout: 120000 });
   try {

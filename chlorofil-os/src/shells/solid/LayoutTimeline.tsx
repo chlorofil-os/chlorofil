@@ -7,7 +7,7 @@
  *
  * @jsxImportSource solid-js
  */
-import { createMemo, For, type JSX, Show } from "solid-js";
+import { createMemo, type JSX, Show } from "solid-js";
 import type { CardId, CardLayoutOptions, WorkspaceState } from "@/core";
 import { timelineBar, timelineTrack } from "@/shell-common/classes";
 import {
@@ -17,6 +17,7 @@ import {
   undatedText,
   valueText,
 } from "@/shell-common/layouts";
+import { KeyedFor } from "./dom";
 import type { SolidShell } from "./shell";
 
 export function LayoutTimeline(props: {
@@ -42,29 +43,29 @@ export function LayoutTimeline(props: {
           <span>{line().to}</span>
         </div>
       </Show>
-      <For each={line().bars}>
+      <KeyedFor each={line().bars} by={(bar) => bar.item.id}>
         {(bar) => (
           <div class="flex items-center gap-3">
-            <span class="w-40 shrink-0 truncate text-sm">{bar.item.read.meta.title}</span>
+            <span class="w-40 shrink-0 truncate text-sm">{bar().item.read.meta.title}</span>
             <div class={timelineTrack}>
               <button
                 type="button"
-                data-layout-item={bar.item.id}
-                data-chlorofil-card={bar.item.id}
-                data-start={bar.start}
-                data-end={bar.end}
-                data-selected={props.selected.includes(bar.item.id) ? "true" : undefined}
-                title={`${bar.start} – ${bar.end}`}
+                data-layout-item={bar().item.id}
+                data-chlorofil-card={bar().item.id}
+                data-start={bar().start}
+                data-end={bar().end}
+                data-selected={props.selected.includes(bar().item.id) ? "true" : undefined}
+                title={`${bar().start} – ${bar().end}`}
                 class={timelineBar}
-                style={{ left: `${bar.left}%`, width: `${bar.width}%` }}
-                on:click={() => shell.actions.focus(bar.item.id)}
+                style={{ left: `${bar().left}%`, width: `${bar().width}%` }}
+                on:click={() => shell.actions.focus(bar().item.id)}
               >
-                <span class="truncate">{barText(bar.item)}</span>
+                <span class="truncate">{barText(bar().item)}</span>
               </button>
             </div>
           </div>
         )}
-      </For>
+      </KeyedFor>
       <Show when={undated()}>
         <p class="text-xs text-muted-foreground">{undated()}</p>
       </Show>

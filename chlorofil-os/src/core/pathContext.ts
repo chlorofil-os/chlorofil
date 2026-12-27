@@ -5,13 +5,7 @@
 import { isJsonValue, jsonEqual, type JsonValue } from "./jsonSchema";
 import type { CardId, CardNode, WorkspaceState } from "./model";
 import { lastValueMap } from "./lastValues";
-import {
-  cardTypesRevision,
-  cardTypeStatus,
-  getCardType,
-  readableData,
-  summaryNow,
-} from "./registry";
+import { cardTypesRevision, cardTypeStatus, getCardType, publicData, summaryNow } from "./registry";
 import { selectDisplayNumber, selectNode, selectPath } from "./selectors";
 
 /**
@@ -49,7 +43,7 @@ function contextOf(node: CardNode): JsonValue | undefined {
   const def = getCardType(node.type);
   if (!def?.provideContext || cardTypeStatus(node) !== "ok") return undefined;
   try {
-    const value = def.provideContext(readableData(def, node.data, summaryNow()));
+    const value = def.provideContext(publicData(def, node.data, summaryNow()));
     if (
       isJsonValue(value) &&
       new TextEncoder().encode(JSON.stringify(value)).length <= MAX_CONTEXT_BYTES

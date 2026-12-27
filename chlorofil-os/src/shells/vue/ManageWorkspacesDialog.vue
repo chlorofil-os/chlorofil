@@ -17,6 +17,7 @@ import {
   dialogTabActive,
   dialogTabList,
   fieldInput,
+  rootTypeSelect,
   workspaceActiveBadge,
   workspaceRow,
   workspaceRowDelete,
@@ -25,7 +26,7 @@ import {
 } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
 import { membersOffered } from "@/shell-common/tenancy";
-import type { WorkspaceRow } from "@/shell-common/workspaces";
+import { rootTypeChoices, type WorkspaceRow } from "@/shell-common/workspaces";
 import { inputValue, textButton, useManageWorkspaces } from "./dialogs";
 import type { VueShell } from "./shell";
 import { useWorkspacesState } from "./tenancy";
@@ -44,6 +45,7 @@ const { strings } = props.shell.context.config;
 const close = () => emit("close");
 const state = useManageWorkspaces(props.shell, props.create, close);
 const { rows, editing, creating, newTitle, pendingDelete } = state;
+const rootTypes = rootTypeChoices(props.shell.workspaces, strings);
 const titleId = useId();
 const tabsId = useId();
 const TABS = ["workspaces", "members"] as const;
@@ -97,6 +99,9 @@ const onRenameKey = (event: KeyboardEvent) => {
     event.stopPropagation();
     state.cancelRename();
   }
+};
+const submitCreate = (event: Event) => {
+  state.submitCreate(event.currentTarget as HTMLFormElement);
 };
 const startCreate = () => {
   creating.value = true;
@@ -160,7 +165,7 @@ const askDelete = (row: WorkspaceRow) => {
       <MembersPanel :shell="shell" :root="root" />
     </div>
 
-    <form v-if="creating && !onMembers" class="flex gap-2" @submit.prevent="state.submitCreate()">
+    <form v-if="creating && !onMembers" class="flex gap-2" @submit.prevent="submitCreate">
       <input
         ref="titleInput"
         type="text"
@@ -170,6 +175,22 @@ const askDelete = (row: WorkspaceRow) => {
         :value="newTitle"
         @input="setNewTitle"
       />
+      <select
+        v-if="rootTypes"
+        name="rootType"
+        data-new-workspace-root-type=""
+        :class="rootTypeSelect"
+        :aria-label="strings.newWorkspaceRootType"
+      >
+        <option
+          v-for="type in rootTypes.options"
+          :key="type.value"
+          :value="type.value"
+          :selected="type.value === rootTypes.value"
+        >
+          {{ type.label }}
+        </option>
+      </select>
       <button type="submit" :class="textButton('primary')">{{ strings.addWorkspace }}</button>
       <button type="button" :class="textButton('ghost')" @click="cancelCreate">
         {{ strings.cancel }}

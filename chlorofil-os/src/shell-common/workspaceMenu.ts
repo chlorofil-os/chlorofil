@@ -6,10 +6,15 @@
  * current choice, the two-column split and the save status line's icon.
  */
 import {
+  ASSISTANT_TYPE,
+  type CardId,
   type CardNode,
   type CommandRegistry,
   type JsonObject,
   type LayoutOptions,
+  linkTargetId,
+  selectDockActiveTargetId,
+  selectDockLinks,
   type ShellLayout,
   type SyncStatus,
   type TenantEntry,
@@ -25,7 +30,7 @@ import { toolReason } from "./controls";
 import { modKeyOf } from "./shortcuts";
 import { fill, type ShellStrings } from "./strings";
 import { tenantChoices } from "./tenancy";
-import { openTemplates } from "./tools/templateTools";
+import { openTemplates, templatesCall } from "./tools/templateTools";
 
 /** One radio item of a choice group: `tool` with `args` selects it. */
 export interface MenuChoice<V extends string> {
@@ -206,7 +211,7 @@ export interface WorkspaceMenuInput {
   readonly panelOpen: boolean;
   /** An assistant card is docked (`assistantDocked`): Assistant is checked and undocks it. */
   readonly assistantOpen: boolean;
-  /** The workspace tree when Templates is chosen. */
+  /** The workspace tree now: read for the docked assistant, for Templates and when it is chosen. */
   readonly tree: () => CardNode;
   /**
    * The workspaces: the directory, the active one, and "Manage workspaces…" (`create`: with the
@@ -231,7 +236,7 @@ export interface WorkspaceMenuInput {
  * `ui.notifications.open` is registered, Keyboard shortcuts), Theme, Layout (when the user may
  * change it), Data (Export, Export as Markdown, Import…) and, while `ui.assistant.open` is
  * registered, Assistant: a checkbox item, checked while an assistant card is docked, that opens it
- * (`ui.assistant.open`) or, checked, undocks it (`ui.card.undock`). Every registry item is disabled
+ * (`ui.assistant.open`) or, checked, undocks that card (`ui.card.undock` with its `cardId`). Every registry item is disabled
  * with its tool's refusal while `canCall` refuses; a chosen radio item that is already current does
  * nothing.
  */
@@ -239,17 +244,25 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
   const { registry, strings, workspaces } = input;
   const call = (tool: string, args: JsonObject = {}) => void registry.callTool(tool, args, "ui");
   const offered = new Set(registry.listTools("ui").map((t) => t.name));
-  const tool = (key: string, label: string, icon: string, name: string): WorkspaceMenuItem => {
+  const tool = (
+    key: string,
+    label: string,
+    icon: string,
+    name: string,
+    args: JsonObject = {},
+  ): WorkspaceMenuItem => {
     const modKey = modKeyOf(name);
     return {
       key,
       label,
       icon,
       ...(modKey ? { modKey } : {}),
-      disabledReason: toolReason(registry, strings, name, {}),
-      onSelect: () => call(name),
+      disabledReason: toolReason(registry, strings, name, args),
+      onSelect: () => call(name, args),
     };
   };
+  const templates = templatesCall(input.tree());
+  const assistantId = input.assistantOpen ? dockedOfType(input.tree(), ASSISTANT_TYPE) : undefined;
   const radio =
     (icons: Readonly<Partial<Record<string, string>>>) =>
     (item: MenuChoice<string> | WorkspaceChoiceItem, key: string): WorkspaceMenuItem => {
@@ -334,7 +347,7 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
           key: "templates",
           label: strings.templatesMenu,
           icon: "layout-template",
-          disabledReason: null,
+          disabledReason: toolReason(registry, strings, templates.tool, templates.args),
           onSelect: () => void openTemplates(registry, input.tree()),
         },
         tool("activity", strings.activityTitle, "history", "ui.activity.open"),
@@ -379,6 +392,7 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
                   strings.assistant,
                   "sparkles",
                   input.assistantOpen ? "ui.card.undock" : "ui.assistant.open",
+                  assistantId === undefined ? {} : { cardId: assistantId },
                 ),
                 checked: input.assistantOpen,
                 checkbox: true as const,
@@ -391,11 +405,20 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
 }
 
 /**
- * Whether a docked card (spec 05-shell §1.4, either slot) is of the assistant card `type` (spec
- * 08-assistant §1).
+ * The docked card of `type` (spec 05-shell §1.4): among the tabs the two slots show, then among
+ * their other tabs; undefined while none is docked.
+ */
+function dockedOfType(tree: CardNode, type: string): CardId | undefined {
+  const slots = ["side", "bottom"] as const;
+  const shown = slots.map((slot) => selectDockActiveTargetId(tree, slot));
+  const tabs = slots.flatMap((slot) => selectDockLinks(tree, slot).map(linkTargetId));
+  return [...shown, ...tabs].find((id) => id !== undefined && selectNode(tree, id)?.type === type);
+}
+
+/**
+ * Whether a docked card (spec 05-shell §1.4, any tab of either slot) is of the assistant card
+ * `type` (spec 08-assistant §1).
  */
 export function assistantDocked(state: WorkspaceState, type: string): boolean {
-  return [state.ui.dockedCardId, state.ui.bottomDockedCardId].some(
-    (id) => id !== undefined && selectNode(state.tree, id)?.type === type,
-  );
+  return dockedOfType(state.tree, type) !== undefined;
 }

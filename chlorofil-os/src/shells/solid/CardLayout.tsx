@@ -26,7 +26,7 @@ import { KeyedFor } from "./dom";
 import { LayoutBoard } from "./LayoutBoard";
 import { LayoutCalendar } from "./LayoutCalendar";
 import { LayoutItems } from "./LayoutItems";
-import { useLayoutSelection } from "./layouts";
+import { useLayoutSelection, useTableSort } from "./layouts";
 import { LayoutTimeline } from "./LayoutTimeline";
 import type { SolidShell } from "./shell";
 import { TabsLayout } from "./TabsLayout";
@@ -42,11 +42,12 @@ export function CardLayout(props: {
   const { strings } = shell.context.config;
   const state = useWorkspace(shell.context.store, (now) => now);
   const source = createMemo(() => layoutSource(state(), props.ownerId, props.spec));
-  const ordered = createMemo(() => layoutOrder(state(), source(), props.spec, strings));
-  const selection = useLayoutSelection(shell, ordered);
+  const table = useTableSort();
+  const ordered = createMemo(() => layoutOrder(state(), source(), props.spec, strings, table.sort));
+  const selection = useLayoutSelection(shell, ordered, table);
   const label = createMemo(() => selectNode(state().tree, props.ownerId)?.title ?? "");
   const query = createMemo(() => props.spec.source !== "children");
-  const grouped = createMemo(() => !!props.spec.options?.group);
+  const grouped = createMemo(() => props.spec.layout !== "canvas" && !!props.spec.options?.group);
   const columns = createMemo(() =>
     props.spec.layout === "table"
       ? tableColumns(state(), source().items, props.spec.options, strings, !query())

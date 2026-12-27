@@ -28,10 +28,16 @@ import { captureExit, finishExits } from "@/shell-common/overlays";
 import { typeIconRef } from "@/shell-common/icons";
 import { badgeOf } from "@/shell-common/typeEntries";
 import { jumpLabel, type ShellStrings } from "@/shell-common/strings";
-import type { FormState, Highlight, Option } from "@/shell-common/switcher";
+import {
+  cardOptionName,
+  type FormState,
+  type Highlight,
+  type Option,
+} from "@/shell-common/switcher";
 import type { SwitcherController, SwitcherSnapshot } from "@/shell-common/switcherController";
 import { textButton } from "@/shell-common/dialog";
 import { h, iconElement, type IconResolver } from "@/shell-common/dom";
+import { landZooms } from "@/shell-common/zoomTransition";
 
 /** A card option's summary badge (spec 05-shell §4.11), or null. */
 function optionBadge(tree: CardNode, id: string): HTMLElement | null {
@@ -78,8 +84,9 @@ function marked(text: string, match: Highlight | undefined): (Node | string)[] {
 
 /**
  * The switcher of `controller` in `host` (the shell's frame): a dialog built each time the
- * controller opens and removed when it closes, redrawn from every snapshot in between. Returns
- * the dispose.
+ * controller opens and removed when it closes, redrawn from every snapshot in between; a zoom still
+ * waiting for its capture lands as it opens, so its commands are the new card's. Returns the
+ * dispose.
  */
 export function switcherPart(
   host: Element,
@@ -110,6 +117,7 @@ export function switcherPart(
     finishExits();
     host.append(dialog.element);
     dialog.shown();
+    landZooms();
   };
   const off = controller.subscribe(sync);
   sync();
@@ -163,6 +171,7 @@ function switcherDialog(
   const dialog = h(
     "dialog",
     {
+      role: "dialog",
       "aria-label": jumpLabel(strings),
       "aria-modal": "true",
       "data-switcher": "",
@@ -204,9 +213,7 @@ function switcherDialog(
       return row;
     }
     const { node, location, current, match, snippet } = option;
-    const name = location ? `${node.title}, in ${location}` : node.title;
-    const label = snippet === undefined ? name : `${name}: ${snippet}`;
-    row.setAttribute("aria-label", current ? `${label}, current` : label);
+    row.setAttribute("aria-label", cardOptionName(option, strings));
     row.append(
       iconElement(typeIconRef(node), iconResolver, 16, "mt-0.5 text-muted-foreground"),
       h(

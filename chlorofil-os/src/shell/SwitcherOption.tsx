@@ -9,7 +9,8 @@ import { useWorkspace } from "@/bindings/react";
 import { typeIconFor } from "@/components/typeIcon";
 import { MENU_GROUP_LABEL, SummaryBadge } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { commandName, type Highlight, type Option } from "@/shell-common/switcher";
+import type { ShellStrings } from "@/shell-common/strings";
+import { cardOptionName, commandName, type Highlight, type Option } from "@/shell-common/switcher";
 
 /** A labelled `group` of options (Recent, Pinned, In content, Commands); title matches are not. */
 export function Wrap({ label, children }: { label: string; children: ReactNode }) {
@@ -47,12 +48,14 @@ export function SwitcherOption({
   id,
   option,
   active,
+  strings,
   onHover,
   onChoose,
 }: {
   id: string;
   option: Option;
   active: boolean;
+  strings: ShellStrings;
   onHover: () => void;
   onChoose: () => void;
 }) {
@@ -88,14 +91,12 @@ export function SwitcherOption({
   const { node, location, current, match, snippet } = option;
   const Icon = typeIconFor(node);
   const title = node.title;
-  const name = location ? `${title}, in ${location}` : title;
-  const label = snippet === undefined ? name : `${name}: ${snippet}`;
   return (
     <div
       id={id}
       role="option"
       aria-selected={active}
-      aria-label={current ? `${label}, current` : label}
+      aria-label={cardOptionName(option, strings)}
       onPointerMove={onHover}
       onClick={onChoose}
       className={row}
@@ -108,7 +109,7 @@ export function SwitcherOption({
           </span>
           {current ? (
             <span className="shrink-0 rounded-sm bg-primary px-1.5 text-[11px] font-medium text-primary-foreground">
-              Current
+              {strings.switcherCurrent}
             </span>
           ) : null}
           <OptionBadge cardId={node.id} />

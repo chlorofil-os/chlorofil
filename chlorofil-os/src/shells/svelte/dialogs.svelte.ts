@@ -12,13 +12,13 @@ import {
   type CardHistoryEntry,
   type CardId,
   type CardNode,
+  cardTypeStatus,
   type CardView,
   type ConfirmRequest,
   type FullContext,
   getCardType,
   type Lazy,
   selectNode,
-  selectReadOnly,
   selectTrashItems,
   type WorkspaceId,
 } from "@/core";
@@ -31,7 +31,7 @@ import { historyFailed, historyRows, loadHistory, restoreVersion } from "@/shell
 import { type SettingsRowModel, settingsRows, settingsTitle } from "@/shell-common/settings";
 import { fill, numberShown, refusalText } from "@/shell-common/strings";
 import { wordedViewsOf } from "@/shell-common/wordedViews";
-import { type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
+import { newWorkspaceArgs, type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
 import { type Current, workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
@@ -101,7 +101,6 @@ export interface CardSettingsState {
   readonly node: CardNode | undefined;
   readonly title: string;
   readonly rows: SettingsRowModel[];
-  readonly readOnly: boolean;
   /** The type's `views.settings` (its worded one, if any), else undefined. */
   readonly view: Lazy<CardView<FullContext>> | undefined;
   readonly copied: boolean;
@@ -116,9 +115,8 @@ export function useCardSettings(shell: SvelteShell, id: CardId): CardSettingsSta
   const flash = useFlash(2000);
   const title = $derived(node ? settingsTitle(node) : "");
   const rows = $derived(node ? settingsRows(config, state.current.tree, node) : []);
-  const readOnly = $derived(selectReadOnly(state.current, id));
   const view = $derived.by(() => {
-    const def = node && getCardType(node.type);
+    const def = node && cardTypeStatus(node) === "ok" ? getCardType(node.type) : undefined;
     return def && (wordedViewsOf(def)?.(config.strings).settings ?? def.views.settings);
   });
   return {
@@ -130,9 +128,6 @@ export function useCardSettings(shell: SvelteShell, id: CardId): CardSettingsSta
     },
     get rows() {
       return rows;
-    },
-    get readOnly() {
-      return readOnly;
     },
     get view() {
       return view;
@@ -232,7 +227,7 @@ export interface ManageWorkspacesState {
   readonly startRename: (row: WorkspaceRow) => void;
   readonly cancelRename: () => void;
   /** Creates a workspace with the typed title, then `close`. */
-  readonly submitCreate: () => void;
+  readonly submitCreate: (form: HTMLFormElement) => void;
   /** Opens `row`'s workspace (unless it is the active one), then `close`. */
   readonly open: (row: WorkspaceRow) => void;
   readonly confirmDelete: () => void;
@@ -312,9 +307,8 @@ export function useManageWorkspaces(
       cancelled = true;
       editing = null;
     },
-    submitCreate: () => {
-      const title = newTitle.trim();
-      void callUi(context, "workspace.directory.create", title ? { title } : {});
+    submitCreate: (form) => {
+      void callUi(context, "workspace.directory.create", newWorkspaceArgs(newTitle, form));
       newTitle = "";
       creating = false;
       close();

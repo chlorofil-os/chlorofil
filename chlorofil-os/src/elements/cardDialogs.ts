@@ -5,9 +5,10 @@
  * clipboard is unavailable (spec 06-persistence-sync §9.3).
  */
 import {
-  type BlobAccess,
   type CardId,
+  cardTypeStatus,
   type CommandRegistry,
+  type ContextHost,
   getCardType,
   messageOf,
   selectNode,
@@ -18,7 +19,7 @@ import { cn } from "@/lib/cn";
 import { fieldInput } from "@/shell-common/classes";
 import { settingsRows, settingsTitle } from "@/shell-common/settings";
 import type { ShellConfig, ShellStrings } from "@/shell-common/strings";
-import { loadView, mountCardView } from "@/shell-common/viewMount";
+import { loadView, mountCardView, reportViewError } from "@/shell-common/viewMount";
 import { wordedViewsOf } from "@/shell-common/wordedViews";
 import { dialogId, type Modal, openModal, textButton } from "@/shell-common/dialog";
 import { h, iconButton, type IconResolver } from "@/shell-common/dom";
@@ -29,8 +30,8 @@ export interface CardDialogSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly config: ShellConfig;
-  /** The file views' `ctx.blobs` (decision 164), while the mount has a backend. */
-  readonly blobs?: BlobAccess | undefined;
+  /** Where the context functions of card `id`'s Settings view go (the stage card's `viewHost`). */
+  readonly viewHost: (id: CardId) => ContextHost | undefined;
   readonly iconResolver: IconResolver | undefined;
 }
 
@@ -39,14 +40,15 @@ export interface CardDialogSources {
  * context (spec 03-views §1); a view that fails shows its message. Returns the unmount.
  */
 function mountSettingsView(
-  { store, registry, config, blobs }: CardDialogSources,
+  { store, config, viewHost }: CardDialogSources,
   id: CardId,
   box: HTMLElement,
 ): () => void {
   const node = selectNode(store.getState().tree, id);
   const def = node && getCardType(node.type);
   const lazy = def && (wordedViewsOf(def)?.(config.strings).settings ?? def.views.settings);
-  if (!lazy) return () => undefined;
+  const host = viewHost(id);
+  if (!lazy || !host) return () => undefined;
   let live = true;
   let stop = (): void => undefined;
   const fail = (error: unknown) => {
@@ -59,14 +61,7 @@ function mountSettingsView(
     (view) => {
       if (!live) return;
       stop = mountCardView({
-        host: {
-          store,
-          registry,
-          dev: import.meta.env.DEV,
-          ...(blobs ? { blobs } : {}),
-          mountLayout: () => ({ unmount: () => undefined }),
-          mountChildIcons: () => ({ unmount: () => undefined }),
-        },
+        host,
         id,
         size: "full",
         view,
@@ -76,7 +71,9 @@ function mountSettingsView(
       });
     },
     (error: unknown) => {
-      if (live) fail(error);
+      if (!live) return;
+      reportViewError(host, error, id, "full");
+      fail(error);
     },
   );
   return () => {
@@ -88,8 +85,8 @@ function mountSettingsView(
 /**
  * The Settings dialog of card `id` (spec 05-shell §4.4), opened by `ui.settings.open`: the fixed
  * rows (the UUID with a copy button), the runtime-field form while a schema applies (spec 03-views
- * §3.4), then the type's `views.settings` if it has one. Closes on Escape, the backdrop or Close;
- * focus returns to where it was (the card menu's opener).
+ * §3.4), then the type's `views.settings` if it has one and accepts the card's data. Closes on
+ * Escape, the backdrop or Close; focus returns to where it was (the card menu's opener).
  */
 export function openSettingsDialog(
   host: Element,
@@ -144,7 +141,7 @@ export function openSettingsDialog(
       ),
     );
   }
-  const def = getCardType(node.type);
+  const def = cardTypeStatus(node) === "ok" ? getCardType(node.type) : undefined;
   const viewBox = def?.views.settings
     ? h("div", { "data-chlorofil-card": node.id, class: "mt-4 flex flex-col" })
     : null;

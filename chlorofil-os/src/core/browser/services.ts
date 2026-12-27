@@ -335,6 +335,16 @@ export function createBackendServices(client: HttpClient): BackendServices {
       scheduleRetry();
     };
   };
+  /**
+   * Opens the stream, again later when that fails; not once the listeners it was for have left, as
+   * new ones open their own.
+   */
+  const openOrRetry = () => {
+    const mine = generation;
+    openUserStream().catch(() => {
+      if (mine === generation) scheduleRetry();
+    });
+  };
   const scheduleRetry = () => {
     if (userListeners.size === 0) return;
     const mine = generation;
@@ -342,7 +352,7 @@ export function createBackendServices(client: HttpClient): BackendServices {
     backoff = Math.min(BACKOFF_MAX_MS, backoff * 2);
     retry = setTimeout(() => {
       retry = undefined;
-      if (mine === generation) openUserStream().catch(scheduleRetry);
+      if (mine === generation) openOrRetry();
     }, wait);
   };
 
@@ -351,7 +361,7 @@ export function createBackendServices(client: HttpClient): BackendServices {
   const startUserStream = () => {
     streaming = true;
     backoff = BACKOFF_MIN_MS;
-    openUserStream().catch(scheduleRetry);
+    openOrRetry();
   };
   client.onCapabilities(() => {
     if (userListeners.size > 0 && !streaming && notificationsAvailable()) startUserStream();

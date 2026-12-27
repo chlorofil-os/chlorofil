@@ -284,6 +284,7 @@ export class LitLayout extends ShellElement {
     label: string,
     query: boolean,
     hostGrid: boolean,
+    all: readonly LayoutItem[] = items,
   ): unknown {
     const shell = this.shell;
     const spec = this.spec;
@@ -370,7 +371,8 @@ export class LitLayout extends ShellElement {
         return html`<chlorofil-lit-layout-table
           .shell=${shell}
           .items=${items}
-          .columns=${tableColumns(state, items, spec.options, strings, !query)}
+          .columns=${tableColumns(state, all, spec.options, strings, !query)}
+          .sort=${this.selection?.sort ?? null}
           .selection=${this.selection}
           .view=${this.selection?.view()}
           .label=${label}
@@ -491,7 +493,7 @@ export class LitLayout extends ShellElement {
     const spec = this.spec;
     const { strings } = shell.context.config;
     const source = layoutSource(state, this.ownerId, spec);
-    selection.ordered = layoutOrder(state, source, spec, strings);
+    selection.ordered = layoutOrder(state, source, spec, strings, selection.sort);
     const { selected } = selection.view();
     const label = selectNode(state.tree, this.ownerId)?.title ?? "";
     const query = spec.source !== "children";
@@ -513,14 +515,14 @@ export class LitLayout extends ShellElement {
         .options=${spec.options}
       ></chlorofil-lit-layout-calendar>`;
     } else if (spec.layout === "timeline") body = this.timeline(state, source.items, selected);
-    else if (spec.options?.group) {
+    else if (spec.layout !== "canvas" && spec.options?.group) {
       body = repeat(
         source.groups,
         (group) => group.key,
         (group) =>
           html`<section data-layout-group=${group.key} class="flex flex-col gap-2">
             <h3 class=${layoutGroupHeading}>${valueText(state, group.value) || "—"}</h3>
-            ${this.items(state, group.items, label, query, false)}
+            ${this.items(state, group.items, label, query, false, source.items)}
           </section>`,
       );
     } else body = this.items(state, source.items, label, query, !query);

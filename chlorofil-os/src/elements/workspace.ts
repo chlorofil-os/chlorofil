@@ -115,7 +115,12 @@ import { textButton } from "@/shell-common/dialog";
 import { ElementBase } from "./elementBase";
 import { popupMenuOpen } from "./menu";
 import { activityFeed } from "@/shell-common/activity";
-import { activeShare, hashWorkspaces, workspaceAppInbox } from "@/shell-common/workspaces";
+import {
+  activeShare,
+  followCapabilities,
+  hashWorkspaces,
+  workspaceAppInbox,
+} from "@/shell-common/workspaces";
 import { onNotificationOpen } from "@/core/browser/push";
 import { inboxBell } from "./notifications";
 import type { InboxModel } from "@/shell-common/notifications";
@@ -494,7 +499,7 @@ export class ChlorofilWorkspace extends ElementBase {
    * the parts, placed per layout and moved when it changes, the dock with them. Focus after a zoom
    * (spec 05-shell §2.1, `stageFocus`): the card just left, its tile or its icon inside the tile on
    * its path (the tile when the icon never shows), once the new stage has mounted its grid;
-   * anything else the stage H1.
+   * anything else the stage H1, unless the new view took focus itself (the trash's highlighted row).
    */
   #shell(boot: Boot, hash: boolean, frame: HTMLElement): void {
     const { store, registry } = boot;
@@ -568,16 +573,17 @@ export class ChlorofilWorkspace extends ElementBase {
         )
       : undefined;
     const inboxController = createInboxController(context, {
-      source: () =>
-        services && activeServices()
-          ? { notifications: services.notifications, workspaceId: services.workspaceId }
-          : null,
+      source: () => {
+        const active = activeServices();
+        return active
+          ? { notifications: active.notifications, workspaceId: active.workspaceId }
+          : null;
+      },
       workspaceId: () => handle.root.getState().active,
       workspaces: handle,
       dialogs,
       clicks: onNotificationOpen,
     });
-    stops.push(handle.storage.subscribe(() => inboxController.recheck()));
     const stage = document.createElement(CARD_TAG);
     if (!(stage instanceof ChlorofilCard)) throw new Error(`<${CARD_TAG}> is not defined`);
     const live = h("div", { "aria-live": "polite", "data-live-region": "", class: "sr-only" });
@@ -646,11 +652,14 @@ export class ChlorofilWorkspace extends ElementBase {
       persistence,
       offers: () => ({
         importAsNew: handle.importAsNew,
+        rootTypes: handle.rootTypes,
         blobs,
         share: share ? { api: share, link: shareLinkFor } : null,
       }),
     });
-    stops.push(shell.start(), shellTools.start(), offerAssistant(registry, source, ASSISTANT_TYPE));
+    const stopShell = shell.start();
+    let stopTools = shellTools.start();
+    stops.push(stopShell, () => stopTools(), offerAssistant(registry, source, ASSISTANT_TYPE));
     stops.push(announcer.start(), markSaveFailed(store));
     stops.push(
       drawShellDialogs({
@@ -659,7 +668,7 @@ export class ChlorofilWorkspace extends ElementBase {
         host: frame,
         dialogs,
         importAsNew: !!handle.importAsNew,
-        blobs,
+        viewHost: (id) => stage.viewHost(id),
         share,
         inbox: inboxController,
         notifications: () => {
@@ -668,35 +677,54 @@ export class ChlorofilWorkspace extends ElementBase {
         },
       }),
     );
-    if (hash) {
-      stops.push(
-        createHashSync(store, {
-          onNotFound: () => toasts.notify("warning", strings.notFound),
-          workspaces: hashWorkspaces(handle, registry, () =>
-            toasts.notify("warning", strings.workspaceNotFound),
-          ),
-          ...(share?.available()
-            ? {
-                redeemLink: share.redeem,
-                onLinkExpired: () => toasts.notify("warning", strings.linkExpired),
-              }
-            : {}),
-          ...(services
-            ? {
-                onSettings: () => {
-                  if (inboxController.snapshot().api) dialogs.showSheet("notifications");
-                  else toasts.notify("warning", strings.notFound);
-                },
-              }
-            : {}),
-          navigate: (id, focus) =>
-            stageController.navigate(id, () => {
-              focus();
-              return Promise.resolve();
-            }),
-        }),
-      );
-    }
+    const syncHash = () =>
+      createHashSync(store, {
+        onNotFound: () => toasts.notify("warning", strings.notFound),
+        workspaces: hashWorkspaces(handle, registry, () =>
+          toasts.notify("warning", strings.workspaceNotFound),
+        ),
+        ...(share?.available()
+          ? {
+              redeemLink: share.redeem,
+              onLinkExpired: () => toasts.notify("warning", strings.linkExpired),
+            }
+          : {}),
+        ...(services
+          ? {
+              onSettings: () => {
+                if (inboxController.snapshot().api) dialogs.showSheet("notifications");
+                else toasts.notify("warning", strings.notFound);
+              },
+            }
+          : {}),
+        navigate: (id, focus) =>
+          stageController.navigate(id, () => {
+            focus();
+            return Promise.resolve();
+          }),
+        onReveal: stageController.reveal,
+      });
+    let stopHash = hash ? syncHash() : null;
+    stops.push(() => stopHash?.());
+    /** The shell tools started again with what the backend offers now (decision 129). */
+    const offersChanged = () => {
+      inboxController.recheck();
+      stopTools();
+      stopTools = shellTools.start();
+    };
+    stops.push(
+      followCapabilities(
+        handle,
+        () => {
+          if (stopHash) {
+            stopHash();
+            stopHash = syncHash();
+          }
+          offersChanged();
+        },
+        offersChanged,
+      ),
+    );
     stops.push(
       createKeysController(context, { panel: panelController, stage: stageController }).start(),
     );
@@ -723,7 +751,10 @@ export class ChlorofilWorkspace extends ElementBase {
     stage.className = "flex min-h-0 min-w-0 flex-1 flex-col";
     const focusStage = () => stage.focusHeading();
     const stageFocus: StageFocus = {
-      toHeading: () => requestAnimationFrame(() => stage.focusHeading()),
+      toHeading: () =>
+        requestAnimationFrame(() => {
+          if (!stage.shadowRoot?.activeElement) stage.focusHeading();
+        }),
       toTile: (target, current) => {
         const attempt = (tries: number) => {
           if (!current()) return;
@@ -798,7 +829,7 @@ export class ChlorofilWorkspace extends ElementBase {
     }
     const header = workspaceMenu(sources, { header: true });
     const parts: Record<
-      "toggle" | "path" | "actions" | "menu" | "header" | "nav" | "banner" | "toasts",
+      "toggle" | "path" | "actions" | "menu" | "header" | "nav" | "toasts",
       Part
     > = {
       toggle: panelToggle(sources),
@@ -806,21 +837,19 @@ export class ChlorofilWorkspace extends ElementBase {
       actions: topBarActions(sources),
       menu: workspaceMenu(sources),
       header,
-      nav: navPanel({ ...sources, header: header.element }),
-      banner: saveBanner(sources, this.#holds),
+      nav: navPanel({ ...sources, header: header.element, cardMenu: shell.cardMenu }),
       toasts: toastStack(toasts, strings, this.#iconResolver),
     };
-    stops.push(() => {
+    const banner = saveBanner(sources, this.#holds);
+    stops.push(banner.dispose, () => {
       for (const part of Object.values(parts)) part.dispose();
     });
     const toggle = parts.toggle.element;
     const path = parts.path.element;
     const menu = parts.menu.element;
     const nav = parts.nav.element;
-    const banner = parts.banner.element;
     const toastsElement = parts.toasts.element;
     stops.push(joinModals(toastsElement, this.#root));
-    banner.slot = "banner";
 
     frame.setAttribute("data-chlorofil-workspace", "");
     for (const [name, value] of Object.entries(dragStyleOf(this.#options.chrome))) {
@@ -842,7 +871,7 @@ export class ChlorofilWorkspace extends ElementBase {
         path.className = "min-w-0 overflow-hidden";
         leading.replaceChildren(toggle, barSeparator(), path, barSeparator());
         trailing.replaceChildren(barSeparator(), ...(bell ? [bell.part.element] : []), menu);
-        stage.replaceChildren(leading, trailing, banner);
+        stage.replaceChildren(leading, trailing, ...banner.nodes());
         const row = h("div", { class: "flex min-h-0 flex-1 gap-2" }, nav, stage);
         if (bottomDock) {
           const column = h("div", { class: "flex min-h-0 flex-1 flex-col gap-2" }, row);
@@ -887,7 +916,7 @@ export class ChlorofilWorkspace extends ElementBase {
             ...(bell ? [bell.part.element] : []),
             menu,
           ),
-          banner,
+          ...banner.nodes(),
         ),
         h("div", { class: "flex min-h-0 flex-1" }, nav, area),
         live,
@@ -911,7 +940,6 @@ export class ChlorofilWorkspace extends ElementBase {
     stops.push(inboxController.subscribe(drawBell), inboxController.start(), () =>
       bell?.part.dispose(),
     );
-    if (services) stops.push(services.onCapabilities(() => inboxController.recheck()));
     stops.push(
       watch(store, (state) => selectShellLayout(state, layout), arrange),
       stageController.start(),

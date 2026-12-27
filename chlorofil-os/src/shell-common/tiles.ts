@@ -257,26 +257,6 @@ export function domTileBreakpoint(cardId: CardId): string | undefined {
   return typeof document === "undefined" ? undefined : tileBreakpointOf(document, cardId);
 }
 
-/**
- * Calls `onChange` with `grid`'s column count now and whenever it changes (a ResizeObserver);
- * returns the function that stops.
- */
-export function observeGridColumns(
-  grid: HTMLElement,
-  onChange: (columns: number) => void,
-): () => void {
-  let last = gridColumnsOf(grid);
-  onChange(last);
-  const observer = new ResizeObserver(() => {
-    const now = gridColumnsOf(grid);
-    if (now === last) return;
-    last = now;
-    onChange(now);
-  });
-  observer.observe(grid);
-  return () => observer.disconnect();
-}
-
 /** A value a shell feeds a mount and changes later (a tile's span, its latest `ctx.tile`). */
 export interface ValueCell<T> {
   readonly get: () => T;

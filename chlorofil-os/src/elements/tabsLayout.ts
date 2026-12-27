@@ -7,6 +7,7 @@ import {
   type CardId,
   DOCK_TYPE,
   isLeafType,
+  type JsonObject,
   type LayoutSpec,
   selectDisplayNumber,
   selectDockSlot,
@@ -14,6 +15,7 @@ import {
   type WorkspaceState,
 } from "@/core";
 import { cn } from "@/lib/cn";
+import { createdId } from "@/shell-common/announce";
 import {
   badge,
   badgeTone,
@@ -41,17 +43,19 @@ import { typeIconRef } from "@/shell-common/icons";
 import { runLayoutCall } from "@/shell-common/layouts";
 import { fill } from "@/shell-common/strings";
 import {
+  activateAddedCall,
   activateTabCall,
-  closeTabCalls,
+  closeTab,
   nextTabId,
   partitionTabs,
   type TabItem,
   tabsModelOf,
   tabsThatFit,
 } from "@/shell-common/tabsLayout";
+import { viewSourceOf } from "@/shell-common/viewMount";
 import { tileDrag } from "./drag";
 import type { LayoutHost } from "./layout";
-import { contextMenuTriggers, openListMenu } from "./menu";
+import { contextMenuTriggers, openListMenu, openOnArrows } from "./menu";
 
 let tabsUid = 0;
 
@@ -96,15 +100,13 @@ export function createTabsLayout(options: {
   root.append(panel);
 
   let maxVisible = Number.POSITIVE_INFINITY;
-  let pendingAdd: ReadonlySet<string> | null = null;
   let lastState = store.getState();
   let lastVisible: readonly TabItem[] = [];
   let lastOverflow: readonly TabItem[] = [];
-  let lastItems: readonly TabItem[] = [];
   let lastBare = true;
   let measureKey = "";
   let measureQueued = false;
-  let shownTargetKey: string | null = null;
+  let shownTarget: { readonly id: CardId | undefined; readonly view: unknown } | null = null;
   let stopView: () => void = () => undefined;
 
   const tabs = new Map<
@@ -121,77 +123,77 @@ export function createTabsLayout(options: {
     if (owner) void runLayoutCall(registry, strings, activateTabCall(owner, tab));
   };
 
-  const closeTab = (tab: TabItem) => {
-    const owner = selectNode(store.getState().tree, ownerId);
-    if (!owner) return;
-    void (async () => {
-      for (const call of closeTabCalls(owner, tab)) {
-        if (!(await runLayoutCall(registry, strings, call))) return;
-      }
-    })();
+  const onClose = (tab: TabItem) =>
+    void closeTab({ store, registry, config }, ownerId, tab, actions?.requestDelete);
+
+  const onAdded = (id: CardId) => {
+    const activate = activateAddedCall(store.getState().tree, ownerId, id);
+    if (activate) void runLayoutCall(registry, strings, activate);
   };
 
   const runAdd = (entry: AddEntry) => {
-    pendingAdd = new Set(lastItems.map((item) => item.id));
     if (actions) {
-      actions.add(ownerId, entry);
+      actions.add(ownerId, entry, onAdded);
       return;
     }
+    const callAdd = (tool: string, args: JsonObject) =>
+      void registry.callTool(tool, args, "ui").then((result) => {
+        const id = result.isError ? undefined : createdId(result.structuredContent);
+        if (id !== undefined) onAdded(id);
+      });
     if (entry.upload) {
-      addFromFile(registry, strings, ownerId, entry.type);
+      addFromFile(registry, strings, ownerId, entry.type, onAdded);
     } else if (entry.templateId !== undefined) {
-      void registry.callTool(
-        "workspace.template.use",
-        { templateId: entry.templateId, parentId: ownerId },
-        "ui",
-      );
+      callAdd("workspace.template.use", { templateId: entry.templateId, parentId: ownerId });
     } else if (entry.picker) {
       void registry.callTool("ui.linkPicker.open", { parentId: ownerId }, "ui");
     } else {
-      void registry.callTool(
-        "workspace.card.create",
-        { parentId: ownerId, type: entry.type },
-        "ui",
-      );
+      callAdd("workspace.card.create", { parentId: ownerId, type: entry.type });
     }
   };
 
+  const openAdd = (focusLast: boolean) => {
+    const tree = store.getState().tree;
+    const owner = selectNode(tree, ownerId);
+    if (!owner) return;
+    const types = addChoices(registry, owner).types;
+    const entries = addEntries(registry, strings, owner, types, tree);
+    if (entries.length > 1) {
+      const label = addBtn.element.getAttribute("aria-label") ?? strings.addCard;
+      const items = entries.map((entry) => ({ ...entry, onSelect: () => runAdd(entry) }));
+      openListMenu(addBtn.element, label, items, iconResolver, { focusLast });
+    } else if (entries[0]) {
+      runAdd(entries[0]);
+    }
+  };
   const addBtn = iconButton(
     {
       icon: "plus",
       label: strings.addCard,
       size: "xs",
       attrs: { "aria-haspopup": "menu", "aria-expanded": "false" },
-      onClick: () => {
-        const tree = store.getState().tree;
-        const owner = selectNode(tree, ownerId);
-        if (!owner) return;
-        const types = addChoices(registry, owner).types;
-        const entries = addEntries(registry, strings, owner, types, tree);
-        if (entries.length > 1) {
-          const label = addBtn.element.getAttribute("aria-label") ?? strings.addCard;
-          const items = entries.map((entry) => ({ ...entry, onSelect: () => runAdd(entry) }));
-          openListMenu(addBtn.element, label, items, iconResolver);
-        } else if (entries[0]) {
-          runAdd(entries[0]);
-        }
-      },
+      onClick: () => openAdd(false),
     },
     iconResolver,
   );
+  openOnArrows(addBtn.element, openAdd);
   addWrap.append(addBtn.element);
 
-  moreBtn.addEventListener("click", (event) => {
-    event.stopPropagation();
+  const openMore = (focusLast: boolean) => {
     if (lastOverflow.length === 0) return;
     openListMenu(
       moreBtn,
       fill(strings.tabsMore, { n: lastOverflow.length }),
       lastOverflow.map((tab) => ({ label: tab.title, onSelect: () => activateTab(tab) })),
       iconResolver,
-      { align: "end" },
+      { align: "end", focusLast },
     );
+  };
+  moreBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openMore(false);
   });
+  openOnArrows(moreBtn, openMore);
 
   strip.addEventListener("keydown", (event) => {
     const target =
@@ -225,7 +227,7 @@ export function createTabsLayout(options: {
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       const tab = lastVisible.find((item) => item.id === currentId);
-      if (tab) closeTab(tab);
+      if (tab) onClose(tab);
     }
   });
 
@@ -251,7 +253,7 @@ export function createTabsLayout(options: {
         label: strings.closeTab,
         className: tabCloseButton,
         attrs: { tabindex: "-1", "data-tab-close": "" },
-        onClick: () => closeTab(current),
+        onClick: () => onClose(current),
       },
       iconResolver,
     );
@@ -353,15 +355,6 @@ export function createTabsLayout(options: {
     const owner = selectNode(state.tree, ownerId);
     const model = owner ? tabsModelOf(state.tree, owner) : null;
     const items = model?.items ?? [];
-    lastItems = items;
-
-    if (pendingAdd && owner) {
-      const fresh = items.find((item) => !pendingAdd?.has(item.id));
-      if (fresh) {
-        pendingAdd = null;
-        queueMicrotask(() => void runLayoutCall(registry, strings, activateTabCall(owner, fresh)));
-      }
-    }
 
     root.className = owner?.type === DOCK_TYPE ? TABS_LAYOUT_HOST : tabsCard;
     const bare = owner?.type === DOCK_TYPE && items.length === 1;
@@ -376,10 +369,12 @@ export function createTabsLayout(options: {
       addBtn.setLabel(addModel.label);
       addBtn.setReason(addModel.reason);
       const many = addModel.types.length + templateChoices(registry, owner, state.tree).length > 1;
-      setAttrs(addBtn.element, {
-        "aria-haspopup": many ? "menu" : null,
-        "aria-expanded": many ? "false" : null,
-      });
+      if (many !== addBtn.element.hasAttribute("aria-haspopup")) {
+        setAttrs(addBtn.element, {
+          "aria-haspopup": many ? "menu" : null,
+          "aria-expanded": many ? "false" : null,
+        });
+      }
     }
 
     const partitioned = partitionTabs(items, maxVisible);
@@ -456,14 +451,16 @@ export function createTabsLayout(options: {
       "data-tab-panel": model?.activeTargetId ?? "",
     });
     const target = model?.activeTargetNode;
-    const targetKey = target ? `${target.id}:${target.type}` : null;
-    if (targetKey !== shownTargetKey) {
+    const size = target && isLeafType(target.type) ? "thumbnail" : "full";
+    const source = target && viewSourceOf(target, size, strings);
+    const view = source?.kind === "view" ? source.lazy : source?.kind;
+    if (!shownTarget || shownTarget.id !== target?.id || shownTarget.view !== view) {
       stopView();
       stopView = () => undefined;
-      shownTargetKey = targetKey;
+      shownTarget = { id: target?.id, view };
       panel.replaceChildren();
       if (target) {
-        stopView = host.view(panel, target.id, isLeafType(target.type) ? "thumbnail" : "full");
+        stopView = host.view(panel, target.id, size);
       } else {
         panel.append(
           h(

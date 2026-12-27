@@ -29,7 +29,8 @@
     onchoose?: () => void;
   } = $props();
   const tree = workspaceCurrent(shell.context.store, (state) => state.tree);
-  const view = $derived(optionView(option, tree.current));
+  const strings = $derived(shell.context.config.strings);
+  const view = $derived(optionView(option, tree.current, strings));
   const terminal = { name: "square-terminal" };
   const row = $derived(
     cn(
@@ -76,7 +77,7 @@
         {#if view.current}
           <span
             class="shrink-0 rounded-sm bg-primary px-1.5 text-[11px] font-medium text-primary-foreground"
-            >Current</span
+            >{strings.switcherCurrent}</span
           >
         {/if}
         {#if view.badge}

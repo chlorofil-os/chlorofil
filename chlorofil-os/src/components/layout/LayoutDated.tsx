@@ -15,7 +15,7 @@ import type { CardActions } from "@/components/cardActions";
 import { CardThumbnail } from "@/components/card/CardThumbnail";
 import { typeIconFor } from "@/components/typeIcon";
 import { IconButton } from "@/components/ui";
-import { CARD_MIME } from "@/shell-common/cardDrag";
+import { CARD_MIME, carriedCard, whenDragEnds } from "@/shell-common/cardDrag";
 import {
   boardLane,
   boardLaneCount,
@@ -52,19 +52,25 @@ function useDropTarget(state: WorkspaceState, options: CardLayoutOptions | undef
   const registry = useCommandRegistry();
   const dragged = useRef<CardId | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const end = () => {
+    dragged.current = null;
+    setOver(null);
+  };
   const start = (e: DragEvent<HTMLElement>, id: CardId) => {
     dragged.current = id;
+    whenDragEnds(e.nativeEvent, end);
     e.dataTransfer.setData(CARD_MIME, id);
     e.dataTransfer.effectAllowed = "move";
   };
   const capture = (e: DragEvent<HTMLElement>) => {
     const item = e.target instanceof Element ? e.target.closest("[data-layout-item]") : null;
     const id = item?.getAttribute("data-layout-item");
-    if (id) dragged.current = id;
+    if (!id) return;
+    dragged.current = id;
+    whenDragEnds(e.nativeEvent, end);
   };
   const target = (key: string, value: JsonValue, strings: CardActions["config"]["strings"]) => {
-    const idOf = (e: DragEvent<HTMLElement>) =>
-      dragged.current ?? (e.dataTransfer.getData(CARD_MIME) || null);
+    const idOf = (e: DragEvent<HTMLElement>) => carriedCard(e.nativeEvent, dragged.current);
     return {
       "data-drop": over === key ? "true" : undefined,
       onDragOverCapture: (e: DragEvent<HTMLElement>) => {
@@ -96,10 +102,6 @@ function useDropTarget(state: WorkspaceState, options: CardLayoutOptions | undef
         if (call) void runLayoutCall(registry, strings, call);
       },
     };
-  };
-  const end = () => {
-    dragged.current = null;
-    setOver(null);
   };
   return { start, capture, target, end };
 }

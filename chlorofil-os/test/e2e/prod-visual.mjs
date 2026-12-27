@@ -20,6 +20,7 @@ import { createServer as createNetServer } from "node:net";
 import { extname, join, normalize, relative } from "node:path";
 import { chromium } from "@playwright/test";
 import { APP, BUILDS, OUT, REPO, createReporter, frames, settleAnimations } from "./lib.mjs";
+import { parkPointer } from "./pointer.mjs";
 
 /** `hash` is card `id`'s URL in whichever workspace is active (spec 05-shell §2.5, decision 250). */
 const isCardHash = (hash, id) => new RegExp(`^#/w/[^/]+/c/${id}$`).test(hash);
@@ -1324,8 +1325,10 @@ const bare = await serveSite(DIST, null).catch(async (e) => {
   await fake.stop();
   throw e;
 });
+const headless = !process.env.HEADED && process.env.E2E_HEADED !== "1";
+if (!headless) await parkPointer();
 const browser = await chromium.launch({
-  headless: !process.env.HEADED && process.env.E2E_HEADED !== "1",
+  headless,
   slowMo: Number(process.env.SLOWMO ?? 0),
 });
 

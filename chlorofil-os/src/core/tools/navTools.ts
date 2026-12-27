@@ -154,8 +154,10 @@ export function registerNavTools(registry: CommandRegistry, history: HistoryHook
           throw new ToolError(refuse(code, reason, { parent: parent.title }));
         }
         if (!env.inScope(target.id)) throw new ToolError(outsideScope(target.id));
-        if (selectDockSlot(env.state, target.id) !== undefined)
+        if (selectDockSlot(env.state, target.id) !== undefined) {
+          env.dispatch({ type: "activateDockTab", id: target.id });
           return { id: target.id, docked: true };
+        }
         commit(env, { type: "focus", id: target.id }, "Could not open the sibling");
         return { id: target.id };
       },

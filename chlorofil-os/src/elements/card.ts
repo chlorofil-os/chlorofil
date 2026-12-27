@@ -30,7 +30,8 @@
  * carrying `--chlorofil-tile-cols` and `-rows`) and, in a grid that lets it be resized (`tileGrid`,
  * set by its grid), shows the corner resize handle (shell-common/tileResize.ts, spec 05-shell
  * §1.6). The attribute `dock` makes the full frame the dock's (spec 05-shell §1.4): an `<aside>`
- * titled by an H2, Undock in place of Zoom out, its children in the dock's grid. The tile of the
+ * titled by an H2, Undock in place of Zoom out, its children in the dock's grid, placed and sized
+ * by `dockPlace`, with the slot `resize` for its resize handle. The tile of the
  * docked card is a placeholder (dimmed, "Docked", activating it switches to the dock), never a
  * second live view or a drag source. The full frame's body has the slot `overlay` (the dock below
  * 1024px). A full view's `ctx.confirm` and `ctx.pick` show the shell's confirmation dialog and menu
@@ -89,8 +90,8 @@ import { cardMotion, holdExit } from "@/shell-common/cardMotion";
 import type { DragController } from "@/shell-common/dragController";
 import type { DropAxis } from "@/shell-common/drop";
 import type { CardActions } from "./actions";
-import { contextMenuTriggers, openListMenu, openPopupMenu } from "./menu";
-import { confirmDialog, textButton } from "@/shell-common/dialog";
+import { contextMenuTriggers, openListMenu, openOnArrows, openPopupMenu } from "./menu";
+import { confirmDialog, dialogId, textButton } from "@/shell-common/dialog";
 import { recommendedSlots } from "./recommended";
 import {
   badge,
@@ -108,7 +109,9 @@ import {
   childNestRing,
   dangerRing,
   dockBody,
+  dockFrame,
   dockGrid,
+  dockPlacement,
   dockTabsBody,
   focusRing,
   stageBody,
@@ -138,6 +141,7 @@ import {
   addEntries,
   openArgs,
   openRefusal,
+  templateChoices,
   toolbarModel,
   toolReason,
 } from "@/shell-common/controls";
@@ -213,11 +217,15 @@ import {
 } from "@/shell-common/viewMount";
 import { invalidDataView } from "@/shell-common/invalidData";
 import {
+  FOCUS_KEY_ATTR,
   h,
   iconButton,
   iconElement,
   type IconButtonHandle,
   type IconResolver,
+  keepFocus,
+  type Placed,
+  placed,
   reconcile,
   setAttrs,
   refill,
@@ -267,6 +275,12 @@ export interface ViewBridges {
   readonly hold?: ContextHost["hold"];
 }
 
+/** Where the dock's frame sits (`dockPlacement`) and its CSS size: the height `below`, else the width. */
+export interface DockPlace {
+  readonly at: keyof typeof dockPlacement;
+  readonly size: string;
+}
+
 /** The parts a card's title bar updates on every store change. */
 interface Chrome {
   readonly icon: HTMLElement;
@@ -275,18 +289,18 @@ interface Chrome {
   readonly summaryBadge: HTMLElement;
   /** The type's toolbar entries and their divider (spec 05-shell §4.11). */
   readonly entries: HTMLElement;
-  readonly entriesGroup: readonly Element[];
+  readonly entriesGroup: readonly Placed[];
   readonly title: EditableTitle;
   readonly add: IconButtonHandle;
-  readonly addGroup: readonly Element[];
-  /** Share (full only) and `⋮` (with `actions`); their group hides when both do. */
-  readonly share?: IconButtonHandle;
+  readonly addGroup: readonly Placed[];
+  /** Share (full only) and `⋮` (with `actions`); their group is left out when both are. */
+  readonly share?: IconButtonHandle & { readonly place: Placed };
   readonly menu?: IconButtonHandle;
-  readonly middleGroup: readonly Element[];
+  readonly middleGroup: readonly Placed[];
   readonly last: IconButtonHandle;
-  readonly lastGroup: readonly Element[];
+  readonly lastGroup: readonly Placed[];
   /** A tile's bar: the number is the subtle one, and the rollup count shows (decision 181). */
-  readonly tile?: { readonly count: HTMLElement };
+  readonly tile?: { readonly count: HTMLElement; readonly titleId: string };
   readonly uuid?: HTMLElement;
   /** The dock frame: `last` is Undock, always shown. */
   readonly docked?: boolean;
@@ -331,6 +345,7 @@ export class ChlorofilCard extends ElementBase {
   #ownStageController: StageController | undefined;
   #span: ResolvedTile = DEFAULT_TILE_SPAN;
   #tileGrid: TileGrid | undefined;
+  #dockPlace: DockPlace | undefined;
   /** Redraws the tile's resize handle (shown, its value) while the tile is rendered. */
   #syncResize: (() => void) | null = null;
   /** The span for the tile's view (`ctx.tile`, decision 215), kept in step with `#span`. */
@@ -513,10 +528,38 @@ export class ChlorofilCard extends ElementBase {
     this.#spanCell.set(this.#span);
   }
 
+  /** The dock (attribute `dock`): where its frame sits and its size (spec 05-shell §1.4). */
+  get dockPlace(): DockPlace | undefined {
+    return this.#dockPlace;
+  }
+  set dockPlace(place: DockPlace | undefined) {
+    this.#dockPlace = place;
+    this.#placeDock();
+  }
+
+  /** Puts `dockPlace` on the dock's frame, keeping the classes a drag over it shows. */
+  #placeDock(): void {
+    const frame = this.#frame;
+    const place = this.#dockPlace;
+    if (!frame || !place || !this.hasAttribute("dock")) return;
+    frame.classList.remove(...Object.values(dockPlacement).flatMap((names) => names.split(" ")));
+    frame.classList.add(...dockPlacement[place.at].split(" "));
+    frame.style.width = place.at === "below" ? "" : place.size;
+    frame.style.height = place.at === "below" ? place.size : "";
+  }
+
+  /**
+   * The dock's motion is its frame's (`#render`): its host has no box (elements/dock.ts).
+   */
   connectedCallback(): void {
     this.#render();
-    this.#stopMotion ??= cardMotion(this.#root, {
-      box: this,
+    if (!this.hasAttribute("dock")) this.#stopMotion ??= this.#motion(this);
+  }
+
+  /** The card move motion of this card's shadow root (decision 190), measured against `box`. */
+  #motion(box: HTMLElement): () => void {
+    return cardMotion(this.#root, {
+      box,
       scope: () => this.getAttribute("dock-card-id") ?? this.getAttribute("card-id") ?? "",
     });
   }
@@ -749,11 +792,13 @@ export class ChlorofilCard extends ElementBase {
     const { frame, chrome, box } = parts;
     const { recommended } = parts;
     this.#frame = frame;
+    this.#placeDock();
     this.#stops.push(
       adoptShellStyles(this.#root, frame, this.#config.cardStyleSheets),
       installTooltips({ host: frame, styled: shellStyled }),
     );
     this.#frameParent().append(frame);
+    if (this.hasAttribute("dock")) this.#stops.push(this.#motion(frame));
     this.#stops.push(this.#titles.bind(id, chrome.title));
     if (this.#inbound) this.#stops.push(createInboundEvents(frame, registry));
 
@@ -815,10 +860,9 @@ export class ChlorofilCard extends ElementBase {
       [DOCK_ATTR]: docked ? dockCardId : null,
       [DOCK_POSITION_ATTR]: dockPosition,
       "aria-labelledby": headingId,
-      class: docked
-        ? "flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground"
-        : stageFrame,
+      class: docked ? dockFrame : stageFrame,
     });
+    if (docked) frame.append(h("slot", { name: "resize" }));
     const title = new EditableTitle({
       className: "text-2xl font-semibold",
       label: strings.titleLabel,
@@ -843,7 +887,7 @@ export class ChlorofilCard extends ElementBase {
     );
     const add = this.#addButton(id, "sm");
     const typed = h("div", { class: "flex items-center gap-0.5" });
-    const entriesGroup = [typed, toolbarDivider(false)];
+    const entriesGroup = [placed(typed), placed(toolbarDivider(false))];
     const leadBadge = h("span", { class: "contents" });
     const share: IconButtonHandle = iconButton(
       {
@@ -868,10 +912,11 @@ export class ChlorofilCard extends ElementBase {
           },
       resolver,
     );
-    const addGroup = [add.element, toolbarDivider(false)];
-    const middle = h("div", { class: "flex items-center gap-0.5" }, share.element, menu?.element);
-    const middleGroup = [middle];
-    const lastGroup = [toolbarDivider(false), last.element];
+    const addGroup = [placed(add.element), placed(toolbarDivider(false))];
+    const sharePlace = placed(share.element);
+    const middleBox = { class: "flex items-center gap-0.5" };
+    const middleGroup = [placed(h("div", middleBox, sharePlace.node(), menu?.element))];
+    const lastGroup = [placed(toolbarDivider(false)), placed(last.element)];
     const uuidLine = h(
       "div",
       { class: "flex min-w-0 items-center gap-1 [&[hidden]]:hidden" },
@@ -954,7 +999,7 @@ export class ChlorofilCard extends ElementBase {
       title,
       add,
       addGroup,
-      share,
+      share: { ...share, place: sharePlace },
       ...(menu ? { menu } : {}),
       middleGroup,
       last,
@@ -998,9 +1043,10 @@ export class ChlorofilCard extends ElementBase {
   #thumbnailFrame(id: string) {
     const { strings } = this.#config;
     const tileSize = this.#tileSize();
+    const titleId = dialogId("tile-title");
     const frame = h("article", {
       "data-chlorofil-card": id,
-      "aria-labelledby": "chlorofil-tile-title",
+      "aria-labelledby": titleId,
       tabindex: -1,
       "data-tile-size": tileSize,
       "data-tile-span": spanText(this.#span),
@@ -1008,21 +1054,21 @@ export class ChlorofilCard extends ElementBase {
       class: cn(tile, tileFrame, tileShapeFrame[this.#span.shape ?? "rect"]),
     });
     const title = new EditableTitle({
-      id: "chlorofil-tile-title",
+      id: titleId,
       label: strings.titleLabel,
       hint: strings.clickToRename,
       onChange: (next) => this.#call("workspace.card.rename", { cardId: id, title: next }),
     });
     const icon = h("span", { class: "flex shrink-0" });
     const number = h("span", {
-      id: "chlorofil-tile-number",
+      id: dialogId("tile-number"),
       "data-card-number": "",
       class: tileNumber,
     });
     const count = h("span", { "data-tile-count": "", class: tileCount });
     const add = this.#addButton(id, "xs");
     const typed = h("div", { class: "flex items-center" });
-    const entriesGroup = [typed, toolbarDivider(true)];
+    const entriesGroup = [placed(typed), placed(toolbarDivider(true))];
     const leadBadge = h("span", { class: "contents" });
     const menu = this.#menuButton(id, "xs");
     const last = iconButton(
@@ -1034,9 +1080,9 @@ export class ChlorofilCard extends ElementBase {
       },
       this.#iconResolver,
     );
-    const addGroup = [add.element, toolbarDivider(true)];
-    const middleGroup = menu ? [menu.element] : [];
-    const lastGroup = [toolbarDivider(true), last.element];
+    const addGroup = [placed(add.element), placed(toolbarDivider(true))];
+    const middleGroup = menu ? [placed(menu.element)] : [];
+    const lastGroup = [placed(toolbarDivider(true)), placed(last.element)];
     const box = h("div", { class: VIEW_BOX });
     frame.append(
       h(
@@ -1072,7 +1118,7 @@ export class ChlorofilCard extends ElementBase {
       middleGroup,
       last,
       lastGroup,
-      tile: { count },
+      tile: { count, titleId },
     };
     return {
       frame,
@@ -1167,8 +1213,8 @@ export class ChlorofilCard extends ElementBase {
   /**
    * The docked card's tile (spec 05-shell §1.4): a placeholder, never a second live view. Its frame
    * keeps the tile's size and number; the body (dimmed, a "Docked" badge) is a button that switches
-   * to the dock (`workspace.nav.focus` on the docked card). A drop target like a tile, never a drag
-   * source (plan decision 94).
+   * to the dock (`workspace.nav.focus` on the docked card); the card menu (`⋮` and the context-menu
+   * entry points) offers Undock. A drop target like a tile, never a drag source (plan decision 94).
    */
   #placeholder(id: string): void {
     const store = this.#store;
@@ -1177,10 +1223,12 @@ export class ChlorofilCard extends ElementBase {
     const { strings } = config;
     const node = selectNode(store.getState().tree, id);
     if (!node) return;
+    const titleId = dialogId("tile-title");
+    const dockedId = dialogId("tile-docked");
     const frame = h("article", {
       "data-chlorofil-card": id,
       "data-docked-tile": "",
-      "aria-labelledby": "chlorofil-tile-title chlorofil-tile-docked",
+      "aria-labelledby": `${titleId} ${dockedId}`,
       tabindex: -1,
       "data-tile-size": this.#tileSize(),
       "data-tile-span": spanText(this.#span),
@@ -1189,7 +1237,7 @@ export class ChlorofilCard extends ElementBase {
     const icon = h("span", { class: "flex shrink-0" });
     const number = h("span", { "data-card-number": "", class: tileNumber });
     const title = h("span", {
-      id: "chlorofil-tile-title",
+      id: titleId,
       "data-tile-title": "",
       class: dockedTileTitle,
     });
@@ -1209,25 +1257,38 @@ export class ChlorofilCard extends ElementBase {
       h(
         "span",
         {
-          id: "chlorofil-tile-docked",
+          id: dockedId,
           class: "rounded-full border border-border px-2 py-0.5 text-xs font-medium",
         },
         strings.docked,
       ),
     );
     show.addEventListener("click", () => this.#call("workspace.nav.focus", { cardId: id }));
+    const menu = this.#menuButton(id, "xs", false);
     frame.append(
       h(
         "header",
         { class: tileHeader },
         h("div", { class: "flex shrink-0 items-center gap-2" }, icon, number),
         title,
+        menu ? this.#toolbar(true, menu.element) : null,
       ),
       show,
     );
     this.#frame = frame;
-    this.#stops.push(adoptShellStyles(this.#root, frame, this.#config.cardStyleSheets));
+    this.#stops.push(
+      adoptShellStyles(this.#root, frame, this.#config.cardStyleSheets),
+      installTooltips({ host: frame, styled: shellStyled }),
+    );
     this.#root.append(frame);
+    const actions = this.#actions;
+    if (actions) {
+      this.#stops.push(
+        contextMenuTriggers(frame, (opener, at) =>
+          actions.openMenu({ cardId: id, opener, trigger: "context", ...(at ? { at } : {}) }),
+        ),
+      );
+    }
     const dragging = this.#tileDrop(id, frame, icon, true)?.();
     if (dragging) this.#stops.push(dragging.dispose);
     const draw = () => {
@@ -1255,6 +1316,9 @@ export class ChlorofilCard extends ElementBase {
           ),
         );
       }
+      const registry = this.#commands;
+      if (registry)
+        menu?.setReason(toolReason(registry, strings, "ui.cardMenu.open", { cardId: id }));
       const uid = showsCardId(config, current) ? current.id : null;
       number.textContent = shown;
       setAttrs(number, { hidden: !shown, title: uid });
@@ -1265,7 +1329,7 @@ export class ChlorofilCard extends ElementBase {
     this.#stops.push(store.subscribe(draw), onCardTypesChanged(draw));
   }
 
-  #toolbar(compact: boolean, ...items: Element[]): HTMLElement {
+  #toolbar(compact: boolean, ...items: (Element | Placed)[]): HTMLElement {
     return h(
       "div",
       {
@@ -1273,7 +1337,7 @@ export class ChlorofilCard extends ElementBase {
         "aria-label": this.#config.strings.cardToolbar,
         class: cardToolbar(compact),
       },
-      ...items,
+      ...items.map((item) => (item instanceof Element ? item : item.node())),
     );
   }
 
@@ -1283,50 +1347,53 @@ export class ChlorofilCard extends ElementBase {
    * link type opens the link picker instead); with more it is a menu of them, by label.
    */
   #addButton(id: string, size: "xs" | "sm"): IconButtonHandle {
+    const open = (focusLast: boolean) => {
+      const node = this.#store && selectNode(this.#store.getState().tree, id);
+      const registry = this.#commands;
+      if (!node || !registry) return;
+      const { strings } = this.#config;
+      const tree = this.#store?.getState().tree;
+      const types = addChoices(registry, node).types;
+      const entries = addEntries(registry, strings, node, types, tree);
+      const run = (entry: AddEntry) =>
+        this.#actions
+          ? this.#actions.add(id, entry)
+          : entry.upload
+            ? addFromFile(registry, strings, id, entry.type)
+            : entry.templateId !== undefined
+              ? this.#call("workspace.template.use", {
+                  templateId: entry.templateId,
+                  parentId: id,
+                })
+              : entry.picker
+                ? this.#call("ui.linkPicker.open", { parentId: id })
+                : this.#call("workspace.card.create", { parentId: id, type: entry.type });
+      if (entries.length > 1) {
+        const label = button.element.getAttribute("aria-label") ?? strings.addCard;
+        const items = entries.map((entry) => ({ ...entry, onSelect: () => run(entry) }));
+        openListMenu(button.element, label, items, this.#iconResolver, { focusLast });
+      } else if (entries[0]) run(entries[0]);
+    };
     const button: IconButtonHandle = iconButton(
       {
         icon: "plus",
         label: this.#config.strings.addCard,
         size,
         attrs: { "aria-haspopup": "menu", "aria-expanded": "false" },
-        onClick: () => {
-          const node = this.#store && selectNode(this.#store.getState().tree, id);
-          const registry = this.#commands;
-          if (!node || !registry) return;
-          const { strings } = this.#config;
-          const tree = this.#store?.getState().tree;
-          const types = addChoices(registry, node).types;
-          const entries = addEntries(registry, strings, node, types, tree);
-          const run = (entry: AddEntry) =>
-            this.#actions
-              ? this.#actions.add(id, entry)
-              : entry.upload
-                ? addFromFile(registry, strings, id, entry.type)
-                : entry.templateId !== undefined
-                  ? this.#call("workspace.template.use", {
-                      templateId: entry.templateId,
-                      parentId: id,
-                    })
-                  : entry.picker
-                    ? this.#call("ui.linkPicker.open", { parentId: id })
-                    : this.#call("workspace.card.create", { parentId: id, type: entry.type });
-          if (entries.length > 1) {
-            const label = button.element.getAttribute("aria-label") ?? strings.addCard;
-            const items = entries.map((entry) => ({ ...entry, onSelect: () => run(entry) }));
-            openListMenu(button.element, label, items, this.#iconResolver);
-          } else if (entries[0]) run(entries[0]);
-        },
+        onClick: () => open(false),
       },
       this.#iconResolver,
     );
+    openOnArrows(button.element, open);
     return button;
   }
 
   /**
    * The `⋮` "Card actions" menu button (spec 05-shell §4.1, §3) when the card has `actions`: Enter,
-   * Space or Down open the menu on its first item, Up on its last.
+   * Space or Down open the menu on its first item, Up on its last. `anchor`: a menu no entry point
+   * asked for opens under it (not under the docked card's placeholder: the dock has the button).
    */
-  #menuButton(id: string, size: "xs" | "sm"): IconButtonHandle | undefined {
+  #menuButton(id: string, size: "xs" | "sm", anchor = true): IconButtonHandle | undefined {
     const actions = this.#actions;
     if (!actions) return undefined;
     const open = (focusLast: boolean) =>
@@ -1346,13 +1413,8 @@ export class ChlorofilCard extends ElementBase {
       },
       this.#iconResolver,
     );
-    button.element.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (button.element.getAttribute("aria-disabled") !== "true") open(event.key === "ArrowUp");
-    });
-    this.#stops.push(actions.bindMenuButton(id, button.element));
+    openOnArrows(button.element, open);
+    if (anchor) this.#stops.push(actions.bindMenuButton(id, button.element));
     return button;
   }
 
@@ -1422,31 +1484,33 @@ export class ChlorofilCard extends ElementBase {
     const typedKey = JSON.stringify(typed.map((e) => [e.key, e.label, e.icon, e.disabledReason]));
     if (chrome.entries.dataset["entries"] !== typedKey) {
       chrome.entries.dataset["entries"] = typedKey;
-      chrome.entries.replaceChildren(
-        ...typed.map((entry) => {
-          const button = iconButton(
-            {
-              icon: "name" in entry.icon ? entry.icon.name : "zap",
-              label: entry.label,
-              size: chrome.tile ? "xs" : "sm",
-              attrs: { "data-type-entry": entry.tool },
-              onClick: () => void registry.callTool(entry.tool, entry.args, "ui"),
-            },
-            this.#iconResolver,
-          );
-          button.setReason(entry.disabledReason);
-          return button.element;
-        }),
+      keepFocus(chrome.entries, () =>
+        chrome.entries.replaceChildren(
+          ...typed.map((entry) => {
+            const button = iconButton(
+              {
+                icon: entry.icon,
+                label: entry.label,
+                size: chrome.tile ? "xs" : "sm",
+                attrs: { "data-type-entry": entry.tool, [FOCUS_KEY_ATTR]: entry.key },
+                onClick: () => void registry.callTool(entry.tool, entry.args, "ui"),
+              },
+              this.#iconResolver,
+            );
+            button.setReason(entry.disabledReason);
+            return button.element;
+          }),
+        ),
       );
     }
-    for (const el of chrome.entriesGroup) setAttrs(el, { hidden: typed.length === 0 });
+    for (const part of chrome.entriesGroup) part.show(typed.length > 0);
     if (chrome.tile) {
+      const { count, titleId } = chrome.tile;
       this.#frame?.setAttribute(
         "aria-labelledby",
-        number ? "chlorofil-tile-number chlorofil-tile-title" : "chlorofil-tile-title",
+        number ? `${chrome.badge.id} ${titleId}` : titleId,
       );
       const children = liveChildren(node).length;
-      const { count } = chrome.tile;
       const text = counted(children, strings.childCountOne, strings.childCount);
       if (count.dataset["n"] !== String(children)) {
         count.dataset["n"] = String(children);
@@ -1474,65 +1538,44 @@ export class ChlorofilCard extends ElementBase {
     );
     chrome.add.setLabel(add.label);
     chrome.add.setReason(add.reason);
-    const many = add.types.length > 1;
+    const many = add.shown && add.types.length + templateChoices(registry, node, tree).length > 1;
     if (many !== chrome.add.element.hasAttribute("aria-haspopup")) {
       setAttrs(chrome.add.element, {
         "aria-haspopup": many ? "menu" : null,
         "aria-expanded": many ? "false" : null,
       });
     }
-    for (const el of chrome.addGroup) setAttrs(el, { hidden: !add.shown });
+    for (const part of chrome.addGroup) part.show(add.shown);
     if (chrome.share) {
       chrome.share.setReason(share.reason);
-      setAttrs(chrome.share.element, { hidden: !share.shown });
+      chrome.share.place.show(share.shown);
     }
     chrome.menu?.setReason(toolReason(registry, strings, "ui.cardMenu.open", { cardId: node.id }));
     const middle = (chrome.share !== undefined && share.shown) || chrome.menu !== undefined;
-    for (const el of chrome.middleGroup) setAttrs(el, { hidden: !middle });
+    for (const part of chrome.middleGroup) part.show(middle);
     if (!chrome.docked) chrome.last.setReason(last.reason);
     const lastShown = chrome.docked === true || last.shown;
-    for (const el of chrome.lastGroup) setAttrs(el, { hidden: !lastShown });
-    const [lastDivider] = chrome.lastGroup;
-    if (lastDivider && !middle) setAttrs(lastDivider, { hidden: true });
+    const [lastDivider, lastButton] = chrome.lastGroup;
+    lastDivider?.show(lastShown && middle);
+    lastButton?.show(lastShown);
   }
 
   /**
-   * Mounts the view `source` of the card into `box`: the type's view (a lazy one shows the
-   * skeleton until it loads), the Invalid data full view (elements/fallbacks.ts), else the Unknown
-   * type or Invalid data notice; a view that throws shows the render failure with Reload card
-   * (spec 03-views §1 rule 5). `tile`: a tile's span, for `ctx.tile` (decision 215); the child
-   * icons fit the latest `ctx.tile`. Returns the unmount.
+   * Where the context functions of a view of card `id` go (spec 03-views §1), or undefined before
+   * the card has its store and commands: this card's bridges, layouts, prompts and error report.
+   * The Settings dialog's views take the stage card's.
    */
-  #mountView(
+  viewHost(
     id: string,
-    node: CardNode,
-    size: HostSize,
-    source: ViewSource<HostSize>,
-    box: HTMLElement,
-    onContext?: (ctx: FullContext) => void,
-    tile?: ValueCell<ResolvedTile>,
-  ): () => void {
+    tileBox: ValueCell<TileBox | undefined> = valueCell<TileBox | undefined>(undefined),
+  ): ContextHost | undefined {
     const store = this.#store;
     const registry = this.#commands;
-    if (!store || !registry) return () => undefined;
-    const { strings } = this.#config;
-    const lazy: SizedView<HostSize> | null =
-      source.kind === "view"
-        ? source.lazy
-        : source.kind === "invalid" && size === "full"
-          ? invalidDataView(source.def, strings, this.#iconResolver)
-          : null;
-    if (!lazy) {
-      box.replaceChildren(this.#fallback(node, size, source));
-      return () => box.replaceChildren();
-    }
-    let live = true;
-    let stop = (): void => undefined;
+    if (!store || !registry) return undefined;
     const { app, assistant, activity, blobs, hold } = this.#bridges;
     const confirms = createPromptSlot(false);
     const picks = createPromptSlot<PickValue | null>(null);
-    const tileBox = valueCell<TileBox | undefined>(undefined);
-    const host: ContextHost = {
+    return {
       store,
       registry,
       dev: import.meta.env.DEV,
@@ -1569,6 +1612,40 @@ export class ChlorofilCard extends ElementBase {
         picks.open(signal, (answer) => this.#pickPrompt(anchor, options, answer)),
       ...(hold ? { hold } : {}),
     };
+  }
+
+  /**
+   * Mounts the view `source` of the card into `box`: the type's view (a lazy one shows the
+   * skeleton until it loads), the Invalid data full view (elements/fallbacks.ts), else the Unknown
+   * type or Invalid data notice; a view that throws shows the render failure with Reload card
+   * (spec 03-views §1 rule 5). `tile`: a tile's span, for `ctx.tile` (decision 215); the child
+   * icons fit the latest `ctx.tile`. Returns the unmount.
+   */
+  #mountView(
+    id: string,
+    node: CardNode,
+    size: HostSize,
+    source: ViewSource<HostSize>,
+    box: HTMLElement,
+    onContext?: (ctx: FullContext) => void,
+    tile?: ValueCell<ResolvedTile>,
+  ): () => void {
+    const tileBox = valueCell<TileBox | undefined>(undefined);
+    const host = this.viewHost(id, tileBox);
+    if (!host) return () => undefined;
+    const { strings } = this.#config;
+    const lazy: SizedView<HostSize> | null =
+      source.kind === "view"
+        ? source.lazy
+        : source.kind === "invalid" && size === "full"
+          ? invalidDataView(source.def, strings, this.#iconResolver)
+          : null;
+    if (!lazy) {
+      box.replaceChildren(this.#fallback(node, size, source));
+      return () => box.replaceChildren();
+    }
+    let live = true;
+    let stop = (): void => undefined;
     const fail = (error: unknown) => {
       stop();
       if (!live) return;

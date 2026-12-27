@@ -4,11 +4,13 @@
  * Dismiss.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID } from "@/core/model";
+import type { WorkspaceStore } from "@/core";
+import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID, type WorkspaceState } from "@/core/model";
+import { createStore } from "@/core/store";
 import type { ShellContext } from "@/shell-common/controller";
 import { shellConfigOf } from "@/shell-common/strings";
 import { createToastController } from "@/shell-common/toastController";
-import { TOAST_MS } from "@/shell-common/toasts";
+import { TOAST_MS, watchSyncNotices } from "@/shell-common/toasts";
 import { registerNoticeTools } from "@/shell-common/tools/noticeTools";
 import { build, harness, registerTestTypes } from "../core/fixtures";
 
@@ -124,6 +126,36 @@ describe("toast controller", () => {
     toasts.hold(id, "hover", false);
     await vi.advanceTimersByTimeAsync(TOAST_MS);
     expect(texts(toasts)).toEqual([]);
+  });
+
+  it("shows a sync notice once, not again on a switch away and back", async () => {
+    const { registry } = toastsOf();
+    const call = vi.spyOn(registry, "callTool");
+    const other = build();
+    const refused = (id: string): WorkspaceState => ({
+      ...build(["a", ROOT_ID]),
+      sync: {
+        state: "error",
+        pending: 0,
+        conflicts: [],
+        dropped: [{ id, title: id }],
+        rejected: [{ id, title: id, code: "locked", message: "Locked" }],
+      },
+    });
+    const first = refused("a");
+    const active = createStore((_state: WorkspaceState, next: WorkspaceState) => next, other);
+    const stop = watchSyncNotices(
+      active as unknown as WorkspaceStore,
+      registry,
+      shellConfigOf().strings,
+    );
+    for (const state of [first, other, first]) active.dispatch(state);
+    await Promise.resolve();
+    expect(call).toHaveBeenCalledTimes(2);
+    active.dispatch(refused("b"));
+    await Promise.resolve();
+    expect(call).toHaveBeenCalledTimes(4);
+    stop();
   });
 
   it("posts the shell's own notices", async () => {

@@ -1,7 +1,8 @@
 /**
  * The `canvas` layout (decisions 254–256, spec 05-shell §1.7), as the React shell's
  * `CanvasLayout`: each child's thumbnail in a `data-canvas-item` frame at its cell, with a move
- * handle where it can be moved. Model and behaviour are shell-common's (`canvas.ts`).
+ * handle where it can be moved; the docked card's is its placeholder, `DockedTile` (§1.4). Model
+ * and behaviour are shell-common's (`canvas.ts`).
  *
  * @jsxImportSource solid-js
  */
@@ -22,6 +23,8 @@ import {
   canvasMovable,
 } from "@/shell-common/canvas";
 import { CardThumbnail } from "./CardThumbnail";
+import { useDockSlots } from "./dock";
+import { DockedTile } from "./DockedTile";
 import { KeyedFor } from "./dom";
 import type { SolidShell } from "./shell";
 
@@ -34,6 +37,7 @@ export function CanvasLayout(props: {
   const { shell } = props;
   const { registry, config } = shell.context;
   const model = createMemo(() => canvasModel(props.nodes, config.tiles, props.options));
+  const slotOf = useDockSlots(shell);
   let el: HTMLDivElement | undefined;
   onMount(() => {
     if (el) onCleanup(attachCanvas(el, { registry, strings: config.strings }));
@@ -53,14 +57,30 @@ export function CanvasLayout(props: {
             class={canvasItem}
             style={canvasItemStyle(tile().placement)}
           >
-            <CardThumbnail
-              shell={shell}
-              node={tile().node}
-              number={selectDisplayNumber(props.state.tree, tile().node.id)}
-              cols={tile().placement.span.cols}
-              rows={tile().placement.span.rows}
-              grid={model().grid}
-            />
+            <Show
+              when={slotOf(tile().node.id)}
+              fallback={
+                <CardThumbnail
+                  shell={shell}
+                  node={tile().node}
+                  number={selectDisplayNumber(props.state.tree, tile().node.id)}
+                  cols={tile().placement.span.cols}
+                  rows={tile().placement.span.rows}
+                  grid={model().grid}
+                />
+              }
+            >
+              {(slot) => (
+                <DockedTile
+                  shell={shell}
+                  node={tile().node}
+                  number={selectDisplayNumber(props.state.tree, tile().node.id)}
+                  cols={tile().placement.span.cols}
+                  rows={tile().placement.span.rows}
+                  position={slot()}
+                />
+              )}
+            </Show>
             <Show when={canvasMovable(registry, tile().node.id)}>
               <button
                 {...canvasHandleAttrs(config.strings, tile().node.title, tile().placement)}

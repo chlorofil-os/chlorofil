@@ -21,6 +21,7 @@ import {
 } from "./connection";
 import {
   changesBetween,
+  isTombstone,
   parseRecord,
   recordsOf,
   type ServerRecord,
@@ -43,7 +44,14 @@ import {
   viewOf,
 } from "./outbox";
 import { checked, type Persisted } from "./persisted";
-import { CLEARED_CACHE, GONE_MESSAGES, goneOf, ProblemError, retried } from "./problem";
+import {
+  CLEARED_CACHE,
+  GONE_MESSAGES,
+  goneOf,
+  type Problem,
+  ProblemError,
+  retried,
+} from "./problem";
 import { cachedSync, outboxOrder, syncBatch } from "./syncCache";
 import { withoutSyntheticRoot, withSyntheticRoot } from "./synthetic";
 
@@ -63,7 +71,7 @@ export interface SyncTransport extends BackendLink {
   readonly streams: () => boolean;
   /**
    * Advertises L4: a caller who cannot read the root gets a synthetic one (spec 06-persistence-sync
-   * §5.2).
+   * §9.1).
    */
   readonly shares: () => boolean;
   /**
@@ -143,6 +151,44 @@ function batchOf(outbox: readonly Pending[], max = PUSH_BATCH): Set<string> {
 }
 
 /**
+ * A push's error when the server refused its content as a whole (400 `validation-failed`, 413
+ * `payload-too-large`, spec 06-persistence-sync §5.4): sent again as is it would be refused again.
+ * Any other error is thrown on.
+ */
+function refusedContent(error: unknown): ProblemError {
+  if (error instanceof ProblemError && [400, 413].includes(error.problem.status)) return error;
+  throw error;
+}
+
+/** The mutations of `batch` a `ValidationProblem`'s `errors` point at (`/mutations/<i>/…`). */
+function pointedAt(problem: Problem, batch: readonly Pending[]): Pending[] {
+  const errors: unknown = Reflect.get(problem, "errors");
+  if (!Array.isArray(errors)) return [];
+  const at = new Set(
+    errors.map((e: unknown) => {
+      const pointer = isPlainObject(e) ? e["pointer"] : undefined;
+      return typeof pointer === "string" ? /^\/mutations\/(\d+)(?:\/|$)/.exec(pointer)?.[1] : null;
+    }),
+  );
+  return batch.filter((_, i) => at.has(String(i)));
+}
+
+/**
+ * The rev each card of the push `ids` had when the server may first have applied it: the shadow's
+ * now, or for a retry (its first answer was lost) the rev it was made from.
+ */
+function revsBefore(
+  { shadow, outbox }: SyncState,
+  ids: ReadonlySet<string>,
+): Map<CardId, string | null> {
+  return new Map(
+    outbox
+      .filter((p) => ids.has(p.mutationId))
+      .map((p) => [p.record.id, p.sent ? p.baseRev : (shadow.get(p.record.id)?.rev ?? null)]),
+  );
+}
+
+/**
  * Whether `cache` holds a sync-mode state (the mode a reload offline resumes); false when it cannot
  * be read.
  */
@@ -150,7 +196,7 @@ export const hasSyncCache = (cache: CacheStore): Promise<boolean> =>
   cache.exists().catch(() => false);
 
 /**
- * The engine. Status (spec 06-persistence-sync §1.1): `error`, `offline` (a network failure or a
+ * The engine. Status (spec 06-persistence-sync §1.3): `error`, `offline` (a network failure or a
  * stream error; retried with backoff), `conflict`, `syncing` while mutations are queued, else
  * `saved`; `cacheFailed` while the last cache write failed (decision 268). A `save` that arrives
  * while a state is delivered is diffed against the records it was made from, so the remote changes
@@ -176,10 +222,14 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   let title: string | null = null;
   let order: ReadonlyMap<string, number> = new Map();
   let gone: "deleted" | "lost" | null = null;
+  let generation = 0;
+  let streamed: ServerRecord[] | null = null;
+  let most = PUSH_BATCH;
 
   const stopStream = () => {
     closeStream?.();
     closeStream = null;
+    if (streamed) streamed = [];
   };
   const connection = createConnection({
     reconnect: () => reconnect(),
@@ -211,9 +261,19 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     });
   };
 
-  /** Records without a root at L4 (spec 06-persistence-sync §5.2): shown under a synthetic root. */
-  const partial = (records: ReadonlyMap<CardId, WireCard>) =>
-    transport.shares() && !missing && !records.has(ROOT_ID);
+  /**
+   * Records without a root at L4 (spec 06-persistence-sync §9.1): shown under a synthetic root.
+   * Offline, with the capabilities unknown, pulled records without a root can only be L4's. Until
+   * a recreated or imported workspace is read, none says nothing: what showed stays.
+   */
+  const partial = (records: ReadonlyMap<CardId, WireCard>) => {
+    const known = sync.checkpoint !== null || sync.shadow.size > 0;
+    return (
+      (transport.ready() ? transport.shares() && (known || !app) : known) &&
+      !missing &&
+      !records.has(ROOT_ID)
+    );
+  };
   const shown = (records: ReadonlyMap<CardId, WireCard>) =>
     partial(records) ? withSyntheticRoot(records, title ?? initialTree.title) : records;
   /** The records of `tree` keyed against `against`, back in their real places when partial. */
@@ -264,38 +324,85 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * Spec 06-persistence-sync §7 step 6: the shadow and checkpoint go; the outbox stays and is
-   * pushed again.
+   * `next` with no checkpoint, as a new `generation`: a pull under way sees that and starts over,
+   * reading everything.
    */
-  const resetSync = () => {
-    sync = { shadow: new Map(), checkpoint: null, outbox: sync.outbox };
+  const startOver = (next: SyncState) => {
+    sync = { ...next, checkpoint: null };
     acked.clear();
+    generation++;
   };
 
-  /** Pulls until `hasMore` is false; "missing" marks the workspace gone, "expired" resets. */
+  /**
+   * Spec 06-persistence-sync §7.1 step 7: everything is read again from no checkpoint. The old
+   * shadow shows, and is the base of new edits, until that read is complete and replaces it; the
+   * outbox stays and is pushed again.
+   */
+  const resetSync = () => startOver(sync);
+
+  /**
+   * A complete read from no checkpoint replaces the shadow: its `pages`, then the stream events
+   * that came meanwhile (`streamed`; null while no such read runs, emptied when the stream closes,
+   * which then resumes from the read's checkpoint and sends them again). A rev of the client's own that a later push of it replaced gives way to
+   * the record the shadow has by now.
+   */
+  const replaceShadow = (pages: readonly ServerRecord[], checkpoint: string | null) => {
+    const { shadow } = sync;
+    const records = [...pages, ...(streamed ?? [])].map((r) =>
+      own(r.id, r.rev) && acked.get(r.id)?.at(-1) !== r.rev ? (shadow.get(r.id) ?? r) : r,
+    );
+    sync = { shadow: new Map(), checkpoint, outbox: sync.outbox };
+    take(records);
+  };
+
+  /**
+   * Pulls until `hasMore` is false; "missing" marks the workspace gone, "expired" resets. A reset
+   * meanwhile makes the page on its way worthless: the read starts over from no checkpoint.
+   */
   const pullAll = async () => {
     const limit = Math.min(PULL_PAGE, transport.limits().maxPullLimit ?? PULL_PAGE);
+    let cursor = sync.checkpoint;
+    let whole = cursor === null;
+    let pages: ServerRecord[] = [];
+    let reading = generation;
+    streamed = whole ? [] : null;
     for (;;) {
-      const body = await transport.pull(sync.checkpoint, limit);
+      const body = await transport.pull(cursor, limit);
+      if (body === "expired" && generation === reading) {
+        if (cursor === null) throw new TypeError("pull: expired without a checkpoint");
+        resetSync();
+      }
+      if (generation !== reading) {
+        cursor = null;
+        whole = true;
+        pages = [];
+        reading = generation;
+        streamed = [];
+        continue;
+      }
       if (body === "missing") {
         missing = true;
         return;
       }
-      if (body === "expired") {
-        if (sync.checkpoint === null) throw new TypeError("pull: expired without a checkpoint");
-        resetSync();
-        continue;
-      }
       if (!isPlainObject(body)) throw new TypeError("pull: not an object");
       const changes = Array.isArray(body["changes"]) ? body["changes"] : [];
-      take(changes.map(parseRecord).filter((r): r is ServerRecord => r !== null));
-      const checkpoint = body["checkpoint"];
-      if (typeof checkpoint === "string") sync = { ...sync, checkpoint };
+      const records = changes.map(parseRecord).filter((r): r is ServerRecord => r !== null);
+      if (typeof body["checkpoint"] === "string") cursor = body["checkpoint"];
+      if (whole) pages.push(...records);
+      else {
+        take(records);
+        sync = { ...sync, checkpoint: cursor };
+      }
       if (body["hasMore"] !== true) break;
     }
+    if (whole) replaceShadow(pages, cursor);
     missing = false;
   };
-  const pullOnce = () => (pulling ??= pullAll().finally(() => (pulling = null)));
+  const pullOnce = () =>
+    (pulling ??= pullAll().finally(() => {
+      pulling = null;
+      streamed = null;
+    }));
 
   /** A valid workspace of `tree` with this device's `ui` (the initial UI when that is invalid). */
   const stateOf = (tree: Persisted["tree"], ui: unknown): Persisted | null =>
@@ -322,7 +429,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
 
   /**
    * Rebuilds the tree from shadow + outbox and delivers it when it changed. Two trash cards or a
-   * misplaced `binned` (spec 06-persistence-sync §7 step 7) are repaired, the repair queued as
+   * misplaced `binned` (spec 06-persistence-sync §7.1 step 8) are repaired, the repair queued as
    * local edits so the server converges too.
    */
   const refresh = () => {
@@ -379,8 +486,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     writeCache();
     const created = await transport.createDocument(app.tree);
     const outbox = created ? sync.outbox.filter((p) => !inTree.has(p.mutationId)) : sync.outbox;
-    sync = { shadow: new Map(), checkpoint: null, outbox };
-    acked.clear();
+    startOver({ shadow: new Map(), checkpoint: null, outbox });
     missing = false;
     await pullOnce();
     if (created) {
@@ -394,7 +500,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * An import with `features.import` (spec 06-persistence-sync §8): `POST …/import` of the local
+   * An import with `features.import` (spec 06-persistence-sync §3.3): `POST …/import` of the local
    * tree; then the shadow, checkpoint and outbox (the import queued as mutations, for a reload
    * before it is sent) go, everything is pulled, and edits made meanwhile are queued against the
    * pulled records. No server document: it is created from the tree instead (`missing`). A 4xx
@@ -418,16 +524,19 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
       missing = true;
       return;
     }
-    sync = { shadow: new Map(), checkpoint: null, outbox: [] };
-    acked.clear();
+    startOver(EMPTY_SYNC);
     await pullOnce();
     ingest(app, viewOf(sync));
     connection.synced();
   };
 
-  /** Applies a push response (spec 06-persistence-sync §7 step 3). */
-  const settled = (batch: readonly Pending[], body: unknown) => {
-    const done = settle(sync, batch, outcomeOf(body), newId);
+  /** Applies a push response (spec 06-persistence-sync §7.1 step 3); `before`: `revsBefore`. */
+  const settled = (
+    batch: readonly Pending[],
+    body: unknown,
+    before: ReadonlyMap<CardId, string | null>,
+  ) => {
+    const done = settle(sync, batch, outcomeOf(body), newId, before);
     sync = done.state;
     for (const [id, rev] of done.acked) {
       acked.set(id, [...(acked.get(id) ?? []), rev].slice(-ACKED_PER_CARD));
@@ -437,7 +546,30 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     channel.notice(done.dropped, done.rejected);
   };
 
-  /** One batch in flight; retries reuse its `mutationId`s. */
+  /**
+   * A push refused as a whole for its content (`refusedContent`; nothing of it was applied): the
+   * mutations at fault are settled as `rejected` ones, so the others go next. They are the ones the
+   * problem points at, or the only one sent; without either the next push sends half as many.
+   */
+  const settleRefused = (
+    batch: readonly Pending[],
+    problem: Problem,
+    before: ReadonlyMap<CardId, string | null>,
+  ) => {
+    const named = pointedAt(problem, batch);
+    const faulty = named.length > 0 ? named : batch.length === 1 ? batch : [];
+    if (faulty.length === 0) {
+      most = Math.ceil(batch.length / 2);
+      return;
+    }
+    const rejected = faulty.map(({ mutationId }) => ({ mutationId, problem }));
+    settled(batch, { rejected }, before);
+  };
+
+  /**
+   * One batch in flight; retries reuse its `mutationId`s. After a refusal that halved it (`most`)
+   * each push that lands may be twice as large again.
+   */
   const push = async (): Promise<void> => {
     if (!canPush()) return;
     inFlight = true;
@@ -448,23 +580,31 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
       } else if (missing) {
         await createDocument();
       } else {
-        const ids = batchOf(sync.outbox, transport.limits().maxPushMutations);
+        const allowed = transport.limits().maxPushMutations ?? PUSH_BATCH;
+        const ids = batchOf(sync.outbox, Math.min(allowed, most));
+        const before = revsBefore(sync, ids);
         sync = {
           ...sync,
           outbox: sync.outbox.map((p) => (ids.has(p.mutationId) ? { ...p, sent: true } : p)),
         };
         const batch = sync.outbox.filter((p) => ids.has(p.mutationId));
         writeCache();
-        const body = await transport.push(
-          batch.map(({ mutationId, baseRev, record }) => ({
-            mutationId,
-            baseRev,
-            record: mutationOf(record),
-          })),
-        );
+        const body = await transport
+          .push(
+            batch.map(({ mutationId, baseRev, record }) => ({
+              mutationId,
+              baseRev,
+              record: mutationOf(record),
+            })),
+          )
+          .catch(refusedContent);
         if (body === "missing") missing = true;
         else {
-          settled(batch, body);
+          if (body instanceof ProblemError) settleRefused(batch, body.problem, before);
+          else {
+            settled(batch, body, before);
+            most = Math.min(PUSH_BATCH, most * 2);
+          }
           connection.synced();
         }
       }
@@ -480,7 +620,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * Spec 06-persistence-sync §7 steps 4–5: pull, then push; at L3 the stream is (re)opened from the
+   * Spec 06-persistence-sync §7.1 steps 5–6: pull, then push; at L3 the stream is (re)opened from the
    * checkpoint.
    */
   const poll = async () => {
@@ -511,7 +651,11 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     await poll();
   };
 
-  /** One stream event: a card record into the shadow, the event id as the checkpoint. */
+  /**
+   * One stream event: a card record into the shadow, the event id as the checkpoint. A root
+   * tombstone is not taken: the root goes only with its workspace, so the engine pulls at once
+   * and the pull meets the 410 `workspace-gone` (spec 06-persistence-sync §9.6, decision 321).
+   */
   const onCard = (data: string, id: string) => {
     let parsed: unknown;
     try {
@@ -521,8 +665,13 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     }
     const record = isPlainObject(parsed) ? parseRecord(parsed["data"]) : null;
     if (!record) return;
+    if (record.id === ROOT_ID && isTombstone(record)) {
+      void poll();
+      return;
+    }
     take([record]);
-    if (id) sync = { ...sync, checkpoint: id };
+    streamed?.push(record);
+    if (id && sync.checkpoint !== null) sync = { ...sync, checkpoint: id };
     scheduleRefresh();
   };
 
@@ -560,9 +709,10 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   const keepMine = (id: CardId, values: HeldRecord) => {
     const record = view.get(id);
     if (!record) return;
-    const { parentId, orderKey: _key, ...fields } = values;
+    const { parentId, orderKey, ...fields } = values;
     let next: WireCard = { ...record, ...fields };
-    if (heldParentFits(id, record.parentId, parentId, (at) => view.get(at)?.parentId)) {
+    if (orderKey !== undefined && parentId === record.parentId) next = { ...next, orderKey };
+    else if (heldParentFits(id, record.parentId, parentId, (at) => view.get(at)?.parentId)) {
       const last = [...view.values()]
         .filter((r) => r.parentId === parentId)
         .reduce<
@@ -632,11 +782,11 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
       channel.report();
     },
     tick() {
-      if (!closeStream) void (transport.ready() ? poll() : reconnect());
+      if (!closeStream || connection.failure()) void (transport.ready() ? poll() : reconnect());
     },
     refresh: () => (transport.ready() ? poll() : reconnect()),
     async resync() {
-      await pulling;
+      await pulling?.catch(() => undefined);
       if (gone) return;
       resetSync();
       await poll();

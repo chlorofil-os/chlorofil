@@ -20,14 +20,15 @@ import {
   createSliceStore,
   createStore,
   createValue,
+  DEFAULT_CARD_TYPE,
   type DevicePrefs,
   followFunctionWorkspace,
   LAST_WORKSPACE,
   LOCAL_PRINCIPAL,
   LOCAL_TENANT,
   LOCAL_USER,
+  memberRefusal,
   type MemberScope,
-  messageOf,
   newId,
   nextAfterRemove,
   NOT_MEMBER,
@@ -67,6 +68,7 @@ import {
   saveDevicePrefs,
   subscribeDevicePrefs,
 } from "@/core/browser/workspaces";
+import { GONE_MESSAGES } from "@/core/sync/problem";
 import {
   type Boot,
   type BootOptions,
@@ -80,6 +82,7 @@ import {
   purgeTrash,
   registerTools,
   rootTypeProblem,
+  rootTypesOf,
 } from "./bootParts";
 import { rootMembers, selfMembers, tenantMembers } from "./members";
 import { registerNotifyTools } from "./tools/notifyTools";
@@ -87,12 +90,6 @@ import { registerWatchTools } from "./tools/watchTools";
 
 /** At most this many loaded workspaces by default (decision 105). */
 const MAX_LOADED = 5;
-
-/** The notice of a dropped workspace (spec 06-persistence-sync §9.6, decision 314). */
-const DROPPED_NOTICE = {
-  deleted: "This workspace was deleted",
-  lost: "You no longer have access",
-} as const;
 
 /** A loaded workspace: its storage, audit log, persistence loop and what to stop with it. */
 interface Slice {
@@ -160,7 +157,8 @@ function activeAudit(
  * longer have access", its entry leaves the directory and the id is never loaded again in this
  * page. The tenant switch (`workspace.tenant.open`, decision 313) flushes every loaded slice
  * (`notSaved`), unloads them and opens the tenant's last active workspace; a principal change that
- * drops the active tenant switches to the first remaining one. A tenant left without workspaces
+ * drops the active tenant switches to the directory's tenant, else the first remaining one (no
+ * lost-access notice when it leaves `local`, decision 321). A tenant left without workspaces
  * (a switch into an empty one, its last one dropped) has none active (`tenantEmptied`, decision
  * 319, the shell's empty state) until a create opens one or a re-listing brings some back, which
  * opens the most recently opened.
@@ -187,7 +185,8 @@ export async function bootWorkspaces(
 
   let entries = await directory.list();
   const seedFirst = entries.length === 0;
-  if (seedFirst) entries = [await directory.create()];
+  const { rootType } = options;
+  if (seedFirst) entries = [await directory.create(rootType === undefined ? {} : { rootType })];
   const seedOnly = !backend && entries.length === 1;
   const last = directory.lastActive();
   const firstId = entries.find((entry) => entry.id === last)?.id ?? nextAfterRemove(entries, "");
@@ -419,8 +418,16 @@ export async function bootWorkspaces(
     return root.getState().directory;
   };
 
-  /** A notice on the active workspace (spec 05-shell §5). */
-  const notify = (text: string) => {
+  /**
+   * Why a workspace or tenant was dropped: a notice on the active workspace (spec 05-shell §5);
+   * with none active the empty state says it (decision 319).
+   */
+  const notifyDropped = (kind: "deleted" | "lost") => {
+    if (root.getState().active === "") {
+      root.dispatch({ type: "emptiedBecause", reason: kind });
+      return;
+    }
+    const text = GONE_MESSAGES[kind];
     const at = new Date().toISOString();
     root.dispatch({
       type: "notify",
@@ -474,7 +481,7 @@ export async function bootWorkspaces(
         else await openNow(next);
       }
       root.dispatch({ type: "membershipSet", workspaceId: id, role: null });
-      if (wasActive || slice) notify(DROPPED_NOTICE[kind]);
+      if (wasActive || slice) notifyDropped(kind);
     });
   };
 
@@ -515,7 +522,7 @@ export async function bootWorkspaces(
       list = (await directory.list()).filter((e) => !dropped.has(e.id));
     } catch (error) {
       directory.activateTenant?.(previous);
-      return refuse("failed", messageOf(error));
+      return memberRefusal(error);
     }
     if (list.length === 0) {
       emptyNow(id);
@@ -563,6 +570,8 @@ export async function bootWorkspaces(
     directory,
     open,
     openTenant,
+    rootTypes: rootTypesOf(options),
+    ...(rootType === undefined ? {} : { rootType }),
     listed,
     rename: async (id, title) => {
       if (slices.has(id)) {
@@ -580,14 +589,26 @@ export async function bootWorkspaces(
       await directory.rename(id, title);
       await listed();
     },
+    /**
+     * Its slice goes only once the directory deleted it, so a refused delete keeps the unsaved
+     * edits; meanwhile `dropped` holds the id, so nothing opens it or reports it as lost.
+     */
     remove: async (id) => {
-      if (!known(id)) return WORKSPACE_NOT_FOUND;
+      if (!known(id) || dropped.has(id)) return WORKSPACE_NOT_FOUND;
       if (root.getState().directory.length <= 1) return LAST_WORKSPACE;
       if (id === root.getState().active) {
         const next = nextAfterRemove(root.getState().directory, id);
         if (next === undefined) return LAST_WORKSPACE;
         const opened = await open(next);
         if (opened !== true) return opened;
+      }
+      dropped.add(id);
+      try {
+        await directory.remove(id);
+      } catch (error) {
+        dropped.delete(id);
+        await listed().catch(() => undefined);
+        throw error;
       }
       const slice = slices.get(id);
       if (slice) {
@@ -596,8 +617,8 @@ export async function bootWorkspaces(
         slices.delete(id);
         order.splice(order.indexOf(id), 1);
       }
-      await directory.remove(id);
       root.dispatch({ type: "workspaceRemoved", workspaceId: id });
+      dropped.delete(id);
       await listed();
       return true;
     },
@@ -692,16 +713,28 @@ export async function bootWorkspaces(
     savedDevice = prefs;
     root.dispatch({ type: "deviceSet", device: prefs });
   });
-  const offListing = directory.subscribe?.(applyListing);
+  /**
+   * A listing is the directory's tenant's. During a tenant switch (decision 313) that is not the
+   * active one yet: the listing waits for the switch and applies only when the switch landed there.
+   */
+  const offListing = directory.subscribe?.((list) => {
+    const tenantId = directory.tenant?.() ?? root.getState().activeTenant;
+    const apply = () => {
+      if (root.getState().activeTenant === tenantId) applyListing(list);
+    };
+    if (root.getState().activeTenant === tenantId) apply();
+    else void switching.then(apply);
+  });
   const offPrincipal = directory.subscribePrincipal?.((read) => {
     root.dispatch({ type: "principalSet", me: read.me, tenants: read.tenants });
     const { activeTenant } = root.getState();
-    const next = read.tenants[0];
-    if (!read.tenants.some((t) => t.id === activeTenant) && next) {
-      void openTenant(next.id).then((done) => {
-        if (done === true) notify(DROPPED_NOTICE.lost);
-      });
-    }
+    if (read.tenants.some((t) => t.id === activeTenant)) return;
+    const wanted = directory.tenant?.();
+    const next = read.tenants.find((t) => t.id === wanted) ?? read.tenants[0];
+    if (!next) return;
+    void openTenant(next.id).then((done) => {
+      if (done === true && activeTenant !== LOCAL_TENANT.id) notifyDropped("lost");
+    });
   });
   /** Every loaded slice whose adapter reports `gone` (decision 314) is dropped. */
   const watchGone = () => {
@@ -754,12 +787,13 @@ export async function bootWorkspaces(
   };
 
   /**
-   * An exported tree as a new workspace (spec 06-persistence-sync §3, decision 108): created,
-   * loaded, replaced by the tree with the UI state an import starts with (card ids kept: unique per
-   * workspace), stored through its adapter's import, then opened.
+   * An exported tree as a new workspace (spec 06-persistence-sync §3, decision 108): created with
+   * the tree's root type (decision 298), loaded, replaced by the tree with the UI state an import
+   * starts with (card ids kept: unique per workspace), stored through its adapter's import, then
+   * opened.
    */
   const importAsNew = async (tree: CardNode): Promise<void> => {
-    const entry = await directory.create({ title: tree.title });
+    const entry = await directory.create({ title: tree.title, rootType: tree.type });
     await listed();
     const slice = await sliceOf(entry.id, false);
     if (!("persistence" in slice)) throw new ToolError(slice);
@@ -806,6 +840,15 @@ export async function bootWorkspaces(
     purged,
     dispose,
     assistantScope,
-    workspaces: { root, directory, storage, known, redeem, importAsNew },
+    workspaces: {
+      root,
+      directory,
+      storage,
+      known,
+      redeem,
+      importAsNew,
+      rootType: rootType ?? DEFAULT_CARD_TYPE,
+      rootTypes: rootTypesOf(options),
+    },
   };
 }

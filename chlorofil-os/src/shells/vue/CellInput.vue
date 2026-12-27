@@ -2,7 +2,9 @@
 /**
  * A table cell's inline editor (spec 03-views §3.2), as the React shell's `CellInput`: a checkbox
  * or a select commits on change, a text or number input on Enter or blur (Escape drops the draft);
- * only a value that differs from the cell's is committed. Keys and clicks stay in the cell.
+ * only a value that differs from the cell's is committed. A checkbox and a select show the cell's
+ * value again until the commit changes it, so a refused one leaves nothing behind. Keys and clicks
+ * stay in the cell.
  */
 import { computed, type PropType, shallowRef } from "vue";
 import type { JsonValue } from "@/core";
@@ -26,6 +28,14 @@ const commit = (raw: string | boolean) => {
   if (textOf(next) === shown.value) return;
   emit("commit", next);
 };
+const onCheck = (event: Event) => {
+  commit(inputChecked(event));
+  if (event.target instanceof HTMLInputElement) event.target.checked = props.value === true;
+};
+const onSelect = (event: Event) => {
+  commit(inputValue(event));
+  if (event.target instanceof HTMLSelectElement) event.target.value = shown.value;
+};
 const onKeydown = (event: KeyboardEvent) => {
   event.stopPropagation();
   if (event.key === "Enter" && event.currentTarget instanceof HTMLInputElement) {
@@ -46,7 +56,7 @@ const onBlur = (event: FocusEvent) => {
     :class="fieldCheckbox"
     :checked="value === true"
     @click.stop
-    @change="commit(inputChecked($event))"
+    @change="onCheck"
   />
   <select
     v-else-if="editor.kind === 'select'"
@@ -55,7 +65,7 @@ const onBlur = (event: FocusEvent) => {
     :value="shown"
     @click.stop
     @keydown.stop
-    @change="commit(inputValue($event))"
+    @change="onSelect"
   >
     <option v-if="shown === ''" value="">—</option>
     <option v-for="option in options" :key="option" :value="option">{{ option }}</option>
