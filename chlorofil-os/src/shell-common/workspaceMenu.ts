@@ -30,7 +30,7 @@ import { toolReason } from "./controls";
 import { modKeyOf } from "./shortcuts";
 import { fill, type ShellStrings } from "./strings";
 import { tenantChoices } from "./tenancy";
-import { openTemplates } from "./tools/templateTools";
+import { openTemplates, templatesCall } from "./tools/templateTools";
 
 /** One radio item of a choice group: `tool` with `args` selects it. */
 export interface MenuChoice<V extends string> {
@@ -211,7 +211,7 @@ export interface WorkspaceMenuInput {
   readonly panelOpen: boolean;
   /** An assistant card is docked (`assistantDocked`): Assistant is checked and undocks it. */
   readonly assistantOpen: boolean;
-  /** The workspace tree now: read for the docked assistant, and when Templates is chosen. */
+  /** The workspace tree now: read for the docked assistant, for Templates and when it is chosen. */
   readonly tree: () => CardNode;
   /**
    * The workspaces: the directory, the active one, and "Manage workspaces…" (`create`: with the
@@ -261,6 +261,7 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
       onSelect: () => call(name, args),
     };
   };
+  const templates = templatesCall(input.tree());
   const assistantId = input.assistantOpen ? dockedOfType(input.tree(), ASSISTANT_TYPE) : undefined;
   const radio =
     (icons: Readonly<Partial<Record<string, string>>>) =>
@@ -346,7 +347,7 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
           key: "templates",
           label: strings.templatesMenu,
           icon: "layout-template",
-          disabledReason: null,
+          disabledReason: toolReason(registry, strings, templates.tool, templates.args),
           onSelect: () => void openTemplates(registry, input.tree()),
         },
         tool("activity", strings.activityTitle, "history", "ui.activity.open"),
