@@ -18,7 +18,7 @@
  * switch a server notice keeps its card. On all six framework shells: T10 a refused tenant switch
  * or role change puts the select back; T11 the Members tab appears in a dialog opened before the
  * backend answered; T12 an open rename field survives a list change; T13 the New workspace form's
- * root type select (`?rootTypes=`).
+ * root type select (`?rootTypes=`); T14 the empty state says why the last workspace is gone.
  * Usage: npm run test:e2e -- tenancy-criteria   (env: ONLY=T1,T2,..., E2E_SHELL, DEBUG=1)
  */
 import { spawn } from "node:child_process";
@@ -836,6 +836,31 @@ for (const host of shellHosts(["react", "wc", "vue", "svelte", "solid", "lit"]))
       R.record(id("T13 the root type select"), false, String(error).slice(0, 300));
     } finally {
       await context.close().catch(() => undefined);
+    }
+  }
+
+  if (want("T14")) {
+    const own = await pages("L0,L1,L2,L3,L4", [], [[W1, "One", "acme"]]);
+    try {
+      const { page, api } = own;
+      await page.waitForTimeout(500);
+      const deleted = await api("DELETE", `/workspaces/${W1}`);
+      const empty = page.locator('[data-empty-tenant="acme"]');
+      const text = await until(async () => {
+        const now = (await empty.isVisible()) ? await empty.textContent() : "";
+        return now.includes("This workspace was deleted. There is no workspace here") ? now : null;
+      }, 15000);
+      R.record(
+        id(
+          "T14 the empty state says that the last workspace was deleted (spec 06-persistence-sync §9.6, decisions 314, 319)",
+        ),
+        deleted.status < 300 && !!text,
+        J({ deleted: deleted.status, text }),
+      );
+    } catch (error) {
+      R.record(id("T14 the empty state's reason"), false, String(error).slice(0, 300));
+    } finally {
+      await own.close();
     }
   }
 }
