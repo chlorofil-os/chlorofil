@@ -546,14 +546,10 @@ describe("archive and restore are not moves (#32; 01-model §6)", () => {
       await push(record(OWNER, "root", { type: "shelf", title: "Owner", capabilities: ownerCaps })),
     ).toBe("applied");
 
-    // a vault is not in the shelf's acceptsChildren, the owner takes no new cards, and the cards
-    // cannot move: each is archived all the same
     expect(await push(record(CARD, OWNER, { ...fixed, ...archived(NESTED) }))).toBe("applied");
     expect(await push(record(OTHER, OWNER, { ...kept, ...archived(NESTED) }))).toBe("applied");
 
-    // a restore ignores the move flags and checks the arrival: back into the nested folder
     expect(await push(record(CARD, NESTED, fixed))).toBe("applied");
-    // a restore into the closed owner is refused by the arrival
     expect(await push(record(OTHER, OWNER, kept))).toBe("parent-closed");
   });
 
@@ -609,7 +605,6 @@ describe("archived cards do not count towards the type limits (#33; 01-model §6
     expect(await push(record(OTHER, OWNER))).toBe("singleton-exists");
     expect(await push(record(CARD, OWNER, archived(OWNER)))).toBe("applied");
     expect(await push(record(OTHER, OWNER))).toBe("applied");
-    // restoring the archived one now makes a second outside the bins
     expect(await push(record(CARD, OWNER))).toBe("singleton-exists");
   });
 });
