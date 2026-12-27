@@ -97,6 +97,7 @@
  * V63 a refused cell edit puts a checkbox back.
  * V64 a refused cell edit puts a select back; V65 a refused role change puts the Share dialog's role
  * select back (the contract fake as backend).
+ * V66 Settings mounts no settings view of the type on invalid data.
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -2456,6 +2457,54 @@ try {
       log.push(...lateLog.filter((l) => !/Failed to load resource|EventSource/.test(l.text)));
     }
   }
+
+  await apart("V66", async (p) => {
+    await p.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      const view = (text) => ({
+        mount: (el) => {
+          el.textContent = text;
+          return { update() {}, unmount() {} };
+        },
+      });
+      const def = {
+        type: "v66-strict",
+        label: "Strict",
+        icon: { name: "file-text" },
+        defaultData: () => ({ ok: true }),
+        isValid: (d) => typeof d === "object" && d !== null,
+        acceptsChildren: false,
+        summarize: () => ({ text: "strict" }),
+        views: { thumbnail: view("thumb"), full: view("full"), settings: view("own settings") },
+      };
+      const remove = core.registerCardType(def);
+      window.__stricter = () => {
+        remove();
+        core.registerCardType({ ...def, isValid: (d) => d?.ok === true });
+      };
+    });
+    const shown = {};
+    const ids = {};
+    for (const ok of [true, false]) {
+      const args = { parentId: "root", type: "v66-strict", title: `V66 ${ok}`, data: { ok } };
+      ids[ok] = (await call(p, "workspace.card.create", args)).data.id;
+    }
+    await p.evaluate(() => window.__stricter());
+    for (const ok of [true, false]) {
+      await call(p, "ui.settings.open", { cardId: ids[ok] });
+      const dialog = p.locator("dialog:not([data-exit-copy])[open]");
+      await dialog.locator("[data-settings-uuid]").waitFor({ timeout: 5000 });
+      await frames(p, 6);
+      shown[ok] = (await dialog.innerText()).includes("own settings");
+      await p.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached", timeout: 5000 });
+    }
+    R.record(
+      "V66 Settings mounts the type's settings view on data the type accepts, not on invalid data",
+      shown.true && !shown.false,
+      J(shown),
+    );
+  });
 } catch (e) {
   R.record(
     `${SHELL}-shell (threw)`,

@@ -20,6 +20,7 @@ import {
   type CardHistoryEntry,
   type CardId,
   type CardNode,
+  cardTypeStatus,
   type CardView,
   type ConfirmRequest,
   type FullContext,
@@ -124,7 +125,7 @@ export function useCardSettings(shell: SolidShell, id: CardId): CardSettingsStat
     readOnly: createMemo(() => selectReadOnly(state(), id)),
     view: createMemo(() => {
       const now = node();
-      const def = now && getCardType(now.type);
+      const def = now && cardTypeStatus(now) === "ok" ? getCardType(now.type) : undefined;
       return def && (wordedViewsOf(def)?.(config.strings).settings ?? def.views.settings);
     }),
     copied,

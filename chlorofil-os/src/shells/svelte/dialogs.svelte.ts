@@ -12,6 +12,7 @@ import {
   type CardHistoryEntry,
   type CardId,
   type CardNode,
+  cardTypeStatus,
   type CardView,
   type ConfirmRequest,
   type FullContext,
@@ -118,7 +119,7 @@ export function useCardSettings(shell: SvelteShell, id: CardId): CardSettingsSta
   const rows = $derived(node ? settingsRows(config, state.current.tree, node) : []);
   const readOnly = $derived(selectReadOnly(state.current, id));
   const view = $derived.by(() => {
-    const def = node && getCardType(node.type);
+    const def = node && cardTypeStatus(node) === "ok" ? getCardType(node.type) : undefined;
     return def && (wordedViewsOf(def)?.(config.strings).settings ?? def.views.settings);
   });
   return {

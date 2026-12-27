@@ -12,6 +12,7 @@ import {
   type CardHistoryEntry,
   type CardId,
   type CardNode,
+  cardTypeStatus,
   type CardView,
   type ConfirmRequest,
   type FullContext,
@@ -108,7 +109,8 @@ export function useCardSettings(shell: VueShell, id: CardId): CardSettingsState 
     rows: computed(() => (node.value ? settingsRows(config, state.value.tree, node.value) : [])),
     readOnly: computed(() => selectReadOnly(state.value, id)),
     view: computed(() => {
-      const def = node.value && getCardType(node.value.type);
+      const now = node.value;
+      const def = now && cardTypeStatus(now) === "ok" ? getCardType(now.type) : undefined;
       return def && (wordedViewsOf(def)?.(config.strings).settings ?? def.views.settings);
     }),
     copied: on,

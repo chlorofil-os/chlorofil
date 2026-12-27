@@ -20,6 +20,7 @@ import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   type CardId,
+  cardTypeStatus,
   type CardView,
   type FullContext,
   getCardType,
@@ -115,7 +116,7 @@ export class LitSettingsDialog extends ShellElement {
     const { config } = shell.context;
     const { strings } = config;
     const rows = settingsRows(config, state.tree, node);
-    const def = getCardType(node.type);
+    const def = cardTypeStatus(node) === "ok" ? getCardType(node.type) : undefined;
     const view = def && (wordedViewsOf(def)?.(strings).settings ?? def.views.settings);
     const copied = this.copied.on;
     const content = html`<h2 id=${this.titleId} class="text-lg font-semibold text-foreground">
