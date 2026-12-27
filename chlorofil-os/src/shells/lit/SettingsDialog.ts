@@ -1,10 +1,9 @@
 /**
  * The Settings dialog (spec 05-shell §4.4), `<chlorofil-lit-settings-dialog>`, opened by
- * `ui.settings.open`, as the Solid shell's `SettingsDialog`, `FieldsForm`, `FieldRow`,
- * `SettingsView`, fields.ts and dialogs.ts `useCardSettings`: the fixed rows of
- * shell-common/settings.ts (the UUID with a Copy card ID button that reads "Copied" for 2s), the
- * runtime fields form while a schema applies (spec 03-views §3.4, decision 166: a section headed
- * "Fields", `data-fields-form`, one `<chlorofil-lit-field-row>` per field), then the type's
+ * `ui.settings.open`, as the Solid shell's `SettingsDialog`, `FieldRow`, `SettingsView`, fields.ts
+ * and dialogs.ts `useCardSettings`: the fixed rows of shell-common/settings.ts (the UUID with a
+ * Copy card ID button that reads "Copied" for 2s), the runtime fields form while a schema applies
+ * (spec 03-views §3.4, `<chlorofil-lit-fields-form>`), then the type's
  * `views.settings` (its worded one, if any) mounted in a `data-chlorofil-card` box
  * (`<chlorofil-lit-settings-view>`; a view that fails shows its message). Closes on Escape, the
  * backdrop or Close (focused first); focus returns to where it was. A card that is gone draws
@@ -27,7 +26,6 @@ import {
   type Lazy,
   messageOf,
   selectNode,
-  selectReadOnly,
   type WorkspaceState,
 } from "@/core";
 import { copyText } from "@/core/browser/history";
@@ -47,6 +45,7 @@ import { ShellElement, uniqueId } from "./element";
 import { CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
 import { VIEW_BOX } from "./CardView";
+import { fieldsFormInto } from "./FieldsForm";
 import { LazyView } from "./views";
 
 export class LitSettingsDialog extends ShellElement {
@@ -61,7 +60,6 @@ export class LitSettingsDialog extends ShellElement {
   private state: WorkspaceController<WorkspaceState> | undefined;
   private readonly copied = new Flash(this, 2000);
   private readonly titleId = uniqueId();
-  private readonly fieldsId = uniqueId();
 
   constructor() {
     super();
@@ -81,32 +79,6 @@ export class LitSettingsDialog extends ShellElement {
     void copyText(this.cardId).then((ok) => {
       if (ok) this.copied.flash();
     });
-
-  private fieldsForm(state: WorkspaceState, readOnly: boolean): TemplateResult | typeof nothing {
-    const form = fieldForm(state.tree, this.cardId) ?? [];
-    if (form.length === 0) return nothing;
-    const { strings } = this.shell.context.config;
-    return html`<section
-      aria-labelledby=${this.fieldsId}
-      data-fields-form=${this.cardId}
-      class="flex flex-col gap-3"
-    >
-      <h3 id=${this.fieldsId} class="text-sm font-semibold text-foreground">
-        ${strings.fieldsHeading}
-      </h3>
-      ${repeat(
-        form,
-        (control) => control.field.name,
-        (control) =>
-          html`<chlorofil-lit-field-row
-            .shell=${this.shell}
-            .cardId=${this.cardId}
-            .control=${control}
-            .readOnly=${readOnly}
-          ></chlorofil-lit-field-row>`,
-      )}
-    </section>`;
-  }
 
   protected override render(): TemplateResult | typeof nothing {
     const state = this.state?.value;
@@ -152,7 +124,14 @@ export class LitSettingsDialog extends ShellElement {
             )}
           </dl>`
         : nothing}
-      <div class="mt-4 empty:hidden">${this.fieldsForm(state, selectReadOnly(state, node.id))}</div>
+      ${fieldForm(state.tree, node.id)?.length
+        ? html`<div class="mt-4">
+            <chlorofil-lit-fields-form
+              .shell=${shell}
+              .cardId=${node.id}
+            ></chlorofil-lit-fields-form>
+          </div>`
+        : nothing}
       ${view
         ? html`<chlorofil-lit-settings-view
             .shell=${shell}
@@ -233,6 +212,7 @@ export class LitSettingsView extends ShellElement {
         ...this.shell.views,
         mountLayout: () => ({ unmount: () => undefined }),
         mountChildIcons: () => ({ unmount: () => undefined }),
+        mountFields: (el) => fieldsFormInto(el, this.shell, this.cardId),
       },
       id: this.cardId,
       size: "full",

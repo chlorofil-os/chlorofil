@@ -19,7 +19,6 @@ import {
   getCardType,
   type Lazy,
   selectNode,
-  selectReadOnly,
   selectTrashItems,
   type Value,
   type WorkspaceId,
@@ -90,7 +89,6 @@ export interface CardSettingsState {
   readonly node: ComputedRef<CardNode | undefined>;
   readonly title: ComputedRef<string>;
   readonly rows: ComputedRef<SettingsRowModel[]>;
-  readonly readOnly: ComputedRef<boolean>;
   /** The type's `views.settings` (its worded one, if any), else undefined. */
   readonly view: ComputedRef<Lazy<CardView<FullContext>> | undefined>;
   readonly copied: Readonly<Ref<boolean>>;
@@ -107,7 +105,6 @@ export function useCardSettings(shell: VueShell, id: CardId): CardSettingsState 
     node,
     title: computed(() => (node.value ? settingsTitle(node.value) : "")),
     rows: computed(() => (node.value ? settingsRows(config, state.value.tree, node.value) : [])),
-    readOnly: computed(() => selectReadOnly(state.value, id)),
     view: computed(() => {
       const now = node.value;
       const def = now && cardTypeStatus(now) === "ok" ? getCardType(now.type) : undefined;

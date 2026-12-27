@@ -6,8 +6,10 @@
  *
  * @jsxImportSource solid-js
  */
-import { createMemo, createSignal, type JSX, Show } from "solid-js";
+import { createMemo, createSignal, For, type JSX, Show } from "solid-js";
 import { type CardId, type CardView, type FullContext, type Lazy, messageOf } from "@/core";
+import { MovedInto } from "./dom";
+import { FieldsForm } from "./FieldsForm";
 import type { SolidShell } from "./shell";
 import { useLoadedView, useMountedView } from "./views";
 
@@ -27,7 +29,7 @@ export function SettingsView(props: {
     return thrown() ?? (now instanceof Error ? { error: now } : null);
   });
   const [box, setBox] = createSignal<HTMLElement>();
-  useMountedView({
+  const mounted = useMountedView({
     shell: props.shell,
     box,
     id: () => props.cardId,
@@ -49,6 +51,13 @@ export function SettingsView(props: {
           </p>
         )}
       </Show>
+      <For each={mounted.forms}>
+        {(entry) => (
+          <MovedInto target={entry.el}>
+            <FieldsForm shell={props.shell} cardId={props.cardId} />
+          </MovedInto>
+        )}
+      </For>
     </div>
   );
 }

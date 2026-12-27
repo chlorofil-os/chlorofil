@@ -19,7 +19,6 @@ import {
   getCardType,
   type Lazy,
   selectNode,
-  selectReadOnly,
   selectTrashItems,
   type WorkspaceId,
 } from "@/core";
@@ -102,7 +101,6 @@ export interface CardSettingsState {
   readonly node: CardNode | undefined;
   readonly title: string;
   readonly rows: SettingsRowModel[];
-  readonly readOnly: boolean;
   /** The type's `views.settings` (its worded one, if any), else undefined. */
   readonly view: Lazy<CardView<FullContext>> | undefined;
   readonly copied: boolean;
@@ -117,7 +115,6 @@ export function useCardSettings(shell: SvelteShell, id: CardId): CardSettingsSta
   const flash = useFlash(2000);
   const title = $derived(node ? settingsTitle(node) : "");
   const rows = $derived(node ? settingsRows(config, state.current.tree, node) : []);
-  const readOnly = $derived(selectReadOnly(state.current, id));
   const view = $derived.by(() => {
     const def = node && cardTypeStatus(node) === "ok" ? getCardType(node.type) : undefined;
     return def && (wordedViewsOf(def)?.(config.strings).settings ?? def.views.settings);
@@ -131,9 +128,6 @@ export function useCardSettings(shell: SvelteShell, id: CardId): CardSettingsSta
     },
     get rows() {
       return rows;
-    },
-    get readOnly() {
-      return readOnly;
     },
     get view() {
       return view;

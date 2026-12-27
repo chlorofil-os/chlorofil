@@ -10,7 +10,8 @@
    * (`ctx.mountLayout`) and its child icons (`ctx.mountChildIcons`) are the snippets `layout` and
    * `icons`, moved into the elements the view handed over (dom.ts `portal`, inside a wrapper that
    * stays, so no Svelte block ends on a moved node), as are its reference
-   * tokens' inline tiles (`ctx.renderTile`, `InlineTile`). Full size with `recommended`: the type's
+   * tokens' inline tiles (`ctx.renderTile`, `InlineTile`) and its runtime fields form
+   * (`ctx.mountFields`, `FieldsForm`). Full size with `recommended`: the type's
    * recommended actions (DS §3.9), centred under an empty card, else a dismissable strip above it.
    * The view's `ctx.confirm` and `ctx.pick` (spec 03-views §1.7) show the shell's `ConfirmDialog`
    * and a `PopupMenu` of `menuitemradio` items under the anchor.
@@ -29,6 +30,7 @@
   import type { SvelteShell } from "./shell";
   import { useLoadedView, useMountedView, useRecommended, VIEW_BOX } from "./views.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
+  import FieldsForm from "./FieldsForm.svelte";
   import Icon from "./Icon.svelte";
   import InlineTile from "./InlineTile.svelte";
   import PopupMenu from "./PopupMenu.svelte";
@@ -206,6 +208,11 @@
 {#each mounted.tiles as entry (entry.key)}
   <div class="contents">
     <div class="contents" {@attach portal(entry.el)}><InlineTile {shell} id={entry.what} /></div>
+  </div>
+{/each}
+{#each mounted.forms as entry (entry.key)}
+  <div class="contents">
+    <div class="contents" {@attach portal(entry.el)}><FieldsForm {shell} cardId={node.id} /></div>
   </div>
 {/each}
 {#if mounted.icons}

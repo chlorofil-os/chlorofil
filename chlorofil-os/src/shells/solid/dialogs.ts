@@ -27,7 +27,6 @@ import {
   getCardType,
   type Lazy,
   selectNode,
-  selectReadOnly,
   selectTrashItems,
   type WorkspaceId,
 } from "@/core";
@@ -99,7 +98,6 @@ export interface CardSettingsState {
   readonly node: Accessor<CardNode | undefined>;
   readonly title: Accessor<string>;
   readonly rows: Accessor<SettingsRowModel[]>;
-  readonly readOnly: Accessor<boolean>;
   /** The type's `views.settings` (its worded one, if any), else undefined. */
   readonly view: Accessor<Lazy<CardView<FullContext>> | undefined>;
   readonly copied: Accessor<boolean>;
@@ -122,7 +120,6 @@ export function useCardSettings(shell: SolidShell, id: CardId): CardSettingsStat
       const now = node();
       return now ? settingsRows(config, state().tree, now) : [];
     }),
-    readOnly: createMemo(() => selectReadOnly(state(), id)),
     view: createMemo(() => {
       const now = node();
       const def = now && cardTypeStatus(now) === "ok" ? getCardType(now.type) : undefined;

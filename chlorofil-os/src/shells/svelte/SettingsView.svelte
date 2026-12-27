@@ -6,8 +6,10 @@
    * fails shows its message.
    */
   import { type CardId, type CardView, type FullContext, type Lazy, messageOf } from "@/core";
+  import { portal } from "./dom";
   import type { SvelteShell } from "./shell";
   import { useLoadedView, useMountedView } from "./views.svelte";
+  import FieldsForm from "./FieldsForm.svelte";
 
   let {
     shell,
@@ -24,7 +26,7 @@
     thrown ? thrown : loaded.current instanceof Error ? { error: loaded.current } : null,
   );
   let box: HTMLElement | undefined = $state();
-  useMountedView({
+  const mounted = useMountedView({
     shell,
     box: () => box,
     id: () => cardId,
@@ -45,4 +47,9 @@
   {:else}
     <div bind:this={box} class="flex flex-col"></div>
   {/if}
+  {#each mounted.forms as entry (entry.key)}
+    <div class="contents">
+      <div class="contents" {@attach portal(entry.el)}><FieldsForm {shell} {cardId} /></div>
+    </div>
+  {/each}
 </div>

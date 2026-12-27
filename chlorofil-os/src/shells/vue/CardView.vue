@@ -9,10 +9,10 @@
  * when it throws (rule 5). The layouts a view mounts (`ctx.mountLayout`) and its child icons
  * (`ctx.mountChildIcons`) are the parent's slots `layout` and `icons`, teleported into the
  * elements the view handed over, as are its reference tokens' inline tiles (`ctx.renderTile`,
- * `InlineTile`). Full size with `recommended`: the type's recommended actions (DS §3.9), centred
- * under an empty card, else a dismissable strip above it. The view's `ctx.confirm` and `ctx.pick`
- * (spec 03-views §1.7) show the shell's `ConfirmDialog` and a `PopupMenu` of `menuitemradio`
- * items under the anchor.
+ * `InlineTile`) and its runtime fields form (`ctx.mountFields`, `FieldsForm`). Full size with
+ * `recommended`: the type's recommended actions (DS §3.9), centred under an empty card, else a
+ * dismissable strip above it. The view's `ctx.confirm` and `ctx.pick` (spec 03-views §1.7) show
+ * the shell's `ConfirmDialog` and a `PopupMenu` of `menuitemradio` items under the anchor.
  */
 import { computed, type PropType, ref, shallowRef, useId } from "vue";
 import { type CardNode, messageOf, type TileSpan } from "@/core";
@@ -27,6 +27,7 @@ import type { VueShell } from "./shell";
 import { useCardTypesRevision } from "./tiles";
 import { useLoadedView, useMountedView, useRecommended, VIEW_BOX } from "./views";
 import ConfirmDialog from "./ConfirmDialog.vue";
+import FieldsForm from "./FieldsForm.vue";
 import Icon from "./Icon.vue";
 import InlineTile from "./InlineTile.vue";
 import PopupMenu from "./PopupMenu.vue";
@@ -58,7 +59,7 @@ const failure = computed(() =>
 );
 const box = ref<HTMLElement | null>(null);
 const withActions = props.recommended && props.size === "full";
-const { layouts, tiles, icons, tileBox, shown, confirmAsk, pickAsk } = useMountedView({
+const { layouts, tiles, forms, icons, tileBox, shown, confirmAsk, pickAsk } = useMountedView({
   shell: props.shell,
   box,
   id: () => props.node.id,
@@ -188,6 +189,9 @@ const pickClosed = (reason: string) => {
   </Teleport>
   <Teleport v-for="portal in tiles" :key="portal.key" :to="portal.el">
     <InlineTile :shell="shell" :id="portal.what" />
+  </Teleport>
+  <Teleport v-for="portal in forms" :key="portal.key" :to="portal.el">
+    <FieldsForm :shell="shell" :card-id="node.id" />
   </Teleport>
   <Teleport v-if="icons" :to="icons">
     <slot name="icons" :tile="tileBox" />

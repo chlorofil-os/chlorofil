@@ -9,6 +9,7 @@ import { computed, type PropType, ref, shallowRef } from "vue";
 import { type CardId, type CardView, type FullContext, type Lazy, messageOf } from "@/core";
 import type { VueShell } from "./shell";
 import { useLoadedView, useMountedView } from "./views";
+import FieldsForm from "./FieldsForm.vue";
 
 const props = defineProps({
   shell: { type: Object as PropType<VueShell>, required: true },
@@ -25,7 +26,7 @@ const failure = computed(() =>
   thrown.value ? thrown.value : loaded.value instanceof Error ? { error: loaded.value } : null,
 );
 const box = ref<HTMLElement | null>(null);
-useMountedView({
+const { forms } = useMountedView({
   shell: props.shell,
   box,
   id: () => props.cardId,
@@ -46,5 +47,8 @@ useMountedView({
       {{ messageOf(failure.error) }}
     </p>
     <div v-else ref="box" class="flex flex-col" />
+    <Teleport v-for="portal in forms" :key="portal.key" :to="portal.el">
+      <FieldsForm :shell="shell" :card-id="cardId" />
+    </Teleport>
   </div>
 </template>

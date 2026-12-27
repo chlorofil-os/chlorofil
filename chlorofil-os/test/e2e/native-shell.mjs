@@ -99,6 +99,7 @@
  * select back (the contract fake as backend).
  * V66 Settings mounts no settings view of the type on invalid data.
  * V67 a canvas ignores `group`.
+ * V68 `ctx.mountFields` draws the runtime fields form in a full view (03-views §3.4).
  * V69 a panel row's hover ⋮ and long-press open its card menu (05-shell §2.3); it hovers again when
  * a pointermove of Chromium's own (packaging-criteria.mjs `openSeeded`) ended the hover.
  * V70 a board drop acts on the card it carries, never on one dragged earlier.
@@ -2524,6 +2525,70 @@ try {
       "V67 a canvas ignores `group`: no group section or heading",
       groups === 0,
       J({ groups }),
+    );
+  });
+
+  await apart("V68", async (p) => {
+    await p.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      const plain = { mount: () => ({ update() {}, unmount() {} }) };
+      core.registerCardType({
+        type: "v68-item",
+        label: "Item",
+        icon: { name: "file-text" },
+        defaultData: () => ({}),
+        isValid: (d) => typeof d === "object" && d !== null,
+        acceptsChildren: false,
+        fields: true,
+        summarize: () => ({ text: "item" }),
+        views: {
+          thumbnail: plain,
+          full: {
+            mount: (el, ctx) => {
+              const place = document.createElement("div");
+              place.dataset.formPlace = "";
+              el.append(place);
+              const form = ctx.mountFields?.(place);
+              window.__dropForm = () => form?.unmount();
+              return { update() {}, unmount: () => form?.unmount() };
+            },
+          },
+        },
+      });
+    });
+    const parent = await create(p, "root", "V68 parent");
+    const schema = { type: "object", properties: { note: { type: "string", title: "Note" } } };
+    await call(p, "workspace.card.setData", {
+      cardId: parent,
+      data: { fieldsFor: { "v68-item": schema } },
+    });
+    const made = await call(p, "workspace.card.create", { parentId: parent, type: "v68-item" });
+    const item = made.data.id;
+    await call(p, "workspace.nav.focus", { cardId: item });
+    await p.locator("main [data-form-place]").waitFor({ state: "attached", timeout: 5000 });
+    const input = p.locator(
+      `main [data-form-place] [data-fields-form="${item}"] input[data-field="note"]`,
+    );
+    const drawn = await input
+      .waitFor({ timeout: 5000 })
+      .then(() => true)
+      .catch(() => false);
+    let saved = null;
+    if (drawn) {
+      await input.fill("written");
+      await input.press("Enter");
+      saved = await until(async () => {
+        const got = await call(p, "workspace.card.get", { cardId: item });
+        return got.data?.data?.fields?.note === "written" ? true : null;
+      });
+      await p.evaluate(() => window.__dropForm());
+      await frames(p, 4);
+    }
+    const left = await p.locator("main [data-fields-form]").count();
+    R.record(
+      "V68 ctx.mountFields draws the runtime fields form in the element a full view hands over, saves to data.fields, and goes when the view lets it go",
+      drawn && !!saved && left === 0,
+      J({ drawn, saved, left }),
     );
   });
 

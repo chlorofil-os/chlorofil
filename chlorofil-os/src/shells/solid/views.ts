@@ -150,6 +150,8 @@ export interface MountedView {
   readonly layouts: readonly Portal<LayoutSpec>[];
   /** The inline tiles of reference tokens (`ctx.renderTile`): the target's id per element. */
   readonly tiles: readonly Portal<CardId>[];
+  /** Where the view asked for the card's runtime fields form (`ctx.mountFields`). */
+  readonly forms: readonly Portal<null>[];
   readonly icons: HTMLElement | null;
   /** The thumbnail's latest `ctx.tile`. */
   readonly tileBox: TileBox | undefined;
@@ -160,13 +162,14 @@ export interface MountedView {
 /**
  * Runs `mountCardView` on `box` once it is rendered, and again for another card, size, view or
  * box (a view read anew as the same object mounts nothing new); the stop runs before the next
- * mount and on dispose. `ctx.mountLayout`, `ctx.renderTile` and `ctx.mountChildIcons` add the
- * handed element to the portal lists until the view lets it go.
+ * mount and on dispose. `ctx.mountLayout`, `ctx.renderTile`, `ctx.mountFields` and
+ * `ctx.mountChildIcons` add the handed element to the portal lists until the view lets it go.
  */
 export function useMountedView<S extends HostSize>(options: MountedViewOptions<S>): MountedView {
   const { shell, size } = options;
   const [layouts, setLayouts] = createSignal<readonly Portal<LayoutSpec>[]>([]);
   const [tiles, setTiles] = createSignal<readonly Portal<CardId>[]>([]);
+  const [forms, setForms] = createSignal<readonly Portal<null>[]>([]);
   const [icons, setIcons] = createSignal<HTMLElement | null>(null);
   const [tileBox, setTileBox] = createSignal<TileBox | undefined>(undefined, {
     equals: (a, b) =>
@@ -229,6 +232,15 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
       },
     };
   };
+  const mountFields = (el: HTMLElement): Disposable => {
+    const key = (portalKeys += 1);
+    setForms((now) => [...now, { key, el, what: null }]);
+    return {
+      unmount: () => {
+        setForms((now) => now.filter((p) => p.key !== key));
+      },
+    };
+  };
   const mountChildIcons = (el: HTMLElement): Disposable => {
     setIcons(el);
     return {
@@ -255,6 +267,7 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
           mountLayout,
           mountChildIcons,
           renderTile,
+          mountFields,
           confirm,
           pick,
         },
@@ -279,6 +292,9 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
     },
     get tiles() {
       return tiles();
+    },
+    get forms() {
+      return forms();
     },
     get icons() {
       return icons();

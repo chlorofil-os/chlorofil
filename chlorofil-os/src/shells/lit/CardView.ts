@@ -7,7 +7,8 @@
  * with Reload card when it throws (rule 5). The layouts a view mounts (`ctx.mountLayout`) and its
  * child icons (`ctx.mountChildIcons`) are the template functions `layout` and `icons`, moved into
  * the elements the view handed over (element.ts `movedInto`), as are its reference tokens' inline
- * tiles (`ctx.renderTile`, `<chlorofil-lit-inline-tile>`). Full size with `recommended`: the type's
+ * tiles (`ctx.renderTile`, `<chlorofil-lit-inline-tile>`); its runtime fields form
+ * (`ctx.mountFields`) is FieldsForm.ts `fieldsFormInto`'s. Full size with `recommended`: the type's
  * recommended actions (DS §3.9), centred under an empty card, else a dismissable strip above it.
  * The view's `ctx.confirm` and `ctx.pick` (spec 03-views §1.7, decision 195) are the mount's open
  * prompts (shell-common/viewPrompts.ts), drawn as the shell's confirmation and a popup menu of
@@ -63,6 +64,7 @@ import {
 } from "@/shell-common/viewMount";
 import { confirmDialog } from "./dialogState";
 import { icon, movedInto, ShellElement, uniqueId } from "./element";
+import { fieldsFormInto } from "./FieldsForm";
 import type { LitModalDialog } from "./ModalDialog";
 import { popupMenu } from "./menu";
 import { CardTypesRevision } from "./reactive";
@@ -322,6 +324,7 @@ export class LitCardView extends ShellElement {
         mountLayout: this.mountLayout,
         mountChildIcons: this.mountChildIcons,
         renderTile: this.renderTile,
+        mountFields: (el) => fieldsFormInto(el, this.shell, id),
         confirm: this.confirm,
         pick: this.pick,
       },

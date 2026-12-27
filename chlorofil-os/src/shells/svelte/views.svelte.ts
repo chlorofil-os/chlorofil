@@ -148,6 +148,8 @@ export interface MountedView {
   readonly layouts: readonly Portal<LayoutSpec>[];
   /** The inline tiles of reference tokens (`ctx.renderTile`): the target's id per element. */
   readonly tiles: readonly Portal<CardId>[];
+  /** Where the view asked for the card's runtime fields form (`ctx.mountFields`). */
+  readonly forms: readonly Portal<null>[];
   readonly icons: HTMLElement | null;
   /** The thumbnail's latest `ctx.tile`. */
   readonly tileBox: TileBox | undefined;
@@ -160,13 +162,14 @@ export interface MountedView {
  * box (a view read anew as the same object, or the same card id read off a new node, mounts
  * nothing new: the effect reads them through `$derived`, an effect alone re-runs on every change
  * of a signal it read); the stop runs before the next mount and on destroy. `ctx.mountLayout`,
- * `ctx.renderTile` and `ctx.mountChildIcons` add the handed element to the portal lists until the
- * view lets it go.
+ * `ctx.renderTile`, `ctx.mountFields` and `ctx.mountChildIcons` add the handed element to the
+ * portal lists until the view lets it go.
  */
 export function useMountedView<S extends HostSize>(options: MountedViewOptions<S>): MountedView {
   const { shell, size } = options;
   let layouts = $state.raw<readonly Portal<LayoutSpec>[]>([]);
   let tiles = $state.raw<readonly Portal<CardId>[]>([]);
+  let forms = $state.raw<readonly Portal<null>[]>([]);
   let icons = $state.raw<HTMLElement | null>(null);
   let tileBox = $state.raw<TileBox | undefined>(undefined);
   let shown = $state.raw<FullContext | null>(null);
@@ -217,6 +220,15 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
       },
     };
   };
+  const mountFields = (el: HTMLElement): Disposable => {
+    const key = (portalKeys += 1);
+    forms = [...forms, { key, el, what: null }];
+    return {
+      unmount: () => {
+        forms = forms.filter((p) => p.key !== key);
+      },
+    };
+  };
   const mountChildIcons = (el: HTMLElement): Disposable => {
     icons = el;
     return {
@@ -243,6 +255,7 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
           mountLayout,
           mountChildIcons,
           renderTile,
+          mountFields,
           confirm,
           pick,
         },
@@ -266,6 +279,9 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
     },
     get tiles() {
       return tiles;
+    },
+    get forms() {
+      return forms;
     },
     get icons() {
       return icons;
