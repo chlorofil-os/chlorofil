@@ -189,10 +189,18 @@ const TYPES = {
   ".svg": "image/svg+xml",
 };
 
-/** A static server for `dir` on a free 127.0.0.1 port (a secure context, as the app needs). */
+/**
+ * A static server for `dir` on a free 127.0.0.1 port (a secure context, as the app needs). A headed
+ * browser asks every page for `/favicon.ico`, headless ones do not: it gets the app's.
+ */
 function serve(dir) {
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+    if (path === "/favicon.ico") {
+      res.writeHead(200, { "content-type": "image/x-icon" });
+      res.end(readFileSync(join(APP, "public", "favicon.ico")));
+      return;
+    }
     const file = join(dir, path.endsWith("/") ? `${path}index.html` : path);
     if (!file.startsWith(dir + sep) || !existsSync(file) || statSync(file).isDirectory()) {
       res.writeHead(404).end();
