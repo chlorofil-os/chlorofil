@@ -361,3 +361,61 @@ describe("tenant member ids (openapi UserId)", () => {
     expect(added.body["errors"]).toMatchObject([{ pointer: "/principal/email" }]);
   });
 });
+
+describe("a dock card's tabs (spec 06-persistence-sync, parent-closed)", () => {
+  const DOCK = "44444444-4444-4444-8444-444444444444";
+  const LINK = "55555555-5555-4555-8555-555555555555";
+  const closed = (id: string, type: string) => ({
+    ...card(id),
+    type,
+    title: type,
+    capabilities: { canAddChildren: false },
+  });
+  const link = (id: string, parentId: string) => ({
+    ...card(id, { targetId: CARD }),
+    parentId,
+    type: "link",
+    title: "Link",
+  });
+  const cards = `/workspaces/${WS}/cards`;
+
+  it("takes a link into a closed dock card, on a create, a move and a push", async () => {
+    await start("--levels", "L0,L1,L2");
+    await createWorkspace();
+    await api("a", "POST", cards, card(CARD));
+    expect((await api("a", "POST", cards, closed(DOCK, "dock"))).status).toBe(201);
+
+    expect((await api("a", "POST", cards, link(LINK, DOCK))).status).toBe(201);
+
+    const moved = await api("a", "POST", cards, link(OTHER, "root"));
+    const move = await api(
+      "a",
+      "POST",
+      `${cards}/${OTHER}/move`,
+      { newParentId: DOCK, orderKey: "W" },
+      { "If-Match": moved.etag },
+    );
+    expect(move.status).toBe(200);
+
+    const pushed = await api("a", "POST", `/workspaces/${WS}/sync/push`, {
+      mutations: [
+        { mutationId: "66666666-6666-4666-8666-666666666666", baseRev: null, record: link("66666666-6666-4666-8666-666666666666", DOCK) },
+      ],
+    });
+    expect([pushed.body["applied"], pushed.body["rejected"]]).toEqual([expect.any(Array), []]);
+    expect(pushed.body["applied"]).toHaveLength(1);
+  });
+
+  it("still refuses every other card in a closed dock card, and a link in another closed card", async () => {
+    await start("--levels", "L0,L1");
+    await createWorkspace();
+    await api("a", "POST", cards, card(CARD));
+    await api("a", "POST", cards, closed(DOCK, "dock"));
+    const vault = await api("a", "POST", cards, { ...card(LINK), parentId: DOCK });
+    expect([vault.status, vault.body["type"]]).toEqual([409, "urn:chlorofil:problem:parent-closed"]);
+
+    await api("a", "POST", cards, closed(OTHER, "vault"));
+    const tab = await api("a", "POST", cards, link(LINK, OTHER));
+    expect([tab.status, tab.body["type"]]).toEqual([409, "urn:chlorofil:problem:parent-closed"]);
+  });
+});
