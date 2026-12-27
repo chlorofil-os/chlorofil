@@ -1036,6 +1036,13 @@ function replaceTree(ws, tree) {
   for (const r of live(ws)) if (!kept.has(r.id)) tombstone(ws, r.id);
 }
 
+/** `workspace.reset` to the open streams after a whole-tree write. */
+function sendReset(ws, reason) {
+  for (const { res } of ws.streams) {
+    sendEvent(res, ws, "workspace.reset", ws.seq, { reason, rev: ws.docRev });
+  }
+}
+
 /** Replaces the records with the document's tree; missing cards become tombstones. */
 function putDocument(req, wsId, doc, user) {
   const existing = workspaces.get(wsId);
@@ -1059,6 +1066,7 @@ function putDocument(req, wsId, doc, user) {
   ws.ui = doc.ui;
   touch(ws);
   if (exists) appendActivity(ws, user, writes, doc.meta, doc.meta ? undefined : "replace");
+  sendReset(ws, "document-replaced");
   if (!exists) notifyDirectory(ws.tenantId, ws);
   return {
     status: exists ? 200 : 201,
@@ -1087,9 +1095,7 @@ function importWorkspace(req, wsId, file, user) {
     ws.ui = undefined;
     touch(ws);
     appendActivity(ws, user, writes, undefined, "replace");
-    for (const { res } of ws.streams) {
-      sendEvent(res, ws, "workspace.reset", ws.seq, { reason: "import", rev: ws.docRev });
-    }
+    sendReset(ws, "import");
     return { rev: ws.docRev };
   };
   if (IMPORT_ASYNC) {

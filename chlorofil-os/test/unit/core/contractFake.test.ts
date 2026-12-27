@@ -68,6 +68,32 @@ const card = (id: string, data: unknown = {}) => ({
   data,
 });
 
+interface StreamEvent {
+  type: string;
+  subject?: string;
+  data: Record<string, unknown>;
+}
+
+/** Opens the workspace stream; the result reads the events up to one about card `subject`. */
+async function openStream(user = "a"): Promise<(subject: string) => Promise<StreamEvent[]>> {
+  const res = await fetch(`${base}/workspaces/${WS}/sync/stream`, { headers: auth(user) });
+  const reader = res.body?.getReader();
+  if (!res.ok || !reader) throw new Error(`the stream answered ${res.status}`);
+  const decoder = new TextDecoder();
+  let text = "";
+  return async (subject) => {
+    for (;;) {
+      const events = [...text.matchAll(/^data: (.*)\n\n/gm)].map(
+        (m) => JSON.parse(m[1] ?? "") as StreamEvent,
+      );
+      if (events.some((e) => e.subject === subject)) return events;
+      const { done, value } = await reader.read();
+      if (done) throw new Error("the stream ended");
+      text += decoder.decode(value, { stream: true });
+    }
+  };
+}
+
 const createWorkspace = (user = "a") =>
   api(user, "POST", "/workspaces", { id: WS, title: "Workspace" });
 
@@ -148,5 +174,22 @@ describe("the caller's root role on a workspace (spec 06-persistence-sync §5.5)
     const items = list.body["items"] as object[];
     expect(items).toHaveLength(1);
     expect(items[0]).not.toHaveProperty("role");
+  });
+});
+
+describe("PUT …/document over a workspace with open streams (openapi putDocument)", () => {
+  it("sends workspace.reset with the new rev, reason document-replaced", async () => {
+    await start("--levels", "L0,L1,L2,L3");
+    await createWorkspace();
+    const path = `/workspaces/${WS}/document`;
+    const read = await api("a", "GET", path);
+    const eventsUpTo = await openStream();
+    const put = await api("a", "PUT", path, read.body, { "If-Match": read.etag });
+    expect(put.status).toBe(200);
+    await api("a", "POST", `/workspaces/${WS}/cards`, card(CARD));
+    const resets = (await eventsUpTo(CARD)).filter((e) => e.type === "workspace.reset");
+    expect(resets.map((e) => e.data)).toEqual([
+      { reason: "document-replaced", rev: put.body["rev"] },
+    ]);
   });
 });
