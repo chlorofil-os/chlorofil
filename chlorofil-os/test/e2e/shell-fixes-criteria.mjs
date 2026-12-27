@@ -9,7 +9,8 @@
  * 07-commands §4), malformed hashes (spec 05-shell §2.5) and the rename in place (spec 05-shell
  * §4.3). Dev server (the probe is dev-only).
  * The shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react` and `wc`; U2c and U2d run
- * on `wc`, U9 and U10 on every shell, the other checks on each shell but `wc`.
+ * on `wc`, U9 on every shell but `wc` (its rename while editing is web-components-parity-b V7: the
+ * rename replaces the draft), U10 on every shell, the other checks on each shell but `wc`.
  * Usage: npm run test:e2e -- shell-fixes-criteria   (env: ONLY=U1,U2,..., DEBUG=1,
  * E2E_SHELL=<host>[,<host>…])
  */
@@ -560,10 +561,13 @@ const callAny = registryCall({
     "window.__chlorofil?.registry ?? document.querySelector('chlorofil-workspace')?.commands",
 });
 
-/** Runs check `id` in a fresh stage context on every shell of the run, `wc` too. */
-async function everywhere(id, body) {
+/**
+ * Runs check `id` in a fresh stage context on every shell of the run, `wc` too, but the shells
+ * `except` names.
+ */
+async function everywhere(id, body, except = []) {
   if (!want(id)) return;
-  for (const shell of SHELLS) {
+  for (const shell of SHELLS.filter((s) => !except.includes(s.id))) {
     let c;
     try {
       c = await openStage(browser, {
@@ -592,27 +596,31 @@ async function editTitle(page, id) {
   return input;
 }
 
-await everywhere("U9", async (page, shell) => {
-  const typed = await editTitle(page, ID.a);
-  await typed.fill("My draft");
-  await callAny(page, "workspace.card.rename", { cardId: ID.a, title: "Elsewhere" });
-  await frames(page, 4);
-  const draft = await typed.inputValue();
-  await typed.press("Enter");
-  await frames(page, 4);
-  const committed = await titleOf(page, ID.a);
-  const untouched = await editTitle(page, ID.still);
-  await callAny(page, "workspace.card.rename", { cardId: ID.still, title: "Renamed there" });
-  await frames(page, 4);
-  await untouched.press("Enter");
-  await frames(page, 4);
-  const kept = await titleOf(page, ID.still);
-  R.record(
-    `U9 a rename from elsewhere while a title is edited (spec 05-shell §4.3): the typed draft stays and Enter commits it; an edit with nothing typed does not put the old title back (${shell})`,
-    draft === "My draft" && committed === "My draft" && kept === "Renamed there",
-    J({ draft, committed, kept }),
-  );
-});
+await everywhere(
+  "U9",
+  async (page, shell) => {
+    const typed = await editTitle(page, ID.a);
+    await typed.fill("My draft");
+    await callAny(page, "workspace.card.rename", { cardId: ID.a, title: "Elsewhere" });
+    await frames(page, 4);
+    const draft = await typed.inputValue();
+    await typed.press("Enter");
+    await frames(page, 4);
+    const committed = await titleOf(page, ID.a);
+    const untouched = await editTitle(page, ID.still);
+    await callAny(page, "workspace.card.rename", { cardId: ID.still, title: "Renamed there" });
+    await frames(page, 4);
+    await untouched.press("Enter");
+    await frames(page, 4);
+    const kept = await titleOf(page, ID.still);
+    R.record(
+      `U9 a rename from elsewhere while a title is edited (spec 05-shell §4.3): the typed draft stays and Enter commits it; an edit with nothing typed does not put the old title back (${shell})`,
+      draft === "My draft" && committed === "My draft" && kept === "Renamed there",
+      J({ draft, committed, kept }),
+    );
+  },
+  ["wc"],
+);
 
 await everywhere("U10", async (page, shell) => {
   const input = await editTitle(page, ID.a);
