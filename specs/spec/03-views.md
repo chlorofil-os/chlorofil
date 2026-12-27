@@ -88,6 +88,7 @@ export interface FullContext<D = unknown> extends BaseContext, ReadContext {
   activity?: ActivityFeed;              // activity cards (decision 187)
   singleKeys?: SingleKeysSwitch;        // shortcuts cards (decision 204): { on, set(on) → ui.singleKeys.set }
   debug?: DebugSwitch;                  // debug cards (decision 216): { modes, set(mode, on) → ui.debug.set, tools() (caller ui), run(tool, args) as ui }
+  approvals?: ApprovalsSwitch;          // approvals cards (decisions 265, 273): { list(), revoke(key, scope), grant(key, scope) → ui.toolApprovals.*, permissions() → ui.toolPermissions.list }
   confirm(request: ConfirmOptions): Promise<boolean>;             // §1.7 (decision 195)
   pick<V extends PickValue>(anchor: HTMLElement, o: PickOptions<V>): Promise<V | null>; // §1.7
   holdPage(reason: string): PageHold;   // 05-shell §1.5; released at unmount
@@ -111,8 +112,8 @@ added (decision 83).
 Bins (decision 159): `bin` is set on the trash and on every `archive: true` card.
 
 Activity (decision 187): `activity` is set on the thumbnail and full contexts of a card of type
-`activity` (`ACTIVITY_TYPE`) while the shell hands core a feed (`ContextHost.activity`; both
-reference shells do). The entries are 05-shell §5.2's.
+`activity` (`ACTIVITY_TYPE`) while the shell hands core a feed (`ContextHost.activity`; every
+shell does). The entries are 05-shell §5.2's.
 
 ```ts
 export interface ActivityFeed {
@@ -154,7 +155,7 @@ export interface BinContext extends BinItems {
 
 ### 1.2 Lifecycle rules
 
-The shell guarantees 1–5; a view obeys 6–9.
+The shell guarantees 1–5; a view obeys 6–10.
 
 1. Per mounted view the shell creates one empty `<div data-chlorofil-card="<id>"
    data-size="icon|thumbnail|full">` and owns its box. The view owns its descendants only. Shell
@@ -197,10 +198,10 @@ never lazy.
 ### 1.4 `ctx.call`
 
 Registry call as caller `card:<id>` limited to `PROVISION_TOOLS` (`core/callerPolicy.ts`:
-`workspace.notify`, `workspace.notify.cancel`, `workspace.people.list`); `cardId` defaults to the
-card, any other card → `outsideScope`, any other tool → `notExposed`; confirmation as for
-`iframe` callers. Resolves to `structuredContent` (null when none) or the refusal; `unmounted`
-after unmount. The list is fixed (decision 111).
+`workspace.notify`, `workspace.notify.batch`, `workspace.notify.cancel`, `workspace.people.list`);
+`cardId` defaults to the card, any other card → `outsideScope`, any other tool → `notExposed`;
+confirmation as for `iframe` callers. Resolves to `structuredContent` (null when none) or the
+refusal; `unmounted` after unmount. The list grows only by decision (111, 306).
 
 ### 1.5 Reads
 
@@ -365,8 +366,9 @@ export interface LayoutColumn { ref: LayoutField; label?: string; edit?: string 
     activate, Delete removes the child (the dock: undocks; the stage: Delete, 05-shell §4.6).
   - Reorder by drag and drop of tabs (§4, `orderKey`); a drop on the strip adds a child.
   - Closing a stage tab (× or Delete) follows `layoutOptions.close` (decision 261): `trash`
-    (default, `workspace.card.trash`) or `delete` (`workspace.card.delete`); the container's
-    Settings offers it as "Closing a tab". A dock tab's close always undocks.
+    (default, `workspace.card.trash`) or `delete` (deleted for good: `workspace.card.trash`, then
+    `workspace.card.delete`, which takes the bin item); the container's Settings offers it as
+    "Closing a tab". A dock tab's close always undocks.
   - New card button (decision 263): Plus (05-shell §4.2) as an `xs` `IconButton` after the tabs,
     before "+N"; the card it adds becomes the active tab. `layoutOptions.newTab: false` hides it
     ("New card button" in Settings); never in a dock card, left out where Plus is.

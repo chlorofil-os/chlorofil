@@ -236,7 +236,7 @@ enforces the boundaries):
     (`zoomTransition.ts`), card moves and tile exits (`cardMotion.ts`), inert copies
     (`inertCopy.ts`), the motion scale (`motion.ts`)
   - card drag and drop (`cardDrag.ts`, `dragController.ts`, `drop.ts`), the cancelled-drag snap-back
-    (`dragReturn.ts`), the reorder insertion line (`reorderLine.ts`), the debug modes' overlay
+    (`dragReturn.ts`), the reorder line (`reorderLine.ts`), the debug modes' overlay
     (`debugOverlay.ts`)
 - `builtins/` — the framework-free built-in card types: views as vanilla DOM on the
   view contract, worded by `ShellStrings`, inline icons (`icons.ts`), mounted by all shells and
@@ -277,7 +277,7 @@ enforces the boundaries):
   `dialogs.ts` the dialogs drawn by `Dialogs.vue` (Settings, History, Manage workspaces),
   `share.ts` the Share dialog, `fields.ts` the runtime field form, `notifications.ts` the
   Notifications settings sheet, `dock.ts` the dock drawn by `DockedCard.vue` and the placeholder
-  tile, `layouts.ts` the seven layouts' selection, drop targets and table sort for
+  tile, `layouts.ts` the layouts' selection, drop targets and table sort for
   `CardLayout.vue`, `drag.ts` card drag and drop on the drag controller for tiles, icon cells,
   the stage and dock bodies and crumbs, with `ReorderLine.vue` and `TrashDropOverlay.vue`,
   `notices.ts` the toast stack, bell and inbox of `ToastStack.vue`, `InboxButton.vue` and

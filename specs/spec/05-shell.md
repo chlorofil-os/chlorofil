@@ -3,10 +3,10 @@
 Navigation, card actions, search and palette, notices, accessibility, theming, rendering limits.
 Every control is a registry call with caller `ui` (07-commands). A control the card's type can
 never use is not shown; one refused now is disabled (`aria-disabled`, still focusable) with the
-refusal worded by `strings.refusals` as `title` and `aria-description` (decision 67); a type
-overrides either per action (`controls`, 02-card-types). DS = `specs/design-system.md`. Per-shell
-features and the DOM hooks, roles and names the e2e suites query:
-[10-shell-conformance](10-shell-conformance.md).
+refusal worded by `strings.refusals` as its tooltip (§6.4; `title` on a menu item or a row) and
+`aria-description` (decision 67); a type overrides either per action (`controls`, 02-card-types).
+DS = `specs/design-system.md`. Per-shell features and the DOM hooks, roles and names the e2e suites
+query: [10-shell-conformance](10-shell-conformance.md).
 
 ## 1 Stage and layouts
 
@@ -84,9 +84,12 @@ menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their too
 - Account: `me.name` labels the Tenants group (decision 317); tenant chrome (the group, the
   picker) is hidden with one tenant, and locally.
 - Empty tenant (decision 319): with no workspace in the active tenant (a switch into an empty
-  tenant, the last one lost or deleted) the shell shows a modal dialog that does not close:
-  `emptyTenantTitle` "No workspaces in {tenant}", `emptyTenantBody`, a title field and New
-  workspace (`workspace.directory.create`), and the tenant picker with more than one tenant.
+  tenant, access to the last one lost, or it deleted elsewhere; the user's own delete of it stays
+  refused, `lastWorkspace`) the shell shows a modal dialog that does not close: `emptyTenantTitle`
+  "No workspaces in {tenant}", `emptyTenantBody`, a title field and New workspace
+  (`workspace.directory.create`), and the tenant picker with more than one tenant. Emptied while
+  open (`emptied`, 01-model §9), its text starts with the reason, "This workspace was deleted." or
+  "You no longer have access."
 
 ### 1.4 Dock
 
@@ -95,7 +98,8 @@ leaf, shows its full view in a side slot (toolbar, card menu, Undock).
 
 - The slot shows one docked card, `ui.dockedCardId` (persisted; dropped on delete, trash,
   archive, `canDock` turning false, import); further docked cards are tabs (Dock tabs, below).
-  `ui.card.dock {cardId}`, refused `notDockable`; `ui.card.undock`; menu `dockToSide` / `undock`.
+  `ui.card.dock {cardId}`, refused `notDockable`, or `readOnly` under a root that allows nothing
+  (06-persistence-sync §9.1); `ui.card.undock {cardId?}`; menu `dockToSide` / `undock`.
   `ui.assistant.open` docks an assistant card.
 - Below 1024px it overlays the stage body at the right edge, below the title (and top) bar.
 - One state at a time: docking the stage card or its ancestor moves the stage to the card's parent.
@@ -116,8 +120,9 @@ leaf, shows its full view in a side slot (toolbar, card menu, Undock).
   - Both slots can be in use at once, a card in one slot at most (docking it to the other slot moves
     it). Every rule above holds for both (never the stage card, dimmed placeholder tile, Zoom out
     skips it, dropped on delete or `canDock` off, focus goes into the dock showing the card).
-  - `ui.card.dock {cardId, position?}` (`side` default, `bottom`); `ui.card.undock {position?}`
-    (unnamed: the side slot when a card is there, else the bottom one). Menu: `dockToSide` and
+  - `ui.card.dock {cardId, position?}` (`side` default, `bottom`); `ui.card.undock`
+    `{cardId?, position?}` (`cardId` wherever it is docked; else the active tab of `position`'s slot,
+    unnamed: the side slot when a card is there, else the bottom one). Menu: `dockToSide` and
     `dockToBottom`, each `undock` on the card in that slot.
   - Height 280px, 200–480 by the top-edge `separator` handle (horizontal; ↑/↓ ±16, Shift ±64,
     Home/End, double click resets): `ui.dock.setHeight {height}` on release, device pref
@@ -227,7 +232,7 @@ A tile draws its resolved shape (02-card-types §1) in every shell; its frame ca
   the shape reaches what lies under it. The resize handle stays at the box's corner.
 - Focus ring: a shaped tile's `::after` draws the ring along the shape (a 2px `ring` border for
   `circle` and `pill`, the hexagon outline for `hexagon`) instead of the box ring. The selection
-  ring, the insertion line, the nest ring, the drag ghost, the resize outline and the zoom keep
+  ring, the reorder line, the nest ring, the drag ghost, the resize outline and the zoom keep
   the rectangular box.
 
 #### 1.6.2 Breakpoints (decisions 259–260)
@@ -381,8 +386,9 @@ For any keydown, innermost first (bubble):
 
 ### 2.5 Deep links and history
 
-- `#/` root, `#/c/<uuid>` card (`#/c/root` rewritten to `#/`). `#/settings/channels` opens
-  Notification settings (OAuth return), then the card hash. `#/s/<token>`: 06-persistence-sync.
+- `#/` root, `#/c/<uuid>` card (`#/c/root` rewritten to `#/`): the plain forms, still read; the
+  canonical ones name the workspace (below). `#/settings/channels` opens Notification settings
+  (OAuth return), then the card hash. `#/s/<token>`: 06-persistence-sync.
 - Each user focus change, zoom out included, assigns `location.hash`; `hashchange` → `focus(id)`
   without pushing. On load the hash wins, else `ui.focusId`. A `hashchange` that moves the focus
   within the active workspace (Back, Forward, a pasted URL) runs as the shell's zoom
@@ -587,9 +593,10 @@ List, Table; `strings.previewLabel`, `previewNames`): its thumbnail's `preview`,
 The layout picker (decision 202; shell-common `layoutSettings.ts`, all shells; each change one
 `setData` of `layout` / `layoutOptions`, 03-views §3):
 
-- Layout: a select of `LAYOUT_CHOICES` (Grid, Icons, List, Table, Board, Calendar, Timeline; the
-  trash's own view first, decision 188). Icons (decision 209) shows the stage's children as icon
-  cells and has no settings beyond `sort` / `group` in data.
+- Layout: a select of `LAYOUT_CHOICES` (Grid, Icons, List, Table, Tabs, Board, Calendar, Timeline,
+  Canvas; the trash's own view first, decision 188; a filtered view offers `QUERY_LAYOUT_CHOICES`,
+  the same without Tabs and Canvas, decision 256). Icons (decision 209) shows the stage's children
+  as icon cells and has no settings beyond `sort` / `group` in data.
 - Grid, on a container (not the trash, whose bin tiles keep 1×2): "Fit to rows"
   (`layoutGridSettings.fit`: Default, Fit rows, Keep sizes → `fit` row / none, decision 217) and
   "Packing" (Default, In order, Fill gaps → `packing` ordered / dense, decision 212) and "Tile
@@ -784,7 +791,8 @@ With `features.notifications` (decisions 103, 126, 128, 129):
   `card.deleted` on permanent delete. The client keeps `GET /me/watches` current via
   `watch.changed` / `watch.deleted`; Watch items show once read. Watching list: title (else
   `watchingCardGone`), "and subtree", "No access" (`inaccessible`), Stop watching.
-- Late capabilities turn these on without remount. Both shells use native `<dialog>` (decision 184).
+- Late capabilities turn these on without remount. Every shell uses native `<dialog>` (decision
+  184).
 
 ### 5.4 Keyboard shortcuts
 
@@ -850,10 +858,11 @@ strings), under a heading and intro:
 - `<main aria-labelledby="<stage H1>">`; panel and breadcrumb `<nav>`s; `classic` adds `<header>`.
   The stage card is not a dialog.
 - Thumbnail `<article aria-labelledby>`; icon tile `<button aria-label="Open <number> <title>">`;
-  `IconButton`s have `aria-label` and `title`. Tiles are named by number and title; crumbs, menu
-  items and switcher options by title. Panel tree rows, `list` layout rows and the panel's Jump to…
-  have no `aria-label`: their content names them (WCAG 2.5.3 Label in Name; a title-only label
-  misses the badge, summary line or shortcut hint shown with it). Never UUIDs.
+  `IconButton`s have `aria-label` and the themed tooltip (§6.4), no native `title`. Tiles are named
+  by number and title; crumbs, menu items and switcher options by title. Panel tree rows, `list`
+  layout rows and the panel's Jump to… have no `aria-label`: their content names them (WCAG 2.5.3
+  Label in Name; a title-only label misses the badge, summary line or shortcut hint shown with it).
+  Never UUIDs.
 - APG: tree view, disclosure, menu button, combobox in a modal.
 - Polite live region: `opened`, `linkCopied`, `moved`, `deleted`, `undid`, `pinned`, `unpinned`,
   sibling-end refusals, "N results", `selectedCount`, and "Assistant: `<tool title>` `<target>`"
@@ -1030,9 +1039,9 @@ Builds target `es2022` (decision 84).
 
 | Limit | Value |
 | --- | --- |
-| Mounted views | focus `full` + children's `thumbnail` + ≤ 6 `icon` each, + docked `full` and its children's thumbnails; nothing at depth ≥ 3; leaves render inside the parent's view |
+| Mounted views | focus `full` + children's `thumbnail` + the `icon`s that fit (below) each, + docked `full` and its children's thumbnails; nothing at depth ≥ 3; leaves render inside the parent's view |
 | First render of a zoom | tiles that fit + one row (4–24); the rest deferred and interruptible |
-| Icons per thumbnail | 6 (12 on a `wide` tile); more children: one fewer + `moreCards` |
+| Icons per thumbnail | the cells that fit the tile's box (`ctx.tile`, decision 215); until it is known 6 (12 on a `wide` tile); more children: one fewer + `moreCards` |
 | `summarize()` | cached per node object |
 | Panel tree | expanded rows only; no virtualisation below 2,000 rows |
 | Note typing | no dropped keys; `setData` per input, saves debounced |
@@ -1056,7 +1065,7 @@ follow them.
 | Area | Keys |
 | --- | --- |
 | Chrome | `addCard`, `addType`, `cardActions`, `cardToolbar`, `copyId`, `idCopied`, `dismissSuggestions`, `suggestedActions`, `open`, `zoomOut`, `share`, `linkCopied`, `moreCards`, `clickToRename`, `copyLinkTitle` |
-| Workspaces | `workspacesGroup`, `newWorkspace`, `manageWorkspaces`, `manageWorkspacesTitle`, `openedWorkspace`, `workspaceNotFound`, `deleteWorkspace`, `deleteWorkspaceConfirm`, `switchToWorkspace`, `newWorkspacePlaceholder`, `addWorkspace`, `activeWorkspaceBadge`, `workspacePending`, `importIntoNew`, `importIntoCurrent` |
+| Workspaces | `workspacesGroup`, `newWorkspace`, `manageWorkspaces`, `manageWorkspacesTitle`, `openedWorkspace`, `workspaceNotFound`, `deleteWorkspace`, `deleteWorkspaceConfirm`, `switchToWorkspace`, `newWorkspacePlaceholder`, `addWorkspace`, `activeWorkspaceBadge`, `workspacePending`, `importIntoNew`, `importIntoCurrent`, `newWorkspaceRootType` |
 | Tenants, members | `tenantsGroup`, `openedTenant`, `tenantPicker`, `workspacesTab`, `membersTab`, `membersScope`, `membersScopeWorkspace`, `membersScopeTenant`, `membersEmpty`, `membersLoading`, `membersYou`, `memberRoleOf`, `memberRemove`, `memberRemoveOf`, `memberInviteEmail`, `memberInviteRole`, `memberInvite`, `memberReadOnly`, `memberInherited`, `membersLastOwner`, `membersLastAdmin`, `membersNotAllowed`, `membersFailed`, `roleMember`, `roleAdmin`, `emptyTenantTitle`, `emptyTenantBody` |
 | Menu, panel | `workspaceMenu`, `workspaceMenuOf`, `navigateGroup`, `themeGroup`, `layoutGroup`, `themeDark`, `themeLight`, `themeSystem`, `switchToDark`, `switchToLight`, `workspaceNav`, `showPanel`, `hidePanel`, `keepPanelOpen`, `resizePanel`, `jumpShort`, `pinnedSection`, `recentSection`, `hiddenPath`, `showHiddenPath`, `layoutCards`, `layoutClassic` |
 | Dock | `dockToSide`, `undock`, `docked`, `showInDock`, `resizeDock` |

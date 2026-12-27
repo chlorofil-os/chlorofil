@@ -382,7 +382,7 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      exported inside `tile` and `layoutOptions` (contract `TileSpan.shape`) — 02-card-types §1,
      §2.1, 07-commands.
 258. **Shape rendering** (Defaulted). The frame keeps the rectangular grid box (placement,
-     insertion line, nest and selection rings, drag ghost, resize outline, zoom) and, for a
+     reorder line, nest and selection rings, drag ghost, resize outline, zoom) and, for a
      shape other than `rect`, loses its own surface: `::before` draws it 3px in (ellipse and
      round ends by `border-radius` with the border, hexagon by a `clip-path` polygon through a
      Tailwind arbitrary value with a drop shadow), `::after` the focus ring along the shape. The

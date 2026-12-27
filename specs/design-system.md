@@ -497,7 +497,7 @@ body.
 
 The `Plus` (Add) action is the **canonical creation surface** — there is no global "new card"
 button (§3.8). Rename: click the title. Move: drag the tile, or the card menu's Move to….
-Labels (`aria-label` and `title`) come from the shell's `strings` ([05-shell §1.2](spec/05-shell.md)).
+Labels (`aria-label` and the tooltip) come from the shell's `strings` ([05-shell §1.2](spec/05-shell.md)).
 
 #### 2.4.5 Card menu
 
@@ -650,7 +650,7 @@ confirms default to Cancel.
 (`danger` fill, its foreground text, hover fill @90%), `ghost` (transparent, hover `muted`);
 padding 8px / 14px, radius `control`, 14/20/500, focus ring (§2.1), disabled @50%. One size; the
 Manage workspaces row overrides it: Rename `ghost` 32px high, horizontal padding 8px, 12px text;
-Delete `ghost` 32px square icon button. Both shells draw it from `buttonBase` and
+Delete `ghost` 32px square icon button. Every shell draws it from `buttonBase` and
 `buttonVariant` (`shell-common/classes.ts`).
 
 ### 2.10 Form controls
