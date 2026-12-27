@@ -30,7 +30,8 @@ import {
   channelValues,
   kindLabel,
   preferenceChannels,
-  withQuietHours,
+  preferencesToSave,
+  quietHoursDraft,
 } from "@/shell-common/notifications";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
@@ -115,7 +116,7 @@ export function NotificationSettings({
     }
   };
   const savePrefs = () =>
-    api.setPreferences(prefs).then((saved) => {
+    api.setPreferences(preferencesToSave(prefs, browserZone())).then((saved) => {
       setPrefs(saved);
       setStatus(strings.preferencesSaved);
     }, fail);
@@ -309,15 +310,15 @@ export function NotificationSettings({
   );
 }
 
-/**
- * `prefs` with its quiet hours changed (shell-common `withQuietHours`), the browser's zone the
- * default.
- */
+/** The browser's time zone, quiet hours' default. */
+const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** The draft with its quiet hours changed (shell-common `quietHoursDraft`). */
 function quiet(
   prefs: NotificationPreferences,
   change: Partial<NonNullable<NotificationPreferences["quietHours"]>>,
 ): NotificationPreferences {
-  return withQuietHours(prefs, change, Intl.DateTimeFormat().resolvedOptions().timeZone);
+  return quietHoursDraft(prefs, change, browserZone());
 }
 
 /**

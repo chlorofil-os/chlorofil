@@ -50,7 +50,8 @@ import {
   channelValues,
   kindLabel,
   preferenceChannels,
-  withQuietHours,
+  preferencesToSave,
+  quietHoursDraft,
 } from "@/shell-common/notifications";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
@@ -236,11 +237,11 @@ export class LitNotificationSettings extends ShellElement {
   }
 
   private setQuiet(change: QuietChange): void {
-    this.prefs = withQuietHours(this.prefs, change, browserZone());
+    this.prefs = quietHoursDraft(this.prefs, change, browserZone());
   }
 
   private readonly savePrefs = () =>
-    void this.api.setPreferences(this.prefs).then((saved) => {
+    void this.api.setPreferences(preferencesToSave(this.prefs, browserZone())).then((saved) => {
       if (!this.alive) return;
       this.prefs = saved;
       this.status = this.strings.preferencesSaved;

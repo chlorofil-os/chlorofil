@@ -38,7 +38,8 @@ import {
   kindLabel,
   type PreferenceChannel,
   preferenceChannels,
-  withQuietHours,
+  preferencesToSave,
+  quietHoursDraft,
 } from "@/shell-common/notifications";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, type WatchRow, watchRows } from "@/shell-common/watches";
@@ -153,10 +154,10 @@ export function useNotificationSettings(
       setPrefs((now) => ({ ...now, digest }));
     },
     setQuiet: (change) => {
-      setPrefs((now) => withQuietHours(now, change, browserZone()));
+      setPrefs((now) => quietHoursDraft(now, change, browserZone()));
     },
     savePrefs: () =>
-      void api.setPreferences(prefs()).then((saved) => {
+      void api.setPreferences(preferencesToSave(prefs(), browserZone())).then((saved) => {
         if (!live) return;
         setPrefs(saved);
         setStatus(strings.preferencesSaved);

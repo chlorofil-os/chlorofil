@@ -326,6 +326,26 @@ export function channelsRefused(error: unknown): boolean {
 }
 
 /**
+ * The settings' draft with its quiet hours changed by `change`: an incomplete one stays, as the
+ * inputs show the draft; `preferencesToSave` drops it. The zone defaults to `zone`.
+ */
+export function quietHoursDraft(
+  prefs: NotificationPreferences,
+  change: Partial<NonNullable<NotificationPreferences["quietHours"]>>,
+  zone: string,
+): NotificationPreferences {
+  return { ...prefs, quietHours: { start: "", end: "", tz: zone, ...prefs.quietHours, ...change } };
+}
+
+/** The settings' draft as it is saved: only complete quiet hours, an empty zone being `zone`. */
+export function preferencesToSave(
+  draft: NotificationPreferences,
+  zone: string,
+): NotificationPreferences {
+  return withQuietHours(draft, draft.quietHours?.tz ? {} : { tz: zone }, zone);
+}
+
+/**
  * `prefs` with its quiet hours changed by `change`: kept only once start, end and time zone are
  * all set (the contract needs the three), else dropped; the zone defaults to `zone` (the
  * browser's).
