@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * A role `<select>` of the Share dialog (spec 06-persistence-sync §9.3), native so keyboard and
- * screen readers behave as everywhere; `change` carries the role picked.
+ * screen readers behave as everywhere; `change` carries the role picked, and the select shows
+ * `value` until that changes (a refused role change).
  */
 import type { PropType } from "vue";
 import type { Role } from "@/core";
@@ -21,6 +22,7 @@ const emit = defineEmits<{ change: [role: Role] }>();
 const onChange = (event: Event) => {
   const next = props.roles.find((role) => role === inputValue(event));
   if (next) emit("change", next);
+  if (event.target instanceof HTMLSelectElement) event.target.value = props.value;
 };
 </script>
 

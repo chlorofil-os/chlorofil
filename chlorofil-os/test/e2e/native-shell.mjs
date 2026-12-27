@@ -95,6 +95,8 @@
  * V61 a change of a card does not mount its icon view again.
  * V62 calendar items and timeline bars keep focus while cards change.
  * V63 a refused cell edit puts a checkbox back.
+ * V64 a refused cell edit puts a select back; V65 a refused role change puts the Share dialog's role
+ * select back (the contract fake as backend).
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -2402,6 +2404,58 @@ try {
       J({ checked }),
     );
   });
+
+  await apart("V64", async (p) => {
+    const { first } = await cellsStage(p, "table", {
+      columns: [{ ref: { fact: "tone" }, label: "Tone", edit: "setTone" }],
+    });
+    const select = p.locator(`main [data-layout-item="${first}"] [data-cell] select`);
+    await select.selectOption("refused");
+    await p.locator("[data-toast-stack] [data-level=error]").waitFor({ timeout: 5000 });
+    await frames(p, 6);
+    const shown = await select.inputValue();
+    R.record(
+      "V64 a table cell's select shows the stored value again when the type refuses the edit",
+      shown === "calm",
+      J({ shown }),
+    );
+  });
+
+  if (want("V65")) {
+    const port = await freePort();
+    const url = `http://127.0.0.1:${port}`;
+    const fake = await startFake(port);
+    const ws = "a0000000-0000-4000-8000-0000000000c5";
+    const lateLog = [];
+    let context;
+    try {
+      await fetch(`${url}/workspaces`, {
+        method: "POST",
+        headers: { Authorization: "Bearer user:a", "Content-Type": "application/json" },
+        body: J({ id: ws, title: "Shared" }),
+      });
+      const query = `?backend=${encodeURIComponent(url)}&ws=${ws}&token=user:a&poll=1`;
+      const opened = await fresh(query, lateLog);
+      context = opened.context;
+      const p = opened.page;
+      await until(async () => !(await call(p, "ui.share.open", { cardId: "root" })).isError);
+      const role = p.getByLabel("Role of a", { exact: true });
+      await role.waitFor({ timeout: 5000 });
+      await role.selectOption("editor");
+      const alert = await p.locator("dialog [role=alert]").innerText({ timeout: 5000 });
+      await frames(p, 20);
+      const shown = await role.inputValue();
+      R.record(
+        "V65 the Share dialog's role select shows the stored role again when a role change is refused",
+        /owner/.test(alert) && shown === "owner",
+        J({ alert, shown }),
+      );
+    } finally {
+      await context?.close().catch(() => {});
+      fake.kill("SIGTERM");
+      log.push(...lateLog.filter((l) => !/Failed to load resource|EventSource/.test(l.text)));
+    }
+  }
 } catch (e) {
   R.record(
     `${SHELL}-shell (threw)`,

@@ -242,6 +242,7 @@ export class LitCellInput extends ShellElement {
     const next = editorValue(this.editor, raw);
     if (textOf(next) === textOf(this.value)) return;
     this.onCommit?.(next);
+    this.requestUpdate();
   }
 
   private readonly stop = (event: Event) => {
@@ -274,10 +275,10 @@ export class LitCellInput extends ShellElement {
           this.commit(inputValue(event));
         }}
       >
-        ${shown === "" ? html`<option value="" selected>—</option>` : nothing}
+        ${shown === "" ? html`<option value="" .selected=${live(true)}>—</option>` : nothing}
         ${options.map(
           (option) =>
-            html`<option value=${option} ?selected=${option === shown}>${option}</option>`,
+            html`<option value=${option} .selected=${live(option === shown)}>${option}</option>`,
         )}
       </select>`;
     }

@@ -72,7 +72,7 @@ function roleSelect(
   >
     ${roles.map(
       (role) =>
-        html`<option value=${role} ?selected=${role === value}>
+        html`<option value=${role} .selected=${live(role === value)}>
           ${roleLabel(strings, role)}
         </option>`,
     )}
