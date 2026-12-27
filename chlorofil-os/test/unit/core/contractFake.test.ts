@@ -123,3 +123,30 @@ describe("private paths on card writes (spec 06-persistence-sync §9.4)", () => 
     expect(own.body["records"]).toMatchObject([{ data: { secret: "s3", n: 2 } }]);
   });
 });
+
+describe("the caller's root role on a workspace (spec 06-persistence-sync §5.5)", () => {
+  it("is on the create's answer and on every listed workspace at L4", async () => {
+    await start("--levels", "L0,L1,L4");
+    const created = await createWorkspace();
+    await grant("b", "viewer");
+    const roles = async (user: string) => {
+      const list = await api(user, "GET", "/workspaces");
+      return (list.body["items"] as { role?: string }[]).map((w) => w.role);
+    };
+    expect(await roles("a")).toEqual(["owner"]);
+    expect(await roles("b")).toEqual(["viewer"]);
+    expect(await roles("admin")).toEqual(["owner"]);
+    expect(created.body["role"]).toBe("owner");
+  });
+
+  it("is absent for a caller with access below the root only", async () => {
+    await start("--levels", "L0,L1,L4");
+    await createWorkspace();
+    await api("a", "POST", `/workspaces/${WS}/cards`, card(CARD));
+    await grant("b", "editor", CARD);
+    const list = await api("b", "GET", "/workspaces");
+    const items = list.body["items"] as object[];
+    expect(items).toHaveLength(1);
+    expect(items[0]).not.toHaveProperty("role");
+  });
+});

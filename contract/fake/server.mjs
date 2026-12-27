@@ -947,7 +947,8 @@ const requireLevel = (level, what) => {
   if (!LEVELS.includes(level)) throw notImplemented(`Level ${level} (${what})`);
 };
 
-const workspaceInfo = (ws) => ({
+/** `ws` as the contract's `Workspace`; at L4 with `user`'s role on the root (absent when none). */
+const workspaceInfo = (ws, user) => ({
   id: ws.id,
   tenantId: ws.tenantId,
   title: ws.records.get("root")?.title ?? "",
@@ -955,6 +956,7 @@ const workspaceInfo = (ws) => ({
   rev: ws.docRev,
   createdAt: ws.createdAt,
   updatedAt: ws.updatedAt,
+  ...(SHARE ? { role: roleOf(ws, user, "root") ?? undefined } : {}),
 });
 
 /* ------------------------------------------------------------------ operations */
@@ -1172,7 +1174,7 @@ function createWorkspace(body, user) {
   if (existing?.records.has("root")) {
     const root = existing.records.get("root");
     if (root.title === body.title && existing.tenantId === tenantId && root.type === rootType) {
-      return { status: 200, body: workspaceInfo(existing) };
+      return { status: 200, body: workspaceInfo(existing, user) };
     }
     throw problem(409, "id-conflict", "Workspace exists with different content");
   }
@@ -1191,7 +1193,7 @@ function createWorkspace(body, user) {
   notifyDirectory(ws.tenantId, ws);
   return {
     status: 201,
-    body: workspaceInfo(ws),
+    body: workspaceInfo(ws, user),
     headers: { Location: `/workspaces/${ws.id}`, ETag: quoted(ws.docRev) },
   };
 }
@@ -3563,7 +3565,7 @@ const ROUTES = [
     const items = [...workspaces.values()]
       .filter((ws) => ws.records.has("root") && hasAccess(ws, c.user))
       .filter((ws) => tenant === null || ws.tenantId === tenant)
-      .map(workspaceInfo);
+      .map((ws) => workspaceInfo(ws, c.user));
     return { status: 200, body: { items, next: null } };
   }],
   ["POST", /^\/workspaces$/, (c) => (requireLevel("L1", "createWorkspace"), createWorkspace(c.body, c.user))],
@@ -3571,8 +3573,7 @@ const ROUTES = [
     requireLevel("L1", "getWorkspace");
     const ws = workspaceOr404(c.m[1]);
     if (!hasAccess(ws, c.user)) throw problem(404, "not-found", "Workspace not found");
-    const role = SHARE ? { role: roleOf(ws, c.user, "root") ?? undefined } : {};
-    return { status: 200, body: { ...workspaceInfo(ws), ...role }, headers: { ETag: quoted(ws.docRev) } };
+    return { status: 200, body: workspaceInfo(ws, c.user), headers: { ETag: quoted(ws.docRev) } };
   }],
   ["DELETE", /^\/workspaces\/([^/]+)$/, (c) => deleteWorkspace(c.req, c.m[1], c.user)],
   ["POST", /^\/workspaces\/([^/]+)\/cards$/, (c) => (requireLevel("L1", "createCard"), createCard(workspaceOr404(c.m[1]), c.body, c.user))],
