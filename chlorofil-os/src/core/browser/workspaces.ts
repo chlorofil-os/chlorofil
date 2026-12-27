@@ -382,8 +382,8 @@ function followUserStream(
  * after the backend answered; until then the directory stays on tenant `local`. With a listener
  * it asks for the capabilities again meanwhile (1 s → 30 s, at once on `online`); when they come
  * (its own fetch or the shared adapter's), it reads `/me` for the principal listeners, follows the
- * user stream and lists again. With `features.directoryEvents` and a listener it follows
- * the user stream: `directory.changed` and a root `membership.changed` of the active tenant
+ * user stream and lists again. A first `/me` that fails is asked again the same way. With
+ * `features.directoryEvents` and a listener it follows the user stream: `directory.changed` and a root `membership.changed` of the active tenant
  * re-list it, a tenant `membership.changed` or a `directory.changed` reads `/me` again for the
  * principal listeners, the first connect re-lists. `tenants` holds the tenant and member
  * operations (decisions 315, 316). The first adapter of the configured workspace shares the
@@ -437,38 +437,51 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     (principal: { readonly me: WorkspaceUser; readonly tenants: readonly TenantEntry[] }) => void
   >();
   const listened = () => entryListeners.size > 0 || principalListeners.size > 0;
-  let unreached = false;
-  let capsRetry: ReturnType<typeof setTimeout> | undefined;
-  let capsBackoff = STREAM_BACKOFF_MIN_MS;
+  let missing: "capabilities" | "me" | null = null;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let backoff = STREAM_BACKOFF_MIN_MS;
   const askAgain = () => {
-    clearTimeout(capsRetry);
-    capsRetry = undefined;
-    if (!unreached || !listened()) return;
+    clearTimeout(retry);
+    retry = undefined;
+    if (!missing || !listened()) return;
+    if (missing === "me") {
+      rereadPrincipal();
+      return;
+    }
     void client.fetchCapabilities().catch(() => {
-      if (unreached && capsRetry === undefined) waitToAsk();
+      if (missing && retry === undefined) waitToAsk();
     });
   };
   const waitToAsk = () => {
-    if (!unreached || !listened() || capsRetry !== undefined) return;
-    const wait = capsBackoff * (0.8 + Math.random() * 0.4);
-    capsBackoff = Math.min(STREAM_BACKOFF_MAX_MS, capsBackoff * 2);
-    capsRetry = setTimeout(askAgain, wait);
+    if (!missing || !listened() || retry !== undefined) return;
+    const wait = backoff * (0.8 + Math.random() * 0.4);
+    backoff = Math.min(STREAM_BACKOFF_MAX_MS, backoff * 2);
+    retry = setTimeout(askAgain, wait);
   };
   const stopAsking = () => {
-    clearTimeout(capsRetry);
-    capsRetry = undefined;
+    clearTimeout(retry);
+    retry = undefined;
     if (typeof window !== "undefined") window.removeEventListener("online", askAgain);
   };
-  /** The backend could not be reached: listeners wait for it (the retry and `online`). */
-  const unreachable = () => {
-    unreached = true;
+  /**
+   * `what` (the capabilities, then the first `/me` answer) could not be read: listeners wait for
+   * it (the retry and `online`).
+   */
+  const waitFor = (what: "capabilities" | "me") => {
+    missing = what;
     if (!listened() || typeof window === "undefined") return;
     window.addEventListener("online", askAgain);
     waitToAsk();
   };
+  /** What was missing has come (or never will). */
+  const arrived = () => {
+    missing = null;
+    backoff = STREAM_BACKOFF_MIN_MS;
+    stopAsking();
+  };
   const capsNow = async () => {
     const caps = client.caps() ?? (await client.fetchCapabilities().catch(() => null));
-    if (!caps) unreachable();
+    if (!caps) waitFor("capabilities");
     return caps;
   };
   const signedIn = () => client.caps()?.auth.some((scheme) => scheme.type !== "none") ?? false;
@@ -493,7 +506,9 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
   /**
    * `GET /me` read into `principal`; the first answer (capabilities without sign-in, or a user)
    * decides whether the listing is scoped and picks the active tenant (decision 313), stored as
-   * the one chosen last for an offline start (decision 321), later ones only refresh it. Without the backend, or with `/me` failing, nothing is decided yet.
+   * the one chosen last for an offline start (decision 321), later ones only refresh it. Without
+   * the backend, or with `/me` failing, nothing is decided yet and it is asked again (`waitFor`),
+   * unless the answer is that nobody is signed in (401) or there is no `/me` (404, 501).
    */
   const readPrincipal = async () => {
     const caps = await capsNow();
@@ -505,9 +520,13 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     const res = await client.request("GET", "/me").catch(() => null);
     if (!res?.ok) {
       void res?.body?.cancel();
+      if (chosen) return principal;
+      if (res && [401, 404, 501].includes(res.status)) arrived();
+      else waitFor("me");
       return principal;
     }
     const read = principalOfMe(await res.json().catch(() => null));
+    if (missing === "me") arrived();
     if (!read) return principal;
     const first = !chosen;
     chosen = true;
@@ -586,9 +605,18 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
         console.warn("ChloroFilOS: the workspace list was not read again.", error);
       });
   };
+  /**
+   * Reads `/me` for the principal listeners; the first answer also sets the tenant to follow and
+   * list. A read that failed before any answer tells nobody: it is tried again.
+   */
   const rereadPrincipal = () => {
+    const first = !chosen;
     void readPrincipal().then((read) => {
+      if (missing === "me") return;
       for (const listener of [...principalListeners]) listener(read);
+      if (!first || !chosen) return;
+      follow();
+      if (entryListeners.size > 0) relist();
     });
   };
   const onEvent = (type: string, data: unknown) => {
@@ -613,9 +641,8 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     stopAsking();
   };
   client.onCapabilities(() => {
-    if (!unreached) return;
-    unreached = false;
-    stopAsking();
+    if (missing !== "capabilities") return;
+    arrived();
     if (!listened()) return;
     void readPrincipal().then((read) => {
       for (const listener of [...principalListeners]) listener(read);
@@ -752,7 +779,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     subscribe: (listener) => {
       entryListeners.add(listener);
       follow();
-      if (unreached) unreachable();
+      if (missing) waitFor(missing);
       return () => {
         entryListeners.delete(listener);
         unfollow();
@@ -761,7 +788,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     subscribePrincipal: (listener) => {
       principalListeners.add(listener);
       follow();
-      if (unreached) unreachable();
+      if (missing) waitFor(missing);
       return () => {
         principalListeners.delete(listener);
         unfollow();
