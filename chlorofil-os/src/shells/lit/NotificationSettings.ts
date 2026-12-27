@@ -114,10 +114,10 @@ function channelFieldInput(
             onChange(inputValue(event));
           }}
         >
-          <option value="" ?selected=${text === ""}></option>
+          <option value="" .selected=${live(text === "")}></option>
           ${(field.options ?? []).map(
             (option) =>
-              html`<option value=${option} ?selected=${text === option}>${option}</option>`,
+              html`<option value=${option} .selected=${live(text === option)}>${option}</option>`,
           )}
         </select>`
       : html`<input
@@ -372,7 +372,7 @@ export class LitNotificationSettings extends ShellElement {
           >
             ${DIGESTS.map(
               (digest) =>
-                html`<option value=${digest} ?selected=${prefs.digest === digest}>
+                html`<option value=${digest} .selected=${live(prefs.digest === digest)}>
                   ${strings.digestOptions[digest]}
                 </option>`,
             )}
@@ -973,7 +973,7 @@ export class LitAddChannel extends ShellElement {
       >
         ${this.choices.map(
           (choice) =>
-            html`<option value=${choice.kind} ?selected=${choice.kind === connector.kind}>
+            html`<option value=${choice.kind} .selected=${live(choice.kind === connector.kind)}>
               ${choice.title}
             </option>`,
         )}

@@ -104,6 +104,7 @@
  * a pointermove of Chromium's own (packaging-criteria.mjs `openSeeded`) ended the hover.
  * V70 a board drop acts on the card it carries, never on one dragged earlier.
  * V71 a runtime field's select follows a change from elsewhere after the user has chosen in it.
+ * V72 the Add channel form's select is empty again after an add (the contract fake as backend).
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -151,9 +152,10 @@ async function fresh(query = "", into = log) {
 }
 
 /**
- * The contract fake (contract/fake/server.mjs) at levels L0–L4 on `port`; resolves to its process.
+ * The contract fake (contract/fake/server.mjs) at levels L0–L4 on `port`, with `args` besides;
+ * resolves to its process.
  */
-function startFake(port) {
+function startFake(port, args = []) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [
       join(REPO, "contract", "fake", "server.mjs"),
@@ -161,6 +163,7 @@ function startFake(port) {
       String(port),
       "--levels",
       "L0,L1,L2,L3,L4",
+      ...args,
     ]);
     const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
     child.stdout.on("data", (chunk) => {
@@ -2775,6 +2778,53 @@ try {
       J({ first, chosen, seen }),
     );
   });
+
+  if (want("V72")) {
+    const port = await freePort();
+    const url = `http://127.0.0.1:${port}`;
+    const fake = await startFake(port, ["--features", "notifications"]);
+    const ws = "a0000000-0000-4000-8000-0000000000c6";
+    const lateLog = [];
+    let context;
+    try {
+      await fetch(`${url}/workspaces`, {
+        method: "POST",
+        headers: { Authorization: "Bearer user:a", "Content-Type": "application/json" },
+        body: J({ id: ws, title: "Channels" }),
+      });
+      const query = `?backend=${encodeURIComponent(url)}&ws=${ws}&token=user:a&poll=1`;
+      const opened = await fresh(query, lateLog);
+      context = opened.context;
+      const p = opened.page;
+      await until(async () => !(await call(p, "ui.notifications.open")).isError);
+      const section = p.locator('[data-sheet="notifications"] [data-section="channels"]');
+      const add = section.locator("[data-add-channel]");
+      await add.locator("select").first().selectOption("ticket-desk");
+      await add.locator('[data-field="queue"] input').fill("OPS");
+      const priority = add.locator('[data-field="priority"] select');
+      for (const value of ["high", "", "high"]) {
+        await priority.selectOption(value);
+        await frames(p, 4);
+      }
+      const chosen = await priority.inputValue();
+      await add.getByRole("button", { name: "Add channel" }).click();
+      await section.locator('[data-channel-kind="ticket-desk"]').waitFor({ timeout: 5000 });
+      await frames(p, 6);
+      const after = {
+        queue: await add.locator('[data-field="queue"] input').inputValue(),
+        priority: await priority.inputValue(),
+      };
+      R.record(
+        "V72 the Add channel form is empty again after an add, its select too when the user had chosen the empty option in it before",
+        chosen === "high" && after.queue === "" && after.priority === "",
+        J({ chosen, after }),
+      );
+    } finally {
+      await context?.close().catch(() => {});
+      fake.kill("SIGTERM");
+      log.push(...lateLog.filter((l) => !/Failed to load resource|EventSource/.test(l.text)));
+    }
+  }
 } catch (e) {
   R.record(
     `${SHELL}-shell (threw)`,
