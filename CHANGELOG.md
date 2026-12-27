@@ -13,7 +13,29 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [0.7.1] - 2026-12-26
 
+### Added
+
+#### Directory and tenancy
+
+- `workspace.directory.create` takes `rootType`; new workspaces default to the mount's.
+- The New workspace form offers the root type when there are several `rootTypes` (string
+  `newWorkspaceRootType`, `WorkspacesHandle.rootType` / `rootTypes`, dev parameter `?rootTypes=`).
+- The palette switches tenants (string `switchToTenant`).
+
+#### Shells
+
+- `HashSyncOptions.onReveal` and `StageController.reveal`, for a leaf's URL.
+- Strings `switcherIn`, `switcherCurrentName`, `resultCount` and `resultCountOne`.
+
+### Changed
+
+#### Directory and tenancy
+
+- Directory tools return `notMember`, `notAllowed` or `refused` instead of `failed`.
+
 ### Fixed
+
+#### Sync and offline
 
 - **Offline start on a backend** (decision 321): the backend directory, started while the backend
   cannot be reached, lists this device's last active workspace (of the tenant chosen last), else the
@@ -22,10 +44,139 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
   `/me`, applies the scoping and the tenant chosen last, follows the user stream and lists again.
   The tenant the first `/me` picks is stored as the one chosen last.
   Leaving tenant `local` shows no "You no longer have access" notice.
-- A principal read that drops the active tenant opens the directory's tenant before the first
-  remaining one.
 - At L3 and L4 an open tab learns of its workspace's deletion: a root tombstone on the stream makes
   the engine pull at once, and the pull meets the 410 (06-persistence-sync §9.6).
+- An offline start with access to only part of a workspace shows the cached cards.
+- An edit made during an offline first load no longer drops the server's cards.
+- `pollMinSeconds` applies after an offline start.
+- Queued moves and deletes are sent after the changes they depend on.
+- A sync reset keeps the workspace on screen until the new copy is complete, and edits made just
+  after it no longer become false conflicts.
+- A refused push is retried while the live stream is open.
+- One change the server refuses no longer blocks later ones. It is undone and listed as not synced.
+- Undoing the creation of an unsent card also removes the unsent cards inside it.
+- `resync()` reads again when the pull it waited for failed.
+- A late push answer no longer overwrites a newer change.
+- "Keep mine" works on a reorder conflict.
+- A notice of refused or dropped changes shows once, not again after a workspace switch.
+- The user stream no longer opens twice after a late failure.
+
+#### Directory and tenancy
+
+- A principal read that drops the active tenant opens the directory's tenant before the first
+  remaining one.
+- A failed first `/me` is retried, so the user no longer stays on tenant `local`.
+- `user.reset` also re-reads the user and tenants.
+- A workspace list arriving during a tenant switch no longer drops workspaces.
+- Delete workspace needs root owner or tenant admin; a refused delete keeps unsaved edits.
+- A refused tenant switch or role change resets its select, in the Share dialog too.
+- With access to only part of a workspace, nothing can be added, moved, pasted or docked at its top
+  level; the tools say why.
+- The Members tab appears when member writes become available while the dialog is open (Web
+  Components, Svelte), and empties its rows on a workspace switch.
+- Changing the role of an email invite, or removing it, acts on its own grant.
+- Import as new keeps the root type, and takes any of the mount's `rootTypes`.
+- The empty state says why the last workspace is gone.
+- Add file creates the card in the workspace it began in.
+- The copy-link dialog's link names the workspace.
+- Web Components: share tools and links turn on when the backend answers late, the inbox follows the
+  active workspace, and an open rename field survives a list change.
+
+#### Shells
+
+- Docking and undocking can be undone and redone. Undoing a delete also brings back the card's dock
+  tab.
+- Docked tabs carry the user's stamp; docking ids and times come from the tool.
+- Dock controls are disabled for users who may only view the root.
+- Moving to a sibling in a hidden dock tab shows that tab. Viewers can open the docked card on show
+  without a refusal.
+- A URL naming a card in a hidden dock tab is put back to the card on the stage.
+- Zoom out skips every docked ancestor.
+- Unchecking Assistant undocks the assistant, not another docked card.
+- A leaf's URL shows its parent and reveals the leaf.
+- A tab closes in a workspace without a trash: it is deleted, after the confirmation Delete asks
+  for, or at once with `layoutOptions.close: "delete"`.
+- The Query card's type picker no longer offers the dock.
+- Queries by `ids` skip template contents and the dock's own cards.
+- A sorted or grouped layout shows every child, also past 500.
+- Shift+click selects a range in the order a table's header sort shows.
+- Creating or moving a card to an index is no longer off by one beside a dock.
+- Archiving the last child removes its number; restoring it brings it back.
+- Restoring a version keeps a move, delete or lock made while it loaded.
+- A card whose `wakeAt` moves on without an edit is woken again.
+- `describe`, `provideContext`, `childPreview`, `fieldsFor` and `queryOf` no longer receive private
+  paths; `queryOf` gets function references resolved.
+- `workspace.card.setPosition` ignores leaf cards and refuses to place one.
+- With `tiles.storage: "parent"`, `setTile` works on cards that carry their own `tile`.
+- Shift+arrow resize stops at the grid's columns.
+- Batch actions refuse new-card titles over 200 characters.
+- A declarative surface that reuses components can no longer hang the page; at most 200 are drawn,
+  each use counted.
+- Templates and bulk Move are disabled when they would be refused.
+- A refused palette command keeps what was typed meanwhile.
+- The switcher and field forms use the shell's strings.
+- Quiet hours can be entered one field at a time, and a refused push read shows in the notification
+  settings.
+- A toolbar entry past the cap keeps its place in the card menu.
+- Web Components:
+  - Table cells, tiles, board lanes, toolbar entries, breadcrumbs and dialog controls keep focus
+    and drafts between draws.
+  - The active tab shows a new view source at once.
+  - A recommended action runs with its current arguments, and a toolbar entry draws its own svg
+    icon.
+  - The field form is disabled when the role drops to viewer.
+  - The panel scrolls the focused card's row into view.
+  - The docked card's placeholder has its card menu.
+  - Down and Up open every menu button's menu, and Plus says when it opens one.
+  - A type's settings view gets the full view context.
+
+#### Native shells
+
+- Reload card loads a lazy view again after its load failed (React, Vue, Svelte, Solid, Lit).
+- A failed lazy view is not loaded again by every card change (Svelte).
+- A docked child on a canvas shows the docked placeholder (React, Vue, Svelte, Solid, Lit).
+- A rename from elsewhere no longer overwrites a title being typed (Vue, Svelte, Solid), nor does an
+  untouched edit undo it (Lit).
+- Enter and Escape during IME composition no longer commit or cancel a title edit (Vue, Svelte,
+  Solid, Lit, Web Components).
+- A tab strip's Plus activates only the card it added; a cancelled link picker no longer makes a
+  later card the active tab (Vue, Svelte, Solid, Lit).
+- Table cells keep a typed draft and focus while other cards change (Solid).
+- Calendar items and timeline bars keep focus while cards change (Solid).
+- A type's icon view stays mounted when its card changes (Solid, Vue).
+- A refused table cell checkbox or select edit shows the stored value again (Vue, Svelte, Lit).
+- Recommended actions no longer show on a card with invalid data, and Settings no longer mounts its
+  type's settings view (Vue, Svelte, Solid, Lit).
+- `ctx.mountFields` draws the runtime fields form (Vue, Svelte, Solid, Lit).
+- Panel rows open their card menu by the hover `⋮` and a long-press (Vue, Svelte, Solid, Lit).
+- A canvas ignores `group` (Vue, Svelte, Solid, Lit).
+- A board or calendar drop acts on the card it carries, not one dragged earlier (Vue, Svelte, Solid,
+  Lit).
+
+#### Contract and fake
+
+- `POST /links/{token}` documents 401.
+- Deleting a workspace drops its pending scheduled notifications, in the fake too.
+- `user.reset` also means re-reading `/me` and the tenant's workspace list.
+- The `card.upserted` examples carry `createdAt`.
+- The README no longer names the `workspaces` mount option.
+- The fake leaves private paths out of card write answers, and ignores values sent there on a
+  create.
+- The fake lists and creates workspaces with the caller's `role`.
+- The fake sends `workspace.reset` after a document `PUT`.
+- The fake's empty pull keeps the request's checkpoint.
+- The fake refuses invalid capabilities in a card patch.
+- The fake gives an import job's cards the importing user's stamps.
+
+#### Specs and docs
+
+- The specs, decisions, README and guides follow the code and the later decisions.
+
+#### E2E harness
+
+- Headed runs park the desktop pointer, and the warm-up follows `E2E_HEADED`, so headed and headless
+  runs see the same input.
+- The dev server serves `/favicon.ico`.
 
 ## [0.7.0] - 2026-12-26
 
