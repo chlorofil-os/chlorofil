@@ -99,10 +99,12 @@ import {
   layoutOrder,
   layoutSource,
   layoutValue,
+  nextTableSort,
   runLayoutCall,
   shiftMonth,
-  sortItems,
   tableColumns,
+  tableRows,
+  type TableSort,
   textOf,
   timeline,
   todayOf,
@@ -258,7 +260,7 @@ export function mountLayout(
   const binTiles = new Map<CardId, { readonly box: HTMLElement; readonly caption: HTMLElement }>();
   const icons = new Map<CardId, IconEntry>();
   let month = currentMonth(new Date(summaryNow()));
-  let sort: { key: string; dir: "asc" | "desc" } | null = null;
+  let sort: TableSort | null = null;
   let grid: { readonly box: HTMLElement; readonly off: Disposable } | undefined;
   let tabsLayout: TabsLayoutHandle | undefined;
   let canvas:
@@ -640,8 +642,7 @@ export function mountLayout(
     all: readonly LayoutItem[],
   ) => {
     const columns = tableColumns(state, all, options, strings, !query);
-    const sortColumn = sort && columns.find((c) => c.key === sort?.key);
-    const shown = sortColumn && sort ? sortItems(state, items, sortColumn, sort.dir) : items;
+    const shown = tableRows(state, items, columns, sort);
     const { selected, active: tab } = selectionNow();
     const head = h(
       "tr",
@@ -661,12 +662,7 @@ export function mountLayout(
             : null,
         );
         button.addEventListener("click", () => {
-          sort =
-            sort?.key !== c.key
-              ? { key: c.key, dir: "asc" }
-              : sort.dir === "asc"
-                ? { key: c.key, dir: "desc" }
-                : null;
+          sort = nextTableSort(sort, c.key);
           draw();
         });
         return h(
@@ -1063,7 +1059,7 @@ export function mountLayout(
   const draw = () => {
     const state = store.getState();
     const source = layoutSource(state, ownerId, spec);
-    ordered = layoutOrder(state, source, spec, strings);
+    ordered = layoutOrder(state, source, spec, strings, sort);
     root.setAttribute("data-layout-count", String(source.items.length));
     const focused = focusedItem(root);
     for (const off of cleanups.splice(0)) off();

@@ -20,10 +20,9 @@ import { CARD_MIME, carriedCard, whenDragEnds } from "@/shell-common/cardDrag";
 import {
   dropAllowed,
   dropCall,
-  type LayoutItem,
+  nextTableSort,
   runLayoutCall,
-  sortItems,
-  type TableColumn,
+  type TableSort,
 } from "@/shell-common/layouts";
 import { createSelectionController, selectionView } from "@/shell-common/selectionController";
 import type { SvelteShell } from "./shell";
@@ -42,6 +41,8 @@ export interface LayoutSelection {
    * selection; `open` runs on Enter. True = handled.
    */
   readonly onItemKey: (event: KeyboardEvent, id: CardId, open: () => void) => boolean;
+  /** The layout's table sort, which `ordered` follows. */
+  readonly table: TableSortState;
 }
 
 /** The DOM element of item `id` in the layout `root`. */
@@ -56,6 +57,7 @@ function itemElement(root: Element | null, id: CardId): HTMLElement | null {
 export function useLayoutSelection(
   shell: SvelteShell,
   ordered: () => readonly CardId[],
+  table: TableSortState,
 ): LayoutSelection {
   const controller = createSelectionController(shell.context);
   onMount(() => controllerStart(controller));
@@ -68,6 +70,7 @@ export function useLayoutSelection(
     get active() {
       return view.active;
     },
+    table,
     setActive: controller.setActive,
     onItemClick: (event, id) => {
       if (!controller.press(ordered(), id, event)) return false;
@@ -206,49 +209,21 @@ export function useLayoutDrop(
   };
 }
 
-/** A table's sort: by which column, which way. */
-export interface TableSort {
-  readonly key: string;
-  readonly dir: "asc" | "desc";
-}
-
-/** A table's sort state and its rows in it. */
+/** A layout's table sort (spec 03-views §3.2): `cycle` is a header button's press. */
 export interface TableSortState {
   readonly sort: TableSort | null;
-  readonly rows: readonly LayoutItem[];
   readonly cycle: (key: string) => void;
 }
 
-/**
- * A table's rows in its sort (spec 03-views §3.2): a header button cycles its column ascending,
- * descending, then the source's order.
- */
-export function useTableSort(
-  state: () => WorkspaceState,
-  items: () => readonly LayoutItem[],
-  columns: () => readonly TableColumn[],
-): TableSortState {
+/** The table sort of one layout (shell-common `nextTableSort`). */
+export function useTableSort(): TableSortState {
   let sort = $state.raw<TableSort | null>(null);
-  const rows = $derived.by(() => {
-    const current = sort;
-    const column = current ? columns().find((c) => c.key === current.key) : undefined;
-    return current && column ? sortItems(state(), items(), column, current.dir) : items();
-  });
   return {
     get sort() {
       return sort;
     },
-    get rows() {
-      return rows;
-    },
     cycle: (key) => {
-      const current = sort;
-      sort =
-        current?.key !== key
-          ? { key, dir: "asc" }
-          : current.dir === "asc"
-            ? { key, dir: "desc" }
-            : null;
+      sort = nextTableSort(sort, key);
     },
   };
 }

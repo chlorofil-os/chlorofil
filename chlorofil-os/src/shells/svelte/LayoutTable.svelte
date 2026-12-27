@@ -8,8 +8,8 @@
   import type { WorkspaceState } from "@/core";
   import { cn } from "@/lib/cn";
   import { focusRing, layoutTable, layoutTh } from "@/shell-common/classes";
-  import type { LayoutItem, TableColumn } from "@/shell-common/layouts";
-  import { type LayoutSelection, useTableSort } from "./layouts.svelte";
+  import { type LayoutItem, type TableColumn, tableRows } from "@/shell-common/layouts";
+  import type { LayoutSelection } from "./layouts.svelte";
   import type { SvelteShell } from "./shell";
   import Icon from "./Icon.svelte";
   import TableRow from "./TableRow.svelte";
@@ -29,11 +29,8 @@
     selection: LayoutSelection;
     label: string;
   } = $props();
-  const table = useTableSort(
-    () => state,
-    () => items,
-    () => columns,
-  );
+  const table = $derived(selection.table);
+  const rows = $derived(tableRows(state, items, columns, table.sort));
   const dirOf = (key: string) => (table.sort?.key === key ? table.sort.dir : undefined);
   const ariaSort = (key: string) => {
     const dir = dirOf(key);
@@ -73,7 +70,7 @@
     </tr>
   </thead>
   <tbody>
-    {#each table.rows as item (item.id)}
+    {#each rows as item (item.id)}
       <TableRow {shell} {state} {item} {columns} {selection} />
     {/each}
   </tbody>

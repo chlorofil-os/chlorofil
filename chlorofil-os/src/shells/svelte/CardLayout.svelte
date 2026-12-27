@@ -18,7 +18,7 @@
   import { layoutFrame, layoutGroupHeading, tabsLayoutFrame } from "@/shell-common/classes";
   import { layoutOrder, layoutSource, tableColumns, valueText } from "@/shell-common/layouts";
   import { layoutItemAt } from "@/shell-common/selection";
-  import { useLayoutSelection } from "./layouts.svelte";
+  import { useLayoutSelection, useTableSort } from "./layouts.svelte";
   import { workspaceCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
   import BulkBar from "./BulkBar.svelte";
@@ -45,8 +45,9 @@
   const workspace = workspaceCurrent(shell.context.store, (now) => now);
   const state = $derived(workspace.current);
   const source = $derived(layoutSource(state, ownerId, spec));
-  const ordered = $derived(layoutOrder(state, source, spec, strings));
-  const selection = useLayoutSelection(shell, () => ordered);
+  const table = useTableSort();
+  const ordered = $derived(layoutOrder(state, source, spec, strings, table.sort));
+  const selection = useLayoutSelection(shell, () => ordered, table);
   const label = $derived(selectNode(state.tree, ownerId)?.title ?? "");
   const query = $derived(spec.source !== "children");
   const grouped = $derived(spec.layout !== "canvas" && !!spec.options?.group);

@@ -761,13 +761,15 @@ export function timeline(
  * The ids of `source` in the order `spec`'s layout draws them (spec 03-views §3.3, decision 201),
  * the order a Shift-click range and ↑/↓ follow: per group, a grid's tiles then its leaf rows; icon
  * cells, list and table rows group by group; a board lane by lane; a calendar by date (a day's "+N
- * more" cards included), then the undated; a timeline's bars as listed.
+ * more" cards included), then the undated; a timeline's bars as listed. `sort`: the header sort of
+ * the layout's table.
  */
 export function layoutOrder(
   state: WorkspaceState,
   source: LayoutSource,
   spec: LayoutSpec,
   strings: ShellStrings,
+  sort: TableSort | null = null,
 ): CardId[] {
   const groups = spec.options?.group ? source.groups.map((g) => g.items) : [source.items];
   const ids = (items: readonly LayoutItem[]) => items.map((i) => i.id);
@@ -780,8 +782,13 @@ export function layoutOrder(
       ]);
     case "icons":
     case "list":
-    case "table":
       return groups.flatMap(ids);
+    case "table": {
+      if (!sort) return groups.flatMap(ids);
+      const children = spec.source === "children";
+      const columns = tableColumns(state, source.items, spec.options, strings, children);
+      return groups.flatMap((items) => ids(tableRows(state, items, columns, sort)));
+    }
     case "board":
       return [
         ...new Set(
@@ -894,6 +901,32 @@ export function sortItems(
     return order === 0 ? a.at - b.at : order;
   });
   return rows.map((r) => r.item);
+}
+
+/** A table's header sort: by which column, which way; every group of the layout sorts by it. */
+export interface TableSort {
+  readonly key: string;
+  readonly dir: "asc" | "desc";
+}
+
+/**
+ * The sort after a press on the header of column `key` (spec 03-views §3.2): ascending, descending,
+ * then none, the source's order.
+ */
+export function nextTableSort(current: TableSort | null, key: string): TableSort | null {
+  if (current?.key !== key) return { key, dir: "asc" };
+  return current.dir === "asc" ? { key, dir: "desc" } : null;
+}
+
+/** A table's rows: `items` in `sort`, else (none, or its column is gone) as they are. */
+export function tableRows(
+  state: WorkspaceState,
+  items: readonly LayoutItem[],
+  columns: readonly TableColumn[],
+  sort: TableSort | null,
+): readonly LayoutItem[] {
+  const column = sort ? columns.find((c) => c.key === sort.key) : undefined;
+  return sort && column ? sortItems(state, items, column, sort.dir) : items;
 }
 
 /**

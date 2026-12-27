@@ -19,10 +19,9 @@ import { CARD_MIME, carriedCard, whenDragEnds } from "@/shell-common/cardDrag";
 import {
   dropAllowed,
   dropCall,
-  type LayoutItem,
+  nextTableSort,
   runLayoutCall,
-  sortItems,
-  type TableColumn,
+  type TableSort,
 } from "@/shell-common/layouts";
 import { createSelectionController, selectionView } from "@/shell-common/selectionController";
 import type { VueShell } from "./shell";
@@ -41,6 +40,8 @@ export interface LayoutSelection {
    * selection; `open` runs on Enter. True = handled.
    */
   readonly onItemKey: (event: KeyboardEvent, id: CardId, open: () => void) => boolean;
+  /** The layout's table sort, which `ordered` follows. */
+  readonly table: TableSortState;
 }
 
 /** The DOM element of item `id` in the layout `root`. */
@@ -55,6 +56,7 @@ function itemElement(root: Element | null, id: CardId): HTMLElement | null {
 export function useLayoutSelection(
   shell: VueShell,
   ordered: () => readonly CardId[],
+  table: TableSortState,
 ): LayoutSelection {
   const controller = createSelectionController(shell.context);
   useControllerStart(controller);
@@ -63,6 +65,7 @@ export function useLayoutSelection(
   return {
     selected: computed(() => view.value.selected),
     active: computed(() => view.value.active),
+    table,
     setActive: controller.setActive,
     onItemClick: (event, id) => {
       if (!controller.press(ordered(), id, event)) return false;
@@ -201,42 +204,19 @@ export function useLayoutDrop(
   };
 }
 
-/** A table's sort: by which column, which way. */
-export interface TableSort {
-  readonly key: string;
-  readonly dir: "asc" | "desc";
+/** A layout's table sort (spec 03-views §3.2): `cycle` is a header button's press. */
+export interface TableSortState {
+  readonly sort: Readonly<Ref<TableSort | null>>;
+  readonly cycle: (key: string) => void;
 }
 
-/**
- * A table's rows in its sort (spec 03-views §3.2): a header button cycles its column ascending,
- * descending, then the source's order.
- */
-export function useTableSort(
-  state: () => WorkspaceState,
-  items: () => readonly LayoutItem[],
-  columns: () => readonly TableColumn[],
-): {
-  readonly sort: Readonly<Ref<TableSort | null>>;
-  readonly rows: ComputedRef<readonly LayoutItem[]>;
-  readonly cycle: (key: string) => void;
-} {
+/** The table sort of one layout (shell-common `nextTableSort`). */
+export function useTableSort(): TableSortState {
   const sort = shallowRef<TableSort | null>(null);
-  const rows = computed(() => {
-    const current = sort.value;
-    const column = current ? columns().find((c) => c.key === current.key) : undefined;
-    return current && column ? sortItems(state(), items(), column, current.dir) : items();
-  });
   return {
     sort,
-    rows,
     cycle: (key) => {
-      const current = sort.value;
-      sort.value =
-        current?.key !== key
-          ? { key, dir: "asc" }
-          : current.dir === "asc"
-            ? { key, dir: "desc" }
-            : null;
+      sort.value = nextTableSort(sort.value, key);
     },
   };
 }

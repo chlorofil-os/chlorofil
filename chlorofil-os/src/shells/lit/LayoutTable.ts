@@ -37,8 +37,9 @@ import {
   type LayoutItem,
   layoutValue,
   runLayoutCall,
-  sortItems,
   type TableColumn,
+  tableRows,
+  type TableSort,
   textOf,
   valueText,
 } from "@/shell-common/layouts";
@@ -60,7 +61,7 @@ export class LitLayoutTable extends ShellElement {
     selection: { attribute: false },
     view: { attribute: false },
     label: { attribute: false },
-    sort: { state: true },
+    sort: { attribute: false },
   };
 
   declare shell: LitShell;
@@ -69,13 +70,8 @@ export class LitLayoutTable extends ShellElement {
   declare selection: LayoutSelection;
   declare view: { readonly selected: readonly CardId[]; readonly active: CardId | undefined };
   declare label: string;
-  declare sort: { readonly key: string; readonly dir: "asc" | "desc" } | null;
+  declare sort: TableSort | null;
   private state: WorkspaceController<WorkspaceState> | undefined;
-
-  constructor() {
-    super();
-    this.sort = null;
-  }
 
   override connectedCallback(): void {
     if (!this.state) {
@@ -83,16 +79,6 @@ export class LitLayoutTable extends ShellElement {
       toolsListen(this, this.shell.context.registry);
     }
     super.connectedCallback();
-  }
-
-  private cycle(key: string): void {
-    const current = this.sort;
-    this.sort =
-      current?.key !== key
-        ? { key, dir: "asc" }
-        : current.dir === "asc"
-          ? { key, dir: "desc" }
-          : null;
   }
 
   private cell(state: WorkspaceState, item: LayoutItem, c: TableColumn): TemplateResult {
@@ -164,8 +150,7 @@ export class LitLayoutTable extends ShellElement {
     const state = this.state?.value;
     if (!state) return nothing;
     const current = this.sort;
-    const column = current ? this.columns.find((c) => c.key === current.key) : undefined;
-    const rows = current && column ? sortItems(state, this.items, column, current.dir) : this.items;
+    const rows = tableRows(state, this.items, this.columns, current);
     const dirOf = (key: string) => (current?.key === key ? current.dir : undefined);
     const headerButton = cn("inline-flex items-center gap-1 rounded-sm", focusRing);
     return html`<table
@@ -189,7 +174,7 @@ export class LitLayoutTable extends ShellElement {
                 data-column=${c.key}
                 class=${headerButton}
                 @click=${() => {
-                  this.cycle(c.key);
+                  this.selection.cycleSort(c.key);
                 }}
               >
                 ${c.label}

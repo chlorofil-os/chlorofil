@@ -24,8 +24,9 @@ import {
   type LayoutItem,
   layoutValue,
   runLayoutCall,
-  sortItems,
   type TableColumn,
+  tableRows,
+  type TableSort,
   textOf,
   valueText,
 } from "@/shell-common/layouts";
@@ -46,6 +47,8 @@ export function LayoutTable({
   state,
   items,
   columns,
+  sort,
+  onSort,
   actions,
   selection,
   label,
@@ -53,21 +56,14 @@ export function LayoutTable({
   state: WorkspaceState;
   items: readonly LayoutItem[];
   columns: readonly TableColumn[];
+  /** The layout's header sort (its drawn order follows it) and a press on column `key`'s header. */
+  sort: TableSort | null;
+  onSort: (key: string) => void;
   actions: CardActions;
   selection: LayoutSelection;
   label: string;
 }) {
-  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
-  const sortColumn = sort ? columns.find((c) => c.key === sort.key) : undefined;
-  const rows = sort && sortColumn ? sortItems(state, items, sortColumn, sort.dir) : items;
-  const cycle = (key: string) =>
-    setSort((current) =>
-      current?.key !== key
-        ? { key, dir: "asc" }
-        : current.dir === "asc"
-          ? { key, dir: "desc" }
-          : null,
-    );
+  const rows = tableRows(state, items, columns, sort);
   return (
     <table
       role="grid"
@@ -90,7 +86,7 @@ export function LayoutTable({
                 <button
                   type="button"
                   data-column={c.key}
-                  onClick={() => cycle(c.key)}
+                  onClick={() => onSort(c.key)}
                   className={cn("inline-flex items-center gap-1 rounded-sm", focusRing)}
                 >
                   {c.label}
