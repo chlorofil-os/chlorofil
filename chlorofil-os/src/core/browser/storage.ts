@@ -4,6 +4,7 @@
  * disposer. One key, the workspace stored as-is in its current shape (0.x: no migrations).
  */
 import { type AuditEntry, type AuditLog, mergeEntries, parseAuditLog } from "../audit";
+import { adoptDocked } from "../dock";
 import {
   type CardId,
   SAVED_STATUS,
@@ -191,7 +192,8 @@ export interface LoadResult {
 export async function loadWorkspace(adapter: StorageAdapter): Promise<LoadResult> {
   try {
     const stored = await adapter.load();
-    return { state: stored ?? initialState, unavailable: false, fresh: stored === null };
+    const state = stored ? adoptDocked(stored) : initialState;
+    return { state, unavailable: false, fresh: stored === null };
   } catch {
     return { state: initialState, unavailable: true, fresh: true };
   }
@@ -384,7 +386,7 @@ export function createPersistence(
     try {
       store.dispatch({
         type: "replaceWorkspace",
-        state: { tree: sameTree ? current.tree : external.tree, ui: nextUi },
+        state: adoptDocked({ tree: sameTree ? current.tree : external.tree, ui: nextUi }),
       });
       measure();
     } finally {

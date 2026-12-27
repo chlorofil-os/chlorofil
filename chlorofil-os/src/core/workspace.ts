@@ -4,7 +4,6 @@
  */
 import { type JsonObject, jsonEqual, type JsonValue } from "./jsonSchema";
 import {
-  DOCK_TYPE,
   type CardId,
   type CardNode,
   type CardSnapshot,
@@ -89,7 +88,6 @@ import {
   pruneDockTree,
   removeDockLink,
   selectDockActiveTargetId,
-  selectDockNode,
 } from "./dock";
 
 /**
@@ -130,7 +128,8 @@ import {
  * the summaries again. `select` sets the multi-selection (spec 03-views §3.3, decision 157): live
  * siblings of one parent, each once; `[]` clears it. `runCardAction` runs a type's action on `ids`
  * (one card, or for a `batch` action several of one type) and applies every changed card's data
- * all-or-nothing as one step (decision 157).
+ * all-or-nothing as one step (decision 157). `dock` carries the id (`linkId`) and stamp of the tab
+ * it may add; without them the id is derived from the card's and the tab is `UNSTAMPED`.
  */
 export type WorkspaceAction = (
   | { type: "focus"; id: CardId }
@@ -170,7 +169,7 @@ export type WorkspaceAction = (
       stamp: Stamp;
     }
   | { type: "togglePanel"; open: boolean }
-  | { type: "dock"; id: CardId; position?: DockPosition }
+  | { type: "dock"; id: CardId; position?: DockPosition; linkId?: CardId; stamp?: Stamp }
   | { type: "undock"; id?: CardId; position?: DockPosition }
   | { type: "activateDockTab"; id: CardId; position?: DockPosition }
   | { type: "setDockWidth"; width: number }
@@ -366,29 +365,13 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
  * The dock slots follow their dock cards (decisions 246, 247): `ui.dockedCardId` /
  * `bottomDockedCardId` name the card the slot shows, the target of its dock card's active link.
  * An active target that is the stage card or no longer dockable loses its link first (the next
- * tab shows; spec 05-shell §1.4: never the stage card). A slot naming a card in no dock card (a
- * stored or imported `ui`) gets a dock card holding it.
+ * tab shows; spec 05-shell §1.4: never the stage card). A slot naming a card in no dock card is
+ * emptied (a stored `ui` gets its dock card on load, `adoptDocked`: here no id is made).
  */
 function syncDockUi(state: WorkspaceState): WorkspaceState {
   let { tree, ui } = state;
   for (const position of ["side", "bottom"] as const) {
     let target = selectDockActiveTargetId(tree, position);
-    const held = selectDocked(ui, position);
-    if (
-      target === undefined &&
-      held !== undefined &&
-      held !== ui.focusId &&
-      selectDockable(tree, held) &&
-      !tree.children.some(
-        (c) => c.type === DOCK_TYPE && c.children.some((l) => linkTargetId(l) === held),
-      )
-    ) {
-      const adopted = dockCardInTree(tree, held, position);
-      if (adopted) {
-        tree = adopted.tree;
-        target = held;
-      }
-    }
     while (target !== undefined && (target === ui.focusId || !selectDockable(tree, target))) {
       tree = removeDockLink(tree, target, position);
       target = selectDockActiveTargetId(tree, position);
@@ -693,7 +676,7 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
         const nextTree = activateDockTabInTree(tree, action.id, position);
         return nextTree === tree ? state : { ...state, tree: nextTree };
       }
-      const res = dockCardInTree(tree, action.id, position);
+      const res = dockCardInTree(tree, action.id, position, action.stamp, action.linkId);
       if (!res) return state;
       const docked = { ...state, tree: res.tree };
       const holdsFocus = selectPath(tree, ui.focusId).some((n) => n.id === action.id);
@@ -821,14 +804,7 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
       const ready = prepareDockRecords(tree, upserts, action.deletes, stamp);
       const nextTree = applyRecords(ready.tree, upserts, ready.deletes, stamp);
       if (!nextTree || nextTree === tree || selectTrashCount(nextTree) > 1) return state;
-      const closed = (["side", "bottom"] as const).filter(
-        (p) => selectDockNode(tree, p) && !selectDockNode(nextTree, p),
-      );
-      const next = {
-        ...state,
-        tree: nextTree,
-        ui: closed.reduce(withoutDocked, repairUi(ui, nextTree, tree, ui.focusId)),
-      };
+      const next = { ...state, tree: nextTree, ui: repairUi(ui, nextTree, tree, ui.focusId) };
       return upserts
         .filter((r) => isDockCardId(r.parentId ?? "") && !selectNode(tree, r.id))
         .reduce((s, tab) => showDockTab(s, tab.id), next);

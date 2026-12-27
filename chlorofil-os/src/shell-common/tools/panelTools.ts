@@ -214,7 +214,7 @@ function registerSideTools(registry: CommandRegistry): (() => void)[] {
       sync: true,
       canCall: ({ cardId }, { state }) => dockProblem(state.tree, cardId),
       handler: ({ cardId }, env) => {
-        env.dispatch({ type: "dock", id: cardId });
+        env.dispatch({ type: "dock", id: cardId, linkId: env.newId(), stamp: env.stamp() });
         return { id: cardId };
       },
       _meta: { "chlorofil/action": "dock", "chlorofil/clientOnly": true },
@@ -285,7 +285,13 @@ function registerSlotTools(registry: CommandRegistry): (() => void)[] {
       sync: true,
       canCall: ({ cardId }, { state }) => dockProblem(state.tree, cardId),
       handler: ({ cardId, position }, env) => {
-        env.dispatch({ type: "dock", id: cardId, position: position ?? "side" });
+        env.dispatch({
+          type: "dock",
+          id: cardId,
+          position: position ?? "side",
+          linkId: env.newId(),
+          stamp: env.stamp(),
+        });
         return { id: cardId };
       },
       _meta: { "chlorofil/action": "dock", "chlorofil/clientOnly": true },
@@ -457,7 +463,7 @@ export function registerAssistantOpen(registry: CommandRegistry, type: string): 
           "The card could not be added",
         );
       }
-      env.dispatch({ type: "dock", id });
+      env.dispatch({ type: "dock", id, linkId: env.newId(), stamp: env.stamp() });
       return { id, created };
     },
     _meta: { "chlorofil/action": "dock", "chlorofil/clientOnly": true },
