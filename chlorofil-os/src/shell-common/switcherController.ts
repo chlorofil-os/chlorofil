@@ -406,7 +406,7 @@ export function createSwitcherController(
         if (session !== ran) return;
         if (!result.isError) closeThen();
         else if (form?.command === current.command) {
-          form = { ...current, error: resultText(strings, result) ?? strings.commandFailed };
+          form = { ...form, error: resultText(strings, result) ?? strings.commandFailed };
           emit();
         }
       });
