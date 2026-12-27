@@ -368,7 +368,8 @@ export interface LayoutColumn { ref: LayoutField; label?: string; edit?: string 
   - Closing a stage tab (× or Delete) follows `layoutOptions.close` (decision 261): `trash`
     (default, `workspace.card.trash`) or `delete` (deleted for good: `workspace.card.trash`, then
     `workspace.card.delete`, which takes the bin item); the container's Settings offers it as
-    "Closing a tab". A dock tab's close always undocks.
+    "Closing a tab". In a workspace without a trash both are `workspace.card.delete`: `trash` asks
+    first as Delete does (05-shell §4.6), `delete` does not. A dock tab's close always undocks.
   - New card button (decision 263): Plus (05-shell §4.2) as an `xs` `IconButton` after the tabs,
     before "+N"; the card it adds becomes the active tab. `layoutOptions.newTab: false` hides it
     ("New card button" in Settings); never in a dock card, left out where Plus is.

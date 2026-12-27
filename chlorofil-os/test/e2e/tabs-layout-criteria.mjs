@@ -17,7 +17,8 @@
  * width go to a menu button whose count is the hidden tabs, its menu lists them and activates one,
  * which then shows in the strip; L10 the new card button (decision 263): Plus in the strip adds a
  * child that becomes the active tab, `layoutOptions.newTab: false` hides it; L11 the active tab
- * survives a reload.
+ * survives a reload; L12 without a trash × asks as the shell's Delete does (05-shell §4.6), then
+ * deletes, and `close: "delete"` deletes at once.
  *
  * Runs on the dev server (BASE_URL, the one setup.mjs starts).
  * Usage: npm run test:e2e -- tabs-layout-criteria   (env: ONLY=L1,L2,..., DEBUG=1, E2E_SHELL=<host>)
@@ -84,14 +85,14 @@ async function create(page, parentId, title, type = "container", data) {
 /**
  * A fresh page with a trash (closing a tab trashes, 05-shell §4.6) and container P in the `tabs`
  * layout (`options` its `layoutOptions`) under the root holding `titles` as children, P on the
- * stage and its strip drawn.
+ * stage and its strip drawn. With `trash: false` the workspace has no trash.
  */
-async function tabsStage({ titles = ["One", "Two", "Three"], options, width } = {}) {
+async function tabsStage({ titles = ["One", "Two", "Three"], options, width, trash = true } = {}) {
   const { context, page } = await fresh(width);
   const { s: root } = await call(page, "workspace.card.list", { parentId: "root" });
-  if (!(root?.cards ?? []).some((c) => c.meta?.type === "trash")) {
-    await create(page, "root", "Trash", "trash");
-  }
+  const own = (root?.cards ?? []).find((c) => c.meta?.type === "trash");
+  if (trash && !own) await create(page, "root", "Trash", "trash");
+  if (!trash && own) await call(page, "workspace.card.delete", { cardId: own.meta.id });
   const data = { layout: "tabs", ...(options ? { layoutOptions: options } : {}) };
   const p = await create(page, "root", "Tabbed", "container", data);
   const ids = [];
@@ -521,6 +522,43 @@ await criterion("L11", async () => {
     J({ stage, sel, shown }),
   );
   await context.close();
+});
+
+await criterion("L12", async () => {
+  const { context, page, ids } = await tabsStage({ trash: false });
+  await create(page, ids[1], "Inside");
+  await tab(page, ids[1]).click();
+  await panelOn(page, ids[1]);
+  await tab(page, ids[1]).locator("[data-tab-close]").click();
+  const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog")).first();
+  await dialog.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
+  const asked = await dialog.isVisible();
+  const kept = await tabIds(page);
+  if (asked) await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await until(async () => !(await exists(page, ids[1])));
+  const shown = await panelOn(page, ids[2]);
+  const after = { left: await tabIds(page), shown, sel: await selected(page) };
+  R.record(
+    "L12a without a trash, × on a tab asks as the shell's Delete does (05-shell §4.6); confirmed, the child is deleted and its right neighbour is active",
+    asked &&
+      J(kept) === J(ids) &&
+      J(after.left) === J([ids[0], ids[2]]) &&
+      after.sel === ids[2] &&
+      after.shown === ids[2],
+    J({ asked, kept, after }),
+  );
+  await context.close();
+  const other = await tabsStage({ trash: false, options: { close: "delete" } });
+  await create(other.page, other.ids[0], "Inside");
+  await tab(other.page, other.ids[0]).locator("[data-tab-close]").click();
+  await until(async () => !(await exists(other.page, other.ids[0])));
+  const left = await tabIds(other.page);
+  R.record(
+    'L12b without a trash, layoutOptions.close "delete" deletes the child at once',
+    J(left) === J(other.ids.slice(1)),
+    J({ left }),
+  );
+  await other.context.close();
 });
 
 consoleCheck(R, log);

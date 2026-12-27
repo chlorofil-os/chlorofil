@@ -33,7 +33,7 @@ import { fill } from "@/shell-common/strings";
 import {
   activateAddedCall,
   activateTabCall,
-  closeTabCalls,
+  closeTab,
   nextTabId,
   partitionTabs,
   type TabItem,
@@ -126,15 +126,8 @@ onBeforeUnmount(() => observer?.disconnect());
 const onActivate = (tab: TabItem) => {
   if (owner.value) void runLayoutCall(registry, strings, activateTabCall(owner.value, tab));
 };
-const onClose = (tab: TabItem) => {
-  const current = owner.value;
-  if (!current) return;
-  void (async () => {
-    for (const call of closeTabCalls(current, tab)) {
-      if (!(await runLayoutCall(registry, strings, call))) return;
-    }
-  })();
-};
+const onClose = (tab: TabItem) =>
+  void closeTab(props.shell.context, props.ownerId, tab, props.shell.actions.requestDelete);
 const onAdd = (id: CardId) => {
   const activate = activateAddedCall(store.getState().tree, props.ownerId, id);
   if (activate) void runLayoutCall(registry, strings, activate);

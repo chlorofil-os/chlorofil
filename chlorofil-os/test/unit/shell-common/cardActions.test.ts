@@ -142,6 +142,29 @@ describe("card actions controller", () => {
     expect(focus).toEqual(["heading"]);
   });
 
+  it("runs a closing tab's call before its confirmed delete, and drops it with a cancelled one", async () => {
+    const { actions, registry, ids } = actionsOf();
+    const calls: string[] = [];
+    registry.onToolCalled(({ detail }) => calls.push(detail.tool));
+    const before = vi.fn(() => ({
+      tool: "workspace.card.rename",
+      args: { cardId: "b", title: "First" },
+    }));
+    actions.requestDelete("a", before);
+    expect(before).not.toHaveBeenCalled();
+    actions.remove("a");
+    await flush();
+    expect(calls).toEqual(["workspace.card.rename", "workspace.card.delete"]);
+    const cancelled = actionsOf();
+    cancelled.actions.requestDelete("a", before);
+    cancelled.actions.requestDelete("a");
+    cancelled.actions.remove("a");
+    await flush();
+    expect(before).toHaveBeenCalledTimes(1);
+    expect(ids("a")).toEqual([]);
+    expect(cancelled.ids("a")).toEqual([]);
+  });
+
   it("Empty trash and History open the shell's dialogs", () => {
     const { actions, dialogs } = actionsOf();
     actions.requestEmptyTrash();

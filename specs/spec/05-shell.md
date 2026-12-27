@@ -653,8 +653,10 @@ One trash, owned by root (decision 159).
   of the trash, no dialog, toast `trashed` with Undo. Refused: root, the trash, a binned card
   (`alreadyInTrash` / `alreadyArchived`), `notDeletable` (`canDelete: false`, `controls.delete:
   "never"`), `intoItself`, `locked`.
-- `workspace.card.delete` needs a direct bin item, trash or archive (`notInTrash` otherwise); the
-  trash card itself only when empty (`trashNotEmpty`).
+- Without a trash, Delete = `workspace.card.delete`, undoable on this device: it asks first
+  (`deleteTitle`), except for a leaf holding its type's default data with no link to it.
+- With a trash, `workspace.card.delete` needs a direct bin item, trash or archive (`notInTrash`
+  otherwise); the trash card itself only when empty (`trashNotEmpty`).
 - Restore (`workspace.card.restore`, any bin): to origin and index (clamped), else end of the bin
   owner (root for the trash) when the origin is gone, binned, locked, full, closed or forbids the
   type (list shows `trashedFrom` "Root"); `singletonExists` disables it.

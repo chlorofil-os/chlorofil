@@ -35,6 +35,7 @@ import { addFromFile } from "./files";
 import type { CardMenuController, CardMenuRequest } from "./menuController";
 import { ADDING_TOOLS, type NewCard, pendingNewCard, takeControlAdd } from "./reveal";
 import type { ShellConfig } from "./strings";
+import type { BeforeDelete } from "./tabsLayout";
 import type { PickerRequest } from "./tools/ui";
 
 /** An editable title on screen (spec 05-shell §4.3). */
@@ -160,9 +161,10 @@ export interface CardActions<O> {
   readonly beginRename: (id: CardId) => void;
   /**
    * Confirmation dialog when needed (spec 05-shell §4.6), then workspace.card.delete; with a
-   * trash, workspace.card.trash without a dialog.
+   * trash, workspace.card.trash without a dialog. `before` (a closing tab's neighbour activation,
+   * spec 03-views §3.1) runs just before the delete, never when it is cancelled.
    */
-  readonly requestDelete: (id: CardId) => void;
+  readonly requestDelete: (id: CardId, before?: BeforeDelete) => void;
   /** The Empty trash dialog, then workspace.trash.empty (spec 05-shell §4.6). */
   readonly requestEmptyTrash: () => void;
   /** workspace.share.copyLink. Resolves false when a fallback dialog was shown instead. */
@@ -271,7 +273,19 @@ export function createCardActionsController<O>(
     },
   );
 
+  let requested: { readonly id: CardId; readonly before: BeforeDelete } | null = null;
   const remove = (id: CardId) => {
+    const first = requested?.id === id ? requested.before() : undefined;
+    requested = null;
+    if (!first) {
+      removeNow(id);
+      return;
+    }
+    void call(first.tool, first.args).then((result) => {
+      if (!result.isError) removeNow(id);
+    });
+  };
+  const removeNow = (id: CardId) => {
     const { tree } = store.getState();
     const neighbour = deleteNeighbour(tree, id);
     void call(deleteToolFor(tree, id), { cardId: id }).then((result) => {
@@ -371,7 +385,8 @@ export function createCardActionsController<O>(
       if (panel.get().floating) void call("ui.panel.toggle", { open: false });
       void call("ui.card.beginRename", { cardId: id });
     },
-    requestDelete: (id) => {
+    requestDelete: (id, before) => {
+      requested = before ? { id, before } : null;
       const request = deleteRequest(store.getState().tree, id);
       if (request === "now") remove(id);
       else if (request) dialogs.confirmDelete(request);

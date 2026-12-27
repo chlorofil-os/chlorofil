@@ -42,7 +42,7 @@ import { runLayoutCall } from "@/shell-common/layouts";
 import { fill } from "@/shell-common/strings";
 import {
   activateTabCall,
-  closeTabCalls,
+  closeTab,
   nextTabId,
   partitionTabs,
   type TabItem,
@@ -122,15 +122,8 @@ export function createTabsLayout(options: {
     if (owner) void runLayoutCall(registry, strings, activateTabCall(owner, tab));
   };
 
-  const closeTab = (tab: TabItem) => {
-    const owner = selectNode(store.getState().tree, ownerId);
-    if (!owner) return;
-    void (async () => {
-      for (const call of closeTabCalls(owner, tab)) {
-        if (!(await runLayoutCall(registry, strings, call))) return;
-      }
-    })();
-  };
+  const onClose = (tab: TabItem) =>
+    void closeTab({ store, registry, config }, ownerId, tab, actions?.requestDelete);
 
   const runAdd = (entry: AddEntry) => {
     pendingAdd = new Set(lastItems.map((item) => item.id));
@@ -232,7 +225,7 @@ export function createTabsLayout(options: {
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
       const tab = lastVisible.find((item) => item.id === currentId);
-      if (tab) closeTab(tab);
+      if (tab) onClose(tab);
     }
   });
 
@@ -258,7 +251,7 @@ export function createTabsLayout(options: {
         label: strings.closeTab,
         className: tabCloseButton,
         attrs: { tabindex: "-1", "data-tab-close": "" },
-        onClick: () => closeTab(current),
+        onClick: () => onClose(current),
       },
       iconResolver,
     );

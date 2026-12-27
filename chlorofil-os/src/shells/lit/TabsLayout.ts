@@ -40,7 +40,7 @@ import { fill } from "@/shell-common/strings";
 import {
   activateAddedCall,
   activateTabCall,
-  closeTabCalls,
+  closeTab,
   nextTabId,
   partitionTabs,
   type TabItem,
@@ -161,16 +161,8 @@ export class LitTabsLayout extends ShellElement {
   }
 
   private onClose(tab: TabItem): void {
-    const state = this.state?.value;
-    if (!state) return;
-    const owner = selectNode(state.tree, this.ownerId);
-    if (!owner) return;
-    const { registry, config } = this.shell.context;
-    void (async () => {
-      for (const call of closeTabCalls(owner, tab)) {
-        if (!(await runLayoutCall(registry, config.strings, call))) return;
-      }
-    })();
+    const { context, actions } = this.shell;
+    void closeTab(context, this.ownerId, tab, actions.requestDelete);
   }
 
   private onKeyDown(visible: readonly TabItem[], event: KeyboardEvent): void {

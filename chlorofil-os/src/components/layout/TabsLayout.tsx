@@ -21,7 +21,7 @@ import {
   selectNode,
   type WorkspaceState,
 } from "@/core";
-import { useCommandRegistry, useToolList, useWorkspace } from "@/bindings/react";
+import { useCommandRegistry, useToolList, useWorkspace, useWorkspaceStore } from "@/bindings/react";
 import { AddButton } from "@/components/card/CardToolbar";
 import { toolbarModel } from "@/shell-common/controls";
 import type { CardActions } from "@/components/cardActions";
@@ -48,7 +48,7 @@ import { fill } from "@/shell-common/strings";
 import { runLayoutCall } from "@/shell-common/layouts";
 import {
   activateTabCall,
-  closeTabCalls,
+  closeTab,
   nextTabId,
   partitionTabs,
   type TabItem,
@@ -70,6 +70,7 @@ const selectTree = (state: WorkspaceState) => state.tree;
  */
 export function TabsLayout({ ownerId, spec, actions }: TabsLayoutProps) {
   const tree = useWorkspace(selectTree);
+  const store = useWorkspaceStore();
   const registry = useCommandRegistry();
   const { strings } = actions.config;
   const owner = selectNode(tree, ownerId);
@@ -138,13 +139,8 @@ export function TabsLayout({ ownerId, spec, actions }: TabsLayoutProps) {
   };
 
   const onClose = (tab: TabItem) => {
-    if (owner) {
-      void (async () => {
-        for (const call of closeTabCalls(owner, tab)) {
-          if (!(await runLayoutCall(registry, strings, call))) return;
-        }
-      })();
-    }
+    const shell = { store, registry, config: actions.config };
+    void closeTab(shell, ownerId, tab, actions.requestDelete);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
