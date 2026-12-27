@@ -499,7 +499,7 @@ export class ChlorofilWorkspace extends ElementBase {
    * the parts, placed per layout and moved when it changes, the dock with them. Focus after a zoom
    * (spec 05-shell §2.1, `stageFocus`): the card just left, its tile or its icon inside the tile on
    * its path (the tile when the icon never shows), once the new stage has mounted its grid;
-   * anything else the stage H1.
+   * anything else the stage H1, unless the new view took focus itself (the trash's highlighted row).
    */
   #shell(boot: Boot, hash: boolean, frame: HTMLElement): void {
     const { store, registry } = boot;
@@ -751,7 +751,10 @@ export class ChlorofilWorkspace extends ElementBase {
     stage.className = "flex min-h-0 min-w-0 flex-1 flex-col";
     const focusStage = () => stage.focusHeading();
     const stageFocus: StageFocus = {
-      toHeading: () => requestAnimationFrame(() => stage.focusHeading()),
+      toHeading: () =>
+        requestAnimationFrame(() => {
+          if (!stage.shadowRoot?.activeElement) stage.focusHeading();
+        }),
       toTile: (target, current) => {
         const attempt = (tries: number) => {
           if (!current()) return;
