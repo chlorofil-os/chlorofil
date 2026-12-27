@@ -4,7 +4,7 @@
  * hooks they reach, and the import flow from the file picker to the import.
  */
 import { describe, expect, it, vi } from "vitest";
-import type { BlobAccess } from "@/core";
+import type { BlobAccess, JsonValue } from "@/core";
 import type { ShareApi } from "@/core/browser/shareClient";
 import { exportFile } from "@/core/exportImport";
 import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID } from "@/core/model";
@@ -157,6 +157,33 @@ describe("shell tools controller", () => {
     await flush();
     expect(cancelled.dialogs.importFailed).not.toHaveBeenCalled();
     expect(cancelled.dialogs.confirmImport).not.toHaveBeenCalled();
+  });
+
+  it("an import as new takes any of the mount's root types, one into the current its own", async () => {
+    const at = new Date("2026-10-01T00:00:00.000Z");
+    const { tree } = build(["x", ROOT_ID]);
+    const note = { ...tree, type: "note", data: { text: "" }, children: [] };
+    const text = JSON.stringify(exportFile(note, at));
+    const file = JSON.parse(text) as JsonValue;
+    const importAsNew = vi.fn(() => Promise.resolve());
+    const offers = { importAsNew, rootTypes: ["container", "note"] };
+    const { tools, registry, dialogs } = toolsOf(offers, () => Promise.resolve(text));
+    tools.start();
+    await registry.callTool("workspace.import", {}, "ui");
+    await flush();
+    expect(dialogs.importFailed).not.toHaveBeenCalled();
+    expect(dialogs.confirmImport).toHaveBeenCalledWith({ file, n: 1, m: 0 });
+    tools.runImport(file, "new");
+    await flush();
+    expect(importAsNew).toHaveBeenCalledTimes(1);
+    expect(registry.checkCall("workspace.import", { file, into: "current" }, "ui")).toMatchObject({
+      code: "invalidImport",
+    });
+    const only = toolsOf({ importAsNew, rootTypes: ["container"] });
+    only.tools.start();
+    expect(only.registry.checkCall("workspace.import", { file }, "ui")).toMatchObject({
+      code: "invalidImport",
+    });
   });
 
   it("a refused import opens the failure notice", async () => {

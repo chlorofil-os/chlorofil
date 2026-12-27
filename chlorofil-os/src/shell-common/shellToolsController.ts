@@ -58,6 +58,8 @@ export interface ShellToolOffers {
    * default) or replaces the current one.
    */
   readonly importAsNew?: ((tree: CardNode) => Promise<void>) | undefined;
+  /** The types the root of an import as new may have: the mount's `rootTypes` (decision 298). */
+  readonly rootTypes?: readonly string[] | undefined;
   /** The backend's blob store (decision 164): `ui.file.add`. */
   readonly blobs?: BlobAccess | undefined;
   /**
@@ -131,7 +133,8 @@ export function createShellToolsController(
     void files.pickImport().then(
       (text) => {
         if (text === null) return;
-        const checked = checkImport(registry, strings, store.getState().tree, text);
+        const { tree } = store.getState();
+        const checked = checkImport(registry, strings, tree, text, options.offers().rootTypes);
         if ("error" in checked) dialogs.importFailed(checked.error);
         else dialogs.confirmImport(checked.pending);
       },
@@ -141,7 +144,7 @@ export function createShellToolsController(
   };
 
   const { controller } = createController<ShellToolsSnapshot>(NOT_READY, (state) => {
-    const { importAsNew, blobs, share } = options.offers();
+    const { importAsNew, rootTypes, blobs, share } = options.offers();
     const stops: Stop[] = [
       registerUiTools(registry, {
         layout,
@@ -160,6 +163,7 @@ export function createShellToolsController(
         flush: () => void persistence.flush(),
         replaced: persistence.replaced,
         ...(importAsNew ? { importAsNew } : {}),
+        ...(rootTypes ? { rootTypes } : {}),
       }),
       downloadFileResults(registry, files.download),
     ];

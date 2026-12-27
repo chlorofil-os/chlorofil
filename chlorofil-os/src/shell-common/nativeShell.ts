@@ -383,6 +383,7 @@ export function createNativeShell(
     },
     offers: () => ({
       importAsNew: handle.importAsNew,
+      rootTypes: handle.rootTypes,
       blobs,
       share: share?.available() ? { api: share, link: shareLinkFor } : null,
     }),

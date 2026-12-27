@@ -464,6 +464,7 @@ export function Shell({
   const offers = useMemo<ShellToolOffers>(
     () => ({
       importAsNew: workspaces?.importAsNew,
+      rootTypes: workspaces?.rootTypes,
       blobs: services ? blobAccessOf(services.blobs) : undefined,
       share: share ? { api: share, link: shareLinkFor } : null,
     }),

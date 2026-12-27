@@ -5,7 +5,8 @@
  * persistence loop, a file picker), so the shell registers them.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
-import type { CardNode } from "@/core/model";
+import { isPlainObject } from "@/core/jsonSchema";
+import { type CardNode, DEFAULT_CARD_TYPE, type WorkspaceState } from "@/core/model";
 import { getCardType } from "@/core/registry";
 import { ToolError } from "@/core/toolResults";
 import {
@@ -13,6 +14,7 @@ import {
   exportFile,
   exportFileName,
   importedUi,
+  type ImportResult,
   parseExportFile,
 } from "@/core/exportImport";
 import { htmlAppProblem } from "@/core/flags";
@@ -36,6 +38,21 @@ export interface TransferToolHooks {
    * workspace and opens it, `into: "new"`, the default then.
    */
   readonly importAsNew?: (tree: CardNode) => Promise<void>;
+  /**
+   * The types a new workspace's root may have (decision 298); absent: the open workspace's.
+   */
+  readonly rootTypes?: readonly string[];
+}
+
+/**
+ * An import file checked against `rootTypes`, the types its root may have (`parseExportFile`): with
+ * another, the refusal names the first.
+ */
+export function parseImport(file: unknown, rootTypes: readonly string[]): ImportResult {
+  const tree = isPlainObject(file) ? file["tree"] : undefined;
+  const type = isPlainObject(tree) ? tree["type"] : undefined;
+  const expected = rootTypes.find((allowed) => allowed === type) ?? rootTypes[0];
+  return parseExportFile(file, expected ?? DEFAULT_CARD_TYPE);
 }
 
 /**
@@ -44,7 +61,7 @@ export interface TransferToolHooks {
  */
 const EXPORT_FILE = {
   description:
-    'A workspace export: { format: "chlorofil.workspace", exportedAt, tree }. Its root must be of the current root\'s type.',
+    "A workspace export: { format: \"chlorofil.workspace\", exportedAt, tree }. Its root must be of the current root's type, or as a new workspace of one of the app's root types.",
 } as const;
 
 /**
@@ -71,8 +88,10 @@ function withoutConversations(node: CardNode): CardNode {
  */
 export function registerTransferTools(
   registry: CommandRegistry,
-  { openImport, flush, replaced, importAsNew }: TransferToolHooks,
+  { openImport, flush, replaced, importAsNew, rootTypes }: TransferToolHooks,
 ): () => void {
+  const rootTypesFor = (into: "new" | "current" | undefined, state: WorkspaceState) =>
+    importAsNew && into !== "current" && rootTypes ? rootTypes : [state.tree.type];
   const offs = [
     registry.register({
       name: "workspace.export",
@@ -129,14 +148,14 @@ export function registerTransferTools(
       /**
        * An imported tree is gated like a created card (`assistant.htmlApps`, spec 08-assistant §4).
        */
-      canCall: ({ file }, env) => {
+      canCall: ({ file, into }, env) => {
         if (file === undefined) {
           const reason = "Invalid arguments: file is required";
           return env.caller === "ui"
             ? true
             : refuse("invalidArguments", reason, { details: reason });
         }
-        const parsed = parseExportFile(file, env.state.tree.type);
+        const parsed = parseImport(file, rootTypesFor(into, env.state));
         if (!parsed.ok) return invalidImport(parsed.error);
         return htmlAppProblem(env, "workspace.import", parsed.tree);
       },
@@ -145,7 +164,7 @@ export function registerTransferTools(
           if (!openImport()) throw new ToolError(refuse("refused", "Import is not available"));
           return null;
         }
-        const parsed = parseExportFile(file, env.state.tree.type);
+        const parsed = parseImport(file, rootTypesFor(into, env.state));
         if (!parsed.ok) {
           throw new ToolError(invalidImport(parsed.error));
         }

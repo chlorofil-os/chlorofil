@@ -11,7 +11,6 @@ import {
   isJsonValue,
   type JsonValue,
   liveChildren,
-  parseExportFile,
   selectDescendantCount,
   selectInBin,
   selectNode,
@@ -28,6 +27,7 @@ import {
   refusalText,
   type ShellStrings,
 } from "./strings";
+import { parseImport } from "./tools/transfer";
 
 /** A delete waiting for its confirmation (spec 05-shell §4.6). */
 export interface PendingDelete {
@@ -111,13 +111,14 @@ export function deleteNeighbour(tree: CardNode, id: CardId): CardNode | undefine
 /**
  * An import file's text checked as `workspace.import` would (spec 06-persistence-sync §3): not JSON
  * (`importNotJson`), refused by the tool's `canCall` (worded by `strings.refusals`), else the
- * confirmation's counts.
+ * confirmation's counts. `rootTypes`: the mount's, which an import as new may have (decision 298).
  */
 export function checkImport(
   registry: CommandRegistry,
   strings: ShellStrings,
   tree: CardNode,
   text: string,
+  rootTypes: readonly string[] = [],
 ): { readonly error: string } | { readonly pending: PendingImport } {
   let raw: unknown;
   try {
@@ -128,7 +129,7 @@ export function checkImport(
   if (!isJsonValue(raw)) return { error: strings.importNotJson };
   const allowed = registry.checkCall("workspace.import", { file: raw }, "ui");
   if (allowed !== true) return { error: refusalText(strings, allowed) };
-  const parsed = parseExportFile(raw, tree.type);
+  const parsed = parseImport(raw, [tree.type, ...rootTypes]);
   if (!parsed.ok) return { error: strings.importNotJson };
   return { pending: { file: raw, n: cardCount(tree), m: cardCount(parsed.tree) } };
 }

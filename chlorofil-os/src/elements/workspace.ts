@@ -652,6 +652,7 @@ export class ChlorofilWorkspace extends ElementBase {
       persistence,
       offers: () => ({
         importAsNew: handle.importAsNew,
+        rootTypes: handle.rootTypes,
         blobs,
         share: share ? { api: share, link: shareLinkFor } : null,
       }),
