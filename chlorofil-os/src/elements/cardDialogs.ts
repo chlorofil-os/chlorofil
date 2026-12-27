@@ -6,6 +6,7 @@
  */
 import {
   type CardId,
+  cardTypeStatus,
   type CommandRegistry,
   type ContextHost,
   getCardType,
@@ -84,8 +85,8 @@ function mountSettingsView(
 /**
  * The Settings dialog of card `id` (spec 05-shell §4.4), opened by `ui.settings.open`: the fixed
  * rows (the UUID with a copy button), the runtime-field form while a schema applies (spec 03-views
- * §3.4), then the type's `views.settings` if it has one. Closes on Escape, the backdrop or Close;
- * focus returns to where it was (the card menu's opener).
+ * §3.4), then the type's `views.settings` if it has one and accepts the card's data. Closes on
+ * Escape, the backdrop or Close; focus returns to where it was (the card menu's opener).
  */
 export function openSettingsDialog(
   host: Element,
@@ -140,7 +141,7 @@ export function openSettingsDialog(
       ),
     );
   }
-  const def = getCardType(node.type);
+  const def = cardTypeStatus(node) === "ok" ? getCardType(node.type) : undefined;
   const viewBox = def?.views.settings
     ? h("div", { "data-chlorofil-card": node.id, class: "mt-4 flex flex-col" })
     : null;

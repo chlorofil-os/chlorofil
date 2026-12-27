@@ -6,7 +6,8 @@
  * timeline bars are selectable as list rows are. C13 / W13 the layout picker's structured controls
  * in each shell (decision 202). W14–W16 a redraw keeps the Web Components
  * shell's controls and tiles: a table cell's draft, mounted tiles, keyboard focus. C14 / W17 a board
- * or calendar drop acts on the card it carries. The unit
+ * or calendar drop acts on the card it carries. C15 / W18 Settings mounts no settings view of the
+ * type on invalid data. The unit
  * side is test/unit/core/{workspace,audit,rules,jsonSchema,navTools}.test.ts (in `npm run check`).
  *
  * Runs on the dev server: the React shell at `/` and `<chlorofil-workspace>` at
@@ -1322,6 +1323,58 @@ await block("C14", "react", async ({ page }) => {
 });
 await block("W17", "wc", async ({ page }) => {
   await carriedDropCheck("W17", page);
+});
+
+async function invalidSettingsCheck(id, page) {
+  await page.evaluate(async () => {
+    const core = await import("/src/core/index.ts");
+    const view = (text) => ({
+      mount: (el) => {
+        el.textContent = text;
+        return { update() {}, unmount() {} };
+      },
+    });
+    const def = {
+      type: "fxls-strict",
+      label: "Strict",
+      icon: { name: "file-text" },
+      defaultData: () => ({ ok: true }),
+      isValid: (d) => typeof d === "object" && d !== null,
+      acceptsChildren: false,
+      summarize: () => ({ text: "strict" }),
+      views: { thumbnail: view("thumb"), full: view("full"), settings: view("own settings") },
+    };
+    const remove = core.registerCardType(def);
+    window.__stricter = () => {
+      remove();
+      core.registerCardType({ ...def, isValid: (d) => d?.ok === true });
+    };
+  });
+  const valid = await create(page, "root", "fxls-strict", { data: { ok: true } });
+  const invalid = await create(page, "root", "fxls-strict", { data: { ok: false } });
+  await page.evaluate(() => window.__stricter());
+  const shows = async (cardId) => {
+    await call(page, "ui.settings.open", { cardId });
+    const dialog = page.locator("dialog:not([data-exit-copy])[open]");
+    await dialog.locator("[data-settings-uuid]").waitFor({ timeout: 4000 });
+    await frames(page, 6);
+    const shown = (await dialog.innerText()).includes("own settings");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached", timeout: 4000 });
+    return shown;
+  };
+  const seen = { valid: await shows(valid), invalid: await shows(invalid) };
+  await R.check(
+    `${id} Settings mounts the type's settings view on data the type accepts, not on invalid data`,
+    () => ({ ok: seen.valid && !seen.invalid, detail: J(seen) }),
+  );
+}
+
+await block("C15", "react", async ({ page }) => {
+  await invalidSettingsCheck("C15", page);
+});
+await block("W18", "wc", async ({ page }) => {
+  await invalidSettingsCheck("W18", page);
 });
 
 consoleCheck(
