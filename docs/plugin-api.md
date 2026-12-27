@@ -68,6 +68,8 @@ tool's `structuredContent` (null when none) or a `Refusal`:
   cardId?, action?, deliverAt?, key? }` — now, or at `deliverAt` (RFC 3339) with no client open;
   the same `key` replaces a pending one. Result `{ status: "delivered" | "scheduled", id?, key?,
   deliverAt?, replaced?, recipients }`. To the whole workspace it asks the user first.
+- `workspace.notify.batch { items }` — 1–500 such notifications in one request; result `{ results,
+  failed }`, one `{ receipt }` or `{ problem }` per item in order.
 - `workspace.notify.cancel { key }` — destructive, so the user confirms; only this card's pending
   notification; `notFound` when none is pending.
 - `workspace.people.list { cardId? }` — `{ items: { id, name, avatarUrl? }[] }` of the people who
@@ -77,7 +79,7 @@ tool's `structuredContent` (null when none) or a `Refusal`:
 `cardId` defaults to the card; another card is `outsideScope`, any other tool `notExposed`;
 without a backend offering notifications the notify tools are `refused` (`params.problem`
 `urn:chlorofil:problem:not-implemented`). Kinds are the app's (`reminder`, `assignment`, …:
-dotted lower-case words). An iframe app gets the same three through `tools/list` / `tools/call`.
+dotted lower-case words). An iframe app gets the same four through `tools/list` / `tools/call`.
 
 ```ts
 const due = await ctx.call("workspace.notify", {
@@ -207,9 +209,11 @@ React: `useLayoutMount(ctx, spec)`. `mountChildGrid(el)` is
 - `source`: `"children"` or a `CardQuery` run in the card's read scope (without the card).
 - `layout`: `grid` (thumbnail tiles), `icons` (every card as an icon cell, auto-fill columns),
   `list` (rows: icon, title, summary line), `table` (a row per card, a column per field; a header
-  sorts), `board` (a lane per value of `options.by`, cards without one in "None"), `calendar` (a
-  month, each card on the day of `options.date`) or `timeline` (a bar from `options.start` to
-  `options.end`). Fields are `{ fact }`, `{ meta }` or `{ field }` (runtime fields, children only).
+  sorts), `tabs` (a tab per card, the active one's full view below), `board` (a lane per value of
+  `options.by`, cards without one in "None"), `calendar` (a month, each card on the day of
+  `options.date`), `timeline` (a bar from `options.start` to `options.end`) or `canvas` (tiles at
+  cells of their own, below). Fields are `{ fact }`, `{ meta }` or `{ field }` (runtime fields,
+  children only).
 - `options`: `sort`, `group` (grid, icons, list, table), `columns: { ref, label?, edit? }[]` (`edit`
   names the item type's action a cell edit calls with `{ value }`), `lanes`, `dropAction` (board and
   calendar: the item type's action a drop calls with `{ value }`: the lane value or the ISO date; a

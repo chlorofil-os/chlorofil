@@ -27,7 +27,8 @@ does not advertise answer 501. Every operation in `openapi.yaml` carries its lev
 
 Optional features at any level, each a flag under `features` in the capabilities: `schemasWrite`,
 `export`, `import`, `importAsync`, `streamTicket`, `assistant`, `activity`, `notifications`,
-`history`. What each needs is in [contract/README.md](../contract/README.md#levels).
+`history`, `directoryEvents`, `tenantCreate`. What each needs is in
+[contract/README.md](../contract/README.md#levels).
 
 ## The smallest backend: L0
 
@@ -78,7 +79,7 @@ mountChlorofil(document.getElementById("root")!, {
 The client reads `GET /capabilities` first and uses only what the backend advertises: document
 mode at L0 and L1, the sync engine from L2, the stream from L3. `pollSeconds` is the interval
 between polls or pulls without a stream (default 30, never below the backend's
-`limits.pollMinSeconds`). A mount with `storage` set ignores `backend`. On
+`limits.pollMinSeconds`). A `directory` option wins over `backend`. On
 `<chlorofil-workspace>` and the framework wrappers the same object goes in `options.backend`
 ([getting-started.md](getting-started.md)).
 

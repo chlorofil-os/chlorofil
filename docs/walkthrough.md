@@ -91,8 +91,8 @@ hash follow.
 3. Reducer: a binned target redirects to its bin (the trash or the archive owner) with `ui.binItem`;
    same focus or docked card = no-op; else sets `focusId`, expands ancestors, updates `recent` —
    `core/workspace.ts` `reduce` case `"focus"` ([01-model §3](../specs/spec/01-model.md))
-4. Hash sync sees `focusId` change and assigns `location.hash = #/c/<uuid>` (one history entry);
-   replaces instead when the left card is gone — `core/browser/history.ts` `createHashSync`
+4. Hash sync sees `focusId` change and assigns `location.hash = #/w/<ws>/c/<uuid>` (one history
+   entry); replaces instead when the left card is gone — `core/browser/history.ts` `createHashSync`
    ([05-shell §2.5](../specs/spec/05-shell.md))
 5. Stage scrolls to top; focus goes to the tile of the card just left when 1–2 levels out, else the
    H1; live region "Opened `<title>`, level n" — `shell/Stage.tsx` `Stage`,
@@ -350,7 +350,9 @@ device is reversed or refused with a warning toast.
 
 - Undo is strictly LIFO: an older entry is never undoable directly, even if it touches unrelated
   cards (`notNewest`).
-- No redo; an undo of an undo is not offered.
+- An undo is not itself undoable. Redo (`workspace.redo`, `Ctrl/Cmd+Shift+Z`) applies the entry the
+  newest undo reversed again, until any other change ends it (`nothingToRedo`)
+  ([07-commands §7.2](../specs/spec/07-commands.md)).
 - Without a backend feed, Activity reads only this device's audit log; with one
   (`ActivitySource`), Undo is still local.
 
@@ -693,7 +695,7 @@ theirs.
    [06-persistence-sync §8](../specs/spec/06-persistence-sync.md))
 3. `ingest` diffs the tree against the current view into wire records with order keys and queues
    them. A card's queued mutation that isn't in flight yet keeps its first `baseRev` and takes the
-   latest record. Shadow, checkpoint and outbox are cached in `localStorage` — `core/sync/engine.ts`
+   latest record. Shadow, checkpoint and outbox are cached in IndexedDB — `core/sync/engine.ts`
    `createSyncEngine` `save`, `ingest`; `core/sync/diff.ts` `recordsOf`, `changesBetween`;
    `core/sync/outbox.ts` `enqueue` ([06-persistence-sync §7](../specs/spec/06-persistence-sync.md)
    step 2)
@@ -705,9 +707,9 @@ theirs.
    the local edit if `current` is gone, and otherwise runs `mergeRecord` — `core/sync/outbox.ts`
    `settle` ([06-persistence-sync §7](../specs/spec/06-persistence-sync.md) step 3)
 6. `mergeRecord` merges per field over the shared `MERGE_FIELDS` (`title`, `autoTitle`, `data`,
-   `capabilities`, `binned`), plus `(parentId, orderKey)` as one `place` field. A field changed on
-   both sides takes the server value, holds the local one and lists the card — `core/sync/merge.ts`
-   `MERGE_FIELDS`; `core/sync/outbox.ts` `mergeRecord`
+   `capabilities`, `tile`, `binned`), plus `(parentId, orderKey)` as one `place` field. A field
+   changed on both sides takes the server value, holds the local one and lists the card —
+   `core/sync/merge.ts` `MERGE_FIELDS`; `core/sync/outbox.ts` `mergeRecord`
    ([06-persistence-sync §7.2](../specs/spec/06-persistence-sync.md))
 7. The conflict list reaches the store as `SyncStatus` (`setSyncStatus`). The "N conflicts"
    indicator opens the dialog. "Keep mine" re-queues the held values against the server's current

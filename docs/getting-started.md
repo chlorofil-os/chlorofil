@@ -78,7 +78,7 @@ Options (`MountOptions`, [09-architecture §5.1](../specs/spec/09-architecture.m
 | `seed` | `(registry) => void \| Promise<void>`: builds a fresh workspace through registry calls |
 | `rootType` | the root card's type in a fresh workspace (default `container`; must be registered) |
 | `rootTypes` | the root types a workspace may have (default `[rootType]`; decision 298); a directory entry's `rootType` picks one |
-| `builtInTypes` | `false`: register none of the built-in types, only the app's (and any of `containerType`, `noteType`, `linkType`, `trashType`, `templatesType`, `queryType`, `fileType`, `assistantType`, `appType`, `activityType` from `@chlorofil-os/react`) |
+| `builtInTypes` | `false`: register none of the built-in types, only the app's (and any of `containerType`, `noteType`, `linkType`, `trashType`, `templatesType`, `queryType`, `fileType`, `assistantType`, `appType`, `activityType`, and `dockType`, which docking needs (decision 285), from `@chlorofil-os/react`) |
 | `flags` | feature flags, each off unless set: `external.webmcp` (WebMCP), `iframe.appTools` (tools an app declares), `assistant.a2ui` (the declarative `a2ui` card), `assistant.htmlApps` (inline-HTML apps from the assistant); dev builds also take `?flags=a,b` |
 | `webmcpTools` | `{ fromOrigins, source? }`: offer the WebMCP tools those origins expose to this page as `workspace.webmcp.list` / `.call`, each origin used only after the user consents (decision 308) |
 | `layout` | `{ default: "cards" \| "classic", userCanChange }` |

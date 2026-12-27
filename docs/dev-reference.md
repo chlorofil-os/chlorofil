@@ -12,7 +12,7 @@ chlorofil/
 ├── docs/          ← plugin API, architecture patterns, getting started, walkthrough, checklists
 └── chlorofil-os/   ← Vite + React + TypeScript + Tailwind app
     ├── src/       ← framework (module map below); src/main.tsx the dev and e2e host (index.html)
-    ├── test/unit/ ← Vitest unit tests: core/ of src/core, shell-common/ of the controllers
+    ├── test/unit/ ← Vitest unit tests: core/, shell-common/, builtins/, bindings/ as in src/
     ├── test/e2e/  ← browser suites; fixtures/host/ the host pages' fixture types and pages
     ├── scripts/   ← build, size, contract, bench and workspace-generator scripts
     └── packages/  ← npm workspaces: @chlorofil-os/{core,react,elements,vue,svelte,solid,lit}
@@ -190,8 +190,8 @@ job once the others pass.
 
 [09-architecture](../specs/spec/09-architecture.md) defines the layers;
 [architecture-patterns](architecture-patterns.md) explains the patterns and where they stop. In
-`chlorofil-os/src/`, each layer imports only from the ones below it (ESLint `no-restricted-imports`
-enforces the boundaries):
+`chlorofil-os/src/`, each layer imports only from ones above it in this list (ESLint
+`no-restricted-imports` enforces the boundaries):
 
 - `core/` — framework-free TypeScript, no dependencies:
   - state: model, reducer (`workspace.ts`) with tree edits (`tree.ts`), refusal rules (`rules.ts`)
@@ -264,7 +264,7 @@ enforces the boundaries):
   vanilla DOM on `core`, `shell-common` and `builtins`, no React (DOM helpers `h`, `iconElement`,
   `iconButton` in `shell-common/dom.ts`; layouts in `layout.ts`, field forms in `fields.ts`); its
   host page is `test/e2e/fixtures/host/elements.html` (dev server only).
-- `wrappers/` — the native wrappers: `<chlorofil-workspace>` as a Vue
+- `wrappers/` — the native wrappers: `<chlorofil-workspace>` as a React (`react.ts`), Vue
   (`vue.ts`), Svelte (`ChlorofilWorkspace.svelte`, typed by `svelte.ts`) and Solid (`solid.ts`)
   `<ChlorofilWorkspace>` and the Lit element `<chlorofil-lit-workspace>` (`lit.ts`), on the
   framework-free `workspace.ts`; shipped in each framework's package, importing

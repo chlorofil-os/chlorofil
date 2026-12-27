@@ -36,6 +36,8 @@ Only with `MountOptions.backend` (`HttpStorageConfig`,
 | `features.activity` | `false` | Switches the `activity` card to the backend feed when signed in with `L1` (`core/browser/services.ts`, `shell-common/activity.ts`). |
 | `features.notifications` | `false` | Enables the inbox bell, per-user stream, notification channels, preferences, and Web Push when signed in (`core/browser/services.ts`). |
 | `features.history` | `false` | Enables server-backed card version history (`GET …/cards/{id}/history`) when `L1` is present (`core/browser/services.ts`). |
+| `features.directoryEvents` | `false` | Follows the user stream for workspace, tenant and membership changes when signed in (`core/browser/workspaces.ts`, decisions 252, 311). |
+| `features.tenantCreate` | `false` | Enables `workspace.tenant.create` (`POST /tenants`, `core/browser/workspaces.ts`, decision 315). |
 | `features.export` | `false` | Declared on the OpenAPI `Capabilities.features` schema (not branched on in client code). |
 | `features.importAsync` | `false` | Declared on the OpenAPI `Capabilities.features` schema (not branched on in client code). |
 
@@ -45,7 +47,7 @@ Only with `MountOptions.backend` (`HttpStorageConfig`,
 | --- | --- | --- |
 | Built-in card types | `true` on JS mounts (`mountChlorofil*`), **none** on `<chlorofil-workspace>` and wrappers (`src/wrappers/*`) | Pass `builtInTypes: false` on JS mounts to register none; on WC/wrappers, register types manually (e.g. `registerBuiltInCardTypes()`) or via `registry` before boot. |
 | AI Assistant | Off (`undefined`, not offered; `ui.assistant.open` unregistered) | Pass `assistant: { provider }`, `assistant: { endpoint }`, or a `backend` advertising `features.assistant` (`false` disables explicitly). |
-| Bottom dock slot | `false` (`dock.bottom` off; side slot only) | Pass `dock: { bottom: true }` (React, WC, Vue, Svelte). |
+| Bottom dock slot | `false` (`dock.bottom` off; side slot only) | Pass `dock: { bottom: true }` (every shell with a dock, decision 247). |
 | Multi-workspace | Always on (decision 250): tenant `local`, the local directory | Pass `directory` (a `WorkspaceDirectory`; `createFixedWorkspaceDirectory(storage)` for one workspace on the app's own keys) and `maxLoaded` (default 5). WC: `directory` prop, `storage-prefix` attribute. |
 | Backend storage / sync | Off (local `localStorage`) | Pass `backend: { baseUrl, workspaceId, ... }`: the backend's directory (a `directory` option wins over `backend`). |
 | Initial seed | None (empty `root` container) | Pass `seed: (registry) => ...` (runs once on fresh boot, headless, not recorded in audit log). |
@@ -54,7 +56,7 @@ Only with `MountOptions.backend` (`HttpStorageConfig`,
 | Custom root type | `"container"` (`DEFAULT_CARD_TYPE`) | Pass `rootType: "<registered-type>"`. |
 | `ShellChrome.cardIdLine` | `false` | Set `chrome: { cardIdLine: true }` to show UUID line under full-view titles. |
 | `ShellChrome.openGlyph` | `false` | Set `chrome: { openGlyph: true }` to show the decorative maximize glyph on icon cells and preview rows. |
-| `tabs` close action | `"trash"` (`layoutOptions.close` unset) | Set container `layoutOptions.close = "delete"` to purge immediately after trashing. |
+| `tabs` close action | `"trash"` (`layoutOptions.close` unset) | Set container `layoutOptions.close = "delete"` to delete the closed child for good instead of leaving it in the trash. |
 | Debug overlays | `[]` (`ui.debugModes` unset) | Toggle `"grid"` / `"spacing"` in the `debug` card (`ui.debug.set`). |
 | Tool approval policy | `undefined` (every confirming non-`ui` call prompts) | Pass `confirm: { allow: [{ caller, tools }] }` on `BootOptions` / `MountOptions`. |
 | Other origins' WebMCP tools | `undefined` (none offered) | Pass `webmcpTools: { fromOrigins: ["https://tools.example"] }` on `BootOptions` / `MountOptions`: `workspace.webmcp.list` / `.call`, the first call to an origin asks the user's consent (`core/browser/webmcpTools.ts`, decision 308). |
@@ -81,7 +83,7 @@ Only with `MountOptions.backend` (`HttpStorageConfig`,
 | --- | --- | --- |
 | Workspace and audit keys (local) | `chlorofil:workspace:<id>`, `chlorofil:audit:<id>` | `core/browser/workspaces.ts` |
 | Directory keys (local) | `chlorofil:tenant:active`, `chlorofil:tenant:local:workspaces`, `chlorofil:tenant:local:workspaces:active`; device prefs `chlorofil:device` | `core/browser/workspaces.ts` |
-| Directory keys (backend) | `chlorofil:tenant:local:workspaces:opened`, `chlorofil:tenant:local:workspaces:active` | `core/browser/workspaces.ts` |
+| Directory keys (backend) | `chlorofil:tenant:active`, `chlorofil:tenant:<t>:workspaces:opened`, `chlorofil:tenant:<t>:workspaces:active` (`<t>` is `local` until `/me` answers, decision 313) | `core/browser/workspaces.ts` |
 | Multi-workspace `maxLoaded` | `5` workspaces (`MAX_LOADED`) | `shell-common/workspacesBoot.ts` |
 | Persistence debounce / max wait | `300 ms` trailing / `2000 ms` max wait; flushes on `visibilitychange` (hidden) and `pagehide` | `core/browser/storage.ts` (`createPersistence`) |
 | Persisted size warning | `4 MiB` (`4,194,304` UTF-16 code units, `PERSISTED_SIZE_WARNING`) | `core/persistedSize.ts` |

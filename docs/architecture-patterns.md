@@ -340,7 +340,7 @@ files and names, not line numbers. Paths are relative to `chlorofil-os/src/`.
   - `planUndo` also refuses when a card the entry created has gained children since: undoing
     the create would silently delete them.
   - The 1MB size check uses per-entry serialised lengths cached in a `WeakMap`.
-  - Two tabs share `chlorofil:audit:local`: `save` merges the stored log with this tab's by id
+  - Two tabs share `chlorofil:audit:<id>`: `save` merges the stored log with this tab's by id
     (an entry undone in either copy stays undone), so a tab never erases the other's history.
     Each tab's in-memory log holds only what it loaded plus its own calls, so "Changed since" fires
     when another tab edited the same card.
@@ -463,8 +463,9 @@ files and names, not line numbers. Paths are relative to `chlorofil-os/src/`.
 
 - **What:** `fromReact(Component)` turns a React component taking `{ ctx }` into a DOM-level
   `CardView` with its own React root ([03-views §2](../specs/spec/03-views.md)).
-- **Where:** `adapters/react.ts`; the built-in types (`builtins/*`, framework-free) and the host's
-  fallback and worded views use it.
+- **Where:** `adapters/react.ts`; an application's React card types and the React shell's fallback
+  views (`components/host/CardViewHost.tsx`) use it. The built-in types (`builtins/*`) are
+  framework-free DOM and do not.
 - **Why:** the view contract is DOM-level so any framework can render a card
   ([03-views §2.1](../specs/spec/03-views.md)); a React view gets no React context from the shell.
   `flushSync` makes `mount` and `update` complete on return, so a render error reaches the host as
@@ -530,12 +531,12 @@ files and names, not line numbers. Paths are relative to `chlorofil-os/src/`.
 
 - **What:** notices are a `ui`-only queue in the workspace store, posted by `ui.notify` (from the
   shell, `ctx.notify`, an app's `chlorofil/notify`) and removed by `ui.notify.dismiss`; every
-  shell shows them as toasts through `shell-common/toasts.ts`. The activity dialog reads an
+  shell shows them as toasts through `shell-common/toasts.ts`. The activity card reads an
   `ActivitySource` (`shell-common/activity.ts`): `localActivity` over the audit log, or
   `serverActivity` over a backend's feed.
 - **Why:** [05-shell §5](../specs/spec/05-shell.md): one channel for every poster, never persisted,
   exported or logged ([07-commands §7](../specs/spec/07-commands.md)); a toast action is a registry
-  call as the poster's caller. A backend feed plugs in as an `ActivitySource`, the dialog unchanged.
+  call as the poster's caller. A backend feed plugs in as an `ActivitySource`, the card unchanged.
 - **Do not extend:** no second notification path in a shell; Undo in activity stays local
   (offered only while `workspace.undo` with the entry's `auditId` would run).
 

@@ -29,17 +29,17 @@ This repository is the framework only. "OS" means a workspace shell, not an oper
   shells on the same core and the same conformance suites
   ([10-shell-conformance](specs/spec/10-shell-conformance.md)). Angular uses the Web Components
   shell.
-- **Layouts:** grid with resizable tiles, icons, list, table, board, calendar, timeline; a side
-  and a bottom dock.
+- **Layouts:** grid with resizable tiles, icons, list, table, tabs, board, calendar, timeline,
+  canvas; a side and a bottom dock.
 - **Built-in card types:** container, note, link, filtered view, file, app (sandboxed iframe),
-  assistant, templates, trash, activity, keyboard shortcuts.
+  assistant, templates, trash, activity, keyboard shortcuts, tool approvals, debug.
 - **Storage:** `localStorage`, or a backend through the HTTP adapter ([contract/](contract/),
   levels L0–L5: document, tree, sync, stream, share, blobs). The repository ships the contract
   and a test fake, no production backend.
 - **Assistant:** the card, the turn loop and the provider interface; the model is the
   application's ([docs/assistant-guide.md](docs/assistant-guide.md)).
-- **Packages:** `@chlorofil-os/{core,react,elements,vue,svelte,solid,lit}`, published to GitHub
-  Packages from a release tag.
+- **Packages:** `@chlorofil-os/{core,react,elements,vue,svelte,solid,lit}`, published to npm
+  from a release tag.
 
 Every decision in force: [specs/plan/decisions.md](specs/plan/decisions.md).
 

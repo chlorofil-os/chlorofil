@@ -25,7 +25,8 @@ change when cards move; links do not, because each card also has a permanent id.
 - **Zoom out:** the Zoom out button, `Escape`, `Alt+↑`, or a crumb in the breadcrumb.
 - **Siblings:** `Alt+,` and `Alt+.` open the previous and next sibling.
 - **Back and forward:** the browser's buttons, or `Ctrl/Cmd+[` and `Ctrl/Cmd+]`. Every card has
-  its own URL (`#/c/<id>`), so links and bookmarks work.
+  its own URL (`#/w/<workspace>/c/<id>`), so links and bookmarks work; the shorter `#/c/<id>` opens
+  the card in the last active workspace.
 
 ### Breadcrumb
 
@@ -96,8 +97,9 @@ the selection.
 
 ### Undo
 
-`Ctrl/Cmd+Z` undoes the last change to the workspace (inside a text field, typing). Toasts for
-deletes and archives carry an Undo button. The Activity card lists recent changes and who made them.
+`Ctrl/Cmd+Z` undoes the last change to the workspace (inside a text field, typing), and
+`Ctrl/Cmd+Shift+Z` redoes it until you change something else. Toasts for deletes and archives carry
+an Undo button. The Activity card lists recent changes and who made them.
 
 ## Layouts
 
@@ -109,9 +111,11 @@ A container shows its children in the layout picked in its Settings view:
 | Icons | every card as an icon cell |
 | List | one row per card: icon, title, summary |
 | Table | one row per card, one column per field; a header sorts |
+| Tabs | a tab per card, the active card open below the tabs |
 | Board | a lane per value of a chosen field; dragging a card to a lane sets the value |
 | Calendar | a month, each card on the day of a chosen date field |
 | Timeline | a bar per card from a start to an end date |
+| Canvas | tiles where you put them, overlapping if you like; drag a tile's move handle |
 
 Board, Calendar and Timeline read fields that the cards' types publish, so they are useful with an
 application's card types.
@@ -126,7 +130,7 @@ adds a top bar and keeps the navigation panel open.
 | Container | holds other cards; its tile shows the count and sums of its children's numbers |
 | Note | plain text; `[[<card id>]]` embeds a live reference to another card |
 | Link | points at another card and shows its summary |
-| Filtered view | lists cards matching filters, live, in any layout; its badge is the match count |
+| Filtered view | lists cards matching filters, live, in any layout but Tabs and Canvas; its badge is the match count |
 | File | an uploaded file with preview and download (needs a backend that stores files) |
 | App | a small web app in a sandboxed frame |
 | Assistant | a conversation with an AI assistant that works on the cards around it (when the application provides a model) |
@@ -134,6 +138,8 @@ adds a top bar and keeps the navigation panel open.
 | Trash | deleted cards, until they are purged |
 | Activity | recent changes, with Undo on the newest |
 | Keyboard shortcuts | every shortcut, and the switch for single-key shortcuts |
+| Tool approvals | what assistants and apps may do without asking you, and where to take it back |
+| Debug | overlays that draw the grid and the spacing, and a command runner |
 
 ## Trash and archive
 
@@ -148,7 +154,8 @@ adds a top bar and keeps the navigation panel open.
 
 `⋯` opens the workspace menu:
 
-- **Navigate:** Jump to card, show or hide the panel, Templates, Activity, Keyboard shortcuts.
+- **Navigate:** Jump to card, show or hide the panel, Templates, Activity, Keyboard shortcuts, Tool
+  approvals, Debug.
 - **View:** theme (light, dark, system) and the shell layout.
 - **Data:** Export, Export as Markdown, Import.
 - **Assistant**, when the application provides one.
@@ -158,8 +165,8 @@ adds a top bar and keeps the navigation panel open.
 
 - **Export** downloads the whole workspace as `chlorofil-workspace-YYYY-MM-DD.json`.
 - **Export as Markdown** downloads it as one outline.
-- **Import** replaces the current workspace with the file's after a confirmation; it never
-  merges.
+- **Import** opens the file as a new workspace, or replaces the current one, as you choose; it
+  never merges.
 
 Without a backend the workspace lives in this browser's storage only, so an export is the backup.
 
@@ -177,6 +184,7 @@ Without a backend the workspace lives in this browser's storage only, so an expo
 | `Alt+,` / `Alt+.` | shell | previous / next sibling |
 | `Ctrl/Cmd+[` / `Ctrl/Cmd+]` | shell | back / forward |
 | `Ctrl/Cmd+Z` | shell | undo |
+| `Ctrl/Cmd+Shift+Z` | shell | redo |
 | `Enter` / `Space` | tile, row | open |
 | `F2` | tile | rename |
 | `Ctrl/Cmd+D` | tile | duplicate |
