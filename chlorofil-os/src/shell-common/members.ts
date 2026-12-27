@@ -42,6 +42,14 @@ function grantMember(grant: Grant): MemberEntry {
   };
 }
 
+/** The listed member `userId`'s own root grant: a user's, or an invited email's. */
+async function ownGrant(share: ShareApi, userId: string): Promise<Grant | undefined> {
+  return (await share.grants(ROOT_ID)).find((grant) => {
+    const member = grantMember(grant);
+    return member.id === userId && !member.inherited;
+  });
+}
+
 /** No own root grant of `userId` to remove (decision 316). */
 const NO_GRANT: Refusal = refuse("notMember", "They hold no role of their own on this workspace");
 
@@ -55,13 +63,12 @@ export function rootMembers(share: ShareApi | undefined, self: MemberClient): Me
     list: async () => (await share.grants(ROOT_ID)).map(grantMember),
     invite: async (email, role) =>
       grantMember(await share.grant(ROOT_ID, { kind: "email", email }, role as Role)),
-    setRole: async (userId, role) =>
-      grantMember(await share.grant(ROOT_ID, { kind: "user", id: userId }, role as Role)),
+    setRole: async (userId, role) => {
+      const principal = (await ownGrant(share, userId))?.principal ?? { kind: "user", id: userId };
+      return grantMember(await share.grant(ROOT_ID, principal, role as Role));
+    },
     remove: async (userId) => {
-      const own = (await share.grants(ROOT_ID)).find(
-        (g) =>
-          g.principal.kind === "user" && g.principal.id === userId && g.inheritedFrom === undefined,
-      );
+      const own = await ownGrant(share, userId);
       if (!own) throw new ToolError(NO_GRANT);
       await share.revokeGrant(ROOT_ID, own.id);
     },
