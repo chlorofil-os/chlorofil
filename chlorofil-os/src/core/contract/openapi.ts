@@ -100,7 +100,8 @@ export interface paths {
     /**
      * Delete a workspace and tombstone its cards.
      * @description Needs `owner` on the root (a tenant admin holds it) at L4, else any writer. Afterwards every
-     *     `/workspaces/{ws}…` operation answers 410 `workspace-gone`.
+     *     `/workspaces/{ws}…` operation answers 410 `workspace-gone`. The workspace's pending
+     *     scheduled notifications are dropped, never delivered.
      */
     delete: operations["deleteWorkspace"];
     options?: never;

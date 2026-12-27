@@ -544,7 +544,8 @@ paths:
       summary: Delete a workspace and tombstone its cards.
       description: |
         Needs `owner` on the root (a tenant admin holds it) at L4, else any writer. Afterwards every
-        `/workspaces/{ws}…` operation answers 410 `workspace-gone`.
+        `/workspaces/{ws}…` operation answers 410 `workspace-gone`. The workspace's pending
+        scheduled notifications are dropped, never delivered.
       x-chlorofil-level: L1
       parameters:
         - $ref: "#/components/parameters/IfMatchOptional"
