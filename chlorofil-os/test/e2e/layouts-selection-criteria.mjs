@@ -8,7 +8,7 @@
  * shell's controls and tiles: a table cell's draft, mounted tiles, keyboard focus. C14 / W17 a board
  * or calendar drop acts on the card it carries. C15 / W18 Settings mounts no settings view of the
  * type on invalid data. C16 the form of `ctx.mountFields` is disabled on a card the caller may only
- * view. The unit
+ * view; C19 it speaks the app's strings. The unit
  * side is test/unit/core/{workspace,audit,rules,jsonSchema,navTools}.test.ts (in `npm run check`).
  *
  * Runs on the dev server: the React shell at `/` and `<chlorofil-workspace>` at
@@ -1378,7 +1378,11 @@ await block("W18", "wc", async ({ page }) => {
   await invalidSettingsCheck("W18", page);
 });
 
-await block("C16", "react", async ({ page }) => {
+/**
+ * Focuses a new card whose full view hands an element to `ctx.mountFields`, its schema one text
+ * field `note`; resolves to that field's input, drawn.
+ */
+async function formedStage(page) {
   await page.evaluate(async () => {
     const core = await import("/src/core/index.ts");
     const thumbnail = { mount: () => ({ update() {}, unmount() {} }) };
@@ -1414,6 +1418,11 @@ await block("C16", "react", async ({ page }) => {
   await focus(page, await create(page, parent, "fxls-formed"));
   const input = page.locator('main [data-form-place] input[data-field="note"]');
   await input.waitFor({ timeout: 4000 });
+  return input;
+}
+
+await block("C16", "react", async ({ page }) => {
+  const input = await formedStage(page);
   const editor = await input.isDisabled();
   const viewer = await until(async () => {
     await page.evaluate(() =>
@@ -1434,6 +1443,20 @@ await block("C16", "react", async ({ page }) => {
     "C16 ctx.mountFields draws disabled controls on a card the caller may only view, working ones otherwise",
     () => ({ ok: !editor && !!viewer, detail: J({ editor, viewer }) }),
   );
+});
+
+await block("C19", "react", async ({ page }) => {
+  const url = new URL(page.url());
+  url.searchParams.set("strings", J({ fieldsHeading: "Angaben" }));
+  await page.goto(url.href, { waitUntil: "load" });
+  await page.waitForFunction(() => !!window.__fxls?.registry(), null, { timeout: 15000 });
+  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
+  await formedStage(page);
+  const heading = await page.locator("main [data-form-place] [data-fields-form] h3").innerText();
+  await R.check("C19 the form of ctx.mountFields speaks the app's strings", () => ({
+    ok: heading === "Angaben",
+    detail: J({ heading }),
+  }));
 });
 
 consoleCheck(

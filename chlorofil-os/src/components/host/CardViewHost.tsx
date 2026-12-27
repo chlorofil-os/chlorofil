@@ -498,7 +498,9 @@ function MountedView<S extends HostSize>({
       {tiles.map((p) =>
         createPortal(<InlineTile id={p.what} strings={strings} />, p.el, String(p.key)),
       )}
-      {forms.map((p) => createPortal(<FieldsForm cardId={id} />, p.el, String(p.key)))}
+      {forms.map((p) =>
+        createPortal(<FieldsForm cardId={id} strings={strings} />, p.el, String(p.key)),
+      )}
       {drawnIcons.map((p) => {
         const Icon = resolveIcon(p.what.icon);
         return createPortal(
