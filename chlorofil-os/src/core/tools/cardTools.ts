@@ -610,7 +610,10 @@ export function registerCardTools(
       handler: ({ cardId, ...ask }, env) => {
         const plan = planTile(env.state, env.tiles, cardId, ask, env.stamp(), env.tileBreakpoint);
         if (isRefusal(plan)) throw new ToolError(plan);
-        if (plan.action) commit(env, plan.action, "The tile size could not be set");
+        let { state } = env;
+        for (const action of plan.actions) {
+          state = commit(env, action, "The tile size could not be set", state);
+        }
         const { span, shape, breakpoint } = plan;
         return { id: cardId, cols: span.cols, rows: span.rows, shape, breakpoint };
       },

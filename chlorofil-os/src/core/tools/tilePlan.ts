@@ -1,7 +1,7 @@
 /**
  * `workspace.card.setTile` worked out on a state (decisions 214, 257, 260; spec 07-commands): the
  * span, shape and breakpoint asked for checked against the card, its parent's grid and the mount's
- * `tiles`, and the one action that stores them where `tiles.storage` keeps them. Pure, no DOM.
+ * `tiles`, and the actions that store them where `tiles.storage` keeps them. Pure, no DOM.
  */
 import { jsonEqual } from "../jsonSchema";
 import type { CardId, CardNode, Stamp, WorkspaceState } from "../model";
@@ -48,11 +48,11 @@ export interface TileAsk {
 }
 
 /**
- * A worked-out `setTile`: the action (none when nothing changes) and what the tile then resolves
- * to at the breakpoint written.
+ * A worked-out `setTile`: the actions, in order (none when nothing changes), and what the tile then
+ * resolves to at the breakpoint written.
  */
 export interface TilePlan {
-  readonly action?: WorkspaceAction;
+  readonly actions: readonly WorkspaceAction[];
   readonly span: TileSpan;
   readonly shape: TileShape;
   readonly breakpoint: string;
@@ -133,7 +133,7 @@ function invalid(cardId: CardId, details: string): Refusal {
 }
 
 /**
- * `workspace.card.setTile` worked out on `state` (decisions 214, 257, 260): the action that stores
+ * `workspace.card.setTile` worked out on `state` (decisions 214, 257, 260): the actions that store
  * the span, shape or reset where `tiles.storage` keeps them (none when it is already so) and what
  * the tile then resolves to; or the refusal: the card missing or the root (`notResizable`), in a
  * bin or locked, the parent locked when it stores them, a type with `resizable: false`
@@ -191,8 +191,8 @@ export function planTile(
     shape: ask.shape,
     breakpoint,
   };
-  const plan = (n: CardNode, g: TileGrid, action?: WorkspaceAction): TilePlan => ({
-    ...(action ? { action } : {}),
+  const plan = (n: CardNode, g: TileGrid, actions: readonly WorkspaceAction[] = []): TilePlan => ({
+    actions,
     span: clampTileSpan(requestedTileSpan(n, def, at(g), tiles), limits),
     shape: resolveTileShape(n, def, tiles, g),
     breakpoint,
@@ -203,22 +203,29 @@ export function planTile(
     const tile = nextOverride(node.tile, below, resolveTileShape(bare, def, tiles, grid), edit);
     const after = tile ? { ...bare, tile } : bare;
     if (sameTileOverride(node.tile, tile)) return plan(after, grid);
-    return plan(after, grid, { type: "setTile", id: cardId, tile, stamp });
+    return plan(after, grid, [{ type: "setTile", id: cardId, tile, stamp }]);
   }
   const parentEditable = editProblem(state.tree, parent.id);
   if (parentEditable !== true) return parentEditable;
-  const entry = grid.options?.childSpans?.[cardId];
+  // The card's own override comes first (decision 211) and would hide the parent's entries: it moves
+  // into them.
+  const own = node.tile;
+  const clear: WorkspaceAction[] = own
+    ? [{ type: "setTile", id: cardId, tile: undefined, stamp }]
+    : [];
+  const entry = own ?? grid.options?.childSpans?.[cardId];
   const span = nextChildSpan(isTileSpan(entry) ? entry : undefined, typeTileSpan(def), edit);
   let data = withChildSpan(parent.data, cardId, span);
-  if (ask.shape !== undefined) {
-    data = withChildShape(data, cardId, ask.shape === typeTileShape(def) ? undefined : ask.shape);
+  const shape = ask.shape ?? (own?.shape && shapes.includes(own.shape) ? own.shape : undefined);
+  if (shape !== undefined) {
+    data = withChildShape(data, cardId, shape === typeTileShape(def) ? undefined : shape);
   }
   const after = tileGridOf({ ...parent, data });
-  if (jsonEqual(data, parent.data)) return plan(node, after);
+  if (jsonEqual(data, parent.data)) return plan(bare, after, clear);
   const parentDef = getCardType(parent.type);
   if (!parentDef || !dataValid(parentDef, data)) {
     const reason = "This card's parent cannot keep tile sizes";
     return refuse("notEditable", reason, { cardId, parentId: parent.id });
   }
-  return plan(node, after, { type: "setData", id: parent.id, data, stamp });
+  return plan(bare, after, [{ type: "setData", id: parent.id, data, stamp }, ...clear]);
 }
