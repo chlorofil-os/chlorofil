@@ -91,6 +91,7 @@
  * again and shows the view (03-views §1.2 rule 5); V58 a tab strip's Plus activates only the card it
  * added, also through the link picker, and a cancelled picker activates nothing later (§3.1).
  * V59 a table cell keeps its draft and focus while cards change.
+ * V60 a change of a card does not load its failed view again.
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -2295,6 +2296,43 @@ try {
       "V59 a value being typed into a table cell keeps its draft and focus when another card and its own row change",
       draft === "typed" && focused,
       J({ draft, focused }),
+    );
+  });
+
+  await apart("V60", async (p) => {
+    await p.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      window.__loads = 0;
+      core.registerCardType({
+        type: "v60-broken",
+        label: "Broken",
+        icon: { name: "file-text" },
+        defaultData: () => ({}),
+        isValid: (d) => typeof d === "object" && d !== null,
+        acceptsChildren: false,
+        summarize: () => ({ text: "broken" }),
+        views: {
+          thumbnail: { mount: () => ({ update() {}, unmount() {} }) },
+          full: () => {
+            window.__loads += 1;
+            return Promise.reject(new Error("chunk gone"));
+          },
+        },
+      });
+    });
+    const made = await call(p, "workspace.card.create", { parentId: "root", type: "v60-broken" });
+    await call(p, "workspace.nav.focus", { cardId: made.data.id });
+    await p.locator("main [role=alert]").waitFor({ state: "visible", timeout: 5000 });
+    for (const title of ["Once", "Twice"]) {
+      await call(p, "workspace.card.rename", { cardId: made.data.id, title });
+      await frames(p, 6);
+    }
+    const loads = await p.evaluate(() => window.__loads);
+    const alerts = await p.locator("main [role=alert]").count();
+    R.record(
+      "V60 a view whose lazy load failed is not loaded again by a change of the card, only by Reload card",
+      loads === 1 && alerts === 1,
+      J({ loads, alerts }),
     );
   });
 } catch (e) {

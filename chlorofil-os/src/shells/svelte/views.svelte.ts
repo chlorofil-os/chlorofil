@@ -66,9 +66,11 @@ export function useLoadedView<C>(
   onDestroy(() => {
     live = false;
   });
+  const wanted = $derived(lazy());
+  const tries = $derived(attempt());
   $effect.pre(() => {
-    const current = lazy();
-    attempt();
+    const current = wanted;
+    void tries;
     untrack(() => {
       if (current === undefined) {
         value = undefined;
