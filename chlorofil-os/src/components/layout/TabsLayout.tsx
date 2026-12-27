@@ -3,17 +3,10 @@
  * a tablist strip with roving tabindex, close buttons and "+N" overflow, and the active
  * child's full view (or thumbnail if leaf) in the tabpanel.
  */
-import {
-  type KeyboardEvent,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
+  type CardId,
   DOCK_TYPE,
   type LayoutSpec,
   isLeafType,
@@ -47,6 +40,7 @@ import { cn } from "@/lib/cn";
 import { fill } from "@/shell-common/strings";
 import { runLayoutCall } from "@/shell-common/layouts";
 import {
+  activateAddedCall,
   activateTabCall,
   closeTab,
   nextTabId,
@@ -85,7 +79,6 @@ export function TabsLayout({ ownerId, spec, actions }: TabsLayoutProps) {
   const items = useMemo(() => model?.items ?? [], [model]);
   useToolList("ui");
   const addRef = useRef<HTMLSpanElement>(null);
-  const pendingAdd = useRef<ReadonlySet<string> | null>(null);
   const addModel =
     owner && owner.type !== DOCK_TYPE && spec.options?.newTab !== false
       ? toolbarModel(registry, strings, owner, "full", actions.shareTool()).add
@@ -124,13 +117,10 @@ export function TabsLayout({ ownerId, spec, actions }: TabsLayoutProps) {
     return () => ro.disconnect();
   }, [items, hasAdd]);
 
-  useEffect(() => {
-    const before = pendingAdd.current;
-    const fresh = before && owner ? items.find((it) => !before.has(it.id)) : undefined;
-    if (!fresh || !owner) return;
-    pendingAdd.current = null;
-    void runLayoutCall(registry, strings, activateTabCall(owner, fresh));
-  }, [items, owner, registry, strings]);
+  const onAdd = (id: CardId) => {
+    const activate = activateAddedCall(store.getState().tree, ownerId, id);
+    if (activate) void runLayoutCall(registry, strings, activate);
+  };
 
   const onActivate = (tab: TabItem) => {
     if (owner) {
@@ -223,9 +213,7 @@ export function TabsLayout({ ownerId, spec, actions }: TabsLayoutProps) {
                 types={add.types}
                 actions={actions}
                 disabledReason={add.reason}
-                onAdd={() => {
-                  pendingAdd.current = new Set(items.map((it) => it.id));
-                }}
+                onAdd={onAdd}
               />
             </span>
           ) : null}

@@ -18,7 +18,8 @@
  * which then shows in the strip; L10 the new card button (decision 263): Plus in the strip adds a
  * child that becomes the active tab, `layoutOptions.newTab: false` hides it; L11 the active tab
  * survives a reload; L12 without a trash × asks as the shell's Delete does (05-shell §4.6), then
- * deletes, and `close: "delete"` deletes at once.
+ * deletes, and `close: "delete"` deletes at once; L13 Plus activates only the card it added, also
+ * through the link picker, and a cancelled picker activates nothing later.
  *
  * Runs on the dev server (BASE_URL, the one setup.mjs starts).
  * Usage: npm run test:e2e -- tabs-layout-criteria   (env: ONLY=L1,L2,..., DEBUG=1, E2E_SHELL=<host>)
@@ -559,6 +560,36 @@ await criterion("L12", async () => {
     J({ left }),
   );
   await other.context.close();
+});
+
+await criterion("L13", async () => {
+  const { context, page, p, ids } = await tabsStage();
+  const target = await create(page, "root", "L13 target");
+  const dialog = page.locator("dialog:not([data-exit-copy])[open]");
+  const linkFromPlus = async () => {
+    await plusAdd(page, page.locator(STRIP).first(), "Link to existing card…");
+    await dialog.locator(`[data-picker-id="${target}"]`).waitFor({ timeout: 5000 });
+  };
+  await linkFromPlus();
+  await page.keyboard.press("Escape");
+  await until(async () => (await dialog.count()) === 0);
+  const other = await create(page, p, "L13 from elsewhere");
+  await until(async () => (await tabIds(page)).includes(other));
+  await frames(page, 10);
+  const afterCancel = await selected(page);
+  await linkFromPlus();
+  await dialog.locator(`[data-picker-id="${target}"]`).click();
+  const linked = await until(async () => {
+    const id = (await stored(page, p)).active;
+    return id && ![...ids, other].includes(id) ? id : null;
+  });
+  const active = (await tabs(page)).find((t) => t.selected === "true")?.item ?? null;
+  R.record(
+    "L13 Plus activates only the card it added: a cancelled link picker leaves the active tab alone when a card arrives later; a chosen link becomes the active tab",
+    afterCancel === ids[0] && !!linked && active === linked,
+    J({ first: ids[0], other, afterCancel, linked, active }),
+  );
+  await context.close();
 });
 
 consoleCheck(R, log);

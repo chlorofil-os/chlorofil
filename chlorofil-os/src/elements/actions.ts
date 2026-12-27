@@ -54,7 +54,7 @@ export interface CardActions {
    * Plus's entry (spec 05-shell §4.2): the new card's tile then takes focus with its title in edit
    * mode.
    */
-  readonly add: (parentId: CardId, entry: AddEntry) => void;
+  readonly add: (parentId: CardId, entry: AddEntry, onAdded?: (id: CardId) => void) => void;
   /** Delete, with its confirmation when needed (spec 05-shell §4.6). */
   readonly requestDelete: CardActionsController<HTMLElement>["requestDelete"];
   /**

@@ -7,6 +7,7 @@ import {
   type CardId,
   DOCK_TYPE,
   isLeafType,
+  type JsonObject,
   type LayoutSpec,
   selectDisplayNumber,
   selectDockSlot,
@@ -14,6 +15,7 @@ import {
   type WorkspaceState,
 } from "@/core";
 import { cn } from "@/lib/cn";
+import { createdId } from "@/shell-common/announce";
 import {
   badge,
   badgeTone,
@@ -41,6 +43,7 @@ import { typeIconRef } from "@/shell-common/icons";
 import { runLayoutCall } from "@/shell-common/layouts";
 import { fill } from "@/shell-common/strings";
 import {
+  activateAddedCall,
   activateTabCall,
   closeTab,
   nextTabId,
@@ -97,11 +100,9 @@ export function createTabsLayout(options: {
   root.append(panel);
 
   let maxVisible = Number.POSITIVE_INFINITY;
-  let pendingAdd: ReadonlySet<string> | null = null;
   let lastState = store.getState();
   let lastVisible: readonly TabItem[] = [];
   let lastOverflow: readonly TabItem[] = [];
-  let lastItems: readonly TabItem[] = [];
   let lastBare = true;
   let measureKey = "";
   let measureQueued = false;
@@ -125,28 +126,29 @@ export function createTabsLayout(options: {
   const onClose = (tab: TabItem) =>
     void closeTab({ store, registry, config }, ownerId, tab, actions?.requestDelete);
 
+  const onAdded = (id: CardId) => {
+    const activate = activateAddedCall(store.getState().tree, ownerId, id);
+    if (activate) void runLayoutCall(registry, strings, activate);
+  };
+
   const runAdd = (entry: AddEntry) => {
-    pendingAdd = new Set(lastItems.map((item) => item.id));
     if (actions) {
-      actions.add(ownerId, entry);
+      actions.add(ownerId, entry, onAdded);
       return;
     }
+    const callAdd = (tool: string, args: JsonObject) =>
+      void registry.callTool(tool, args, "ui").then((result) => {
+        const id = result.isError ? undefined : createdId(result.structuredContent);
+        if (id !== undefined) onAdded(id);
+      });
     if (entry.upload) {
-      addFromFile(registry, strings, ownerId, entry.type);
+      addFromFile(registry, strings, ownerId, entry.type, onAdded);
     } else if (entry.templateId !== undefined) {
-      void registry.callTool(
-        "workspace.template.use",
-        { templateId: entry.templateId, parentId: ownerId },
-        "ui",
-      );
+      callAdd("workspace.template.use", { templateId: entry.templateId, parentId: ownerId });
     } else if (entry.picker) {
       void registry.callTool("ui.linkPicker.open", { parentId: ownerId }, "ui");
     } else {
-      void registry.callTool(
-        "workspace.card.create",
-        { parentId: ownerId, type: entry.type },
-        "ui",
-      );
+      callAdd("workspace.card.create", { parentId: ownerId, type: entry.type });
     }
   };
 
@@ -353,15 +355,6 @@ export function createTabsLayout(options: {
     const owner = selectNode(state.tree, ownerId);
     const model = owner ? tabsModelOf(state.tree, owner) : null;
     const items = model?.items ?? [];
-    lastItems = items;
-
-    if (pendingAdd && owner) {
-      const fresh = items.find((item) => !pendingAdd?.has(item.id));
-      if (fresh) {
-        pendingAdd = null;
-        queueMicrotask(() => void runLayoutCall(registry, strings, activateTabCall(owner, fresh)));
-      }
-    }
 
     root.className = owner?.type === DOCK_TYPE ? TABS_LAYOUT_HOST : tabsCard;
     const bare = owner?.type === DOCK_TYPE && items.length === 1;
