@@ -88,10 +88,31 @@ export function liveOf(record: ServerRecord | undefined): WireCard | null {
   return wireOf(record) as WireCard;
 }
 
+/** Whether `next` puts the card elsewhere than `queued` does, or deletes it. */
+const relocates = (queued: WireWrite, next: WireWrite): boolean =>
+  isTombstone(next) || isTombstone(queued) || queued.parentId !== next.parentId;
+
+/**
+ * Moves the unsent mutation at `at` to the end of `outbox`, then the unsent ones that put a card
+ * inside that card, and so on down: a parent still goes before its children.
+ */
+function moveLast(outbox: Pending[], at: number): void {
+  const [moved] = outbox.splice(at, 1);
+  if (!moved) return;
+  outbox.push(moved);
+  if (isTombstone(moved.record)) return;
+  const inside = outbox.filter(
+    (p) => !p.sent && !isTombstone(p.record) && p.record.parentId === moved.record.id,
+  );
+  for (const p of inside) moveLast(outbox, outbox.indexOf(p));
+}
+
 /**
  * The outbox with `writes` (core/sync/diff.ts `changesBetween`) appended. A card with an unsent
- * mutation coalesces into it (latest record, first `baseRev`); deleting a card the server never had
- * removes its create.
+ * mutation coalesces into it (latest record, first `baseRev`), in its place unless the change
+ * moves or deletes the card: that goes last, after what it depends on (the create of its new
+ * parent, the moves out of a deleted card). Deleting a card the server never had removes its
+ * create.
  */
 export function enqueue(
   state: SyncState,
@@ -106,7 +127,10 @@ export function enqueue(
     const queued = outbox[at];
     if (queued) {
       if (isTombstone(record) && !reached) outbox.splice(at, 1);
-      else outbox[at] = { ...queued, record };
+      else {
+        outbox[at] = { ...queued, record };
+        if (relocates(queued.record, record)) moveLast(outbox, at);
+      }
       continue;
     }
     if (isTombstone(record) && !reached) continue;
