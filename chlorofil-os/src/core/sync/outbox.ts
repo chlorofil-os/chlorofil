@@ -108,11 +108,30 @@ function moveLast(outbox: Pending[], at: number): void {
 }
 
 /**
+ * Removes the unsent create at `at` with what is queued inside the card: a create goes too, a card
+ * the server has (`reached`), moved there, is deleted instead.
+ */
+function dropCreate(outbox: Pending[], at: number, reached: (id: CardId) => boolean): void {
+  const [create] = outbox.splice(at, 1);
+  if (!create) return;
+  const inside = outbox.filter(
+    (p) => !p.sent && !isTombstone(p.record) && p.record.parentId === create.record.id,
+  );
+  for (const p of inside) {
+    const { id } = p.record;
+    if (reached(id)) {
+      outbox.splice(outbox.indexOf(p), 1);
+      outbox.push({ ...p, record: { id, deleted: true } });
+    } else dropCreate(outbox, outbox.indexOf(p), reached);
+  }
+}
+
+/**
  * The outbox with `writes` (core/sync/diff.ts `changesBetween`) appended. A card with an unsent
  * mutation coalesces into it (latest record, first `baseRev`), in its place unless the change
  * moves or deletes the card: that goes last, after what it depends on (the create of its new
  * parent, the moves out of a deleted card). Deleting a card the server never had removes its
- * create.
+ * create and those inside it.
  */
 export function enqueue(
   state: SyncState,
@@ -120,13 +139,15 @@ export function enqueue(
   newId: () => string,
 ): Pending[] {
   const outbox = [...state.outbox];
+  const reachedBy = (id: CardId) =>
+    state.shadow.has(id) || outbox.some((p) => p.sent && p.record.id === id);
   for (const record of writes) {
     const known = state.shadow.get(record.id);
-    const reached = !!known || outbox.some((p) => p.sent && p.record.id === record.id);
+    const reached = reachedBy(record.id);
     const at = outbox.findIndex((p) => !p.sent && p.record.id === record.id);
     const queued = outbox[at];
     if (queued) {
-      if (isTombstone(record) && !reached) outbox.splice(at, 1);
+      if (isTombstone(record) && !reached) dropCreate(outbox, at, reachedBy);
       else {
         outbox[at] = { ...queued, record };
         if (relocates(queued.record, record)) moveLast(outbox, at);
