@@ -1438,9 +1438,8 @@ function patchCard(req, ws, id, body, user) {
   if ("data" in body && body.data === null) {
     throw invalid("/data", "data cannot be removed");
   }
-  if ("capabilities" in body && !isObject(body.capabilities)) {
-    throw invalid("/capabilities", "capabilities must be an object");
-  }
+  const caps = "capabilities" in body ? capabilitiesProblem(body.capabilities) : null;
+  if (caps) throw invalid("/capabilities", caps);
   const tile = body.tile == null ? null : tileProblem(body.tile);
   if (tile) throw invalid("/tile", tile);
   const binned = body.binned == null ? null : binnedProblem(body.binned);

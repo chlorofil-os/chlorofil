@@ -215,3 +215,27 @@ describe("an empty pull (openapi syncPull)", () => {
     expect(own.body["checkpoint"]).not.toBe(checkpoint);
   });
 });
+
+describe("capabilities in a card patch (openapi CardPatch)", () => {
+  it("takes the known booleans only", async () => {
+    await start("--levels", "L0,L1");
+    await createWorkspace();
+    const created = await api("a", "POST", `/workspaces/${WS}/cards`, card(CARD));
+    const patch = (capabilities: unknown, etag = created.etag) =>
+      api(
+        "a",
+        "PATCH",
+        `/workspaces/${WS}/cards/${CARD}`,
+        { capabilities },
+        { "If-Match": etag, "Content-Type": MERGE_PATCH },
+      );
+    for (const bad of [{ canFly: true }, { canMove: "no" }, { canMove: null }, []]) {
+      const refused = await patch(bad);
+      expect([bad, refused.status]).toEqual([bad, 400]);
+      expect(refused.body["errors"]).toMatchObject([{ pointer: "/capabilities" }]);
+    }
+    const patched = await patch({ canMove: false });
+    expect(patched.status).toBe(200);
+    expect(patched.body["capabilities"]).toEqual({ canMove: false });
+  });
+});
