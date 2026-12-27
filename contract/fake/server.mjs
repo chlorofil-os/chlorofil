@@ -3524,6 +3524,10 @@ function addTenantMember(id, user, body) {
   if (!TENANT_ROLES.includes(body.role)) throw invalid("/role", "role must be member or admin");
   const { principal } = body;
   const userId = principal.kind === "user" ? principal.id : principal.email.split("@")[0].toLowerCase();
+  // The contract's `UserId`: a longer id would name a member no valid path can.
+  if (chars(userId) > 128) {
+    throw invalid("/principal/email", "the part before @ must be at most 128 characters");
+  }
   const existing = tenant.members.get(userId);
   if (existing?.role === "admin" && body.role !== "admin" && admins(tenant) === 1) throw LAST_ADMIN();
   if (existing) {

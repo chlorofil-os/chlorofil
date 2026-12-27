@@ -332,3 +332,32 @@ describe("deleting a workspace (spec 06-persistence-sync §5.5)", () => {
     expect(await inbox()).toEqual(["Still due"]);
   });
 });
+
+describe("tenant member ids (openapi UserId)", () => {
+  const add = (principal: unknown) =>
+    api("a", "POST", "/tenants/acme/members", { principal, role: "member" });
+  const remove = (id: string) =>
+    api("a", "DELETE", `/tenants/acme/members/${encodeURIComponent(id)}`);
+
+  it("may hold any characters, percent signs and controls included", async () => {
+    await start("--levels", "L0,L1,L4", "--tenants", "acme=a:admin");
+    const id = decodeURIComponent(
+      "%C3%B4%250t%F1%89%A4%9B~%C2%81%C3%83%C2%8A%F0%AC%A5%A3%C3%B0%C3%A2%25%F3%BD%BD%88%7C%18%E9%A6%A2%C2%98%C2%B2%F1%87%A3%B5%C2%A5",
+    );
+    expect((await add({ kind: "user", id })).body["userId"]).toBe(id);
+    expect((await remove(id)).status).toBe(204);
+  });
+
+  it("are at most 128 characters when they come from an email", async () => {
+    await start("--levels", "L0,L1,L4", "--tenants", "acme=a:admin");
+    const longest = "x".repeat(128);
+    expect((await add({ kind: "email", email: `${longest}@example.com` })).status).toBe(201);
+    expect((await remove(longest)).status).toBe(204);
+
+    const tooLong = "x".repeat(129);
+    const added = await add({ kind: "email", email: `${tooLong}@example.com` });
+    const removed = await remove(tooLong);
+    expect([added.status, removed.status]).toEqual([400, 404]);
+    expect(added.body["errors"]).toMatchObject([{ pointer: "/principal/email" }]);
+  });
+});
