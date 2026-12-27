@@ -7,14 +7,16 @@
  * workspace on a backend. Plus calls `ui.file.add` through `addFromFile` (shell-common/files.ts).
  */
 import { BLOBS_UNAVAILABLE, type BlobInfo, blobsOf } from "@/core";
-import type { CommandRegistry, ToolFileData } from "@/core/commandTypes";
+import type { CommandRegistry, ToolEnv, ToolFileData } from "@/core/commandTypes";
 import type { WorkspaceState } from "@/core/model";
 import type { JsonValue } from "@/core/jsonSchema";
 import { getCardType, listCardTypes } from "@/core/registry";
 import { isRefusal, refuse, type Refusal, resultOutcome } from "@/core/refusal";
+import { addChildProblem } from "@/core/rules";
+import { selectDisplayNumber } from "@/core/selectors";
 import { ToolError } from "@/core/toolResults";
 import { CREATE_OUTPUT } from "@/core/tools/cardTools";
-import { CARD_ID, cardOrReason, MUTATING, READ_ONLY } from "@/core/tools/common";
+import { CARD_ID, cardOrReason, commit, MUTATING, READ_ONLY } from "@/core/tools/common";
 import type { BlobAccess } from "@/core/view";
 import { conforms } from "@/core/jsonSchema";
 
@@ -106,12 +108,39 @@ function registerFileDownload(registry: CommandRegistry, hooks: FileToolHooks): 
   });
 }
 
+/** The workspace of a call was unloaded or deleted while its file uploaded. */
+const WORKSPACE_GONE = refuse("notFound", "The workspace of this call is no longer open");
+
+/**
+ * Creates the card in the call's own workspace after another one was opened during the upload
+ * (decision 105): a `workspace.card.create` call made now would bind to that one.
+ */
+function createInOwn(
+  env: ToolEnv,
+  parentId: string,
+  cardType: string,
+  data: JsonValue,
+): { readonly added: true; readonly id: string; readonly number: string } {
+  const before = env.current();
+  const placed = addChildProblem(before.tree, parentId, cardType, data);
+  if (placed !== true) throw new ToolError(placed);
+  const id = env.newId();
+  const stamp = env.stamp();
+  const { tree } = commit(
+    env,
+    { type: "addChild", id, parentId, cardType, data, stamp },
+    WORKSPACE_GONE,
+    before,
+  );
+  return { added: true, id, number: selectDisplayNumber(tree, id) };
+}
+
 /**
  * Registers `ui.file.add` (decision 164): picks a file, uploads it (a file over
  * `limits.maxBlobBytes` is refused `fileTooLarge` before it is sent) and creates the `type` card
  * (default the first registered type made from a file) under `parentId` from it with
- * `workspace.card.create`; cancelling the picker adds nothing; and `ui.file.download`.
- * Returns the unregister function.
+ * `workspace.card.create`, in the workspace the call began in (decision 105); cancelling the picker
+ * adds nothing; and `ui.file.download`. Returns the unregister function.
  */
 export function registerFileTools(registry: CommandRegistry, hooks: FileToolHooks): () => void {
   const download = registerFileDownload(registry, hooks);
@@ -129,7 +158,8 @@ export function registerFileTools(registry: CommandRegistry, hooks: FileToolHook
     annotations: MUTATING,
     exposedTo: ["ui"],
     canCall: ({ parentId, type }) => addProblem(registry, hooks, parentId, fileTypeOr(type)),
-    handler: async ({ parentId, type: asked }) => {
+    handler: async ({ parentId, type: asked }, env) => {
+      const workspace = registry.activeWorkspace();
       const file = await hooks.pick();
       if (!file) return { added: false };
       const type = fileTypeOr(asked);
@@ -139,6 +169,7 @@ export function registerFileTools(registry: CommandRegistry, hooks: FileToolHook
       const stored = await blobs.upload(file);
       if (isRefusal(stored)) throw new ToolError(stored);
       const data = def.fromFile(stored, file.name) as JsonValue;
+      if (registry.activeWorkspace() !== workspace) return createInOwn(env, parentId, type, data);
       const made = await registry.callTool("workspace.card.create", { parentId, type, data }, "ui");
       const outcome = resultOutcome(made);
       if (outcome !== true) throw new ToolError(outcome);
