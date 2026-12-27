@@ -289,7 +289,8 @@ export function toolbarDivider(compact: boolean): HTMLSpanElement {
 /**
  * Keeps the children of `parent` in the order of `keys`: reuses the element made for a key,
  * makes one for a new key, removes those whose key is gone. Elements are moved only when out of
- * place, so focus inside an unmoved one stays.
+ * place, so focus inside an unmoved one stays; one moved keeps it too where the browser has the
+ * atomic `moveBefore`.
  */
 export function reconcile<E extends Element>(
   parent: Element,
@@ -313,6 +314,14 @@ export function reconcile<E extends Element>(
       made.set(key, element);
     }
     if (element === at) at = at.nextSibling;
-    else parent.insertBefore(element, at);
+    else moveInto(parent, element, at);
   }
+}
+
+/** Puts `element` in `parent` before `at`: atomically when it only changes place there. */
+function moveInto(parent: Element, element: Element, at: ChildNode | null): void {
+  const move: unknown = Reflect.get(parent, "moveBefore");
+  if (typeof move === "function" && parent.isConnected && element.parentNode === parent) {
+    move.call(parent, element, at);
+  } else parent.insertBefore(element, at);
 }
