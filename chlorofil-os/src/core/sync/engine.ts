@@ -44,7 +44,14 @@ import {
   viewOf,
 } from "./outbox";
 import { checked, type Persisted } from "./persisted";
-import { CLEARED_CACHE, GONE_MESSAGES, goneOf, ProblemError, retried } from "./problem";
+import {
+  CLEARED_CACHE,
+  GONE_MESSAGES,
+  goneOf,
+  type Problem,
+  ProblemError,
+  retried,
+} from "./problem";
 import { cachedSync, outboxOrder, syncBatch } from "./syncCache";
 import { withoutSyntheticRoot, withSyntheticRoot } from "./synthetic";
 
@@ -144,6 +151,29 @@ function batchOf(outbox: readonly Pending[], max = PUSH_BATCH): Set<string> {
 }
 
 /**
+ * A push's error when the server refused its content as a whole (400 `validation-failed`, 413
+ * `payload-too-large`, spec 06-persistence-sync §5.4): sent again as is it would be refused again.
+ * Any other error is thrown on.
+ */
+function refusedContent(error: unknown): ProblemError {
+  if (error instanceof ProblemError && [400, 413].includes(error.problem.status)) return error;
+  throw error;
+}
+
+/** The mutations of `batch` a `ValidationProblem`'s `errors` point at (`/mutations/<i>/…`). */
+function pointedAt(problem: Problem, batch: readonly Pending[]): Pending[] {
+  const errors: unknown = Reflect.get(problem, "errors");
+  if (!Array.isArray(errors)) return [];
+  const at = new Set(
+    errors.map((e: unknown) => {
+      const pointer = isPlainObject(e) ? e["pointer"] : undefined;
+      return typeof pointer === "string" ? /^\/mutations\/(\d+)(?:\/|$)/.exec(pointer)?.[1] : null;
+    }),
+  );
+  return batch.filter((_, i) => at.has(String(i)));
+}
+
+/**
  * The rev each card of the push `ids` had when the server may first have applied it: the shadow's
  * now, or for a retry (its first answer was lost) the rev it was made from.
  */
@@ -194,6 +224,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   let gone: "deleted" | "lost" | null = null;
   let generation = 0;
   let streamed: ServerRecord[] | null = null;
+  let most = PUSH_BATCH;
 
   const stopStream = () => {
     closeStream?.();
@@ -515,7 +546,30 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     channel.notice(done.dropped, done.rejected);
   };
 
-  /** One batch in flight; retries reuse its `mutationId`s. */
+  /**
+   * A push refused as a whole for its content (`refusedContent`; nothing of it was applied): the
+   * mutations at fault are settled as `rejected` ones, so the others go next. They are the ones the
+   * problem points at, or the only one sent; without either the next push sends half as many.
+   */
+  const settleRefused = (
+    batch: readonly Pending[],
+    problem: Problem,
+    before: ReadonlyMap<CardId, string | null>,
+  ) => {
+    const named = pointedAt(problem, batch);
+    const faulty = named.length > 0 ? named : batch.length === 1 ? batch : [];
+    if (faulty.length === 0) {
+      most = Math.ceil(batch.length / 2);
+      return;
+    }
+    const rejected = faulty.map(({ mutationId }) => ({ mutationId, problem }));
+    settled(batch, { rejected }, before);
+  };
+
+  /**
+   * One batch in flight; retries reuse its `mutationId`s. After a refusal that halved it (`most`)
+   * each push that lands may be twice as large again.
+   */
   const push = async (): Promise<void> => {
     if (!canPush()) return;
     inFlight = true;
@@ -526,7 +580,8 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
       } else if (missing) {
         await createDocument();
       } else {
-        const ids = batchOf(sync.outbox, transport.limits().maxPushMutations);
+        const allowed = transport.limits().maxPushMutations ?? PUSH_BATCH;
+        const ids = batchOf(sync.outbox, Math.min(allowed, most));
         const before = revsBefore(sync, ids);
         sync = {
           ...sync,
@@ -534,16 +589,22 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
         };
         const batch = sync.outbox.filter((p) => ids.has(p.mutationId));
         writeCache();
-        const body = await transport.push(
-          batch.map(({ mutationId, baseRev, record }) => ({
-            mutationId,
-            baseRev,
-            record: mutationOf(record),
-          })),
-        );
+        const body = await transport
+          .push(
+            batch.map(({ mutationId, baseRev, record }) => ({
+              mutationId,
+              baseRev,
+              record: mutationOf(record),
+            })),
+          )
+          .catch(refusedContent);
         if (body === "missing") missing = true;
         else {
-          settled(batch, body, before);
+          if (body instanceof ProblemError) settleRefused(batch, body.problem, before);
+          else {
+            settled(batch, body, before);
+            most = Math.min(PUSH_BATCH, most * 2);
+          }
           connection.synced();
         }
       }

@@ -1,6 +1,7 @@
 /**
- * A push refused with a 4xx at L3 (spec 06-persistence-sync §1.3): the refusal is the status, and
- * the next poll tick pulls and pushes again although the stream stayed open, as an L2 poll does.
+ * A push refused for the caller, not its content (401, 403), at L3 (spec 06-persistence-sync §1.3):
+ * the refusal is the status, and the next poll tick pulls and pushes again although the stream
+ * stayed open, as an L2 poll does. Refused content (400, 413) is engineBatch.test.ts.
  */
 import { describe, expect, it } from "vitest";
 import type { SyncStatus } from "@/core/model";
@@ -13,7 +14,7 @@ import { applied, edited, page, record, rig, ROOT, settled } from "./engineRig";
 registerTestTypes();
 
 describe("a refused push while the stream is open", () => {
-  for (const status of [400, 401, 413]) {
+  for (const status of [401, 403]) {
     it(`goes out again on the next tick after a ${String(status)}`, async () => {
       const { net, transport } = rig({ streams: true });
       net.pull = () => Promise.resolve(page([ROOT, record("a", "a1"), record("b", "b1")], "c1"));
