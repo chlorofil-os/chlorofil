@@ -704,7 +704,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     },
     refresh: () => (transport.ready() ? poll() : reconnect()),
     async resync() {
-      await pulling;
+      await pulling?.catch(() => undefined);
       if (gone) return;
       resetSync();
       await poll();
