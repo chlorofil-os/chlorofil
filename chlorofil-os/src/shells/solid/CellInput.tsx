@@ -1,8 +1,9 @@
 /**
  * A table cell's inline editor (spec 03-views §3.2), as the React shell's `CellInput`: a
  * checkbox or a select commits on change, a text or number input on Enter or blur (Escape drops
- * the draft); only a value that differs from the cell's is committed. Keys and clicks stay in
- * the cell.
+ * the draft); only a value that differs from the cell's is committed. A checkbox and a select show
+ * the cell's value again until the commit changes it, so a refused one leaves nothing behind. Keys
+ * and clicks stay in the cell.
  *
  * @jsxImportSource solid-js
  */
@@ -70,7 +71,10 @@ export function CellInput(props: {
             value={shown()}
             on:click={stop}
             on:keydown={stop}
-            on:change={(event) => commit(inputValue(event))}
+            on:change={(event) => {
+              commit(inputValue(event));
+              event.currentTarget.value = shown();
+            }}
           >
             <Show when={shown() === ""}>
               <option value="">—</option>
@@ -86,7 +90,10 @@ export function CellInput(props: {
         class={fieldCheckbox}
         checked={props.value === true}
         on:click={stop}
-        on:change={(event) => commit(inputChecked(event))}
+        on:change={(event) => {
+          commit(inputChecked(event));
+          event.currentTarget.checked = props.value === true;
+        }}
       />
     </Show>
   );

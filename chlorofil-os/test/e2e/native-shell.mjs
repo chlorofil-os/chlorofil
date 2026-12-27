@@ -90,6 +90,7 @@
  * Views and edits, each in a fresh page: V57 Reload card on a view whose lazy load failed loads it
  * again and shows the view (03-views §1.2 rule 5); V58 a tab strip's Plus activates only the card it
  * added, also through the link picker, and a cancelled picker activates nothing later (§3.1).
+ * V59 a table cell keeps its draft and focus while cards change.
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -124,10 +125,10 @@ const log = [];
 const browser = await launch();
 
 /** A fresh context (empty storage) on the shell's host page, the stage and registry up. */
-async function fresh(query = "") {
+async function fresh(query = "", into = log) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  captureConsole(page, log, `[${SHELL}] `);
+  captureConsole(page, into, `[${SHELL}] `);
   if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
   await page.goto(new URL(hostPage(SHELL) + query, BASE_URL).href, { waitUntil: "load" });
   await page.locator("main[data-chlorofil-card]").waitFor({ state: "visible", timeout: 15000 });
@@ -177,6 +178,85 @@ async function apart(id, body) {
   } finally {
     await context.close().catch(() => {});
   }
+}
+
+/**
+ * A container on the stage in `layout` (its `layoutOptions` = `options`) with two `v-cell` leaves,
+ * whose `{ label, done, tone, due }` are facts with a `set*` action each; the type refuses `done`
+ * and the tone "refused", has an icon view, and counts its icon mounts in `window.__iconMounts`.
+ * Resolves to the ids `{ box, first, second }`.
+ */
+async function cellsStage(p, layout, options = {}) {
+  await p.evaluate(async () => {
+    const core = await import("/src/core/index.ts");
+    const view = {
+      mount: (el) => {
+        el.textContent = "cell";
+        return { update() {}, unmount() {} };
+      },
+    };
+    const set = (key, schema) =>
+      core.cardAction({
+        title: `Set ${key}`,
+        description: `Sets ${key}.`,
+        inputSchema: {
+          type: "object",
+          properties: { value: schema },
+          required: ["value"],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+        run: (data, { value }) => {
+          if (value === true || value === "refused") throw new Error("Refused");
+          return { data: { ...data, [key]: value }, result: null };
+        },
+      });
+    window.__iconMounts = 0;
+    core.registerCardType({
+      type: "v-cell",
+      label: "Cell",
+      icon: { name: "file-text" },
+      defaultData: () => ({ label: "", done: false, tone: "calm" }),
+      isValid: (d) => typeof d === "object" && d !== null,
+      acceptsChildren: false,
+      summarize: (d) => ({ text: d.label, facts: { ...d } }),
+      actions: {
+        setLabel: set("label", { type: "string" }),
+        setDone: set("done", { type: "boolean" }),
+        setTone: set("tone", { type: "string", enum: ["calm", "refused"] }),
+      },
+      views: {
+        thumbnail: view,
+        full: view,
+        icon: {
+          mount: (el, ctx) => {
+            window.__iconMounts += 1;
+            return view.mount(el, ctx);
+          },
+        },
+      },
+    });
+  });
+  const box = await create(p, "root", "Cells");
+  const due = await p.evaluate(() => {
+    const now = new Date();
+    const two = (n) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  });
+  const ids = [];
+  for (const title of ["First", "Second"]) {
+    const data = { label: "", done: false, tone: "calm", due };
+    const args = { parentId: box, type: "v-cell", title, data };
+    ids.push((await call(p, "workspace.card.create", args)).data.id);
+  }
+  await call(p, "workspace.card.setData", {
+    cardId: box,
+    data: { layout, layoutOptions: options },
+  });
+  await call(p, "workspace.nav.focus", { cardId: box });
+  await p.locator(`main [data-layout-item="${ids[1]}"]`).waitFor({ timeout: 5000 });
+  await frames(p, 6);
+  return { box, first: ids[0], second: ids[1] };
 }
 
 /** The stage's card id, its heading text and whether focus is on the tile of `tileId`. */
@@ -2196,6 +2276,25 @@ try {
       "V58 a tab strip's Plus activates the card it added: a cancelled link picker leaves the active tab alone when a card arrives later; a chosen link becomes the active tab",
       afterCancel === first && !!linked,
       J({ first, other, afterCancel, linked }),
+    );
+  });
+
+  await apart("V59", async (p) => {
+    const { first, second } = await cellsStage(p, "table", {
+      columns: [{ ref: { fact: "label" }, label: "Label", edit: "setLabel" }],
+    });
+    const input = p.locator(`main [data-layout-item="${first}"] [data-cell] input`);
+    await input.click();
+    await input.pressSequentially("typed");
+    await call(p, "workspace.card.rename", { cardId: second, title: "Renamed elsewhere" });
+    await call(p, "workspace.card.rename", { cardId: first, title: "Its own row too" });
+    await frames(p, 6);
+    const draft = await input.inputValue();
+    const focused = await input.evaluate((el) => el === document.activeElement);
+    R.record(
+      "V59 a value being typed into a table cell keeps its draft and focus when another card and its own row change",
+      draft === "typed" && focused,
+      J({ draft, focused }),
     );
   });
 } catch (e) {
