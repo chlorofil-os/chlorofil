@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { selectNode } from "@/core";
+import { selectNode, selectReadOnly } from "@/core";
 import { useCommandRegistry, useWorkspace, useWorkspaceTree } from "@/bindings/react";
 import { type FieldControl, fieldForm, fieldsCall, parseFieldInput } from "@/shell-common/fields";
 import { textOf } from "@/shell-common/layouts";
@@ -13,19 +13,18 @@ import { cn } from "@/lib/cn";
  * `fieldsFor` schema by JSON Schema type (select for an enum, checkbox, number, date, text). A
  * change commits that field (select, checkbox and date at once, text and number on Enter or
  * blur): checked against the schema first (`aria-invalid` with the message), then one
- * `workspace.card.setData` writing `data.fields`; a refusal shows under the field. Read-only
- * cards show the values without controls.
+ * `workspace.card.setData` writing `data.fields`; a refusal shows under the field. The controls are
+ * disabled on a card the caller may only view.
  */
 export function FieldsForm({
   cardId,
-  readOnly = false,
   strings = DEFAULT_SHELL_STRINGS,
 }: {
   cardId: string;
-  readOnly?: boolean;
   strings?: ShellStrings;
 }) {
   const tree = useWorkspaceTree();
+  const readOnly = useWorkspace((state) => selectReadOnly(state, cardId));
   const form = fieldForm(tree, cardId);
   const headingId = useId();
   if (!form || form.length === 0) return null;

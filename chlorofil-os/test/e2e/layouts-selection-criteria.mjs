@@ -7,7 +7,8 @@
  * in each shell (decision 202). W14–W16 a redraw keeps the Web Components
  * shell's controls and tiles: a table cell's draft, mounted tiles, keyboard focus. C14 / W17 a board
  * or calendar drop acts on the card it carries. C15 / W18 Settings mounts no settings view of the
- * type on invalid data. The unit
+ * type on invalid data. C16 the form of `ctx.mountFields` is disabled on a card the caller may only
+ * view. The unit
  * side is test/unit/core/{workspace,audit,rules,jsonSchema,navTools}.test.ts (in `npm run check`).
  *
  * Runs on the dev server: the React shell at `/` and `<chlorofil-workspace>` at
@@ -1375,6 +1376,64 @@ await block("C15", "react", async ({ page }) => {
 });
 await block("W18", "wc", async ({ page }) => {
   await invalidSettingsCheck("W18", page);
+});
+
+await block("C16", "react", async ({ page }) => {
+  await page.evaluate(async () => {
+    const core = await import("/src/core/index.ts");
+    const thumbnail = { mount: () => ({ update() {}, unmount() {} }) };
+    core.registerCardType({
+      type: "fxls-formed",
+      label: "Formed",
+      icon: { name: "file-text" },
+      defaultData: () => ({}),
+      isValid: (d) => typeof d === "object" && d !== null,
+      acceptsChildren: false,
+      fields: true,
+      summarize: () => ({ text: "formed" }),
+      views: {
+        thumbnail,
+        full: {
+          mount: (el, ctx) => {
+            const place = document.createElement("div");
+            place.dataset.formPlace = "";
+            el.append(place);
+            const form = ctx.mountFields?.(place);
+            return { update() {}, unmount: () => form?.unmount() };
+          },
+        },
+      },
+    });
+  });
+  const parent = await create(page, "root", "container", { title: "Formed" });
+  const schema = { type: "object", properties: { note: { type: "string", title: "Note" } } };
+  await call(page, "workspace.card.setData", {
+    cardId: parent,
+    data: { fieldsFor: { "fxls-formed": schema } },
+  });
+  await focus(page, await create(page, parent, "fxls-formed"));
+  const input = page.locator('main [data-form-place] input[data-field="note"]');
+  await input.waitFor({ timeout: 4000 });
+  const editor = await input.isDisabled();
+  const viewer = await until(async () => {
+    await page.evaluate(() =>
+      window.__chlorofil.mount.store.dispatch({
+        type: "setSyncStatus",
+        status: {
+          state: "saved",
+          pending: 0,
+          conflicts: [],
+          access: { roles: { root: "viewer" } },
+        },
+      }),
+    );
+    await frames(page, 3);
+    return input.isDisabled();
+  });
+  await R.check(
+    "C16 ctx.mountFields draws disabled controls on a card the caller may only view, working ones otherwise",
+    () => ({ ok: !editor && !!viewer, detail: J({ editor, viewer }) }),
+  );
 });
 
 consoleCheck(
