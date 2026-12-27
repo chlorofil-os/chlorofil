@@ -296,9 +296,9 @@ function tenantOf(item: unknown): TenantEntry | null {
 
 /**
  * `GET /me/stream` for the directory events (spec 06-persistence-sync §9.6, decision 313): each
- * event's type and `data` to `onEvent`, `onSynced` after a connect that did not resume (and on
- * `user.reset`), resuming after the last event id, reconnecting with backoff (1 s → 30 s). Returns
- * the close.
+ * event's type and `data` to `onEvent` (`user.reset` too: events were lost), `onSynced` after a
+ * connect that did not resume, resuming after the last event id, reconnecting with backoff (1 s →
+ * 30 s). Returns the close.
  */
 function followUserStream(
   client: HttpClient,
@@ -345,8 +345,7 @@ function followUserStream(
         return;
       }
       if (!isPlainObject(parsed) || typeof parsed["type"] !== "string") return;
-      if (parsed["type"] === "user.reset") onSynced();
-      else onEvent(parsed["type"], parsed["data"]);
+      onEvent(parsed["type"], parsed["data"]);
     };
     for (const type of DIRECTORY_EVENTS) stream.addEventListener(type, listener);
     stream.onerror = () => {
@@ -383,11 +382,12 @@ function followUserStream(
  * it asks for the capabilities again meanwhile (1 s → 30 s, at once on `online`); when they come
  * (its own fetch or the shared adapter's), it reads `/me` for the principal listeners, follows the
  * user stream and lists again. A first `/me` that fails is asked again the same way. With
- * `features.directoryEvents` and a listener it follows the user stream: `directory.changed` and a root `membership.changed` of the active tenant
- * re-list it, a tenant `membership.changed` or a `directory.changed` reads `/me` again for the
- * principal listeners, the first connect re-lists. `tenants` holds the tenant and member
- * operations (decisions 315, 316). The first adapter of the configured workspace shares the
- * directory's client, so a boot asks for the capabilities once.
+ * `features.directoryEvents` and a listener it follows the user stream: `directory.changed` and a
+ * root `membership.changed` of the active tenant re-list it, a tenant `membership.changed` or a
+ * `directory.changed` reads `/me` again for the principal listeners, `user.reset` does both, the
+ * first connect re-lists. `tenants` holds the tenant and member operations (decisions 315,
+ * 316). The first adapter of the configured workspace shares the directory's client, so a boot asks
+ * for the capabilities once.
  */
 export function createBackendWorkspaceDirectory(config: HttpStorageConfig): WorkspaceDirectory {
   const client = createHttpClient(config);
@@ -620,6 +620,11 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     });
   };
   const onEvent = (type: string, data: unknown) => {
+    if (type === "user.reset") {
+      relist();
+      rereadPrincipal();
+      return;
+    }
     if (type === "directory.changed") {
       if (isPlainObject(data) && data["tenantId"] === tenantId) relist();
       rereadPrincipal();
