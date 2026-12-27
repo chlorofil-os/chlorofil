@@ -88,7 +88,8 @@
  * is on that card's rendered tile, connected, in its new place; V56 a card moved into a sibling
  * container and back shows one tile with one view container (no doubled mount), its title intact.
  * Views and edits, each in a fresh page: V57 Reload card on a view whose lazy load failed loads it
- * again and shows the view (03-views §1.2 rule 5).
+ * again and shows the view (03-views §1.2 rule 5); V58 a tab strip's Plus activates only the card it
+ * added, also through the link picker, and a cancelled picker activates nothing later (§3.1).
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -2158,6 +2159,43 @@ try {
       "V57 Reload card on a view whose lazy load failed loads it again and shows the view",
       /chunk gone/.test(failed) && !!shown && loads === 2,
       J({ failed, shown, loads }),
+    );
+  });
+
+  await apart("V58", async (p) => {
+    const target = await create(p, "root", "V58 target");
+    const box = await create(p, "root", "V58 box");
+    const first = await create(p, box, "V58 first");
+    await call(p, "workspace.card.setData", { cardId: box, data: { layout: "tabs" } });
+    await call(p, "workspace.nav.focus", { cardId: box });
+    const strip = p.locator("main [data-tab-strip]");
+    await strip.waitFor({ timeout: 5000 });
+    const selected = () =>
+      strip.locator('[role="tab"][aria-selected="true"]').getAttribute("data-layout-item");
+    const linkFromPlus = async () => {
+      await strip.getByRole("button", { name: "Add card", exact: true }).click();
+      await p.getByRole("menuitem", { name: "Link to existing card…" }).click();
+      const dialog = p.locator("dialog:not([data-exit-copy])[open]");
+      await dialog.locator(`[data-picker-id="${target}"]`).waitFor({ timeout: 5000 });
+      return dialog;
+    };
+    await linkFromPlus();
+    await p.keyboard.press("Escape");
+    await until(async () => (await p.locator("dialog:not([data-exit-copy])[open]").count()) === 0);
+    const other = await create(p, box, "V58 from elsewhere");
+    await strip.locator(`[data-layout-item="${other}"]`).waitFor({ timeout: 5000 });
+    await frames(p, 10);
+    const afterCancel = await selected();
+    const dialog = await linkFromPlus();
+    await dialog.locator(`[data-picker-id="${target}"]`).click();
+    const linked = await until(async () => {
+      const id = await selected();
+      return id !== first && id !== other ? id : null;
+    });
+    R.record(
+      "V58 a tab strip's Plus activates the card it added: a cancelled link picker leaves the active tab alone when a card arrives later; a chosen link becomes the active tab",
+      afterCancel === first && !!linked,
+      J({ first, other, afterCancel, linked }),
     );
   });
 } catch (e) {

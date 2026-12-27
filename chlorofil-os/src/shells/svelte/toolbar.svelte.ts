@@ -107,7 +107,7 @@ export function addMenuEntries(
   shell: SvelteShell,
   node: CardNode,
   types: readonly CardTypeDef[],
-  onAdd?: () => void,
+  onAdd?: (id: CardId) => void,
 ): MenuEntry[] {
   const { registry, store, config } = shell.context;
   return addEntries(registry, config.strings, node, types, store.getState().tree).map((entry) => ({
@@ -116,8 +116,7 @@ export function addMenuEntries(
     label: entry.label,
     icon: entry.icon,
     onSelect: () => {
-      onAdd?.();
-      shell.actions.add(node.id, entry);
+      shell.actions.add(node.id, entry, onAdd);
     },
   }));
 }
@@ -138,7 +137,7 @@ export function useAddButton(
   shell: SvelteShell,
   node: () => CardNode,
   types: () => readonly CardTypeDef[],
-  onAdd?: () => void,
+  onAdd?: (id: CardId) => void,
 ): AddButtonState {
   const { registry, store } = shell.context;
   const tree = workspaceCurrent(store, (state) => state.tree);

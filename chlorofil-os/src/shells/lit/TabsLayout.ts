@@ -8,6 +8,7 @@ import { html, nothing, type PropertyDeclarations, type TemplateResult } from "l
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
+  type CardId,
   DOCK_TYPE,
   isLeafType,
   type LayoutSpec,
@@ -37,6 +38,7 @@ import { runLayoutCall } from "@/shell-common/layouts";
 import type { MenuEntry } from "@/shell-common/menuEntries";
 import { fill } from "@/shell-common/strings";
 import {
+  activateAddedCall,
   activateTabCall,
   closeTabCalls,
   nextTabId,
@@ -74,7 +76,6 @@ export class LitTabsLayout extends ShellElement {
   private readonly more = new MenuButton(this);
   private readonly baseId = uniqueId();
   private readonly panelId = `${this.baseId}-panel`;
-  private pendingAdd: ReadonlySet<string> | null = null;
   private observedStrip: HTMLElement | undefined;
   private stopStrip: (() => void) | undefined;
   private measureKey = "";
@@ -121,19 +122,13 @@ export class LitTabsLayout extends ShellElement {
       this.measuredKey = this.measureKey;
       queueMicrotask(() => this.measure());
     }
-    const before = this.pendingAdd;
-    const state = this.state?.value;
-    if (before && state) {
-      const owner = selectNode(state.tree, this.ownerId);
-      const items = owner ? tabsModelOf(state.tree, owner).items : [];
-      const fresh = items.find((item) => !before.has(item.id));
-      if (fresh && owner) {
-        this.pendingAdd = null;
-        const { registry, config } = this.shell.context;
-        void runLayoutCall(registry, config.strings, activateTabCall(owner, fresh));
-      }
-    }
   }
+
+  private readonly onAdd = (id: CardId): void => {
+    const { store, registry, config } = this.shell.context;
+    const activate = activateAddedCall(store.getState().tree, this.ownerId, id);
+    if (activate) void runLayoutCall(registry, config.strings, activate);
+  };
 
   private measure(): void {
     const strip = this.querySelector<HTMLElement>("[data-tab-strip]");
@@ -324,9 +319,7 @@ export class LitTabsLayout extends ShellElement {
                     .label=${addModel.label}
                     .types=${addModel.types}
                     .reason=${addModel.reason}
-                    .onAdd=${() => {
-                      this.pendingAdd = new Set(items.map((item) => item.id));
-                    }}
+                    .onAdd=${this.onAdd}
                   ></chlorofil-lit-add-button>
                 </span>`
               : nothing}

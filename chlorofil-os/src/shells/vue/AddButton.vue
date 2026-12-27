@@ -7,7 +7,7 @@
  * only then. Disabled with `reason` (a full `maxChildren`, no type that fits).
  */
 import { computed, type PropType } from "vue";
-import type { CardNode, CardTypeDef } from "@/core";
+import type { CardId, CardNode, CardTypeDef } from "@/core";
 import type { VueShell } from "./shell";
 import { useAddButton } from "./toolbar";
 import IconButton from "./IconButton.vue";
@@ -20,7 +20,7 @@ const props = defineProps({
   types: { type: Array as PropType<readonly CardTypeDef[]>, required: true },
   size: { type: String as PropType<"xs" | "sm">, default: "sm" },
   reason: { type: String as PropType<string | null>, default: null },
-  onAdd: { type: Function as PropType<() => void>, default: undefined },
+  onAdd: { type: Function as PropType<(id: CardId) => void>, default: undefined },
 });
 const { button, many, entries } = useAddButton(
   props.shell,

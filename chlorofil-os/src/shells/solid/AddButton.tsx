@@ -8,7 +8,7 @@
  * @jsxImportSource solid-js
  */
 import { type JSX, Show } from "solid-js";
-import type { CardNode, CardTypeDef } from "@/core";
+import type { CardId, CardNode, CardTypeDef } from "@/core";
 import type { SolidShell } from "./shell";
 import { useAddButton } from "./toolbar";
 import { IconButton } from "./IconButton";
@@ -21,14 +21,14 @@ export function AddButton(props: {
   types: readonly CardTypeDef[];
   size?: "xs" | "sm" | undefined;
   reason?: string | null | undefined;
-  onAdd?: (() => void) | undefined;
+  onAdd?: ((id: CardId) => void) | undefined;
 }): JSX.Element {
   const { shell } = props;
   const { button, many, entries } = useAddButton(
     shell,
     () => props.node,
     () => props.types,
-    () => props.onAdd?.(),
+    (id) => props.onAdd?.(id),
   );
   const onClick = (event: MouseEvent) => {
     if (!props.reason) button.onClick(event);

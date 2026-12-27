@@ -6,7 +6,7 @@
    * "New from template ▸ <title>" (toolbar.svelte.ts `useAddButton`); the button carries the menu
    * button's ARIA only then. Disabled with `reason` (a full `maxChildren`, no type that fits).
    */
-  import type { CardNode, CardTypeDef } from "@/core";
+  import type { CardId, CardNode, CardTypeDef } from "@/core";
   import type { SvelteShell } from "./shell";
   import { useAddButton } from "./toolbar.svelte";
   import IconButton from "./IconButton.svelte";
@@ -27,7 +27,7 @@
     types: readonly CardTypeDef[];
     size?: "xs" | "sm";
     reason?: string | null | undefined;
-    onAdd?: () => void;
+    onAdd?: (id: CardId) => void;
   } = $props();
   const add = useAddButton(
     shell,

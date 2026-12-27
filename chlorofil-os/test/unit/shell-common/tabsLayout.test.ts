@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { type CardNode, ROOT_ID, selectDockLinks, selectDockNode } from "@/core";
 import {
+  activateAddedCall,
   activateTabCall,
   closeTabCalls,
   nextActiveAfterClose,
@@ -237,6 +238,16 @@ describe("the calls that activate and close a tab", () => {
     expect(closeTabCalls(container, tab)).toEqual([
       { tool: "workspace.card.trash", args: { cardId: "c1" } },
     ]);
+  });
+
+  it("activates a card Plus added only while it is a tab of the container (decision 263)", () => {
+    const { tree } = tabsOf(["c1", "c2"], { active: "c1" });
+    expect(activateAddedCall(tree, "t", "c2")?.args).toEqual({
+      cardId: "t",
+      data: { layout: "tabs", layoutOptions: { active: "c2" } },
+    });
+    expect(activateAddedCall(tree, "t", "gone")).toBeUndefined();
+    expect(activateAddedCall(tree, "gone", "c2")).toBeUndefined();
   });
 
   it("activates the right neighbour, else the left, before closing the active tab (spec 03-views §3.1)", () => {

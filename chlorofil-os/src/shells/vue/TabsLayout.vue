@@ -6,6 +6,7 @@
  */
 import { computed, onBeforeUnmount, type PropType, ref, useId, watch } from "vue";
 import {
+  type CardId,
   DOCK_TYPE,
   isLeafType,
   type LayoutSpec,
@@ -30,6 +31,7 @@ import { typeIconRef } from "@/shell-common/icons";
 import { runLayoutCall } from "@/shell-common/layouts";
 import { fill } from "@/shell-common/strings";
 import {
+  activateAddedCall,
   activateTabCall,
   closeTabCalls,
   nextTabId,
@@ -79,7 +81,6 @@ const stripRef = ref<HTMLElement | null>(null);
 const measureRef = ref<HTMLElement | null>(null);
 const addRef = ref<HTMLElement | null>(null);
 const maxVisible = ref(Number.POSITIVE_INFINITY);
-const pendingAdd = ref<ReadonlySet<string> | null>(null);
 const partitioned = computed(() => partitionTabs(items.value, maxVisible.value));
 const visible = computed(() => partitioned.value.visible);
 const overflow = computed(() => partitioned.value.overflow);
@@ -122,18 +123,6 @@ watch(
 );
 onBeforeUnmount(() => observer?.disconnect());
 
-watch(
-  [items, owner],
-  ([list, current]) => {
-    const before = pendingAdd.value;
-    const fresh = before && current ? list.find((it) => !before.has(it.id)) : undefined;
-    if (!fresh || !current) return;
-    pendingAdd.value = null;
-    void runLayoutCall(registry, strings, activateTabCall(current, fresh));
-  },
-  { flush: "post" },
-);
-
 const onActivate = (tab: TabItem) => {
   if (owner.value) void runLayoutCall(registry, strings, activateTabCall(owner.value, tab));
 };
@@ -146,8 +135,9 @@ const onClose = (tab: TabItem) => {
     }
   })();
 };
-const onAdd = () => {
-  pendingAdd.value = new Set(items.value.map((it) => it.id));
+const onAdd = (id: CardId) => {
+  const activate = activateAddedCall(store.getState().tree, props.ownerId, id);
+  if (activate) void runLayoutCall(registry, strings, activate);
 };
 const onKeydown = (e: KeyboardEvent) => {
   const target =

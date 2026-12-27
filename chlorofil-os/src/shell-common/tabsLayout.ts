@@ -261,6 +261,20 @@ export function activateTabCall(
 }
 
 /**
+ * The call that makes the card `addedId` Plus added to `containerId` its active tab (spec 03-views
+ * §3.1, decision 263); undefined when it is not a tab there.
+ */
+export function activateAddedCall(
+  tree: CardNode,
+  containerId: CardId,
+  addedId: CardId,
+): ReturnType<typeof activateTabCall> | undefined {
+  const container = selectNode(tree, containerId);
+  const tab = container && tabsModelOf(tree, container).items.find((it) => it.id === addedId);
+  return container && tab ? activateTabCall(container, tab) : undefined;
+}
+
+/**
  * The tool calls that close `tab` in `container`, in order (spec 03-views §3.1, decision 261).
  * A dock card: `ui.card.undock` with `{ cardId: tab.targetId }` (core activates the neighbour).
  * Else, when `tab` is the active one and not the first (whose right neighbour becomes the first,

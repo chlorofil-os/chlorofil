@@ -11,7 +11,9 @@
  */
 import {
   type CardId,
+  isPlainObject,
   type JsonObject,
+  LINK_TYPE,
   type PanelView,
   type RefusalCode,
   type ToolCall,
@@ -145,8 +147,12 @@ export interface CardActions<O> {
    * the card; a refusal is a warning toast.
    */
   readonly addFromFile: (parentId: CardId, type: string) => void;
-  /** Plus's entry (spec 05-shell §4.2): the link picker, a file, a template or a type. */
-  readonly add: (parentId: CardId, entry: AddEntry) => void;
+  /**
+   * Plus's entry (spec 05-shell §4.2): the link picker, a file, a template or a type. `onAdded`
+   * runs with the id of the card it added, for the picker once a card is chosen; a refused or
+   * cancelled add never runs it.
+   */
+  readonly add: (parentId: CardId, entry: AddEntry, onAdded?: (id: CardId) => void) => void;
   /** `workspace.card.rename`. */
   readonly rename: (id: CardId, title: string) => void;
   /** `ui.card.beginRename`, after a floating navigation panel hid. */
@@ -232,6 +238,12 @@ export interface CardActionsController<O> extends CardActions<O>, Controller<Car
   readonly toolCalled: (call: ToolCall) => boolean;
 }
 
+/** Plus's link picker: who hears of the link it makes, until another link picker opens. */
+interface PickerAdd {
+  readonly parentId: CardId;
+  readonly onAdded: (id: CardId) => void;
+}
+
 /** The card actions of one mounted shell. */
 export function createCardActionsController<O>(
   shell: ShellContext,
@@ -281,13 +293,34 @@ export function createCardActionsController<O>(
   };
   const openShare = (id: CardId) => void call("ui.share.open", { cardId: id });
 
-  const addChild = (parentId: CardId, type?: string) => {
+  const runAdd = (tool: string, args: JsonObject, onAdded?: (id: CardId) => void) => {
     focusNextAdd = true;
-    void call("workspace.card.create", type === undefined ? { parentId } : { parentId, type });
+    void call(tool, args).then((result) => {
+      const id = result.isError ? undefined : createdId(result.structuredContent);
+      if (id !== undefined) onAdded?.(id);
+    });
   };
-  const applyTemplate = (templateId: CardId, parentId: CardId) => {
-    focusNextAdd = true;
-    void call("workspace.template.use", { templateId, parentId });
+  const addChild = (parentId: CardId, type?: string, onAdded?: (id: CardId) => void) =>
+    runAdd(
+      "workspace.card.create",
+      type === undefined ? { parentId } : { parentId, type },
+      onAdded,
+    );
+  const applyTemplate = (templateId: CardId, parentId: CardId, onAdded?: (id: CardId) => void) =>
+    runAdd("workspace.template.use", { templateId, parentId }, onAdded);
+
+  let pickerAdd: PickerAdd | null = null;
+  const addThroughPicker = (parentId: CardId, onAdded?: (id: CardId) => void) =>
+    void call("ui.linkPicker.open", { parentId }).then((result) => {
+      if (!result.isError && onAdded) pickerAdd = { parentId, onAdded };
+    });
+  const reportPicked = ({ detail, result, args }: ToolCall) => {
+    if (!pickerAdd || detail.isError || !isPlainObject(args)) return;
+    if (args["type"] !== LINK_TYPE || args["parentId"] !== pickerAdd.parentId) return;
+    const { onAdded } = pickerAdd;
+    pickerAdd = null;
+    const id = createdId(result.structuredContent);
+    if (id !== undefined) onAdded(id);
   };
 
   const pending = (id: CardId) => pendingNewCard(store.getState(), newCard, id);
@@ -325,11 +358,11 @@ export function createCardActionsController<O>(
     addChild,
     useTemplate: applyTemplate,
     addFromFile: (parentId, type) => addFromFile(registry, strings, parentId, type),
-    add: (parentId, entry) => {
-      if (entry.picker) void call("ui.linkPicker.open", { parentId });
-      else if (entry.upload) addFromFile(registry, strings, parentId, entry.type);
-      else if (entry.templateId !== undefined) applyTemplate(entry.templateId, parentId);
-      else addChild(parentId, entry.type);
+    add: (parentId, entry, onAdded) => {
+      if (entry.picker) addThroughPicker(parentId, onAdded);
+      else if (entry.upload) addFromFile(registry, strings, parentId, entry.type, onAdded);
+      else if (entry.templateId !== undefined) applyTemplate(entry.templateId, parentId, onAdded);
+      else addChild(parentId, entry.type, onAdded);
     },
     rename: (id, title) => void call("workspace.card.rename", { cardId: id, title }),
     beginRename: (id) => {
@@ -388,8 +421,11 @@ export function createCardActionsController<O>(
       if (added) added.rename = true;
       return !!added;
     },
-    toolCalled: ({ detail, result }) => {
+    toolCalled: (toolCall) => {
+      const { detail, result } = toolCall;
+      if (detail.tool === "ui.linkPicker.open") pickerAdd = null;
       if (!ADDING_TOOLS.has(detail.tool) || detail.caller !== "ui") return false;
+      reportPicked(toolCall);
       const fromPlus = takeControlAdd(registry) || focusNextAdd;
       focusNextAdd = false;
       const id = createdId(result.structuredContent);
