@@ -239,8 +239,8 @@ export function componentName(component: A2uiComponent): A2uiComponentName {
 
 /**
  * Why `components` and `root` do not form a surface, or null: unique ids, catalogue components
- * with valid props, every referenced id present, the root present, and no component reachable
- * from itself.
+ * with valid props, every referenced id present, the root present, no component reachable from
+ * itself, and at most `MAX_A2UI_COMPONENTS` drawn from the root, each use of a shared one counted.
  */
 export function surfaceProblem(components: unknown, root: unknown): string | null {
   if (!Array.isArray(components)) return "components must be a list";
@@ -285,7 +285,28 @@ export function surfaceProblem(components: unknown, root: unknown): string | nul
     return found;
   };
   const loop = [...byId.keys()].find(cyclic);
-  return loop === undefined ? null : `${loop} contains itself`;
+  if (loop !== undefined) return `${loop} contains itself`;
+  if (root === undefined || drawnCount(byId, root) <= MAX_A2UI_COMPONENTS) return null;
+  return `at most ${MAX_A2UI_COMPONENTS} components drawn, each use counted`;
+}
+
+/**
+ * How many components drawing `root` takes, one per use (a component may have several parents):
+ * each counted once and its total kept, so doubling chains cost no more than their length.
+ */
+function drawnCount(byId: ReadonlyMap<string, A2uiComponent>, root: string): number {
+  const totals = new Map<string, number>();
+  const count = (id: string): number => {
+    let total = totals.get(id);
+    if (total === undefined) {
+      const component = byId.get(id);
+      const children = component ? childIds(component) : [];
+      total = children.reduce((sum, child) => sum + count(child), 1);
+      totals.set(id, total);
+    }
+    return total;
+  };
+  return count(root);
 }
 
 /** Why `data` is not a valid surface, or null. */
