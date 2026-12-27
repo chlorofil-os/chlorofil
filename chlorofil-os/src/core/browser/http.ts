@@ -7,7 +7,8 @@
  * is unreachable at load, the mode follows the cache (a sync-mode cache resumes sync mode). It owns
  * the page wiring both modes share (an import is the mode's `replace`: `POST …/import` when the
  * backend advertises `features.import`, spec 06-persistence-sync §8): the poll interval
- * `max(pollSeconds ?? 30s, limits.pollMinSeconds)`, `visibilitychange`, `online` and the stream:
+ * `max(pollSeconds ?? 30s, limits.pollMinSeconds)` (set again when the capabilities arrive or
+ * change while it runs), `visibilitychange`, `online` and the stream:
  * all off while the workspace is not the active one of a multi-workspace page (`setLive(false)`,
  * decision 105), where saves are still pushed; `setLive(true)` pulls once, then reconnects. At L4
  * it wires the share side (core/browser/shareClient.ts `createSharing`): the `share` API, and the
@@ -85,18 +86,26 @@ export function createHttpStorageAdapter(
     current().online();
     sharing.retry();
   };
+  /** Polls at the interval the capabilities known now allow. */
+  const poll = () => {
+    const asked = config.pollSeconds;
+    const seconds = Math.max(
+      asked !== undefined && Number.isFinite(asked) ? asked : POLL_DEFAULT_S,
+      client.caps()?.limits.pollMinSeconds ?? 0,
+      1,
+    );
+    clearInterval(polling);
+    polling = setInterval(onVisible, seconds * 1000);
+  };
+  client.onCapabilities(() => {
+    if (connected) poll();
+  });
   /** The live connection (poll, `visibilitychange`, `online`, the stream) on or off. */
   const connect = (on: boolean) => {
     if (on === connected) return;
     connected = on;
     if (on) {
-      const asked = config.pollSeconds;
-      const seconds = Math.max(
-        asked !== undefined && Number.isFinite(asked) ? asked : POLL_DEFAULT_S,
-        client.caps()?.limits.pollMinSeconds ?? 0,
-        1,
-      );
-      polling = setInterval(onVisible, seconds * 1000);
+      poll();
       document.addEventListener("visibilitychange", onVisible);
       window.addEventListener("online", onOnline);
       current().start();
