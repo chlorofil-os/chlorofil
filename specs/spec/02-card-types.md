@@ -252,9 +252,9 @@ references, deep links and focus. Comments, entries and line items are leaf type
 - `{ fn, args }` may appear anywhere in data, facts and filters.
 - `registerFunction({ name, description, argsSchema, run(args, env: { now }): JsonValue })`: app
   registered, pure, sync.
-- Resolved where read: data for `summarize`, `describe`, `locked`, `provideContext`; fact values
-  in rollups and queries; filter operands. Stored data keeps the reference; views evaluate through
-  `ctx.evaluate(value)` (03-views §1.1).
+- Resolved where read: data for `summarize`, `describe`, `locked`, `provideContext`,
+  `childPreview`, `fieldsFor`, `queryOf`; fact values in rollups and queries; filter operands.
+  Stored data keeps the reference; views evaluate through `ctx.evaluate(value)` (03-views §1.1).
 - Policy: the type's `functions` and `setFunctionPolicy(workspaceId, { allow?, deny? })`; deny
   wins. Unregistered, denied, throwing or non-conforming → `null`, logged once.
 - The workspace policy that applies is the mounted workspace's (`backend.workspaceId`); with more

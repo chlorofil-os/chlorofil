@@ -131,10 +131,11 @@ With more than one workspace the scope stays in the active one; a switch stops a
 - Declarative UI card (flag `assistant.a2ui`, off; decision 179): type `a2ui`
   (`core/a2ui.ts`, framework-free views in `builtins/`), a declarative surface as data:
   `data = { version: "0.8", root?, components, dataModel, lastAction? }`, `components` a flat
-  list `{ id, component: { <Name>: props } }` (≤ 200, ≤ 64KB serialised, acyclic from `root`)
-  from the fixed catalogue `Text`, `Row`, `Column`, `List`, `Card`, `Divider`, `Button`,
-  `CheckBox`, `TextField`; values `{ literalString | literalNumber | literalBoolean }` or
-  `{ path: "/a/b" }` into `dataModel`. Actions `render { root, components, dataModel? }`,
+  list `{ id, component: { <Name>: props } }` (≤ 200, listed and as drawn
+  from `root`, each use of a shared component counted; ≤ 64KB serialised, acyclic) from the fixed
+  catalogue `Text`, `Row`, `Column`, `List`, `Card`, `Divider`, `Button`, `CheckBox`, `TextField`;
+  values `{ literalString | literalNumber | literalBoolean }` or `{ path: "/a/b" }` into
+  `dataModel`. Actions `render { root, components, dataModel? }`,
   `updateData { path, value }` (inputs write through it) and `userAction { componentId }` (caller
   `ui` only: a button press recorded as `lastAction { name, componentId, context }`, which the
   assistant reads in `describe()`). Nothing from `data` reaches the DOM but catalogue components.

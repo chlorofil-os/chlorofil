@@ -99,7 +99,7 @@ hash follow.
    `shell-common/stageHeading.ts` `zoomOutTile`, `shell-common/announceController.ts`
    `createAnnounceController` ([05-shell §2.1](../specs/spec/05-shell.md))
 6. Zoom out (`Minimize2`, Escape, Alt+↑) calls `workspace.nav.zoomOut`; target is the parent,
-   skipping a docked parent; refused `atTop` on root — `core/tools/navTools.ts`
+   skipping docked ancestors; refused `atTop` on root — `core/tools/navTools.ts`
    `workspace.nav.zoomOut`, `core/selectors.ts` `selectZoomOutTarget`, `core/browser/keys.ts`
    `KEYMAP` ([05-shell §2.1, §2.6](../specs/spec/05-shell.md))
 7. Zoom out also pushes a history entry (same watcher as step 4) — `core/browser/history.ts`

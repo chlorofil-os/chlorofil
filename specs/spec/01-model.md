@@ -411,8 +411,10 @@ the card (decision 165):
 - The backend strips the paths from every record it sends to a lower grant and keeps the stored
   value when such a caller writes the card (an absent private path in a write is not a delete);
   enforcement and grants are 06-persistence-sync.
-- `summarize`, `locked` and facts receive `data` with every private path removed, at every grant,
-  so summaries, rollups, locks and query results are the same for all callers.
+- A type's functions of its data (`summarize`, `locked`, `describe`, `provideContext`,
+  `childPreview`, `fieldsFor`, `queryOf`; 02-card-types §2.1) receive `data` with every private path
+  removed, at every grant, so summaries, facts, rollups, locks, search, path context and query
+  results are the same for all callers.
 - A mount without a backend holds one user with every grant: nothing is stripped.
 - A full view reads a missing private path as absent; writing it from a lower grant is refused
   `privatePath`.

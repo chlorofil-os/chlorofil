@@ -104,9 +104,9 @@ leaf, shows its full view in a side slot (toolbar, card menu, Undock).
 - Below 1024px it overlays the stage body at the right edge, below the title (and top) bar.
 - One state at a time: docking the stage card or its ancestor moves the stage to the card's parent.
   Opening the docked card from anywhere keeps the stage, answers `{ id, docked: true }` and focuses
-  the dock (`data-dock-focus`, else its H2); Zoom out skips a docked parent; a URL naming it is put
-  back. Its tile is a dimmed placeholder (`docked` badge, no view; activation `showInDock`; menu
-  Undock). Undock puts the parent on the stage, focus on the tile.
+  the dock (`data-dock-focus`, else its H2); Zoom out skips every docked ancestor; a URL naming it
+  is put back. Its tile is a dimmed placeholder (`docked` badge, no view; activation `showInDock`;
+  menu Undock). Undock puts the parent on the stage, focus on the tile.
 - The dock body, a docked container's child tiles (also drag sources) and the placeholder are drop
   targets; the docked card is not a source. Escape and Alt+↑ inside do nothing.
 - Width 360px, 280–640 by the left-edge `separator` handle (`resizeDock`, `aria-valuenow`; ←/→
@@ -260,7 +260,8 @@ A container whose layout is `canvas` (03-views §3.1) draws its child tiles at t
 - Tile: a `data-canvas-item="<id>"` frame placed at grid line `x + 1` / `y + 1` spanning the
   resolved span, `z-index` = its `z`, `data-canvas-x` / `-y` / `-z` the drawn position,
   `data-canvas-auto` while auto-placed; inside, the card's thumbnail (its title bar, menu, drag
-  and drop, resize handle and selection as on a grid). DOM order is tree order.
+  and drop, resize handle and selection as on a grid), or for a docked card its placeholder (§1.4).
+  DOM order is tree order.
 - Move handle: a 40×12 grip pill centred on the tile frame's top edge, `move` cursor, shown while
   the tile is hovered or holds focus under a fine pointer (always under `(pointer: coarse)`), only
   where `workspace.card.setPosition` is accepted. A focusable button named "Move {title}"
@@ -397,7 +398,9 @@ For any keydown, innermost first (bubble):
 - Unknown, deleted or malformed (`#/c/`, bad escape, extra segments, other `#/…`, unsupported
   `#/s/…` / `#/settings/channels`): focus root, `replaceState` `#/`, warning `notFound` (decision
   120). Only `""`, `#`, `#/` are silent.
-- A leaf's hash focuses its parent and reveals the leaf (§2.10).
+- A leaf's hash focuses its parent and reveals the leaf (§2.10; `HashSyncOptions.onReveal`), at
+  load too: its history entry becomes the parent's, with no second one. With the parent docked the
+  stage stays, the entry becomes the stage card's and the leaf is revealed in the dock.
 - Several workspaces (decision 107), always since decision 250: `#/w/<ws>`, `#/w/<ws>/c/<uuid>`
   are the canonical forms; plain forms (`#/`, `#/c/<uuid>`, `#/c/root`) are rewritten for the
   last active one, so old card links still resolve, and "focus root, `#/`" above means
