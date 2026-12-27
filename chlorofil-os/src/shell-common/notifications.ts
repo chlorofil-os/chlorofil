@@ -17,6 +17,7 @@ import {
   selectNode,
   validate,
 } from "@/core";
+import { pushEndpoint, pushSupported } from "@/core/browser/push";
 import type { ChannelTarget, NotificationsApi, UserEvent } from "@/core/browser/services";
 import {
   type Channel,
@@ -310,6 +311,28 @@ export function preferenceChannels(
     ...(push ? [{ id: WEB_PUSH_CHANNEL, title: strings.channelWebPush }] : []),
     ...channels.map((c) => ({ id: c.id, title: c.title })),
   ];
+}
+
+/**
+ * Reads whether this browser gets Web Push, as the settings open (spec 05-shell §5.3): `set` gets
+ * `unavailable` without a `vapid` key or browser support, else `on` or `off`. A read the browser
+ * refuses is `unavailable`, its error to `fail`.
+ */
+export async function readPushState(
+  vapid: string | null | undefined,
+  set: (state: "on" | "off" | "unavailable") => void,
+  fail: (error: unknown) => void,
+): Promise<void> {
+  if (!vapid || !pushSupported()) {
+    set("unavailable");
+    return;
+  }
+  try {
+    set((await pushEndpoint()) ? "on" : "off");
+  } catch (error) {
+    set("unavailable");
+    fail(error);
+  }
 }
 
 /** Connectors a channel of `target` can be added from: by form or OAuth, for that target. */

@@ -21,7 +21,7 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { type CardNode, messageOf, ROOT_ID, type Role, selectRole } from "@/core";
 import { channelsReturnUrl } from "@/core/browser/history";
-import { pushEndpoint, pushSupported, subscribePush, unsubscribePush } from "@/core/browser/push";
+import { subscribePush, unsubscribePush } from "@/core/browser/push";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import {
   ANY_KIND,
@@ -52,6 +52,7 @@ import {
   preferenceChannels,
   preferencesToSave,
   quietHoursDraft,
+  readPushState,
 } from "@/shell-common/notifications";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
@@ -201,11 +202,13 @@ export class LitNotificationSettings extends ShellElement {
     api.preferences().then((loaded) => {
       if (this.alive) this.prefs = loaded;
     }, this.fail);
-    if (!this.vapid || !pushSupported()) this.push = "unavailable";
-    else
-      void pushEndpoint().then((endpoint) => {
-        if (this.alive) this.push = endpoint ? "on" : "off";
-      });
+    void readPushState(
+      this.vapid,
+      (state) => {
+        if (this.alive) this.push = state;
+      },
+      this.fail,
+    );
   }
 
   override disconnectedCallback(): void {

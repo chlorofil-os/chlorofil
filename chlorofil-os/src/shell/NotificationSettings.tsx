@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { messageOf, ROOT_ID, selectRole } from "@/core";
 import { channelsReturnUrl } from "@/core/browser/history";
-import { pushEndpoint, pushSupported, subscribePush, unsubscribePush } from "@/core/browser/push";
+import { subscribePush, unsubscribePush } from "@/core/browser/push";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import {
   ANY_KIND,
@@ -32,6 +32,7 @@ import {
   preferenceChannels,
   preferencesToSave,
   quietHoursDraft,
+  readPushState,
 } from "@/shell-common/notifications";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
@@ -83,8 +84,7 @@ export function NotificationSettings({
     setFailure(null);
     void api.watches.refresh();
     api.preferences().then(setPrefs, fail);
-    if (!vapid || !pushSupported()) setPush("unavailable");
-    else void pushEndpoint().then((endpoint) => setPush(endpoint ? "on" : "off"));
+    void readPushState(vapid, setPush, fail);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per open
   }, [open, api]);
 

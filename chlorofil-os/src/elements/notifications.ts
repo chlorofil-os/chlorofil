@@ -9,7 +9,7 @@
  */
 import { type CommandRegistry, messageOf, ROOT_ID, selectRole } from "@/core";
 import { channelsReturnUrl } from "@/core/browser/history";
-import { pushEndpoint, pushSupported, subscribePush, unsubscribePush } from "@/core/browser/push";
+import { subscribePush, unsubscribePush } from "@/core/browser/push";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import {
   type Channel,
@@ -48,6 +48,7 @@ import {
   type InboxModel,
   kindLabel,
   preferenceChannels,
+  readPushState,
 } from "@/shell-common/notifications";
 import { fill, localDateTime, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
@@ -744,8 +745,7 @@ export function openNotificationSettings(
     });
     push.replaceChildren(enable);
   };
-  if (!vapid || !pushSupported()) drawPush("unavailable");
-  else void pushEndpoint().then((endpoint) => drawPush(endpoint ? "on" : "off"));
+  void readPushState(vapid, drawPush, fail);
 
   const watchList = h("ul", { class: "mt-2 flex flex-col gap-1" });
   const drawWatches = () => {

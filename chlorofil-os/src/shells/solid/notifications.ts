@@ -11,7 +11,7 @@
 import { createMemo, createSignal, onCleanup } from "solid-js";
 import { messageOf, ROOT_ID, type Role, selectRole } from "@/core";
 import { channelsReturnUrl } from "@/core/browser/history";
-import { pushEndpoint, pushSupported, subscribePush, unsubscribePush } from "@/core/browser/push";
+import { subscribePush, unsubscribePush } from "@/core/browser/push";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import {
   ANY_KIND,
@@ -40,6 +40,7 @@ import {
   preferenceChannels,
   preferencesToSave,
   quietHoursDraft,
+  readPushState,
 } from "@/shell-common/notifications";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, type WatchRow, watchRows } from "@/shell-common/watches";
@@ -110,11 +111,13 @@ export function useNotificationSettings(
   api.preferences().then((loaded) => {
     if (live) setPrefs(loaded);
   }, fail);
-  if (!vapid || !pushSupported()) setPush("unavailable");
-  else
-    void pushEndpoint().then((endpoint) => {
-      if (live) setPush(endpoint ? "on" : "off");
-    });
+  void readPushState(
+    vapid,
+    (state) => {
+      if (live) setPush(state);
+    },
+    fail,
+  );
   const columns = createMemo(() => preferenceChannels(strings, connectors, channels()));
   const kinds = createMemo(() => preferenceKinds(prefs(), seenKinds()));
 
