@@ -16,7 +16,8 @@
  * document mode (L0/L1, decision 320); T8 a tab that started without the backend offers the share
  * tools and redeems a share link once the backend answers (decision 129); T9 after a workspace
  * switch a server notice keeps its card. On all six framework shells: T10 a refused tenant switch
- * or role change puts the select back.
+ * or role change puts the select back; T11 the Members tab appears in a dialog opened before the
+ * backend answered.
  * Usage: npm run test:e2e -- tenancy-criteria   (env: ONLY=T1,T2,..., E2E_SHELL, DEBUG=1)
  */
 import { spawn } from "node:child_process";
@@ -701,6 +702,43 @@ for (const host of shellHosts(["react", "wc", "vue", "svelte", "solid", "lit"]))
       );
     } catch (error) {
       R.record(id("T10 a refused choice puts the select back"), false, String(error).slice(0, 300));
+    } finally {
+      await own.close();
+    }
+  }
+
+  if (want("T11")) {
+    const own = await pages(
+      "L0,L1,L2,L3,L4",
+      ["--features", "directoryEvents"],
+      [[W1, "One", "acme"]],
+    );
+    try {
+      const { page, context, url } = own;
+      await page.waitForTimeout(1000);
+      await context.route(`${url}/**`, (route) => route.abort());
+      await page.reload({ waitUntil: "load" });
+      await until(async () => ((await state(page)).active === W1 ? true : null), 20000);
+      const dialog = await openManage(page);
+      const tab = dialog.locator('[data-workspaces-tab="members"]');
+      const early = await tab.count();
+      await context.unroute(`${url}/**`);
+      const offered = await until(async () => ((await tab.isVisible()) ? true : null), 20000);
+      await tab.click({ timeout: 2000 }).catch(() => undefined);
+      const panel = await until(async () =>
+        (await dialog.locator('[data-members-panel] [data-member-row="admin"]').count()) > 0
+          ? true
+          : null,
+      );
+      R.record(
+        id(
+          "T11 Manage workspaces opened before the backend answered gains its Members tab once member writes are offered (decision 318)",
+        ),
+        early === 0 && !!offered && !!panel,
+        J({ early, offered, panel }),
+      );
+    } catch (error) {
+      R.record(id("T11 the Members tab appears late"), false, String(error).slice(0, 300));
     } finally {
       await own.close();
     }
