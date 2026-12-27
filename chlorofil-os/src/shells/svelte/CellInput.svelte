@@ -2,8 +2,9 @@
   /**
    * A table cell's inline editor (spec 03-views §3.2), as the React shell's `CellInput`: a
    * checkbox or a select commits on change, a text or number input on Enter or blur (Escape drops
-   * the draft); only a value that differs from the cell's is committed. Keys and clicks stay in
-   * the cell.
+   * the draft); only a value that differs from the cell's is committed. A checkbox and a select
+   * show the cell's value again until the commit changes it, so a refused one leaves nothing
+   * behind. Keys and clicks stay in the cell.
    */
   import type { JsonValue } from "@/core";
   import { cn } from "@/lib/cn";
@@ -51,7 +52,10 @@
     class={fieldCheckbox}
     checked={value === true}
     onclick={stop}
-    onchange={(event) => commit(inputChecked(event))}
+    onchange={(event) => {
+      commit(inputChecked(event));
+      event.currentTarget.checked = value === true;
+    }}
   />
 {:else if editor.kind === "select"}
   <select
@@ -60,7 +64,10 @@
     value={shown}
     onclick={stop}
     onkeydown={stop}
-    onchange={(event) => commit(inputValue(event))}
+    onchange={(event) => {
+      commit(inputValue(event));
+      event.currentTarget.value = shown;
+    }}
   >
     {#if shown === ""}
       <option value="">—</option>

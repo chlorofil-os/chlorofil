@@ -94,6 +94,7 @@
  * V60 a change of a card does not load its failed view again.
  * V61 a change of a card does not mount its icon view again.
  * V62 calendar items and timeline bars keep focus while cards change.
+ * V63 a refused cell edit puts a checkbox back.
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -2383,6 +2384,22 @@ try {
         ([layout, el]) => el.id === second && !!el.text?.includes(`Mine in ${layout}`),
       ),
       J({ second, kept }),
+    );
+  });
+
+  await apart("V63", async (p) => {
+    const { first } = await cellsStage(p, "table", {
+      columns: [{ ref: { fact: "done" }, label: "Done", edit: "setDone" }],
+    });
+    const box = p.locator(`main [data-layout-item="${first}"] [data-cell] input[type=checkbox]`);
+    await box.click();
+    await p.locator("[data-toast-stack] [data-level=error]").waitFor({ timeout: 5000 });
+    await frames(p, 6);
+    const checked = await box.isChecked();
+    R.record(
+      "V63 a table cell's checkbox shows the stored value again when the type refuses the edit",
+      !checked,
+      J({ checked }),
     );
   });
 } catch (e) {
