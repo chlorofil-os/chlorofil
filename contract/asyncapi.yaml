@@ -36,7 +36,9 @@ info:
       the user after it, in order. A position it cannot replay from (unknown, from before a
       restart, older than the events it keeps) produces one `user.reset` event (its `id` the head),
       then the stream continues from the head. The client reads the inbox and the watch list on a
-      connect without a position and after `user.reset`; a resumed connect reads nothing.
+      connect without a position and after `user.reset`; a resumed connect reads nothing. With
+      feature `directoryEvents`, `user.reset` also makes it re-read `GET /me` and re-list the
+      tenant (it may have missed directory events).
     - With feature `directoryEvents` (spec 06-persistence-sync §9.6, plan decisions 252, 311) the
       user stream also carries `directory.changed { tenantId }` (a workspace of the tenant was
       created, deleted or retitled, or the tenant renamed: re-list it) and `membership.changed {
