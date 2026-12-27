@@ -17,6 +17,7 @@ import {
   type CommandRegistry,
   getCardType,
   type IconRef,
+  jsonEqual,
   type JsonObject,
   type PaletteCommand,
   selectFirstOfType,
@@ -174,7 +175,7 @@ export function toolbarEntries(
 
 /**
  * The card menu's group 5 (spec 05-shell §3.1): the menu entries, then toolbar entries past the
- * cap.
+ * cap, less those whose call a menu entry already makes.
  */
 export function menuEntries(
   registry: CommandRegistry,
@@ -185,7 +186,8 @@ export function menuEntries(
 ): TypeEntry[] {
   const own = typeEntries(registry, strings, tree, node, summary, "menu");
   const { rest } = toolbarEntries(registry, strings, tree, node, summary, "thumbnail");
-  return [...own, ...rest.filter((r) => !own.some((o) => o.tool === r.tool))];
+  const listed = (r: TypeEntry) => own.some((o) => o.tool === r.tool && jsonEqual(o.args, r.args));
+  return [...own, ...rest.filter((r) => !listed(r))];
 }
 
 /**
