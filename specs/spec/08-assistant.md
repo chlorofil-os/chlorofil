@@ -25,8 +25,8 @@ conversation. It is not a `leaf: true` type (it opens on the stage and docks).
   `backend` advertising `features.assistant` (from its answer on), `?assistant=dev` or the dev
   stub. Otherwise, or with the type unregistered: no `ui.assistant.open`, no Plus entry, no "New
   from template" of an assistant template (`offerAssistant`, `offersType` in shell-common; the Web
-  Components shell has no provider option, so never). Existing assistant cards behave like any
-  card and show "not available"; tools are not gated.
+  Components shell takes the provider as `options.assistant`, decision 136). Existing assistant
+  cards behave like any card and show "not available"; tools are not gated.
 - **Undo** shows only on the row whose audit entry `workspace.undo` would reverse next (checked
   against `workspace.history.list`, also after reload), runs as caller `ui`, then reads "Undone".
 - Streamed text goes to a polite live region in sentences; confirmations are focus-trapped
@@ -40,10 +40,10 @@ The composer is a textarea that accepts Markdown:
   child count, chips, files and the 16 KB budget.
 - **History**: ArrowUp from empty recalls text and chips, ArrowDown advances, Escape restores the
   draft. Drafts live per card for this page only. While idle, Edit loads the newest user message;
-  sending replaces that turn in both histories. Explain that workspace changes remain until undone
-  separately. Retry resends a failed message.
-- **Files**: picker, paste and drop use L5 uploads when supported. Show images as thumbnails, other
-  files by name and size. Record audio as an audio/webm file when accepted.
+  sending replaces that turn in both histories, and the composer says that workspace changes remain
+  until undone separately. Retry resends a failed message.
+- **Files**: picker, paste and drop use L5 uploads when supported. Images show as thumbnails, other
+  files by name and size. The composer records audio as an audio/webm file when that is accepted.
 - **Dictation** in the browser requires `assistant.dictation` (default off because audio can reach
   the browser vendor). Interim text fills the composer; only explicit Send submits it.
 
@@ -111,10 +111,10 @@ assistant itself is left out of its children; `stage` = the stage card while ins
 - `apps`: messages app cards forwarded to this card (02-card-types iframe app), `{ id, method,
   app }` with content untrusted;
 - `pinned`: in-scope cards from the newest user message, with metadata, summary and description as
-  for the scope card. Refuse out-of-scope additions and recheck at send.
+  for the scope card. Out-of-scope additions are refused, and checked again at send.
 
-To fit 16KB, drop apps, then children beyond ten, then pins from the end before reducing the
-remaining children, descriptions, path and types.
+To fit 16KB, the context drops apps, then children beyond ten, then pins from the end before it
+reduces the remaining children, descriptions, path and types.
 
 **Scope** = the parent's subtree (decision 89): tool calls with a `cardId` outside it return
 `outsideScope`; reads through references follow 04-facts-query read scope (decision 153). Widening
@@ -138,7 +138,8 @@ With more than one workspace the scope stays in the active one; a switch stops a
   `updateData { path, value }` (inputs write through it) and `userAction { componentId }` (caller
   `ui` only: a button press recorded as `lastAction { name, componentId, context }`, which the
   assistant reads in `describe()`). Nothing from `data` reaches the DOM but catalogue components.
-  Registered by the React mount only with the flag.
+  With the flag every shell mount registers it (`registerTypesFor`, `builtins/register.ts`);
+  `<chlorofil-workspace>` and its wrappers register no types themselves.
 - Model-written HTML (flag `assistant.htmlApps`, off): an `app` card with inline `html`
   in the sandboxed iframe, `connectDomains` empty unless approved in the creation confirmation:
   a `workspace.card.create` with inline `html` and any `connectDomains` or `resourceDomains`

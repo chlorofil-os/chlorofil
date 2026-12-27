@@ -134,7 +134,7 @@ return. A mutating dispatch that returns the same state is `rejected`.
 | Caller | Who | Sees | Scope | Confirms |
 | --- | --- | --- | --- | --- |
 | `ui` | toolbar, keys, palette, `ctx`, inbound events | `exposedTo` ∋ `ui` | workspace; capability, lock and grant checks | none; UI dialogs run first |
-| `assistant` | 08-assistant turn loop | `workspace.*` but `nav.back`/`forward`, `card.setData`, `trash.purge`, `directory.open`/`delete`, `tenant.open`; `card.<type>.*`; `ui.theme.set`, `ui.panel.toggle`, `ui.layout.set`, `ui.pins.*`, `ui.notify`, `ui.notify.dismiss` | its scope (08-assistant) | destructive, bulk (> 5 mutating calls per turn), `workspace.import`, `ui/open-link`, app-exposed iframe tools, `confirmWhen` (an inline-HTML app with domains, decision 179) |
+| `assistant` | 08-assistant turn loop | `workspace.*` but `nav.back`/`forward`, `card.setData`, `trash.purge`, `template.setScope`, `directory.open`/`delete`, `tenant.open`; `card.<type>.*`; `ui.theme.set`, `ui.panel.toggle`, `ui.layout.set`, `ui.pins.*`, `ui.notify`, `ui.notify.dismiss` | its scope (08-assistant) | destructive, bulk (> 5 mutating calls per turn), `workspace.import`, `ui/open-link`, app-exposed iframe tools, `confirmWhen` (an inline-HTML app with domains, decision 179) |
 | `iframe:<id>` | an app card's frame | own type's `card.*` exposed to `iframe`, plus `PROVISION_TOOLS` | own card | destructive tools of its type |
 | `card:<id>` | a view's `ctx.call` (decision 111) | `PROVISION_TOOLS` only | own card | as `iframe` |
 | `external` | WebMCP, other bridges | `exposedTo` ∋ `external` | workspace | every mutating call |
@@ -314,7 +314,7 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.directory.create` | `title?`, `open?`, `tenantId?`, `rootType?` | — | — | U A | refused without L1; `rootType` one of the mount's `rootTypes` (decision 298), else `invalidArguments`; `notAllowed` without the tenant role; `notMember`; in another tenant opened after a tenant switch (decision 315) |
 | `workspace.directory.rename` | `workspaceId`, `title` | I | — | U A | the root's title |
 | `workspace.directory.open` | `workspaceId` | — | — | U | `notSaved`, `notFound` |
-| `workspace.directory.delete` | `workspaceId` | D | — | U | `lastWorkspace`, `notAllowed` (root `owner` or tenant `admin` at L4); active → most recently opened other |
+| `workspace.directory.delete` | `workspaceId` | D | — | U | `lastWorkspace` for the tenant's last one (only one lost or deleted elsewhere leaves the tenant empty, decision 319), `notAllowed` (root `owner` or tenant `admin` at L4); active → most recently opened other |
 | `workspace.members.list` | `scope` `workspace`\|`tenant`, `workspaceId?`, `tenantId?` | R | — / `listGrants` / `listTenantMembers` | U A | `{ members: [{ id, name, email?, role, inherited? }] }`; without L4 the user alone (locally `[local]`); workspace scope on a loaded workspace (decision 316), else `notFound` |
 | `workspace.members.invite` | `scope`, `email`, `role`, `workspaceId?`, `tenantId?` | — | — / `createGrant` / `addTenantMember` | U A | L4 (else `refused`); workspace roles `viewer`\|`editor`\|`owner` on the root, tenant roles `member`\|`admin` (else `invalidArguments`); `notAllowed` |
 | `workspace.members.setRole` | `scope`, `userId`, `role`, `workspaceId?`, `tenantId?` | I | — / `createGrant` / `updateTenantMember` | U A | L4; `lastOwner`, `lastAdmin`, `notAllowed`, `notMember` |
@@ -326,8 +326,9 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
   audited by the backend (they change no tree, so no local audit entry; decision 316), not
   undoable (decision 253). Workspace-scope members are the root's grants through `ShareClient`
   (06-persistence-sync §9.3); `workspaceId` / `tenantId` default to the active ones. Backend
-  problems map to refusals: `last-owner` `lastOwner`, `last-admin` `lastAdmin`, `not-member`
-  `notMember`, `forbidden` `notAllowed`, others `refused` `{ problem }`.
+  problems of the directory, tenant and member tools map to refusals: `last-owner` `lastOwner`,
+  `last-admin` `lastAdmin`, `not-member` `notMember`, `forbidden` `notAllowed`, others `refused`
+  `{ problem }`; a network failure is `failed`.
 - Palette: "Switch to workspace ▸ {title}", "New workspace…", "Switch to tenant ▸ {name}" (more
   than one tenant).
 - `workspace.card.copy` is not idempotent and not offered by a backend MCP server (`copyData` and
@@ -373,11 +374,11 @@ All client-only, exposed U unless noted; none logged.
 | `ui.toolApprovals.list` | — | R | `{ policy, session, always }` sorted `<CallerKind>:<tool>` keys (decision 265) |
 | `ui.toolApprovals.set` | `key`, `scope` `session`\|`always`, `allowed` | I | grants or revokes session or `ui.toolApprovals` pre-approval (decision 265) |
 | `ui.toolPermissions.list` | — | R | `{ rows }`: the permission matrix of §4.3, `ui` only, `clientOnly` (decision 273) |
-| `ui.debug.set` | `mode` `grid`, `on` | I | device pref `ui.debugModes` (decision 216) |
-| `ui.card.dock` / `.undock` | `cardId` / — | I | `notDockable`; decision 247: `ui.card.dock {cardId, position?}` adds a link to the slot's dock card and activates it (already docked there: activates; in the other slot: moves); `ui.card.undock {cardId?, position?}` deletes one link: `cardId` (X) wherever docked, else the active tab of `position`'s slot (unnamed: side, else bottom); `notDocked` `{ cardId }`; both logged as the link's create / delete (one entry, undoable) |
-| `ui.dock.activate` | `cardId` | I | makes X's tab active in its slot (the dock card's `layoutOptions.active`), not logged; `notDocked` `{ cardId }` |
+| `ui.debug.set` | `mode` `grid`\|`spacing`, `on` | I | device pref `ui.debugModes` (decision 216) |
+| `ui.card.dock` / `.undock` | `cardId`, `position?` / `cardId?`, `position?` | I | `position` `side`\|`bottom` only with the bottom slot (decision 239); `notDockable`; decision 247: `ui.card.dock {cardId, position?}` adds a link to the slot's dock card and activates it (already docked there: activates; in the other slot: moves); `ui.card.undock {cardId?, position?}` deletes one link: `cardId` (X) wherever docked, else the active tab of `position`'s slot (unnamed: side, else bottom); `notDocked` `{ cardId }`; both logged as the link's create / delete (one entry, undoable) |
+| `ui.dock.activate` | `cardId`, `position?` | I | makes X's tab active in its slot (the dock card's `layoutOptions.active`), not logged; `notDocked` `{ cardId }` |
 | `ui.dock.setWidth` | `width` 280–640 | I | |
-| `ui.dock.setHeight` | `height` 200–480 | I | only with the bottom slot (decision 239); there `ui.card.dock` / `.undock` also take `position?` `side`\|`bottom` |
+| `ui.dock.setHeight` | `height` 200–480 | I | only with the bottom slot (decision 239); there `ui.card.dock` / `.undock` and `ui.dock.activate` also take `position?` |
 | `ui.assistant.open` | — | — | while a model provider resolves (decision 116) |
 | `ui.switcher.open` | `query?` | — | leading `>`: command mode |
 | `ui.selection.set` | `cardIds`, `mode?` `replace`\|`add`\|`toggle` | I | decision 157, 03-views §3.3; siblings only |
@@ -450,8 +451,8 @@ the join. `container` has no actions.
 // core/audit.ts
 interface AuditEntry {
   id: string; at: string; caller: Caller; tool: string; args: JsonValue;
-  by?: PrincipalId;                          // the user, when a backend knows one
   before: CardSnapshot[]; after: CardSnapshot[]; undoneBy?: string;
+  redoneBy?: string;                         // on an undo entry, the redo that reversed it (§7.2)
   approval?: "session" | "always" | "policy"; // set only when pre-approval skipped dialog (decision 265)
 }
 ```
@@ -463,9 +464,9 @@ interface AuditEntry {
 - `workspace.card.setData` from the same caller on the same card within 1s coalesces (first
   `before`, latest `after`).
 - Limits: 200 entries and 1MB serialised per workspace per device, oldest dropped
-  (`MAX_AUDIT_ENTRIES`, `MAX_AUDIT_LENGTH`). Keys: `chlorofil:audit:local`, with a backend
-  `chlorofil:audit:<workspace>[:<principal>]` (other principals' logs deleted on load), with a
-  directory `chlorofil:audit:<id>`; same debounced loop as the workspace; not exported, not synced.
+  (`MAX_AUDIT_ENTRIES`, `MAX_AUDIT_LENGTH`). Keys: `chlorofil:audit:<id>`, with a backend
+  `chlorofil:audit:<workspace>[:<principal>]` (other principals' logs deleted on load); same
+  debounced loop as the workspace; not exported, not synced.
 - Each workspace has its own log; a call records into its bound workspace's.
 
 ### 7.2 Undo

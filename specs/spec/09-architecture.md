@@ -16,7 +16,8 @@ Everything with behaviour is plain TypeScript written once; each framework only 
 | Built-in card types | `src/builtins/` | framework-free views of every built-in (decision 220) | core, shell rules |
 | React shell, components | `src/shell/`, `src/components/`, `src/state/` | reference UI | core, shell rules, built-ins, bindings, adapters, React |
 | Web Components shell | `src/elements/` | `<chlorofil-workspace>`, `<chlorofil-card>`, vanilla DOM | core, shell rules, built-ins, compiled `index.css` (`?inline`) |
-| Native wrappers | `src/wrappers/` | `<chlorofil-workspace>` as a Vue, Svelte, Solid component or Lit element (§5.5, decision 238); `workspace.ts` their framework-free half | core, `elements/workspace`, that framework |
+| Native shells | `src/shells/<fw>/` | full Vue, Svelte, Solid and Lit shells (decision 222) | core, shell rules, built-ins, bindings, that framework |
+| Native wrappers | `src/wrappers/` | `<chlorofil-workspace>` as a React, Vue, Svelte, Solid component or Lit element (§5.5, decisions 238, 280); `workspace.ts` their framework-free half | core, `elements/workspace`, that framework |
 
 `src/mount.tsx` is the public React mount; `src/main.tsx` is the dev and e2e host, in no package.
 
