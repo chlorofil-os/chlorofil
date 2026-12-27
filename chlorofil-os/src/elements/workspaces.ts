@@ -11,7 +11,7 @@
  * it (decision 317); while member writes are offered the tabs Workspaces and Members split it
  * (decision 318, elements/tenancy.ts).
  */
-import { type CommandRegistry, watch, type WorkspacesHandle } from "@/core";
+import { type CommandRegistry, watch, type WorkspaceId, type WorkspacesHandle } from "@/core";
 import { cn } from "@/lib/cn";
 import {
   buttonBase,
@@ -71,7 +71,14 @@ export function openManageWorkspaces(
   showForm(create);
   const close = textButton(strings.close);
 
+  let renaming: { readonly id: WorkspaceId; readonly drop: () => void } | null = null;
+  /** Draws the rows; an open rename field stays, drawn over once it ends or its workspace is gone. */
   const draw = () => {
+    const open = renaming;
+    if (open) {
+      if (handle.root.getState().directory.some((entry) => entry.id === open.id)) return;
+      open.drop();
+    }
     list.replaceChildren(
       ...workspaceRows(handle, registry, strings).map((row) => {
         const name = h("button", { type: "button", class: workspaceRowName }, row.title);
@@ -109,9 +116,13 @@ export function openManageWorkspaces(
             value: row.title,
           });
           let done = false;
+          const drop = () => {
+            done = true;
+            renaming = null;
+          };
           const finish = (save: boolean) => {
             if (done) return;
-            done = true;
+            drop();
             const title = field.value.trim();
             if (save && title && title !== row.title) {
               call("workspace.directory.rename", { workspaceId: row.id, title });
@@ -130,6 +141,7 @@ export function openManageWorkspaces(
           field.addEventListener("blur", () => finish(true));
           label.replaceChildren(field);
           rename.hidden = true;
+          renaming = { id: row.id, drop };
           field.focus();
           field.select();
         });

@@ -17,7 +17,7 @@
  * tools and redeems a share link once the backend answers (decision 129); T9 after a workspace
  * switch a server notice keeps its card. On all six framework shells: T10 a refused tenant switch
  * or role change puts the select back; T11 the Members tab appears in a dialog opened before the
- * backend answered.
+ * backend answered; T12 an open rename field survives a list change.
  * Usage: npm run test:e2e -- tenancy-criteria   (env: ONLY=T1,T2,..., E2E_SHELL, DEBUG=1)
  */
 import { spawn } from "node:child_process";
@@ -739,6 +739,49 @@ for (const host of shellHosts(["react", "wc", "vue", "svelte", "solid", "lit"]))
       );
     } catch (error) {
       R.record(id("T11 the Members tab appears late"), false, String(error).slice(0, 300));
+    } finally {
+      await own.close();
+    }
+  }
+
+  if (want("T12")) {
+    const own = await pages(
+      "L0,L1,L2,L3,L4",
+      ["--features", "directoryEvents"],
+      [
+        [W1, "One", "acme"],
+        [W2, "Two", "acme"],
+      ],
+    );
+    try {
+      const { page, api } = own;
+      const dialog = await openManage(page);
+      const row = dialog.locator(`[data-workspace-row="${W2}"]`);
+      await row.getByRole("button", { name: "Rename", exact: true }).click();
+      const field = row.getByRole("textbox", { name: "Rename", exact: true });
+      await field.fill("Draft");
+      await api("POST", "/workspaces", { id: G1, title: "Three", tenantId: "acme" });
+      const listed = await until(async () => ((await state(page)).ids.includes(G1) ? true : null));
+      await page.waitForTimeout(500);
+      const title = async () =>
+        (await api("GET", "/workspaces?tenant=acme")).json?.items?.find((w) => w.id === W2)
+          ?.title ?? null;
+      const early = await title();
+      const kept = (await field.count()) === 1 ? await field.inputValue() : null;
+      await field.press("Enter", { timeout: 2000 }).catch(() => undefined);
+      const saved = await until(async () => ((await title()) === "Draft" ? true : null));
+      const added = await until(async () =>
+        (await dialog.locator(`[data-workspace-row="${G1}"]`).count()) === 1 ? true : null,
+      );
+      R.record(
+        id(
+          "T12 an open rename field keeps its text when the workspace list changes, and Enter saves it (spec 05-shell §1.3)",
+        ),
+        !!listed && early === "Two" && kept === "Draft" && !!saved && !!added,
+        J({ listed, early, kept, saved, added }),
+      );
+    } catch (error) {
+      R.record(id("T12 an open rename field stays"), false, String(error).slice(0, 300));
     } finally {
       await own.close();
     }
