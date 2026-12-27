@@ -71,7 +71,7 @@ export interface SyncTransport extends BackendLink {
   readonly streams: () => boolean;
   /**
    * Advertises L4: a caller who cannot read the root gets a synthetic one (spec 06-persistence-sync
-   * §5.2).
+   * §9.1).
    */
   readonly shares: () => boolean;
   /**
@@ -196,7 +196,7 @@ export const hasSyncCache = (cache: CacheStore): Promise<boolean> =>
   cache.exists().catch(() => false);
 
 /**
- * The engine. Status (spec 06-persistence-sync §1.1): `error`, `offline` (a network failure or a
+ * The engine. Status (spec 06-persistence-sync §1.3): `error`, `offline` (a network failure or a
  * stream error; retried with backoff), `conflict`, `syncing` while mutations are queued, else
  * `saved`; `cacheFailed` while the last cache write failed (decision 268). A `save` that arrives
  * while a state is delivered is diffed against the records it was made from, so the remote changes
@@ -262,7 +262,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * Records without a root at L4 (spec 06-persistence-sync §5.2): shown under a synthetic root.
+   * Records without a root at L4 (spec 06-persistence-sync §9.1): shown under a synthetic root.
    * Offline, with the capabilities unknown, pulled records without a root can only be L4's. Until
    * a recreated or imported workspace is read, none says nothing: what showed stays.
    */
@@ -429,7 +429,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
 
   /**
    * Rebuilds the tree from shadow + outbox and delivers it when it changed. Two trash cards or a
-   * misplaced `binned` (spec 06-persistence-sync §7 step 7) are repaired, the repair queued as
+   * misplaced `binned` (spec 06-persistence-sync §7.1 step 8) are repaired, the repair queued as
    * local edits so the server converges too.
    */
   const refresh = () => {
@@ -500,7 +500,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * An import with `features.import` (spec 06-persistence-sync §8): `POST …/import` of the local
+   * An import with `features.import` (spec 06-persistence-sync §3.3): `POST …/import` of the local
    * tree; then the shadow, checkpoint and outbox (the import queued as mutations, for a reload
    * before it is sent) go, everything is pulled, and edits made meanwhile are queued against the
    * pulled records. No server document: it is created from the tree instead (`missing`). A 4xx
@@ -530,7 +530,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     connection.synced();
   };
 
-  /** Applies a push response (spec 06-persistence-sync §7 step 3); `before`: `revsBefore`. */
+  /** Applies a push response (spec 06-persistence-sync §7.1 step 3); `before`: `revsBefore`. */
   const settled = (
     batch: readonly Pending[],
     body: unknown,
@@ -620,7 +620,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * Spec 06-persistence-sync §7 steps 4–5: pull, then push; at L3 the stream is (re)opened from the
+   * Spec 06-persistence-sync §7.1 steps 5–6: pull, then push; at L3 the stream is (re)opened from the
    * checkpoint.
    */
   const poll = async () => {
