@@ -270,6 +270,7 @@ export function createMembersController(
         root,
         (s) => `${s.activeTenant}\n${s.active}`,
         () => {
+          members = [];
           const current = state.get();
           if (current.scope === "tenant" && !tenantAdmin(root.getState())) {
             state.set(shape("workspace", [], { loading: true, error: null }));
