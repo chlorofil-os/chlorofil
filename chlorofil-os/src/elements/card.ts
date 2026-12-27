@@ -138,6 +138,7 @@ import {
   addEntries,
   openArgs,
   openRefusal,
+  templateChoices,
   toolbarModel,
   toolReason,
 } from "@/shell-common/controls";
@@ -1488,7 +1489,7 @@ export class ChlorofilCard extends ElementBase {
     );
     chrome.add.setLabel(add.label);
     chrome.add.setReason(add.reason);
-    const many = add.types.length > 1;
+    const many = add.shown && add.types.length + templateChoices(registry, node, tree).length > 1;
     if (many !== chrome.add.element.hasAttribute("aria-haspopup")) {
       setAttrs(chrome.add.element, {
         "aria-haspopup": many ? "menu" : null,

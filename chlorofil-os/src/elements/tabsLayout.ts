@@ -383,10 +383,12 @@ export function createTabsLayout(options: {
       addBtn.setLabel(addModel.label);
       addBtn.setReason(addModel.reason);
       const many = addModel.types.length + templateChoices(registry, owner, state.tree).length > 1;
-      setAttrs(addBtn.element, {
-        "aria-haspopup": many ? "menu" : null,
-        "aria-expanded": many ? "false" : null,
-      });
+      if (many !== addBtn.element.hasAttribute("aria-haspopup")) {
+        setAttrs(addBtn.element, {
+          "aria-haspopup": many ? "menu" : null,
+          "aria-expanded": many ? "false" : null,
+        });
+      }
     }
 
     const partitioned = partitionTabs(items, maxVisible);
