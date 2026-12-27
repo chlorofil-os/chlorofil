@@ -49,7 +49,7 @@
   const selection = useLayoutSelection(shell, () => ordered);
   const label = $derived(selectNode(state.tree, ownerId)?.title ?? "");
   const query = $derived(spec.source !== "children");
-  const grouped = $derived(!!spec.options?.group);
+  const grouped = $derived(spec.layout !== "canvas" && !!spec.options?.group);
   const columns = $derived(
     spec.layout === "table"
       ? tableColumns(state, source.items, spec.options, strings, !query)

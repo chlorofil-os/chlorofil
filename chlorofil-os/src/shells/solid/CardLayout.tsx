@@ -46,7 +46,7 @@ export function CardLayout(props: {
   const selection = useLayoutSelection(shell, ordered);
   const label = createMemo(() => selectNode(state().tree, props.ownerId)?.title ?? "");
   const query = createMemo(() => props.spec.source !== "children");
-  const grouped = createMemo(() => !!props.spec.options?.group);
+  const grouped = createMemo(() => props.spec.layout !== "canvas" && !!props.spec.options?.group);
   const columns = createMemo(() =>
     props.spec.layout === "table"
       ? tableColumns(state(), source().items, props.spec.options, strings, !query())

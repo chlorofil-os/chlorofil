@@ -513,7 +513,7 @@ export class LitLayout extends ShellElement {
         .options=${spec.options}
       ></chlorofil-lit-layout-calendar>`;
     } else if (spec.layout === "timeline") body = this.timeline(state, source.items, selected);
-    else if (spec.options?.group) {
+    else if (spec.layout !== "canvas" && spec.options?.group) {
       body = repeat(
         source.groups,
         (group) => group.key,

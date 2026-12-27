@@ -43,7 +43,7 @@ const selection = useLayoutSelection(props.shell, () => ordered.value);
 const selected = selection.selected;
 const label = computed(() => selectNode(state.value.tree, props.ownerId)?.title ?? "");
 const query = computed(() => props.spec.source !== "children");
-const grouped = computed(() => !!props.spec.options?.group);
+const grouped = computed(() => props.spec.layout !== "canvas" && !!props.spec.options?.group);
 const columns = computed(() =>
   props.spec.layout === "table"
     ? tableColumns(state.value, source.value.items, props.spec.options, strings, !query.value)

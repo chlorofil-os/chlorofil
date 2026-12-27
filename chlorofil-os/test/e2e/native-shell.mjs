@@ -98,6 +98,7 @@
  * V64 a refused cell edit puts a select back; V65 a refused role change puts the Share dialog's role
  * select back (the contract fake as backend).
  * V66 Settings mounts no settings view of the type on invalid data.
+ * V67 a canvas ignores `group`.
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -2503,6 +2504,23 @@ try {
       "V66 Settings mounts the type's settings view on data the type accepts, not on invalid data",
       shown.true && !shown.false,
       J(shown),
+    );
+  });
+
+  await apart("V67", async (p) => {
+    const box = await create(p, "root", "V67 box");
+    for (const title of ["V67 a", "V67 b"]) await create(p, box, title);
+    await call(p, "workspace.card.setData", {
+      cardId: box,
+      data: { layout: "canvas", layoutOptions: { group: { meta: "type" } } },
+    });
+    await call(p, "workspace.nav.focus", { cardId: box });
+    await p.locator("main [data-canvas-item]").nth(1).waitFor({ timeout: 5000 });
+    const groups = await p.locator("main [data-layout-group]").count();
+    R.record(
+      "V67 a canvas ignores `group`: no group section or heading",
+      groups === 0,
+      J({ groups }),
     );
   });
 } catch (e) {
