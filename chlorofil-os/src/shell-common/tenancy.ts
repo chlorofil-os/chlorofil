@@ -19,6 +19,7 @@ import {
   type WorkspacesState,
   type WorkspacesStore,
 } from "@/core";
+import { GONE_MESSAGES } from "@/core/sync/problem";
 import { type Controller, createController } from "./controller";
 import { roleLabel } from "./share";
 import { fill, resultText, type ShellStrings } from "./strings";
@@ -73,7 +74,10 @@ export interface EmptyTenantView {
   readonly tenants: readonly TenantChoice[] | null;
 }
 
-/** The empty state while the active tenant has no active workspace; null otherwise. */
+/**
+ * The empty state while the active tenant has no active workspace; null otherwise. Its body starts
+ * with why, when the last workspace was deleted or its access lost (decision 314).
+ */
 export function emptyTenantView(
   state: WorkspacesState,
   strings: ShellStrings,
@@ -83,7 +87,9 @@ export function emptyTenantView(
   return {
     tenantId: state.activeTenant,
     title: fill(strings.emptyTenantTitle, { tenant }),
-    body: strings.emptyTenantBody,
+    body: state.emptied
+      ? `${GONE_MESSAGES[state.emptied]}. ${strings.emptyTenantBody}`
+      : strings.emptyTenantBody,
     tenants: tenantChoices(state),
   };
 }

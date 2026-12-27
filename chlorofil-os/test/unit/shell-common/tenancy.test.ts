@@ -250,6 +250,94 @@ describe("empty tenant (decision 319)", () => {
   });
 });
 
+describe("why a tenant became empty (spec 06-persistence-sync §9.6, decisions 314, 319)", () => {
+  type Listen = NonNullable<WorkspaceDirectory["subscribe"]>;
+  type ListenPrincipal = NonNullable<WorkspaceDirectory["subscribePrincipal"]>;
+
+  /** A boot on `acme` (workspace a1) with its directory's and its adapter's listeners. */
+  async function bootLosing(tenants: readonly TenantEntry[]) {
+    stubPage();
+    const byTenant: Record<string, string[]> = { acme: ["a1"], globex: [] };
+    const { directory } = directoryOf(tenants, byTenant, tenantClient([]));
+    const tell: {
+      list?: Parameters<Listen>[0];
+      principal?: Parameters<ListenPrincipal>[0];
+      status?: Parameters<NonNullable<StorageAdapter["onStatus"]>>[0];
+    } = {};
+    const boot = await createBoot(
+      {
+        directory: {
+          ...directory,
+          subscribe: (listener) => {
+            tell.list = listener;
+            return () => undefined;
+          },
+          subscribePrincipal: (listener) => {
+            tell.principal = listener;
+            return () => undefined;
+          },
+          adapterFor: (id) => {
+            const storage = directory.adapterFor(id);
+            return {
+              ...storage,
+              workspace: {
+                ...storage.workspace,
+                onStatus: (listener) => {
+                  tell.status = listener;
+                  listener(SAVED_STATUS);
+                  return () => undefined;
+                },
+              },
+            };
+          },
+        },
+      },
+      NO_HISTORY,
+    )();
+    const view = () => emptyTenantView(boot.workspaces.root.getState(), S);
+    return { boot, tell, view, byTenant };
+  }
+
+  it("says that access to the last workspace was lost, until a workspace is open again", async () => {
+    const { boot, tell, view, byTenant } = await bootLosing([ACME, GLOBEX]);
+    try {
+      byTenant["acme"] = [];
+      tell.list?.([]);
+      await settle();
+      expect(view()?.body).toBe(`You no longer have access. ${S.emptyTenantBody}`);
+      await boot.registry.callTool("workspace.directory.create", { title: "Fresh" }, "ui");
+      expect(view()).toBeNull();
+      await boot.registry.callTool("workspace.tenant.open", { tenantId: "globex" }, "ui");
+      expect(view()?.body).toBe(S.emptyTenantBody);
+    } finally {
+      boot.dispose();
+    }
+  });
+
+  it("says that the last workspace was deleted", async () => {
+    const { boot, tell, view } = await bootLosing([ACME]);
+    try {
+      tell.status?.({ ...SAVED_STATUS, gone: "deleted" });
+      await settle();
+      expect(view()?.body).toBe(`This workspace was deleted. ${S.emptyTenantBody}`);
+    } finally {
+      boot.dispose();
+    }
+  });
+
+  it("says that access to the tenant was lost when the next one is empty", async () => {
+    const { boot, tell, view } = await bootLosing([ACME, GLOBEX]);
+    try {
+      tell.principal?.({ me: ME, tenants: [GLOBEX] });
+      await settle();
+      expect(view()?.tenantId).toBe("globex");
+      expect(view()?.body).toBe(`You no longer have access. ${S.emptyTenantBody}`);
+    } finally {
+      boot.dispose();
+    }
+  });
+});
+
 describe("the Members tab (decision 318)", () => {
   it("lists the tenant's members, changes a role and shows last-admin inline", async () => {
     stubPage();

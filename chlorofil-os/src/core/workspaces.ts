@@ -179,7 +179,8 @@ export type WorkspaceSlot =
 
 /**
  * The root state (decisions 105, 248): the user, its tenants, the active tenant and its directory,
- * the loaded workspaces and the device prefs.
+ * the loaded workspaces and the device prefs. `emptied`: why the active tenant has no workspace
+ * open, when its last one was deleted or its access lost (decisions 314, 319).
  */
 export interface WorkspacesState {
   readonly me: WorkspaceUser;
@@ -189,6 +190,7 @@ export interface WorkspacesState {
   readonly spaces: Readonly<Record<WorkspaceId, WorkspaceSlot>>;
   readonly directory: readonly WorkspaceEntry[];
   readonly device: DevicePrefs;
+  readonly emptied?: "deleted" | "lost";
 }
 
 /**
@@ -199,7 +201,8 @@ export interface WorkspacesState {
  * `workspaceId` active and every other slot dropped; `membershipSet` sets a listed workspace's
  * root role, `role: null` drops it (lost access; the caller activates another first).
  * `tenantEmptied` (decision 319) makes `tenantId` active with no workspace: `active` `""`, no
- * slot, an empty directory (the shell's empty state).
+ * slot, an empty directory (the shell's empty state); `emptiedBecause` then says why, only while
+ * no workspace is active.
  */
 export type WorkspacesAction =
   | WorkspaceAction
@@ -228,6 +231,7 @@ export type WorkspacesAction =
       readonly at: string;
     }
   | { readonly type: "tenantEmptied"; readonly tenantId: TenantId }
+  | { readonly type: "emptiedBecause"; readonly reason: "deleted" | "lost" }
   | {
       readonly type: "membershipSet";
       readonly workspaceId: WorkspaceId;
@@ -423,7 +427,12 @@ export function workspacesReducer(
       ) {
         return state;
       }
-      return { ...state, activeTenant: action.tenantId, active: "", spaces: {}, directory: [] };
+      const { emptied: _past, ...rest } = state;
+      return { ...rest, activeTenant: action.tenantId, active: "", spaces: {}, directory: [] };
+    }
+    case "emptiedBecause": {
+      if (state.active !== "" || state.emptied === action.reason) return state;
+      return { ...state, emptied: action.reason };
     }
     case "membershipSet": {
       if (action.role === null) {

@@ -67,6 +67,7 @@ import {
   saveDevicePrefs,
   subscribeDevicePrefs,
 } from "@/core/browser/workspaces";
+import { GONE_MESSAGES } from "@/core/sync/problem";
 import {
   type Boot,
   type BootOptions,
@@ -87,12 +88,6 @@ import { registerWatchTools } from "./tools/watchTools";
 
 /** At most this many loaded workspaces by default (decision 105). */
 const MAX_LOADED = 5;
-
-/** The notice of a dropped workspace (spec 06-persistence-sync §9.6, decision 314). */
-const DROPPED_NOTICE = {
-  deleted: "This workspace was deleted",
-  lost: "You no longer have access",
-} as const;
 
 /** A loaded workspace: its storage, audit log, persistence loop and what to stop with it. */
 interface Slice {
@@ -420,8 +415,16 @@ export async function bootWorkspaces(
     return root.getState().directory;
   };
 
-  /** A notice on the active workspace (spec 05-shell §5). */
-  const notify = (text: string) => {
+  /**
+   * Why a workspace or tenant was dropped: a notice on the active workspace (spec 05-shell §5);
+   * with none active the empty state says it (decision 319).
+   */
+  const notifyDropped = (kind: "deleted" | "lost") => {
+    if (root.getState().active === "") {
+      root.dispatch({ type: "emptiedBecause", reason: kind });
+      return;
+    }
+    const text = GONE_MESSAGES[kind];
     const at = new Date().toISOString();
     root.dispatch({
       type: "notify",
@@ -475,7 +478,7 @@ export async function bootWorkspaces(
         else await openNow(next);
       }
       root.dispatch({ type: "membershipSet", workspaceId: id, role: null });
-      if (wasActive || slice) notify(DROPPED_NOTICE[kind]);
+      if (wasActive || slice) notifyDropped(kind);
     });
   };
 
@@ -725,7 +728,7 @@ export async function bootWorkspaces(
     const next = read.tenants.find((t) => t.id === wanted) ?? read.tenants[0];
     if (!next) return;
     void openTenant(next.id).then((done) => {
-      if (done === true && activeTenant !== LOCAL_TENANT.id) notify(DROPPED_NOTICE.lost);
+      if (done === true && activeTenant !== LOCAL_TENANT.id) notifyDropped("lost");
     });
   });
   /** Every loaded slice whose adapter reports `gone` (decision 314) is dropped. */
