@@ -139,6 +139,29 @@ export function activeShare(handle: WorkspacesHandle): ShareApi | null {
 }
 
 /**
+ * Follows the active workspace's backend capabilities (decision 129): `onCaps` on each change of
+ * the active workspace's own services (each workspace has its own client), moved to the new
+ * workspace's on a switch, where `onSwitch` runs. Returns the stop.
+ */
+export function followCapabilities(
+  handle: WorkspacesHandle,
+  onCaps: () => void,
+  onSwitch: () => void,
+): () => void {
+  const follow = () => handle.storage.get().workspace.services?.onCapabilities(onCaps);
+  let off = follow();
+  const offSwitch = handle.storage.subscribe(() => {
+    off?.();
+    off = follow();
+    onSwitch();
+  });
+  return () => {
+    offSwitch();
+    off?.();
+  };
+}
+
+/**
  * The app inbox (spec 02-card-types §5.2) of the active workspace: one per workspace, since card
  * ids are unique per workspace only (decision 108); without workspaces, one.
  */

@@ -40,7 +40,7 @@ import type { AssistantBridge, AssistantSource } from "@/core/assistant/provider
 import { type AppHostOptions, createAppBridges } from "@/core/browser/appBridge";
 import { blobAccessFor } from "@/core/browser/blobs";
 import { onNotificationOpen } from "@/core/browser/push";
-import type { BackendServices, NotificationsApi } from "@/core/browser/services";
+import type { NotificationsApi } from "@/core/browser/services";
 import type { ShareApi } from "@/core/browser/shareClient";
 import { downloadFile, pickFile, pickTextFile } from "@/core/browser/download";
 import { copyText, createHashSync, deepLinkFor, shareLinkFor } from "@/core/browser/history";
@@ -85,7 +85,7 @@ import { createTileResizeController, type TileResizeController } from "./tileRes
 import { createToastController, type ToastController } from "./toastController";
 import { installTooltips } from "./tooltips";
 import { followWatches } from "./watches";
-import { activeShare, hashWorkspaces, workspaceAppInbox } from "./workspaces";
+import { activeShare, followCapabilities, hashWorkspaces, workspaceAppInbox } from "./workspaces";
 import type { WatchesApi } from "@/core/browser/services";
 import { nothingFocused } from "@/lib/dom";
 
@@ -467,7 +467,7 @@ export function createNativeShell(
       createInboundEvents(mounted, registry),
       installTooltips({ host: document.body }),
       offerAssistant(registry, options.assistant, ASSISTANT_TYPE),
-      followCapabilities(activeServices, handle, capsChanged, offersChanged),
+      followCapabilities(handle, capsChanged, offersChanged),
     ];
     return () => {
       for (const stop of stops.reverse()) stop();
@@ -506,29 +506,5 @@ export function createNativeShell(
     reason,
     openWhy: (node) => openRefusal(node, reason),
     start,
-  };
-}
-
-/**
- * Follows the active workspace's backend capabilities: `onCaps` on each change of the active
- * workspace's own services (each workspace has its own client), moved to the new workspace's on a
- * switch, where `onSwitch` runs. Without a directory the boot workspace's services are the only
- * ones.
- */
-function followCapabilities(
-  services: () => BackendServices | undefined,
-  handle: Boot["workspaces"],
-  onCaps: () => void,
-  onSwitch: () => void,
-): Stop {
-  let off = services()?.onCapabilities(onCaps);
-  const offSwitch = handle.storage.subscribe(() => {
-    off?.();
-    off = services()?.onCapabilities(onCaps);
-    onSwitch();
-  });
-  return () => {
-    offSwitch();
-    off?.();
   };
 }
