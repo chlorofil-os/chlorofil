@@ -257,7 +257,7 @@ export function removeDockLink(
   };
 }
 
-/** Activates tab for `cardId` in `position`. */
+/** Activates tab for `cardId` in `position`; the same tree when that tab shows already. */
 export function activateDockTabInTree(
   tree: CardNode,
   cardId: CardId,
@@ -280,6 +280,7 @@ export function activateDockTabInTree(
 
   const prevOptions =
     (dockCard.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions ?? {};
+  if (prevOptions.active === link.id) return tree;
   const updatedDock: CardNode = {
     ...dockCard,
     data: {
