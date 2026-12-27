@@ -3337,7 +3337,7 @@ export interface operations {
           /**
            * @example id: c44
            *     event: card.upserted
-           *     data: {"specversion":"1.0","id":"c44","source":"/workspaces/2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10","type":"card.upserted","subject":"7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33","time":"2026-10-06T09:17:00Z","datacontenttype":"application/json","data":{"id":"7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33","parentId":"root","orderKey":"V","type":"note","title":"Note 1","autoTitle":true,"data":{"text":"hello world"},"capabilities":{},"rev":"r44","updatedAt":"2026-10-06T09:17:00Z"}}
+           *     data: {"specversion":"1.0","id":"c44","source":"/workspaces/2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b10","type":"card.upserted","subject":"7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33","time":"2026-10-06T09:17:00Z","datacontenttype":"application/json","data":{"id":"7c0e2d0b-1f5e-4a8e-b0c7-2f1d9e6a4b33","parentId":"root","orderKey":"V","type":"note","title":"Note 1","autoTitle":true,"data":{"text":"hello world"},"capabilities":{},"rev":"r44","createdAt":"2026-10-06T09:10:00Z","updatedAt":"2026-10-06T09:17:00Z"}}
            */
           "text/event-stream": string;
         };
