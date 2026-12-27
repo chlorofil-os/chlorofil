@@ -3,9 +3,9 @@
    * One navigation panel tree (spec 05-shell §2.3, 10-shell-conformance §3.4; WAI-ARIA APG tree
    * view): Pinned, Recent (flat) or Cards (the hierarchy, multi-selectable). 32px rows (44px on
    * coarse pointers) with the chevron (pointer-only, hidden from the accessibility tree), the type
-   * icon, the title (the home path as tooltip, never a number) and the summary badge. The tab
-   * stop, the keys, the clicks, the card menu's entry points and the selection are
-   * panel.svelte.ts `useNavTree`'s.
+   * icon, the title (the home path as tooltip, never a number), the summary badge and the hover
+   * `⋮` (pointer-only too). The tab stop, the keys, the clicks, the card menu's entry points and
+   * the selection are panel.svelte.ts `useNavTree`'s.
    */
   import type { CardId, PanelSection, TreeRow } from "@/core";
   import { cn } from "@/lib/cn";
@@ -16,6 +16,7 @@
     treeChevron,
     treeChevronSpace,
     treeList,
+    treeRowMenu,
   } from "@/shell-common/classes";
   import { NAV_TREE_IDS } from "@/shell-common/tree";
   import { useNavTree } from "./panel.svelte";
@@ -44,6 +45,7 @@
     (id) => activate(id),
   );
   const chevron = { name: "chevron-right" };
+  const dots = { name: "ellipsis-vertical" };
   const onChevron = (event: MouseEvent, id: CardId) => {
     event.stopPropagation();
     tree.onChevron(id);
@@ -110,6 +112,15 @@
           class={cn(summaryBadge, summaryBadgeTone[r.badge.tone])}>{r.badge.text}</span
         >
       {/if}
+      <span
+        aria-hidden="true"
+        tabindex="-1"
+        data-row-menu=""
+        class={treeRowMenu}
+        onclick={(event) => tree.onDots(event, r.id)}
+      >
+        <Icon icon={dots} px={TREE_CONTROL_ICON} resolver={shell.iconResolver} />
+      </span>
     </div>
   {/each}
 </div>

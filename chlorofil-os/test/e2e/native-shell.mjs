@@ -99,6 +99,8 @@
  * select back (the contract fake as backend).
  * V66 Settings mounts no settings view of the type on invalid data.
  * V67 a canvas ignores `group`.
+ * V69 a panel row's hover ⋮ and long-press open its card menu (05-shell §2.3); it hovers again when
+ * a pointermove of Chromium's own (packaging-criteria.mjs `openSeeded`) ended the hover.
  * V70 a board drop acts on the card it carries, never on one dragged earlier.
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
@@ -2522,6 +2524,84 @@ try {
       "V67 a canvas ignores `group`: no group section or heading",
       groups === 0,
       J({ groups }),
+    );
+  });
+
+  await apart("V69", async (p) => {
+    const one = await create(p, "root", "V69 one");
+    await call(p, "ui.pins.add", { cardId: one });
+    await call(p, "ui.panel.toggle", { open: true });
+    const menu = p.locator("#chlorofil-card-menu");
+    const seen = {};
+    for (const tree of ["pinned", "cards"]) {
+      const row = p.locator(`#chlorofil-nav-${tree} [data-tree-id="${one}"]`);
+      await row.waitFor({ timeout: 5000 });
+      await p.mouse.move(1200, 700);
+      const dots = row.locator("[data-row-menu]");
+      const there = (await dots.count()) === 1;
+      const atRest = there && (await dots.isVisible());
+      let onHover = false;
+      let clicked = false;
+      for (let tries = 0; there && !clicked && tries < 5; tries += 1) {
+        await row.hover();
+        if (!(await dots.isVisible())) continue;
+        onHover = true;
+        clicked = await dots
+          .click({ timeout: 1000 })
+          .then(() => true)
+          .catch(() => false);
+      }
+      let opened = false;
+      let back = false;
+      if (clicked) {
+        opened = await menu
+          .waitFor({ timeout: 5000 })
+          .then(() => true)
+          .catch(() => false);
+        await p.keyboard.press("Escape");
+        await menu.waitFor({ state: "detached", timeout: 5000 });
+        back = await row.evaluate((el) => el === document.activeElement);
+      }
+      const press = (type, extra = {}) =>
+        row.evaluate(
+          (el, [name, init]) => {
+            const { left, top } = el.getBoundingClientRect();
+            const Kind = name.startsWith("pointer") ? PointerEvent : MouseEvent;
+            const event = new Kind(name, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              clientX: left + 40,
+              clientY: top + 8,
+              ...init,
+            });
+            el.lastElementChild.dispatchEvent(event);
+          },
+          [type, extra],
+        );
+      const touch = { pointerId: 7, pointerType: "touch" };
+      await press("pointerdown", touch);
+      const held = await menu
+        .waitFor({ timeout: 3000 })
+        .then(() => true)
+        .catch(() => false);
+      await press("pointerup", touch);
+      await press("click");
+      await frames(p, 6);
+      const stayed = (await stage(p)).id === "root";
+      if (held) {
+        await p.keyboard.press("Escape");
+        await menu.waitFor({ state: "detached", timeout: 5000 });
+      }
+      await call(p, "workspace.nav.focus", { cardId: "root" });
+      seen[tree] = { there, atRest, onHover, opened, back, held, stayed };
+    }
+    R.record(
+      "V69 a panel row's ⋮ shows on hover and opens the card menu (focus returns to the row); a touch long-press opens it too, its click swallowed",
+      Object.values(seen).every(
+        (s) => s.there && !s.atRest && s.onHover && s.opened && s.back && s.held && s.stayed,
+      ),
+      J(seen),
     );
   });
 

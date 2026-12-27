@@ -3,9 +3,9 @@
  * One navigation panel tree (spec 05-shell §2.3, 10-shell-conformance §3.4; WAI-ARIA APG tree
  * view): Pinned, Recent (flat) or Cards (the hierarchy, multi-selectable). 32px rows (44px on
  * coarse pointers) with the chevron (pointer-only, hidden from the accessibility tree), the type
- * icon, the title (the home path as tooltip, never a number) and the summary badge. The tab stop,
- * the keys, the clicks, the card menu's entry points and the selection are panel.ts
- * `useNavTree`'s.
+ * icon, the title (the home path as tooltip, never a number), the summary badge and the hover `⋮`
+ * (pointer-only too). The tab stop, the keys, the clicks, the card menu's entry points and the
+ * selection are panel.ts `useNavTree`'s.
  */
 import { type PropType, ref } from "vue";
 import type { CardId, PanelSection, TreeRow } from "@/core";
@@ -17,6 +17,7 @@ import {
   treeChevron,
   treeChevronSpace,
   treeList,
+  treeRowMenu,
 } from "@/shell-common/classes";
 import { NAV_TREE_IDS } from "@/shell-common/tree";
 import { useNavTree } from "./panel";
@@ -38,8 +39,10 @@ const tree = useNavTree(
   () => props.rows,
   (id) => props.activate(id),
 );
-const { rows, multiselect, onClick, onKeydown, onContextmenu, onFocusRow, onChevron } = tree;
+const { rows, multiselect, onClick, onKeydown, onContextmenu, onFocusRow, onChevron, onDots } =
+  tree;
 const chevron = { name: "chevron-right" };
+const dots = { name: "ellipsis-vertical" };
 </script>
 
 <template>
@@ -103,6 +106,15 @@ const chevron = { name: "chevron-right" };
         :class="cn(summaryBadge, summaryBadgeTone[r.badge.tone])"
         >{{ r.badge.text }}</span
       >
+      <span
+        aria-hidden="true"
+        tabindex="-1"
+        data-row-menu=""
+        :class="treeRowMenu"
+        @click="onDots($event, r.id)"
+      >
+        <Icon :icon="dots" :px="TREE_CONTROL_ICON" :resolver="shell.iconResolver" />
+      </span>
     </div>
   </div>
 </template>
