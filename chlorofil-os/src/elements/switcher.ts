@@ -37,6 +37,7 @@ import {
 import type { SwitcherController, SwitcherSnapshot } from "@/shell-common/switcherController";
 import { textButton } from "@/shell-common/dialog";
 import { h, iconElement, type IconResolver } from "@/shell-common/dom";
+import { landZooms } from "@/shell-common/zoomTransition";
 
 /** A card option's summary badge (spec 05-shell §4.11), or null. */
 function optionBadge(tree: CardNode, id: string): HTMLElement | null {
@@ -83,8 +84,9 @@ function marked(text: string, match: Highlight | undefined): (Node | string)[] {
 
 /**
  * The switcher of `controller` in `host` (the shell's frame): a dialog built each time the
- * controller opens and removed when it closes, redrawn from every snapshot in between. Returns
- * the dispose.
+ * controller opens and removed when it closes, redrawn from every snapshot in between; a zoom still
+ * waiting for its capture lands as it opens, so its commands are the new card's. Returns the
+ * dispose.
  */
 export function switcherPart(
   host: Element,
@@ -115,6 +117,7 @@ export function switcherPart(
     finishExits();
     host.append(dialog.element);
     dialog.shown();
+    landZooms();
   };
   const off = controller.subscribe(sync);
   sync();
