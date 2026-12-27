@@ -49,6 +49,7 @@ import {
   tabsModelOf,
   tabsThatFit,
 } from "@/shell-common/tabsLayout";
+import { viewSourceOf } from "@/shell-common/viewMount";
 import { tileDrag } from "./drag";
 import type { LayoutHost } from "./layout";
 import { contextMenuTriggers, openListMenu } from "./menu";
@@ -104,7 +105,7 @@ export function createTabsLayout(options: {
   let lastBare = true;
   let measureKey = "";
   let measureQueued = false;
-  let shownTargetKey: string | null = null;
+  let shownTarget: { readonly id: CardId | undefined; readonly view: unknown } | null = null;
   let stopView: () => void = () => undefined;
 
   const tabs = new Map<
@@ -456,14 +457,16 @@ export function createTabsLayout(options: {
       "data-tab-panel": model?.activeTargetId ?? "",
     });
     const target = model?.activeTargetNode;
-    const targetKey = target ? `${target.id}:${target.type}` : null;
-    if (targetKey !== shownTargetKey) {
+    const size = target && isLeafType(target.type) ? "thumbnail" : "full";
+    const source = target && viewSourceOf(target, size, strings);
+    const view = source?.kind === "view" ? source.lazy : source?.kind;
+    if (!shownTarget || shownTarget.id !== target?.id || shownTarget.view !== view) {
       stopView();
       stopView = () => undefined;
-      shownTargetKey = targetKey;
+      shownTarget = { id: target?.id, view };
       panel.replaceChildren();
       if (target) {
-        stopView = host.view(panel, target.id, isLeafType(target.type) ? "thumbnail" : "full");
+        stopView = host.view(panel, target.id, size);
       } else {
         panel.append(
           h(
