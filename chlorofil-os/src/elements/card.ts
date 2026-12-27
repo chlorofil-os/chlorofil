@@ -1426,7 +1426,7 @@ export class ChlorofilCard extends ElementBase {
         ...typed.map((entry) => {
           const button = iconButton(
             {
-              icon: "name" in entry.icon ? entry.icon.name : "zap",
+              icon: entry.icon,
               label: entry.label,
               size: chrome.tile ? "xs" : "sm",
               attrs: { "data-type-entry": entry.tool },
