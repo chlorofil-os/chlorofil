@@ -1102,6 +1102,122 @@ await block("W13", "wc", async ({ page }) => {
   await pickerControlsCheck("W13", page);
 });
 
+/** Marks the first element of `selector` in the page, so that `isMarked` can tell a new one. */
+const mark = (page, selector) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      el.__fxlsMark = true;
+    });
+const isMarked = (page, selector) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => el.__fxlsMark === true);
+
+/** A draft in a table cell, and its focus, outlast a change of another card (spec 03-views §3.2). */
+await block("W14", "wc", async ({ page }) => {
+  const t = await seed(page);
+  await call(page, "workspace.card.setData", {
+    cardId: t.P,
+    data: { ...layoutData("table"), fieldsFor: { "fxls-item": FIELDS } },
+  });
+  await focus(page, t.P);
+  const cell = page.locator(`main [data-layout-item="${t.I1}"] input[type="number"]`).first();
+  await cell.waitFor({ timeout: 4000 });
+  await cell.click();
+  await page.keyboard.type("4");
+  await call(page, "workspace.card.rename", { cardId: t.I2, title: "Item two renamed" });
+  const renamed = await until(async () =>
+    (await page.locator(`main [data-layout-item="${t.I2}"]`).innerText()).includes("renamed"),
+  );
+  await page.keyboard.type("2");
+  const draft = await cell.inputValue();
+  await page.keyboard.press("Enter");
+  const saved = await until(async () => (await get(page, t.I1))?.data?.fields?.estimate === 42);
+  await R.check("W14 a table cell keeps its draft and focus while another card changes", () => ({
+    ok: !!renamed && draft === "42" && !!saved,
+    detail: J({ renamed, draft, saved }),
+  }));
+});
+
+/** The tiles of a query grid, a grouped grid and a board stay mounted over a redraw (03 §1.2). */
+await block("W15", "wc", async ({ page }) => {
+  const t = await seed(page);
+  const Q = await create(page, "root", "query", {
+    title: "All items",
+    data: { types: ["fxls-item"], where: [], layout: "grid" },
+  });
+  const kept = {};
+  const probe = async (name, selector) => {
+    await page.locator(selector).first().waitFor({ timeout: 4000 });
+    await page
+      .locator(selector)
+      .first()
+      .evaluate((el) => {
+        const host = el.getRootNode().host;
+        const box = host.parentElement;
+        window.__fxlsMoves = 0;
+        window.__fxlsWatch = new MutationObserver((l) => (window.__fxlsMoves += l.length));
+        window.__fxlsWatch.observe(box, { childList: true });
+        box.__fxlsMark = true;
+      });
+    await call(page, "ui.selection.set", { cardIds: [t.I2] });
+    await frames(page, 3);
+    kept[name] = await page
+      .locator(selector)
+      .first()
+      .evaluate((el) => {
+        window.__fxlsWatch.disconnect();
+        const box = el.getRootNode().host.parentElement;
+        return box.__fxlsMark === true && window.__fxlsMoves === 0;
+      });
+    await call(page, "ui.selection.clear");
+  };
+  await focus(page, Q);
+  await probe("query", `main [data-layout="grid"] article[data-chlorofil-card="${t.I1}"]`);
+  await focus(page, t.P);
+  await setLayout(page, t.P, "grid", { group: { fact: "status" } });
+  await probe("grouped", `main [data-layout-group] article[data-chlorofil-card="${t.I1}"]`);
+  await setLayout(page, t.P, "board");
+  await probe("board", `main [data-lane] article[data-chlorofil-card="${t.I1}"]`);
+  await R.check(
+    "W15 the tiles of a query grid, a grouped grid and a board stay mounted when the selection changes",
+    () => ({ ok: kept.query && kept.grouped && kept.board, detail: J(kept) }),
+  );
+});
+
+/** A layout's own controls keep keyboard focus over the redraw they cause. */
+await block("W16", "wc", async ({ page }) => {
+  const t = await seed(page);
+  await focus(page, t.P);
+  const focusKept = {};
+  const press = async (name, selector) => {
+    await page.locator(selector).first().focus();
+    await mark(page, selector);
+    await page.keyboard.press("Enter");
+    await frames(page, 3);
+    focusKept[name] =
+      (await isMarked(page, selector)) &&
+      (await page
+        .locator(selector)
+        .first()
+        .evaluate((el) => window.__fxls.active() === el));
+  };
+  await setLayout(page, t.P, "table");
+  await press("sort", "main th button[data-column]");
+  await setLayout(page, t.P, "calendar");
+  await press("month", 'main button[aria-label="Next month"]');
+  await setLayout(page, t.P, "list");
+  await call(page, "ui.selection.set", { cardIds: [t.I1, t.I2] });
+  await press("bulk", 'main [data-bulk="batch:bump"]');
+  await R.check(
+    "W16 a sort header, a month button and a bulk button keep keyboard focus when pressed",
+    () => ({ ok: focusKept.sort && focusKept.month && focusKept.bulk, detail: J(focusKept) }),
+  );
+});
+
 consoleCheck(
   R,
   log.filter((l) => !/Done items cannot reopen|Failed to load resource/.test(l.text)),
