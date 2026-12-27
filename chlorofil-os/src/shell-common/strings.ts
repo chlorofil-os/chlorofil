@@ -436,6 +436,8 @@ export interface ShellStrings {
   readonly deleteWorkspace: string;
   readonly deleteWorkspaceConfirm: string;
   readonly switchToWorkspace: string;
+  /** The palette's tenant switch (spec 07-commands §5.1), with more than one tenant. */
+  readonly switchToTenant: string;
   readonly newWorkspacePlaceholder: string;
   readonly newWorkspaceRootType: string;
   readonly addWorkspace: string;
@@ -1275,6 +1277,7 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   deleteWorkspace: "Delete workspace",
   deleteWorkspaceConfirm: "Delete workspace {title}? Cards in it will be permanently deleted.",
   switchToWorkspace: "Switch to workspace ▸ {title}",
+  switchToTenant: "Switch to tenant ▸ {name}",
   newWorkspacePlaceholder: "Workspace title",
   newWorkspaceRootType: "Root type",
   addWorkspace: "Add",

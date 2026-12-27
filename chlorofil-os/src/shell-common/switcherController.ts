@@ -37,6 +37,7 @@ import {
   switcherCommands,
   switcherGroups,
 } from "./switcher";
+import { tenantChoices } from "./tenancy";
 
 /** "N results" is announced this long after typing stops (spec 05-shell §2.7). */
 export const ANNOUNCE_MS = 500;
@@ -207,7 +208,11 @@ export function createSwitcherController(
             shell.layout,
             config,
             watches?.get() ?? EMPTY_WATCHES,
-            directory && { directory: directory.directory, activeId: directory.active },
+            directory && {
+              directory: directory.directory,
+              activeId: directory.active,
+              tenants: tenantChoices(directory),
+            },
           );
     groups = switcherGroups({
       query,

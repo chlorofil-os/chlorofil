@@ -35,6 +35,7 @@ import { matchText } from "@/core/search";
 import { EMPTY_WATCHES, type WatchState } from "@/core/notifications";
 import { isHidden, templateChoices } from "./controls";
 import { fill, type ShellConfig, type ShellStrings } from "./strings";
+import type { TenantChoice } from "./tenancy";
 import { paletteEntries } from "./typeEntries";
 import { WATCH_TOOL, watchCommands } from "./watches";
 
@@ -178,6 +179,7 @@ export function switcherCommands(
   workspaces?: {
     readonly directory?: readonly WorkspaceEntry[];
     readonly activeId?: WorkspaceId | null;
+    readonly tenants?: readonly TenantChoice[] | null;
   },
 ): readonly PaletteCommand[] {
   const focused = selectNode(state.tree, state.ui.focusId);
@@ -223,7 +225,35 @@ export function switcherCommands(
     ...templateCommands(registry, state, text, config.strings),
     ...watchCommands(registry, config.strings, focused, watches, text, target),
     ...workspaceCommands(workspaces?.directory, workspaces?.activeId, text, config.strings),
+    ...tenantCommands(workspaces?.tenants ?? [], text, config.strings),
   ].slice(0, limit);
+}
+
+/**
+ * "Switch to tenant ▸ <name>" for each of `tenants` (`tenantChoices`: none with one tenant) that is
+ * not the active one (spec 07-commands §5.1), matched by title like the other commands.
+ */
+function tenantCommands(
+  tenants: readonly TenantChoice[],
+  query: string,
+  strings: ShellStrings,
+): PaletteCommand[] {
+  const q = query.trim().toLowerCase();
+  return tenants.flatMap((tenant) => {
+    const title = fill(strings.switchToTenant, { name: tenant.label });
+    const match = q ? matchText(title, q) : undefined;
+    if (tenant.checked || (q && !match)) return [];
+    return [
+      {
+        key: `tenant:switch:${tenant.id}`,
+        tool: "workspace.tenant.open",
+        title,
+        args: { tenantId: tenant.id },
+        fields: [],
+        ...(match ? { match } : {}),
+      },
+    ];
+  });
 }
 
 /**
