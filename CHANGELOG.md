@@ -11,7 +11,7 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
-## [0.7.1] - 2026-12-26
+## [0.7.1] - 2026-12-27
 
 ### Added
 
