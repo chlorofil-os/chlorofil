@@ -5,6 +5,7 @@
  */
 import {
   type CommandRegistry,
+  dataValid,
   type FullContext,
   getCardType,
   isRefusal,
@@ -18,8 +19,9 @@ import { wordedActionsOf } from "./wordedViews";
 /**
  * The card type's recommended actions for `ctx` (DS §3.9), worded by `strings` when the type
  * registered worded actions (`registerWordedActions`), at most 3; none when it has none, opts
- * out (`display.recommendedActions: false`), the card takes no new cards (`canAddChildren` off,
- * the permanent `childrenClosed`, spec 05-shell §4.2) or they throw.
+ * out (`display.recommendedActions: false`), its data is invalid (the type never gets data it
+ * rejects), the card takes no new cards (`canAddChildren` off, the permanent `childrenClosed`,
+ * spec 05-shell §4.2) or they throw.
  */
 export function recommendedOf(
   ctx: FullContext,
@@ -27,7 +29,7 @@ export function recommendedOf(
 ): readonly RecommendedAction[] {
   const def = getCardType(ctx.meta.type);
   if (!def?.recommendedActions || def.display?.recommendedActions === false) return [];
-  if (!ctx.meta.capabilities.canAddChildren) return [];
+  if (!dataValid(def, ctx.data) || !ctx.meta.capabilities.canAddChildren) return [];
   try {
     const worded = wordedActionsOf(def, strings);
     return (worded ? worded(ctx) : def.recommendedActions(ctx)).slice(0, 3);
