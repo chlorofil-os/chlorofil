@@ -183,10 +183,10 @@ The shell guarantees 1–5; a view obeys 6–9.
    the inbound DOM events (09 §6).
 10. Every `ctx` function except the reads (§1.5), `evaluate` and `mount*`/`renderTile` is a
     registry call with caller `ui` through `callToolSync` (07-commands): `navigate` →
-    `workspace.nav.focus`,
-    `zoomOut` → `workspace.nav.zoomOut`, `setData` → `workspace.card.setData` (UI-only),
-    `addChild` → `workspace.card.create`, `callAction` → `card.<type>.<name>`, `beginRename` →
-    `ui.card.beginRename`. None throws: each returns `true` or what it made, else the `Refusal`.
+    `workspace.nav.focus`, `zoomOut` → `workspace.nav.zoomOut`, `setData` →
+    `workspace.card.setData` (UI-only), `addChild` → `workspace.card.create`, `callAction` →
+    `card.<type>.<name>`, `beginRename` → `ui.card.beginRename`. None throws: each returns `true`
+    or what it made, else the `Refusal`.
 
 ### 1.3 Lazy views
 
@@ -389,27 +389,27 @@ export interface LayoutColumn { ref: LayoutField; label?: string; edit?: string 
   - Overlap: allowed; tiles stack by `z`, ties in tree order. Reading, Tab, selection and
     keyboard order stay tree order (the DOM order).
   - `sort` and `group` are ignored; leaf children render as rows under the canvas (decision 156).
-- Grid tile options (decisions 211, 214, 217): `packing` `ordered` (`grid-auto-flow: row`, tree order,
-  gaps kept) or `dense` (`row dense`: gaps filled, so the visual order may differ from the tree and
-  reading order, an app's trade-off); `fit` `row` (the default) or `none` (spans as resolved) (decision 217, `row`:
-  row bands, each band as tall as its first tile, every further tile narrowed to the band's free
-  columns and drawn at its height, so nothing wraps; drawn only, stored spans unchanged; in both
-  modes the columns stretch to the grid's width, decision 218);
-  `column`, `row`, `gap` set the grid's
-  `--chlorofil-tile-column`, `-row`, `-gap`; `maxCols` / `maxRows` bound the spans in this
-  container; `spans: "off"` draws uniform 1×2 tiles and refuses `setTile` (`layoutFixed`);
-  `childSpans` holds per-child spans written by `workspace.card.setTile` with
-  `tiles.storage: "parent"` (the same card can be sized differently in two containers), with
-  per-breakpoint entries in `bp` (decision 260); `childShapes` the per-child shapes (decision
-  257) the same way.
-  Saved in
-  the container's data (`layoutOptions`), so they travel with export, import and sync. A bin's
-  grid draws its items 1×2. Core reads a parent's grid off its data's `layout` / `layoutOptions`
-  (the container's and the bins' shape; `layout` default `grid`) for `setTile`.
-- Query sources exclude bin contents and the reading card (04-facts-query). The trash's
-  `"children"` source is its items, newest first, read-only, neither sorted nor grouped (decision
-  188). A query source reads
-  `meta` and `summary` only; tiles mount each item's own views with its own `ctx`.
+- Grid tile options (decisions 211, 214, 217), saved in the container's data (`layoutOptions`), so
+  they travel with export, import and sync:
+  - `packing`: `ordered` (`grid-auto-flow: row`, tree order, gaps kept) or `dense` (`row dense`:
+    gaps filled, so the visual order may differ from the tree and reading order, an app's
+    trade-off).
+  - `fit`: `none` (spans as resolved) or `row` (default): row bands, each as tall as its first tile,
+    every further tile narrowed to the band's free columns and drawn at its height, so nothing
+    wraps; drawn only, stored spans unchanged. In both the columns stretch to the grid's width
+    (decision 218).
+  - `column`, `row`, `gap` set the grid's `--chlorofil-tile-column`, `-row`, `-gap`; `maxCols` /
+    `maxRows` bound the spans in this container; `spans: "off"` draws uniform 1×2 tiles and refuses
+    `setTile` (`layoutFixed`).
+  - `childSpans` holds per-child spans written by `workspace.card.setTile` with
+    `tiles.storage: "parent"` (a card can be sized differently in two containers), per-breakpoint
+    entries in `bp` (decision 260); `childShapes` the per-child shapes (decision 257) the
+    same way.
+  - A bin's grid draws its items 1×2. For `setTile` core reads a parent's grid off its data's
+    `layout` (default `grid`) / `layoutOptions`, the container's and the bins' shape.
+- Query sources exclude bin contents and the reading card (04-facts-query) and read `meta` and
+  `summary` only; tiles mount each item's own views with its own `ctx`. The trash's `"children"`
+  source is its items, newest first, read-only, neither sorted nor grouped (decision 188).
 - Leaf cards (decision 156) render in layouts with their `thumbnail` view (rows embed it in the
   row frame); a leaf is never the stage card: `navigate(leafId)` (`workspace.nav.focus`) focuses
   its parent, answers `{ id, reveal }` and the shell scrolls to and focuses the item (05-shell
@@ -422,9 +422,8 @@ export interface LayoutColumn { ref: LayoutField; label?: string; edit?: string 
 
 Every edit is a registry call with caller `ui` on the item card:
 
-- Table cell with `edit`: `card.<itemType>.<edit>` with `{ value }`. Field cells:
-  the shell's field editor, `workspace.card.setData` on the item writing `data.fields.<name>`
-  (§3.4; 01-model §3).
+- Table cell with `edit`: `card.<itemType>.<edit>` with `{ value }`. Field cells: the shell's field
+  editor, `workspace.card.setData` on the item writing `data.fields.<name>` (§3.4; 01-model §3).
 - Board drop between lanes, calendar drop on a day: `card.<itemType>.<dropAction>` with
   `{ value }` (lane value or ISO date). No `dropAction`, or `checkCall` refuses: `dropEffect =
   "none"`. Reorder within a lane or day is not offered.
@@ -438,12 +437,13 @@ Every edit is a registry call with caller `ui` on the item card:
   change that removes all members (removed members drop out).
 - Pointer: Ctrl/Cmd-click toggles, Shift-click extends the range in display order, on every
   layout's items (decision 201): list and table rows, a grid's tiles and leaf rows, `icons` cells
-  (decision 209), board tiles, calendar items and timeline bars; the layout takes the click before the item, so a modified
-  click never opens, renames or runs a tile's control. Display order is the drawn order: per
-  group a grid's tiles then its leaf rows, icon cells, list and table rows group by group, a board lane by
-  lane, a calendar by date (a day's "+N more" cards included), a timeline's bars as listed. A
-  plain click is the item's (open). Keyboard: Space toggles the focused item, Shift+Arrow extends
-  (rows). Long-press on touch starts selection mode.
+  (decision 209), board tiles, calendar items and timeline bars. The layout takes the click before
+  the item, so a modified click never opens, renames or runs a tile's control; a plain click is the
+  item's (open). Long-press on touch starts selection mode.
+- Display order is the drawn order: per group a grid's tiles then its leaf rows, icon cells, list
+  and table rows group by group, a board lane by lane, a calendar by date (a day's "+N more" cards
+  included), a timeline's bars as listed.
+- Keyboard: Space toggles the focused item, Shift+Arrow extends (rows).
 - A selected item is marked `data-selected="true"` (rows also `aria-selected`); a selected card's
   tile shows so wherever it is drawn.
 - With ≥ 1 selected the layout shows a bulk bar: count, Move to…, Duplicate, Archive (under an
@@ -494,52 +494,58 @@ Rules:
   "copy"`.
 - Trash drop: valid for any source `workspace.card.trash` accepts (trash is not a move); Alt →
   no-drop. Shows the destructive highlight, not the ring.
-- Nest target: `accent` 2px ring. Reorder edges (decision 210): while a valid drop (`checkCall`
-  accepts its move, or its copy with Alt) is over a sibling's edge zone, one reorder line marks
-  where the card lands: a 2px `primary` bar with rounded caps, centred in the gap between that
-  sibling and its neighbour on that side (half the layout's gap outside it when it has none
-  there), as long as the sibling across: vertical between items in a row (thumbnail tiles, docked
-  container tiles, the docked placeholder, icon cells), horizontal between stacked items (preview
-  rows; a one-column grid such as the dock's, from where its neighbours sit). It is an overlay
-  (shell-common `reorderLine.ts`: a top-layer manual popover, `pointer-events: none`), so layout
-  never shifts and no tile's clipping cuts it; one per shell, so one line at a time. Invalid
-  drops, the centre (ring instead), crumbs, bodies, lanes, days and the trash show none; leave,
-  drop, Escape and the drag's end take it away. Side and box come from shell-common (`dropLine`,
-  `reorderLineBox`, `measureLine`), the same in all shells.
-- Dragged tile: drag-preview classes (shell-common `dragPreview`: the `drag-preview` shadow, and
-  `--chlorofil-drag-opacity`, default 0.7, on the tile's children, border and `bg-card` fill)
-  during `dragstart`, so the browser snapshot is the DS drag styling; one frame later they come off
-  and the source fades to `--chlorofil-drag-source-opacity`, default 0.3 (decisions 120, 191). Not
-  the tile's own `opacity`: Chromium paints the drag image in the element's own effect state, so
-  its own opacity never reaches the image. The shell root sets both properties from
+- Nest target: `accent` 2px ring.
+- Reorder line (decision 210): while a valid drop (`checkCall` accepts its move, or its copy with
+  Alt) is over a sibling's edge zone, a 2px `primary` bar with rounded caps marks where the card
+  lands, as long as the sibling across. It is centred in the gap between that sibling and its
+  neighbour on that side (half the layout's gap outside it when it has none there): vertical between
+  items in a row (thumbnail tiles, docked container tiles, the docked placeholder, icon cells),
+  horizontal between stacked items (preview rows; a one-column grid such as the dock's, from where
+  its neighbours sit).
+  - It is an overlay (shell-common `reorderLine.ts`: a top-layer manual popover,
+    `pointer-events: none`), so layout never shifts and no tile's clipping cuts it; one per shell,
+    so one line at a time. Side and box come from shell-common (`dropLine`, `reorderLineBox`,
+    `measureLine`), the same in all shells.
+  - Invalid drops, the centre (ring instead), crumbs, bodies, lanes, days and the trash show none;
+    leave, drop, Escape and the drag's end remove it.
+- Dragged tile (decisions 120, 191): drag-preview classes (shell-common `dragPreview`: the
+  `drag-preview` shadow, and `--chlorofil-drag-opacity`, default 0.7, on the tile's children, border
+  and `bg-card` fill) during `dragstart`, for the browser snapshot; one frame later they come off
+  and the source fades to `--chlorofil-drag-source-opacity`, default 0.3. Not the tile's own
+  `opacity`: Chromium paints the drag image in the element's own effect state, so its own opacity
+  never reaches the image. The shell root sets both properties from
   `chrome.dragOpacity` / `chrome.dragSourceOpacity` (05-shell §4.1) when given; unset, page CSS on
   an ancestor or the default applies.
 - Spring-loaded crumbs (decision 192): a card drag (this window's `application/x-chlorofil-card`
   only) resting 700ms (`SPRING_MS`) on an ancestor or forward-trail crumb zooms to that crumb's
-  card exactly as a click on it does (`workspace.nav.focus`, the zoom transition, one history
-  entry), whether or not a drop there would be valid; the drag goes on, and the new stage's tiles,
-  empty grid area and crumbs are its targets. The current crumb, separators and `…` never spring.
-  Leaving the crumb, a drop, Escape or the drag's end cancels the wait; a drop before it appends
-  as above. The nest ring is the only cue while it waits. The source tile may leave the page with
-  the zoom: the drag still drops, and the dragged card's tile or icon is faded wherever the new
-  stage shows it. Card move motion does not play on the zoom (decision 190).
+  card exactly as a click does (`workspace.nav.focus`, the zoom transition, one history
+  entry), whether or not a drop there would be valid. The drag goes on with the new stage's tiles,
+  empty grid area and crumbs as targets.
+  - The current crumb, separators and `…` never spring. Leaving the crumb, a drop, Escape or the
+    drag's end cancels the wait; a drop before it appends as above. The nest ring is the only cue
+    while it waits.
+  - The source tile may leave the page with the zoom: the drag still drops, and the dragged card's
+    tile or icon is faded wherever the new stage shows it. Card move motion does not play on the
+    zoom (decision 190).
 - Cancel (decision 193): a drag that ends without a drop (`dragend` with `dropEffect` "none":
   Escape, or released where no target accepts it; also a drop no call accepts) changes nothing and
-  snaps back: a non-interactive, `aria-hidden` copy of the source tile in its drag-preview look
-  (`--chlorofil-drag-opacity`) starts where the drag image was (the pointer's last `drag` /
-  `dragover` position less the grab offset) and glides onto the tile's current box over
-  `transition-state`; the tile stays faded until the copy lands, then fades in from the drag
-  opacity over `transition-enter`. The copy is a manual popover (top layer) in the tile's own tree
-  (the body, or the shadow root holding the tile), without card ids, roles or drag attributes, so
-  no target, query or card motion sees a tile. No copy, the fade ending at once, after a drop,
-  under `prefers-reduced-motion`, or when the source tile is hidden or outside the viewport. A
-  cancelled drag that spring-zoomed (decision 194) first returns to the stage it started on: when
-  the browser history is still at the entries its spring zooms pushed, back that many entries
-  (Back afterwards goes where it went before the drag), else a zoom to the origin card
-  (`workspace.nav.focus`, one new entry); either as the zoom view transition. Once that has
-  finished and the source card's tile shows on the origin stage (waited for briefly), the copy
-  snaps onto it; no tile, no copy. A drop after a spring zoom keeps the new stage. Code:
-  shell-common `dragReturn.ts`, from `dragController.ts`.
+  snaps back (shell-common `dragReturn.ts`, from `dragController.ts`).
+  - A non-interactive, `aria-hidden` copy of the source tile in its drag-preview look
+    (`--chlorofil-drag-opacity`) glides from where the drag image was (the pointer's last `drag` /
+    `dragover` position less the grab offset) onto the tile's current box over `transition-state`.
+    The tile stays faded until the copy lands, then fades in from the drag opacity over
+    `transition-enter`.
+  - The copy is a manual popover (top layer) in the tile's own tree (the body, or the shadow root
+    holding the tile), without card ids, roles or drag attributes, so no target, query or card
+    motion sees a tile.
+  - No copy, the fade ending at once: after a drop, under `prefers-reduced-motion`, or when the
+    source tile is hidden or outside the viewport.
+  - After a spring zoom (decision 194) a cancel first returns to the origin stage, as the zoom view
+    transition: when the browser history is still at the entries its spring zooms pushed, back that
+    many entries (Back afterwards goes where it went before the drag), else a zoom to the origin
+    card (`workspace.nav.focus`, one new entry). Once the transition has finished and the source
+    card's tile shows on the origin stage (waited for briefly), the copy snaps onto it; no tile, no
+    copy. A drop after a spring zoom keeps the new stage.
 - Tiles accept `dragenter` and `dragover` on themselves and descendants; a `dragleave` without
   `relatedTarget` does not clear the target.
 - After a drop: display numbers and auto-titles recompute; focus, history and the dock stay as

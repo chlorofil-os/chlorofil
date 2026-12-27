@@ -1,7 +1,6 @@
 # Dev reference
 
-Commands, dev-build URL parameters, the e2e runner, Compose and the module map of `chlorofil-os/src/`
-in full. The rules for a change are in [CONTRIBUTING.md](../CONTRIBUTING.md).
+The rules for a change are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Repository layout
 
@@ -133,16 +132,16 @@ npm run test:e2e:fast                             # the same without recording
 | `ASSISTANT_LIVE=1` | adds the live check L1 to `assistant-dock-criteria`; it calls a model provider |
 
 **Suites.** Named by feature (`shell-basics-criteria`, `backend-http-criteria`, …) and listed in
-`SUITES` in `test/e2e/suites.mjs`. The "Suites by feature" table in its header maps each to what
-it covers and to its plan phase. `node scripts/e2e-ids.mjs [suite …]` lists every
-check id per suite (a static scan). A new suite is `test/e2e/<feature>-criteria.mjs`, added to
-`SUITES`; fixtures go in `test/e2e/fixtures/`.
+`SUITES` in `test/e2e/suites.mjs`, whose header table "Suites by feature" maps each to what it
+covers and to its plan phase. `node scripts/e2e-ids.mjs [suite …]` lists every check id per suite (a
+static scan). A new suite is `test/e2e/<feature>-criteria.mjs`, added to `SUITES`; fixtures go in
+`test/e2e/fixtures/`.
 
 **Shell hosts.** Host pages are registered by name in `test/e2e/hosts.mjs` (name → page path, page
 file, mount entry; [10-shell-conformance §1](../specs/spec/10-shell-conformance.md)): `react`,
 `wc`, `vue`, `svelte`, `solid`, `lit`, and the wrapper demo pages `wc-react`, `wc-vue`, `wc-svelte`,
-`wc-solid`, `wc-lit`. An unregistered name in `E2E_SHELL` fails the run before any suite starts. A suite opens
-`BASE_URL + hostPage("<name>")`, and a new shell's host page is one entry there.
+`wc-solid`, `wc-lit`. An unregistered name in `E2E_SHELL` fails the run before any suite starts. A
+suite opens `BASE_URL + hostPage("<name>")`, and a new shell's host page is one entry there.
 
 - The shell-generic suites are `SHELL_SUITES` in suites.mjs; `E2E_SUITES=shell-suites` runs all
   of them. The "Shell-generic" list in its header names them and the suites left on fixed hosts.
@@ -188,48 +187,57 @@ job once the others pass.
 
 ## Module map
 
-[09-architecture](../specs/spec/09-architecture.md) defines the layers; [architecture-patterns](architecture-patterns.md)
-explains the patterns and where they stop. Module map (`chlorofil-os/src/`), each layer importing only from
-the ones below it (ESLint `no-restricted-imports` enforces the boundaries):
+[09-architecture](../specs/spec/09-architecture.md) defines the layers;
+[architecture-patterns](architecture-patterns.md) explains the patterns and where they stop. In
+`chlorofil-os/src/`, each layer imports only from the ones below it (ESLint `no-restricted-imports`
+enforces the boundaries):
 
-- `core/` — framework-free TypeScript, no dependencies: model, reducer (`workspace.ts`) with tree
-  edits (`tree.ts`), refusal rules (`rules.ts`) and titles (`naming.ts`); store, selectors, card-type
-  registry, view contract, `ctx` builder (`context.ts`), path context, read provision and query
-  (`query.ts`), per-card memo maps (`lastValues.ts`), search, bins (`trash.ts`: the trash and
-  archive bins), links, references and backlinks (`refs.ts`), function
-  references (`functions.ts`), private data paths (`privatePaths.ts`),
-  blobs a card holds and the purge's orphans (`blobs.ts`), CSV (`csv.ts`),
-  export / import, command registry (`commands.ts`, `resources.ts`, `tools/*` by group:
-  workspace, card, nav, trash, history, search, query (with CSV / JSON export), template, wake),
-  file results (`toolResults.ts`), audit and undo, refusal codes (`refusal.ts`),
-  plugin API and the iframe app type (`pluginApi.ts`, `iframeCardType.ts`). `core/sync/` the sync
-  engine (flatten, 3-way merge, outbox, order keys, cache records); `core/assistant/` the turn
-  loop, model
-  provider interface and the app inbox (`appInbox.ts`: iframe app messages forwarded to the
-  assistant). `core/browser/` holds the only DOM code (history, keys, storage, inbound / outbound
-  events, theme, panel, HTTP storage and sync transport, the sync cache in IndexedDB
-  (`cacheDb.ts`), L5 blobs (`blobs.ts`), share client, app
-  bridge, downloads and file pickers (`download.ts`), runtime config, wake timer (`wake.ts`)).
-- `shell-common/` — framework-free shell rules every shell shares: the controller interface of
-  the headless shell core (`controller.ts`: `ShellContext`, `Controller` with subscribe /
-  snapshot / start, `createController`, `follow`, `callUi`) and the feature controllers on it
-  (`panelController.ts`, `dockController.ts`, `stageController.ts`, `switcherController.ts`,
-  `menuController.ts`, `cardActionsController.ts`, `shellToolsController.ts`,
-  `dialogController.ts`, `toastController.ts`, `inboxController.ts`, `announceController.ts`,
-  `selectionController.ts`, `keyController.ts`, `dragController.ts`, `tileResizeController.ts`), wording and chrome options
-  (`strings.ts`), which controls show and the toolbar / Plus models (`controls.ts`), stage focus,
-  boot (store, registry, tools, seed: `boot.ts`), the shell-only tools (`tools/`: ui, open,
-  panel, pin, pref, notice, selection, share, transfer, template, Markdown export, files:
-  `ui.file.add` and file-result downloads),
-  layouts (`layouts.ts`: items, groups, columns, lanes, month grid, timeline, cell and drop
-  calls), selection and bulk items (`selection.ts`), runtime-field forms (`fields.ts`), type
-  entries and badges (`typeEntries.ts`), inline reference tiles (`inlineTile.ts`), toasts
-  (`toasts.ts`), the shortcut sheet rows (`shortcuts.ts`), the activity card's feed (`activity.ts`),
-  card history rows and restore (`history.ts`), overlay entry, exit and anchoring
-  (`overlays.ts`), the zoom view transition (`zoomTransition.ts`), card-move motion and tile exits (`cardMotion.ts`), the cancelled-drag snap-back (`dragReturn.ts`), the reorder insertion line (`reorderLine.ts`), the motion scale (`motion.ts`), the debug modes' overlay (`debugOverlay.ts`), inert copies (`inertCopy.ts`),
-  live-region wording (`announce.ts`), the view-mount loop, tree, breadcrumb, icon folding, menu
-  item models, the card menu, picker, settings, share, delete / import dialog, recommended-action,
-  reveal, confirmation and switcher models, card drag and drop (`cardDrag.ts`, `dragController.ts`, `drop.ts`), the SVG sanitiser, worded views and shared class sets (`classes.ts`).
+- `core/` — framework-free TypeScript, no dependencies:
+  - state: model, reducer (`workspace.ts`) with tree edits (`tree.ts`), refusal rules (`rules.ts`)
+    and titles (`naming.ts`); store, selectors, per-card memo maps (`lastValues.ts`), audit and undo
+  - cards: card-type registry, view contract, `ctx` builder (`context.ts`), path context, plugin API
+    and the iframe app type (`pluginApi.ts`, `iframeCardType.ts`)
+  - reads: read provision and query (`query.ts`), search, links, references and backlinks
+    (`refs.ts`), function references (`functions.ts`), private data paths (`privatePaths.ts`)
+  - bins (`trash.ts`: the trash and archive bins), blobs a card holds and the purge's orphans
+    (`blobs.ts`), CSV (`csv.ts`), export / import
+  - command registry (`commands.ts`, `resources.ts`, `tools/*` by group: workspace, card, nav,
+    trash, history, search, query (with CSV / JSON export), template, wake), file results
+    (`toolResults.ts`), refusal codes (`refusal.ts`)
+  - `core/sync/`: the sync engine (flatten, 3-way merge, outbox, order keys, cache records)
+  - `core/assistant/`: the turn loop, model provider interface and the app inbox (`appInbox.ts`:
+    iframe app messages forwarded to the assistant)
+  - `core/browser/`: the only DOM code (history, keys, storage, inbound / outbound events, theme,
+    panel, HTTP storage and sync transport, the sync cache in IndexedDB (`cacheDb.ts`), L5 blobs
+    (`blobs.ts`), share client, app bridge, downloads and file pickers (`download.ts`), runtime
+    config, wake timer (`wake.ts`))
+- `shell-common/` — framework-free shell rules every shell shares:
+  - the controller interface of the headless shell core (`controller.ts`: `ShellContext`,
+    `Controller` with subscribe / snapshot / start, `createController`, `follow`, `callUi`) and the
+    feature controllers on it (`panelController.ts`, `dockController.ts`, `stageController.ts`,
+    `switcherController.ts`, `menuController.ts`, `cardActionsController.ts`,
+    `shellToolsController.ts`, `dialogController.ts`, `toastController.ts`, `inboxController.ts`,
+    `announceController.ts`, `selectionController.ts`, `keyController.ts`, `dragController.ts`,
+    `tileResizeController.ts`)
+  - wording and chrome options (`strings.ts`), live-region wording (`announce.ts`), worded views,
+    shared class sets (`classes.ts`), the SVG sanitiser
+  - which controls show and the toolbar / Plus models (`controls.ts`), stage focus, boot (store,
+    registry, tools, seed: `boot.ts`), the view-mount loop
+  - the shell-only tools (`tools/`: ui, open, panel, pin, pref, notice, selection, share, transfer,
+    template, Markdown export, files: `ui.file.add` and file-result downloads)
+  - layouts (`layouts.ts`: items, groups, columns, lanes, month grid, timeline, cell and drop
+    calls), selection and bulk items (`selection.ts`), runtime-field forms (`fields.ts`), type
+    entries and badges (`typeEntries.ts`), inline reference tiles (`inlineTile.ts`)
+  - toasts (`toasts.ts`), the shortcut sheet rows (`shortcuts.ts`), the activity card's feed
+    (`activity.ts`), card history rows and restore (`history.ts`)
+  - models: tree, breadcrumb, icon folding, menu items, the card menu, picker, settings, share,
+    delete / import dialog, recommended action, reveal, confirmation and switcher
+  - motion: overlay entry, exit and anchoring (`overlays.ts`), the zoom view transition
+    (`zoomTransition.ts`), card moves and tile exits (`cardMotion.ts`), inert copies
+    (`inertCopy.ts`), the motion scale (`motion.ts`)
+  - card drag and drop (`cardDrag.ts`, `dragController.ts`, `drop.ts`), the cancelled-drag snap-back
+    (`dragReturn.ts`), the reorder insertion line (`reorderLine.ts`), the debug modes' overlay
+    (`debugOverlay.ts`)
 - `builtins/` — the framework-free built-in card types: views as vanilla DOM on the
   view contract, worded by `ShellStrings`, inline icons (`icons.ts`), mounted by all shells and
   shipped by `@chlorofil-os/elements`; imports only `core`, `shell-common` and `lib`, no React
@@ -253,8 +261,8 @@ the ones below it (ESLint `no-restricted-imports` enforces the boundaries):
   layouts, stage, panel, switcher, dialogs (the History dialog in `HistoryDialog.tsx`).
 - `elements/` — the Web Components shell (`<chlorofil-workspace>`, `<chlorofil-card>`):
   vanilla DOM on `core`, `shell-common` and `builtins`, no React (DOM helpers `h`, `iconElement`,
-  `iconButton` in `shell-common/dom.ts`) (layouts in `layout.ts`, field forms in
-  `fields.ts`); its host page is `test/e2e/fixtures/host/elements.html` (dev server only).
+  `iconButton` in `shell-common/dom.ts`; layouts in `layout.ts`, field forms in `fields.ts`); its
+  host page is `test/e2e/fixtures/host/elements.html` (dev server only).
 - `wrappers/` — the native wrappers: `<chlorofil-workspace>` as a Vue
   (`vue.ts`), Svelte (`ChlorofilWorkspace.svelte`, typed by `svelte.ts`) and Solid (`solid.ts`)
   `<ChlorofilWorkspace>` and the Lit element `<chlorofil-lit-workspace>` (`lit.ts`), on the

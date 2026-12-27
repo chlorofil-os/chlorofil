@@ -4,8 +4,8 @@ Navigation, card actions, search and palette, notices, accessibility, theming, r
 Every control is a registry call with caller `ui` (07-commands). A control the card's type can
 never use is not shown; one refused now is disabled (`aria-disabled`, still focusable) with the
 refusal worded by `strings.refusals` as `title` and `aria-description` (decision 67); a type
-overrides either per action (`controls`, 02-card-types). DS = `specs/design-system.md`. Which shell
-offers what, and the DOM hooks, roles and names the e2e suites query:
+overrides either per action (`controls`, 02-card-types). DS = `specs/design-system.md`. Per-shell
+features and the DOM hooks, roles and names the e2e suites query:
 [10-shell-conformance](10-shell-conformance.md).
 
 ## 1 Stage and layouts
@@ -70,17 +70,17 @@ menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their too
 - From `sm`: two columns (Tenants + Workspaces + Navigate | the rest), status under both. Grows to 8px
   above the viewport bottom (≥ 60vh, `menuFitBelow`), then scrolls (decision 144).
 - Save-failure banner `role="alert"`; `<html data-save-failed>` while shown.
-- Manage workspaces (decisions 108, 253): tabs **Workspaces** (open, rename, delete — confirmed,
-  never the last, only with root `owner` or tenant `admin` —, create by title and, with more than
-  one of the mount's `rootTypes`, root type) and **Members** (`workspace.members.*`: scope
-  Workspace (the active workspace's root grants) or Tenant (tenant `admin` only); name, email,
-  role select, Remove; invite by email; `lastOwner` / `lastAdmin` inline; read-only without the
-  role; hidden below L4; decision 318: a `tablist` Workspaces | Members while
-  `workspace.members.setRole` passes `canCall`, "You" on the user's own row, Remove without a
-  confirmation, inherited roles read-only, refusals inline `role="alert"`, reloaded after each
-  write and switch). A tenant picker (`select`) heads the dialog with more than one tenant.
-  Markers `activeWorkspaceBadge`, `workspacePending`. A switch announces `openedWorkspace`, a
-  tenant switch `openedTenant` ("Opened {tenant}: {title}").
+- Manage workspaces (decisions 108, 253): a tenant picker (`select`) with more than one tenant, then
+  a `tablist` Workspaces | Members while `workspace.members.setRole` passes `canCall` (decision 318):
+  - **Workspaces**: open; rename; delete (confirmed, never the last, only with root `owner` or
+    tenant `admin`); create by title and, with more than one of the mount's `rootTypes`, root type.
+  - **Members** (`workspace.members.*`): scope Workspace (the active workspace's root grants) or
+    Tenant (tenant `admin` only); name, email, role select, Remove (no confirmation); invite by
+    email; "You" on the user's own row; inherited roles read-only, all read-only without the role;
+    every refusal inline `role="alert"`, `lastOwner` / `lastAdmin` included; reloaded after each
+    write and switch. Hidden below L4.
+  - Markers `activeWorkspaceBadge`, `workspacePending`. A switch announces `openedWorkspace`, a
+    tenant switch `openedTenant` ("Opened {tenant}: {title}").
 - Account: `me.name` labels the Tenants group (decision 317); tenant chrome (the group, the
   picker) is hidden with one tenant, and locally.
 - Empty tenant (decision 319): with no workspace in the active tenant (a switch into an empty
@@ -90,8 +90,8 @@ menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their too
 
 ### 1.4 Dock
 
-Decisions 90, 93, 94, 123, 136, 239, 246, 247. A card with `canDock` (default true), not root, not a leaf, shows
-its full view in a side slot (toolbar, card menu, Undock).
+Decisions 90, 93, 94, 123, 136, 239, 246, 247. A card with `canDock` (default true), not root, not a
+leaf, shows its full view in a side slot (toolbar, card menu, Undock).
 
 - The slot shows one docked card, `ui.dockedCardId` (persisted; dropped on delete, trash,
   archive, `canDock` turning false, import); further docked cards are tabs (Dock tabs, below).
@@ -110,28 +110,28 @@ its full view in a side slot (toolbar, card menu, Undock).
   pref `ui.dockWidth` (kept on import, not audited, decision 114). ≤ half the row; as overlay ≤
   stage width − 1rem.
 - Bottom slot (decision 239): the mount option `dock: { bottom: true }` (default off) adds a
-  second slot, a row under the stage, in `cards` under the navigation panel too, full width, at
+  second slot, a full-width row under the stage (in `cards` under the navigation panel too), at
   every viewport width and never an overlay. It shows its own card, `ui.bottomDockedCardId`,
-  beside the side slot's: both slots can be in use at once, a card in one slot at most (docking it
-  to the other slot moves it), and every rule above holds for both (never the stage card, dimmed
-  placeholder tile, Zoom out skips it, dropped on delete or `canDock` off, focus goes into the
-  dock showing the card). `ui.card.dock {cardId, position?}` (`side` default, `bottom`);
-  `ui.card.undock {position?}` (unnamed: the side slot when a card is there, else the bottom
-  one). Menu: `dockToSide` and `dockToBottom`, each `undock` on the card in that slot. Height
-  280px, 200–480 by the top-edge `separator` handle (horizontal; ↑/↓ ±16, Shift ±64, Home/End,
-  double click resets): `ui.dock.setHeight {height}` on release, device pref `ui.dockHeight` (kept
-  on import, not audited); ≤ half the page. Every dock frame carries `data-dock-position` (`side`
-  | `bottom`) beside `data-docked-card`, for a full view that lays itself out for the column or
-  the row. Without the option the tools take no `position` and `ui.dock.setHeight` is not
-  registered (`registerUiTools` option `dockBottom`).
-- WC shell: `<chlorofil-card dock>` (or `dock="bottom"`). A shell without a dock registers none of `ui.card.dock`,
-  `ui.card.undock`, `ui.dock.setWidth`, `ui.assistant.open` (`registerUiTools` option `dock`) and
-  undocks at boot (`createBoot` `shell.dock: false`).
-
-- Dock tabs (decisions 246, 247, 262): each slot holds its dock card
-  (02-card-types §4), shown in the `tabs` layout (03-views §3.1); `ui.dockedCardId` /
-  `ui.bottomDockedCardId` name the card shown, the target X of the dock card's active link
-  (derived from the dock cards on every change).
+  beside the side slot's.
+  - Both slots can be in use at once, a card in one slot at most (docking it to the other slot moves
+    it). Every rule above holds for both (never the stage card, dimmed placeholder tile, Zoom out
+    skips it, dropped on delete or `canDock` off, focus goes into the dock showing the card).
+  - `ui.card.dock {cardId, position?}` (`side` default, `bottom`); `ui.card.undock {position?}`
+    (unnamed: the side slot when a card is there, else the bottom one). Menu: `dockToSide` and
+    `dockToBottom`, each `undock` on the card in that slot.
+  - Height 280px, 200–480 by the top-edge `separator` handle (horizontal; ↑/↓ ±16, Shift ±64,
+    Home/End, double click resets): `ui.dock.setHeight {height}` on release, device pref
+    `ui.dockHeight` (kept on import, not audited); ≤ half the page.
+  - Every dock frame carries `data-dock-position` (`side` | `bottom`) beside `data-docked-card`,
+    for a full view that lays itself out for the column or the row.
+  - Without the option the tools take no `position` and `ui.dock.setHeight` is not registered
+    (`registerUiTools` option `dockBottom`).
+- WC shell: `<chlorofil-card dock>` (or `dock="bottom"`). A shell without a dock registers none of
+  `ui.card.dock`, `ui.card.undock`, `ui.dock.setWidth`, `ui.assistant.open` (`registerUiTools`
+  option `dock`) and undocks at boot (`createBoot` `shell.dock: false`).
+- Dock tabs (decisions 246, 247, 262): each slot holds its dock card (02-card-types §4), shown in
+  the `tabs` layout (03-views §3.1); `ui.dockedCardId` / `ui.bottomDockedCardId` name the card shown,
+  the target X of the dock card's active link (derived from the dock cards on every change).
   - Docking X adds a `link` to X to the slot's dock card and activates it; already there →
     activates it; in the other slot → its link moves. X stays in its place in the tree; its tile
     there is the placeholder above. The single-card rules above hold per tab.
@@ -149,8 +149,8 @@ its full view in a side slot (toolbar, card menu, Undock).
 Decision 195. An app's long-running work (an upload engine that runs on after its card view
 closed) holds the page: `ChlorofilMount.hold(reason)` / `<chlorofil-workspace>.hold(reason)`
 (09-architecture §5), or `ctx.holdPage(reason)` from a full view (03-views §1.7, released at
-unmount). Each returns `{ release() }` (idempotent). State: core `createPageHolds()` per mount
-(`get()` oldest first, `subscribe`); no React context.
+unmount). Each returns `{ release() }` (idempotent). State: core `createPageHolds()` per mount (`get()` oldest first,
+`subscribe`); no React context.
 
 - Indicator: while any hold is active, a `role="status"` strip `[data-page-hold]` (`pageHoldBanner`,
   `accent` tokens) with the newest hold's reason, and `strings.pageHeldMore` ("{reason} (+{n}
@@ -158,10 +158,9 @@ unmount). Each returns `{ release() }` (idempotent). State: core `createPageHold
   `cards`, in the top bar in `classic`). Gone with the last release.
 - Leave guard: one `beforeunload` listener per mount (shell-common `guardUnload`), registered
   while any hold is active, calling `preventDefault()`; removed with the last release and at
-  unmount. The browser's own leave dialog cannot be replaced or worded: the in-app indicator is
-  the themed part, the browser box only confirms.
-- Unmounting the mount (or disconnecting the element) stops the guard; the mount's own holds are
-  released by `unmount()`.
+  unmount (or element disconnect). The browser's own leave dialog cannot be replaced or
+  worded: the in-app indicator is the themed part, the browser box only confirms.
+- `unmount()` releases the mount's own holds.
 
 ### 1.6 Tile spans (decisions 211–214)
 
@@ -189,7 +188,7 @@ options: 02-card-types §1, §2.1, 03-views §3.1. Dev hosts: `?tiles=<json>`. `
 Resize handle (all shells; shell-common `tileResize.ts`): a corner grip at a tile's
 bottom-right, `nwse-resize`, shown while the tile is hovered or holds focus under a fine pointer
 (none under `(pointer: coarse)`), only where the tile can be resized: `resize.handle` on, the type
-not `resizable: false`, a grid that honours spans (§1.6 `scope`, the container's `spans`) and a
+not `resizable: false`, a grid that honours spans (`scope`, the container's `spans`) and a
 `workspace.card.setTile` the registry accepts (not locked, not in a bin). Not on a docked
 placeholder, a board lane or a bin tile.
 
@@ -257,11 +256,10 @@ A container whose layout is `canvas` (03-views §3.1) draws its child tiles at t
   resolved span, `z-index` = its `z`, `data-canvas-x` / `-y` / `-z` the drawn position,
   `data-canvas-auto` while auto-placed; inside, the card's thumbnail (its title bar, menu, drag
   and drop, resize handle and selection as on a grid). DOM order is tree order.
-- Move handle: a 40×12 grip pill centred on the tile frame's top edge, `move` cursor, shown while the tile is hovered
-  or holds focus under a fine pointer (always under `(pointer: coarse)`), only where
-  `workspace.card.setPosition` is accepted. A focusable button named "Move {title}"
-  (`moveTile`) with the position "column 3, row 2" (`tilePositionText`, 1-based) as its
-  description.
+- Move handle: a 40×12 grip pill centred on the tile frame's top edge, `move` cursor, shown while
+  the tile is hovered or holds focus under a fine pointer (always under `(pointer: coarse)`), only
+  where `workspace.card.setPosition` is accepted. A focusable button named "Move {title}"
+  (`moveTile`), described by the position "column 3, row 2" (`tilePositionText`, 1-based).
   - Drag: moves the tile frame by whole cells (a transform; no layout shift), held at column and
     row 0; the release makes one `workspace.card.setPosition { cardId, x, y }` (none when
     unchanged); Escape cancels (and is not a zoom out). The press never starts a card drag
@@ -278,8 +276,8 @@ A container whose layout is `canvas` (03-views §3.1) draws its child tiles at t
   keys, link target, layout row open. `focus(id)`, one history entry, stage scrolls to top, focus
   to the stage H1.
 - Out: Zoom out (`Minimize2`), Escape, Alt+↑, a crumb or `…` item, a card drag resting on a
-  crumb (decision 192), Back. `focus(ancestorId)`, one
-  history entry, focus to the tile just left if visible, else the H1.
+  crumb (decision 192), Back. `focus(ancestorId)`, one history entry, focus to the tile just left
+  if visible, else the H1.
 - While a modal dialog is open, focus-on-navigate does not run.
 
 ### 2.2 Breadcrumb
@@ -333,23 +331,23 @@ A container whose layout is `canvas` (03-views §3.1) draws its child tiles at t
 - Contents: workspace header (root title, `ChevronsUpDown`, `workspaceMenuOf`) and Hide; Jump to…
   (search-styled button, `jumpShort`, hint "Ctrl K" / "⌘K" `aria-hidden`, `aria-keyshortcuts`,
   named by its text with no `aria-label` (§6.1), `ui.switcher.open`); then scrolling sections
-  Pinned (`ui.pinned`), Recent (first 5), Cards (tree).
-  Empty sections hide. Section headings are disclosures; collapse in `ui.collapsedSections`
-  (`ui.panel.setSection`).
-- Rows: icon (16), title (`title` = home path), badge (§4.11); no numbers; 32px (44px coarse). Named
-  by their content (title, bin suffix, badge), no `aria-label` (§6.1). The
-  focused card's row: `muted` background, `accent` text, `aria-current="page"`. Activation
-  `workspace.nav.focus`. Right-click, Shift+F10, ContextMenu, long-press and the hover `⋮`
-  (`tabindex="-1"`, `aria-hidden`) open the card menu. Not drag sources or drop targets.
+  Pinned (`ui.pinned`), Recent (first 5), Cards (tree). Empty sections hide. Section headings are disclosures; collapse in
+  `ui.collapsedSections` (`ui.panel.setSection`).
+- Rows: icon (16), title (`title` = home path), badge (§4.11); no numbers; 32px (44px coarse).
+  Named by their content (title, bin suffix, badge), no `aria-label` (§6.1). The focused
+  card's row: `muted` background, `accent` text, `aria-current="page"`. Activation `workspace.nav.focus`. Right-click, Shift+F10, ContextMenu,
+  long-press and the hover `⋮` (`tabindex="-1"`, `aria-hidden`) open the card menu. Not drag sources
+  or drop targets.
 - Pinned: `ui.pins.add` / `.remove` (appends), `ui.pins.move` (Alt+Shift+↑/↓, menu Move up /
   down). No cap. A pin of a binned card stays, muted with `inTrash` / `inArchive`, opening the
   bin; permanent delete prunes it. Not exported; no cross-tab merge (decision 66).
 - Cards tree: from root (level 1, no chevron, always expanded). `role="tree"` (`cardsSection`),
   `treeitem`s with `aria-level`, `aria-setsize`, `aria-posinset`, `aria-expanded` (non-leaf
   children only). Leaf cards are not rows (decision 156). Chevron toggles `ui.tree.setExpanded`
-  (outside the tab order); it and the row's hover `⋮` are 24px square, 14px icons, in all shells. `ui.expandedRows` persisted; every focus change expands all ancestors
-  and scrolls the row into view (`block: "nearest"`); a user collapse holds until the next focus
-  change. Only expanded rows render.
+  (outside the tab order); it and the row's hover `⋮` are 24px square, 14px icons, in all shells.
+  `ui.expandedRows` persisted; every focus change expands all ancestors and scrolls the row into
+  view (`block: "nearest"`); a user collapse holds until the next focus change. Only expanded rows
+  render.
 - Selection (decision 157): the Cards tree is `aria-multiselectable`; Space and Ctrl/Cmd+click
   toggle, Shift+click and Shift+↑/↓ extend among siblings of one parent; `aria-selected`. One
   shell selection (03-views §3.3, `ui.selection.set`), cleared on focus change and by Escape
@@ -445,8 +443,8 @@ pointer.
 
 ### 2.9 Recent cards
 
-`ui.recent`: ≤ 10 ids, newest first, deduplicated; `focus` pushes the card left. Never the focus,
-a leaf or a binned card; pruned on delete; persisted, not exported.
+`ui.recent`: ≤ 10 ids, newest first, unique; `focus` pushes the card left. Never the focus, a leaf
+or a binned card; pruned on delete; persisted, not exported.
 
 ### 2.10 Leaf cards
 
@@ -475,23 +473,26 @@ Shift+F10 / ContextMenu on a focused tile or row, long-press, a row's hover `⋮
 | 6 | History (`workspace.card.history` in the History dialog: who, when, what; the subtree switch; Restore = `workspace.card.history.restore`, toast with Undo; 07-commands §7.3); Settings (`ui.settings.open`) |
 | 7 | Restore (`workspace.card.restore`; bin items only, decision 188); Delete (`workspace.card.trash`, `destructive`; "Delete permanently" = `workspace.card.delete` on a bin item) |
 
-Size (decision 214) is a submenu "Size of {title}": one `menuitemradio` per `tiles.presets` entry
-(§1.6) the card may take (within its type's `tileSpans` and the container's and mount's maxima),
-its span as a second line, checked on the span the tile resolves to, each `workspace.card.setTile
-{cardId, cols, rows}`; then, only while an override exists where `tiles.storage` keeps it
-(`CardNode.tile`, or the parent's `childSpans` entry), a separator and "Reset to default"
-(`setTile {cardId}`). A type with two or more `tileShapes` (decision 257) adds a separator and
-one `menuitemradio` per shape ("Rectangle", "Circle", "Pill", "Hexagon", in `tileShapes` order),
-checked on the resolved shape, each `setTile {cardId, shape}`. With breakpoints (§1.6.2) each
-call carries the grid's active `breakpoint`, the checks read the spans there, Reset shows while
-that breakpoint (or `base`) has an override, and the Size item's second line is "For this width"
-(`tileSizeForWidth`). It is left out with `resize.menu: false`, when no preset fits, on root and
-bin items, for a type with `resizable: false`, and when the parent's grid does not honour spans
-(`scope.layouts`, `scope.docked`, `spans: "off"`); a refused reset call (a locked card) disables
-it with the reason.
+Size (decision 214) is a submenu "Size of {title}":
+
+- One `menuitemradio` per `tiles.presets` entry (§1.6) the card may take (within its type's
+  `tileSpans` and the container's and mount's maxima), its span as a second line, checked on the
+  span the tile resolves to, each `workspace.card.setTile {cardId, cols, rows}`.
+- Then, only while an override exists where `tiles.storage` keeps it (`CardNode.tile`, or the
+  parent's `childSpans` entry): "Reset to default" (`setTile {cardId}`) after a separator.
+- A type with two or more `tileShapes` (decision 257): after a separator, one `menuitemradio` per
+  shape ("Rectangle", "Circle", "Pill", "Hexagon", in `tileShapes` order), checked on the resolved
+  shape, each `setTile {cardId, shape}`.
+- With breakpoints (§1.6.2) each call carries the grid's active `breakpoint`, the checks read the
+  spans there, Reset shows while that breakpoint (or `base`) has an override, and the Size item's
+  second line is "For this width" (`tileSizeForWidth`).
+- Left out with `resize.menu: false`, when no preset fits, on root and bin items, for a type with
+  `resizable: false`, and when the parent's grid does not honour spans (`scope.layouts`,
+  `scope.docked`, `spans: "off"`); a refused reset call (a locked card) disables it with the reason.
 
 Hidden: Delete and Move to… on root, Rename with `canRename: false`. Hints right-aligned
 (`aria-keyshortcuts`). With a multi-selection that includes the card it is the bulk menu (§4.10).
+
 Placement (decision 184): a manual popover in the top layer, under `⋮` end-aligned by CSS anchor
 positioning (`anchor-name` on the opener, `position-anchor`, `position-area`), flipped above near
 the viewport's bottom and to the other side near its edge (`position-try-fallbacks: flip-block,
@@ -505,14 +506,16 @@ One component (APG menu button) for card, workspace, crumb, Plus and bulk menus.
 `aria-haspopup="menu"`, `aria-expanded`, `aria-controls`; Enter/Space/Down open on the first
 item, Up on the last. Items `menuitem` / `menuitemradio` / `menuitemcheckbox`; Up/Down wrap,
 Home/End, type-ahead, Enter/Space activate, Escape closes (consumed), Tab closes and moves on,
-outside pointer-down closes (not swallowed). An item with a submenu (`aria-haspopup="menu"`,
-`aria-expanded`, a trailing chevron) opens it beside itself on Enter, Space, Right or a click,
-focus on its first item; in the submenu Left and Escape close it back to the item, Tab closes both
-and moves on, choosing an item closes both; a pointer move onto another item, or a keyboard move in
-the parent, closes it. A pointer move focuses the item under it: focus is the
-one highlight, so a hovered and a keyboard-focused item never light together. Focus after close: the opener; after an action
-where it leads (Open → H1, Rename → input, dialog → dialog then opener, Delete → next sibling
-tile, else previous, else H1).
+outside pointer-down closes (not swallowed). A pointer move focuses the item under it: focus is the
+one highlight, so a hovered and a keyboard-focused item never light together.
+
+An item with a submenu (`aria-haspopup="menu"`, `aria-expanded`, a trailing chevron) opens it beside
+itself on Enter, Space, Right or a click, focus on its first item. In the submenu Left and Escape
+close it back to the item, Tab closes both and moves on, choosing an item closes both; a pointer
+move onto another item, or a keyboard move in the parent, closes it.
+
+Focus after close: the opener; after an action where it leads (Open → H1, Rename → input, dialog →
+dialog then opener, Delete → next sibling tile, else previous, else H1).
 
 ## 4 Toolbar and card actions
 
@@ -528,18 +531,22 @@ tile, else previous, else H1).
   20, subtle number ~24, three `xs` buttons 72, gaps and dividers ≈ 150px; the title takes the
   rest and truncates, the rollup count at the bar's right end, under the on-demand toolbar
   (decision 181).
-- `chrome: { numbers?, cardIds?, cardIdLine?, crumbTrail?, openGlyph?, dragOpacity?, dragSourceOpacity? }` and type `display.number` / `display.cardId`:
-  `numbers` and `cardIds` default true, false drops `NumberBadge`s, or Copy card ID (card menu)
-  and the Settings UUID row; `cardIdLine` (default false, decision 182) adds the UUID line with
-  `copyId` under the full-view title, where `cardIds` and `display.cardId` allow it;
-  `crumbTrail` (default true, decision 186) the breadcrumb's forward trail (§2.2); false drops it.
-  `openGlyph` (default false, decision 208) adds the decorative `Maximize2` (aria-hidden, 12) in
-  a child icon cell's top-right corner and at the end of a `list` preview row; the cell or row
-  stays the one Open button either way.
-  `dragOpacity` (default 0.7) and `dragSourceOpacity` (default 0.3), clamped to [0, 1]
-  (decision 191): the opacity of the card being dragged (the drag image) and of the tile left in
-  place; given, the shell root sets `--chlorofil-drag-opacity` / `--chlorofil-drag-source-opacity`
-  inline, unset it sets nothing, so page CSS can set them ([03-views §4](03-views.md)).
+- `chrome: { numbers?, cardIds?, cardIdLine?, crumbTrail?, openGlyph?, dragOpacity?, dragSourceOpacity? }`
+  and type `display.number` / `display.cardId`:
+  - `numbers`, `cardIds` (default true): false drops `NumberBadge`s, or Copy card ID (card menu)
+    and the Settings UUID row.
+  - `cardIdLine` (default false, decision 182): the UUID line with `copyId` under the full-view
+    title, where `cardIds` and `display.cardId` allow it.
+  - `crumbTrail` (default true, decision 186): the breadcrumb's forward trail (§2.2); false
+    drops it.
+  - `openGlyph` (default false, decision 208): the decorative `Maximize2` (aria-hidden, 12) in a
+    child icon cell's top-right corner and at the end of a `list` preview row; the cell or row
+    stays the one Open button either way.
+  - `dragOpacity` (default 0.7), `dragSourceOpacity` (default 0.3), clamped to [0, 1]
+    (decision 191): the opacity of the card being dragged (the drag image) and of the tile left in
+    place; given, the shell root sets `--chlorofil-drag-opacity` /
+    `--chlorofil-drag-source-opacity` inline, unset it sets nothing, so page CSS can set them
+    ([03-views §4](03-views.md)).
 - Add absent with `acceptsChildren: false`; disabled on Unknown-type cards.
 - Presentational controls (begin rename, Settings, pickers, Share dialog, card menu) are `ui.*`
   tools for caller `ui` only.
@@ -623,8 +630,9 @@ The layout picker (decision 202; shell-common `layoutSettings.ts`, all shells; e
 - Move to… opens the picker (`moveTitle`): non-leaf, non-binned cards; invalid destinations
   disabled with the refusal inline (current parent `alreadyThere`); `pickerFilter`; arrows skip
   disabled rows. One row is lit: the hovered one, else the active one; a pointer move over an
-  enabled row makes it active. Appends; focus unchanged. Toggle `pickerMode` Move / Copy (Copy enables self and
-  descendants; hidden in the link picker); `ui.copyPicker.open` opens in Copy (`copyTitle`).
+  enabled row makes it active. Appends; focus unchanged. Toggle `pickerMode` Move / Copy (Copy
+  enables self and descendants; hidden in the link picker); `ui.copyPicker.open` opens in Copy
+  (`copyTitle`).
 - Refusals (decision 95, 01-model): Move to… hidden for `notMovable`, `cannotLeave`,
   `childrenLocked`, `childrenKept`, `locked`; rows show `childrenClosed`, `parentNotAllowed`
   (`cannotLiveIn`), `parentFull`, `locked`, Copy also `singletonExists`. A refused reorder is
@@ -697,10 +705,11 @@ card's Open focuses its target.
 
 ### 4.10 Selection and bulk actions
 
-Decision 157. With more than one card selected (panel tree or a layout's items — rows, grid and
-board tiles, icon cells (decision 209), calendar items, timeline bars, decision 201 — 03-views §3.3), the card
-menu on a selected card is the bulk menu (`bulkMenuOf`): Move to… (`moveManyTitle`), Duplicate,
-Archive, Delete, and `batch` type actions offered by every selected card's type. Each is one call
+Decision 157. With more than one card selected (panel tree or a layout's items: rows, grid and
+board tiles, icon cells (decision 209), calendar items, timeline bars, decision 201; 03-views
+§3.3), the card menu on a selected card is the bulk menu (`bulkMenuOf`): Move to…
+(`moveManyTitle`), Duplicate, Archive, Delete, and `batch` type actions offered by every selected
+card's type. Each is one call
 with the id list: one audit entry, one undo. Any card's refusal disables the item with its reason.
 Toasts `trashedMany`, `movedMany`; live `selectedCount`.
 
@@ -709,11 +718,12 @@ Toasts `trashedMany`, `movedMany`; live `selectedCount`.
 Decision 161. A type (and the app, per type) declares entries bound to its actions (02-card-types).
 Menu: group 5 in order. Toolbar (`toolbar: true`): full view ≤ 3, thumbnail the first; the rest in
 the menu. Palette: for the focused card. Shown and disabled by the action's `canCall`; hidden
-while its tool is not registered (decision 199). Icon and label are read when drawn (02-card-types
-§2.7); an entry with `from` is redrawn when its `from` card changes, not only its own (decision 293;
-React: `entrySources` as a store selector). A summary
-`badge` renders icon-size on the icon tile's corner, after the `NumberBadge`, at the end of panel
-rows and switcher options; its text is in `title` and the tile's accessible name.
+while its tool is not registered (decision 199). Icon and label are read when drawn; an entry with
+`from` is redrawn when its `from` card changes, not only its own (02-card-types §2.7,
+decision 293; React: `entrySources` as a store selector).
+
+A summary `badge` renders icon-size on the icon tile's corner, after the `NumberBadge`, at the end
+of panel rows and switcher options; its text is in `title` and the tile's accessible name.
 
 ## 5 Notices, activity, notifications, shortcuts
 
@@ -747,15 +757,16 @@ type Notice = { id; level: "info" | "success" | "warning" | "error"; text;
 
 The activity card (decision 187; no dialog): `ui.activity.open` focuses the `activity` card,
 creating it under the root first when none is live. Its full view lists the newest 50 changes as
-rows in the trash's row style (icon of the first card touched; tool title; time, who — `ui` =
-"You", assistant, external, app; cards as links, plain when gone); Undo on the entry
-`workspace.undo` would reverse; its tile shows `activityCount` and the newest change. It reads
-`ctx.activity` (03-views §1), which the shell builds with `activityFeed`. `ActivitySource`
+rows in the trash's row style (icon of the first card touched; tool title; time; who: `ui` =
+"You", assistant, external, app; cards as links, plain when gone). Undo only for this device's
+newest undoable `auditId`, the entry `workspace.undo` would reverse. Its tile shows
+`activityCount` and the newest change.
+
+It reads `ctx.activity` (03-views §1), which the shell builds with `activityFeed`. `ActivitySource`
 (`shell-common/activity.ts`: `list(limit)`, `subscribe`), entries `{ id, at,
 actor: { kind, id?, name? }, tool?, summary, cards, auditId?, undoable }`: locally
 `workspace.history.list`; with `features.activity` the backend feed (`serverActivity`, refreshed
-on `activity.appended` and own audited calls; "Deleted card" for gone cards). Undo only for this
-device's newest undoable `auditId`.
+on `activity.appended` and own audited calls; "Deleted card" for gone cards).
 
 ### 5.3 Inbox, settings, watches
 
@@ -780,18 +791,18 @@ With `features.notifications` (decisions 103, 126, 128, 129):
 The shortcuts card (decision 204; no dialog): the workspace menu's "Keyboard shortcuts", `?`
 (outside editable targets, single keys on) and Ctrl/Cmd+/ call `ui.shortcuts.open`, which every
 shell registers; it focuses the `shortcuts` card, creating it under the root first when none is
-live (02-card-types §4). Rows generated from `KEYMAP` (`name`, `group`) plus the tile and pin
-chords, grouped Navigation, Editing, Panels; ⌘ ⌥ ⇧ on Apple platforms, `keyNames` elsewhere.
-Its full view puts the checkbox `shortcutSingleKeys` (§6.2, `ctx.singleKeys`) above the groups.
+live (02-card-types §4). Rows generated from `KEYMAP` (`name`, `group`) plus the
+tile and pin chords, grouped Navigation, Editing, Panels; ⌘ ⌥ ⇧ on Apple platforms, `keyNames`
+elsewhere. The full view puts the checkbox `shortcutSingleKeys` (§6.2, `ctx.singleKeys`) above them.
 
 ### 5.5 Debug modes
 
 The debug card (decision 216): the workspace menu's "Debug" calls `ui.debug.open`, which every
 shell registers; it focuses the `debug` card, creating it under the root first when none is live
-(02-card-types §4). Its full view has a checkbox per debug mode (`ctx.debug`, `ui.debug.set
-{mode, on}`), on this device only: device pref `ui.debugModes` (not exported, kept on import, not
-an undo step). Below them, the command runner: a command of the registry callable as the user
-(`ctx.debug.tools()`, the `ui` caller's list), its arguments as a JSON object prefilled from its
+(02-card-types §4). Its full view has a checkbox per debug mode (`ctx.debug`,
+`ui.debug.set {mode, on}`), on this device only: device pref `ui.debugModes` (not exported, kept
+on import, not an undo step). Below them, the command runner: a command of the registry
+callable as the user (`ctx.debug.tools()`, the `ui` caller's list), its arguments as a JSON object prefilled from its
 `inputSchema` (required properties: `const`, first `enum`, `default`, else the type's empty value),
 Run (`ctx.debug.run`, caller `ui`, so audited and undoable like the shell's own controls) and the
 result (structured content, else the text; a refusal or `isError` as an error). Modes:
@@ -817,18 +828,20 @@ button), **This session**, and **Always** (each row has a Revoke button calling
 `ui.toolApprovals.set` with `allowed: false`).
 
 Below them, the permission table (decision 273) from `ui.toolPermissions.list` via
-`ctx.approvals.permissions()`, worded for the user rather than in tool terms
-(`permissions*` strings): a heading and intro; a **Show** filter (Everyone or one caller, named
-Browser AI, Built-in assistant, Embedded apps, Card add-ons, default Browser AI) and **Only actions
-that change things** (both view-local, not data); for one caller, its hint and "`{total}` actions ·
-asks you before `{asked}`". The table has one `tbody` per group with a heading row (a named group,
-or a card type's own actions under its type name) and its count; each row leads with the tool's
-title, the tool name under it, then what it does (Only looks, Makes changes, Can remove or
-overwrite) and one cell per shown caller: the state's word (Allowed, Asks you, Sometimes asks you,
-Always asks you, Allowed by the app, Allowed this session, Always allowed; `hidden` a dash) with
-its hint as `title`. An `asks` cell offers **Allow this session** and **Always allow**
-(`ctx.approvals.grant`), a `session` or `always` cell **Ask me again** (`revoke`). Only Allowed
-(green) and stored approvals (blue) are coloured.
+`ctx.approvals.permissions()`, worded for the user rather than in tool terms (`permissions*`
+strings), under a heading and intro:
+
+- Filters (view-local, not data): **Show** (Everyone or one caller, named Browser AI, Built-in
+  assistant, Embedded apps, Card add-ons, default Browser AI) and **Only actions that change
+  things**. For one caller, its hint and "`{total}` actions · asks you before `{asked}`".
+- One `tbody` per group (a named group, or a card type's own actions under its type name) with a
+  heading row and its count. A row: the tool's title, the tool name under it, what it does (Only
+  looks, Makes changes, Can remove or overwrite) and one cell per shown caller.
+- A cell: the state's word (Allowed, Asks you, Sometimes asks you, Always asks you, Allowed by the
+  app, Allowed this session, Always allowed; `hidden` a dash) with its hint as `title`. An `asks`
+  cell offers **Allow this session** and **Always allow** (`ctx.approvals.grant`), a `session` or
+  `always` cell **Ask me again** (`revoke`). Only Allowed (green) and stored approvals (blue) are
+  coloured.
 
 ## 6 Accessibility and keyboard
 
@@ -874,35 +887,40 @@ import, not an undo step); off, the controller skips `singleKey` bindings.
 ### 6.3 Visual
 
 Focus ring 2px `ring` (outside the edge on tiles, icon buttons and calendar items, DS §1.6);
-contrast ≥ 4.5:1 text, ≥ 3:1 UI; `prefers-reduced-motion` honoured. Every motion duration is
-its DS §1.7 token times the motion scale `--chlorofil-motion-scale` (decision 207; default 1, 0
-none, as reduced motion): page CSS on any ancestor of the mount, or the shell option
-`motionScale` (`<chlorofil-workspace>`: also the `motion-scale` attribute), which sets it inline
-on the mount's container or host; unset, nothing is set. Light tokens on `:root`, dark
-on `.dark` (`darkMode: ["class"]`). `ui.theme` is `"dark"` (default), `"light"` or `"system"`
-(Workspace menu Theme: Dark / Light / System; `ui.theme.set`, persisted): `system` follows the
-device's `prefers-color-scheme`, live, without a reload (`followSystemTheme` sets the store-only
-`systemTheme`, `selectThemeMode` resolves). The class is set before first paint from the stored
-theme (for `system` from `matchMedia`), so there is no flash; `createThemeSync(store, root, {
-quietClass })` owns it from boot and suppresses transitions for the flip
-(`[&_*]:!transition-none`). `ctx.theme.mode`, `chlorofil-theme-change` and the `classic` theme
-toggle use the theme in effect (the toggle sets the other fixed mode).
+contrast ≥ 4.5:1 text, ≥ 3:1 UI; `prefers-reduced-motion` honoured.
 
-Card moves (decision 190, DS §1.7): when the set or order of the cards a scope shows changes in
-place (a reorder by drag, keys or Move up / down, a move to another card, an add, a delete or
-restore, undo of those, a sync change), the tracked elements that stay but moved glide
-from their old box to the new one (FLIP: a translate over `transition-state`, Web Animations API,
-composited on their own transform) and new ones fade and scale in from 96% over
-`transition-enter`. A leaving tile (decision 197) fades and scales out to 96% over
-`transition-enter`: a non-interactive, `aria-hidden` copy of it (`data-card-exit`, taken as it
-leaves, before its content is torn down) stays out of the flow where the tile was until the exit
-ends; other leaving elements go at once (the siblings closing the gap show it).
-Tracked: tiles, icon cells and preview rows inside a tile, layout items (list and table rows,
-board cards, calendar and timeline items) and navigation tree rows. A scope is the stage, the
-dock, each Web Components tile and each tree; a change of the stage's or dock's card (a zoom) is
-not a move, nor the first render and its deferred tiles (300ms after a scope change), the dragged
-card on its drop (nor its exit), or anything outside the viewport. Nothing animates under
-`prefers-reduced-motion: reduce`. Code: shell-common `cardMotion.ts`, called by all shells.
+Motion scale (decision 207): every motion duration is its DS §1.7 token times
+`--chlorofil-motion-scale` (default 1, 0 none, as reduced motion), from page CSS on any ancestor of
+the mount or the shell option `motionScale` (`<chlorofil-workspace>`: also the `motion-scale`
+attribute), which sets it inline on the mount's container or host; unset, nothing is set.
+
+Theme: light tokens on `:root`, dark on `.dark` (`darkMode: ["class"]`). `ui.theme` is `"dark"`
+(default), `"light"` or `"system"` (Workspace menu Theme: Dark / Light / System; `ui.theme.set`,
+persisted). `system` follows the device's `prefers-color-scheme`, live, without a reload
+(`followSystemTheme` sets the store-only `systemTheme`, `selectThemeMode` resolves). The class is
+set before first paint from the stored theme (for `system` from `matchMedia`), so there is no
+flash; `createThemeSync(store, root, { quietClass })` owns
+it from boot and suppresses transitions for the flip (`[&_*]:!transition-none`). `ctx.theme.mode`,
+`chlorofil-theme-change` and the `classic` theme toggle use the theme in effect (the toggle sets the
+other fixed mode).
+
+Card moves (decision 190, DS §1.7; shell-common `cardMotion.ts`, all shells): when the set or order
+of the cards a scope shows changes in place (a reorder by drag, keys or Move up / down, a move to
+another card, an add, a delete or restore, undo of those, a sync change):
+
+- Tracked elements that stay but moved glide from their old box to the new one (FLIP: a translate
+  over `transition-state`, Web Animations API, composited on their own transform); new ones
+  fade and scale in from 96% over `transition-enter`.
+- A leaving tile (decision 197) fades and scales out to 96% over `transition-enter`: a
+  non-interactive, `aria-hidden` copy of it (`data-card-exit`, taken as it leaves, before
+  its content is torn down) stays out of the flow where the tile was until the exit ends. Other
+  leaving elements go at once (the siblings closing the gap show it).
+- Tracked: tiles, icon cells and preview rows inside a tile, layout items (list and table rows,
+  board cards, calendar and timeline items) and navigation tree rows. A scope is the stage, the
+  dock, each Web Components tile and each tree.
+- Not animated: a change of the stage's or dock's card (a zoom), the first render and its deferred
+  tiles (300ms after a scope change), the dragged card on its drop (nor its exit), anything outside
+  the viewport, and everything under `prefers-reduced-motion: reduce`.
 
 ### 6.4 Tooltips
 
@@ -912,12 +930,12 @@ document or any open shadow root: shell chrome and card views of any framework a
 attribute is the contract).
 
 - Shows after 500ms of hover (at once within 300ms of another closing), at once on keyboard
-  focus (not on focus that follows a pointer press or Escape, e.g. a menu closing); hides on
-  leaving, blur, a pointer press, Escape (not consumed), a scroll or wheel, a window blur, and when the attribute is removed (a
-  changed value updates it). A press or Escape keeps it hidden on that element until another is
-  hovered or focused. Touch shows none; an element with `aria-expanded="true"` (its menu open)
-  shows none. Hover follows `pointermove` and focus `focusin` and `keyup` on the document (a
-  `pointerover` or `focusin` between two elements of one shadow tree never reaches it).
+  focus (not on focus that follows a pointer press or Escape, e.g. a menu closing). Hides on
+  leaving, blur, a pointer press, Escape (not consumed), a scroll or wheel, a window blur,
+  and when the attribute is removed (a changed value updates it). A press or Escape keeps it hidden on that element until another is
+  hovered or focused. None on touch or on an element with `aria-expanded="true"` (its menu open).
+  Hover follows `pointermove` and focus `focusin` and `keyup` on the document (a `pointerover` or
+  `focusin` between two elements of one shadow tree never reaches it).
 - A manual popover (top layer) `role="tooltip"` `id="chlorofil-tooltip"`, `pointer-events-none`,
   `popover` tokens, `text-xs`, ≤ `max-w-xs`; fades in over `duration-enter` with motion allowed
   (`tooltipPopup`). In the element's own tree (the document, or a shadow root with the shell's
@@ -999,11 +1017,12 @@ Decision 64. Binds the shell, `components/` and built-in types (third-party type
 - `className` on `Card`, `NavPanel`, `Modal`, `Menu` appended last via `lib/cn.ts` (no conflict
   resolution; override set properties with `!`).
 - Theming: paste a shadcn theme's variables; or the preset `chlorofil-os/tailwind.preset.js`
-  (`darkMode`, colour mapping, radii, `borderColor.DEFAULT`, `fontFamily.sans` / `.mono`, `out-expo`, zoom
-  and fade animations 220ms, `duration-state` / `duration-enter` and the default transition
-  duration, each times `--chlorofil-motion-scale` (decision 207), `@tailwindcss/forms` `strategy: "class"` when installed (decision
-  113), `content` globs also exported as `chlorofilContent`); hosts use `presets:
-  [chlorofilPreset]`. Any Tailwind kit works alongside; none is a dependency.
+  (`darkMode`, colour mapping, radii, `borderColor.DEFAULT`, `fontFamily.sans` / `.mono`,
+  `out-expo`, zoom and fade animations 220ms, `duration-state` / `duration-enter` and the default
+  transition duration, each times `--chlorofil-motion-scale` (decision 207), `@tailwindcss/forms`
+  `strategy: "class"` when installed (decision 113), `content` globs also exported as
+  `chlorofilContent`); hosts use `presets: [chlorofilPreset]`. Any Tailwind kit works alongside;
+  none is a dependency.
 
 ## 10 Rendering limits
 

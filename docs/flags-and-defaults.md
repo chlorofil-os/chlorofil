@@ -1,12 +1,13 @@
 # Flags and Defaults
 
-Reference of everything in ChloroFilOS that is gated behind a flag or opt-in option, and every
-default when mounted with no configuration (`options = {}`). Source of truth:
+Everything gated behind a flag or opt-in option, and every default when mounted with no
+configuration (`options = {}`). Source of truth:
 `chlorofil-os/src/core/` and `chlorofil-os/src/shell-common/`.
 
 ## 1. Feature flags (`BootOptions.flags`)
 
-Defined in `chlorofil-os/src/core/flags.ts` (`DEFAULT_FLAGS`, [08-assistant §4](../specs/spec/08-assistant.md)). Every flag defaults to `false`. Passed via `MountOptions.flags`.
+Defined in `chlorofil-os/src/core/flags.ts` (`DEFAULT_FLAGS`,
+[08-assistant §4](../specs/spec/08-assistant.md)), passed via `MountOptions.flags`.
 
 | Flag | Default | Effect when `true` |
 | --- | --- | --- |
@@ -17,10 +18,9 @@ Defined in `chlorofil-os/src/core/flags.ts` (`DEFAULT_FLAGS`, [08-assistant §4]
 
 ## 2. Backend capability levels and `features.*` (`GET /capabilities`)
 
-Only relevant when `MountOptions.backend` is configured (`HttpStorageConfig`,
-[06-persistence-sync §8](../specs/spec/06-persistence-sync.md)). Without `backend`, the client runs
-locally in `localStorage`. On the contract schema (`Capabilities` in `core/contract/openapi.ts`),
-every `features.*` flag defaults to `false`:
+Only with `MountOptions.backend` (`HttpStorageConfig`,
+[06-persistence-sync §8](../specs/spec/06-persistence-sync.md)); without it, the client runs in
+`localStorage`. Schema: `Capabilities` in `core/contract/openapi.ts`.
 
 | Gate | Default | Effect when advertised by backend |
 | --- | --- | --- |
@@ -40,8 +40,6 @@ every `features.*` flag defaults to `false`:
 | `features.importAsync` | `false` | Declared on the OpenAPI `Capabilities.features` schema (not branched on in client code). |
 
 ## 3. Opt-in options and switches (`MountOptions` / `<chlorofil-workspace>`)
-
-Features that are off, absent, or require explicit configuration unless supplied:
 
 | Feature / Option | Default | How to enable / override |
 | --- | --- | --- |

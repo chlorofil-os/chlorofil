@@ -1,9 +1,8 @@
 # User guide
 
-How to use a ChloroFilOS workspace: cards, navigation, the card menu, layouts, the built-in card
-types, search, bins, export and the keyboard. It describes the default shell with the built-in
-types; an application built on the framework adds its own card types and may change wording and
-chrome. The normative text is [05-shell](../specs/spec/05-shell.md).
+How to use a ChloroFilOS workspace, in the default shell with the built-in card types. An
+application adds its own card types and may change wording and chrome. The normative text is
+[05-shell](../specs/spec/05-shell.md).
 
 ## Cards
 
@@ -78,27 +77,27 @@ long press on touch screens.
 | Settings | the card's settings view |
 | Delete | moves the card to the trash |
 
-Items appear only where they apply: the root cannot be moved or deleted, for example.
+Items appear only where they apply; the root cannot be moved or deleted.
 
 ### Move and reorder
 
 - Drag a tile within its parent to reorder it (`Alt+Shift+←/→` from the keyboard), onto another
   tile to move it inside, or onto a crumb to move it up.
-- Rest a dragged card on a crumb for a moment and the workspace zooms there so you can drop
-  deeper. Cancel the drag (`Escape`) and the view returns to where it started.
-- Move to… in the card menu does the same with a picker.
+- Rest a dragged card on a crumb and the workspace zooms there so you can drop deeper. Cancel the
+  drag (`Escape`) and the view returns to where it started.
+- Or use Move to… in the card menu.
 
 ### Select several cards
 
 `Ctrl/Cmd+click`, `Shift+click` or `Space` select sibling cards in the panel's tree and in layout
 rows. The bulk bar and the card menu then offer the actions that apply to all of them (Move to…,
-Duplicate, Archive, Delete and a type's batch actions), each as one undo step. `Escape` clears the selection.
+Duplicate, Archive, Delete and a type's batch actions), each as one undo step. `Escape` clears
+the selection.
 
 ### Undo
 
-`Ctrl/Cmd+Z` undoes the last change to the workspace (inside a text field it undoes typing, as
-usual). Toasts for deletes and archives carry an Undo button. The Activity card lists recent
-changes and who made them.
+`Ctrl/Cmd+Z` undoes the last change to the workspace (inside a text field, typing). Toasts for
+deletes and archives carry an Undo button. The Activity card lists recent changes and who made them.
 
 ## Layouts
 
@@ -114,8 +113,8 @@ A container shows its children in the layout picked in its Settings view:
 | Calendar | a month, each card on the day of a chosen date field |
 | Timeline | a bar per card from a start to an end date |
 
-Board, Calendar and Timeline read fields that the cards' types publish, so they are useful with
-an application's card types.
+Board, Calendar and Timeline read fields that the cards' types publish, so they are useful with an
+application's card types.
 
 The shell itself has two layouts, Cards and Classic, in the workspace menu under View: Classic
 adds a top bar and keeps the navigation panel open.

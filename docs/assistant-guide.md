@@ -1,12 +1,11 @@
 # Assistant guide
 
-The assistant is a built-in card type that drives the workspace through the command registry,
-the same tools the UI calls, with the same permissions. This guide covers how to turn it on, the
-provider interface and the optional extensions. The normative text is
+The assistant is a built-in card type that drives the workspace through the command registry: the
+same tools the UI calls, with the same permissions. The normative text is
 [08-assistant](../specs/spec/08-assistant.md).
 
-The framework ships no model access: the assistant card, the turn loop, the provider interface,
-an HTTP provider and a dev stub. The model vendor, prompts, keys and data policy are the
+The framework ships the assistant card, the turn loop, the provider interface, an HTTP provider
+and a dev stub, but no model access. The model vendor, prompts, keys and data policy are the
 application's.
 
 ## How it works
@@ -15,8 +14,8 @@ application's.
   card outside it is refused `outsideScope`. To widen the scope, add an assistant card higher up.
 - Each turn, the loop sends the provider the messages, the tools the assistant may call and a
   context of at most 16 KB (the scope card, its children, the registered types).
-- The provider only proposes tool calls. The client runs every call through the command registry
-  as caller `assistant`, so each one is validated, audited and undoable like a UI action.
+- The provider only proposes tool calls. The client runs each through the command registry as caller
+  `assistant`: validated, audited and undoable like a UI action.
 - At most 25 tool calls per user turn. Destructive tools confirm with the user first; at the
   sixth change in one turn the loop asks once whether to go on. A declined confirmation ends the
   turn.
@@ -29,19 +28,18 @@ while a provider resolves. Without one, existing assistant cards show "not avail
 
 ## Compose a message
 
-Type Markdown, press Enter to send or Shift+Enter for a new line. Type `@` to search the
-assistant’s scope, choose **Add context**, or use **Add selection** for selected stage cards.
-Remove individual chips before sending. **Context** shows the scope, stage, children, pins and
-16 KB budget. Older references become links. An empty composer recalls messages with ArrowUp
-and ArrowDown. Escape restores the draft. Each card keeps its draft until the page closes.
-
-**Edit** replaces the latest turn when you resend. **Retry** repeats a failed turn. Changes
-the assistant already made remain in the workspace. Use Undo to reverse those separately.
-
-With L5 and advertised MIME types, attach files by picking, dropping or pasting them. Upload
-starts immediately. Recording requires audio/webm support. Dictation is off by default because
-the browser can send speech to its vendor. Set `assistant.dictation` to true to enable it.
-Finish dictation and review the text before pressing Send.
+- **Text:** Markdown; Enter sends, Shift+Enter starts a new line. In an empty composer ArrowUp and
+  ArrowDown recall messages; Escape restores the draft. Each card keeps its draft until the page
+  closes.
+- **Cards:** type `@` to search the assistant’s scope, choose **Add context**, or use **Add
+  selection** for selected stage cards. Chips can be removed before sending. Older references
+  become links. **Context** shows the scope, stage, children, pins and 16 KB budget.
+- **Edit** replaces the latest turn when you resend. **Retry** repeats a failed turn. Changes the
+  assistant already made remain; Undo reverses them separately.
+- **Files:** with L5 and advertised MIME types, pick, drop or paste them. Upload starts
+  immediately. Recording requires audio/webm support.
+- **Dictation** is off by default because the browser can send speech to its vendor; set
+  `assistant.dictation` to true to enable it. Finish dictation and review the text before Send.
 
 ## Turn it on
 
@@ -54,9 +52,9 @@ The mount option `assistant` picks the provider
 | `{ endpoint }` | the HTTP provider on a backend that serves `POST /workspaces/{ws}/assistant/turns` |
 | `{ provider }` | the application's own `ModelProvider` |
 
-A mount with a `backend` that advertises `features.assistant` uses the HTTP provider on that
-backend without the option. Both object forms take `maxToolResultChars` (how much of each tool
-result's JSON the model sees, default 2,000).
+Without the option, a `backend` that advertises `features.assistant` gets the HTTP provider. Both
+object forms take `maxToolResultChars` (how much of each tool result's JSON the model sees,
+default 2,000).
 
 ### A backend endpoint
 
@@ -134,9 +132,8 @@ mountChlorofil(document.getElementById("root")!, { assistant: { provider } });
 | `workspace.card.delete` | destructive | permanent delete of a bin item; confirms |
 
 The full list with schemas and annotations is in
-[07-commands](../specs/spec/07-commands.md). A card type's `actions` become tools too
-([card-type-guide.md](card-type-guide.md)), which is how an application gives the assistant
-domain operations.
+[07-commands](../specs/spec/07-commands.md). An application gives the assistant domain operations
+through a card type's `actions` ([card-type-guide.md](card-type-guide.md)).
 
 ## Local development
 
@@ -149,7 +146,7 @@ domain operations.
   with it. Start it with a key in the environment (`ANTHROPIC_API_KEY=… node
   contract/dev/assistant.mjs`), then open the dev server with `?assistant=dev`, which proxies
   `/dev-assistant` to it. Providers, models and the Compose service are in
-  [contract/README.md](../contract/README.md#assistant-dev-backend). It has no auth or quotas, so
+  [contract/README.md](../contract/README.md#assistant-dev-backend). It has no auth or quotas:
   it is a starting point for a deployment's backend, not one.
 
 ## Optional extensions

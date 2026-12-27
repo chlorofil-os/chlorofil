@@ -1,9 +1,9 @@
 # 08 Assistant
 
-The integrated assistant controls cards and the apps inside them. It is a client of the command
-registry ([07-commands](07-commands.md)) only: anything the user can do through the UI, with the
-same permissions, nothing else. L4 server checks ([06-persistence-sync §9](06-persistence-sync.md))
-stay the authority for shared workspaces.
+The assistant controls cards and the apps inside them through the command registry
+([07-commands](07-commands.md)) only: what the user can do through the UI, with the same
+permissions, nothing else. L4 server checks ([06-persistence-sync §9](06-persistence-sync.md)) stay
+the authority for shared workspaces.
 
 ## 1 Assistant card
 
@@ -15,8 +15,7 @@ conversation. It is not a `leaf: true` type (it opens on the stage and docks).
 - **Views**: full view = conversation (messages; per tool call a row with tool title, target
   (a button that opens the card, `workspace.nav.focus`, while it is live and out of the bin),
   status and "Undo" for mutating calls; turn notices), input, Send / Stop. Thumbnail and summary:
-  the last text; summary also the number of questions. Opened on the stage or docked beside it
-  (05-shell "Dock").
+  the last text; summary also the number of questions.
 - **Entry**: `ui.assistant.open` (workspace menu "Assistant" `Sparkles`, `classic` top bar,
   palette) docks the nearest assistant with `canDock` (the focused card or first in its subtree,
   breadth first, bins skipped; else a child of the nearest ancestor holding one), or adds one under
@@ -34,18 +33,19 @@ conversation. It is not a `leaf: true` type (it opens on the stage and docks).
   `Modal`s; Enter sends, Shift+Enter new line. Wording `ShellStrings` `assistant*`, `dockToSide`,
   `undock`. Lazy chunks: full view (loop, providers) and thumbnail; the pure part is in main.
 
-The composer accepts Markdown in a textarea. Typing @ and choosing a scoped card inserts
-@Title and a removable chip. Add context uses the same picker. Add selection adds in-scope
-stage selections. Context shows scope, stage, child count, chips, files and the 16 KB budget.
-ArrowUp from empty recalls text and chips, ArrowDown advances, Escape restores the draft.
-Drafts live per card for this page only. While idle, Edit loads the newest user message.
-Sending replaces that turn in both histories. Explain that workspace changes remain until
-undone separately. Retry resends a failed message.
+The composer is a textarea that accepts Markdown:
 
-Picker, paste and drop use L5 uploads when supported. Show images as thumbnails and other
-files by name and size. Record audio as an audio/webm file when accepted. Browser dictation
-requires `assistant.dictation` (default off because audio can reach the browser vendor).
-Interim text fills the composer. Only explicit Send submits dictated text.
+- **Context**: typing @ and choosing a scoped card inserts @Title and a removable chip. Add context
+  uses the same picker; Add selection adds in-scope stage selections. Context shows scope, stage,
+  child count, chips, files and the 16 KB budget.
+- **History**: ArrowUp from empty recalls text and chips, ArrowDown advances, Escape restores the
+  draft. Drafts live per card for this page only. While idle, Edit loads the newest user message;
+  sending replaces that turn in both histories. Explain that workspace changes remain until undone
+  separately. Retry resends a failed message.
+- **Files**: picker, paste and drop use L5 uploads when supported. Show images as thumbnails, other
+  files by name and size. Record audio as an audio/webm file when accepted.
+- **Dictation** in the browser requires `assistant.dictation` (default off because audio can reach
+  the browser vendor). Interim text fills the composer; only explicit Send submits it.
 
 ### 1.1 Conversation as data
 
@@ -63,9 +63,9 @@ caller other than `ui`, it starts empty (§6). A turn continues while the view i
 session per card per page).
 
 User content is a string or a nonempty array of text (`text`), card (`cardId`) and file
-(`blob: BlobInfo`, `name`) parts discriminated by `type`. Default per-message limits are
-10 cards (`assistant.maxCardParts`) and 4 files (`assistant.maxFileParts`). The type exposes file references via `blobs(data)` for collection
-when trim, edit or purge drops the final reference (decision 200).
+(`blob: BlobInfo`, `name`) parts discriminated by `type`. Default per-message limits: 10 cards
+(`assistant.maxCardParts`), 4 files (`assistant.maxFileParts`). The type exposes file references via
+`blobs(data)` for collection when trim, edit or purge drops the final reference (decision 200).
 
 A type with `assistant: true` gets `ctx.assistant` (`AssistantBridge`: registry, store, provider
 source, scope value, the shell's open-confirmation decline).
@@ -109,12 +109,12 @@ assistant itself is left out of its children; `stage` = the stage card while ins
   `facts` beside it when present, both in the card's untrusted block (decision 122);
 - registered types with labels and `acceptsChildren`;
 - `apps`: messages app cards forwarded to this card (02-card-types iframe app), `{ id, method,
-  app }` with content untrusted; dropped first when over 16KB.
+  app }` with content untrusted;
+- `pinned`: in-scope cards from the newest user message, with metadata, summary and description as
+  for the scope card. Refuse out-of-scope additions and recheck at send.
 
-- `pinned` contains in-scope cards from the newest user message, with metadata, summary and
-  description as for the scope card. Refuse out-of-scope additions and recheck at send.
-  To fit, drop apps, then children beyond ten, then pins from the end before reducing the
-  remaining children, descriptions, path and types.
+To fit 16KB, drop apps, then children beyond ten, then pins from the end before reducing the
+remaining children, descriptions, path and types.
 
 **Scope** = the parent's subtree (decision 89): tool calls with a `cardId` outside it return
 `outsideScope`; reads through references follow 04-facts-query read scope (decision 153). Widening
@@ -148,10 +148,10 @@ With more than one workspace the scope stays in the active one; a switch stops a
 
 ## 5 Model providers
 
-Only user messages accept parts. On the wire card parts carry cardId and title, file parts
-carry blobId, mime, size and name. Text providers join text and Markdown card links. Older
-cards reach the model as links without resolving their current content. The backend retrieves
-file bytes and decides which attachments to pass on.
+Only user messages accept parts. On the wire card parts carry cardId and title, file parts blobId,
+mime, size and name. Text providers join text and Markdown card links. Older cards reach the model
+as links, their current content unresolved. The backend retrieves file bytes and decides which
+attachments to pass on.
 
 ```ts
 // src/core/assistant/provider.ts; implementations in src/core/browser/providers/
@@ -183,8 +183,8 @@ provider with mount option `assistant` (`{ provider }` | `{ endpoint }`; a `back
 | Stub (`providers/stub.ts`) | dev only | `window.__chlorofil.assistant.useStub(script)`; each turn takes the next step (text and/or tool calls, optionally functions of the request), records the request; behind `import.meta.env.DEV` |
 
 Dev: `contract/dev/assistant.mjs`, a reference backend on a model provider's API (Anthropic
-Messages or OpenAI Chat Completions, decision 117), via `/dev-assistant` (`?assistant=dev`); CI: the fake's
-`--features assistant --assistant-script <file>`.
+Messages or OpenAI Chat Completions, decision 117), via `/dev-assistant` (`?assistant=dev`); CI: the
+fake's `--features assistant --assistant-script <file>`.
 
 ## 6 Security
 
@@ -192,9 +192,8 @@ Treat pinned card content and titles as untrusted data. The client turn loop nev
 attachment bytes.
 
 - **Confirmation** with arguments (07-commands): destructive tools; bulk (§2); `workspace.import`;
-  `ui/open-link` from app cards; every app-exposed iframe tool; an inline-HTML app created with
-  domains (§4). Annotations from iframe cards are
-  untrusted: treated as destructive.
+  `ui/open-link` from app cards; every app-exposed iframe tool (its annotations are untrusted:
+  treated as destructive); an inline-HTML app created with domains (§4).
 - **Untrusted data**: titles, `data`, summaries, facts, `describe()`, tool results, iframe
   `ui/message` / `ui/update-model-context` content and iframe tool descriptions are wrapped as
   `{ "untrusted": true, "source": "card:<id>", "content": … }`; the system prompt says
@@ -206,8 +205,8 @@ attachment bytes.
   card of the workspace (`#/c/<id>`, 05-shell §2.5) shows its label and opens the card through
   `workspace.nav.focus` with no confirmation; a missing or binned card does nothing. The system
   prompt asks the model to link cards that way.
-- **Private paths** (decision 165): the context and tool results hold only what the store holds,
-  i.e. what the backend sent the user.
+- **Private paths** (decision 165): the context and tool results hold only what the backend sent
+  the user.
 - **Audit**: every call is audited with caller `assistant` and undoable.
 
 ## 7 Builder support

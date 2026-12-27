@@ -1,10 +1,9 @@
 # Card type guide
 
-A tutorial: build one card type, a checklist, step by step. It covers the definition, the
-summary, an action, vanilla and React views, and registration. The reference for everything a
-type can declare is [plugin-api.md](plugin-api.md); the normative text is
+A tutorial: build one card type, a checklist, step by step. The reference for everything a type can
+declare is [plugin-api.md](plugin-api.md); the normative text is
 [02-card-types](../specs/spec/02-card-types.md) and [03-views](../specs/spec/03-views.md). A
-complete vanilla sample lives in the repository at `chlorofil-os/test/e2e/fixtures/host/tally.ts`.
+complete vanilla sample is `chlorofil-os/test/e2e/fixtures/host/tally.ts`.
 
 ## What a card type is
 
@@ -57,8 +56,7 @@ refused (`invalidData`) or, when it arrives from outside, shown as invalid data.
 
 ## 2. Summary and facts
 
-`summarize(data, children, env)` returns what the tile, the tree and rollups show. It must be
-pure: the same input gives the same summary.
+`summarize(data, children, env)` returns what the tile, the tree and rollups show. It must be pure.
 
 ```ts
 const summarize = (data: Checklist) => {
@@ -83,7 +81,7 @@ const summarize = (data: Checklist) => {
 
 State changes go through the command registry. An entry in `actions` becomes the tool
 `card.<type>.<name>`: the view calls it, the command palette lists it, and the assistant can call
-it, each call validated against `inputSchema`, audited and undoable.
+it. Each call is validated against `inputSchema`, audited and undoable.
 
 ```ts
 const toggle = cardAction({
@@ -105,8 +103,8 @@ const toggle = cardAction({
 });
 ```
 
-`run` is pure: it takes the card's data and the arguments and returns the new `data` and a
-`result`. For edits that need no tool of their own, a full view calls `ctx.setData(next)`.
+`run` is pure and returns the new `data` and a `result`. For edits that need no tool of their own, a
+full view calls `ctx.setData(next)`.
 
 ## 4. Views without a framework
 
@@ -205,8 +203,8 @@ register the type the same way before `defineChlorofilElements()`
 
 ## Views in React
 
-`fromReact(Component)` turns a component taking `{ ctx }` into a `CardView`. Every other part of
-the definition stays as above.
+`fromReact(Component)` turns a component taking `{ ctx }` into a `CardView`. The rest of the
+definition stays the same.
 
 ```tsx
 import { fromReact } from "@chlorofil-os/react";

@@ -3,22 +3,21 @@
 [![CI](https://github.com/chlorofil-os/chlorofil/actions/workflows/ci.yml/badge.svg)](https://github.com/chlorofil-os/chlorofil/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A framework for building card-based apps. Every surface is a card: cards nest to any depth, open
-into a full stage, and carry a type that supplies their views, actions and data. People, the
-assistant and external agents all change the workspace through one command registry, so every
-change is validated, audited and undoable.
+A framework for card-based apps. Every surface is a card: cards nest to any depth, open into a full
+stage, and have a type that supplies their views, actions and data. People, the assistant and
+external agents change the workspace through one command registry, so every change is validated,
+audited and undoable.
 
 The core is framework-free TypeScript with no dependencies. Shells for React, Web Components,
-Vue, Svelte, Solid and Lit sit on that core, and card types can be written in any of them.
-Domain features such as tasks, projects and due dates belong to the applications built on it
+Vue, Svelte, Solid and Lit sit on that core, and card types can be written in any of them. Domain
+features (tasks, projects, due dates) belong to the applications
 ([specs/app-requirements.md](specs/app-requirements.md)).
 
 ![A card open on the stage with its child cards as tiles, the breadcrumb above and the navigation panel beside it](docs/images/workspace.png)
 
 The React shell with the sample workspace of `npm run gen:workspace`.
 
-This repository is the framework only.
-"OS" means a shell-level workspace OS, not an operating system in the kernel sense.
+This repository is the framework only. "OS" means a workspace shell, not an operating system kernel.
 
 ## Status
 
@@ -47,7 +46,7 @@ Every decision in force: [specs/plan/decisions.md](specs/plan/decisions.md).
 ## Use the packages
 
 [docs/getting-started.md](docs/getting-started.md) covers install, mounting, styles and card
-types. The packages are on [npm](https://www.npmjs.com/org/chlorofil-os). In short:
+types. The packages are on [npm](https://www.npmjs.com/org/chlorofil-os).
 
 ```ts
 // React shell: npm install @chlorofil-os/core @chlorofil-os/react react react-dom tailwindcss
@@ -90,10 +89,9 @@ npm install
 npm run dev                             # http://localhost:9000
 ```
 
-Before a pull request, `npm run check` (lint, types, build, unit tests, package builds, contract
-check; no browser) must pass; `npm run test:e2e -- <suite>` runs a browser suite. Every command,
-the dev-build URL parameters, the e2e runner, Compose and CI are in
-[docs/dev-reference.md](docs/dev-reference.md).
+`npm run check` (lint, types, build, unit tests, package builds, contract check; no browser) must
+pass before a pull request; `npm run test:e2e -- <suite>` runs a browser suite. Commands, dev-build
+URL parameters, the e2e runner, Compose and CI: [docs/dev-reference.md](docs/dev-reference.md).
 
 ## Layout
 
@@ -135,8 +133,8 @@ Index: [docs/README.md](docs/README.md).
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). This
-project follows a [Code of Conduct](CODE_OF_CONDUCT.md). Security issues: [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Security
+issues: [SECURITY.md](SECURITY.md).
 
 ## License
 

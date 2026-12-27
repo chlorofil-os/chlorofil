@@ -11,10 +11,9 @@ not public issues.
 - **Features and larger changes:** open an issue first. Behaviour is spec-driven: a change that
   alters behaviour updates [specs/spec/](specs/spec/00-overview.md) and, when it settles a
   question, adds a decision to [specs/plan/decisions.md](specs/plan/decisions.md).
-- **Scope:** this repo is the card framework. Domain features (tasks, projects, due dates,
-  assignees…) belong to applications built on it; they are listed in
-  [specs/app-requirements.md](specs/app-requirements.md). A framework item is
-  generic over all card types and domains, or is a contract, provision or API.
+- **Scope:** a framework item is generic over all card types and domains, or is a contract,
+  provision or API. Domain features (tasks, projects, due dates, assignees…) belong to applications:
+  [specs/app-requirements.md](specs/app-requirements.md).
 
 ## Setup
 
@@ -27,8 +26,8 @@ npm run dev                     # http://localhost:9000
 npx playwright install chromium # once, for the browser suites
 ```
 
-Docker works too: see [README.md](README.md#quick-start). The full command list, dev-build URL
-parameters and the module map are in [docs/dev-reference.md](docs/dev-reference.md).
+Docker: [README.md](README.md#quick-start). Commands, dev-build URL parameters and the module map:
+[docs/dev-reference.md](docs/dev-reference.md).
 
 ## Making a change
 
@@ -65,4 +64,4 @@ parameters and the module map are in [docs/dev-reference.md](docs/dev-reference.
 
 ## License
 
-Contributions are licensed under the [MIT License](LICENSE), the project's license.
+Contributions are licensed under the project's [MIT License](LICENSE).

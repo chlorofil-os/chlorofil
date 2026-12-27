@@ -1,16 +1,16 @@
 # Walkthrough
 
-Seventeen user flows traced through the code, one line per step. Each step names the file and symbol
-that does it, plus the spec section that defines it, so you can check that the idea, the spec and
-the code agree. Paths are under `chlorofil-os/src/` unless they start with `contract/`.
+Seventeen user flows traced through the code. Each step names the file and symbol that does it and
+the spec section that defines it. Paths are under `chlorofil-os/src/` unless they start with
+`contract/`.
 
 ## The model
 
 - **State:** one store holds the card tree, the trash, `ui` and the notice queue (`core/model.ts`,
   `core/store.ts`).
-- **Change:** every change is a **tool call** on the command registry (`core/commands.ts`). The
-  caller is `ui`, `assistant`, `iframe:<id>` or `external`, and callers differ only in what they
-  see, their scope and what needs confirmation (`core/callerPolicy.ts`).
+- **Change:** every change is a **tool call** on the command registry (`core/commands.ts`). Callers
+  (`ui`, `assistant`, `iframe:<id>`, `external`) differ only in what they see, their scope and what
+  needs confirmation (`core/callerPolicy.ts`).
 - **Check:** a tool's `canCall` asks `core/rules.ts` / `core/trash.ts` whether the change is
   refused. The UI disables controls with the same `checkCall`.
 - **Apply:** the handler dispatches to the reducer (`core/workspace.ts`), the only state transition,
@@ -78,8 +78,8 @@ card the URL hash names.
 
 ## 2. Open a card, zoom out, browser Back
 
-The user clicks Open on a thumbnail, then Zoom out, then the browser's Back; the stage follows each
-step and the URL hash changes with it.
+The user clicks Open on a thumbnail, then Zoom out, then the browser's Back; the stage and the URL
+hash follow.
 
 1. Open (`Maximize2`) resolves a link card to its target, then calls `workspace.nav.focus` as `ui`;
    disabled when `canResize` is false — `components/card/CardToolbar.tsx` `CardToolbar`,
@@ -241,8 +241,7 @@ Alt held the card is copied instead of moved.
 
 - An edge drop beside a tile in another parent is a cross-parent move to that index, not a reorder.
 - Copy into the source itself or a descendant is allowed (Alt); move there is not.
-- Every drop's validity is the same `checkCall` the Move picker uses; there are no drag-specific
-  rules.
+- A drop is checked by the same `checkCall` as the Move picker; there are no drag-specific rules.
 
 ## 6. Trash, restore, auto-purge, delete for good
 
@@ -344,7 +343,8 @@ device is reversed or refused with a warning toast.
    [07-commands §5](../specs/spec/07-commands.md))
 9. The activity card's full view shows time, actor, tool title and the touched cards as links
    (plain text if gone; a link focuses the card); Undo on the `undoable` row calls
-   `workspace.undo { entryId }` — `builtins/activity.ts`, `shell-common/activity.ts` `undoEntry` ([05-shell §5](../specs/spec/05-shell.md))
+   `workspace.undo { entryId }` — `builtins/activity.ts`, `shell-common/activity.ts` `undoEntry`
+   ([05-shell §5](../specs/spec/05-shell.md))
 
 **Check:**
 
@@ -550,21 +550,20 @@ from template ▸ `<title>`" in Plus or the palette, and downloads the workspace
 
 **Check:**
 
-- Templates are an ordinary subtree. There's no template flag, so a template is whatever sits
-  directly under the templates card, and deeper cards are just part of it.
-- Using a template means a full copy. The copy keeps no tie to the template, so later edits to the
-  template don't reach earlier copies.
-- The Markdown export always covers the whole workspace. There's no subtree export.
+- There is no template flag: a template is whatever sits directly under the templates card, deeper
+  cards included as part of it.
+- Using a template makes a full copy; later edits to the template do not reach it.
+- The Markdown export always covers the whole workspace; there is no subtree export.
 
 ## 12. One assistant turn
 
-The user types into an assistant card (opened or docked) and presses Send. Streamed text appears,
-each tool call shows as a row with a status, and destructive or bulk changes ask first. Mutating
-rows offer Undo.
+The user types into an assistant card (opened or docked) and presses Send. Text streams in, each
+tool call shows as a row with a status, destructive or bulk changes ask first, and mutating rows
+offer Undo.
 
 1. `send` refuses with a "busy" or "unavailable" notice when another turn is running on the page or
-   there is no provider. Otherwise it adds the user message and takes the queued app messages for
-   this card — `core/assistant/loop.ts` `createAssistantSession` `send`;
+   there is no provider; else it adds the user message and takes the queued app messages for this
+   card — `core/assistant/loop.ts` `createAssistantSession` `send`;
    `core/assistant/appInbox.ts` `createAppInbox` `takeMessages`
    ([08-assistant §2](../specs/spec/08-assistant.md),
    [02-card-types §5.2](../specs/spec/02-card-types.md))
@@ -573,8 +572,8 @@ rows offer Undo.
    `shell-common/boot.ts` `assistantScope` → `core/callerPolicy.ts` `scopeOf`, `inScope`
    ([08-assistant §3](../specs/spec/08-assistant.md))
 3. Context ≤ 16KB is built from the scope root (describe, path, ≤ 50 children, the stage card when
-   it lies inside the scope, the card types) plus `apps`, which is the app model contexts
-   (`contexts`) followed by the forwarded messages. Owner-written parts go in `untrusted` blocks —
+   it lies inside the scope, the card types) plus `apps`: the app model contexts (`contexts`), then
+   the forwarded messages. Owner-written parts go in `untrusted` blocks —
    `core/assistant/context.ts` `buildContext`, `cardEntry`, `untrusted`
    ([08-assistant §3, §6](../specs/spec/08-assistant.md))
 4. Tools: `listTools("assistant")`, keeping `card.<type>.*` only for types present in the scope,
@@ -599,7 +598,7 @@ rows offer Undo.
    [08-assistant §6](../specs/spec/08-assistant.md))
 7. At the 6th mutating call of the turn, one bulk confirmation ("N more changes", N = the mutating
    calls left in this response) runs through `registry.confirm`. A decline marks that call and the
-   rest `declined` and ends the turn. There's a budget of 25 calls per turn —
+   rest `declined` and ends the turn. Budget: 25 calls per turn —
    `core/assistant/loop.ts` `BULK_AFTER`, `MAX_TOOL_CALLS`; `builtins/assistantView.ts` `holderFor`
    `confirmBulk` ([08-assistant §2, §6](../specs/spec/08-assistant.md))
 8. Each result goes back to the model as `{untrusted, source: "tool:<name>", content}`, cut to 2,000
@@ -618,8 +617,8 @@ rows offer Undo.
 
 - Only one turn runs per page, because the registry has a single assistant scope. A second assistant
   card that sends during a turn gets the "busy" notice.
-- Context only holds the scope root, its children and the stage card. The model has to reach deeper
-  cards through tools.
+- Context holds only the scope root, its children and the stage card; the model reaches deeper cards
+  through tools.
 - A destructive call during a bulk-approved turn still gets its own confirmation, so it asks twice.
 
 ## 13. An iframe app card calling a tool
@@ -726,7 +725,7 @@ theirs.
    the remote tree. It keeps this tab's `ui` apart from the theme and isn't audited —
    `core/browser/storage.ts` `createPersistence` `applyExternal`; `core/workspace.ts` reducer case
    `replaceWorkspace` ([06-persistence-sync §1.1](../specs/spec/06-persistence-sync.md))
-10. Document mode (L0/L1) differs: there's no outbox. `PUT …/document` with the ETag; on a 412 or a
+10. Document mode (L0/L1) has no outbox: `PUT …/document` with the ETag; on a 412 or a
     changed poll result, `getDocument` → `integrate` → `merge` runs `mergeTrees` over whole trees,
     using the same `MERGE_FIELDS` with `parentId` as its own field and sibling order from
     `siblingOrder`, then puts the result again — `core/sync/document.ts` `createDocumentMode`
@@ -735,7 +734,7 @@ theirs.
 
 **Check:**
 
-- The client resolves per card, per field, and `data` merges as one value. Two people editing
+- The client resolves per card, per field, and `data` merges as one value: two people editing
   different parts of one note conflict.
 - The default is Keep theirs: closing the dialog, or the page unloading, keeps the server value.
 - Remote states replace the whole tree through `replaceWorkspace`, not through tool calls. Remote

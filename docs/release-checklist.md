@@ -1,7 +1,7 @@
 # Release checklist
 
-How a version of the `@chlorofil-os/*` packages is cut. The seven packages (`core`, `react`,
-`elements`, `vue`, `svelte`, `solid`, `lit`) share one version and are released together.
+The seven `@chlorofil-os/*` packages (`core`, `react`, `elements`, `vue`, `svelte`, `solid`, `lit`)
+share one version and are released together.
 Versioning is [SemVer](https://semver.org/) with the 0.x rule in [CHANGELOG.md](../CHANGELOG.md):
 until 1.0 a minor bump may break the public API, a patch bump does not.
 

@@ -8,7 +8,7 @@ the assistant that uses it is 08-assistant, the iframe protocol that feeds it 02
 - `core/commands.ts` (registry), `core/commandTypes.ts` (types): zero dependencies, no framework,
   no DOM.
 - Every caller goes through it: toolbar, palette, keys, `ctx` functions, inbound DOM events,
-  assistant, iframe app cards, external bridges.
+  assistant, iframe app cards, external bridges (§4).
 - A tool is schema + validation + scope + confirmation + dispatch. The reducer (01-model) is the
   only state transition; a handler never edits state. Client-only tools dispatch UI actions or
   call shell hooks.
@@ -107,11 +107,11 @@ Every shell downloads the `file` of a `ui` call; other callers get the result on
 
 **`callTool` steps:** resolve name → check `options?.signal?.aborted` (`declined`, `"cancelled by
 the caller"`) → caller visibility (`notExposed`) → validate args (§10; `invalidArguments` with JSON
-Pointer) → scope (§4) → locks (§4) → `canCall` → confirmation (the handler gets the signal; an abort while
-the dialog is open returns `declined` "cancelled by the caller" at once and closes the dialog,
-decision 307; rechecks `signal?.aborted` after the answer) → audit "before" capture → `handler` → dev `outputSchema` check → audit entry →
-`chlorofil-tool-called` event → return. A mutating dispatch that returns the same state is
-`rejected`.
+Pointer) → scope (§4) → locks (§4) → `canCall` → confirmation (the handler gets the signal; an
+abort while the dialog is open returns `declined` "cancelled by the caller" at once and closes the
+dialog in every shell, decision 307; rechecks `signal?.aborted` after the answer) → audit "before"
+capture → `handler` → dev `outputSchema` check → audit entry → `chlorofil-tool-called` event →
+return. A mutating dispatch that returns the same state is `rejected`.
 
 ## 3 Naming
 
@@ -140,8 +140,8 @@ decision 307; rechecks `signal?.aborted` after the answer) → audit "before" ca
 | `external` | WebMCP, other bridges | `exposedTo` ∋ `external` | workspace | every mutating call |
 
 - `PROVISION_TOOLS` (`core/callerPolicy.ts`): `workspace.notify`, `workspace.notify.batch`
-  (decision 306), `workspace.notify.cancel`, `workspace.people.list`; a closed list. A card's call naming no `cardId` gets its own
-  (`withOwnCard`).
+  (decision 306), `workspace.notify.cancel`, `workspace.people.list`; a closed list. A card's call
+  naming no `cardId` gets its own (`withOwnCard`).
 - Scope covers `cardId`, `cardIds`, `parentId`, `newParentId`. A template lies in every scope as
   the source of `workspace.template.use` (only `parentId` checked); `workspace.card.copy`, `.get`,
   `.list` keep the check, so scoped callers find templates through `workspace.template.list`
@@ -167,17 +167,22 @@ Confirmation is decided by caller and annotations (plus `confirmWhen`), not per 
 **Pre-approval (decision 265).** Any non-`ui` caller (`external`, `assistant`, `iframe`, `card`)
 may be pre-approved, keyed by `approvalKey(caller, tool)` = `<CallerKind>:<tool>`:
 
-1. **Host policy** (`RegistryOptions.autoAllow` / `BootOptions.confirm`): `{ allow: [{ caller, tools }] }`, where `tools` is `string[]` or `"*"`. Static per mount; can pre-approve destructive and `confirmWhen` calls.
-2. **Session** (in-memory `Set<string>` in the registry, lost on reload): added when the dialog answers `"session"`, or via `ui.toolApprovals.set`.
-3. **Always** (device pref `ui.toolApprovals`, persisted locally in `UiState` / `DevicePrefs`, kept on import, never exported, never synced, and never leaves the device—even with a backend in one-workspace mode): added when the dialog answers `"always"`, or via `ui.toolApprovals.set`.
+1. **Host policy** (`RegistryOptions.autoAllow` / `BootOptions.confirm`):
+   `{ allow: [{ caller, tools }] }`, where `tools` is `string[]` or `"*"`. Static per mount; can
+   pre-approve destructive and `confirmWhen` calls.
+2. **Session** (in-memory `Set<string>` in the registry, lost on reload): added when the dialog
+   answers `"session"`, or via `ui.toolApprovals.set`.
+3. **Always** (device pref `ui.toolApprovals`, persisted locally in `UiState` / `DevicePrefs`, kept
+   on import, never exported, never synced, and never leaves the device, even with a backend in
+   one-workspace mode): added when the dialog answers `"always"`, or via `ui.toolApprovals.set`.
 
-Lookup happens in `askThenExecute` (after `onToolPending`, before calling the confirm handler) in
-the order **policy → session → always**; a hit runs the call without opening a dialog and records
-`approval` on its `AuditEntry`. `callToolSync` keeps throwing for calls that need confirmation, even
-pre-approved ones. `ConfirmRequest.remember` is set only when the tool is not `destructiveHint`
-and `confirmWhen` is not triggered (and session/always never skip the dialog for destructive or
-`confirmWhen` calls). `registry.confirm()` requests (assistant bulk, `ui/open-link`) are never
-rememberable and never auto-allowed.
+`askThenExecute` looks up **policy → session → always** after `onToolPending`, before the confirm
+handler; a hit runs the call without a dialog and records `approval` on its `AuditEntry`.
+`callToolSync` keeps throwing for calls that need confirmation, even pre-approved ones.
+`ConfirmRequest.remember` is set only when the tool is not `destructiveHint` and `confirmWhen` is
+not triggered (and session/always never skip the dialog for destructive or `confirmWhen` calls).
+`registry.confirm()` requests (assistant bulk, `ui/open-link`) are never rememberable and never
+auto-allowed.
 
 ### 4.2 Refusals
 
@@ -212,12 +217,12 @@ interface Refusal {
   `structuredContent`. `checkCall` returns the same refusal; there is no `registry.canCall`.
 - Shells word a refusal `strings.refusals[code](params)`, else `reason`; a `byType` refusal shows
   its `reason`. Controls hide for permanent codes; Plus drops types refused `parentFull` (by
-  `maxPerParent`) or `singletonExists`, is disabled for a full `maxChildren`.
+  `maxPerParent`) or `singletonExists`, is disabled for a full `maxChildren` (01-model §6).
 
 ### 4.3 Permission matrix
 
-`registry.toolPermissions()` (decision 273) answers "what may each caller do, and what will it ask
-me?" from the rules above, for every tool at least one non-`ui` caller sees. Each row is
+`registry.toolPermissions()` (decision 273) lists what each caller may do and what it asks, from the
+rules above, for every tool at least one non-`ui` caller sees. Each row is
 `{ title, tool, group, kind, cells }`: `kind` is `read` (`readOnlyHint`), `destructive`
 (`destructiveHint`) or `write`; `cells` holds one cell per `AGENT_CALLERS` kind (`external`,
 `assistant`, `iframe`, `card`, judged by `visibleTo` and `needsConfirmation`):
@@ -232,11 +237,11 @@ me?" from the rules above, for every tool at least one non-`ui` caller sees. Eac
 | `session` / `always` | confirms and that pre-approval holds `key` |
 | `asks` | confirms, rememberable, no pre-approval; `key` = `approvalKey` |
 
-The lookup order is §4.1's: policy first, then a destructive tool asks every time, then session,
-then always. `group` (`toolGroup`) names what a tool works on, in `TOOL_GROUPS` order: `find`
-(search, watch, get, list, query), `items`, `type:<type>` for a card type's own actions
-(`card.<type>.*`), `trash`, `history`, `templates`, `notices`, `people`, `navigation`, `transfer`,
-`workspaces`, `other`. Rows sort by group, title, then tool name. `ui.toolPermissions.list` (§5.3)
+Order: policy, then a destructive tool asks every time, then session, then always (§4.1). `group`
+(`toolGroup`) names what a tool works on, in `TOOL_GROUPS` order: `find` (search, watch, get, list,
+query), `items`, `type:<type>` for a card type's own actions (`card.<type>.*`), `trash`, `history`,
+`templates`, `notices`, `people`, `navigation`, `transfer`, `workspaces`, `other`. Rows sort by
+group, title, then tool name. `ui.toolPermissions.list` (§5.3)
 returns them; the approvals card shows them (05-shell §5.6).
 
 ## 5 Tool catalogue
@@ -323,15 +328,15 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
   (06-persistence-sync §9.3); `workspaceId` / `tenantId` default to the active ones. Backend
   problems map to refusals: `last-owner` `lastOwner`, `last-admin` `lastAdmin`, `not-member`
   `notMember`, `forbidden` `notAllowed`, others `refused` `{ problem }`.
-  Palette: "Switch to workspace ▸ {title}", "New workspace…", "Switch to tenant ▸ {name}" (more
+- Palette: "Switch to workspace ▸ {title}", "New workspace…", "Switch to tenant ▸ {name}" (more
   than one tenant).
 - `workspace.card.copy` is not idempotent and not offered by a backend MCP server (`copyData` and
   ref re-pointing read `data`).
 - Bin rules (decision 159): `delete` is permanent on a direct bin item (trash or archive), on the
   empty trash card, or anywhere without a trash; elsewhere `notInTrash`. Permanent deletes run
   `onDelete`; `archive` never does, and archive bins have no purge.
-- Placement (decision 95): `create` at an index is one arrival (no `canMoveChildren` check);
-  `move` to the same place changes nothing; reorder needs `canMove`, the parent's
+- Placement (decision 95; 01-model §6): `create` at an index is one arrival (no `canMoveChildren`
+  check); `move` to the same place changes nothing; reorder needs `canMove`, the parent's
   `canMoveChildren`; leave also `canMoveOut`, `canMoveChildrenOut` and arrival; `copy` checks
   `canCopy` on every copied card and arrival.
 
@@ -340,8 +345,8 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 (decision 157) Tools marked `cardId | cardIds` take 1–500 ids (exactly one of the two). The call
 is all-or-nothing: every id passes scope, lock and `canCall`, else the first refusal with its
 `cardId`. One registry call: it may dispatch several reducer actions (one per card, each checked
-first on the state the ones before it leave), and audit and undo still see one entry and one
-step. Ids keep the given order on arrival.
+first on the state the ones before it leave), and audit and undo still see one entry and one step.
+Ids keep the given order on arrival.
 
 ### 5.3 UI tools
 
@@ -397,14 +402,14 @@ All client-only, exposed U unless noted; none logged.
 - `CardActionDef` flags: `batch: true` (§6.2), `whileLocked: true` (runs on a locked card, the way
   to unlock; 01-model §5), `audited: false` (`chlorofil/unaudited`).
 - Async actions (decision 304): a single-card action may declare
-  `load(data, args, { cardId, signal? }): Promise<JsonValue>`, the server-backed half (a fetch of
-  the application's API). Its tool is not `sync`: after the checks the handler awaits `load`, then
-  runs `run(data, args, loaded)` on the card's data at that moment, after the card's checks again
-  (gone `notFound`, binned, locked, another type); `runCardAction` carries `loaded`, so the
-  reducer's run is the same pure run. An aborted call (`env.signal`, the assistant's Stop) is
-  `declined` "cancelled by the caller" and changes nothing; a `load` that throws or resolves a
-  non-JSON value is `actionFailed`. `run` stays pure and synchronous; `load` never writes. A
-  batch action takes no `load` (registration refuses it).
+  `load(data, args, { cardId, signal? }): Promise<JsonValue>`, the server-backed half
+  (a fetch of the application's API). Its tool is not `sync`: after the checks the handler awaits
+  `load`, then repeats the card's checks (gone `notFound`, binned, locked, another type) and runs
+  `run(data, args, loaded)` on the card's data at that moment; `runCardAction` carries `loaded`, so
+  the reducer's run is the same pure run. `run` stays pure and synchronous; `load` never writes. An
+  aborted call (`env.signal`, the assistant's Stop) is `declined` "cancelled by the caller" and
+  changes nothing; a `load` that throws or resolves a non-JSON value is `actionFailed`. A batch
+  action takes no `load` (registration refuses it).
 - The audit entry's `before` of any call is the state before its first change (§7), so a change
   made while an async handler awaited is not undone with it.
 - Operation: none of its own; syncs as `patchCard` of `data`. Client-only unless the backend runs
@@ -512,34 +517,39 @@ stored.
 
 - **Iframe bridge** (02-card-types, app card): JSON-RPC 2.0 over `postMessage`; `tools/list`,
   `tools/call`, `resources/read` map 1:1 with caller `iframe:<id>`.
-- **WebMCP** (flag `external.webmcp`, off; decisions 179, 264): with a page
-  model context (`document.modelContext`, else `navigator.modelContext`), each tool exposed to
-  `external` is registered through `registerTool({ name, description, inputSchema, outputSchema?,
-  annotations: { readOnlyHint, consequentialHint, untrustedContentHint }, execute }, { signal })`
-  with `consequentialHint = !readOnlyHint` and `untrustedContentHint: true`, following the tool
-  list (`onListChanged`; removed or changed tools abort their `AbortController`, and app-exposed
-  tools come and go). `execute(input, client)` parses string JSON (non-objects fall back to `{}`),
-  passes `client?.signal` to `callTool` as caller `external` (every mutating call confirms; an
-  abort while its dialog is open closes the dialog, decision 307), and
-  always resolves an MCP result (`isError: true` on refusal or thrown error). Rejected `registerTool`
-  calls are caught: `NotAllowedError` logs one console info line and stops the edge; other errors
-  warn naming the tool. Without a model context: a no-op and one console info line. Module
-  `core/browser/webmcp.ts`, started by the boot. Sources: Chrome WebMCP imperative API
-  (`developer.chrome.com/docs/ai/webmcp/imperative-api`, `webmachinelearning.github.io/webmcp`).
+- **WebMCP** (flag `external.webmcp`, off; decisions 179, 264; module `core/browser/webmcp.ts`,
+  started by the boot):
+  - With a page model context (`document.modelContext`, else `navigator.modelContext`), each tool
+    exposed to `external` is registered through
+    `registerTool({ name, description, inputSchema, outputSchema?, annotations, execute }, { signal })`,
+    its `annotations: { readOnlyHint, consequentialHint, untrustedContentHint }` with
+    `consequentialHint = !readOnlyHint` and `untrustedContentHint: true`, following the tool list
+    (`onListChanged`; removed or changed tools abort their `AbortController`, and app-exposed tools
+    come and go).
+  - `execute(input, client)` parses string JSON (non-objects fall back to `{}`), passes
+    `client?.signal` to `callTool` as caller `external` (every mutating call confirms; an abort
+    while its dialog is open closes the dialog, decision 307) and always resolves an MCP result
+    (`isError: true` on refusal or thrown error).
+  - Rejected `registerTool` calls are caught: `NotAllowedError` logs one console info line and stops
+    the edge; other errors warn naming the tool. Without a model context: a no-op and one console
+    info line.
+  - Sources: Chrome WebMCP imperative API (`developer.chrome.com/docs/ai/webmcp/imperative-api`,
+    `webmachinelearning.github.io/webmcp`).
 - **Other origins' WebMCP tools** (mount option `webmcpTools: { fromOrigins, source? }`, absent
-  = off; decision 308): the consumer side of WebMCP. Tools come from the page model context's
-  `getTools({ fromOrigins })`, else its `tools` array (a `ToolSource`), else the host's `source`
-  (an object with either); each tool carries `origin`, `name`, `title?`, `description`,
-  `inputSchema?`, `annotations?`. Only tools whose `origin` is in `fromOrigins` and is not the
-  page's own are offered; `fromOrigins` entries that are not secure origins (`https:`, or
-  `http://localhost` / `127.0.0.1`) are dropped with one console warning. The list is read on
-  every `workspace.webmcp.list` and `.call` (so a `toolchange` needs no listener). A call runs
-  `tool.execute(args, { signal })`, else `executeTool(tool, args, { signal })`, with `args` an
-  object (never a JSON string); a result `{ content, structuredContent?, isError? }` maps to
-  `structuredContent`, else the joined text; any other value is taken as is. Consent is per
-  origin and per session (in-memory, lost on reload): the first call asks through
-  `registry.confirm` with title "Use tools of <origin>", never rememberable or auto-allowed.
-  Module `core/browser/webmcpTools.ts`, registered by the boot.
+  = off; decision 308; module `core/browser/webmcpTools.ts`, registered by the boot):
+  - Tools come from the page model context's `getTools({ fromOrigins })`, else its `tools` array (a
+    `ToolSource`), else the host's `source` (an object with either); each carries `origin`, `name`,
+    `title?`, `description`, `inputSchema?`, `annotations?`. The list is read on every
+    `workspace.webmcp.list` and `.call` (so a `toolchange` needs no listener).
+  - Only tools whose `origin` is in `fromOrigins` and is not the page's own are offered;
+    `fromOrigins` entries that are not secure origins (`https:`, or `http://localhost` /
+    `127.0.0.1`) are dropped with one console warning.
+  - A call runs `tool.execute(args, { signal })`, else `executeTool(tool, args, { signal })`, with
+    `args` an object (never a JSON string); a result `{ content, structuredContent?, isError? }` maps
+    to `structuredContent`, else the joined text; any other value is taken as is.
+  - Consent is per origin and per session (in-memory, lost on reload): the first call asks through
+    `registry.confirm` with title "Use tools of <origin>", never rememberable or
+    auto-allowed.
 - **Known WebMCP limits** (G8): the declarative form API (not in the WebMCP spec yet),
   `chlorofil://` resources (§8, no WebMCP equivalent) and `requestUserInteraction` (unresolved in
   the WebMCP spec) are not built; Chrome's API carries no destructive hint (decision 297).

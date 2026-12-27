@@ -1,10 +1,9 @@
 # 10 Shell conformance
 
-Decisions 222, 227, 228, 240. What a ChloroFilOS shell must offer and expose to count as one: the
-features of [05-shell](05-shell.md) per shell (§2) and the DOM contract the e2e suites in
-`chlorofil-os/test/e2e/` query (§3). One set of suites is the conformance gate for every shell; a shell conforms when the
-suites pass on its host page (§1). The contract is what the suites query; it adds no behaviour to
-05-shell. Layering and mounts:
+Decisions 222, 227, 228, 240. What a ChloroFilOS shell must offer and expose: the features of
+[05-shell](05-shell.md) per shell (§2) and the DOM contract the e2e suites in
+`chlorofil-os/test/e2e/` query (§3), which adds no behaviour to 05-shell. A shell conforms when the
+one set of suites passes on its host page (§1). Layering and mounts:
 [09-architecture §5](09-architecture.md).
 
 ## 1 Shells and host pages
@@ -27,8 +26,7 @@ host page. Every host page:
    05-shell §9 gives them, the theme class set before first paint;
 2. reads the dev-build URL parameters of `src/devParams.ts` (`?reset`, `?workspace`, `?maxLoaded`,
    `?flags`, `?chrome`, `?motion`, `?tiles`, `?confirm`, `?webmcpTools`, `?strings`, `?locale`,
-   `?dock`;
-   `docs/dev-reference.md`) and passes them to the mount as the same options;
+   `?dock`; `docs/dev-reference.md`) and passes them to the mount as the same options;
 3. uses the storage keys of 06-persistence-sync §1.4 (`chlorofil:tenant:*`,
    `chlorofil:workspace:<id>`, `chlorofil:audit:<id>`, `chlorofil:device`) and `chlorofil:cache`,
    `chlorofil:problem`, so a suite seeds `localStorage` before the first script runs;
@@ -41,31 +39,32 @@ host page. Every host page:
    `store`, `options` and `focusCard` plus `window.__chlorofil.assistant`. A native shell's host
    page gives `window.__chlorofil` as `react` does.
 
-Suites that open the `wc` host page (others run on `react` only): the four `backend-*`,
-`trash`, `activity-bin`, `lifecycle`, `history-backend`, `dock-tabs`, `drag-drop`, `files-blobs`, `highlight`, `icons-layout`, `layouts-selection`, `motion`, `motion-scale`,
-`multi-workspace`, `panel-resize`, `placement-rules`, `read-provision`, `shell-fixes`,
-`shortcuts-card`, `small-gaps`, `tabs-layout`, `tile-preview`, `tiles`, `tool-approvals`, `tool-registry`,
-`top-layer`, `ui-defects`, `ui-polish`, `view-ui`, `walkthrough`, the three `web-components*`. Each names the
-page through the registry (`hostPage("wc")`). The shell-generic suites (`E2E_SUITES=shell-suites`) run
-on the hosts
-`E2E_SHELL=<name>[,<name>…]` names, any registered shell; unset, each keeps its default
-(`react`, or `react` and `wc`): `assistant-dock`, `card-toolbar`, `card-types`,
-`core-performance`, `dock`, `dock-tabs`, `drag-drop`, `highlight`, `icons-layout`,
-`layouts-selection`, `motion`, `motion-scale`, `move-copy-link-export`, `naming-search-palette`, `navigation`, `panel-resize`,
-`placement-rules`, `shell-basics`, `shell-fixes`, `shortcuts-card`, `small-gaps`,
-`styling-tokens`, `tabs-layout`, `tenancy`, `theme`, `tile-preview`, `tiles`, `tool-approvals`, `top-layer`, `ui-defects`,
-`ui-polish`, `view-ui`, and `multi-workspace`'s M5 checks (U3; its other checks stay on `react` and `wc`). CI also runs them with `E2E_SHELL=vue`, `svelte`, `solid` and `lit`. Checks
-of the React mount API, the backend builds and the `wc` element API stay on their host; the runner
-refuses a name that is not registered.
+Suites that open the `wc` host page, through the registry (`hostPage("wc")`; others run on `react`
+only): the four `backend-*`, `trash`, `activity-bin`, `lifecycle`, `history-backend`, `dock-tabs`,
+`drag-drop`, `files-blobs`, `highlight`, `icons-layout`, `layouts-selection`, `motion`,
+`motion-scale`, `multi-workspace`, `panel-resize`, `placement-rules`, `read-provision`,
+`shell-fixes`, `shortcuts-card`, `small-gaps`, `tabs-layout`, `tile-preview`, `tiles`,
+`tool-approvals`, `tool-registry`, `top-layer`, `ui-defects`, `ui-polish`, `view-ui`, `walkthrough`,
+the three `web-components*`.
+
+The shell-generic suites (`E2E_SUITES=shell-suites`) run on the hosts `E2E_SHELL=<name>[,<name>…]`
+names, any registered shell (others are refused); unset, each keeps its default (`react`, or `react`
+and `wc`). CI also runs them with `E2E_SHELL=vue`, `svelte`, `solid` and `lit`: `assistant-dock`,
+`card-toolbar`, `card-types`, `core-performance`, `dock`, `dock-tabs`, `drag-drop`, `highlight`,
+`icons-layout`, `layouts-selection`, `motion`, `motion-scale`, `move-copy-link-export`,
+`naming-search-palette`, `navigation`, `panel-resize`, `placement-rules`, `shell-basics`,
+`shell-fixes`, `shortcuts-card`, `small-gaps`, `styling-tokens`, `tabs-layout`, `tenancy`, `theme`,
+`tile-preview`, `tiles`, `tool-approvals`, `top-layer`, `ui-defects`, `ui-polish`, `view-ui`, and
+`multi-workspace`'s M5 checks (U3; its other checks stay on `react` and `wc`). Checks of the React
+mount API, the backend builds and the `wc` element API stay on their host.
 
 ## 2 Feature × shell matrix
 
-Rows are the sections of 05-shell. `yes`: implemented, at full parity; there are
-no optional rows. Suites: the ones whose checks touch the feature (name without `-criteria`); `*`
-marks a suite that also opens the `wc` host page; `web-components` stands for the three
-`web-components*` suites. A native shell's column
-(decisions 237, 240, 241, 242) is proved by the shared suites and `<shell>-shell-criteria` on CI
-with `E2E_SHELL=<shell>`.
+Rows are the sections of 05-shell. `yes`: implemented, at full parity; no row is optional. Suites:
+the ones whose checks touch the feature (name without `-criteria`); `*` marks a suite that also
+opens the `wc` host page; `web-components` stands for the three `web-components*` suites. A native
+shell's column (decisions 237, 240, 241, 242) is proved by the shared suites and
+`<shell>-shell-criteria` on CI with `E2E_SHELL=<shell>`.
 
 | 05-shell | Feature | React | WC | Vue | Svelte | Solid | Lit | Suites |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

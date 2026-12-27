@@ -2,15 +2,13 @@
 
 ChloroFilOS runs entirely in the browser by default (`localStorage`). To store and sync
 workspaces on a server, implement the backend contract in [contract/](../contract/) and pass the
-mount option `backend`. This guide is the short path; the reference is
-[contract/README.md](../contract/README.md), the schemas are
-[openapi.yaml](../contract/openapi.yaml) and [asyncapi.yaml](../contract/asyncapi.yaml), and the
-client's behaviour is [06-persistence-sync](../specs/spec/06-persistence-sync.md).
+mount option `backend`. The reference is [contract/README.md](../contract/README.md), the schemas
+are [openapi.yaml](../contract/openapi.yaml) and [asyncapi.yaml](../contract/asyncapi.yaml), and
+the client's behaviour is [06-persistence-sync](../specs/spec/06-persistence-sync.md).
 
-The contract is backend-agnostic: any stack that speaks HTTP and JSON implements it. This
-repository ships the contract, an in-memory fake for tests
-([contract/fake/server.mjs](../contract/fake/server.mjs)) and the client (`HttpStorageAdapter` in
-the core). It ships no production backend.
+Any stack that speaks HTTP and JSON can implement the contract. This repository ships the contract,
+an in-memory fake for tests ([contract/fake/server.mjs](../contract/fake/server.mjs)) and the
+client (`HttpStorageAdapter` in the core), but no production backend.
 
 ## Levels
 
@@ -59,8 +57,8 @@ A key/value store with an ETag per workspace is a valid backend.
 
 `PUT /workspaces/{ws}/document` stores the body when `If-Match` equals the current `ETag`
 (`If-None-Match: *` creates the workspace) and answers the new `ETag`; otherwise it answers 412
-and the client resolves the conflict. Request and
-response bodies, headers and Problem types are in `openapi.yaml` (`getDocument`, `putDocument`).
+and the client resolves the conflict. Bodies, headers and Problem types are in `openapi.yaml`
+(`getDocument`, `putDocument`).
 
 ## Connect the shell
 
@@ -101,10 +99,10 @@ generators and the implementation notes the schema cannot express (sibling sort 
 
 ## Work on the client without a backend
 
-- **The contract fake** keeps state in memory and implements every level and feature:
-  `node contract/fake/server.mjs --port 4011 --levels L0,L1,L2,L3` (its header comment lists the
-  options: `--levels`, `--features`, `--auth bearer`, limits). The browser suites run against it.
-  It is a test double, not a reference backend.
+The contract fake keeps state in memory and implements every level and feature:
+`node contract/fake/server.mjs --port 4011 --levels L0,L1,L2,L3` (its header comment lists the
+options: `--levels`, `--features`, `--auth bearer`, limits). The browser suites run against it.
+It is a test double, not a reference backend.
 
 ## Iframe app cards
 
@@ -122,16 +120,17 @@ fields, events and features ([contract/README.md](../contract/README.md#no-versi
 
 ## Assistant attachments
 
-For user messages, accept plain strings and ordered arrays of `AssistantContentPart`
-([OpenAPI](../contract/openapi.yaml)). Text parts contain text, card parts carry cardId and
-title, and file parts carry blobId, name, mime and size. Treat card titles and context as
-untrusted data. Only resolve files in the authorized workspace. Verify the stored metadata
-and the advertised limits before contacting a provider. Respond with HTTP 422 and
-`urn:chlorofil:problem:unsupported-attachment` when a file is unsupported.
+- For user messages, accept plain strings and ordered arrays of `AssistantContentPart`
+  ([OpenAPI](../contract/openapi.yaml)): text parts, card parts (cardId, title) and file parts
+  (blobId, name, mime, size).
+- Treat card titles and context as untrusted data.
+- Only resolve files in the authorized workspace. Verify the stored metadata and the advertised
+  limits before contacting a provider. Answer an unsupported file with HTTP 422 and
+  `urn:chlorofil:problem:unsupported-attachment`.
+- Advertise L5 and `limits.assistantAttachmentMimes` to enable the picker. Set
+  `assistantMaxAttachments` per message and `assistantMaxAttachmentBytes` per file.
 
-Advertise L5 and `limits.assistantAttachmentMimes` to enable the picker. Set
-`assistantMaxAttachments` per message and `assistantMaxAttachmentBytes` per file.
 The contract fake with L5 and the assistant feature echoes parts. For local development,
-`ASSISTANT_BLOB_BASE_URL` points assistant-dev at a trusted, unauthenticated dev blob
-service for JPEG, PNG and WebP images. Use the same workspace ID on both endpoints.
-The dev provider limits each image to 5 MiB and the request to 20 MiB of images.
+`ASSISTANT_BLOB_BASE_URL` points assistant-dev at a trusted, unauthenticated dev blob service for
+JPEG, PNG and WebP images, with the same workspace ID on both endpoints. The dev provider limits
+each image to 5 MiB and the request to 20 MiB of images.

@@ -1,12 +1,12 @@
 # ChloroFilOS — Plan
 
-The record behind [the spec](../spec/00-overview.md): the decisions in force
-([decisions.md](decisions.md)) and the phases the framework was built in. Code comments and suite
-headers cite both, as `decision N` and by phase ID.
+The decisions in force behind [the spec](../spec/00-overview.md) ([decisions.md](decisions.md)) and
+the phases the framework was built in. Code comments and suite headers cite both, as `decision N`
+and by phase ID.
 
 ## Phases
 
-Phase IDs are permanent: code and suites cite them. Exit criteria live on in each suite.
+Phase IDs are permanent. Exit criteria live in each suite.
 
 | Phase | Name | Suite |
 | --- | --- | --- |

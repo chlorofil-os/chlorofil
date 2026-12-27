@@ -26,18 +26,18 @@ type CardRef = { ref: CardId };                     // a reference value (01-mod
   `summarize` and to thumbnail and full views as `ctx.children`. Selector
   `selectChildSummaries(tree, id)`.
 - A changed descendant summary gives each mounted ancestor view whose `children` or `summary`
-  reference changed a new `ctx` through `update` (03-views, view contract rule 3). No framework
+  reference changed a new `ctx` through `update` (03-views §1.2 rule 3). No framework
   context.
 - Rollups reach any depth: each summary already holds its children's rolled-up facts.
 - `container` rolls up facts by key with `rollUpFacts(children)` (`core/rollup.ts`, exported for
   types with their own `summarize`) and passes nothing else (decision 148). A child type's
-  `rollupFacts` (02-card-types §2.1) names the facts a container may roll up from its cards, so a
-  rank or a percentage stays out; absent, every number fact is summed. A container child's facts
-  are already its own rollup and pass through (decision 277).
+  `rollupFacts` (02-card-types §2.1) names the facts a container may roll up, so a rank or a
+  percentage stays out; absent, every number fact is summed. A container child's facts are already
+  its own rollup and pass through (decision 277).
 - An entry is a fact name (summed) or `{ fact, op }` with `op` `sum`, `min` or `max` (decision
   302): `sum` adds numbers; `min` and `max` keep the least or greatest number or string (ISO dates
   compare as strings, decision 149; any number ranks below any string); other values are left
-  out. A fact's op is one across the registry (`rollupOpOf(fact)`: the op a registered type gives
+  out. A fact has one op across the registry (`rollupOpOf(fact)`: the op a registered type gives
   it, else `sum`), so a nested container rolls up a container child's `min` with `min` again, at
   any depth: "cheapest premium", "next renewal" and "earliest expiry" reach the root.
 - Children publish only through their summary. No card dispatches `setData` on another card; a
@@ -83,7 +83,7 @@ nearestAncestor(path: PathEntry[], type: string): PathEntry | undefined;
 
 ## 3 Read provision
 
-(decisions 112, 137–140, 142) A card view reads other cards' metas and summaries; never their
+(decisions 112, 137–140, 142) A card view reads other cards' metas and summaries, never their
 `data`. Reads are selectors, not registry calls: synchronous, never logged, nothing to confirm.
 
 ### 3.1 Read scope
@@ -226,8 +226,8 @@ interface QueryData {
 
 ## 6 Link cards
 
-A `link` is a placed shortcut built on a reference (decision 151): reuse without multi-parent;
-the tree keeps one parent per card.
+A `link` is a placed shortcut built on a reference (decision 151): reuse without multi-parent; the
+tree keeps one parent per card.
 
 - `data: { target: CardRef }`; own id, number, title and position; `acceptsChildren: false`.
 - Created from the recommended action or Plus entry "Link to existing card…", which opens the Move
@@ -244,12 +244,14 @@ the tree keeps one parent per card.
   summary. Full view: the same plus "Open target".
 - Open (Maximize2, Enter, "Open target") focuses the target at its home location; breadcrumb shows
   the target's path; one history entry.
-- By `RefRead` state: `inBin` shows "In trash" (`strings.inTrash`, `warning`, `inTrashBody`; in an
-  archive `strings.inArchive`), Open
-  focuses the bin with the target highlighted; `missing` shows "Target deleted" (`danger`), the full
-  view offers Delete, never cleaned up automatically; `noAccess` shows the "No access" wording.
-- Wording: link views take the shell's strings by type definition object, so an app that registers
-  the exported `linkType` gets them; a different type named `link` keeps its own.
+- By `RefRead` state:
+  - `inBin`: "In trash" (`strings.inTrash`, `warning`, `inTrashBody`; in an archive
+    `strings.inArchive`); Open focuses the bin with the target highlighted.
+  - `missing`: "Target deleted" (`danger`); the full view offers Delete, never cleaned up
+    automatically.
+  - `noAccess`: the "No access" wording.
+- Link views take the shell's strings by type definition object: an app that registers the exported
+  `linkType` gets them; a different type named `link` keeps its own.
 
 ## 7 Time
 
@@ -257,9 +259,9 @@ the tree keeps one parent per card.
 
 - `summarize` receives `env.now` (ISO date-time); with the same `data`, children, refs and `now`
   it returns the same summary.
-- `Summary.wakeAt?: string` (ISO): the framework recomputes that card's summary (and the rollups
-  above it) at the first tick at or after `wakeAt`, on every loaded client. Overdue and SLA states
-  are computed this way, never stored.
+- `Summary.wakeAt?: string` (ISO): that card's summary (and the rollups above it) is recomputed at
+  the first tick at or after `wakeAt`, on every loaded client. Overdue and SLA states are computed
+  this way, never stored.
 - A type that declares `onWake: "<action>"` (02-card-types §2.1) has that action called at wake
   (07-commands §6.2).
 - Queries evaluate `now` once per run; `watch` re-runs at the earliest `wakeAt` among matched or
