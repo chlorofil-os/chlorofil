@@ -34,7 +34,7 @@ import { selectNode } from "../selectors";
 import { isRefusal, messageOf, outsideScope, type Refusal, refuse } from "../refusal";
 import { addChildProblem, editProblem, linkDataProblem, runCardAction } from "../rules";
 import { reducer, type WorkspaceAction } from "../workspace";
-import { CARD_ID, CARD_IDS, cardOrReason, commit, withCard } from "./common";
+import { CARD_ID, CARD_IDS, cardOrReason, commit, titleProblem, withCard } from "./common";
 
 /** The action's schema with the required `cardId` the registry adds (spec 07-commands §3). */
 export function withCardId(schema: JsonSchema): ObjectSchema {
@@ -175,6 +175,8 @@ function applies(
   for (const action of actions) {
     if (action.type === "addChild") {
       if (!env.inScope(action.parentId)) return outsideScope(action.parentId);
+      const long = titleProblem(action.title);
+      if (long !== true) return long;
       const problem = addChildProblem(current.tree, action.parentId, action.cardType, action.data);
       if (problem !== true) return problem;
     }

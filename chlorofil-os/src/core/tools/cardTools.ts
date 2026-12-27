@@ -69,6 +69,7 @@ import {
   READ_ONLY,
   renamable,
   requireCard,
+  titleProblem,
 } from "./common";
 
 /**
@@ -232,16 +233,6 @@ export const MOVE_OUTPUT = {
 } as const;
 
 const BLANK_TITLE = refuse("blankTitle", "The title is blank");
-
-/**
- * A title longer than `MAX_TITLE_LENGTH` characters (code points) once trimmed, as the schema
- * check would word it (`invalidArguments`); a blank one is the handler's `blankTitle`.
- */
-function titleProblem(title: string | undefined): true | Refusal {
-  if (title === undefined || Array.from(title.trim()).length <= MAX_TITLE_LENGTH) return true;
-  const details = `/title must have at most ${MAX_TITLE_LENGTH} characters once trimmed`;
-  return refuse("invalidArguments", `Invalid arguments: ${details}`, { details });
-}
 
 /**
  * The arguments of `workspace.card.create` under `parentId`, each optional part left out when
