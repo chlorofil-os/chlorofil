@@ -10,6 +10,7 @@ import {
   type CardSnapshot,
   capabilitiesOf,
   createdStamps,
+  DOCK_TYPE,
   liveChildren,
   ROOT_ID,
   type Stamp,
@@ -88,14 +89,15 @@ export function placeAt(ids: readonly CardId[], id: CardId, index: number): read
 
 /**
  * `children` with `node` inserted (spec 01-model §4): a bin item at the end; a live card at
- * `index` among the live children (clamped), so it lands before the bin items.
+ * `index` among the live children (clamped; dock cards are not counted, as in `liveChildren`), so
+ * it lands before the bin items.
  */
 export function insertAt(children: readonly CardNode[], index: number, node: CardNode): CardNode[] {
   if (node.binned) return [...children, node];
   let live = 0;
   let at = 0;
   for (let i = 0; i < children.length; i++) {
-    if (children[i]?.binned) continue;
+    if (children[i]?.binned || children[i]?.type === DOCK_TYPE) continue;
     if (live === index) return insertRaw(children, i, node);
     live += 1;
     at = i + 1;
