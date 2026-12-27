@@ -1316,7 +1316,7 @@ function createCard(ws, body, user) {
   if (!parent || parent.deleted) {
     throw problem(409, "parent-not-found", "Parent not found", { cardId: body.parentId });
   }
-  placement(ws, body.id, body.type, undefined, parent, body.orderKey);
+  placement(ws, body.id, body.type, undefined, parent, body.orderKey, body.binned);
   const [record, writes] = collect(() => writeRecord(ws, body.id, fields));
   touch(ws);
   appendActivity(ws, user, writes);
@@ -1344,23 +1344,45 @@ const can = (record, key) => record?.capabilities?.[key] !== false;
 /** Whether card `id` lies inside a trash card (a direct child of it or deeper). */
 const inTrash = (ws, id) => lineage(ws, id).slice(1).some((a) => ws.records.get(a)?.type === "trash");
 
+/** Whether card `id` is in a bin (spec 01-model §4): a bin item (`binned`), inside one, or inside the trash. */
+const inBin = (ws, id) =>
+  inTrash(ws, id) || lineage(ws, id).some((a) => ws.records.get(a)?.binned !== undefined);
+
+/**
+ * Whether `record` may be deleted whatever its `canDelete` says: a bin item (trash or archive) is
+ * always deletable (spec 01-model §3), and core deletes the system-managed dock card once it is
+ * empty (02-card-types §4).
+ */
+const alwaysDeletable = (record) => record.binned !== undefined || record.type === "dock";
+
+/**
+ * Whether a card of `type` arrives in `parent` whatever its `canAddChildren` says: the dock card's
+ * tabs (links), and the dock card itself, which core creates under the root (02-card-types §4).
+ */
+const systemArrival = (parent, type) =>
+  (parent.type === "dock" && type === "link") || (parent.id === "root" && type === "dock");
+
 /**
  * The placement rules (spec 06-persistence-sync §5.2, 01-model §6) of a create (`existing`
  * undefined) or of `existing` going to `parent` at `orderKey`, on createCard, moveCard and sync
  * push alike. Record flags always: a reorder (same parent, new orderKey) or a leave of a `canMove:
  * false` card or of a child of a `canMoveChildren: false` card → card-immovable; a leave of a
  * `canMoveOut: false` card or of a child of a `canMoveChildrenOut: false` card → card-kept; an
- * arrival in a `canAddChildren: false` card → parent-closed (but not a dock card's tab, a link).
- * Type rules only for types published
+ * arrival in a `canAddChildren: false` card → parent-closed (but not the dock card under the root,
+ * nor its tabs, links: `systemArrival`). Type rules only for types published
  * with PUT …/schemas: acceptsChildren and allowedParents → type-not-accepted, maxChildren and
- * maxPerParent → parent-full, singleton (one card outside the trash; checked on a create or a
- * restore, not a move) → singleton-exists. A move into the trash or out of it (trash and restore)
- * is not a move: only a restore's arrival is checked. The caller has checked the parent.
+ * maxPerParent (live children: bin items left out) → parent-full, singleton (one card outside the
+ * bins; checked on a create or a restore, not a move) → singleton-exists. Trash, archive and
+ * restore are not moves (01-model §6): a card going into the trash or an archive (`binned`, the
+ * record as written) is not checked, and a restore from either checks only the arrival. The
+ * caller has checked the parent.
  */
-function placement(ws, id, type, existing, parent, orderKey) {
+function placement(ws, id, type, existing, parent, orderKey, binned) {
   const from = existing && ws.records.get(existing.parentId);
   if (parent.type === "trash" || inTrash(ws, parent.id)) return;
-  if (existing && from?.type !== "trash") {
+  if (binned?.bin === "archive") return;
+  const restored = from?.type === "trash" || existing?.binned?.bin === "archive";
+  if (existing && !restored) {
     const reorder = existing.parentId === parent.id;
     if (reorder && existing.orderKey === orderKey) return;
     if (!can(existing, "canMove")) {
@@ -1374,8 +1396,7 @@ function placement(ws, id, type, existing, parent, orderKey) {
       throw problem(409, "card-kept", "Card cannot leave its parent", { cardId: id });
     }
   }
-  // a dock card is closed to every card but its tabs: links, which the dock tools add
-  if (!can(parent, "canAddChildren") && !(parent.type === "dock" && type === "link")) {
+  if (!can(parent, "canAddChildren") && !systemArrival(parent, type)) {
     throw problem(409, "parent-closed", "Parent takes no new cards", { cardId: parent.id });
   }
   typeAccepted(ws, parent, type);
@@ -1386,7 +1407,7 @@ function placement(ws, id, type, existing, parent, orderKey) {
       detail: `${type} cannot live under ${parent.type}`,
     });
   }
-  const siblings = childrenOf(ws, parent.id).filter((c) => c.id !== id);
+  const siblings = childrenOf(ws, parent.id).filter((c) => c.id !== id && c.binned === undefined);
   const max = types[parent.type]?.maxChildren;
   if (max !== undefined && siblings.length >= max) {
     throw problem(409, "parent-full", "Parent is full", { detail: `${parent.type} holds at most ${max} cards` });
@@ -1396,9 +1417,9 @@ function placement(ws, id, type, existing, parent, orderKey) {
     throw problem(409, "parent-full", "Parent is full", { detail: `${parent.type} holds at most ${per} ${type} cards` });
   }
   const another = [...ws.records.values()].some(
-    (r) => !r.deleted && r.id !== id && r.type === type && !inTrash(ws, r.id),
+    (r) => !r.deleted && r.id !== id && r.type === type && !inBin(ws, r.id),
   );
-  const arriving = !existing || from?.type === "trash";
+  const arriving = !existing || restored;
   if (own?.singleton && arriving && another) {
     throw problem(409, "singleton-exists", "A card of this type already exists", { detail: `one ${type} per workspace` });
   }
@@ -1484,7 +1505,7 @@ function deleteCard(req, ws, id, user) {
   if (!record) throw problem(404, "not-found", "Card not found");
   need(ws, user, id, "editor");
   if (id === "root") throw problem(409, "root-immutable", "The root cannot be deleted");
-  if (record.capabilities?.canDelete === false) {
+  if (record.capabilities?.canDelete === false && !alwaysDeletable(record)) {
     throw problem(409, "card-undeletable", "Card cannot be deleted", { cardId: id });
   }
   requireMatch(req, record.rev);
@@ -1516,7 +1537,7 @@ function moveCard(req, ws, id, body, user) {
   if (subtree(ws, id).includes(body.newParentId)) {
     throw problem(409, "move-cycle", "Move would create a cycle", { cardId: id });
   }
-  placement(ws, id, record.type, record, parent, body.orderKey);
+  placement(ws, id, record.type, record, parent, body.orderKey, record.binned);
   const { id: _id, rev, updatedAt, ...fields } = record;
   const [moved, writes] = collect(() =>
     writeRecord(ws, id, { ...fields, parentId: body.newParentId, orderKey: body.orderKey }),
@@ -1596,7 +1617,7 @@ function applyMutation(ws, m, user) {
       if (existing.deleted) return ["applied", { mutationId, id, rev: existing.rev }];
       if (!lww && baseRev !== existing.rev) return conflict();
       if (id === "root") throw problem(409, "root-immutable", "The root cannot be deleted");
-      if (existing.capabilities?.canDelete === false) {
+      if (existing.capabilities?.canDelete === false && !alwaysDeletable(existing)) {
         throw problem(409, "card-undeletable", "Card cannot be deleted", { cardId: id });
       }
       const ids = subtree(ws, id);
@@ -1631,7 +1652,7 @@ function applyMutation(ws, m, user) {
       if (moved && subtree(ws, id).includes(record.parentId)) {
         throw problem(409, "move-cycle", "Move would create a cycle", { cardId: id });
       }
-      placement(ws, id, record.type, existing, parent, record.orderKey);
+      placement(ws, id, record.type, existing, parent, record.orderKey, record.binned);
     }
     return ["applied", { mutationId, id, rev: writeRecord(ws, id, fields).rev }];
   } catch (error) {

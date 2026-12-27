@@ -163,16 +163,16 @@ x-chlorofil-problem-types:
     meaning: Move to another parent of a card with `canMoveOut` false, or of a child of a card with `canMoveChildrenOut` false.
   - type: urn:chlorofil:problem:parent-closed
     status: 409
-    meaning: Create or move into a card with `canAddChildren` false.
+    meaning: Create or move into a card with `canAddChildren` false, except the `dock` card under the root and a `link` into the `dock` card (its tab).
   - type: urn:chlorofil:problem:parent-full
     status: 409
-    meaning: The parent's type `maxChildren` or the card's type `maxPerParent` is reached (types published via PUT /schemas).
+    meaning: The parent's type `maxChildren` or the card's type `maxPerParent` is reached by its live children, bin items left out (types published via PUT /schemas).
   - type: urn:chlorofil:problem:singleton-exists
     status: 409
-    meaning: A second card outside the trash of a `singleton` type (published via PUT /schemas).
+    meaning: A second card outside the bins (trash and archives) of a `singleton` type (published via PUT /schemas).
   - type: urn:chlorofil:problem:card-undeletable
     status: 409
-    meaning: Card has `capabilities.canDelete` false.
+    meaning: Card has `capabilities.canDelete` false; a bin item (trash or archive) and the `dock` card are always deletable.
   - type: urn:chlorofil:problem:root-immutable
     status: 409
     meaning: Delete, move or re-parent of the root card.

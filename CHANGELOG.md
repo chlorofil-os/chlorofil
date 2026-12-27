@@ -15,6 +15,14 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 - Contract fake: a tab (`link`) arriving in the `dock` card is no longer refused with
   `parent-closed`, so docking a card is saved.
+- Contract fake: the `dock` card may be created under a root with `canAddChildren: false` and is
+  deleted once empty despite `canDelete: false`, so the first dock and undocking the last card are
+  saved (#31).
+- Contract fake: archive and restore are not moves; a card entering an archive is not checked and
+  a restore from one checks only the arrival (#32).
+- Contract fake: archived cards no longer count towards `maxChildren`, `maxPerParent` and
+  `singleton` (#33).
+- Contract fake: a bin item (trash or archive) is deleted despite `canDelete: false` (#34).
 
 ## [0.7.1] - 2026-12-27
 
