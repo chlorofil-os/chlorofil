@@ -15,7 +15,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
     is a contract, provision or API; everything else is the app's
     ([app-requirements.md](../app-requirements.md), code in the application). Built-ins: `container`,
     `note`, `link`, `trash`, `templates`, `assistant`, `app`, `query`, `file` (164), `activity`
-    (187). Domain requirements stay out of framework code.
+    (187). Domain requirements stay out of framework code. Amended by decisions 204, 216, 246 and 265:
+    the built-ins also hold `shortcuts`, `debug`, `dock` and `approvals`.
 169. **Specs are module-wise.** `specs/spec/00…10-*.md` (behaviour) and
     `specs/plan/{README,decisions}.md` — 00-overview.
 170. **Developer-owned list.** Domain rules, numbering / sequential keys, multi-currency maths,
@@ -51,7 +52,9 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
     workspace; ≤ 5 loaded (`maxLoaded`), clean LRU unloaded; only the active one stays live — 01-model.
 106. **Device prefs with the directory.** `theme`, `shellLayout`, `panelVisible`,
     `collapsedSections`, `singleKeys`, `dockWidth` live in `chlorofil:device`; single-workspace
-    mounts keep them in `ui` — 01-model, 06-persistence-sync.
+    mounts keep them in `ui` — 01-model, 06-persistence-sync. Amended by decision 250: always in
+    `chlorofil:device`; 206, 216, 239 and 265 add `panelWidth`, `debugModes`, `dockHeight` and
+    `toolApprovals`.
 107. **Workspace URLs and contract.** `#/w/<ws>[/c/<id>]` with the directory; `DELETE
     /workspaces/{ws}` at L1 (owner on root at L4); no team level (tenants above workspaces: 248);
     unknown `<ws>` → last active, "Workspace not found"; name = root title — 05-shell,
@@ -127,6 +130,7 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
 7. **Card content model.** `type` + `data` on the node, registry, three-size contract, thumbnails
    from the summary only — 02-card-types.
 17. **Sizes.** Icon 72px wide; Open always visible; thumbnail 288×320 (`regular`) — 02-card-types.
+    Superseded by decision 181: icon cells are 80px.
 21. **Auto-naming** applies while `autoTitle` is set — 02-card-types.
 49. **Iframe app card.** MCP Apps host; sandbox proxy on a separate origin when configured, else
     opaque-origin `allow-scripts`; CSP from declared domains; ≤ 1 iframe per stage; key relay by
@@ -159,7 +163,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      mount option the policy (`setFunctionPolicy(workspaceId, …)`) of the workspace the shell shows
      (the root store's `active`) applies; the boot follows it (`followFunctionWorkspace`), so a
      switch re-evaluates summaries under the new workspace's policy. One workspace: the mounted
-     `backend.workspaceId` — 02-card-types.
+     `backend.workspaceId` — 02-card-types. Amended by decision 250: there is no `workspaces` option,
+     the policy always follows the active workspace.
 204. **Keyboard shortcuts card** (Defaulted). A system card on the pattern of 187, not a functional
      card Plus offers: the built-in `shortcuts` type (`SHORTCUTS_TYPE` in core, "Keyboard shortcuts",
      icon `keyboard`, data `{}`, singleton, no children, `{ canMoveOut: false, canCopy: false }`,
@@ -255,7 +260,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
 ## 03 Views
 
 28. **DOM-level view contract.** `CardView` `mount / update / unmount` with a plain `ctx`; built-ins
-    via `fromReact`; icons as `IconRef` — 03-views, 02-card-types.
+    via `fromReact`; icons as `IconRef` — 03-views, 02-card-types. Superseded by decision 220: the
+    built-ins are framework-free DOM, not `fromReact`.
 31. **Mixed frameworks.** Non-React views lazy-loaded per type, each runtime its own chunk —
     03-views, 05-shell.
 88. **Framework adapters.** Vue 3.5.43, Svelte 5.57.1 (+ plugin 6.2.4), Solid 1.9.15, Lit 3.3.3,
@@ -270,7 +276,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
 154. **Layouts.** A set of cards (children or a query result) renders as `grid`, `list`, `table`
     (columns = facts / fields, inline edit through actions), `board` (columns by a fact value, drop
     calls a type action), `calendar`, `timeline` (date facts); `ctx.mountLayout(el, { source,
-    layout, options })` — 03-views.
+    layout, options })` — 03-views. Amended by decisions 209, 245 and 254: also `icons`, `tabs` and
+    `canvas`.
 157. **Selection and bulk.** Multi-select in the panel and layouts; tools accept id lists; a
     `batch` type action runs over a selection as one audited unit and one undo step and may create
     many cards — 03-views, 07-commands.
@@ -299,7 +306,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `installTooltips`) for any element with `data-chlorofil-tip` (`TIP_ATTR`) in the document or an
      open shadow root, on hover after 500ms and keyboard focus, anchored by `anchorMenu` in the
      element's tree, else by coordinates; the shells' icon buttons use it instead of `title` —
-     03-views §1.7, 05-shell §1.5, §6.4, 09-architecture §5.
+     03-views §1.7, 05-shell §1.5, §6.4, 09-architecture §5. Amended by decision 222: every shell
+     offers them, not both.
 201. **Selectable layout items** (Defaulted; see 157). Grid tiles, board tiles, calendar items
      and timeline bars take the list-row gestures: Ctrl/Cmd-click toggles, Shift-click extends in
      the layout's drawn order (`layoutOrder`: a grid's tiles then its leaf rows per group, board
@@ -326,7 +334,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      (`data-layout-item` on its Open button) the selection gestures of 201 in outline order, the
      selected cell taking the ring and the selected tint. No roving tab stop: each cell is a tab stop,
      as grid tiles are. shell-common `layouts.ts`, `classes.ts` `layoutIconGrid`, both shells —
-     03-views §3.1, §3.3, 02-card-types §4, 05-shell §4.4; DS §3.12.
+     03-views §3.1, §3.3, 02-card-types §4, 05-shell §4.4; DS §3.12. Amended by decision 222: every
+     shell, not both.
 211. **Tile span layers** (see 154). A tile in a grid
      spans `cols` columns × `rows` row units. Configuration resolves in layers, each over the one
      before: framework defaults, the mount option `tiles` (212), the card type (213), the
@@ -455,7 +464,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      area, not its outer edge: inside its padding and scrollbar gutters (the content's left, the
      padding's top, the same inset on the right), down to the lowest point the body can be seen,
      less its bottom padding. The stage's image is drawn unscaled, offset by the padding, inside
-     that box. Zoom out and jumps keep the whole body — 02-card-types §1 "Motion".
+     that box. Zoom out and jumps keep the whole body — 02-card-types §1 "Motion". Superseded by
+     decision 292: a zoom in ends on the whole stage body.
 226. **Zoom in shows the new card early** (its 15% timings amended by decision 292). The stage's
      content fades in over the first 15% of a zoom in (drawn unscaled, so the growing card uncovers
      it without stretching). The chrome marked `data-zoom-swap` (React: stage title bar, `classic`
@@ -741,6 +751,7 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
 5. **Semantic tokens**, light and dark, dark default (`.dark` on `<html>`); `prefers-color-scheme`
    followed only when the user picks System — 05-shell.
 12. **Hash deep links** `#/c/<uuid>`; every focus change pushes, zoom-out included — 05-shell.
+    Amended by decisions 107 and 250: `#/w/<ws>/c/<uuid>` is the canonical form.
 13. **Key ownership**: innermost app, then app modals, then shell — 05-shell.
 18. **Delete** confirms unless a pristine leaf; focus repairs to the parent — 05-shell.
 20. **Move** by drag and the Move picker; drop zones 25/50/25 — 05-shell, 03-views.
@@ -754,11 +765,13 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
     Ctrl/Cmd+D, Copy-mode picker, Alt-drop, palette; plain creates on the wire — 05-shell, 01-model.
 59. **Shell layouts.** `cards` default (stage card fills the viewport; title bar holds `[≡]`,
     breadcrumb, title, toolbar, workspace menu `[⋯]`); `classic` top bar + sidebar; `ui.shellLayout`
-    and option `layout: { default, userCanChange }` — 05-shell.
+    and option `layout: { default, userCanChange }` — 05-shell. Amended by decision 223: the panel
+    docks in `cards` too at ≥ 1024px.
 62. **Navigation.** One panel (overlay in `cards` and `classic` < 1024px, docked ≥ 1024px):
     header, Jump to…, Pinned, Recent (10 kept, 5 shown), Cards tree; `Ctrl/Cmd+\`, hover peek, crumb
     menus, one card menu (`⋮`, right-click, Shift+F10, long-press), quick switcher; Alt+↑, Alt+, /
-    Alt+., Ctrl/Cmd+[ / ] — 05-shell.
+    Alt+., Ctrl/Cmd+[ / ] — 05-shell. Amended by decision 223: docked at ≥ 1024px in both layouts,
+    an overlay below.
 64. **Tailwind-only styling.** No hand-rolled CSS; index.css holds only directives and token blocks;
     shadcn token names, `--chlorofil-*` only with shadcn fallbacks; any shadcn theme or Tailwind kit
     works alongside; `className` appended via `cn`; `--radius` 0.75rem — 05-shell; DS §1, §4.
@@ -771,7 +784,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
 73. **Shell customisation** (Defaulted). Every option is optional; refusals keep their
     wording unless a type supplies `messages`; `controls` `"never"`; tiles `compact` 288×120,
     `regular` 288×320, `wide` 600×320; `builtInTypes: false`; `mountChlorofil(element,
-    MountOptions)` — 05-shell; DS §2.4.2, §3.9.
+    MountOptions)` — 05-shell; DS §2.4.2, §3.9. Superseded by decisions 211 to 213: tile sizes are
+    spans, `compact` 288×148.
 90. **The dock.** Any card docks beside the stage in the standard frame, as a tab of the slot's
     dock card (246, 247); the slot shows one, `ui.dockedCardId` (persisted, pruned, not imported);
     `ui.card.dock` / `ui.card.undock`; overlay < 1024px; mounted views: stage `full` + one docked
@@ -781,12 +795,14 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
     the dock do nothing — 05-shell.
 100. **Small shell provisions.** Local notices (`ui`-only), shortcut sheet, activity view, Markdown export
      (whole workspace), templates (built-in singleton `templates` container copied on use), Web Push,
-     `onError` hook, no telemetry — 05-shell, 06-persistence-sync.
+     `onError` hook, no telemetry — 05-shell, 06-persistence-sync. Amended by decisions 187 and 204:
+     activity and shortcuts are cards.
 113. **Native form controls.** Shared classes `fieldInput`, `fieldSelect`, `fieldTextarea`,
      `fieldCheckbox`, `fieldRadio` in `shell-common/classes.ts`; `@tailwindcss/forms` optional
      (`strategy: "class"`); `controlScheme` sets `color-scheme` and `accent-color` — 05-shell; DS §2.10.
 118. **Single-key shortcuts can be off.** Device pref `ui.singleKeys` (`ui.singleKeys.set`) from the
-     shortcut sheet and palette; Ctrl/Cmd+/ still opens the sheet — 05-shell.
+     shortcut sheet and palette; Ctrl/Cmd+/ still opens the sheet — 05-shell. Amended by decision
+     204: the sheet is the `shortcuts` card.
 120. **Shell UI defaults** (Defaulted). Zoom animates from 96% / 104% with opacity (cross-fade under
      reduced motion); drag image is the tile in `dragPreview` classes; a failing `views.icon` falls
      back to the default icon; every malformed hash is "Card not found" — 05-shell, 03-views.
@@ -860,7 +876,7 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      classes' fallback applies. `dragPreview` puts the drag opacity on the tile's children, border
      and `bg-card` fill, not on the tile: Chromium paints the drag image in the element's own effect
      state, so the element's own `opacity` does not reach the image.
-     Both shells — 03-views §4, 05-shell §4.1; DS §3.3.
+     Both shells — 03-views §4, 05-shell §4.1; DS §3.3. Amended by decision 222: every shell.
 192. **Spring-loaded crumbs** (Defaulted; see 186, 190). A card drag resting `SPRING_MS`
      (700ms) on an ancestor or forward-trail crumb zooms to its card as a click does (navigate,
      zoom transition, history entry), valid drop there or not; the current crumb, separators, `…`
@@ -937,7 +953,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      (`chlorofil:device` with the directory), a UI action, not audited, kept on import. The handle
      is the dock's strip, invisible until hover or focus; none under a coarse pointer or below 640px
      (the sheet keeps its width). Both shells share the handle behaviour (shell-common
-     `attachResizeHandle`, also the dock's) — 05-shell §2.3, 07-commands, 01-model; DS §2.3.
+     `attachResizeHandle`, also the dock's) — 05-shell §2.3, 07-commands, 01-model; DS §2.3. Amended
+     by decision 222: every shell shares it.
 207. **Motion scale** (Defaulted; see 184, 190, 193, 197). One knob for motion speed: the CSS
      custom property `--chlorofil-motion-scale` (default 1; 1.5 slower, 0.5 faster, 0 no motion,
      as `prefers-reduced-motion`; negatives as 0), set by page CSS on any ancestor of the mount or
@@ -962,7 +979,7 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      cell or row is the Open button) shows only with `chrome.openGlyph: true` (default `false`);
      off, the element is not rendered. The button's accessible name, its refusal tooltip and the
      cell's layout are unchanged. Both shells; dev hosts `?chrome=openGlyph` — 02-card-types §1,
-     05-shell §4.1, 09-architecture §5; DS §2.4.1, §2.4.2.
+     05-shell §4.1, 09-architecture §5; DS §2.4.1, §2.4.2. Amended by decision 222: every shell.
 210. **Reorder line**. While a card drag is over a sibling's reorder edge zone and `checkCall`
      accepts the drop (move, or copy with Alt), one 2px `primary` line with rounded caps shows in
      the gap where the card lands: centred between the sibling and its neighbour on that side,
@@ -982,7 +999,7 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      item lacks (no origin, no purge in an archive) is left out or blank. Board, calendar and
      timeline add nothing. Layout items carry the bin item (`LayoutItem.bin`); one wording source,
      shell-common `binFacts.ts` (`binDetails`, `binFactText`), which the Items list uses too; both
-     shells — 02-card-types, 05-shell §4.6.
+     shells — 02-card-types, 05-shell §4.6. Amended by decision 222: every shell, not both.
 202. **Layout picker controls** (Defaulted). The container's layout picker edits its options with
      structured controls built from what the children offer: `by`, `date`, `start` and `end` a
      grouped select of the children's facts, the meta fields and the runtime
@@ -1027,7 +1044,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `ui.dock.setHeight` → device pref `ui.dockHeight`, a UI action, not audited, kept on import.
      Dock frames carry `data-dock-position`. Without the option nothing changes: no `position`
      argument, no `ui.dock.setHeight` —
-     05-shell §1.4, 07-commands, 09-architecture §5.
+     05-shell §1.4, 07-commands, 09-architecture §5. Amended by decision 247: `ui.card.undock` also
+     takes `cardId`, and a slot holds several cards as tabs.
 247. **Docking by link**. Docking X adds a `link` to X to the slot's dock card and activates it; X
      stays in place, its tile the docked placeholder; closing a tab or
      `ui.card.undock {cardId?, position?}` deletes the link; docking into the other slot moves it;
@@ -1180,14 +1198,16 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `GET /workspaces`; a tenant switch flushes every loaded slice (`notSaved`) and unloads them;
      lost access (event, 403, 404 on the workspace or `not-member`) drops the entry and its slice,
      an active one moves to the most recently opened remaining workspace with "You no longer have
-     access" — 06-persistence-sync §1.4, §9.6, 05-shell §1.3.
+     access" — 06-persistence-sync §1.4, §9.6, 05-shell §1.3. Amended by decision 314: a 404 on the
+     sync of a listed workspace is recreated (79), not lost access.
 300. **Workspace gone** (Defaulted; calc-v2 A-7). A backend answers 410 `workspace-gone` to any
      `/workspaces/{ws}…` call for a deleted workspace. The client then drops it: the slice is
      unloaded, its stored document, outbox, checkpoint and audit log are removed, the entry leaves
      the directory, and nothing is ever re-created or seeded under that id; an active one moves to
      the most recently opened remaining workspace with "This workspace was deleted" (the lost-access
      path of 252). A 404 on a listed workspace is lost access (252), never a re-seed —
-     06-persistence-sync §5.4, §9.6.
+     06-persistence-sync §5.4, §9.6. Amended by decision 314: a 404 on the sync of a listed workspace
+     is recreated from the local tree (79).
 301. **OpenAPI links** (Defaulted; contract gap G16). `contract/openapi.yaml` gives each create
      operation `links` to the get, update and delete of what it made (cards, workspaces, tenants,
      members, grants, share links), so `contract:fuzz` runs Schemathesis's stateful phase against
@@ -1222,7 +1242,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `/me` again, the first connect re-lists (events missed before it). A tenant switch
      (`workspace.tenant.open`) flushes every loaded slice (`notSaved`), unloads them and opens the
      tenant's last active workspace (an empty tenant gets a new one); losing the active tenant
-     switches to the first remaining one — 06-persistence-sync §1.4, §9.6.
+     switches to the first remaining one — 06-persistence-sync §1.4, §9.6. Amended by decision 319: an
+     empty tenant opens its empty state, no workspace is created.
 314. **Gone and lost on the sync path** (Defaulted; phase multi-workspace M3, calc-v2 A-7;
      amends the 404 sentence of 300). A 410 is read by its problem type: `checkpoint-expired`
      resets (§7.1 step 7), `workspace-gone` stops the engine for good (no pull, push, stream or
@@ -1236,7 +1257,7 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      backend lost it" (decision 79: recreated from the local tree), so a restarted backend still
      converges; lost access is the listing's, `role: null`'s or a 403's. Losing the last workspace
      of a tenant creates a new one (new id) until the shell's empty state (M5) — 06-persistence-sync
-     §7.1, §9.6.
+     §7.1, §9.6. Amended by decision 319: it opens the empty state.
 320. **Gone in document mode** (Defaulted; phase multi-workspace M5, calc-v2 A-7; extends 314).
      Document mode reads a `GET` or `PUT …/document` refused 410 `workspace-gone` or 403
      `not-member` as the sync engine does: it stops for good (no poll or push again, saves
@@ -1272,7 +1293,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
 111. **`ctx.call`.** Fixed allow-list of provision tools (`workspace.notify`, `.notify.cancel`,
      `workspace.people.list`) as caller `card:<id>`, own card only (`outsideScope`); iframe apps
      get the same list; it grows only by decision. Reaffirmed 2026-12-03: sign-in and account
-     screens sit outside the card tree, mounted before the workspace — 07-commands.
+     screens sit outside the card tree, mounted before the workspace — 07-commands. Amended by
+     decision 306: `workspace.notify.batch` joins the list.
 114. **Prefs are not undo steps.** Theme, layout and device prefs stay out of the audit log —
      07-commands.
 119. **Open vs `canResize`.** `workspace.nav.focus { open: true }` refused `notResizable` for a
@@ -1497,7 +1519,8 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      catalogue, literal or path values into `dataModel`, actions `render`, `updateData`,
      `userAction` (`ui` only, `lastAction`), React views only. HTML apps: a create with inline
      `html` and any domains confirms (`confirmWhen`); without domains none — 08-assistant,
-     07-commands, 02-card-types.
+     07-commands, 02-card-types. Superseded by decision 220: the `a2ui` views are framework-free, in
+     every shell.
 304. **Server-backed assistant tools** (Defaulted; calc-v2 A-3). Three generic pieces, no domain
      code: (1) a single-card action may declare `load(data, args, { cardId, signal })`, an async
      fetch whose JSON result `run(data, args, loaded)` adopts purely; the tool is async, rechecks the card
