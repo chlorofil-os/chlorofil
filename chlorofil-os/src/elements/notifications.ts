@@ -52,7 +52,7 @@ import {
 } from "@/shell-common/notifications";
 import { fill, localDateTime, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
-import { h, iconButton, type IconResolver } from "@/shell-common/dom";
+import { FOCUS_KEY_ATTR, h, iconButton, type IconResolver, keepFocus } from "@/shell-common/dom";
 import type { Part } from "./panel";
 import { openSheet, type Sheet, type SheetSources } from "./sheets";
 import type { InboxController } from "@/shell-common/inboxController";
@@ -304,6 +304,7 @@ function channelSection(options: ChannelSectionOptions): {
   const { api, target, connectors, strings, say, fail } = options;
   let channels: readonly Channel[] = [];
   let editing: string | null = null;
+  let form: { readonly id: string; readonly element: HTMLElement } | null = null;
   const list = h("ul", { class: "mt-2 flex flex-col gap-1" });
   const element = h(
     "section",
@@ -359,6 +360,7 @@ function channelSection(options: ChannelSectionOptions): {
           hoverSurface,
           focusRing,
         ),
+        [FOCUS_KEY_ATTR]: `edit:${channel.id}`,
       },
       strings.cancelEdit,
     );
@@ -389,7 +391,11 @@ function channelSection(options: ChannelSectionOptions): {
       h(
         "div",
         { class: "flex gap-2" },
-        primaryButton(strings.saveChannel, { "data-channel-save": "" }, "submit"),
+        primaryButton(
+          strings.saveChannel,
+          { "data-channel-save": "", [FOCUS_KEY_ATTR]: `edit:${channel.id}` },
+          "submit",
+        ),
         cancel,
       ),
     );
@@ -413,6 +419,11 @@ function channelSection(options: ChannelSectionOptions): {
     });
     return edit;
   };
+  /** The open edit form of `channel`, kept with its draft while the list is drawn again. */
+  const formOf = (channel: Channel) => {
+    if (form?.id !== channel.id) form = { id: channel.id, element: editForm(channel) };
+    return form.element;
+  };
   const row = (channel: Channel) => {
     const open = editing === channel.id;
     const edit = textButton(
@@ -421,7 +432,11 @@ function channelSection(options: ChannelSectionOptions): {
         editing = open ? null : channel.id;
         draw();
       },
-      { "data-channel-edit": "", "aria-expanded": String(open) },
+      {
+        "data-channel-edit": "",
+        "aria-expanded": String(open),
+        [FOCUS_KEY_ATTR]: `edit:${channel.id}`,
+      },
     );
     return h(
       "li",
@@ -445,23 +460,34 @@ function channelSection(options: ChannelSectionOptions): {
             : h("span", { class: "ml-2 text-xs text-muted-foreground" }, strings.channelOff),
         ),
         edit,
-        textButton(strings.testChannel, () => {
-          api
-            .testChannel(target, channel.id)
-            .then(() => say(fill(strings.testSent, { title: channel.title })), fail);
-        }),
-        textButton(strings.removeChannel, () => {
-          api.removeChannel(target, channel.id).then(reload, fail);
-        }),
+        textButton(
+          strings.testChannel,
+          () => {
+            api
+              .testChannel(target, channel.id)
+              .then(() => say(fill(strings.testSent, { title: channel.title })), fail);
+          },
+          { [FOCUS_KEY_ATTR]: `test:${channel.id}` },
+        ),
+        textButton(
+          strings.removeChannel,
+          () => {
+            api.removeChannel(target, channel.id).then(reload, fail);
+          },
+          { [FOCUS_KEY_ATTR]: `remove:${channel.id}` },
+        ),
       ),
-      open ? editForm(channel) : null,
+      open ? formOf(channel) : null,
     );
   };
   const draw = () => {
-    list.replaceChildren(
-      ...(channels.length === 0
-        ? [h("li", { class: "text-sm text-muted-foreground" }, options.empty)]
-        : channels.map(row)),
+    if (editing !== form?.id) form = null;
+    keepFocus(list, () =>
+      list.replaceChildren(
+        ...(channels.length === 0
+          ? [h("li", { class: "text-sm text-muted-foreground" }, options.empty)]
+          : channels.map(row)),
+      ),
     );
   };
   const choices = addableConnectors(connectors, target);

@@ -78,7 +78,15 @@ import {
   workspaceMenuGroups,
 } from "@/shell-common/workspaceMenu";
 import { dialogId } from "@/shell-common/dialog";
-import { h, iconButton, iconElement, type IconResolver, setAttrs } from "@/shell-common/dom";
+import {
+  FOCUS_KEY_ATTR,
+  h,
+  iconButton,
+  iconElement,
+  type IconResolver,
+  keepFocus,
+  setAttrs,
+} from "@/shell-common/dom";
 import { itemElement, openListMenu, openOnArrows } from "./menu";
 import { dropOnCrumb } from "./drag";
 import type { Part } from "./panel";
@@ -163,6 +171,7 @@ export function breadcrumb({
         title: label,
         "aria-haspopup": "menu",
         "aria-expanded": "false",
+        [FOCUS_KEY_ATTR]: `in:${owner.id}`,
         class: crumbSeparator,
       },
       iconElement({ name: "chevron-right" }, iconResolver, 12),
@@ -207,6 +216,7 @@ export function breadcrumb({
             title: strings.showHiddenPath,
             "aria-haspopup": "menu",
             "aria-expanded": "false",
+            [FOCUS_KEY_ATTR]: "more",
             class: crumbMore,
           },
           "…",
@@ -229,6 +239,7 @@ export function breadcrumb({
         {
           type: "button",
           "data-crumb": "",
+          [FOCUS_KEY_ATTR]: item.crumb.id,
           title: item.crumb.title,
           class: crumbClass,
         },
@@ -257,7 +268,7 @@ export function breadcrumb({
       const li = h("li", { class: "flex min-w-0 shrink-[8] items-center" });
       const crumb = h(
         "button",
-        { type: "button", title: node.title, class: crumbForward },
+        { type: "button", title: node.title, [FOCUS_KEY_ATTR]: node.id, class: crumbForward },
         node.title,
       );
       crumb.addEventListener("click", () => focus(node.id));
@@ -280,7 +291,7 @@ export function breadcrumb({
   };
   const refit = () => {
     folded = 0;
-    fit();
+    keepFocus(list, fit);
   };
   refit();
   let stopSpace = (): void => undefined;

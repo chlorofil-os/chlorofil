@@ -49,6 +49,32 @@ export function refill(el: Element, ...children: Child[]): void {
   );
 }
 
+/** Names a control over redraws that make it again (`keepFocus`). */
+export const FOCUS_KEY_ATTR = "data-focus-key";
+
+/**
+ * Runs `draw`, which replaces elements in `root`, and gives keyboard focus back to the control that
+ * had it: itself when it is still there, else the new one with its `FOCUS_KEY_ATTR`.
+ */
+export function keepFocus(root: HTMLElement, draw: () => void): void {
+  const focused = () => {
+    const { activeElement } = root.getRootNode() as Document | ShadowRoot;
+    return activeElement instanceof HTMLElement && root.contains(activeElement)
+      ? activeElement
+      : null;
+  };
+  const before = focused();
+  draw();
+  if (!before || focused()) return;
+  const key = before.getAttribute(FOCUS_KEY_ATTR);
+  const next = root.contains(before)
+    ? before
+    : key === null
+      ? null
+      : root.querySelector<HTMLElement>(`[${FOCUS_KEY_ATTR}="${CSS.escape(key)}"]`);
+  next?.focus({ preventScroll: true });
+}
+
 /** Glyphs for the names the shell draws itself, when the host resolves none. */
 const GLYPHS: Readonly<Record<string, string>> = {
   "panel-left-open": "☰",

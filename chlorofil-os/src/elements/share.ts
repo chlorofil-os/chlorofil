@@ -41,7 +41,7 @@ import {
   openModal,
   textButton,
 } from "@/shell-common/dialog";
-import { h } from "@/shell-common/dom";
+import { FOCUS_KEY_ATTR, h, keepFocus } from "@/shell-common/dom";
 
 /** What the Share dialog works with. */
 export interface ShareSources {
@@ -58,11 +58,12 @@ function roleSelect<R extends Role>(
   value: R,
   label: string,
   disabled: boolean,
+  focusKey: string,
   onChange: (role: R) => void,
 ): HTMLSelectElement {
   const select = h(
     "select",
-    { "aria-label": label, disabled, class: fieldSelect },
+    { "aria-label": label, disabled, [FOCUS_KEY_ATTR]: focusKey, class: fieldSelect },
     ...roles.map((role) => h("option", { value: role }, roleLabel(strings, role))),
   );
   select.value = value;
@@ -183,7 +184,9 @@ export function openShareDialog(
               const from = grant.inheritedFrom;
               const who = principalArgs(grant.principal);
               const editable = canShare && from === undefined;
-              const remove = textButton(strings.shareRemove);
+              const remove = textButton(strings.shareRemove, "secondary", {
+                [FOCUS_KEY_ATTR]: `remove:${grant.id}`,
+              });
               remove.disabled = !editable;
               remove.addEventListener(
                 "click",
@@ -210,6 +213,7 @@ export function openShareDialog(
                   grant.role,
                   fill(strings.shareRoleOf, { name }),
                   !editable || !who,
+                  `role:${grant.id}`,
                   (next) => {
                     if (who) void run("workspace.share.grant", { ...who, role: next });
                   },
@@ -220,7 +224,7 @@ export function openShareDialog(
           );
     let add: HTMLElement | null = null;
     if (canShare) {
-      const submit = textButton(strings.shareAdd, "primary");
+      const submit = textButton(strings.shareAdd, "primary", { [FOCUS_KEY_ATTR]: "add" });
       submit.type = "submit";
       submit.disabled = !email.value.trim();
       email.oninput = () => {
@@ -230,9 +234,17 @@ export function openShareDialog(
         "form",
         { class: "mt-3 flex items-center gap-2" },
         email,
-        roleSelect(strings, SHARE_ROLES, newRole, strings.shareNewRole, false, (next) => {
-          newRole = next;
-        }),
+        roleSelect(
+          strings,
+          SHARE_ROLES,
+          newRole,
+          strings.shareNewRole,
+          false,
+          "newRole",
+          (next) => {
+            newRole = next;
+          },
+        ),
         submit,
       );
       form.addEventListener("submit", addPerson);
@@ -251,7 +263,9 @@ export function openShareDialog(
             "ul",
             { class: "mt-2 flex flex-col gap-1" },
             ...links.map((link) => {
-              const revoke = textButton(strings.shareRevoke);
+              const revoke = textButton(strings.shareRevoke, "secondary", {
+                [FOCUS_KEY_ATTR]: `revoke:${link.id}`,
+              });
               revoke.disabled = !canShare;
               revoke.addEventListener("click", () => void revokeLink(link.id));
               return h(
@@ -272,15 +286,25 @@ export function openShareDialog(
           );
     const parts: HTMLElement[] = [list];
     if (canShare) {
-      const createButton = textButton(strings.shareCreateLink);
+      const createButton = textButton(strings.shareCreateLink, "secondary", {
+        [FOCUS_KEY_ATTR]: "createLink",
+      });
       createButton.addEventListener("click", () => void createLink());
       parts.push(
         h(
           "div",
           { class: "mt-3 flex flex-wrap items-center gap-2" },
-          roleSelect(strings, LINK_ROLES, linkRole, strings.shareLinkRole, false, (next) => {
-            linkRole = next;
-          }),
+          roleSelect(
+            strings,
+            LINK_ROLES,
+            linkRole,
+            strings.shareLinkRole,
+            false,
+            "linkRole",
+            (next) => {
+              linkRole = next;
+            },
+          ),
           expiry,
           createButton,
         ),
@@ -325,11 +349,14 @@ export function openShareDialog(
       : "";
     errorLine.hidden = !error;
     errorLine.textContent = error ?? "";
-    const active = deepActiveElement();
-    const redrawn = !!active && (people.contains(active) || linkAccess.contains(active));
-    drawPeople(canShare);
-    drawLinks(canShare);
-    if (redrawn && !active.isConnected) closeButton.focus();
+    const inLists = () => {
+      const active = deepActiveElement();
+      return !!active && (people.contains(active) || linkAccess.contains(active));
+    };
+    const redrawn = inLists();
+    keepFocus(people, () => drawPeople(canShare));
+    keepFocus(linkAccess, () => drawLinks(canShare));
+    if (redrawn && !inLists()) closeButton.focus();
   };
 
   copyButton.addEventListener("click", () => {

@@ -1524,6 +1524,484 @@ async function parityB() {
     );
   });
 
+  /** The seed with Epsilon a container in `data`, and its first child a note with invalid data. */
+  function containerSeed(data, invalidChild = false) {
+    const s = JSON.parse(seed());
+    const epsilon = s.tree.children[4];
+    epsilon.type = "container";
+    epsilon.data = data;
+    if (invalidChild) {
+      epsilon.children[0].type = "note";
+      epsilon.children[0].data = { text: 5 };
+    }
+    return JSON.stringify(s);
+  }
+
+  /**
+   * Registers `wcp-probe`: a container-like type whose recommended action, toolbar entry (an inline
+   * svg icon) and settings view (`ctx.confirm`, `ctx.reportError`) the F checks drive.
+   */
+  const registerProbe = (page) =>
+    page.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      if (core.getCardType("wcp-probe")) return;
+      const isObject = (d) => typeof d === "object" && d !== null && !Array.isArray(d);
+      const view = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
+      const any = { type: "object", properties: {}, additionalProperties: false };
+      window.__probe = { runs: [], confirmed: null, ctx: null, errors: [] };
+      window.__wc
+        .ws()
+        .addEventListener("chlorofil-view-error", (e) => window.__probe.errors.push(e.detail.size));
+      core.registerCardType({
+        type: "wcp-probe",
+        label: "Probe",
+        icon: { name: "folder" },
+        defaultData: () => ({ n: 1 }),
+        isValid: (d) => isObject(d) && typeof d.n === "number",
+        acceptsChildren: ["note"],
+        fields: true,
+        summarize: (data) => ({ text: String(data.n) }),
+        recommendedActions: (ctx) => {
+          const n = ctx.data.n;
+          return [
+            {
+              label: "Run it",
+              icon: { name: "plus" },
+              onClick: () => void window.__probe.runs.push(n),
+            },
+          ];
+        },
+        actions: {
+          bump: {
+            title: "Bump",
+            description: "Adds one.",
+            inputSchema: any,
+            annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+            run: (data) => ({ data: { n: data.n + 1 }, result: null }),
+          },
+        },
+        commands: {
+          toolbar: [
+            {
+              action: "bump",
+              label: "Bump",
+              icon: {
+                svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24"/></svg>',
+              },
+            },
+          ],
+        },
+        views: {
+          thumbnail: view,
+          full: view,
+          settings: {
+            mount: (container, ctx) => {
+              window.__probe.ctx = ctx;
+              return view.mount(container, ctx);
+            },
+          },
+        },
+      });
+    });
+  const createProbe = async (page, parentId = "root") => {
+    await registerProbe(page);
+    const made = await call(page, "workspace.card.create", {
+      parentId,
+      type: "wcp-probe",
+      title: "Probe",
+    });
+    if (made.isError) throw new Error(made.text);
+    return made.s.id;
+  };
+
+  await criterion("F1", { seed: containerSeed({ layout: "tabs" }, true) }, async ({ page }) => {
+    await call(page, "workspace.nav.focus", { cardId: ID.c5 });
+    await waitStage(page, ID.c5);
+    const shows = () =>
+      page.evaluate(() => window.__wc.all("[data-tab-panel] pre[data-invalid-data]").length > 0);
+    const invalid = await until(shows);
+    await page.locator("[data-tab-panel] [data-reset-data]").click();
+    await page.locator('dialog[data-dialog="reset-data"] [data-dialog-confirm]').click();
+    const replaced = await until(async () => !(await shows()));
+    await R.check(
+      "F1 resetting invalid data in the active tab shows the note's own view at once (spec 02-card-types §2.2)",
+      () => ({ ok: !!invalid && !!replaced, detail: J({ invalid, replaced }) }),
+    );
+  });
+
+  await criterion("F2", {}, async ({ page }) => {
+    const id = await createProbe(page);
+    await call(page, "workspace.nav.focus", { cardId: id });
+    await waitStage(page, id);
+    const button = page.locator('main [data-recommended-action="Run it"]');
+    await button.waitFor({ timeout: 3000 });
+    await call(page, "workspace.card.setData", { cardId: id, data: { n: 7 } });
+    await frames(page, 3);
+    await button.click();
+    const runs = await page.evaluate(() => window.__probe.runs);
+    await R.check(
+      "F2 a recommended action runs with the card's current data (spec 05-shell §4.2)",
+      () => ({ ok: J(runs) === "[7]", detail: J(runs) }),
+    );
+  });
+
+  await criterion("F3", {}, async ({ page }) => {
+    const id = await createProbe(page);
+    await call(page, "workspace.nav.focus", { cardId: id });
+    await waitStage(page, id);
+    const entry = page.locator(`main [data-type-entry="card.wcp-probe.bump"]`);
+    await entry.waitFor({ timeout: 3000 });
+    const own = await entry.locator('svg path[d="M0 0h24"]').count();
+    await entry.focus();
+    await page.keyboard.press("Enter");
+    await until(
+      async () => (await call(page, "workspace.card.get", { cardId: id })).s?.data?.n === 2,
+    );
+    await page.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      core.registerCommands({
+        types: ["wcp-probe"],
+        toolbar: [{ action: "bump", label: "Bump too", icon: { name: "plus" } }],
+      });
+    });
+    await frames(page, 3);
+    const focus = await focused(page);
+    await R.check(
+      "F3 a toolbar entry draws its own svg icon (spec 02-card-types §2.7) and keeps keyboard focus when the entries are drawn again",
+      () => ({ ok: own === 1 && focus?.label === "Bump", detail: J({ own, focus }) }),
+    );
+  });
+
+  await criterion(
+    "F4",
+    {
+      seed: containerSeed({
+        fieldsFor: {
+          "wcp-probe": {
+            type: "object",
+            properties: { points: { type: "integer", title: "Points" } },
+          },
+        },
+      }),
+    },
+    async ({ page }) => {
+      const id = await createProbe(page, ID.c5);
+      await call(page, "ui.settings.open", { cardId: id });
+      const field = page.locator(`[data-fields-form="${id}"] input[data-field="points"]`);
+      await field.waitFor({ timeout: 3000 });
+      await field.focus();
+      await page.evaluate(() => {
+        const { store } = window.__wc.ws();
+        store.dispatch({
+          type: "setSyncStatus",
+          status: {
+            state: "saved",
+            pending: 0,
+            conflicts: [],
+            access: { roles: { root: "viewer" } },
+          },
+        });
+      });
+      const disabled = await until(() => field.isDisabled());
+      await R.check(
+        "F4 the field form's controls are disabled as soon as the role drops to viewer (spec 03-views §3.4)",
+        () => ({ ok: !!disabled, detail: J({ id, disabled }) }),
+      );
+    },
+  );
+
+  await criterion("F5", {}, async ({ page }) => {
+    await call(page, "ui.card.dock", { cardId: ID.c3 });
+    const tile = page.locator(`main article[data-docked-tile][data-chlorofil-card="${ID.c3}"]`);
+    await tile.waitFor({ timeout: 3000 });
+    await settleAnimations(page);
+    const undock = page.getByRole("menuitem", { name: "Undock", exact: true });
+    const shown = () =>
+      undock.waitFor({ timeout: 2000 }).then(
+        () => true,
+        () => false,
+      );
+    await tile.locator("[data-tile-title]").click({ button: "right" });
+    const byContext = await shown();
+    await page.keyboard.press("Escape");
+    const dots = tile.locator(`[data-card-menu-button="${ID.c3}"]`);
+    const byButton = (await dots.count()) === 1;
+    if (byButton) await dots.click();
+    const inMenu = byButton && (await shown());
+    if (inMenu) await undock.click();
+    const undocked = await until(async () => (await ui(page)).docked === null);
+    await R.check(
+      "F5 the docked card's placeholder tile has its card menu by right-click and `⋮`; its Undock undocks the card (spec 05-shell §1.4)",
+      () => ({
+        ok: byContext && inMenu && !!undocked,
+        detail: J({ byContext, byButton, inMenu, undocked }),
+      }),
+    );
+  });
+
+  await criterion("F6", { viewport: { width: 1280, height: 500 } }, async ({ page }) => {
+    let last = null;
+    for (let i = 0; i < 40; i++) {
+      last = (
+        await call(page, "workspace.card.create", {
+          parentId: "root",
+          type: "note",
+          title: `Far ${i}`,
+        })
+      ).s?.id;
+    }
+    await call(page, "workspace.nav.focus", { cardId: "root" });
+    await call(page, "ui.panel.toggle", { open: true });
+    await call(page, "ui.tree.setExpanded", { cardId: "root", expanded: true });
+    await frames(page, 3);
+    await call(page, "workspace.nav.focus", { cardId: last });
+    await waitStage(page, last);
+    const seen = await until(() =>
+      page.evaluate((id) => {
+        const row = window.__wc.all(`#chlorofil-nav-panel [data-tree-id="${id}"]`).at(-1);
+        const r = row?.getBoundingClientRect();
+        return !!r && r.top >= 0 && r.bottom <= innerHeight;
+      }, last),
+    );
+    await R.check(
+      "F6 a focus change scrolls the card's row into view in the panel (spec 05-shell §2.3)",
+      () => ({ ok: seen === true, detail: J({ last, seen }) }),
+    );
+  });
+
+  await criterion("F7", {}, async ({ page }) => {
+    await call(page, "workspace.nav.focus", { cardId: ID.c5_1 });
+    await waitStage(page, ID.c5_1);
+    /** Presses `key` on `button`: the focused item's place in the menu it opened. */
+    const press = async (button, key) => {
+      await button.focus();
+      await page.keyboard.press(key);
+      await frames(page, 3);
+      const at = await page.evaluate(() => {
+        const a = window.__wc.active();
+        const menu = a?.closest('[role="menu"]');
+        if (!menu) return null;
+        const items = [...menu.querySelectorAll('[role^="menuitem"]')];
+        const index = items.indexOf(a);
+        return {
+          id: menu.id,
+          at: index === 0 ? "first" : index === items.length - 1 ? "last" : "",
+        };
+      });
+      const controls = await button.getAttribute("aria-controls");
+      await page.keyboard.press("Escape");
+      await frames(page, 2);
+      return {
+        at: at?.at ?? null,
+        controls: !!at?.id && controls === at.id,
+        after: await button.getAttribute("aria-controls"),
+      };
+    };
+    const out = {};
+    for (const [name, button] of [
+      ["workspace", page.getByRole("button", { name: "Workspace menu", exact: true }).first()],
+      ["crumb", page.locator('nav[aria-label="Card path"] button[aria-haspopup="menu"]').first()],
+    ]) {
+      out[`${name}Down`] = await press(button, "ArrowDown");
+      out[`${name}Up`] = await press(button, "ArrowUp");
+    }
+    await call(page, "workspace.nav.focus", { cardId: "root" });
+    await waitStage(page, "root");
+    const plus = page.locator('main button[aria-haspopup="menu"][aria-label^="Add"]').first();
+    out.plusDown = await press(plus, "ArrowDown");
+    out.plusUp = await press(plus, "ArrowUp");
+    await R.check(
+      "F7 Down opens the workspace, crumb and Plus menus on the first item, Up on the last; aria-controls names the open menu (spec 05-shell §3.2)",
+      () => ({
+        ok: Object.entries(out).every(
+          ([name, r]) =>
+            (name === "crumbDown"
+              ? r.at !== null
+              : r.at === (name.endsWith("Up") ? "last" : "first")) &&
+            r.controls &&
+            r.after === null,
+        ),
+        detail: J(out),
+      }),
+    );
+  });
+
+  await criterion("F8", {}, async ({ page }) => {
+    const id = await createProbe(page);
+    await call(page, "ui.settings.open", { cardId: id });
+    await until(() => page.evaluate(() => !!window.__probe.ctx));
+    await page.evaluate(() => {
+      void window.__probe.ctx
+        .confirm({ title: "Sure?", message: "Really", confirmLabel: "Yes" })
+        .then((yes) => (window.__probe.confirmed = yes));
+    });
+    const dialog = page.locator('dialog[data-dialog="view-confirm"]');
+    const asked = await dialog.waitFor({ timeout: 2000 }).then(
+      () => true,
+      () => false,
+    );
+    if (asked) await dialog.locator("[data-dialog-confirm]").click();
+    const confirmed = await until(() => page.evaluate(() => window.__probe.confirmed));
+    await page.evaluate(() => window.__probe.ctx.reportError(new Error("probe")));
+    const errors = await until(() =>
+      page.evaluate(() => (window.__probe.errors.length > 0 ? window.__probe.errors : null)),
+    );
+    await R.check(
+      "F8 a settings view's ctx.confirm asks, and its failure is reported (spec 03-views §1.2 rule 5, §1.7)",
+      () => ({
+        ok: asked && confirmed === true && J(errors) === J(["full"]),
+        detail: J({ asked, confirmed, errors }),
+      }),
+    );
+  });
+
+  await criterion("F9", {}, async ({ page }) => {
+    const id = await createProbe(page);
+    const templates = await call(page, "workspace.card.create", {
+      parentId: "root",
+      type: "templates",
+    });
+    await call(page, "workspace.card.create", {
+      parentId: templates.s?.id,
+      type: "note",
+      title: "Starter",
+    });
+    await call(page, "workspace.nav.focus", { cardId: id });
+    await waitStage(page, id);
+    const plus = page
+      .locator("main header button:has(svg)")
+      .and(page.locator('[aria-label^="Add"]'));
+    const popup = await until(() => plus.first().getAttribute("aria-haspopup"));
+    await plus.first().click();
+    await call(page, "workspace.card.rename", { cardId: id, title: "Probe 2" });
+    await frames(page, 2);
+    const expanded = await plus.first().getAttribute("aria-expanded");
+    await R.check(
+      "F9 Plus with one type and a template has aria-haspopup, and stays aria-expanded over a redraw (spec 05-shell §3.2)",
+      () => ({
+        ok: popup === "menu" && expanded === "true",
+        detail: J({ popup, expanded, templates: templates.isError ? templates.text : "ok" }),
+      }),
+    );
+  });
+
+  await criterion("F10", {}, async ({ page }) => {
+    const id = await createProbe(page);
+    for (const n of [2, 3]) {
+      await call(page, "workspace.card.setData", { cardId: id, data: { n } });
+    }
+    await call(page, "workspace.nav.focus", { cardId: id });
+    await waitStage(page, id);
+    await page.locator(`main header [data-card-menu-button="${id}"]`).first().click();
+    await page.getByRole("menuitem", { name: /^History/ }).click();
+    const restore = page.locator('[data-sheet="history"] [data-history-restore]');
+    await restore.first().waitFor({ timeout: 3000 });
+    const entry = await restore
+      .last()
+      .evaluate((el) => el.closest("[data-history-entry]").getAttribute("data-history-entry"));
+    const pressed = await restore.last().elementHandle();
+    await pressed.focus();
+    await page.keyboard.press("Enter");
+    const redrawn = await until(() => pressed.evaluate((el) => !el.isConnected));
+    const focus = await page.evaluate(
+      () =>
+        window.__wc.active()?.closest("[data-history-entry]")?.getAttribute("data-history-entry") ??
+        null,
+    );
+    await R.check(
+      "F10 Restore in a card's History keeps keyboard focus on that entry when the list is drawn again",
+      () => ({ ok: !!redrawn && focus === entry, detail: J({ redrawn, entry, focus }) }),
+    );
+  });
+
+  await criterion(
+    "F11",
+    {
+      seed: containerSeed({
+        fieldsFor: {
+          "wcp-late": {
+            type: "object",
+            properties: { points: { type: "integer", title: "Points" } },
+          },
+        },
+      }),
+    },
+    async ({ page }) => {
+      await page.evaluate(async () => {
+        const core = await import("/src/core/index.ts");
+        window.__loads = 0;
+        const thumbnail = {
+          mount: () => ({ update: () => undefined, unmount: () => undefined }),
+        };
+        const full = {
+          mount: (container, ctx) => {
+            const box = document.createElement("div");
+            box.dataset.lateView = "";
+            container.append(box);
+            const form = ctx.mountFields(box);
+            return {
+              update: () => undefined,
+              unmount: () => {
+                form.unmount();
+                box.remove();
+              },
+            };
+          },
+        };
+        core.registerCardType({
+          type: "wcp-late",
+          label: "Late",
+          icon: { name: "folder" },
+          defaultData: () => ({}),
+          isValid: (d) => typeof d === "object" && d !== null && !Array.isArray(d),
+          acceptsChildren: false,
+          fields: true,
+          summarize: () => ({}),
+          views: {
+            thumbnail,
+            full: () =>
+              ++window.__loads === 1
+                ? Promise.reject(new Error("offline"))
+                : Promise.resolve({ default: full }),
+          },
+        });
+      });
+      const made = await call(page, "workspace.card.create", {
+        parentId: ID.c5,
+        type: "wcp-late",
+        title: "Late",
+      });
+      const id = made.s?.id;
+      await call(page, "workspace.nav.focus", { cardId: id });
+      const reload = page.locator("main").getByRole("button", { name: "Reload card" });
+      const failed = await reload.waitFor({ timeout: 3000 }).then(
+        () => true,
+        () => false,
+      );
+      if (failed) await reload.click();
+      const field = page.locator('main [data-late-view] input[data-field="points"]');
+      const drawn = await field.waitFor({ timeout: 3000 }).then(
+        () => true,
+        () => false,
+      );
+      if (drawn) {
+        await field.fill("5");
+        await field.press("Tab");
+      }
+      const saved = await until(
+        async () =>
+          (await call(page, "workspace.card.get", { cardId: id })).s?.data?.fields?.points === 5,
+      );
+      await R.check(
+        "F11 Reload card loads a view again after its load failed (spec 03-views §1.2 rule 5), and ctx.mountFields in it draws the parent's field form, whose edit is saved (§3.4)",
+        () => ({
+          ok: failed && drawn && !!saved,
+          detail: J({ made: made.isError ? made.text : id, failed, drawn, saved }),
+        }),
+      );
+    },
+  );
+
   await criterion("BD1", { hash: `${DEMO}?dock=bottom` }, async ({ page }) => {
     await call(page, "ui.card.dock", { cardId: ID.c5, position: "bottom" });
     await call(page, "ui.card.dock", { cardId: ID.c3, position: "side" });

@@ -214,11 +214,13 @@ import {
 } from "@/shell-common/viewMount";
 import { invalidDataView } from "@/shell-common/invalidData";
 import {
+  FOCUS_KEY_ATTR,
   h,
   iconButton,
   iconElement,
   type IconButtonHandle,
   type IconResolver,
+  keepFocus,
   reconcile,
   setAttrs,
   refill,
@@ -1437,21 +1439,23 @@ export class ChlorofilCard extends ElementBase {
     const typedKey = JSON.stringify(typed.map((e) => [e.key, e.label, e.icon, e.disabledReason]));
     if (chrome.entries.dataset["entries"] !== typedKey) {
       chrome.entries.dataset["entries"] = typedKey;
-      chrome.entries.replaceChildren(
-        ...typed.map((entry) => {
-          const button = iconButton(
-            {
-              icon: entry.icon,
-              label: entry.label,
-              size: chrome.tile ? "xs" : "sm",
-              attrs: { "data-type-entry": entry.tool },
-              onClick: () => void registry.callTool(entry.tool, entry.args, "ui"),
-            },
-            this.#iconResolver,
-          );
-          button.setReason(entry.disabledReason);
-          return button.element;
-        }),
+      keepFocus(chrome.entries, () =>
+        chrome.entries.replaceChildren(
+          ...typed.map((entry) => {
+            const button = iconButton(
+              {
+                icon: entry.icon,
+                label: entry.label,
+                size: chrome.tile ? "xs" : "sm",
+                attrs: { "data-type-entry": entry.tool, [FOCUS_KEY_ATTR]: entry.key },
+                onClick: () => void registry.callTool(entry.tool, entry.args, "ui"),
+              },
+              this.#iconResolver,
+            );
+            button.setReason(entry.disabledReason);
+            return button.element;
+          }),
+        ),
       );
     }
     for (const el of chrome.entriesGroup) setAttrs(el, { hidden: typed.length === 0 });

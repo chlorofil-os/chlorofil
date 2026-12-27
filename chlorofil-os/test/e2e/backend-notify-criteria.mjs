@@ -888,6 +888,60 @@ async function notificationsSuite() {
     );
   }
 
+  if (want("S5")) {
+    await R.check(
+      "S5 the Web Components settings sheet keeps an open channel edit's draft when the list is read again (another channel removed), and Save returns focus to Edit",
+      async () => {
+        const channel = async (title) =>
+          (
+            await api("POST", "/me/notification-channels", "b", {
+              kind: "email",
+              title,
+              config: { address: "b@example.com" },
+            })
+          ).json();
+        const first = await channel("Draft one");
+        const second = await channel("Draft two");
+        const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+        contexts.add(context);
+        const page = await context.newPage();
+        captureConsole(page, log, "[WC] ");
+        await page.goto(
+          `${BASE_URL}${hostPage("wc")}?backend=${encodeURIComponent(FAKE_URL)}&ws=${WS}&poll=2&token=user:b`,
+          { waitUntil: "load" },
+        );
+        await page.locator("chlorofil-workspace [data-inbox-button]").waitFor({ timeout: 15000 });
+        await page.evaluate(() =>
+          document
+            .querySelector("chlorofil-workspace")
+            .commands.callTool("ui.notifications.open", {}, "ui"),
+        );
+        const mine = page.locator(
+          'chlorofil-workspace [data-sheet="notifications"] [data-section="channels"]',
+        );
+        const row = (id) => mine.locator(`[data-channel="${id}"]`);
+        await row(first.id).locator("[data-channel-edit]").click();
+        const name = row(first.id).locator("[data-edit-channel] input").first();
+        await name.fill("Kept draft");
+        await row(second.id).getByRole("button", { name: "Remove" }).click();
+        await row(second.id).waitFor({ state: "detached", timeout: 5000 });
+        const draft = await name.inputValue({ timeout: 2000 }).catch(() => null);
+        await row(first.id).locator("[data-channel-save]").press("Enter");
+        const back = await waitFor(
+          () =>
+            row(first.id)
+              .locator("[data-channel-edit]")
+              .evaluate((el) => el.getRootNode().activeElement === el),
+          3000,
+        );
+        await api("DELETE", `/me/notification-channels/${first.id}`, "b");
+        await context.close();
+        contexts.delete(context);
+        return { ok: draft === "Kept draft" && !!back, detail: J({ draft, back: !!back }) };
+      },
+    );
+  }
+
   /** A notification from A to `user` through the API. */
   const notifyApi = (user, kind, text) =>
     api("POST", `/workspaces/${WS}/notifications`, "a", {
