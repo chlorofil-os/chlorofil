@@ -23,20 +23,6 @@ import { CARD_TAG, ChlorofilCard } from "./card";
 import { h } from "@/shell-common/dom";
 import type { Part } from "./panel";
 
-/** Beside the stage (≥ 1024px), over the stage's body below its title bar (narrower), or below. */
-const FRAME = {
-  beside: "relative flex shrink-0",
-  overlay: "absolute inset-y-2 right-2 z-40 flex",
-  below: "relative flex w-full shrink-0",
-} as const;
-
-/** The card element inside the frame, per placement. */
-const CARD = {
-  beside: "block min-w-0 flex-1 rounded-lg shadow-sm",
-  overlay: "block min-w-0 flex-1 rounded-lg shadow-lg",
-  below: "block min-h-0 min-w-0 flex-1 rounded-lg shadow-sm",
-} as const;
-
 /** The dock: its card element, and where it goes in the layout. */
 export interface DockPart extends Part<ChlorofilCard> {
   /**
@@ -49,11 +35,12 @@ export interface DockPart extends Part<ChlorofilCard> {
 
 /**
  * The dock part; `setUp` gives the card element the workspace's properties (store, registry,
- * icons, wording, titles, actions, drag state, bridges) before it renders. The resize handle is a
- * vertical `separator` (side) or horizontal `separator` (bottom) with shell-common's
- * `attachResizeHandle` (drag preview, one save on release, arrows, Home / End, double click
- * resets); each save calls `ui.dock.setWidth` or `ui.dock.setHeight` clamped to `DOCK_WIDTH` or
- * `DOCK_HEIGHT`, through `controller`.
+ * icons, wording, titles, actions, drag state, bridges) before it renders. The card's `<aside>` has
+ * the place and the size (`dockPlace`); the card element and its holder take no box of their own.
+ * The resize handle, in the card's `resize` slot, is a vertical `separator` (side) or horizontal
+ * `separator` (bottom) with shell-common's `attachResizeHandle` (drag preview, one save on release,
+ * arrows, Home / End, double click resets); each save calls `ui.dock.setWidth` or
+ * `ui.dock.setHeight` clamped to `DOCK_WIDTH` or `DOCK_HEIGHT`, through `controller`.
  */
 export function dockPart(
   controller: DockController,
@@ -75,9 +62,12 @@ export function dockPart(
     "aria-valuemax": String(range.max),
     tabindex: "0",
     "data-dock-resize": "",
+    slot: "resize",
     class: below ? dockResizeHandleTop : dockResizeHandle,
   });
-  const frame = h("div", {}, handle, card);
+  card.className = "contents";
+  card.append(handle);
+  const frame = h("div", { class: "contents" }, card);
   let row: HTMLElement | null = null;
   let stage: ChlorofilCard | null = null;
   const draw = () => {
@@ -93,12 +83,11 @@ export function dockPart(
     if (card.getAttribute("dock-card-id") !== cardId) card.setAttribute("dock-card-id", cardId);
     const inOverlay = !below && overlay;
     const parent = inOverlay ? stage : row;
-    frame.className = below ? FRAME.below : inOverlay ? FRAME.overlay : FRAME.beside;
-    card.className = below ? CARD.below : inOverlay ? CARD.overlay : CARD.beside;
+    card.dockPlace = below
+      ? { at: "below", size: dockFrameHeight(height) }
+      : { at: inOverlay ? "overlay" : "beside", size: dockFrameWidth(width, inOverlay) };
     if (inOverlay) frame.slot = "overlay";
     else frame.removeAttribute("slot");
-    if (below) frame.style.height = dockFrameHeight(height);
-    else frame.style.width = dockFrameWidth(width, inOverlay);
     handle.setAttribute("aria-valuenow", String(below ? height : width));
     if (parent && frame.parentElement !== parent) parent.append(frame);
   };

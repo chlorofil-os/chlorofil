@@ -30,7 +30,8 @@
  * carrying `--chlorofil-tile-cols` and `-rows`) and, in a grid that lets it be resized (`tileGrid`,
  * set by its grid), shows the corner resize handle (shell-common/tileResize.ts, spec 05-shell
  * §1.6). The attribute `dock` makes the full frame the dock's (spec 05-shell §1.4): an `<aside>`
- * titled by an H2, Undock in place of Zoom out, its children in the dock's grid. The tile of the
+ * titled by an H2, Undock in place of Zoom out, its children in the dock's grid, placed and sized
+ * by `dockPlace`, with the slot `resize` for its resize handle. The tile of the
  * docked card is a placeholder (dimmed, "Docked", activating it switches to the dock), never a
  * second live view or a drag source. The full frame's body has the slot `overlay` (the dock below
  * 1024px). A full view's `ctx.confirm` and `ctx.pick` show the shell's confirmation dialog and menu
@@ -108,7 +109,9 @@ import {
   childNestRing,
   dangerRing,
   dockBody,
+  dockFrame,
   dockGrid,
+  dockPlacement,
   dockTabsBody,
   focusRing,
   stageBody,
@@ -272,6 +275,12 @@ export interface ViewBridges {
   readonly hold?: ContextHost["hold"];
 }
 
+/** Where the dock's frame sits (`dockPlacement`) and its CSS size: the height `below`, else the width. */
+export interface DockPlace {
+  readonly at: keyof typeof dockPlacement;
+  readonly size: string;
+}
+
 /** The parts a card's title bar updates on every store change. */
 interface Chrome {
   readonly icon: HTMLElement;
@@ -336,6 +345,7 @@ export class ChlorofilCard extends ElementBase {
   #ownStageController: StageController | undefined;
   #span: ResolvedTile = DEFAULT_TILE_SPAN;
   #tileGrid: TileGrid | undefined;
+  #dockPlace: DockPlace | undefined;
   /** Redraws the tile's resize handle (shown, its value) while the tile is rendered. */
   #syncResize: (() => void) | null = null;
   /** The span for the tile's view (`ctx.tile`, decision 215), kept in step with `#span`. */
@@ -518,10 +528,38 @@ export class ChlorofilCard extends ElementBase {
     this.#spanCell.set(this.#span);
   }
 
+  /** The dock (attribute `dock`): where its frame sits and its size (spec 05-shell §1.4). */
+  get dockPlace(): DockPlace | undefined {
+    return this.#dockPlace;
+  }
+  set dockPlace(place: DockPlace | undefined) {
+    this.#dockPlace = place;
+    this.#placeDock();
+  }
+
+  /** Puts `dockPlace` on the dock's frame, keeping the classes a drag over it shows. */
+  #placeDock(): void {
+    const frame = this.#frame;
+    const place = this.#dockPlace;
+    if (!frame || !place || !this.hasAttribute("dock")) return;
+    frame.classList.remove(...Object.values(dockPlacement).flatMap((names) => names.split(" ")));
+    frame.classList.add(...dockPlacement[place.at].split(" "));
+    frame.style.width = place.at === "below" ? "" : place.size;
+    frame.style.height = place.at === "below" ? place.size : "";
+  }
+
+  /**
+   * The dock's motion is its frame's (`#render`): its host has no box (elements/dock.ts).
+   */
   connectedCallback(): void {
     this.#render();
-    this.#stopMotion ??= cardMotion(this.#root, {
-      box: this,
+    if (!this.hasAttribute("dock")) this.#stopMotion ??= this.#motion(this);
+  }
+
+  /** The card move motion of this card's shadow root (decision 190), measured against `box`. */
+  #motion(box: HTMLElement): () => void {
+    return cardMotion(this.#root, {
+      box,
       scope: () => this.getAttribute("dock-card-id") ?? this.getAttribute("card-id") ?? "",
     });
   }
@@ -754,11 +792,13 @@ export class ChlorofilCard extends ElementBase {
     const { frame, chrome, box } = parts;
     const { recommended } = parts;
     this.#frame = frame;
+    this.#placeDock();
     this.#stops.push(
       adoptShellStyles(this.#root, frame, this.#config.cardStyleSheets),
       installTooltips({ host: frame, styled: shellStyled }),
     );
     this.#frameParent().append(frame);
+    if (this.hasAttribute("dock")) this.#stops.push(this.#motion(frame));
     this.#stops.push(this.#titles.bind(id, chrome.title));
     if (this.#inbound) this.#stops.push(createInboundEvents(frame, registry));
 
@@ -820,10 +860,9 @@ export class ChlorofilCard extends ElementBase {
       [DOCK_ATTR]: docked ? dockCardId : null,
       [DOCK_POSITION_ATTR]: dockPosition,
       "aria-labelledby": headingId,
-      class: docked
-        ? "flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground"
-        : stageFrame,
+      class: docked ? dockFrame : stageFrame,
     });
+    if (docked) frame.append(h("slot", { name: "resize" }));
     const title = new EditableTitle({
       className: "text-2xl font-semibold",
       label: strings.titleLabel,

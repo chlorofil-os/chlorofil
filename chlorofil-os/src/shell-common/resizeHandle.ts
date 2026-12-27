@@ -73,8 +73,8 @@ export function resizeKeyWidth(
 }
 
 /**
- * Wires `handle` (a child of the frame it resizes) for pointer, key and double-click resizing;
- * returns the function that removes the listeners. A drag starts from the frame's shown size.
+ * Wires `handle` (a child of the frame it resizes, or slotted into one) for pointer, key and
+ * double-click resizing; returns the function that removes the listeners. A drag starts from the frame's shown size.
  */
 export function attachResizeHandle(handle: HTMLElement, options: ResizeHandleOptions): () => void {
   const { range, edge } = options;
@@ -91,7 +91,7 @@ export function attachResizeHandle(handle: HTMLElement, options: ResizeHandleOpt
     if (e.button !== 0) return;
     e.preventDefault();
     handle.setPointerCapture(e.pointerId);
-    const frame = handle.parentElement?.getBoundingClientRect();
+    const frame = (handle.assignedSlot ?? handle).parentElement?.getBoundingClientRect();
     const from = (vertical ? frame?.height : frame?.width) ?? options.width();
     drag = { at: vertical ? e.clientY : e.clientX, from };
   };
