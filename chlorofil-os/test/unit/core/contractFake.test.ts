@@ -151,6 +151,67 @@ describe("private paths on card writes (spec 06-persistence-sync §9.4)", () => 
   });
 });
 
+describe("private paths on a create (spec 06-persistence-sync §9.4)", () => {
+  const cards = `/workspaces/${WS}/cards`;
+  /** A workspace of owner `a` with editor `b`, `/secret` of type `vault` owner-only. */
+  const vaults = async (...flags: string[]) => {
+    await start("--levels", "L0,L1,L2,L4", ...flags);
+    await createWorkspace();
+    await grant("b", "editor");
+    const schemas = await api("a", "GET", `/workspaces/${WS}/schemas`);
+    const types = { vault: { privatePaths: [{ path: "/secret", level: "owner" }] } };
+    const put = await api(
+      "a",
+      "PUT",
+      `/workspaces/${WS}/schemas`,
+      { types },
+      { "If-Match": schemas.etag },
+    );
+    expect(put.status).toBe(200);
+  };
+  const ownerReads = async (id: string) => {
+    const read = await api("a", "GET", `${cards}/${id}`);
+    return (read.body["records"] as { data: unknown }[] | undefined)?.[0]?.data;
+  };
+
+  it("ignores an editor's value there, on POST …/cards and on its replay", async () => {
+    await vaults();
+    const sent = card(CARD, { secret: "mine", n: 1 });
+    expect((await api("b", "POST", cards, sent)).status).toBe(201);
+    expect(await ownerReads(CARD)).toEqual({ n: 1 });
+    const replayed = await api("b", "POST", cards, sent);
+    expect([replayed.status, replayed.body["data"]]).toEqual([200, { n: 1 }]);
+  });
+
+  it("ignores an editor's value there on a push, and on the same create pushed again", async () => {
+    await vaults();
+    const push = (mutationId: string) =>
+      api("b", "POST", `/workspaces/${WS}/sync/push`, {
+        mutations: [{ mutationId, baseRev: null, record: card(CARD, { secret: "mine", n: 1 }) }],
+      });
+    expect((await push(CARD)).body["applied"]).toHaveLength(1);
+    expect(await ownerReads(CARD)).toEqual({ n: 1 });
+    expect((await push(OTHER)).body["applied"]).toHaveLength(1);
+  });
+
+  it("keeps an owner's value, also in an import that runs as a job", async () => {
+    await vaults("--features", "import,importAsync");
+    await api("a", "POST", cards, card(CARD, { secret: "s3" }));
+    expect(await ownerReads(CARD)).toEqual({ secret: "s3" });
+    const read = await api("a", "GET", `/workspaces/${WS}/document`);
+    const tree = read.body["tree"] as { children: object[] };
+    const added = { ...card(OTHER, { secret: "new" }), children: [] };
+    const file = {
+      format: "chlorofil.workspace",
+      exportedAt: new Date().toISOString(),
+      tree: { ...tree, children: [...tree.children, added] },
+    };
+    const job = await api("a", "POST", `/workspaces/${WS}/import`, file, { "If-Match": read.etag });
+    expect(job.status).toBe(202);
+    await expect.poll(() => ownerReads(OTHER), { timeout: 5000 }).toEqual({ secret: "new" });
+  });
+});
+
 describe("the caller's root role on a workspace (spec 06-persistence-sync §5.5)", () => {
   it("is on the create's answer and on every listed workspace at L4", async () => {
     await start("--levels", "L0,L1,L4");

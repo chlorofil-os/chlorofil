@@ -99,7 +99,7 @@
  * 06-persistence-sync §9.4, decision 165): at L4 a published type's `privatePaths` are removed from
  * every record answered to a caller whose role on the card is below the path's `level` (card reads,
  * pull, stream, document, export, history), and such a caller's write keeps the stored value at the
- * path. A schemas write needs `editor` on the root at L4.
+ * path (a create stores none). A schemas write needs `editor` on the root at L4.
  *
  * L5 (spec 06-persistence-sync §10, decision 164): `POST …/blobs` stores the raw body (its
  * `Content-Type` without parameters as `mime`, `application/octet-stream` when it is no MIME
@@ -383,13 +383,33 @@ function privatePathsOf(ws, type) {
   return Array.isArray(paths) ? paths : [];
 }
 
-/** The private paths of `record` that `user` may not see (L4: role below the path's level). */
-function hiddenPaths(ws, user, record) {
+/**
+ * The private paths of `record` that `user` may not see (L4: role below the path's level); `path`
+ * as in `access`.
+ */
+function hiddenPaths(ws, user, record, path) {
   if (!SHARE || !record || record.deleted) return [];
   const paths = privatePathsOf(ws, record.type);
   if (paths.length === 0) return [];
-  const role = roleOf(ws, user, record.id);
+  const { role } = access(ws, user, record.id, path);
   return paths.filter((p) => !role || RANK[role] < RANK[p.level]);
+}
+
+/**
+ * The `data` a write of `fields` to card `id` by `user` stores: at the private paths they may not
+ * see, the live `prior` record's values, or nothing on a create (its role is the parent's).
+ */
+function writableData(ws, user, id, fields, prior) {
+  const live = prior && !prior.deleted;
+  const hidden = live
+    ? hiddenPaths(ws, user, prior)
+    : hiddenPaths(ws, user, { id, type: fields.type }, [id, ...lineage(ws, fields.parentId)]);
+  let data = fields.data;
+  for (const p of hidden) {
+    const tokens = tokensOf(p.path);
+    data = withValueAt(data, tokens, live ? valueAt(prior.data, tokens) : undefined);
+  }
+  return data;
 }
 
 /** `record` as `user` may read it: its private paths above the user's role removed. */
@@ -474,12 +494,7 @@ function writeRecord(ws, id, input, stamps) {
   for (const k of STAMPS) delete fields[k];
   const prior = ws.records.get(id);
   const live = prior && !prior.deleted;
-  if (live && "data" in fields) {
-    for (const p of hiddenPaths(ws, writer, prior)) {
-      const tokens = tokensOf(p.path);
-      fields.data = withValueAt(fields.data, tokens, valueAt(prior.data, tokens));
-    }
-  }
+  if ("data" in fields) fields.data = writableData(ws, writer, id, fields, prior);
   if (live) {
     const changed = Object.keys(fields).some((k) => !sameJson(prior[k], fields[k]));
     const dropped =
@@ -1113,14 +1128,15 @@ function importWorkspace(req, wsId, file, user) {
 const jobs = new Map();
 
 /**
- * A job that runs `work` about 50ms later: `queued` until then, `succeeded` with its result, or
- * `failed` with the Problem it throws.
+ * A job that runs `work` as `user` about 50ms later: `queued` until then, `succeeded` with its
+ * result, or `failed` with the Problem it throws.
  */
 function startJob(user, work) {
   const at = now();
   const job = { id: randomUUID(), user: user ?? null, status: "queued", createdAt: at, updatedAt: at };
   jobs.set(job.id, job);
   setTimeout(() => {
+    writer = job.user;
     try {
       job.result = work();
       job.status = "succeeded";
@@ -1128,6 +1144,8 @@ function startJob(user, work) {
       if (!(error instanceof Problem)) throw error;
       job.problem = { type: `urn:chlorofil:problem:${error.slug}`, title: error.title, status: error.status, ...error.extra };
       job.status = "failed";
+    } finally {
+      writer = null;
     }
     job.updatedAt = now();
   }, 50);
@@ -1287,6 +1305,7 @@ function createCard(ws, body, user) {
   fields.capabilities ??= {};
   const existing = ws.records.get(body.id);
   if (existing) {
+    fields.data = writableData(ws, user, body.id, fields, existing);
     const same =
       !existing.deleted &&
       Object.keys(fields).every((k) => sameJson(existing[k], fields[k]));
@@ -1591,7 +1610,8 @@ function applyMutation(ws, m, user) {
       return conflict();
     }
     if (existing && !lww && baseRev !== existing.rev) {
-      if (baseRev === null && sameContent(existing, fields)) {
+      const data = writableData(ws, user, id, fields, existing);
+      if (baseRev === null && sameContent(existing, { ...fields, data })) {
         return ["applied", { mutationId, id, rev: existing.rev }];
       }
       return conflict();
