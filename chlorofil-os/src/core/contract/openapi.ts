@@ -125,7 +125,7 @@ export interface paths {
      * Create a card. Idempotent on `id`.
      * @description Same id with identical content returns 200 with the existing record; different content
      *     returns 409 id-conflict. Placement rules (spec 06-persistence-sync): a parent with `canAddChildren`
-     *     false → parent-closed; for published types, `allowedParents` → type-not-accepted,
+     *     false → parent-closed, except a `link` into a `dock` card (its tab); for published types, `allowedParents` → type-not-accepted,
      *     `maxChildren` / `maxPerParent` → parent-full, `singleton` → singleton-exists.
      */
     post: operations["createCard"];
@@ -184,7 +184,8 @@ export interface paths {
      * @description A new `orderKey` under the same parent is a reorder. Placement rules (spec 06-persistence-sync): the
      *     card's `canMove` false or its parent's `canMoveChildren` false → card-immovable; to
      *     another parent, the card's `canMoveOut` false or its parent's `canMoveChildrenOut` false →
-     *     card-kept, a destination with `canAddChildren` false → parent-closed, and for published
+     *     card-kept, a destination with `canAddChildren` false → parent-closed (a `link` into a `dock` card,
+     *     its tab, is taken), and for published
      *     types type-not-accepted (`acceptsChildren`, `allowedParents`) and parent-full.
      */
     post: operations["moveCard"];
