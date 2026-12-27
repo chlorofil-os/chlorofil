@@ -826,7 +826,7 @@ export class ChlorofilWorkspace extends ElementBase {
     }
     const header = workspaceMenu(sources, { header: true });
     const parts: Record<
-      "toggle" | "path" | "actions" | "menu" | "header" | "nav" | "banner" | "toasts",
+      "toggle" | "path" | "actions" | "menu" | "header" | "nav" | "toasts",
       Part
     > = {
       toggle: panelToggle(sources),
@@ -835,20 +835,18 @@ export class ChlorofilWorkspace extends ElementBase {
       menu: workspaceMenu(sources),
       header,
       nav: navPanel({ ...sources, header: header.element }),
-      banner: saveBanner(sources, this.#holds),
       toasts: toastStack(toasts, strings, this.#iconResolver),
     };
-    stops.push(() => {
+    const banner = saveBanner(sources, this.#holds);
+    stops.push(banner.dispose, () => {
       for (const part of Object.values(parts)) part.dispose();
     });
     const toggle = parts.toggle.element;
     const path = parts.path.element;
     const menu = parts.menu.element;
     const nav = parts.nav.element;
-    const banner = parts.banner.element;
     const toastsElement = parts.toasts.element;
     stops.push(joinModals(toastsElement, this.#root));
-    banner.slot = "banner";
 
     frame.setAttribute("data-chlorofil-workspace", "");
     for (const [name, value] of Object.entries(dragStyleOf(this.#options.chrome))) {
@@ -870,7 +868,7 @@ export class ChlorofilWorkspace extends ElementBase {
         path.className = "min-w-0 overflow-hidden";
         leading.replaceChildren(toggle, barSeparator(), path, barSeparator());
         trailing.replaceChildren(barSeparator(), ...(bell ? [bell.part.element] : []), menu);
-        stage.replaceChildren(leading, trailing, banner);
+        stage.replaceChildren(leading, trailing, ...banner.nodes());
         const row = h("div", { class: "flex min-h-0 flex-1 gap-2" }, nav, stage);
         if (bottomDock) {
           const column = h("div", { class: "flex min-h-0 flex-1 flex-col gap-2" }, row);
@@ -915,7 +913,7 @@ export class ChlorofilWorkspace extends ElementBase {
             ...(bell ? [bell.part.element] : []),
             menu,
           ),
-          banner,
+          ...banner.nodes(),
         ),
         h("div", { class: "flex min-h-0 flex-1" }, nav, area),
         live,

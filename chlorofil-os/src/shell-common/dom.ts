@@ -49,6 +49,33 @@ export function refill(el: Element, ...children: Child[]): void {
   );
 }
 
+/** An element that is in the tree only while it shows (`placed`). */
+export interface Placed {
+  /** What stands in the element's place now: append it where the element goes. */
+  readonly node: () => ChildNode;
+  /** Puts the element in its place, or takes it out of the tree. */
+  readonly show: (shown: boolean) => void;
+}
+
+/**
+ * `el` as a part a toolbar, section or bar leaves out while there is nothing to show, as the
+ * framework shells do (a hidden one is still found by its role); a comment keeps its place. Not
+ * shown at first.
+ */
+export function placed(el: Element): Placed {
+  const mark = document.createComment("");
+  let at: ChildNode = mark;
+  return {
+    node: () => at,
+    show: (shown) => {
+      const next = shown ? el : mark;
+      if (next === at) return;
+      at.replaceWith(next);
+      at = next;
+    },
+  };
+}
+
 /** Names a control over redraws that make it again (`keepFocus`). */
 export const FOCUS_KEY_ATTR = "data-focus-key";
 

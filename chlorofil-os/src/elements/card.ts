@@ -221,6 +221,8 @@ import {
   type IconButtonHandle,
   type IconResolver,
   keepFocus,
+  type Placed,
+  placed,
   reconcile,
   setAttrs,
   refill,
@@ -278,16 +280,16 @@ interface Chrome {
   readonly summaryBadge: HTMLElement;
   /** The type's toolbar entries and their divider (spec 05-shell §4.11). */
   readonly entries: HTMLElement;
-  readonly entriesGroup: readonly Element[];
+  readonly entriesGroup: readonly Placed[];
   readonly title: EditableTitle;
   readonly add: IconButtonHandle;
-  readonly addGroup: readonly Element[];
-  /** Share (full only) and `⋮` (with `actions`); their group hides when both do. */
-  readonly share?: IconButtonHandle;
+  readonly addGroup: readonly Placed[];
+  /** Share (full only) and `⋮` (with `actions`); their group is left out when both are. */
+  readonly share?: IconButtonHandle & { readonly place: Placed };
   readonly menu?: IconButtonHandle;
-  readonly middleGroup: readonly Element[];
+  readonly middleGroup: readonly Placed[];
   readonly last: IconButtonHandle;
-  readonly lastGroup: readonly Element[];
+  readonly lastGroup: readonly Placed[];
   /** A tile's bar: the number is the subtle one, and the rollup count shows (decision 181). */
   readonly tile?: { readonly count: HTMLElement; readonly titleId: string };
   readonly uuid?: HTMLElement;
@@ -846,7 +848,7 @@ export class ChlorofilCard extends ElementBase {
     );
     const add = this.#addButton(id, "sm");
     const typed = h("div", { class: "flex items-center gap-0.5" });
-    const entriesGroup = [typed, toolbarDivider(false)];
+    const entriesGroup = [placed(typed), placed(toolbarDivider(false))];
     const leadBadge = h("span", { class: "contents" });
     const share: IconButtonHandle = iconButton(
       {
@@ -871,10 +873,11 @@ export class ChlorofilCard extends ElementBase {
           },
       resolver,
     );
-    const addGroup = [add.element, toolbarDivider(false)];
-    const middle = h("div", { class: "flex items-center gap-0.5" }, share.element, menu?.element);
-    const middleGroup = [middle];
-    const lastGroup = [toolbarDivider(false), last.element];
+    const addGroup = [placed(add.element), placed(toolbarDivider(false))];
+    const sharePlace = placed(share.element);
+    const middleBox = { class: "flex items-center gap-0.5" };
+    const middleGroup = [placed(h("div", middleBox, sharePlace.node(), menu?.element))];
+    const lastGroup = [placed(toolbarDivider(false)), placed(last.element)];
     const uuidLine = h(
       "div",
       { class: "flex min-w-0 items-center gap-1 [&[hidden]]:hidden" },
@@ -957,7 +960,7 @@ export class ChlorofilCard extends ElementBase {
       title,
       add,
       addGroup,
-      share,
+      share: { ...share, place: sharePlace },
       ...(menu ? { menu } : {}),
       middleGroup,
       last,
@@ -1026,7 +1029,7 @@ export class ChlorofilCard extends ElementBase {
     const count = h("span", { "data-tile-count": "", class: tileCount });
     const add = this.#addButton(id, "xs");
     const typed = h("div", { class: "flex items-center" });
-    const entriesGroup = [typed, toolbarDivider(true)];
+    const entriesGroup = [placed(typed), placed(toolbarDivider(true))];
     const leadBadge = h("span", { class: "contents" });
     const menu = this.#menuButton(id, "xs");
     const last = iconButton(
@@ -1038,9 +1041,9 @@ export class ChlorofilCard extends ElementBase {
       },
       this.#iconResolver,
     );
-    const addGroup = [add.element, toolbarDivider(true)];
-    const middleGroup = menu ? [menu.element] : [];
-    const lastGroup = [toolbarDivider(true), last.element];
+    const addGroup = [placed(add.element), placed(toolbarDivider(true))];
+    const middleGroup = menu ? [placed(menu.element)] : [];
+    const lastGroup = [placed(toolbarDivider(true)), placed(last.element)];
     const box = h("div", { class: VIEW_BOX });
     frame.append(
       h(
@@ -1287,7 +1290,7 @@ export class ChlorofilCard extends ElementBase {
     this.#stops.push(store.subscribe(draw), onCardTypesChanged(draw));
   }
 
-  #toolbar(compact: boolean, ...items: Element[]): HTMLElement {
+  #toolbar(compact: boolean, ...items: (Element | Placed)[]): HTMLElement {
     return h(
       "div",
       {
@@ -1295,7 +1298,7 @@ export class ChlorofilCard extends ElementBase {
         "aria-label": this.#config.strings.cardToolbar,
         class: cardToolbar(compact),
       },
-      ...items,
+      ...items.map((item) => (item instanceof Element ? item : item.node())),
     );
   }
 
@@ -1461,7 +1464,7 @@ export class ChlorofilCard extends ElementBase {
         ),
       );
     }
-    for (const el of chrome.entriesGroup) setAttrs(el, { hidden: typed.length === 0 });
+    for (const part of chrome.entriesGroup) part.show(typed.length > 0);
     if (chrome.tile) {
       const { count, titleId } = chrome.tile;
       this.#frame?.setAttribute(
@@ -1503,19 +1506,19 @@ export class ChlorofilCard extends ElementBase {
         "aria-expanded": many ? "false" : null,
       });
     }
-    for (const el of chrome.addGroup) setAttrs(el, { hidden: !add.shown });
+    for (const part of chrome.addGroup) part.show(add.shown);
     if (chrome.share) {
       chrome.share.setReason(share.reason);
-      setAttrs(chrome.share.element, { hidden: !share.shown });
+      chrome.share.place.show(share.shown);
     }
     chrome.menu?.setReason(toolReason(registry, strings, "ui.cardMenu.open", { cardId: node.id }));
     const middle = (chrome.share !== undefined && share.shown) || chrome.menu !== undefined;
-    for (const el of chrome.middleGroup) setAttrs(el, { hidden: !middle });
+    for (const part of chrome.middleGroup) part.show(middle);
     if (!chrome.docked) chrome.last.setReason(last.reason);
     const lastShown = chrome.docked === true || last.shown;
-    for (const el of chrome.lastGroup) setAttrs(el, { hidden: !lastShown });
-    const [lastDivider] = chrome.lastGroup;
-    if (lastDivider && !middle) setAttrs(lastDivider, { hidden: true });
+    const [lastDivider, lastButton] = chrome.lastGroup;
+    lastDivider?.show(lastShown && middle);
+    lastButton?.show(lastShown);
   }
 
   /**

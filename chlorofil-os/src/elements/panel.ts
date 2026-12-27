@@ -78,6 +78,8 @@ import {
   iconElement,
   type IconButtonHandle,
   type IconResolver,
+  type Placed,
+  placed,
   reconcile,
   setAttrs,
 } from "@/shell-common/dom";
@@ -161,12 +163,13 @@ interface RowElement extends HTMLElement {
   chlorofilDrawn?: string;
 }
 
-/** One section of the panel: its heading, its tree and how to redraw them. */
+/** One section of the panel: its heading, its tree (left out while collapsed), its redraw. */
 interface Section {
-  readonly element: HTMLElement;
   readonly tree: HTMLElement;
   readonly heading: HTMLButtonElement;
   readonly draw: (state: WorkspaceState, shows: boolean) => void;
+  /** Its place among the sections: left out while it is hidden. */
+  readonly place: Placed;
 }
 
 const plain = (e: KeyboardEvent) => !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
@@ -207,6 +210,7 @@ function section(
     "aria-multiselectable": multiselect ? "true" : null,
     class: treeList,
   });
+  const treePlace = placed(tree);
   /**
    * The shell selection (spec 05-shell §2.3, decision 157): Cards only, among one parent's rows.
    */
@@ -216,8 +220,9 @@ function section(
     "section",
     { "aria-labelledby": `${treeId}-label`, class: "mt-2 first:mt-0" },
     h("h2", { id: `${treeId}-label` }, heading),
-    tree,
+    treePlace.node(),
   );
+  const place = placed(element);
   const rows = new Map<string, RowElement>();
   let shownRows: readonly TreeRow[] = [];
   let activeId: CardId | undefined;
@@ -347,7 +352,7 @@ function section(
     lastState = state;
     collapsed = state.ui.collapsedSections?.includes(name) ?? false;
     const all = shows ? rowsOf(state) : [];
-    element.hidden = hideEmpty && all.length === 0;
+    place.show(!hideEmpty || all.length > 0);
     setAttrs(heading, { "aria-expanded": String(!collapsed) });
     heading.replaceChildren(
       iconElement(
@@ -358,7 +363,7 @@ function section(
       ),
       title,
     );
-    tree.hidden = collapsed;
+    treePlace.show(!collapsed);
     const refocused = state.ui.focusId !== lastFocus;
     if (refocused) {
       lastFocus = state.ui.focusId;
@@ -433,7 +438,7 @@ function section(
   heading.addEventListener("click", () =>
     call(registry, "ui.panel.setSection", { section: name, collapsed: !collapsed }),
   );
-  return { element, tree, heading, draw };
+  return { tree, heading, draw, place };
 }
 
 /**
@@ -460,6 +465,7 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
     event.stopPropagation();
     controller.toggle(false);
   });
+  const scrimPlace = placed(scrim);
   const hide = iconButton(
     {
       icon: "panel-left-close",
@@ -513,7 +519,7 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
     h(
       "div",
       { class: cn("min-h-0 flex-1 overflow-y-auto mr-2 px-1 pb-2", scrollArea) },
-      ...sections.map((s) => s.element),
+      ...sections.map((s) => s.place.node()),
     ),
   );
   const resize = h("div", {
@@ -573,7 +579,7 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
       peeking ? strings.keepPanelOpen : strings.hidePanel,
       peeking ? "panel-left-open" : "panel-left-close",
     );
-    scrim.hidden = !(view.floating && !view.peek);
+    scrimPlace.show(view.floating && !view.peek);
     leaving?.();
   };
 
@@ -623,7 +629,7 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
 
   drawFrame();
   drawTrees();
-  const element = h("div", { class: "contents" }, scrim, container);
+  const element = h("div", { class: "contents" }, scrimPlace.node(), container);
   const offPanel = controller.subscribe(onChange);
   const stopMotion = sections.map((each) => cardMotion(each.tree));
   let seen: readonly unknown[] = [];
