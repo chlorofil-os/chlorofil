@@ -285,7 +285,7 @@ Enforced on create, move (a reorder is a move) and push (decision 95). Cycle, ro
 `canDelete` and record flags always; type rules only for types published by `PUT …/schemas`
 (else the client reducer guards). `card-kept`: card `canMoveOut: false` or parent
 `canMoveChildrenOut: false` on a leave. `card-immovable`: parent `canMoveChildren: false`.
-`parent-closed`: into a `canAddChildren: false` or locked card. `parent-full`: `maxChildren` /
+`parent-closed`: into a `canAddChildren: false` or locked card (a `link` into the `dock` card, its tab, is taken). `parent-full`: `maxChildren` /
 `maxPerParent`. `singleton-exists`: `singleton`. `type-not-accepted`: `allowedParents`,
 `acceptsChildren`. `canCopy` is not a server rule.
 
