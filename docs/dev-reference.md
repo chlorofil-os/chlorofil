@@ -150,6 +150,7 @@ suite opens `BASE_URL + hostPage("<name>")`, and a new shell's host page is one 
   written for `wc` run only when `wc` is named; the React ones run on every other named host.
 - A React-only suite calls `await suiteShell()` from lib.mjs (default `react`; a run naming
   several hosts has one Vitest project per host) and opens `appUrl(hash)`, which `openStage` uses too.
+  With `E2E_SHELL=wc` it reaches the shadow roots and `window.__chlorofil` through `wcBridge.mjs`.
 - Checks on a production build of the React app (the layout variants, the `backend-dev` build,
   the Rose theme build) stay on it.
 
@@ -179,10 +180,10 @@ Host ports are published on loopback only: 127.0.0.1:9000 (`web`) and 127.0.0.1:
 
 ## CI
 
-`.github/workflows/ci.yml` runs fourteen parallel jobs, none waiting on another: `check`,
+`.github/workflows/ci.yml` runs sixteen parallel jobs, none waiting on another: `check`,
 Schemathesis against the contract fake, the browser suites in four shards (balanced by
 `test/e2e/shard.mjs` on the suites' last durations, `E2E_JOBS=3`) and `shell-suites` with `E2E_SHELL`
-set to `vue`, `svelte`, `solid` and `lit`, two shards each. A failing e2e job uploads
+set to `wc`, `vue`, `svelte`, `solid` and `lit`, two shards each. A failing e2e job uploads
 `test/e2e/out/`; a newer push to the same ref cancels a running run. A `v*` tag adds the `publish`
 job once the others pass.
 

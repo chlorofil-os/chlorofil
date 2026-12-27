@@ -39,17 +39,21 @@ host page. Every host page:
    `store`, `options` and `focusCard` plus `window.__chlorofil.assistant`. A native shell's host
    page gives `window.__chlorofil` as `react` does.
 
-Suites that open the `wc` host page, through the registry (`hostPage("wc")`; others run on `react`
-only): the four `backend-*`, `trash`, `activity-bin`, `lifecycle`, `history-backend`, `canvas`,
-`dock-tabs`, `drag-drop`, `files-blobs`, `highlight`, `icons-layout`, `layouts-selection`, `motion`,
-`motion-scale`, `multi-workspace`, `panel-resize`, `placement-rules`, `read-provision`,
-`shell-fixes`, `shortcuts-card`, `small-gaps`, `tabs-layout`, `tenancy`, `tile-preview`,
-`tile-shapes`, `tiles`, `tiles-responsive`, `tool-approvals`, `tool-registry`, `top-layer`,
-`ui-defects`, `ui-polish`, `view-ui`, `walkthrough`, the three `web-components*`.
+Suites that open the `wc` host page by default, through the registry (`hostPage("wc")`; others run
+on `react` unless `E2E_SHELL` names a host): the four `backend-*`, `trash`, `activity-bin`,
+`lifecycle`, `history-backend`, `canvas`, `dock-tabs`, `drag-drop`, `files-blobs`, `highlight`,
+`icons-layout`, `layouts-selection`, `motion`, `motion-scale`, `multi-workspace`, `panel-resize`,
+`placement-rules`, `read-provision`, `shell-fixes`, `shortcuts-card`, `small-gaps`, `tabs-layout`,
+`tenancy`, `tile-preview`, `tile-shapes`, `tiles`, `tiles-responsive`, `tool-approvals`,
+`tool-registry`, `top-layer`, `ui-defects`, `ui-polish`, `view-ui`, `walkthrough`, the three
+`web-components*`.
 
 The shell-generic suites (`E2E_SUITES=shell-suites`) run on the hosts `E2E_SHELL=<name>[,<name>…]`
 names, any registered shell (others are refused); unset, each keeps its default (`react`, or `react`
-and `wc`). CI also runs them with `E2E_SHELL=vue`, `svelte`, `solid` and `lit`:
+and `wc`). A suite whose default hosts leave `wc` out reaches it through the harness
+(`test/e2e/wcBridge.mjs`): its in-page DOM reads walk the open shadow roots and slots as drawn, and
+`window.__chlorofil` is made from the element's `commands` and `store` (rule 5). CI also runs them
+with `E2E_SHELL=wc`, `vue`, `svelte`, `solid` and `lit`:
 `assistant-composer`, `assistant-dock`, `canvas`, `card-toolbar`, `card-types`, `core-performance`,
 `dock`, `dock-tabs`, `drag-drop`, `highlight`, `icons-layout`, `layouts-selection`, `motion`,
 `motion-scale`, `move-copy-link-export`, `naming-search-palette`, `navigation`, `panel-resize`,
@@ -329,11 +333,11 @@ shadow roots) after each action is what 05-shell §2.1, §2.3 and §3.2 give.
 
 ### 3.10 Outside the contract
 
-- Shell-specific hooks, which only shell-specific checks use: `react` and `vue`
-  `data-workspace-menu-button`; `wc` `data-workspace-header`, `data-top-bar-action`,
-  `data-sync-indicator`, `data-switcher`, `data-live-region`, `data-tool-confirm`,
-  `data-invalid-data`, `data-reset-data`, and the `<chlorofil-card>` attributes. A shared check
-  uses the role and name instead.
+- Hooks only shell-specific checks use: `data-workspace-menu-button` (every shell's workspace menu
+  button); `wc` `data-workspace-header`, `data-top-bar-action`, `data-sync-indicator`,
+  `data-switcher`, `data-live-region`, `data-tool-confirm`, `data-invalid-data`,
+  `data-reset-data`, and the `<chlorofil-card>` attributes. A shared check uses the role and name
+  instead.
 - Host-page and fixture hooks (`data-probe`, `data-tally`, `data-demo`, `data-ready`, `data-pw`,
   `data-fx*`, `data-host-*`, `data-query*` of the fixture types, `window.__*` init-script
   helpers): the host page's, §1 rule 4.

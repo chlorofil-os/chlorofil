@@ -164,9 +164,10 @@ last active workspace.
   first; a file result (decision 167) the shell downloads for caller `ui`. Blobs export as
   references (§10).
 - **Import** (`Upload`, root empty state): `importNotJson`, `format` check, `parseTree` (unique
-  ids, root `"root"`, complete nodes); a root type that is not one of the mount's `rootTypes`
-  refused (01-model §9, decision 298); a non-object `file` is `invalidImport`; failures show the
-  first error (`importFailed`). Confirm "Replace the current workspace (N cards) with the imported
+  ids, root `"root"`, complete nodes); the root's type must be one of the mount's `rootTypes` for
+  an import as a new workspace, the open root's type for one into the current workspace (01-model
+  §9, decision 298), else refused; a non-object `file` is `invalidImport`; failures show the first
+  error (`importFailed`). Confirm "Replace the current workspace (N cards) with the imported
   one (M cards)?" → flush → `replaceWorkspace` with fresh UI state (focus root, nothing recent /
   pinned / expanded but root), device prefs kept, undo cleared. Replace, never merge (decision 14);
   placement rules unchecked (decision 95).

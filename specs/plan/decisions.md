@@ -1449,8 +1449,9 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
 316. **Member tools** (Defaulted; phase multi-workspace M4; details of 253).
      `workspace.members.{list,invite,setRole,remove}` with `scope` `workspace` or `tenant`.
      Workspace scope: grants on the root of a loaded workspace (default the active one) through its
-     `ShareClient`: `invite` grants an `email` principal, `setRole` upserts a `user` grant, `remove`
-     deletes that user's own root grant (`notMember` when there is none); tenant scope:
+     `ShareClient`: `invite` grants an `email` principal, `setRole` upserts the member's own root
+     grant (an email invite's `email` grant, else a `user` grant), `remove` deletes that own grant
+     (`notMember` when there is none); tenant scope:
      `/tenants/{t}/members` (`invite` adds an `email` principal). Problems: `last-owner` →
      `lastOwner`, `last-admin` → `lastAdmin`, `not-member` → `notMember`, `forbidden` →
      `notAllowed`, others `refused` `{ problem }`. Without L4, `list` answers the user alone with
