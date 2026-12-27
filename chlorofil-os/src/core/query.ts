@@ -27,6 +27,7 @@ import {
   cardTypesRevision,
   type ChildSummary,
   getCardType,
+  publicData,
   type Summary,
   summaryNow,
 } from "./registry";
@@ -596,7 +597,7 @@ export function queryMatches(tree: CardNode, id: CardId): readonly ChildSummary[
   if (!node || !def?.queryOf || !dataValid(def, node.data)) return [];
   let query: CardQuery;
   try {
-    query = def.queryOf(node.data);
+    query = def.queryOf(publicData(def, node.data, summaryNow()));
   } catch (error) {
     console.error(error);
     return [];

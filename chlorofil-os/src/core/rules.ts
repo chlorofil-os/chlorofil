@@ -49,7 +49,7 @@ import {
   getCardType,
   isBatchAction,
   type NewCard,
-  readableData,
+  publicData,
   summaryNow,
 } from "./registry";
 import {
@@ -239,14 +239,14 @@ const schemaCache = new WeakMap<
 
 /**
  * How card `node`'s thumbnail previews its children (decision 189): its type's `childPreview` of
- * its data (function references evaluated); `icons` without one, for invalid data, an unknown value
- * or a throw (logged).
+ * its data (`publicData`); `icons` without one, for invalid data, an unknown value or a throw
+ * (logged).
  */
 export function childPreviewOf(node: CardNode): ChildPreview {
   const def = getCardType(node.type);
   if (!def?.childPreview || !dataValid(def, node.data)) return "icons";
   try {
-    const preview = def.childPreview(readableData(def, node.data, summaryNow()));
+    const preview = def.childPreview(publicData(def, node.data, summaryNow()));
     return CHILD_PREVIEWS.find((name) => name === preview) ?? "icons";
   } catch (error) {
     console.error(error);
@@ -256,9 +256,9 @@ export function childPreviewOf(node: CardNode): ChildPreview {
 
 /**
  * The field schemas card `parent` gives its children by type (spec 02-card-types §2.6, decision
- * 166): its type's `fieldsFor` of its data (function references evaluated), each schema kept only
- * when it is an object schema of the spec 07-commands §10 subset (`fieldSchemaProblems`; a bad one
- * is logged and left out). Memoised per node; empty for a type without `fieldsFor`.
+ * 166): its type's `fieldsFor` of its data (`publicData`), each schema kept only when it is an
+ * object schema of the spec 07-commands §10 subset (`fieldSchemaProblems`; a bad one is logged and
+ * left out). Memoised per node; empty for a type without `fieldsFor`.
  */
 export function fieldSchemasOf(parent: CardNode): Readonly<Record<string, ObjectSchema>> {
   const revision = cardTypesRevision();
@@ -268,7 +268,7 @@ export function fieldSchemasOf(parent: CardNode): Readonly<Record<string, Object
   let schemas: Record<string, ObjectSchema> = {};
   if (def?.fieldsFor && dataValid(def, parent.data)) {
     try {
-      const all = def.fieldsFor(readableData(def, parent.data, summaryNow()));
+      const all = def.fieldsFor(publicData(def, parent.data, summaryNow()));
       for (const [type, schema] of Object.entries(isPlainObject(all) ? all : {})) {
         const problems = fieldSchemaProblems(schema);
         if (problems.length === 0) schemas[type] = schema;
