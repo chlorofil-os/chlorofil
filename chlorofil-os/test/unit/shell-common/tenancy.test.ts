@@ -383,6 +383,45 @@ describe("a workspace list that arrives during a tenant switch (decision 313)", 
   });
 });
 
+describe("a delete the backend refuses (spec 05-shell §1.3)", () => {
+  it("keeps the workspace with its unsaved edits", async () => {
+    stubPage();
+    const { directory } = directoryOf([ACME], { acme: ["a1", "a2"] }, tenantClient([]));
+    const boot = await createBoot(
+      { directory: { ...directory, remove: () => Promise.reject(new Error("forbidden")) } },
+      NO_HISTORY,
+    )();
+    try {
+      const { registry, store, workspaces } = boot;
+      const opened = await registry.callTool(
+        "workspace.directory.open",
+        { workspaceId: "a2" },
+        "ui",
+      );
+      expect(opened.isError).toBeFalsy();
+      workspaces.root.dispatch({
+        type: "rename",
+        id: "a1-card",
+        title: "Edited",
+        stamp: { at: "2026-12-26T00:00:00.000Z", by: "local" },
+        workspaceId: "a1",
+      });
+      const refused = await registry.callTool(
+        "workspace.directory.delete",
+        { workspaceId: "a1" },
+        "ui",
+      );
+      expect(refused.isError).toBe(true);
+      expect(workspaces.root.getState().directory.map((e) => e.id)).toEqual(["a1", "a2"]);
+      const back = await registry.callTool("workspace.directory.open", { workspaceId: "a1" }, "ui");
+      expect(back.isError).toBeFalsy();
+      expect(store.getState().tree.children[0]?.title).toBe("Edited");
+    } finally {
+      boot.dispose();
+    }
+  });
+});
+
 describe("the first principal read after an offline start (decision 313)", () => {
   it("opens the directory's tenant, not the first one, without the lost-access notice", async () => {
     stubPage();

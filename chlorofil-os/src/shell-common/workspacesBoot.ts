@@ -581,14 +581,26 @@ export async function bootWorkspaces(
       await directory.rename(id, title);
       await listed();
     },
+    /**
+     * Its slice goes only once the directory deleted it, so a refused delete keeps the unsaved
+     * edits; meanwhile `dropped` holds the id, so nothing opens it or reports it as lost.
+     */
     remove: async (id) => {
-      if (!known(id)) return WORKSPACE_NOT_FOUND;
+      if (!known(id) || dropped.has(id)) return WORKSPACE_NOT_FOUND;
       if (root.getState().directory.length <= 1) return LAST_WORKSPACE;
       if (id === root.getState().active) {
         const next = nextAfterRemove(root.getState().directory, id);
         if (next === undefined) return LAST_WORKSPACE;
         const opened = await open(next);
         if (opened !== true) return opened;
+      }
+      dropped.add(id);
+      try {
+        await directory.remove(id);
+      } catch (error) {
+        dropped.delete(id);
+        await listed().catch(() => undefined);
+        throw error;
       }
       const slice = slices.get(id);
       if (slice) {
@@ -597,8 +609,8 @@ export async function bootWorkspaces(
         slices.delete(id);
         order.splice(order.indexOf(id), 1);
       }
-      await directory.remove(id);
       root.dispatch({ type: "workspaceRemoved", workspaceId: id });
+      dropped.delete(id);
       await listed();
       return true;
     },

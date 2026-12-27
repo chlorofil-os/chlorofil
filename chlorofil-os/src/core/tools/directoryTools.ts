@@ -10,7 +10,13 @@ import type { CommandRegistry } from "../commandTypes";
 import type { WorkspaceId } from "../model";
 import { type Refusal, refuse } from "../refusal";
 import { ToolError } from "../toolResults";
-import type { TenantId, WorkspaceDirectory, WorkspaceEntry, WorkspacesStore } from "../workspaces";
+import {
+  LOCAL_TENANT,
+  type TenantId,
+  type WorkspaceDirectory,
+  type WorkspaceEntry,
+  type WorkspacesStore,
+} from "../workspaces";
 import { DESTRUCTIVE, IDEMPOTENT, MUTATING, READ_ONLY } from "./common";
 import { via } from "./requestRefusal";
 
@@ -37,6 +43,10 @@ export const LAST_WORKSPACE = refuse("lastWorkspace", "The last workspace cannot
 export const NOT_SAVED = refuse(
   "notSaved",
   "The current workspace could not be saved, so it stays open",
+);
+const NOT_OWNER = refuse(
+  "notAllowed",
+  "Only an owner of the workspace or a tenant admin can delete it",
 );
 const NOT_MANAGED = refuse("refused", "Workspaces can be added or deleted with an L1 backend only");
 
@@ -72,6 +82,20 @@ export function registerDirectoryTools(
   const manages = () => directory.manages?.() ?? true;
   const member = (id: TenantId | undefined): true | Refusal =>
     id === undefined || root.getState().tenants.some((t) => t.id === id) ? true : NOT_MEMBER;
+  /**
+   * Whether the user may delete `id` (decision 249): root `owner` or tenant `admin`. An entry
+   * without a role (locally, below L4) says nothing against it; the implicit tenant `local` of a
+   * backend without tenants makes nobody an admin.
+   */
+  const owns = (id: WorkspaceId): boolean => {
+    const { directory: entries, tenants, activeTenant } = root.getState();
+    const role = entries.find((entry) => entry.id === id)?.role;
+    if (role === undefined || role === "owner") return true;
+    return (
+      activeTenant !== LOCAL_TENANT.id &&
+      tenants.find((t) => t.id === activeTenant)?.role === "admin"
+    );
+  };
   const entryOut = (entry: WorkspaceEntry) => ({
     id: entry.id,
     tenantId: entry.tenantId,
@@ -199,6 +223,7 @@ export function registerDirectoryTools(
         if (!manages()) return NOT_MANAGED;
         const exists = known(workspaceId);
         if (exists !== true) return exists;
+        if (!owns(workspaceId)) return NOT_OWNER;
         return root.getState().directory.length > 1 ? true : LAST_WORKSPACE;
       },
       handler: async ({ workspaceId }) => {
