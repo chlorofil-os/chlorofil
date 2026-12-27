@@ -28,7 +28,7 @@ import type { CommandRegistry, ToolEnv } from "../commandTypes";
 import { isDockCardId } from "../dock";
 import { isLinkData } from "../links";
 import { ToolError } from "../toolResults";
-import type { CardId } from "../model";
+import type { CardId, WorkspaceState } from "../model";
 import { isRefusal, NOT_FOUND, type Refusal, refuse } from "../refusal";
 import { dataValid, getCardType } from "../registry";
 import { editProblem, invalidData } from "../rules";
@@ -103,24 +103,31 @@ function noVersion(details: string): Refusal {
   return refuse("invalidArguments", `Invalid arguments: ${details}`, { details });
 }
 
-/** Why card `cardId` cannot take an older version now: gone, in a bin or locked. */
-function restorable(env: ToolEnv, cardId: CardId): true | Refusal {
-  if (!selectNode(env.state.tree, cardId)) return NOT_FOUND;
-  return editProblem(env.state.tree, cardId);
+/** Why card `cardId` cannot take an older version in `state`: gone, in a bin or locked. */
+function restorable({ tree }: WorkspaceState, cardId: CardId): true | Refusal {
+  if (!selectNode(tree, cardId)) return NOT_FOUND;
+  return editProblem(tree, cardId);
 }
 
-/** Writes `version` to card `cardId` as one `applyRecords` (logged, undoable). */
+/**
+ * Writes `version` to card `cardId` as one `applyRecords` (logged, undoable), checked and placed on
+ * the store's state now: the version may have been loaded meanwhile (decision 304).
+ */
 function writeVersion(env: ToolEnv, cardId: CardId, version: VersionFields) {
-  const node = selectNode(env.state.tree, cardId);
+  const state = env.current();
+  const allowed = restorable(state, cardId);
+  if (isRefusal(allowed)) throw new ToolError(allowed);
+  const node = selectNode(state.tree, cardId);
   if (!node) throw new ToolError(NOT_FOUND);
   const def = getCardType(node.type);
   if (def && !dataValid(def, version.data)) throw new ToolError(invalidData(def));
-  const record = planRestore(env.state.tree, cardId, version);
+  const record = planRestore(state.tree, cardId, version);
   if (!record) return { id: cardId, restored: false };
   commit(
     env,
     { type: "applyRecords", upserts: [record], deletes: [], stamp: env.stamp() },
     "The version could not be restored",
+    state,
   );
   return { id: cardId, restored: true };
 }
@@ -352,7 +359,7 @@ export function registerHistoryTools(
       annotations: MUTATING,
       exposedTo: ["ui", "assistant"],
       canCall: ({ cardId, entryId }, env) => {
-        const allowed = restorable(env, cardId);
+        const allowed = restorable(env.state, cardId);
         if (allowed !== true) return allowed;
         if (remote()) return true;
         const version = versionAfter(audit.getEntries(), cardId, entryId);
@@ -364,8 +371,6 @@ export function registerHistoryTools(
         const version =
           typeof local !== "string" ? local : source && (await source.version(cardId, entryId));
         if (!version) throw new ToolError(noVersion(typeof local === "string" ? local : entryId));
-        const allowed = restorable(env, cardId);
-        if (isRefusal(allowed)) throw new ToolError(allowed);
         return writeVersion(env, cardId, version);
       },
       _meta: { "chlorofil/action": "applyRecords", "chlorofil/operationId": "patchCard" },
