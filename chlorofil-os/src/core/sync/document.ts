@@ -192,12 +192,15 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
     return got === "missing" ? null : got === "same" ? got : fetchedOf(got);
   };
 
-  /** Hands `next` to the listeners; a save made meanwhile is merged onto it and delivered too. */
+  /**
+   * Hands `next` to the listeners; a save made meanwhile is merged onto it and delivered too, also
+   * the first one of a visit that started offline, which has no document before it.
+   */
   const deliver = (next: Persisted) => {
     const before = app;
     app = next;
     const edited = channel.deliver(next);
-    if (!edited || !before) return;
+    if (!edited) return;
     const rebased = merge(before, edited, next);
     pending = rebased;
     deliver(rebased);
