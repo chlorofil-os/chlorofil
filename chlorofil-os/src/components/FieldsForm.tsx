@@ -68,7 +68,7 @@ function FieldRow({
   const commit = (raw: string | boolean) => {
     setDraft(null);
     if (!node) return;
-    const parsed = parseFieldInput(control, raw);
+    const parsed = parseFieldInput(control, raw, strings);
     if ("message" in parsed) {
       setDraft(raw);
       setMessage(parsed.message);

@@ -42,7 +42,8 @@ export function SwitcherOption(props: {
 }): JSX.Element {
   const { shell } = props;
   const tree = useWorkspace(shell.context.store, (state) => state.tree);
-  const view = createMemo(() => optionView(props.option, tree()));
+  const { strings } = shell.context.config;
+  const view = createMemo(() => optionView(props.option, tree(), strings));
   const muted = () => (props.active ? "text-accent-foreground" : "text-muted-foreground");
   const command = () => {
     const now = view();
@@ -104,7 +105,7 @@ export function SwitcherOption(props: {
                   </span>
                   <Show when={shown().current}>
                     <span class="shrink-0 rounded-sm bg-primary px-1.5 text-[11px] font-medium text-primary-foreground">
-                      Current
+                      {strings.switcherCurrent}
                     </span>
                   </Show>
                   <Show when={shown().badge}>

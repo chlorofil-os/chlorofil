@@ -118,6 +118,7 @@ function SwitcherDialog({
                       id={`${optionId}-${i}`}
                       option={opt}
                       active={i === activeIndex}
+                      strings={strings}
                       onHover={() => controller.setActive(i)}
                       onChoose={() => controller.choose(opt)}
                     />

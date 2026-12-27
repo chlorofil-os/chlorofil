@@ -28,7 +28,12 @@ import { captureExit, finishExits } from "@/shell-common/overlays";
 import { typeIconRef } from "@/shell-common/icons";
 import { badgeOf } from "@/shell-common/typeEntries";
 import { jumpLabel, type ShellStrings } from "@/shell-common/strings";
-import type { FormState, Highlight, Option } from "@/shell-common/switcher";
+import {
+  cardOptionName,
+  type FormState,
+  type Highlight,
+  type Option,
+} from "@/shell-common/switcher";
 import type { SwitcherController, SwitcherSnapshot } from "@/shell-common/switcherController";
 import { textButton } from "@/shell-common/dialog";
 import { h, iconElement, type IconResolver } from "@/shell-common/dom";
@@ -204,9 +209,7 @@ function switcherDialog(
       return row;
     }
     const { node, location, current, match, snippet } = option;
-    const name = location ? `${node.title}, in ${location}` : node.title;
-    const label = snippet === undefined ? name : `${name}: ${snippet}`;
-    row.setAttribute("aria-label", current ? `${label}, current` : label);
+    row.setAttribute("aria-label", cardOptionName(option, strings));
     row.append(
       iconElement(typeIconRef(node), iconResolver, 16, "mt-0.5 text-muted-foreground"),
       h(

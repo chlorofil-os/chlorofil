@@ -46,7 +46,7 @@ function fieldRow(
   const commit = (raw: string | boolean) => {
     const node = selectNode(store.getState().tree, cardId);
     if (!node) return;
-    const parsed = parseFieldInput(control, raw);
+    const parsed = parseFieldInput(control, raw, config.strings);
     if ("message" in parsed) {
       show(parsed.message);
       return;

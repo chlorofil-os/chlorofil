@@ -268,7 +268,7 @@ export class LitFieldRow extends ShellElement {
     const node = selectNode(context.store.getState().tree, this.cardId);
     if (!node) return;
     const now = this.control;
-    const parsed = parseFieldInput(now, raw);
+    const parsed = parseFieldInput(now, raw, context.config.strings);
     if ("message" in parsed) {
       this.draft = raw;
       this.message = parsed.message;

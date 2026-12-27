@@ -65,6 +65,14 @@ export interface ShellStrings {
   readonly commandsSection: string;
   readonly contentSection: string;
   readonly switcherCurrent: string;
+  /**
+   * A card row's accessible name (spec 05-shell §2.7): `{title}` in its parent `{path}`, and the
+   * current card's; the rows' live count (`{n}` ≠ 1; one).
+   */
+  readonly switcherIn: string;
+  readonly switcherCurrentName: string;
+  readonly resultCount: string;
+  readonly resultCountOne: string;
   readonly commandBack: string;
   readonly commandRun: string;
   readonly commandFailed: string;
@@ -1014,6 +1022,10 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   commandsSection: "Commands",
   contentSection: "In content",
   switcherCurrent: "Current",
+  switcherIn: "{title}, in {path}",
+  switcherCurrentName: "{title}, current",
+  resultCount: "{n} results",
+  resultCountOne: "1 result",
   commandBack: "Back",
   commandRun: "Run",
   commandFailed: "The command failed",

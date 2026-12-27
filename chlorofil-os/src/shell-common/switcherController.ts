@@ -23,7 +23,7 @@ import {
   type ShellContext,
   type Stop,
 } from "./controller";
-import { resultText } from "./strings";
+import { fill, resultText } from "./strings";
 import {
   argOf,
   commandQuery,
@@ -266,7 +266,7 @@ export function createSwitcherController(
     armed = key;
     if (key === null) return;
     timer = setTimeout(() => {
-      announcement = `${String(n)} ${n === 1 ? "result" : "results"}`;
+      announcement = n === 1 ? strings.resultCountOne : fill(strings.resultCount, { n });
       emit();
     }, ANNOUNCE_MS);
   };

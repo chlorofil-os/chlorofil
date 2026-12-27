@@ -129,6 +129,22 @@ export function commandName({ title, target }: PaletteCommand): string {
   return target ? `${title} · ${target}` : title;
 }
 
+/**
+ * The accessible name of a card's row (spec 05-shell §2.7), "<title>, in <parent path>[:
+ * <snippet>][, current]" as `strings` word it: root has no location, and a display number is never
+ * in it.
+ */
+export function cardOptionName(
+  option: Extract<Option, { kind: "card" | "content" }>,
+  strings: ShellStrings,
+): string {
+  const { node, location, current, snippet } = option;
+  const { title } = node;
+  const name = location ? fill(strings.switcherIn, { title, path: location }) : title;
+  const label = snippet === undefined ? name : `${name}: ${snippet}`;
+  return current ? fill(strings.switcherCurrentName, { title: label }) : label;
+}
+
 type FieldResult = { readonly value: FieldValue } | { readonly message: string };
 
 /**

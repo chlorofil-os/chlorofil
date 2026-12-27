@@ -16,6 +16,7 @@ import {
   validate,
 } from "@/core";
 import { runtimeField, textOf, withField } from "./layouts";
+import { fill, type ShellStrings } from "./strings";
 
 /** One control of the form: its field, the control kind and the value it starts with. */
 export interface FieldControl {
@@ -49,27 +50,32 @@ export function fieldForm(tree: CardNode, id: CardId): readonly FieldControl[] |
 
 /**
  * A control's input as the field's value (undefined = unset, an empty optional field), or the
- * message why it is not one (the schema check, spec 03-views §3.4).
+ * message why it is not one (the schema check, spec 03-views §3.4), worded by `strings`
+ * (`fieldMissing`, `fieldNotNumber`, `fieldProblem`).
  */
 export function parseFieldInput(
   control: FieldControl,
   raw: string | boolean,
+  strings: ShellStrings,
 ): { readonly value: JsonValue | undefined } | { readonly message: string } {
   const { field } = control;
+  const { label } = field;
   let value: JsonValue | undefined;
   if (typeof raw === "boolean") value = raw;
   else if (field.options) value = raw === "" ? undefined : field.options[Number(raw)];
   else if (raw.trim() === "") value = undefined;
   else if (field.kind === "number" || field.kind === "integer") {
     const n = Number(raw);
-    if (!Number.isFinite(n)) return { message: `${field.label} must be a number` };
+    if (!Number.isFinite(n)) return { message: fill(strings.fieldNotNumber, { label }) };
     value = n;
   } else value = raw;
   if (value === undefined) {
-    return field.required ? { message: `${field.label} is required` } : { value };
+    return field.required ? { message: fill(strings.fieldMissing, { label }) } : { value };
   }
   const [problem] = validate(field.schema, value);
-  return problem ? { message: `${field.label} ${problem.message}` } : { value };
+  return problem
+    ? { message: fill(strings.fieldProblem, { label, problem: problem.message }) }
+    : { value };
 }
 
 /** The `workspace.card.setData` arguments that write `values` into `node`'s `data.fields`. */

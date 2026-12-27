@@ -151,7 +151,8 @@ export class LitQuickSwitcher extends ShellElement {
   private option(option: Option, index: number, active: boolean, tree: CardNode): TemplateResult {
     const shell = this.shell;
     const { switcher } = shell;
-    const view = optionView(option, tree);
+    const { strings } = shell.context.config;
+    const view = optionView(option, tree, strings);
     const muted = active ? "text-accent-foreground" : "text-muted-foreground";
     const body =
       view.kind === "command"
@@ -180,7 +181,7 @@ export class LitQuickSwitcher extends ShellElement {
                 ${view.current
                   ? html`<span
                       class="shrink-0 rounded-sm bg-primary px-1.5 text-[11px] font-medium text-primary-foreground"
-                      >Current</span
+                      >${strings.switcherCurrent}</span
                     >`
                   : nothing}
                 ${view.badge
