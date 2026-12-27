@@ -648,9 +648,10 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   const keepMine = (id: CardId, values: HeldRecord) => {
     const record = view.get(id);
     if (!record) return;
-    const { parentId, orderKey: _key, ...fields } = values;
+    const { parentId, orderKey, ...fields } = values;
     let next: WireCard = { ...record, ...fields };
-    if (heldParentFits(id, record.parentId, parentId, (at) => view.get(at)?.parentId)) {
+    if (orderKey !== undefined && parentId === record.parentId) next = { ...next, orderKey };
+    else if (heldParentFits(id, record.parentId, parentId, (at) => view.get(at)?.parentId)) {
       const last = [...view.values()]
         .filter((r) => r.parentId === parentId)
         .reduce<
