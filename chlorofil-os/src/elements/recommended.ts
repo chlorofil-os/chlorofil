@@ -78,9 +78,10 @@ export function recommendedSlots(
       button.className = cn(button.className, "inline-flex items-center gap-1.5");
       button.replaceChildren(iconElement(action.icon, iconResolver, 16), action.label);
       button.addEventListener("click", () => {
-        if (!ctx) return;
+        const now = actions[i];
+        if (!ctx || !now) return;
         refusal.textContent = "";
-        void runRecommended(registry, strings, ctx, action).then((text) => {
+        void runRecommended(registry, strings, ctx, now).then((text) => {
           refusal.textContent = text;
         });
       });
