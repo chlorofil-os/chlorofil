@@ -16,6 +16,7 @@ import {
   LINK_TYPE,
   type PanelView,
   type RefusalCode,
+  refusalOfResult,
   type ToolCall,
 } from "@/core";
 import { createdId } from "./announce";
@@ -288,7 +289,8 @@ export function createCardActionsController<O>(
       announce(strings.linkCopied);
       return true;
     }
-    dialogs.shareFallback(links.deepLink(id));
+    const url = refusalOfResult(result)?.params["url"];
+    dialogs.shareFallback(typeof url === "string" ? url : links.deepLink(id));
     return false;
   };
   const openShare = (id: CardId) => void call("ui.share.open", { cardId: id });

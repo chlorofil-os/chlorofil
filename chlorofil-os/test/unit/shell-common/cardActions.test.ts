@@ -15,6 +15,8 @@ import {
 import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID } from "@/core/model";
 import { contextBuilderFor } from "@/core/context";
 import { createPanelState } from "@/core/panel";
+import { refuse } from "@/core/refusal";
+import { errorResult, ToolError } from "@/core/toolResults";
 import {
   type CardActionDialogs,
   type CardActionsPage,
@@ -374,6 +376,15 @@ describe("card actions controller", () => {
     off();
     expect(actions.snapshot().shareOpens).toBe(false);
     stop();
+  });
+
+  it("a refused clipboard shows the link the copy made, which names the workspace", async () => {
+    const { actions, registry, dialogs } = actionsOf();
+    const url = "https://app.test/#/w/w1/c/a";
+    const refused = refuse("clipboardUnavailable", `The link is ${url}`, { url });
+    vi.spyOn(registry, "callTool").mockResolvedValue(errorResult(new ToolError(refused)));
+    expect(await actions.share("a")).toBe(false);
+    expect(dialogs.shareFallback).toHaveBeenCalledWith(url);
   });
 
   it("reason and code read the registry's refusal", () => {
