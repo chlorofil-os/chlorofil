@@ -114,8 +114,8 @@ function cardProblem(
 
 /**
  * The actions of one call (spec 07-commands §6, decision 157): `runCardAction` on the named cards
- * when the run changed any, then for a batch action each card it creates (`addChild`, with a
- * `rename` for a given title), new ids from the call; or the run's refusal.
+ * when the run changed any, then for a batch action each card it creates (`addChild`, with its
+ * title), new ids from the call; or the run's refusal.
  */
 function callActions(
   env: ToolEnv,
@@ -181,9 +181,7 @@ function applies(
       if (problem !== true) return problem;
     }
     const next = reducer(current, action);
-    if (next === current && action.type !== "rename") {
-      return refuse("rejected", "The action's changes were refused");
-    }
+    if (next === current) return refuse("rejected", "The action's changes were refused");
     current = next;
   }
   return true;
@@ -284,8 +282,7 @@ function registerAction(
       if (isRefusal(planned)) throw new ToolError(planned);
       let state = env.state;
       for (const next of planned.actions) {
-        if (next.type === "rename") state = env.dispatch(next);
-        else state = commit(env, next, `${name} did not apply`, state);
+        state = commit(env, next, `${name} did not apply`, state);
       }
       return planned.result;
     },
