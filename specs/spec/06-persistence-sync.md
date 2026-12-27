@@ -283,10 +283,15 @@ receipt or problem per item, decision 306), user and workspace channels, prefere
 
 Enforced on create, move (a reorder is a move) and push (decision 95). Cycle, root, `canMove`,
 `canDelete` and record flags always; type rules only for types published by `PUT …/schemas`
-(else the client reducer guards). `card-kept`: card `canMoveOut: false` or parent
+(else the client reducer guards). Trash, archive and restore are not moves (01-model §6): a card
+going into the trash or an archive (`binned`) is not checked, and a restore checks only the
+arrival. `card-undeletable`: `canDelete: false`, except a bin item (01-model §3) and the `dock`
+card, which core deletes once empty (02-card-types §4). `card-kept`: card `canMoveOut: false` or parent
 `canMoveChildrenOut: false` on a leave. `card-immovable`: parent `canMoveChildren: false`.
-`parent-closed`: into a `canAddChildren: false` or locked card (a `link` into the `dock` card, its tab, is taken). `parent-full`: `maxChildren` /
-`maxPerParent`. `singleton-exists`: `singleton`. `type-not-accepted`: `allowedParents`,
+`parent-closed`: into a `canAddChildren: false` or locked card (the `dock` card under the root,
+and a `link` into the `dock` card, its tab, are taken). `parent-full`: `maxChildren` /
+`maxPerParent`, counting live children (bin items left out). `singleton-exists`: `singleton`, one
+outside the bins. `type-not-accepted`: `allowedParents`,
 `acceptsChildren`. `canCopy` is not a server rule.
 
 ### 5.5 Workspaces and tenants

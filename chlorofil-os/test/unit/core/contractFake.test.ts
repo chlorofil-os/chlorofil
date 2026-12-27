@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -424,5 +425,212 @@ describe("a dock card's tabs (spec 06-persistence-sync, parent-closed)", () => {
     await api("a", "POST", cards, closed(OTHER, "vault"));
     const tab = await api("a", "POST", cards, link(LINK, OTHER));
     expect([tab.status, tab.body["type"]]).toEqual([409, "urn:chlorofil:problem:parent-closed"]);
+  });
+});
+
+/** Pushes one record as user "a" (L2), tracking each card's rev; the result is "applied" or the problem's slug. */
+function pusher() {
+  const revs = new Map<string, string>();
+  return async (record: Record<string, unknown>): Promise<string> => {
+    const id = record["id"] as string;
+    const res = await api("a", "POST", `/workspaces/${WS}/sync/push`, {
+      mutations: [{ mutationId: randomUUID(), baseRev: revs.get(id) ?? null, record }],
+    });
+    const applied = res.body["applied"] as { id: string; rev: string }[] | undefined;
+    const rejected = res.body["rejected"] as { problem: { type: string } }[] | undefined;
+    const first = applied?.[0];
+    if (first) {
+      revs.set(id, first.rev);
+      return "applied";
+    }
+    return (
+      rejected?.[0]?.problem.type.replace("urn:chlorofil:problem:", "") ?? `status ${res.status}`
+    );
+  };
+}
+
+/** A live record under `parentId` for a push. */
+const record = (id: string, parentId: string, extra: Record<string, unknown> = {}) => ({
+  ...card(id),
+  parentId,
+  ...extra,
+});
+
+/** `binned` of an archive item whose owner is `from`. */
+const archived = (from: string) => ({
+  binned: { bin: "archive", from, index: 0, at: "2026-12-27T00:00:00.000Z" },
+});
+
+/** Publishes `types` (PUT …/schemas). */
+async function publish(types: Record<string, unknown>): Promise<void> {
+  const schemas = await api("a", "GET", `/workspaces/${WS}/schemas`);
+  const put = await api(
+    "a",
+    "PUT",
+    `/workspaces/${WS}/schemas`,
+    { types },
+    { "If-Match": schemas.etag },
+  );
+  expect(put.status).toBe(200);
+}
+
+describe("the dock card itself (#31; 02-card-types §4)", () => {
+  const DOCK = "44444444-4444-4444-8444-444444444444";
+  const LINK = "55555555-5555-4555-8555-555555555555";
+  const dock = record(DOCK, "root", {
+    type: "dock",
+    title: "Dock",
+    capabilities: { canAddChildren: false, canDelete: false },
+  });
+  const tab = record(LINK, DOCK, { type: "link", title: "Link", data: { targetId: CARD } });
+
+  it("is created under a closed root and deleted with its last tab, despite canDelete false", async () => {
+    await start("--levels", "L0,L1,L2");
+    await createWorkspace();
+    const root = await api("a", "GET", `/workspaces/${WS}/cards/root?depth=0`);
+    const closed = await api(
+      "a",
+      "PATCH",
+      `/workspaces/${WS}/cards/root`,
+      { capabilities: { canAddChildren: false } },
+      { "If-Match": root.etag, "Content-Type": MERGE_PATCH },
+    );
+    expect(closed.status).toBe(200);
+    const push = pusher();
+    expect(await push(dock)).toBe("applied");
+    expect(await push(tab)).toBe("applied");
+    expect(await push(record(CARD, "root"))).toBe("parent-closed");
+    expect(await push({ id: LINK, deleted: true })).toBe("applied");
+    expect(await push({ id: DOCK, deleted: true })).toBe("applied");
+  });
+
+  it("is deleted over HTTP too, while another canDelete false card is not", async () => {
+    await start("--levels", "L0,L1");
+    await createWorkspace();
+    const cards = `/workspaces/${WS}/cards`;
+    const made = await api("a", "POST", cards, dock);
+    expect(
+      (await api("a", "DELETE", `${cards}/${DOCK}`, undefined, { "If-Match": made.etag })).status,
+    ).toBe(200);
+    const kept = await api("a", "POST", cards, {
+      ...card(CARD),
+      capabilities: { canDelete: false },
+    });
+    const refused = await api("a", "DELETE", `${cards}/${CARD}`, undefined, {
+      "If-Match": kept.etag,
+    });
+    expect([refused.status, refused.body["type"]]).toEqual([
+      409,
+      "urn:chlorofil:problem:card-undeletable",
+    ]);
+  });
+});
+
+describe("archive and restore are not moves (#32; 01-model §6)", () => {
+  const OWNER = "44444444-4444-4444-8444-444444444444";
+  const NESTED = "55555555-5555-4555-8555-555555555555";
+
+  it("archives cards the move rules would refuse, and restores one checking only the arrival", async () => {
+    await start("--levels", "L0,L1,L2");
+    await createWorkspace();
+    await publish({ shelf: { acceptsChildren: ["folder"] } });
+    const push = pusher();
+    const ownerCaps = { canAddChildren: false };
+    expect(await push(record(OWNER, "root", { type: "shelf", title: "Owner" }))).toBe("applied");
+    expect(await push(record(NESTED, OWNER, { type: "folder", title: "Nested" }))).toBe("applied");
+    const fixed = { capabilities: { canMove: false } };
+    const kept = { capabilities: { canMoveOut: false } };
+    expect(await push(record(CARD, NESTED, fixed))).toBe("applied");
+    expect(await push(record(OTHER, NESTED, kept))).toBe("applied");
+    expect(
+      await push(record(OWNER, "root", { type: "shelf", title: "Owner", capabilities: ownerCaps })),
+    ).toBe("applied");
+
+    expect(await push(record(CARD, OWNER, { ...fixed, ...archived(NESTED) }))).toBe("applied");
+    expect(await push(record(OTHER, OWNER, { ...kept, ...archived(NESTED) }))).toBe("applied");
+
+    expect(await push(record(CARD, NESTED, fixed))).toBe("applied");
+    expect(await push(record(OTHER, OWNER, kept))).toBe("parent-closed");
+  });
+
+  it("still applies the move rules to a card leaving its parent outside a bin", async () => {
+    await start("--levels", "L0,L1,L2");
+    await createWorkspace();
+    const push = pusher();
+    expect(await push(record(OWNER, "root", { type: "folder", title: "Owner" }))).toBe("applied");
+    expect(await push(record(CARD, "root", { capabilities: { canMove: false } }))).toBe("applied");
+    expect(await push(record(CARD, OWNER, { capabilities: { canMove: false } }))).toBe(
+      "card-immovable",
+    );
+  });
+});
+
+describe("archived cards do not count towards the type limits (#33; 01-model §6 steps 8 to 10)", () => {
+  const OWNER = "44444444-4444-4444-8444-444444444444";
+  const THIRD = "55555555-5555-4555-8555-555555555555";
+  const note = { type: "note", title: "Note" };
+
+  it("maxChildren counts live children only", async () => {
+    await start("--levels", "L0,L1,L2");
+    await createWorkspace();
+    await publish({ folder: { maxChildren: 2 } });
+    const push = pusher();
+    expect(await push(record(OWNER, "root", { type: "folder", title: "Owner" }))).toBe("applied");
+    expect(await push(record(CARD, OWNER, note))).toBe("applied");
+    expect(await push(record(OTHER, OWNER, note))).toBe("applied");
+    expect(await push(record(THIRD, OWNER, note))).toBe("parent-full");
+    expect(await push(record(OTHER, OWNER, { ...note, ...archived(OWNER) }))).toBe("applied");
+    expect(await push(record(THIRD, OWNER, note))).toBe("applied");
+  });
+
+  it("maxPerParent counts live children of the type only", async () => {
+    await start("--levels", "L0,L1,L2");
+    await createWorkspace();
+    await publish({ vault: { maxPerParent: 1 } });
+    const push = pusher();
+    expect(await push(record(OWNER, "root", { type: "folder", title: "Owner" }))).toBe("applied");
+    expect(await push(record(CARD, OWNER))).toBe("applied");
+    expect(await push(record(OTHER, OWNER))).toBe("parent-full");
+    expect(await push(record(CARD, OWNER, archived(OWNER)))).toBe("applied");
+    expect(await push(record(OTHER, OWNER))).toBe("applied");
+  });
+
+  it("singleton refuses only a card outside the bins", async () => {
+    await start("--levels", "L0,L1,L2");
+    await createWorkspace();
+    await publish({ vault: { singleton: true } });
+    const push = pusher();
+    expect(await push(record(OWNER, "root", { type: "folder", title: "Owner" }))).toBe("applied");
+    expect(await push(record(CARD, OWNER))).toBe("applied");
+    expect(await push(record(OTHER, OWNER))).toBe("singleton-exists");
+    expect(await push(record(CARD, OWNER, archived(OWNER)))).toBe("applied");
+    expect(await push(record(OTHER, OWNER))).toBe("applied");
+    expect(await push(record(CARD, OWNER))).toBe("singleton-exists");
+  });
+});
+
+describe("a bin item is always deletable (#34; 01-model §3)", () => {
+  const OWNER = "44444444-4444-4444-8444-444444444444";
+  const undeletable = { capabilities: { canDelete: false } };
+
+  it("deletes an archived canDelete false card on a push and over HTTP", async () => {
+    await start("--levels", "L0,L1,L2");
+    await createWorkspace();
+    const push = pusher();
+    expect(await push(record(OWNER, "root", { type: "folder", title: "Owner" }))).toBe("applied");
+    expect(await push(record(CARD, OWNER, undeletable))).toBe("applied");
+    expect(await push({ id: CARD, deleted: true })).toBe("card-undeletable");
+    expect(await push(record(CARD, OWNER, { ...undeletable, ...archived(OWNER) }))).toBe("applied");
+    expect(await push({ id: CARD, deleted: true })).toBe("applied");
+
+    const cards = `/workspaces/${WS}/cards`;
+    const made = await api("a", "POST", cards, {
+      ...record(OTHER, OWNER, { ...undeletable, ...archived(OWNER) }),
+    });
+    expect(made.status).toBe(201);
+    const deleted = await api("a", "DELETE", `${cards}/${OTHER}`, undefined, {
+      "If-Match": made.etag,
+    });
+    expect(deleted.status).toBe(200);
   });
 });
