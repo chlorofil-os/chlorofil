@@ -1222,6 +1222,8 @@ function deleteWorkspace(req, wsId, user) {
   for (const id of [...ws.records.keys()]) {
     tombstone(ws, id);
   }
+  for (const pending of ws.scheduled.values()) clearTimeout(pending.timer);
+  ws.scheduled.clear();
   workspaces.delete(wsId);
   goneWorkspaces.add(wsId);
   if (DIRECTORY_EVENTS) {

@@ -239,3 +239,35 @@ describe("capabilities in a card patch (openapi CardPatch)", () => {
     expect(patched.body["capabilities"]).toEqual({ canMove: false });
   });
 });
+
+describe("deleting a workspace (spec 06-persistence-sync §5.5)", () => {
+  it("drops its scheduled notifications: nobody has access and none can be cancelled", async () => {
+    await start("--levels", "L0,L1,L4", "--features", "notifications");
+    await createWorkspace();
+    const deliverAt = new Date(Date.now() + 1000).toISOString();
+    const reminder = { kind: "task.due", level: "info", text: "Due", deliverAt };
+    const path = `/workspaces/${WS}/notifications`;
+    const scheduled = await api("a", "POST", path, {
+      ...reminder,
+      recipients: { principals: ["a"] },
+      key: "due",
+    });
+    expect(scheduled.body["status"]).toBe("scheduled");
+    expect((await api("a", "DELETE", `/workspaces/${WS}`)).status).toBe(204);
+    expect((await api("a", "DELETE", `${path}/scheduled/due`)).status).toBe(410);
+
+    const kept = "44444444-4444-4444-8444-444444444444";
+    await api("a", "POST", "/workspaces", { id: kept, title: "Kept" });
+    await api("a", "POST", `/workspaces/${kept}/notifications`, {
+      ...reminder,
+      text: "Still due",
+      recipients: { principals: ["a"] },
+    });
+    const inbox = async () => {
+      const list = await api("a", "GET", "/me/notifications");
+      return (list.body["items"] as { text: string }[]).map((n) => n.text);
+    };
+    await expect.poll(inbox, { timeout: 5000 }).toContain("Still due");
+    expect(await inbox()).toEqual(["Still due"]);
+  });
+});
