@@ -325,10 +325,10 @@ export class LitFieldRow extends ShellElement {
         >
           ${control.field.required
             ? nothing
-            : html`<option value="" ?selected=${text === ""}>—</option>`}
+            : html`<option value="" .selected=${live(text === "")}>—</option>`}
           ${(control.field.options ?? []).map((option, i) => {
             const label = textOf(option);
-            return html`<option value=${String(i)} ?selected=${text === String(i)}>
+            return html`<option value=${String(i)} .selected=${live(text === String(i))}>
               ${label}
             </option>`;
           })}

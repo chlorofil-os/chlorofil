@@ -103,6 +103,7 @@
  * V69 a panel row's hover ⋮ and long-press open its card menu (05-shell §2.3); it hovers again when
  * a pointermove of Chromium's own (packaging-criteria.mjs `openSeeded`) ended the hover.
  * V70 a board drop acts on the card it carries, never on one dragged earlier.
+ * V71 a runtime field's select follows a change from elsewhere after the user has chosen in it.
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -2720,6 +2721,58 @@ try {
       "V70 a drop on a board lane acts on the card it carries, not on one dragged earlier whose tile left the board mid-drag; a drop without a card does nothing",
       J(afterText) === J(["", ""]) && J(afterCard) === J(["", "wanted"]),
       J({ afterText, afterCard }),
+    );
+  });
+
+  await apart("V71", async (p) => {
+    await p.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      const plain = { mount: () => ({ update() {}, unmount() {} }) };
+      core.registerCardType({
+        type: "v71-item",
+        label: "Item",
+        icon: { name: "file-text" },
+        defaultData: () => ({}),
+        isValid: (d) => typeof d === "object" && d !== null,
+        acceptsChildren: false,
+        fields: true,
+        summarize: () => ({ text: "item" }),
+        views: { thumbnail: plain, full: plain },
+      });
+    });
+    const parent = await create(p, "root", "V71 parent");
+    const level = { type: "string", title: "Level", enum: ["low", "mid", "high"] };
+    await call(p, "workspace.card.setData", {
+      cardId: parent,
+      data: { fieldsFor: { "v71-item": { type: "object", properties: { level } } } },
+    });
+    const made = await call(p, "workspace.card.create", {
+      parentId: parent,
+      type: "v71-item",
+      data: { fields: { level: "low" } },
+    });
+    const item = made.data.id;
+    await call(p, "ui.settings.open", { cardId: item });
+    const select = p.locator(`[data-fields-form="${item}"] select[data-field="level"]`);
+    await select.waitFor({ timeout: 5000 });
+    const shown = () => select.evaluate((el) => el.selectedOptions[0]?.textContent?.trim() ?? null);
+    const storedLevel = async () =>
+      (await call(p, "workspace.card.get", { cardId: item })).data?.data?.fields?.level;
+    const first = await shown();
+    await select.selectOption({ label: "high" });
+    await until(async () => (await storedLevel()) === "high");
+    await frames(p, 4);
+    const chosen = await shown();
+    const seen = [];
+    for (const next of ["low", "high"]) {
+      await call(p, "workspace.card.setData", { cardId: item, data: { fields: { level: next } } });
+      await frames(p, 6);
+      seen.push(await shown());
+    }
+    R.record(
+      "V71 a runtime field's select shows the stored value when it changes elsewhere after the user has chosen in it",
+      first === "low" && chosen === "high" && J(seen) === J(["low", "high"]),
+      J({ first, chosen, seen }),
     );
   });
 } catch (e) {
