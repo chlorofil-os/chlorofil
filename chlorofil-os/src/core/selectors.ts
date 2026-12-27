@@ -718,11 +718,12 @@ const wakeupsCache = new WeakMap<CardNode, readonly Wakeup[]>();
 
 /**
  * Every card of `tree` whose summary has a `wakeAt`, earliest first (spec 04-facts-query §7); bin
- * items are not woken. Memoised per tree object; only subtrees with a `wakeAt` are walked.
+ * items are not woken. Memoised per tree object until the earliest is due, since the summary then
+ * recomputed may ask for a later one; only subtrees with a `wakeAt` are walked.
  */
 export function selectWakeups(tree: CardNode): readonly Wakeup[] {
   const known = wakeupsCache.get(tree);
-  if (known) return known;
+  if (known && !isDue(known[0]?.at)) return known;
   const index = indexOf(tree);
   const out: Wakeup[] = [];
   const walk = (node: CardNode) => {
