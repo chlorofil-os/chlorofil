@@ -1116,7 +1116,6 @@ const isMarked = (page, selector) =>
     .first()
     .evaluate((el) => el.__fxlsMark === true);
 
-/** A draft in a table cell, and its focus, outlast a change of another card (spec 03-views §3.2). */
 await block("W14", "wc", async ({ page }) => {
   const t = await seed(page);
   await call(page, "workspace.card.setData", {
@@ -1142,7 +1141,6 @@ await block("W14", "wc", async ({ page }) => {
   }));
 });
 
-/** The tiles of a query grid, a grouped grid and a board stay mounted over a redraw (03 §1.2). */
 await block("W15", "wc", async ({ page }) => {
   const t = await seed(page);
   const Q = await create(page, "root", "query", {
@@ -1188,7 +1186,6 @@ await block("W15", "wc", async ({ page }) => {
   );
 });
 
-/** A layout's own controls keep keyboard focus over the redraw they cause. */
 await block("W16", "wc", async ({ page }) => {
   const t = await seed(page);
   await focus(page, t.P);
