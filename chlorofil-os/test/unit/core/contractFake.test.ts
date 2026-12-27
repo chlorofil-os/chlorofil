@@ -443,7 +443,9 @@ function pusher() {
       revs.set(id, first.rev);
       return "applied";
     }
-    return rejected?.[0]?.problem.type.replace("urn:chlorofil:problem:", "") ?? `status ${res.status}`;
+    return (
+      rejected?.[0]?.problem.type.replace("urn:chlorofil:problem:", "") ?? `status ${res.status}`
+    );
   };
 }
 
@@ -462,7 +464,13 @@ const archived = (from: string) => ({
 /** Publishes `types` (PUT …/schemas). */
 async function publish(types: Record<string, unknown>): Promise<void> {
   const schemas = await api("a", "GET", `/workspaces/${WS}/schemas`);
-  const put = await api("a", "PUT", `/workspaces/${WS}/schemas`, { types }, { "If-Match": schemas.etag });
+  const put = await api(
+    "a",
+    "PUT",
+    `/workspaces/${WS}/schemas`,
+    { types },
+    { "If-Match": schemas.etag },
+  );
   expect(put.status).toBe(200);
 }
 
@@ -501,10 +509,20 @@ describe("the dock card itself (#31; 02-card-types §4)", () => {
     await createWorkspace();
     const cards = `/workspaces/${WS}/cards`;
     const made = await api("a", "POST", cards, dock);
-    expect((await api("a", "DELETE", `${cards}/${DOCK}`, undefined, { "If-Match": made.etag })).status).toBe(200);
-    const kept = await api("a", "POST", cards, { ...card(CARD), capabilities: { canDelete: false } });
-    const refused = await api("a", "DELETE", `${cards}/${CARD}`, undefined, { "If-Match": kept.etag });
-    expect([refused.status, refused.body["type"]]).toEqual([409, "urn:chlorofil:problem:card-undeletable"]);
+    expect(
+      (await api("a", "DELETE", `${cards}/${DOCK}`, undefined, { "If-Match": made.etag })).status,
+    ).toBe(200);
+    const kept = await api("a", "POST", cards, {
+      ...card(CARD),
+      capabilities: { canDelete: false },
+    });
+    const refused = await api("a", "DELETE", `${cards}/${CARD}`, undefined, {
+      "If-Match": kept.etag,
+    });
+    expect([refused.status, refused.body["type"]]).toEqual([
+      409,
+      "urn:chlorofil:problem:card-undeletable",
+    ]);
   });
 });
 
@@ -545,7 +563,9 @@ describe("archive and restore are not moves (#32; 01-model §6)", () => {
     const push = pusher();
     expect(await push(record(OWNER, "root", { type: "folder", title: "Owner" }))).toBe("applied");
     expect(await push(record(CARD, "root", { capabilities: { canMove: false } }))).toBe("applied");
-    expect(await push(record(CARD, OWNER, { capabilities: { canMove: false } }))).toBe("card-immovable");
+    expect(await push(record(CARD, OWNER, { capabilities: { canMove: false } }))).toBe(
+      "card-immovable",
+    );
   });
 });
 
@@ -613,7 +633,9 @@ describe("a bin item is always deletable (#34; 01-model §3)", () => {
       ...record(OTHER, OWNER, { ...undeletable, ...archived(OWNER) }),
     });
     expect(made.status).toBe(201);
-    const deleted = await api("a", "DELETE", `${cards}/${OTHER}`, undefined, { "If-Match": made.etag });
+    const deleted = await api("a", "DELETE", `${cards}/${OTHER}`, undefined, {
+      "If-Match": made.etag,
+    });
     expect(deleted.status).toBe(200);
   });
 });
