@@ -177,10 +177,13 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   let title: string | null = null;
   let order: ReadonlyMap<string, number> = new Map();
   let gone: "deleted" | "lost" | null = null;
+  let generation = 0;
+  let streamed: ServerRecord[] | null = null;
 
   const stopStream = () => {
     closeStream?.();
     closeStream = null;
+    if (streamed) streamed = [];
   };
   const connection = createConnection({
     reconnect: () => reconnect(),
@@ -214,12 +217,17 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
 
   /**
    * Records without a root at L4 (spec 06-persistence-sync §5.2): shown under a synthetic root.
-   * Offline, with the capabilities unknown, pulled records without a root can only be L4's.
+   * Offline, with the capabilities unknown, pulled records without a root can only be L4's. Until
+   * a recreated or imported workspace is read, none says nothing: what showed stays.
    */
-  const partial = (records: ReadonlyMap<CardId, WireCard>) =>
-    (transport.ready() ? transport.shares() : sync.checkpoint !== null || sync.shadow.size > 0) &&
-    !missing &&
-    !records.has(ROOT_ID);
+  const partial = (records: ReadonlyMap<CardId, WireCard>) => {
+    const known = sync.checkpoint !== null || sync.shadow.size > 0;
+    return (
+      (transport.ready() ? transport.shares() && (known || !app) : known) &&
+      !missing &&
+      !records.has(ROOT_ID)
+    );
+  };
   const shown = (records: ReadonlyMap<CardId, WireCard>) =>
     partial(records) ? withSyntheticRoot(records, title ?? initialTree.title) : records;
   /** The records of `tree` keyed against `against`, back in their real places when partial. */
@@ -270,38 +278,85 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * Spec 06-persistence-sync §7 step 6: the shadow and checkpoint go; the outbox stays and is
-   * pushed again.
+   * `next` with no checkpoint, as a new `generation`: a pull under way sees that and starts over,
+   * reading everything.
    */
-  const resetSync = () => {
-    sync = { shadow: new Map(), checkpoint: null, outbox: sync.outbox };
+  const startOver = (next: SyncState) => {
+    sync = { ...next, checkpoint: null };
     acked.clear();
+    generation++;
   };
 
-  /** Pulls until `hasMore` is false; "missing" marks the workspace gone, "expired" resets. */
+  /**
+   * Spec 06-persistence-sync §7.1 step 7: everything is read again from no checkpoint. The old
+   * shadow shows, and is the base of new edits, until that read is complete and replaces it; the
+   * outbox stays and is pushed again.
+   */
+  const resetSync = () => startOver(sync);
+
+  /**
+   * A complete read from no checkpoint replaces the shadow: its `pages`, then the stream events
+   * that came meanwhile (`streamed`; null while no such read runs, emptied when the stream closes,
+   * which then resumes from the read's checkpoint and sends them again). A rev of the client's own that a later push of it replaced gives way to
+   * the record the shadow has by now.
+   */
+  const replaceShadow = (pages: readonly ServerRecord[], checkpoint: string | null) => {
+    const { shadow } = sync;
+    const records = [...pages, ...(streamed ?? [])].map((r) =>
+      own(r.id, r.rev) && acked.get(r.id)?.at(-1) !== r.rev ? (shadow.get(r.id) ?? r) : r,
+    );
+    sync = { shadow: new Map(), checkpoint, outbox: sync.outbox };
+    take(records);
+  };
+
+  /**
+   * Pulls until `hasMore` is false; "missing" marks the workspace gone, "expired" resets. A reset
+   * meanwhile makes the page on its way worthless: the read starts over from no checkpoint.
+   */
   const pullAll = async () => {
     const limit = Math.min(PULL_PAGE, transport.limits().maxPullLimit ?? PULL_PAGE);
+    let cursor = sync.checkpoint;
+    let whole = cursor === null;
+    let pages: ServerRecord[] = [];
+    let reading = generation;
+    streamed = whole ? [] : null;
     for (;;) {
-      const body = await transport.pull(sync.checkpoint, limit);
+      const body = await transport.pull(cursor, limit);
+      if (body === "expired" && generation === reading) {
+        if (cursor === null) throw new TypeError("pull: expired without a checkpoint");
+        resetSync();
+      }
+      if (generation !== reading) {
+        cursor = null;
+        whole = true;
+        pages = [];
+        reading = generation;
+        streamed = [];
+        continue;
+      }
       if (body === "missing") {
         missing = true;
         return;
       }
-      if (body === "expired") {
-        if (sync.checkpoint === null) throw new TypeError("pull: expired without a checkpoint");
-        resetSync();
-        continue;
-      }
       if (!isPlainObject(body)) throw new TypeError("pull: not an object");
       const changes = Array.isArray(body["changes"]) ? body["changes"] : [];
-      take(changes.map(parseRecord).filter((r): r is ServerRecord => r !== null));
-      const checkpoint = body["checkpoint"];
-      if (typeof checkpoint === "string") sync = { ...sync, checkpoint };
+      const records = changes.map(parseRecord).filter((r): r is ServerRecord => r !== null);
+      if (typeof body["checkpoint"] === "string") cursor = body["checkpoint"];
+      if (whole) pages.push(...records);
+      else {
+        take(records);
+        sync = { ...sync, checkpoint: cursor };
+      }
       if (body["hasMore"] !== true) break;
     }
+    if (whole) replaceShadow(pages, cursor);
     missing = false;
   };
-  const pullOnce = () => (pulling ??= pullAll().finally(() => (pulling = null)));
+  const pullOnce = () =>
+    (pulling ??= pullAll().finally(() => {
+      pulling = null;
+      streamed = null;
+    }));
 
   /** A valid workspace of `tree` with this device's `ui` (the initial UI when that is invalid). */
   const stateOf = (tree: Persisted["tree"], ui: unknown): Persisted | null =>
@@ -385,8 +440,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     writeCache();
     const created = await transport.createDocument(app.tree);
     const outbox = created ? sync.outbox.filter((p) => !inTree.has(p.mutationId)) : sync.outbox;
-    sync = { shadow: new Map(), checkpoint: null, outbox };
-    acked.clear();
+    startOver({ shadow: new Map(), checkpoint: null, outbox });
     missing = false;
     await pullOnce();
     if (created) {
@@ -424,8 +478,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
       missing = true;
       return;
     }
-    sync = { shadow: new Map(), checkpoint: null, outbox: [] };
-    acked.clear();
+    startOver(EMPTY_SYNC);
     await pullOnce();
     ingest(app, viewOf(sync));
     connection.synced();
@@ -536,7 +589,8 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
       return;
     }
     take([record]);
-    if (id) sync = { ...sync, checkpoint: id };
+    streamed?.push(record);
+    if (id && sync.checkpoint !== null) sync = { ...sync, checkpoint: id };
     scheduleRefresh();
   };
 
