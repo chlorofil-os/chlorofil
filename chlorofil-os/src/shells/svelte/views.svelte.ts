@@ -52,12 +52,14 @@ export type LoadedView<C> = CardView<C> | "loading" | Error | undefined;
 
 /**
  * The view `lazy()` names, loaded once per loader (`loadView`) and shared by every card of the
- * type; a failed load is reported to `onViewError` as the card's view failure.
+ * type; a failed load is reported to `onViewError` as the card's view failure, and loads again when
+ * `attempt` changes (Reload card, rule 5).
  */
 export function useLoadedView<C>(
   shell: SvelteShell,
   lazy: () => Lazy<CardView<C>> | undefined,
   card: () => { readonly id: CardId; readonly size: MountSize },
+  attempt: () => number = () => 0,
 ): Current<LoadedView<C>> {
   let value = $state.raw<LoadedView<C>>(undefined);
   let live = true;
@@ -66,6 +68,7 @@ export function useLoadedView<C>(
   });
   $effect.pre(() => {
     const current = lazy();
+    attempt();
     untrack(() => {
       if (current === undefined) {
         value = undefined;

@@ -87,6 +87,8 @@
  * before it and when another tile moves past it; V55 after Alt+Shift+← on a focused tile the focus
  * is on that card's rendered tile, connected, in its new place; V56 a card moved into a sibling
  * container and back shows one tile with one view container (no doubled mount), its title intact.
+ * Views and edits, each in a fresh page: V57 Reload card on a view whose lazy load failed loads it
+ * again and shows the view (03-views §1.2 rule 5).
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -163,6 +165,17 @@ async function create(page, parentId, title) {
   const r = await call(page, "workspace.card.create", { parentId, title });
   if (r.isError) throw new Error(`create ${title}: ${r.text}`);
   return r.data.id;
+}
+
+/** Runs `body(page)` in a fresh context of its own when check `id` is wanted. */
+async function apart(id, body) {
+  if (!want(id)) return;
+  const { context, page } = await fresh();
+  try {
+    await body(page);
+  } finally {
+    await context.close().catch(() => {});
+  }
 }
 
 /** The stage's card id, its heading text and whether focus is on the tile of `tileId`. */
@@ -2100,6 +2113,53 @@ try {
       await context.close().catch(() => {});
     }
   }
+
+  await apart("V57", async (p) => {
+    await p.evaluate(async () => {
+      const core = await import("/src/core/index.ts");
+      const view = (text) => ({
+        mount: (el) => {
+          el.textContent = text;
+          return { update() {}, unmount() {} };
+        },
+      });
+      window.__loads = 0;
+      core.registerCardType({
+        type: "v57-lazy",
+        label: "Lazy",
+        icon: { name: "file-text" },
+        defaultData: () => ({}),
+        isValid: (d) => typeof d === "object" && d !== null,
+        acceptsChildren: false,
+        summarize: () => ({ text: "lazy" }),
+        views: {
+          thumbnail: view("thumb"),
+          full: async () => {
+            window.__loads += 1;
+            if (window.__loads === 1) throw new Error("chunk gone");
+            return { default: view("loaded at last") };
+          },
+        },
+      });
+    });
+    const made = await call(p, "workspace.card.create", { parentId: "root", type: "v57-lazy" });
+    await call(p, "workspace.nav.focus", { cardId: made.data.id });
+    const alert = p.locator("main [role=alert]");
+    await alert.waitFor({ state: "visible", timeout: 5000 });
+    const failed = await alert.innerText();
+    await alert.getByRole("button", { name: "Reload card" }).click();
+    const shown = await until(() =>
+      p.evaluate(() =>
+        document.querySelector("main [data-stage-body]")?.textContent.includes("loaded at last"),
+      ),
+    );
+    const loads = await p.evaluate(() => window.__loads);
+    R.record(
+      "V57 Reload card on a view whose lazy load failed loads it again and shows the view",
+      /chunk gone/.test(failed) && !!shown && loads === 2,
+      J({ failed, shown, loads }),
+    );
+  });
 } catch (e) {
   R.record(
     `${SHELL}-shell (threw)`,

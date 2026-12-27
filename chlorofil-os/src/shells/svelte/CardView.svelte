@@ -57,10 +57,12 @@
     void revision.current;
     return viewSourceOf(node, size, strings);
   });
+  let attempt = $state(0);
   const loaded = useLoadedView(
     shell,
     () => (source.kind === "view" ? source.lazy : undefined),
     () => ({ id: node.id, size }),
+    () => attempt,
   );
   let thrown: { readonly error: unknown } | null = $state.raw(null);
   const failure = $derived(
@@ -113,6 +115,7 @@
   });
   const reload = () => {
     thrown = null;
+    attempt += 1;
   };
   const confirming = $derived(
     mounted.confirmAsk ? confirmShown(strings, mounted.confirmAsk.request) : null,

@@ -214,6 +214,7 @@ export class LitCardView extends ShellElement {
 
   private readonly reload = () => {
     this.thrown = null;
+    this.lazy.retry();
   };
 
   private readonly mountLayout = (el: HTMLElement, what: LayoutSpec): Disposable => {

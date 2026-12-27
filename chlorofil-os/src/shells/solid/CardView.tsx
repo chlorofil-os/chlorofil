@@ -74,6 +74,7 @@ export function CardView(props: {
               : true)),
     },
   );
+  const [attempt, setAttempt] = createSignal(0);
   const loaded = useLoadedView(
     shell,
     () => {
@@ -81,6 +82,7 @@ export function CardView(props: {
       return at.kind === "view" ? at.lazy : undefined;
     },
     () => ({ id: props.node.id, size }),
+    attempt,
   );
   const [thrown, setThrown] = createSignal<{ readonly error: unknown } | null>(null);
   const failure = createMemo(() => {
@@ -158,6 +160,7 @@ export function CardView(props: {
   };
   const reload = () => {
     setThrown(null);
+    setAttempt((n) => n + 1);
   };
   const stateKind = createMemo(() => {
     if (failure()) return "failure";

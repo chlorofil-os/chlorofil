@@ -45,10 +45,12 @@ const source = computed(() => {
   void revision.value;
   return viewSourceOf(props.node, props.size, strings);
 });
+const attempt = ref(0);
 const loaded = useLoadedView(
   props.shell,
   () => (source.value.kind === "view" ? source.value.lazy : undefined),
   () => ({ id: props.node.id, size: props.size }),
+  () => attempt.value,
 );
 const thrown = shallowRef<{ readonly error: unknown } | null>(null);
 const failure = computed(() =>
@@ -101,6 +103,7 @@ const notice = computed(() => {
 });
 const reload = () => {
   thrown.value = null;
+  attempt.value += 1;
 };
 const confirming = computed(() =>
   confirmAsk.value ? confirmShown(strings, confirmAsk.value.request) : null,
