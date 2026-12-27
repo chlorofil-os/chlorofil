@@ -700,7 +700,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
       channel.report();
     },
     tick() {
-      if (!closeStream) void (transport.ready() ? poll() : reconnect());
+      if (!closeStream || connection.failure()) void (transport.ready() ? poll() : reconnect());
     },
     refresh: () => (transport.ready() ? poll() : reconnect()),
     async resync() {
