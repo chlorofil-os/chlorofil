@@ -91,6 +91,7 @@ export class EditableTitle {
       if (capped !== input.value) input.value = capped;
     });
     input.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
       if (event.key === "Enter") {
         event.preventDefault();
         this.#finish(true, true);

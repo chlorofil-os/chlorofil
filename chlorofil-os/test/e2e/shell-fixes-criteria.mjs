@@ -9,7 +9,7 @@
  * 07-commands §4), malformed hashes (spec 05-shell §2.5) and the rename in place (spec 05-shell
  * §4.3). Dev server (the probe is dev-only).
  * The shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react` and `wc`; U2c and U2d run
- * on `wc`, U9 on every shell, the other checks on each shell but `wc`.
+ * on `wc`, U9 and U10 on every shell, the other checks on each shell but `wc`.
  * Usage: npm run test:e2e -- shell-fixes-criteria   (env: ONLY=U1,U2,..., DEBUG=1,
  * E2E_SHELL=<host>[,<host>…])
  */
@@ -611,6 +611,33 @@ await everywhere("U9", async (page, shell) => {
     `U9 a rename from elsewhere while a title is edited (spec 05-shell §4.3): the typed draft stays and Enter commits it; an edit with nothing typed does not put the old title back (${shell})`,
     draft === "My draft" && committed === "My draft" && kept === "Renamed there",
     J({ draft, committed, kept }),
+  );
+});
+
+await everywhere("U10", async (page, shell) => {
+  const input = await editTitle(page, ID.a);
+  await input.fill("Composed");
+  const consumed = await input.evaluate((el) =>
+    ["Enter", "Escape"].map((key) => {
+      const init = { key, isComposing: true, bubbles: true, cancelable: true, composed: true };
+      return !el.dispatchEvent(new KeyboardEvent("keydown", init));
+    }),
+  );
+  await frames(page, 4);
+  const editing = await input.count();
+  const draft = editing ? await input.inputValue() : null;
+  const stored = await titleOf(page, ID.a);
+  if (editing) await input.press("Enter");
+  await frames(page, 4);
+  const committed = await titleOf(page, ID.a);
+  R.record(
+    `U10 Enter and Escape while an IME composes in a title's input belong to the IME (spec 05-shell §2.4, §4.3): the edit stays open with its draft; Enter after it commits (${shell})`,
+    !consumed.includes(true) &&
+      editing === 1 &&
+      draft === "Composed" &&
+      stored === "A" &&
+      committed === "Composed",
+    J({ consumed, editing, draft, stored, committed }),
   );
 });
 

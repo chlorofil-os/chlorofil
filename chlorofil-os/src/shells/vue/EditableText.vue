@@ -58,7 +58,7 @@ const commit = () => {
   if (next) emit("change", next);
 };
 const onKeydown = (event: KeyboardEvent) => {
-  if (event.key !== "Enter" && event.key !== "Escape") return;
+  if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
   event.preventDefault();
   event.stopPropagation();
   restore = true;
