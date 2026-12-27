@@ -17,6 +17,7 @@
     dialogTabActive,
     dialogTabList,
     fieldInput,
+    rootTypeSelect,
     workspaceActiveBadge,
     workspaceRow,
     workspaceRowDelete,
@@ -25,7 +26,7 @@
   } from "@/shell-common/classes";
   import { fill } from "@/shell-common/strings";
   import { membersOffered } from "@/shell-common/tenancy";
-  import type { WorkspaceRow } from "@/shell-common/workspaces";
+  import { rootTypeChoices, type WorkspaceRow } from "@/shell-common/workspaces";
   import { inputValue, textButton, useManageWorkspaces } from "./dialogs.svelte";
   import { currentOf, watch } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
@@ -43,6 +44,7 @@
   const { strings } = shell.context.config;
   const close = () => onclose?.();
   const manage = useManageWorkspaces(shell, create, close);
+  const rootTypes = rootTypeChoices(shell.workspaces, strings);
   const uid = $props.id();
   const titleId = `${uid}-title`;
   const TABS = ["workspaces", "members"] as const;
@@ -104,9 +106,9 @@
       manage.cancelRename();
     }
   };
-  const submitCreate = (event: SubmitEvent) => {
+  const submitCreate = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();
-    manage.submitCreate();
+    manage.submitCreate(event.currentTarget);
   };
 </script>
 
@@ -171,6 +173,20 @@
         value={manage.newTitle}
         oninput={setNewTitle}
       />
+      {#if rootTypes}
+        <select
+          name="rootType"
+          data-new-workspace-root-type=""
+          class={rootTypeSelect}
+          aria-label={strings.newWorkspaceRootType}
+        >
+          {#each rootTypes.options as type (type.value)}
+            <option value={type.value} selected={type.value === rootTypes.value}>
+              {type.label}
+            </option>
+          {/each}
+        </select>
+      {/if}
       <button type="submit" class={textButton("primary")}>{strings.addWorkspace}</button>
       <button type="button" class={textButton("ghost")} onclick={cancelCreate}>
         {strings.cancel}

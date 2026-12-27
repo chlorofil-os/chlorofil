@@ -19,6 +19,7 @@ import {
   stringsAsked,
   tilesAsked,
   maxLoadedAsked,
+  rootTypesAsked,
   webmcpToolsAsked,
 } from "./devParams";
 import { mountChlorofil } from "./mount";
@@ -31,6 +32,7 @@ resetIfAsked();
 await loadWorkspaceIfAsked();
 const fixtures = import.meta.env.DEV ? await import("../test/e2e/fixtures/host/types") : undefined;
 const maxLoaded = maxLoadedAsked();
+const rootTypes = rootTypesAsked();
 const flags = flagsAsked();
 const chrome = chromeAsked();
 const motionScale = motionScaleAsked();
@@ -42,6 +44,7 @@ const locale = localeAsked();
 const dock = dockAsked();
 const options = {
   ...(maxLoaded !== undefined ? { maxLoaded } : {}),
+  ...(rootTypes ? { rootTypes } : {}),
   ...(flags ? { flags } : {}),
   ...(chrome ? { chrome } : {}),
   ...(motionScale !== undefined ? { motionScale } : {}),

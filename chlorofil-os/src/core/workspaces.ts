@@ -754,7 +754,8 @@ export interface WorkspaceDirectory {
  * directory; the active workspace's storage (its `share` and `services`, which the shells follow);
  * whether an id is listed; a share link redeemed in whichever listed workspace it points to
  * (opening that one, spec 06-persistence-sync §9.3, decision 108); an exported tree imported as a
- * new workspace (spec 06-persistence-sync §3, decision 108).
+ * new workspace (spec 06-persistence-sync §3, decision 108); the mount's `rootType` of a new
+ * workspace and the `rootTypes` it may have (decision 298).
  */
 export interface WorkspacesHandle {
   readonly root: WorkspacesStore;
@@ -763,4 +764,6 @@ export interface WorkspacesHandle {
   readonly known: (id: WorkspaceId) => boolean;
   readonly redeem: (token: string) => Promise<LinkRedemption>;
   readonly importAsNew: (tree: CardNode) => Promise<void>;
+  readonly rootType: string;
+  readonly rootTypes: readonly string[];
 }

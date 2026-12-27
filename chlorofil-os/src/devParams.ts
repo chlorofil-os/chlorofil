@@ -1,7 +1,7 @@
 /**
  * The dev-server URL parameters of the host pages (src/main.tsx, test/e2e/fixtures/host/elements.html):
- * `?reset`, `?workspace=<name>`, `?maxLoaded=<n>`, `?flags=`, `?chrome=`, `?motion=`, `?tiles=`,
- * `?confirm=`, `?webmcpTools=`, `?strings=`, `?locale=` and `?dock=` (docs/dev-reference.md
+ * `?reset`, `?workspace=<name>`, `?maxLoaded=<n>`, `?rootTypes=`, `?flags=`, `?chrome=`,
+ * `?motion=`, `?tiles=`, `?confirm=`, `?webmcpTools=`, `?strings=`, `?locale=` and `?dock=` (docs/dev-reference.md
  * "Dev-build URL params").
  * None does anything in a production build.
  */
@@ -87,6 +87,20 @@ export function maxLoadedAsked(): number | undefined {
   if (!import.meta.env.DEV || value === null) return undefined;
   const maxLoaded = Number(value);
   return Number.isInteger(maxLoaded) && maxLoaded > 0 ? maxLoaded : undefined;
+}
+
+/**
+ * Dev builds only, `?rootTypes=<type>,<type>`: the mount option `rootTypes` (decision 298).
+ * Undefined without the parameter or with no type in it.
+ */
+export function rootTypesAsked(): readonly string[] | undefined {
+  const value = new URLSearchParams(location.search).get("rootTypes");
+  if (!import.meta.env.DEV || value === null) return undefined;
+  const rootTypes = value
+    .split(",")
+    .map((type) => type.trim())
+    .filter(Boolean);
+  return rootTypes.length > 0 ? rootTypes : undefined;
 }
 
 /**

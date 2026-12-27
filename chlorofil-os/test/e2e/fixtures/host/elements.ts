@@ -25,6 +25,7 @@ import {
   stringsAsked,
   tilesAsked,
   maxLoadedAsked,
+  rootTypesAsked,
   webmcpToolsAsked,
 } from "@/devParams";
 import { defineChlorofilElements } from "@/elements/workspace";
@@ -41,6 +42,7 @@ if (layout) workspace.setAttribute("layout", layout);
 const motionScale = motionScaleAsked();
 if (motionScale !== undefined) workspace.setAttribute("motion-scale", String(motionScale));
 const maxLoaded = maxLoadedAsked();
+const rootTypes = rootTypesAsked();
 const flags = flagsAsked();
 const chrome = chromeAsked();
 const dock = dockAsked();
@@ -62,6 +64,7 @@ const backend = backendUrl
   : undefined;
 if (
   maxLoaded !== undefined ||
+  rootTypes ||
   flags ||
   chrome ||
   dock ||
@@ -74,6 +77,7 @@ if (
 ) {
   workspace.options = {
     ...(maxLoaded !== undefined ? { maxLoaded } : {}),
+    ...(rootTypes ? { rootTypes } : {}),
     ...(flags ? { flags } : {}),
     ...(chrome ? { chrome } : {}),
     ...(dock ? { dock } : {}),

@@ -31,7 +31,7 @@ import { historyFailed, historyRows, loadHistory, restoreVersion } from "@/shell
 import { type SettingsRowModel, settingsRows, settingsTitle } from "@/shell-common/settings";
 import { fill, numberShown, refusalText } from "@/shell-common/strings";
 import { wordedViewsOf } from "@/shell-common/wordedViews";
-import { type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
+import { newWorkspaceArgs, type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
 import { type Current, workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
@@ -227,7 +227,7 @@ export interface ManageWorkspacesState {
   readonly startRename: (row: WorkspaceRow) => void;
   readonly cancelRename: () => void;
   /** Creates a workspace with the typed title, then `close`. */
-  readonly submitCreate: () => void;
+  readonly submitCreate: (form: HTMLFormElement) => void;
   /** Opens `row`'s workspace (unless it is the active one), then `close`. */
   readonly open: (row: WorkspaceRow) => void;
   readonly confirmDelete: () => void;
@@ -307,9 +307,8 @@ export function useManageWorkspaces(
       cancelled = true;
       editing = null;
     },
-    submitCreate: () => {
-      const title = newTitle.trim();
-      void callUi(context, "workspace.directory.create", title ? { title } : {});
+    submitCreate: (form) => {
+      void callUi(context, "workspace.directory.create", newWorkspaceArgs(newTitle, form));
       newTitle = "";
       creating = false;
       close();

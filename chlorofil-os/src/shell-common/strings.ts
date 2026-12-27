@@ -424,7 +424,7 @@ export interface ShellStrings {
   /**
    * More than one workspace (decision 108): the menu group, "New workspace…",
    * "Manage workspaces…" and its dialog, the switch's announcement, an unknown `#/w/<ws>`, delete,
-   * the palette's switch entry, the new workspace's title field, the active and pending markers,
+   * the palette's switch entry, the new workspace's title field and root type, the active and pending markers,
    * the import's two choices.
    */
   readonly workspacesGroup: string;
@@ -437,6 +437,7 @@ export interface ShellStrings {
   readonly deleteWorkspaceConfirm: string;
   readonly switchToWorkspace: string;
   readonly newWorkspacePlaceholder: string;
+  readonly newWorkspaceRootType: string;
   readonly addWorkspace: string;
   readonly activeWorkspaceBadge: string;
   readonly workspacePending: string;
@@ -1275,6 +1276,7 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   deleteWorkspaceConfirm: "Delete workspace {title}? Cards in it will be permanently deleted.",
   switchToWorkspace: "Switch to workspace ▸ {title}",
   newWorkspacePlaceholder: "Workspace title",
+  newWorkspaceRootType: "Root type",
   addWorkspace: "Add",
   activeWorkspaceBadge: "Active",
   workspacePending: "Not synced yet",

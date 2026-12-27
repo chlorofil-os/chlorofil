@@ -20,6 +20,7 @@ import {
   dialogTabActive,
   dialogTabList,
   fieldInput,
+  rootTypeSelect,
   workspaceActiveBadge,
   workspaceRow,
   workspaceRowDelete,
@@ -27,7 +28,7 @@ import {
   workspaceRowRename,
 } from "@/shell-common/classes";
 import { fill, type ShellStrings } from "@/shell-common/strings";
-import { workspaceRows } from "@/shell-common/workspaces";
+import { newWorkspaceArgs, rootTypeChoices, workspaceRows } from "@/shell-common/workspaces";
 import { confirmDialog, dialogId, openModal, textButton } from "@/shell-common/dialog";
 import { h, iconElement, type IconResolver } from "@/shell-common/dom";
 import { membersOffered } from "@/shell-common/tenancy";
@@ -54,7 +55,21 @@ export function openManageWorkspaces(
   });
   const add = textButton(strings.addWorkspace, "primary", { type: "submit" });
   const cancel = textButton(strings.cancel, "ghost");
-  const form = h("form", { class: "mt-4 gap-2" }, titleField, add, cancel);
+  const rootTypes = rootTypeChoices(handle, strings);
+  const typeField = rootTypes
+    ? h(
+        "select",
+        {
+          name: "rootType",
+          "data-new-workspace-root-type": "",
+          class: rootTypeSelect,
+          "aria-label": strings.newWorkspaceRootType,
+        },
+        ...rootTypes.options.map((type) => h("option", { value: type.value }, type.label)),
+      )
+    : null;
+  if (typeField && rootTypes) typeField.value = rootTypes.value;
+  const form = h("form", { class: "mt-4 gap-2" }, titleField, typeField, add, cancel);
   const newButton = textButton(
     strings.newWorkspace,
     "secondary",
@@ -283,8 +298,8 @@ export function openManageWorkspaces(
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const title = titleField.value.trim();
-    void registry.callTool("workspace.directory.create", title ? { title } : {}, "ui");
+    const args = newWorkspaceArgs(titleField.value, form);
+    void registry.callTool("workspace.directory.create", args, "ui");
     modal.close();
   });
   close.addEventListener("click", modal.close);

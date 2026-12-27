@@ -20,6 +20,7 @@ import {
   createSliceStore,
   createStore,
   createValue,
+  DEFAULT_CARD_TYPE,
   type DevicePrefs,
   followFunctionWorkspace,
   LAST_WORKSPACE,
@@ -839,6 +840,15 @@ export async function bootWorkspaces(
     purged,
     dispose,
     assistantScope,
-    workspaces: { root, directory, storage, known, redeem, importAsNew },
+    workspaces: {
+      root,
+      directory,
+      storage,
+      known,
+      redeem,
+      importAsNew,
+      rootType: rootType ?? DEFAULT_CARD_TYPE,
+      rootTypes: rootTypesOf(options),
+    },
   };
 }

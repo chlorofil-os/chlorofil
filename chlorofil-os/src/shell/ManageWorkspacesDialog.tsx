@@ -8,6 +8,7 @@ import {
   dialogTabActive,
   dialogTabList,
   fieldInput,
+  rootTypeSelect,
   workspaceActiveBadge,
   workspaceRow,
   workspaceRowDelete,
@@ -16,7 +17,7 @@ import {
 } from "@/shell-common/classes";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { membersOffered } from "@/shell-common/tenancy";
-import { workspaceRows } from "@/shell-common/workspaces";
+import { newWorkspaceArgs, rootTypeChoices, workspaceRows } from "@/shell-common/workspaces";
 import { cn } from "@/lib/cn";
 import { MembersPanel, TenantPicker } from "./Tenancy";
 
@@ -85,10 +86,10 @@ export function ManageWorkspacesDialog({
     setEditing(null);
   };
 
-  const submitCreate = (event: FormEvent) => {
+  const rootTypes = rootTypeChoices(workspaces, strings);
+  const submitCreate = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const title = newTitle.trim();
-    void call("workspace.directory.create", title ? { title } : {});
+    void call("workspace.directory.create", newWorkspaceArgs(newTitle, event.currentTarget));
     setNewTitle("");
     setCreating(false);
     onClose();
@@ -159,6 +160,21 @@ export function ManageWorkspacesDialog({
             onChange={(e) => setNewTitle(e.currentTarget.value)}
             autoFocus
           />
+          {rootTypes ? (
+            <select
+              name="rootType"
+              data-new-workspace-root-type=""
+              className={rootTypeSelect}
+              aria-label={strings.newWorkspaceRootType}
+              defaultValue={rootTypes.value}
+            >
+              {rootTypes.options.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <Button type="submit" variant="primary">
             {strings.addWorkspace}
           </Button>

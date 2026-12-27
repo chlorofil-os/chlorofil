@@ -17,6 +17,7 @@ import {
   dialogTabActive,
   dialogTabList,
   fieldInput,
+  rootTypeSelect,
   workspaceActiveBadge,
   workspaceRow,
   workspaceRowDelete,
@@ -25,7 +26,7 @@ import {
 } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
 import { membersOffered } from "@/shell-common/tenancy";
-import type { WorkspaceRow } from "@/shell-common/workspaces";
+import { rootTypeChoices, type WorkspaceRow } from "@/shell-common/workspaces";
 import { inputValue, textButton, useManageWorkspaces } from "./dialogs";
 import { KeyedFor } from "./dom";
 import { toolsAccessor, watch } from "./reactive";
@@ -48,6 +49,7 @@ export function ManageWorkspacesDialog(props: {
   };
   const create = props.create ?? false;
   const state = useManageWorkspaces(shell, create, close);
+  const rootTypes = rootTypeChoices(shell.workspaces, strings);
   const titleId = createUniqueId();
   const tabsId = createUniqueId();
   const [tab, setTab] = createSignal<"workspaces" | "members">("workspaces");
@@ -156,7 +158,7 @@ export function ManageWorkspacesDialog(props: {
           class="flex gap-2"
           on:submit={(event) => {
             event.preventDefault();
-            state.submitCreate();
+            state.submitCreate(event.currentTarget);
           }}
         >
           <input
@@ -170,6 +172,24 @@ export function ManageWorkspacesDialog(props: {
               state.setNewTitle(inputValue(event));
             }}
           />
+          <Show when={rootTypes}>
+            {(types) => (
+              <select
+                name="rootType"
+                data-new-workspace-root-type=""
+                class={rootTypeSelect}
+                aria-label={strings.newWorkspaceRootType}
+              >
+                <For each={types().options}>
+                  {(type) => (
+                    <option value={type.value} selected={type.value === types().value}>
+                      {type.label}
+                    </option>
+                  )}
+                </For>
+              </select>
+            )}
+          </Show>
           <button type="submit" class={textButton("primary")}>
             {strings.addWorkspace}
           </button>

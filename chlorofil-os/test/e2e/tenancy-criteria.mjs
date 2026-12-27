@@ -17,7 +17,8 @@
  * tools and redeems a share link once the backend answers (decision 129); T9 after a workspace
  * switch a server notice keeps its card. On all six framework shells: T10 a refused tenant switch
  * or role change puts the select back; T11 the Members tab appears in a dialog opened before the
- * backend answered; T12 an open rename field survives a list change.
+ * backend answered; T12 an open rename field survives a list change; T13 the New workspace form's
+ * root type select (`?rootTypes=`).
  * Usage: npm run test:e2e -- tenancy-criteria   (env: ONLY=T1,T2,..., E2E_SHELL, DEBUG=1)
  */
 import { spawn } from "node:child_process";
@@ -784,6 +785,57 @@ for (const host of shellHosts(["react", "wc", "vue", "svelte", "solid", "lit"]))
       R.record(id("T12 an open rename field stays"), false, String(error).slice(0, 300));
     } finally {
       await own.close();
+    }
+  }
+
+  if (want("T13")) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    try {
+      const page = await context.newPage();
+      const openForm = async (query) => {
+        await page.goto(`${BASE_URL}${host.path}${query}`, { waitUntil: "load" });
+        await until(async () => ((await state(page)).active ? true : null), 20000);
+        const dialog = await openManage(page);
+        await dialog.getByRole("button", { name: "New workspace…" }).click();
+        await dialog.getByRole("textbox", { name: "Workspace title" }).fill("Memo");
+        return dialog;
+      };
+      const plain = await openForm("");
+      const without = await plain.locator("[data-new-workspace-root-type]").count();
+      const dialog = await openForm("?rootTypes=container,note");
+      const select = dialog.getByRole("combobox", { name: "Root type" });
+      const options = await select
+        .locator("option")
+        .evaluateAll((all) => all.map((o) => [o.value, o.textContent.trim()]));
+      const chosen = await select.inputValue({ timeout: 2000 }).catch(() => null);
+      await select.selectOption("note", { timeout: 2000 }).catch(() => undefined);
+      await dialog.getByRole("button", { name: "Add", exact: true }).click();
+      const made = await until(() =>
+        page.evaluate(() => {
+          const { store } =
+            window.__chlorofil?.mount ?? document.querySelector("chlorofil-workspace");
+          const { title, type } = store.getState().tree;
+          return title === "Memo" ? type : null;
+        }),
+      );
+      R.record(
+        id(
+          "T13 with more than one of the mount's rootTypes the New workspace form has a root type select, and the workspace gets the chosen type (spec 05-shell §1.3, decision 298)",
+        ),
+        without === 0 &&
+          J(options) ===
+            J([
+              ["container", "Card"],
+              ["note", "Note"],
+            ]) &&
+          chosen === "container" &&
+          made === "note",
+        J({ without, options, chosen, made }),
+      );
+    } catch (error) {
+      R.record(id("T13 the root type select"), false, String(error).slice(0, 300));
+    } finally {
+      await context.close().catch(() => undefined);
     }
   }
 }

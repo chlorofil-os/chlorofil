@@ -27,6 +27,7 @@ import {
   dialogTabActive,
   dialogTabList,
   fieldInput,
+  rootTypeSelect,
   workspaceActiveBadge,
   workspaceRow,
   workspaceRowDelete,
@@ -36,7 +37,12 @@ import {
 import { callUi } from "@/shell-common/controller";
 import { fill } from "@/shell-common/strings";
 import { membersOffered } from "@/shell-common/tenancy";
-import { type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
+import {
+  newWorkspaceArgs,
+  rootTypeChoices,
+  type WorkspaceRow,
+  workspaceRows,
+} from "@/shell-common/workspaces";
 import { iconSpan } from "./controls";
 import { confirmDialog, inputValue, textButton } from "./dialogState";
 import { flushShell, ShellElement, uniqueId } from "./element";
@@ -133,8 +139,8 @@ export class LitManageWorkspaces extends ShellElement {
 
   private readonly submitCreate = (event: Event) => {
     event.preventDefault();
-    const title = this.newTitle.trim();
-    void callUi(this.shell.context, "workspace.directory.create", title ? { title } : {});
+    const args = newWorkspaceArgs(this.newTitle, event.currentTarget as HTMLFormElement);
+    void callUi(this.shell.context, "workspace.directory.create", args);
     this.newTitle = "";
     this.creating = false;
     this.close();
@@ -221,6 +227,26 @@ export class LitManageWorkspaces extends ShellElement {
     </li>`;
   }
 
+  /** The root type select, with more than one of the mount's `rootTypes` (decision 298). */
+  private rootTypes(): TemplateResult | typeof nothing {
+    const { strings } = this.shell.context.config;
+    const types = rootTypeChoices(this.shell.workspaces, strings);
+    if (!types) return nothing;
+    return html`<select
+      name="rootType"
+      data-new-workspace-root-type=""
+      class=${rootTypeSelect}
+      aria-label=${strings.newWorkspaceRootType}
+    >
+      ${types.options.map(
+        (type) =>
+          html`<option value=${type.value} ?selected=${type.value === types.value}>
+            ${type.label}
+          </option>`,
+      )}
+    </select>`;
+  }
+
   /** The delete confirmation, a dialog nested in this one, leaves an exit copy as it closes. */
   protected override willUpdate(changed: PropertyValues): void {
     if (!changed.has("pendingDelete") || !changed.get("pendingDelete") || this.pendingDelete)
@@ -301,6 +327,7 @@ export class LitManageWorkspaces extends ShellElement {
                 this.newTitle = inputValue(event);
               }}
             />
+            ${this.rootTypes()}
             <button type="submit" class=${textButton("primary")}>${strings.addWorkspace}</button>
             <button
               type="button"

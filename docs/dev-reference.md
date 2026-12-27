@@ -75,6 +75,7 @@ builds only.
 | `?reset` | clears every `chlorofil:*` localStorage key before boot |
 | `?workspace=<name>` | replaces the stored workspace with `test/e2e/out/workspaces/<name>.json` |
 | `?maxLoaded=<n>` | the mount option `maxLoaded` (default 5 loaded workspaces) |
+| `?rootTypes=<type>,<type>` | the mount option `rootTypes` (decision 298), e.g. `?rootTypes=container,note` |
 | `?flags=<name>,<name>` | feature flags (`core/flags.ts`), e.g. `external.webmcp,iframe.appTools` |
 | `?chrome=<name>,-<name>` | `ShellChrome` switches on, or off with `-`, e.g. `?chrome=cardIdLine,-crumbTrail` |
 | `?motion=<n>` | the motion scale (`--chlorofil-motion-scale`) |
