@@ -99,6 +99,7 @@
  * select back (the contract fake as backend).
  * V66 Settings mounts no settings view of the type on invalid data.
  * V67 a canvas ignores `group`.
+ * V70 a board drop acts on the card it carries, never on one dragged earlier.
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -2521,6 +2522,59 @@ try {
       "V67 a canvas ignores `group`: no group section or heading",
       groups === 0,
       J({ groups }),
+    );
+  });
+
+  await apart("V70", async (p) => {
+    const { first, second } = await cellsStage(p, "board", {
+      by: { fact: "label" },
+      lanes: ["", "wanted"],
+      dropAction: "setLabel",
+    });
+    await settleAnimations(p);
+    const labels = async () => {
+      const out = [];
+      for (const cardId of [first, second]) {
+        out.push((await call(p, "workspace.card.get", { cardId })).data?.data?.label);
+      }
+      return out;
+    };
+    await p.evaluate((id) => {
+      const el = document.querySelector(`main [data-lane] article[data-chlorofil-card="${id}"]`);
+      const dataTransfer = new DataTransfer();
+      const init = { bubbles: true, cancelable: true, composed: true, dataTransfer };
+      el.dispatchEvent(new DragEvent("dragstart", init));
+      window.__endDrag = () => el.dispatchEvent(new DragEvent("dragend", init));
+    }, first);
+    await frames(p, 4);
+    await call(p, "workspace.card.move", { cardId: first, newParentId: "root" });
+    await p.locator(`main [data-layout-item="${first}"]`).waitFor({ state: "detached" });
+    await p.evaluate(() => window.__endDrag());
+    /** A drag from outside the board over the "wanted" lane, carrying `type`: `text`. */
+    const dropFromOutside = (type, text) =>
+      p.evaluate(
+        async ([type, text]) => {
+          const lane = document.querySelector(`main [data-lane='"wanted"']`);
+          const dataTransfer = new DataTransfer();
+          dataTransfer.setData(type, text);
+          const init = { bubbles: true, cancelable: true, composed: true, dataTransfer };
+          for (const name of ["dragover", "drop"]) {
+            lane.dispatchEvent(new DragEvent(name, init));
+            await new Promise((done) => requestAnimationFrame(done));
+          }
+        },
+        [type, text],
+      );
+    await dropFromOutside("text/plain", "not a card");
+    await frames(p, 6);
+    const afterText = await labels();
+    await dropFromOutside("application/x-chlorofil-card", second);
+    await until(async () => ((await labels()).includes("wanted") ? true : null));
+    const afterCard = await labels();
+    R.record(
+      "V70 a drop on a board lane acts on the card it carries, not on one dragged earlier whose tile left the board mid-drag; a drop without a card does nothing",
+      J(afterText) === J(["", ""]) && J(afterCard) === J(["", "wanted"]),
+      J({ afterText, afterCard }),
     );
   });
 } catch (e) {
