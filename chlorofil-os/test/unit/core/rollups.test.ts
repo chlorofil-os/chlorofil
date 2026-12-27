@@ -105,7 +105,23 @@ const timerType: CardTypeDef<Bag> = {
   },
 };
 
-for (const def of [factsType, collectorType, mirrorType, counterType, timerType]) {
+/** Counts the passed times of `data.times`, with `wakeAt` = the next one. */
+const stepsType: CardTypeDef<Bag> = {
+  ...base,
+  type: "steps",
+  label: "Steps",
+  acceptsChildren: false,
+  summarize: (data, _children, env) => {
+    const times = data["times"] as readonly string[];
+    const next = times.findIndex((at) => Date.parse(env.now) < Date.parse(at));
+    const wakeAt = times[next];
+    return wakeAt === undefined
+      ? { text: `${times.length} passed` }
+      : { text: `${next} passed`, wakeAt };
+  },
+};
+
+for (const def of [factsType, collectorType, mirrorType, counterType, timerType, stepsType]) {
   registerCardType(def);
 }
 
@@ -187,5 +203,20 @@ describe("time (decision 163)", () => {
       "late at 2026-10-14T12:00:03.000Z",
     );
     expect(selectSummary(state.tree, "v").text).toBe("early");
+  });
+
+  it("recomputes a summary at each wakeAt it returns in turn, with no input change", () => {
+    clock = Date.parse("2026-10-14T12:00:00.000Z");
+    const times = ["2026-10-14T12:00:02.000Z", "2026-10-14T12:00:04.000Z"];
+    const state = apply(build(["box", ROOT_ID]), add("s", "box", "steps", { times }));
+    expect(selectSummary(state.tree, "s")).toEqual({ text: "0 passed", wakeAt: times[0] });
+    expect(selectWakeups(state.tree)).toEqual([{ id: "s", at: times[0] }]);
+    clock = Date.parse("2026-10-14T12:00:03.000Z");
+    expect(selectChildSummaries(state.tree, "box")[0]?.summary).toEqual({
+      text: "1 passed",
+      wakeAt: times[1],
+    });
+    clock = Date.parse("2026-10-14T12:00:05.000Z");
+    expect(selectChildSummaries(state.tree, "box")[0]?.summary).toEqual({ text: "2 passed" });
   });
 });
