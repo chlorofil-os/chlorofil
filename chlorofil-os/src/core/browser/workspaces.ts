@@ -263,10 +263,6 @@ export function createLocalWorkspaceDirectory(prefix = "chlorofil"): WorkspaceDi
   };
 }
 
-/** A failed backend request as an error with the operation and status. */
-const failed = (what: string, res: Response) =>
-  new Error(`The backend refused to ${what} the workspace (HTTP ${String(res.status)})`);
-
 /** The active tenant on this device (decision 250). */
 const TENANT_KEY = "chlorofil:tenant:active";
 /** The user-stream event types the backend directory follows (decisions 252, 311). */
@@ -581,8 +577,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
       if (cursor !== null) query.set("cursor", cursor);
       const search = query.toString();
       const res = await client.request("GET", `/workspaces${search ? `?${search}` : ""}`);
-      if (!res.ok) throw failed("list", res);
-      const body: unknown = await res.json();
+      const body = await json(res);
       if (!isPlainObject(body) || !Array.isArray(body["items"])) break;
       for (const item of body["items"]) {
         const entry = entryOf(item, times, tenant);
@@ -746,18 +741,21 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     rename: async (id, title) => {
       const path = `/workspaces/${encodeURIComponent(id)}/cards/root`;
       const got = await client.request("GET", path);
+      if (!got.ok) throw new ProblemError(await problemOf(got));
       const etag = got.headers.get("ETag");
-      if (!got.ok || etag === null) throw failed("rename", got);
+      if (etag === null) throw new Error("The backend sent the workspace's root without an ETag");
       const res = await client.request("PATCH", path, {
         body: { title },
         headers: { "If-Match": etag, "Content-Type": "application/merge-patch+json" },
       });
-      if (!res.ok) throw failed("rename", res);
+      if (!res.ok) throw new ProblemError(await problemOf(res));
     },
     remove: async (id) => {
       if (!(await hasL1())) throw new Error("Deleting a workspace needs an L1 backend");
       const res = await client.request("DELETE", `/workspaces/${encodeURIComponent(id)}`);
-      if (!res.ok && res.status !== 404 && res.status !== 410) throw failed("delete", res);
+      if (!res.ok && res.status !== 404 && res.status !== 410) {
+        throw new ProblemError(await problemOf(res));
+      }
       const { [id]: _gone, ...times } = opened();
       writeJson(openedKey(tenantId), times);
     },

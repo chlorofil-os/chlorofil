@@ -26,8 +26,8 @@ import {
   LOCAL_PRINCIPAL,
   LOCAL_TENANT,
   LOCAL_USER,
+  memberRefusal,
   type MemberScope,
-  messageOf,
   newId,
   nextAfterRemove,
   NOT_MEMBER,
@@ -516,7 +516,7 @@ export async function bootWorkspaces(
       list = (await directory.list()).filter((e) => !dropped.has(e.id));
     } catch (error) {
       directory.activateTenant?.(previous);
-      return refuse("failed", messageOf(error));
+      return memberRefusal(error);
     }
     if (list.length === 0) {
       emptyNow(id);

@@ -3,7 +3,8 @@
  * `.create`, `.rename`, `.open` and `.delete`, registered by every boot with a directory; `list` and
  * `create` take `tenantId` (decision 315, a tenant outside `me.tenants` is `notMember`). They
  * change the root store and the storage through the boot's `WorkspaceLifecycle`, need no shell,
- * write no audit entry and are not undoable (a workspace delete is hard).
+ * write no audit entry and are not undoable (a workspace delete is hard). A request the backend
+ * refuses is named as the member tools name it (`memberRefusal`).
  */
 import type { CommandRegistry } from "../commandTypes";
 import type { WorkspaceId } from "../model";
@@ -11,6 +12,7 @@ import { type Refusal, refuse } from "../refusal";
 import { ToolError } from "../toolResults";
 import type { TenantId, WorkspaceDirectory, WorkspaceEntry, WorkspacesStore } from "../workspaces";
 import { DESTRUCTIVE, IDEMPOTENT, MUTATING, READ_ONLY } from "./common";
+import { via } from "./requestRefusal";
 
 /**
  * What the tools change, implemented by the boot (shell-common/workspacesBoot.ts). `open`: the
@@ -106,9 +108,9 @@ export function registerDirectoryTools(
       canCall: ({ tenantId }) => member(tenantId),
       handler: async ({ tenantId }) => {
         if (tenantId !== undefined && tenantId !== root.getState().activeTenant) {
-          return { workspaces: (await directory.list(tenantId)).map(entryOut) };
+          return { workspaces: (await via(() => directory.list(tenantId))).map(entryOut) };
         }
-        await lifecycle.listed();
+        await via(lifecycle.listed);
         return { workspaces: root.getState().directory.map(entryOut) };
       },
     }),
@@ -127,15 +129,17 @@ export function registerDirectoryTools(
       canCall: ({ tenantId }) => (manages() ? member(tenantId) : NOT_MANAGED),
       handler: async ({ title, open, tenantId }) => {
         const other = tenantId !== undefined && tenantId !== root.getState().activeTenant;
-        const entry = await directory.create({
-          ...(title === undefined ? {} : { title }),
-          ...(tenantId === undefined ? {} : { tenantId }),
-        });
+        const entry = await via(() =>
+          directory.create({
+            ...(title === undefined ? {} : { title }),
+            ...(tenantId === undefined ? {} : { tenantId }),
+          }),
+        );
         if (other) {
           if (open === false || !lifecycle.openTenant) return { workspace: entryOut(entry) };
           fail(await lifecycle.openTenant(entry.tenantId));
         }
-        await lifecycle.listed();
+        await via(lifecycle.listed);
         if (open !== false) fail(await lifecycle.open(entry.id));
         const listed = root.getState().directory.find((e) => e.id === entry.id) ?? entry;
         return { workspace: entryOut(listed) };
@@ -155,7 +159,7 @@ export function registerDirectoryTools(
       exposedTo: ["ui", "assistant"],
       canCall: ({ workspaceId }) => known(workspaceId),
       handler: async ({ workspaceId, title }) => {
-        await lifecycle.rename(workspaceId, title);
+        await via(() => lifecycle.rename(workspaceId, title));
         return { workspaceId, title };
       },
     }),
@@ -198,7 +202,7 @@ export function registerDirectoryTools(
         return root.getState().directory.length > 1 ? true : LAST_WORKSPACE;
       },
       handler: async ({ workspaceId }) => {
-        fail(await lifecycle.remove(workspaceId));
+        fail(await via(() => lifecycle.remove(workspaceId)));
         return { workspaceId };
       },
     }),
