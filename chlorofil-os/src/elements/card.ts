@@ -1167,8 +1167,8 @@ export class ChlorofilCard extends ElementBase {
   /**
    * The docked card's tile (spec 05-shell §1.4): a placeholder, never a second live view. Its frame
    * keeps the tile's size and number; the body (dimmed, a "Docked" badge) is a button that switches
-   * to the dock (`workspace.nav.focus` on the docked card). A drop target like a tile, never a drag
-   * source (plan decision 94).
+   * to the dock (`workspace.nav.focus` on the docked card); the card menu (`⋮` and the context-menu
+   * entry points) offers Undock. A drop target like a tile, never a drag source (plan decision 94).
    */
   #placeholder(id: string): void {
     const store = this.#store;
@@ -1216,18 +1216,31 @@ export class ChlorofilCard extends ElementBase {
       ),
     );
     show.addEventListener("click", () => this.#call("workspace.nav.focus", { cardId: id }));
+    const menu = this.#menuButton(id, "xs", false);
     frame.append(
       h(
         "header",
         { class: tileHeader },
         h("div", { class: "flex shrink-0 items-center gap-2" }, icon, number),
         title,
+        menu ? this.#toolbar(true, menu.element) : null,
       ),
       show,
     );
     this.#frame = frame;
-    this.#stops.push(adoptShellStyles(this.#root, frame, this.#config.cardStyleSheets));
+    this.#stops.push(
+      adoptShellStyles(this.#root, frame, this.#config.cardStyleSheets),
+      installTooltips({ host: frame, styled: shellStyled }),
+    );
     this.#root.append(frame);
+    const actions = this.#actions;
+    if (actions) {
+      this.#stops.push(
+        contextMenuTriggers(frame, (opener, at) =>
+          actions.openMenu({ cardId: id, opener, trigger: "context", ...(at ? { at } : {}) }),
+        ),
+      );
+    }
     const dragging = this.#tileDrop(id, frame, icon, true)?.();
     if (dragging) this.#stops.push(dragging.dispose);
     const draw = () => {
@@ -1255,6 +1268,9 @@ export class ChlorofilCard extends ElementBase {
           ),
         );
       }
+      const registry = this.#commands;
+      if (registry)
+        menu?.setReason(toolReason(registry, strings, "ui.cardMenu.open", { cardId: id }));
       const uid = showsCardId(config, current) ? current.id : null;
       number.textContent = shown;
       setAttrs(number, { hidden: !shown, title: uid });
@@ -1324,9 +1340,10 @@ export class ChlorofilCard extends ElementBase {
 
   /**
    * The `⋮` "Card actions" menu button (spec 05-shell §4.1, §3) when the card has `actions`: Enter,
-   * Space or Down open the menu on its first item, Up on its last.
+   * Space or Down open the menu on its first item, Up on its last. `anchor`: a menu no entry point
+   * asked for opens under it (not under the docked card's placeholder: the dock has the button).
    */
-  #menuButton(id: string, size: "xs" | "sm"): IconButtonHandle | undefined {
+  #menuButton(id: string, size: "xs" | "sm", anchor = true): IconButtonHandle | undefined {
     const actions = this.#actions;
     if (!actions) return undefined;
     const open = (focusLast: boolean) =>
@@ -1352,7 +1369,7 @@ export class ChlorofilCard extends ElementBase {
       event.stopPropagation();
       if (button.element.getAttribute("aria-disabled") !== "true") open(event.key === "ArrowUp");
     });
-    this.#stops.push(actions.bindMenuButton(id, button.element));
+    if (anchor) this.#stops.push(actions.bindMenuButton(id, button.element));
     return button;
   }
 
