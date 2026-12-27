@@ -25,6 +25,8 @@ import {
   versionAfter,
 } from "../audit";
 import type { CommandRegistry, ToolEnv } from "../commandTypes";
+import { isDockCardId } from "../dock";
+import { isLinkData } from "../links";
 import { ToolError } from "../toolResults";
 import type { CardId } from "../model";
 import { isRefusal, NOT_FOUND, type Refusal, refuse } from "../refusal";
@@ -157,7 +159,8 @@ const NOT_NEWEST = refuse("notNewest", "A newer change must be undone first");
 
 /**
  * Every card `entry` touched lies in the caller's scope (spec 07-commands §4); always true without
- * a scope. A card no longer in the tree counts by its nearest recorded ancestor that still exists.
+ * a scope. A card no longer in the tree counts by its nearest recorded ancestor that still exists,
+ * a dock tab by the card it shows (decision 247).
  */
 function entryInScope(entry: AuditEntry, env: ToolEnv): boolean {
   if (env.scope === undefined) return true;
@@ -168,7 +171,12 @@ function entryInScope(entry: AuditEntry, env: ToolEnv): boolean {
     if (parentId === undefined || parentId === null || depth > records.size) return false;
     return covered(parentId, depth + 1);
   };
-  return [...records.keys()].every((id) => covered(id, 0));
+  const cards = [...records.values()].map((r) =>
+    r.parentId !== null && isDockCardId(r.parentId) && isLinkData(r.data)
+      ? r.data.target.ref
+      : r.id,
+  );
+  return cards.every((id) => covered(id, 0));
 }
 
 /**

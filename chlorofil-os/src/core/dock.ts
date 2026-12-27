@@ -8,6 +8,7 @@
 import {
   type CardId,
   type CardNode,
+  type CardSnapshot,
   type DockPosition,
   type Stamp,
   createdStamps,
@@ -291,6 +292,47 @@ export function activateDockTabInTree(
     ...tree,
     children: tree.children.map((c) => (c.id === dId ? updatedDock : c)),
   };
+}
+
+/** The tabs of `tree`: every card inside a dock card, by id. */
+function dockTabIds(tree: CardNode): CardId[] {
+  return tree.children.filter(isDockCard).flatMap((d) => d.children.map((l) => l.id));
+}
+
+/** The tabs only one of `before` and `after` has: what docking, undocking or a prune changed. */
+export function changedDockTabs(before: CardNode, after: CardNode): CardId[] {
+  const was = new Set(dockTabIds(before));
+  const now = new Set(dockTabIds(after));
+  return [...[...was].filter((id) => !now.has(id)), ...[...now].filter((id) => !was.has(id))];
+}
+
+/**
+ * `tree` ready for records that write or delete dock tabs (undo and redo, decision 247): the tabs
+ * in `deletes` are closed as undocking does (their ids are left out of the returned `deletes`),
+ * and a slot that gets a tab in `upserts` has its dock card.
+ */
+export function prepareDockRecords(
+  tree: CardNode,
+  upserts: readonly CardSnapshot[],
+  deletes: readonly CardId[],
+  stamp?: Stamp,
+): { readonly tree: CardNode; readonly deletes: readonly CardId[] } {
+  let next = tree;
+  const rest: CardId[] = [];
+  for (const id of deletes) {
+    const position = (["side", "bottom"] as const).find((p) =>
+      selectDockNode(next, p)?.children.some((l) => l.id === id),
+    );
+    if (position) next = removeDockLink(next, id, position);
+    else rest.push(id);
+  }
+  for (const position of ["side", "bottom"] as const) {
+    const id = dockCardId(position);
+    const wanted = upserts.some((r) => r.parentId === id) && !upserts.some((r) => r.id === id);
+    if (!wanted || selectNode(next, id)) continue;
+    next = { ...next, children: [...next.children, createDockCard(position, new Date(), stamp)] };
+  }
+  return { tree: next, deletes: rest };
 }
 
 /**

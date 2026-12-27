@@ -83,9 +83,12 @@ import {
   activateDockTabInTree,
   dockCardId,
   dockCardInTree,
+  isDockCardId,
+  prepareDockRecords,
   pruneDockTree,
   removeDockLink,
   selectDockActiveTargetId,
+  selectDockNode,
 } from "./dock";
 
 /**
@@ -399,6 +402,21 @@ function syncDockUi(state: WorkspaceState): WorkspaceState {
           };
   }
   return tree === state.tree && ui === state.ui ? state : { ...state, tree, ui };
+}
+
+/**
+ * `state` with the restored dock tab `linkId` shown; a stage inside the card it shows moves to that
+ * card's parent, as `dock` does (spec 05-shell §1.4: never the stage card).
+ */
+function showDockTab(state: WorkspaceState, linkId: CardId): WorkspaceState {
+  const { ui } = state;
+  const tree = activateDockTabInTree(state.tree, linkId);
+  const link = selectNode(tree, linkId);
+  const target = link && linkTargetId(link);
+  const parent = target === undefined ? undefined : selectParent(tree, target);
+  const holdsFocus = selectPath(tree, ui.focusId).some((n) => n.id === target);
+  const shown = { ...state, tree };
+  return parent && holdsFocus ? reduce(shown, { type: "focus", id: parent.id }) : shown;
 }
 
 /** `tree` without the dock card of `position` (closing the slot, every tab with it). */
@@ -798,9 +816,21 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
     }
 
     case "applyRecords": {
-      const nextTree = applyRecords(tree, action.upserts, action.deletes, action.stamp);
+      const { upserts, stamp } = action;
+      const ready = prepareDockRecords(tree, upserts, action.deletes, stamp);
+      const nextTree = applyRecords(ready.tree, upserts, ready.deletes, stamp);
       if (!nextTree || nextTree === tree || selectTrashCount(nextTree) > 1) return state;
-      return { ...state, tree: nextTree, ui: repairUi(ui, nextTree, tree, ui.focusId) };
+      const closed = (["side", "bottom"] as const).filter(
+        (p) => selectDockNode(tree, p) && !selectDockNode(nextTree, p),
+      );
+      const next = {
+        ...state,
+        tree: nextTree,
+        ui: closed.reduce(withoutDocked, repairUi(ui, nextTree, tree, ui.focusId)),
+      };
+      return upserts
+        .filter((r) => isDockCardId(r.parentId ?? "") && !selectNode(tree, r.id))
+        .reduce((s, tab) => showDockTab(s, tab.id), next);
     }
 
     case "replaceWorkspace": {

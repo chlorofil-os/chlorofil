@@ -27,8 +27,6 @@ const UI_ACTIONS = [
   "focus",
   "select",
   "togglePanel",
-  "dock",
-  "undock",
   "activateDockTab",
   "setDockWidth",
   "setDockHeight",
