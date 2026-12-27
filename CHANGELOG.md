@@ -128,7 +128,16 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
   - The panel scrolls the focused card's row into view.
   - The docked card's placeholder has its card menu.
   - Down and Up open every menu button's menu, and Plus says when it opens one.
-  - A type's settings view gets the full view context.
+  - A type's settings view gets the full view context, and Settings no longer mounts one on invalid
+    data.
+  - Focus returns where it was after a rename or after the panel closes, and stays with a view that
+    took it (the trash's highlighted row).
+  - A palette command straight after opening a card acts on that card, not on the one being left.
+  - Quick repeated reorder keys on a tile all count.
+  - The dock's `<aside>` holds its place, size and resize handle.
+  - Tile titles and numbers have ids of their own, a tile that cannot be dragged says
+    `draggable="false"`, the switcher, sheets and tool confirmation carry `role="dialog"`, and
+    controls and sections that are not shown are left out of the DOM.
 
 #### Native shells
 
@@ -140,7 +149,7 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 - Enter and Escape during IME composition no longer commit or cancel a title edit (Vue, Svelte,
   Solid, Lit, Web Components).
 - A tab strip's Plus activates only the card it added; a cancelled link picker no longer makes a
-  later card the active tab (Vue, Svelte, Solid, Lit).
+  later card the active tab (every shell).
 - Table cells keep a typed draft and focus while other cards change (Solid).
 - Calendar items and timeline bars keep focus while cards change (Solid).
 - A type's icon view stays mounted when its card changes (Solid, Vue).
@@ -148,10 +157,13 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 - Recommended actions no longer show on a card with invalid data, and Settings no longer mounts its
   type's settings view (Vue, Svelte, Solid, Lit).
 - `ctx.mountFields` draws the runtime fields form (Vue, Svelte, Solid, Lit).
+- `ctx.mountFields` draws its form in the app's `strings` (React), and disabled on a read-only card
+  (React).
+- A runtime field's select follows the stored value (Lit).
+- The selects in Notification settings follow their value (Lit).
 - Panel rows open their card menu by the hover `⋮` and a long-press (Vue, Svelte, Solid, Lit).
 - A canvas ignores `group` (Vue, Svelte, Solid, Lit).
-- A board or calendar drop acts on the card it carries, not one dragged earlier (Vue, Svelte, Solid,
-  Lit).
+- A board or calendar drop acts on the card it carries, not one dragged earlier (every shell).
 
 #### Contract and fake
 
@@ -177,6 +189,7 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 - Headed runs park the desktop pointer, and the warm-up follows `E2E_HEADED`, so headed and headless
   runs see the same input.
 - The dev server serves `/favicon.ico`.
+- CI runs the shell-generic suites on the Web Components shell too.
 
 ## [0.7.0] - 2026-12-26
 
