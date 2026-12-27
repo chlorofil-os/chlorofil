@@ -693,7 +693,18 @@ export async function bootWorkspaces(
     savedDevice = prefs;
     root.dispatch({ type: "deviceSet", device: prefs });
   });
-  const offListing = directory.subscribe?.(applyListing);
+  /**
+   * A listing is the directory's tenant's. During a tenant switch (decision 313) that is not the
+   * active one yet: the listing waits for the switch and applies only when the switch landed there.
+   */
+  const offListing = directory.subscribe?.((list) => {
+    const tenantId = directory.tenant?.() ?? root.getState().activeTenant;
+    const apply = () => {
+      if (root.getState().activeTenant === tenantId) applyListing(list);
+    };
+    if (root.getState().activeTenant === tenantId) apply();
+    else void switching.then(apply);
+  });
   const offPrincipal = directory.subscribePrincipal?.((read) => {
     root.dispatch({ type: "principalSet", me: read.me, tenants: read.tenants });
     const { activeTenant } = root.getState();

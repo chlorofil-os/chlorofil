@@ -317,6 +317,72 @@ describe("the Members tab (decision 318)", () => {
   });
 });
 
+describe("a workspace list that arrives during a tenant switch (decision 313)", () => {
+  /** A boot on `acme` whose directory lists `globex` to its listener while it is being opened. */
+  async function bootRelisting(fails: boolean) {
+    stubPage();
+    const { directory } = directoryOf(
+      [ACME, GLOBEX],
+      { acme: ["a1", "a2"], globex: ["g1"] },
+      tenantClient([]),
+    );
+    let tell: ((entries: readonly WorkspaceEntry[]) => void) | undefined;
+    const boot = await createBoot(
+      {
+        directory: {
+          ...directory,
+          list: async (tenantId) => {
+            const entries = await directory.list(tenantId);
+            if (directory.tenant?.() === "globex") {
+              tell?.(entries);
+              if (fails) throw new Error("offline");
+            }
+            return entries;
+          },
+          subscribe: (listener) => {
+            tell = listener;
+            return () => {
+              tell = undefined;
+            };
+          },
+        },
+      },
+      NO_HISTORY,
+    )();
+    const open = (tenantId: string) =>
+      boot.registry.callTool("workspace.tenant.open", { tenantId }, "ui");
+    return { boot, open, root: boot.workspaces.root };
+  }
+
+  it("keeps the workspaces of the tenant it leaves: switching back opens them", async () => {
+    const { boot, open, root } = await bootRelisting(false);
+    try {
+      expect((await open("globex")).isError).toBeFalsy();
+      await settle();
+      expect(root.getState().active).toBe("g1");
+      expect((await open("acme")).isError).toBeFalsy();
+      await settle();
+      expect(root.getState().directory.map((e) => e.id)).toEqual(["a1", "a2"]);
+      expect(root.getState().active).toBe("a1");
+    } finally {
+      boot.dispose();
+    }
+  });
+
+  it("a switch that fails keeps the open workspace and the tenant's own list", async () => {
+    const { boot, open, root } = await bootRelisting(true);
+    try {
+      expect((await open("globex")).isError).toBe(true);
+      await settle();
+      expect(root.getState().activeTenant).toBe("acme");
+      expect(root.getState().active).toBe("a1");
+      expect(root.getState().directory.map((e) => e.id)).toEqual(["a1", "a2"]);
+    } finally {
+      boot.dispose();
+    }
+  });
+});
+
 describe("the first principal read after an offline start (decision 313)", () => {
   it("opens the directory's tenant, not the first one, without the lost-access notice", async () => {
     stubPage();
