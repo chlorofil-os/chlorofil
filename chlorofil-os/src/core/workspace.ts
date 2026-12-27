@@ -43,6 +43,7 @@ import {
   addChildProblem,
   childTypeOf,
   deletable,
+  dockProblem,
   editProblem,
   fieldsProblem,
   placeProblem,
@@ -686,7 +687,7 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
     case "dock": {
       const position = action.position ?? "side";
       const parent = selectParent(tree, action.id);
-      if (!parent || !selectDockable(tree, action.id)) return state;
+      if (!parent || dockProblem(tree, action.id) !== true) return state;
       if (selectDockSlot(state, action.id) === position) {
         if (selectDockActiveTargetId(tree, position) === action.id) return state;
         const nextTree = activateDockTabInTree(tree, action.id, position);

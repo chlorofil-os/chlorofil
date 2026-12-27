@@ -5,10 +5,20 @@
  * records), ordered by `orderKey`. Nothing of it is sent: the records of a tree shown that way go
  * back to their real places before the diff (`withoutSyntheticRoot`).
  */
-import { type CardId, createdStamps, ROOT_ID, UNSTAMPED } from "../model";
+import {
+  type CardCapabilities,
+  type CardId,
+  CAPABILITY_KEYS,
+  createdStamps,
+  ROOT_ID,
+  UNSTAMPED,
+} from "../model";
 import { sameRecord, type WireCard } from "./diff";
 
-const LOCKED = { canRename: false, canDelete: false, canResize: false, canMove: false };
+/** Every capability off (spec 06-persistence-sync §9.1): what is put under it is never sent. */
+const LOCKED: Partial<CardCapabilities> = Object.fromEntries(
+  CAPABILITY_KEYS.map((key) => [key, false]),
+);
 
 /**
  * `records` as shown: without a root record, a synthetic root titled `title` holds every card

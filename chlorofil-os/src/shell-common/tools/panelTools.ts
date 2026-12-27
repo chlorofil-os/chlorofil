@@ -435,9 +435,13 @@ export function registerAssistantOpen(registry: CommandRegistry, type: string): 
     exposedTo: ["ui"],
     sync: true,
     canCall: (_args, { state }) => {
-      if (nearestOfType(state.tree, state.ui.focusId, type)) return true;
-      const parent = parentFor(state.tree, state.ui.focusId, type);
-      return typeof parent === "string" ? true : parent;
+      const { tree, ui } = state;
+      const found = nearestOfType(tree, ui.focusId, type);
+      if (found !== undefined) return dockProblem(tree, found);
+      const parent = parentFor(tree, ui.focusId, type);
+      if (typeof parent !== "string") return parent;
+      const docking = dockProblem(tree, parent);
+      return docking !== true && docking.code === "readOnly" ? docking : true;
     },
     handler: (_args, env) => {
       const { tree, ui } = env.state;

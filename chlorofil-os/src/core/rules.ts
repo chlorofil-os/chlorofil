@@ -14,6 +14,7 @@ import {
 } from "./jsonSchema";
 import { isLinkData, linkData, linkTargetFor, resolveLink } from "./links";
 import {
+  CAPABILITY_KEYS,
   type CardId,
   type CardNode,
   capabilitiesOf,
@@ -384,9 +385,14 @@ export function editProblem(tree: CardNode, id: CardId, whileLocked = false): tr
 
 /**
  * Why card `id` cannot be docked (spec 05-shell §1.4), or true: it is missing or in a bin, or it is
- * root or has `canDock` off (`notDockable`).
+ * root or has `canDock` off (`notDockable`), or the root allows nothing (`readOnly`): the synthetic
+ * root of partial access (spec 06-persistence-sync §9.1), which cannot take the dock card either.
  */
 export function dockProblem(tree: CardNode, id: CardId): true | Refusal {
+  const caps = capabilitiesOf(tree);
+  if (CAPABILITY_KEYS.every((key) => !caps[key])) {
+    return refuse("readOnly", "You can only view this card", { cardId: tree.id });
+  }
   if (selectDockable(tree, id)) return true;
   if (!selectNode(tree, id)) return NOT_FOUND;
   const binned = binnedProblem(tree, id);
