@@ -668,7 +668,7 @@ export class ChlorofilWorkspace extends ElementBase {
         host: frame,
         dialogs,
         importAsNew: !!handle.importAsNew,
-        blobs,
+        viewHost: (id) => stage.viewHost(id),
         share,
         inbox: inboxController,
         notifications: () => {

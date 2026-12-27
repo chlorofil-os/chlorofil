@@ -1512,42 +1512,21 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * Mounts the view `source` of the card into `box`: the type's view (a lazy one shows the
-   * skeleton until it loads), the Invalid data full view (elements/fallbacks.ts), else the Unknown
-   * type or Invalid data notice; a view that throws shows the render failure with Reload card
-   * (spec 03-views §1 rule 5). `tile`: a tile's span, for `ctx.tile` (decision 215); the child
-   * icons fit the latest `ctx.tile`. Returns the unmount.
+   * Where the context functions of a view of card `id` go (spec 03-views §1), or undefined before
+   * the card has its store and commands: this card's bridges, layouts, prompts and error report.
+   * The Settings dialog's views take the stage card's.
    */
-  #mountView(
+  viewHost(
     id: string,
-    node: CardNode,
-    size: HostSize,
-    source: ViewSource<HostSize>,
-    box: HTMLElement,
-    onContext?: (ctx: FullContext) => void,
-    tile?: ValueCell<ResolvedTile>,
-  ): () => void {
+    tileBox: ValueCell<TileBox | undefined> = valueCell<TileBox | undefined>(undefined),
+  ): ContextHost | undefined {
     const store = this.#store;
     const registry = this.#commands;
-    if (!store || !registry) return () => undefined;
-    const { strings } = this.#config;
-    const lazy: SizedView<HostSize> | null =
-      source.kind === "view"
-        ? source.lazy
-        : source.kind === "invalid" && size === "full"
-          ? invalidDataView(source.def, strings, this.#iconResolver)
-          : null;
-    if (!lazy) {
-      box.replaceChildren(this.#fallback(node, size, source));
-      return () => box.replaceChildren();
-    }
-    let live = true;
-    let stop = (): void => undefined;
+    if (!store || !registry) return undefined;
     const { app, assistant, activity, blobs, hold } = this.#bridges;
     const confirms = createPromptSlot(false);
     const picks = createPromptSlot<PickValue | null>(null);
-    const tileBox = valueCell<TileBox | undefined>(undefined);
-    const host: ContextHost = {
+    return {
       store,
       registry,
       dev: import.meta.env.DEV,
@@ -1584,6 +1563,40 @@ export class ChlorofilCard extends ElementBase {
         picks.open(signal, (answer) => this.#pickPrompt(anchor, options, answer)),
       ...(hold ? { hold } : {}),
     };
+  }
+
+  /**
+   * Mounts the view `source` of the card into `box`: the type's view (a lazy one shows the
+   * skeleton until it loads), the Invalid data full view (elements/fallbacks.ts), else the Unknown
+   * type or Invalid data notice; a view that throws shows the render failure with Reload card
+   * (spec 03-views §1 rule 5). `tile`: a tile's span, for `ctx.tile` (decision 215); the child
+   * icons fit the latest `ctx.tile`. Returns the unmount.
+   */
+  #mountView(
+    id: string,
+    node: CardNode,
+    size: HostSize,
+    source: ViewSource<HostSize>,
+    box: HTMLElement,
+    onContext?: (ctx: FullContext) => void,
+    tile?: ValueCell<ResolvedTile>,
+  ): () => void {
+    const tileBox = valueCell<TileBox | undefined>(undefined);
+    const host = this.viewHost(id, tileBox);
+    if (!host) return () => undefined;
+    const { strings } = this.#config;
+    const lazy: SizedView<HostSize> | null =
+      source.kind === "view"
+        ? source.lazy
+        : source.kind === "invalid" && size === "full"
+          ? invalidDataView(source.def, strings, this.#iconResolver)
+          : null;
+    if (!lazy) {
+      box.replaceChildren(this.#fallback(node, size, source));
+      return () => box.replaceChildren();
+    }
+    let live = true;
+    let stop = (): void => undefined;
     const fail = (error: unknown) => {
       stop();
       if (!live) return;
