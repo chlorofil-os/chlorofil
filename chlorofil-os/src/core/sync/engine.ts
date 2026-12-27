@@ -144,6 +144,21 @@ function batchOf(outbox: readonly Pending[], max = PUSH_BATCH): Set<string> {
 }
 
 /**
+ * The rev each card of the push `ids` had when the server may first have applied it: the shadow's
+ * now, or for a retry (its first answer was lost) the rev it was made from.
+ */
+function revsBefore(
+  { shadow, outbox }: SyncState,
+  ids: ReadonlySet<string>,
+): Map<CardId, string | null> {
+  return new Map(
+    outbox
+      .filter((p) => ids.has(p.mutationId))
+      .map((p) => [p.record.id, p.sent ? p.baseRev : (shadow.get(p.record.id)?.rev ?? null)]),
+  );
+}
+
+/**
  * Whether `cache` holds a sync-mode state (the mode a reload offline resumes); false when it cannot
  * be read.
  */
@@ -484,9 +499,13 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     connection.synced();
   };
 
-  /** Applies a push response (spec 06-persistence-sync §7 step 3). */
-  const settled = (batch: readonly Pending[], body: unknown) => {
-    const done = settle(sync, batch, outcomeOf(body), newId);
+  /** Applies a push response (spec 06-persistence-sync §7 step 3); `before`: `revsBefore`. */
+  const settled = (
+    batch: readonly Pending[],
+    body: unknown,
+    before: ReadonlyMap<CardId, string | null>,
+  ) => {
+    const done = settle(sync, batch, outcomeOf(body), newId, before);
     sync = done.state;
     for (const [id, rev] of done.acked) {
       acked.set(id, [...(acked.get(id) ?? []), rev].slice(-ACKED_PER_CARD));
@@ -508,6 +527,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
         await createDocument();
       } else {
         const ids = batchOf(sync.outbox, transport.limits().maxPushMutations);
+        const before = revsBefore(sync, ids);
         sync = {
           ...sync,
           outbox: sync.outbox.map((p) => (ids.has(p.mutationId) ? { ...p, sent: true } : p)),
@@ -523,7 +543,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
         );
         if (body === "missing") missing = true;
         else {
-          settled(batch, body);
+          settled(batch, body, before);
           connection.synced();
         }
       }

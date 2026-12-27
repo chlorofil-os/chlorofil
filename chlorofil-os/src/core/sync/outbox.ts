@@ -238,14 +238,21 @@ const slugOf = (type: string) => type.slice(type.lastIndexOf(":") + 1);
  * (listed); otherwise the latest local record is merged and re-queued against `current.rev` when it
  * still differs. `rejected` → the card's mutations are dropped (with the creates queued under a
  * rejected create) and the card shows the shadow again. Mutations the response does not mention
- * stay queued.
+ * stay queued. A record that reached the shadow since the push was first sent (`before` = each
+ * card's rev then) at another rev than the response's is kept: it is newer, or the feed brings
+ * what is.
  */
 export function settle(
   state: SyncState,
   sent: readonly Pending[],
   outcome: PushOutcome,
   newId: () => string,
+  before?: ReadonlyMap<CardId, string | null>,
 ): Settled {
+  const arrived = (id: CardId, rev: string | undefined): ServerRecord | undefined => {
+    const known = state.shadow.get(id);
+    return before && known && known.rev !== rev && known.rev !== before.get(id) ? known : undefined;
+  };
   const byId = new Map(sent.map((p) => [p.mutationId, p]));
   const answered = new Set([
     ...outcome.applied.map((a) => a.mutationId),
@@ -265,7 +272,7 @@ export function settle(
     if (!m) continue;
     const id = m.record.id;
     const record: ServerRecord = { ...wireOf(m.record), rev: a.rev };
-    shadow.set(id, record);
+    shadow.set(id, arrived(id, a.rev) ?? record);
     for (const gone of a.alsoDeleted ?? []) shadow.set(gone, { id: gone, deleted: true, rev: "" });
     const base = liveOf(record);
     outbox = outbox.map((p) => (p.record.id === id ? { ...p, baseRev: a.rev, base } : p));
@@ -276,7 +283,7 @@ export function settle(
     const m = byId.get(c.mutationId);
     if (!m) continue;
     const id = m.record.id;
-    const current = c.current;
+    const current = arrived(id, c.current?.rev) ?? c.current;
     shadow.set(id, current ?? { id, deleted: true, rev: "" });
     const local = outbox.filter((p) => p.record.id === id).at(-1)?.record ?? m.record;
     outbox = outbox.filter((p) => p.record.id !== id);
