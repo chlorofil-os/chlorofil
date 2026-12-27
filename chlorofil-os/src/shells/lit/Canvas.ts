@@ -2,11 +2,12 @@
  * The `canvas` layout (decisions 254–256, spec 05-shell §1.7), `<chlorofil-lit-canvas>`, as the
  * Solid shell's `CanvasLayout`: a tile grid (`LitTileGrid`, its thumbnails, resize handles and
  * drag marks) whose tiles each sit in a `data-canvas-item` frame at their cell, with a move handle
- * where they can be moved. Model and behaviour are shell-common's (`canvas.ts`), attached to the
- * frame while it is rendered.
+ * where they can be moved; the docked card's is its placeholder (`dockedTile`, §1.4). Model and
+ * behaviour are shell-common's (`canvas.ts`), attached to the frame while it is rendered.
  */
 import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import { selectDockSlot } from "@/core";
 import { canvasFrame, canvasItem, canvasMoveHandle } from "@/shell-common/classes";
 import {
   attachCanvas,
@@ -18,7 +19,7 @@ import {
 } from "@/shell-common/canvas";
 import { markOf } from "./drag";
 import { attrs, styleText } from "./element";
-import { thumbnail } from "./Thumbnail";
+import { dockedTile, thumbnail } from "./Thumbnail";
 import { LitTileGrid } from "./TileGrid";
 
 export class LitCanvas extends LitTileGrid {
@@ -60,20 +61,24 @@ export class LitCanvas extends LitTileGrid {
         ({ node }) => node.id,
         ({ node, placement }) => {
           this.spans.set(node.id, placement.span);
+          const slot = selectDockSlot(state, node.id);
+          const mark = markOf(drag, node.id);
           return html`<div
             ${attrs(canvasItemAttrs(placement))}
             class=${canvasItem}
             style=${styleText(canvasItemStyle(placement))}
           >
-            ${thumbnail(
-              this.shell,
-              state,
-              node,
-              this.numberOf(node),
-              placement.span,
-              this.handle(node, placement.span, grid),
-              markOf(drag, node.id),
-            )}
+            ${slot
+              ? dockedTile(this.shell, state, node, this.numberOf(node), placement.span, mark, slot)
+              : thumbnail(
+                  this.shell,
+                  state,
+                  node,
+                  this.numberOf(node),
+                  placement.span,
+                  this.handle(node, placement.span, grid),
+                  mark,
+                )}
             ${canvasMovable(registry, node.id)
               ? html`<button
                   ${attrs(canvasHandleAttrs(config.strings, node.title, placement))}

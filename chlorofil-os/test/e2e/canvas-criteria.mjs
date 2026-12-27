@@ -14,7 +14,7 @@
  * focus; K7 the cells survive a reload; K8 a cell set in one profile reaches a second profile of
  * the same backend workspace by sync, and a key move there comes back (the contract fake,
  * L0–L3; the React host on the backend-dev build, the others on their host page with
- * `?backend=`).
+ * `?backend=`); K9 a docked child's tile is the docked placeholder (05-shell §1.4) at its cell.
  *
  * Runs on the dev server (BASE_URL, the one setup.mjs starts).
  * Usage: npm run test:e2e -- canvas-criteria   (env: ONLY=K1,K2,..., DEBUG=1, E2E_SHELL=<host>)
@@ -336,6 +336,42 @@ await criterion("K7", async () => {
 });
 
 if (shared) await shared.context.close();
+
+await criterion("K9", async () => {
+  const { context, page, ids } = await canvasStage();
+  const [a, b] = ids;
+  await call(page, "ui.card.dock", { cardId: a });
+  const read = (id) =>
+    page
+      .locator(`main [data-canvas-item="${id}"]`)
+      .first()
+      .evaluate((item) => {
+        const all = (root) =>
+          [...root.querySelectorAll("*")].flatMap((el) => [
+            el,
+            ...(el.shadowRoot ? all(el.shadowRoot) : []),
+          ]);
+        const els = all(item);
+        return {
+          docked: els.filter((el) => el.hasAttribute("data-docked-tile")).length,
+          views: els.filter((el) => el.getAttribute("data-size") === "thumbnail").length,
+          handles: els.filter((el) => el.hasAttribute("data-canvas-move")).length,
+        };
+      });
+  await until(async () => (await read(a)).docked === 1);
+  const [dockedTile, otherTile] = [await read(a), await read(b)];
+  await call(page, "ui.card.undock", { cardId: a });
+  await until(async () => (await read(a)).docked === 0);
+  const undocked = await read(a);
+  await context.close();
+  R.record(
+    "K9 a docked child's canvas tile is the docked placeholder at its cell, with its move handle and no second live view; Undock brings the tile back",
+    J(dockedTile) === J({ docked: 1, views: 0, handles: 1 }) &&
+      otherTile.docked === 0 &&
+      undocked.docked === 0,
+    J({ dockedTile, otherTile, undocked }),
+  );
+});
 
 /* ------------------------------------------------------------------ sync (K8) */
 
