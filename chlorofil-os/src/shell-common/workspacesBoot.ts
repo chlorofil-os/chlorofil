@@ -81,6 +81,7 @@ import {
   purgeTrash,
   registerTools,
   rootTypeProblem,
+  rootTypesOf,
 } from "./bootParts";
 import { rootMembers, selfMembers, tenantMembers } from "./members";
 import { registerNotifyTools } from "./tools/notifyTools";
@@ -183,7 +184,8 @@ export async function bootWorkspaces(
 
   let entries = await directory.list();
   const seedFirst = entries.length === 0;
-  if (seedFirst) entries = [await directory.create()];
+  const { rootType } = options;
+  if (seedFirst) entries = [await directory.create(rootType === undefined ? {} : { rootType })];
   const seedOnly = !backend && entries.length === 1;
   const last = directory.lastActive();
   const firstId = entries.find((entry) => entry.id === last)?.id ?? nextAfterRemove(entries, "");
@@ -567,6 +569,8 @@ export async function bootWorkspaces(
     directory,
     open,
     openTenant,
+    rootTypes: rootTypesOf(options),
+    ...(rootType === undefined ? {} : { rootType }),
     listed,
     rename: async (id, title) => {
       if (slices.has(id)) {

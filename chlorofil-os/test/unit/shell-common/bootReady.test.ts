@@ -9,6 +9,7 @@ import type { PersistedState, StorageAdapter } from "@/core/browser/storage";
 import { selectRootRoleKnown } from "@/core/access";
 import { ROOT_ID, SAVED_STATUS, type SyncStatus, type WorkspaceState } from "@/core/model";
 import { createFixedWorkspaceDirectory } from "@/core/browser/workspaces";
+import { refusalOfResult } from "@/core/refusal";
 import type { WorkspaceDirectory, WorkspaceEntry } from "@/core/workspaces";
 import {
   type BootOptions,
@@ -307,6 +308,33 @@ describe("root type per workspace (decision 298)", () => {
     } finally {
       boot.dispose();
       warn.mockRestore();
+    }
+  });
+
+  it("workspace.directory.create takes one of rootTypes, by default the mount's rootType", async () => {
+    stubPage();
+    const { directory } = directoryOf([], {});
+    const create = vi.spyOn(directory, "create");
+    const boot = await createBoot(
+      { directory, rootType: "note", rootTypes: ["container", "note"] },
+      NO_HISTORY,
+    )();
+    try {
+      expect(create).toHaveBeenLastCalledWith({ rootType: "note" });
+      const call = (args: Record<string, unknown>) =>
+        boot.registry.callTool("workspace.directory.create", { open: false, ...args }, "ui");
+      expect((await call({ title: "Board", rootType: "container" })).isError).toBeFalsy();
+      expect(create).toHaveBeenLastCalledWith({ title: "Board", rootType: "container" });
+      expect((await call({ title: "Plain" })).isError).toBeFalsy();
+      expect(create).toHaveBeenLastCalledWith({ title: "Plain", rootType: "note" });
+      const calls = create.mock.calls.length;
+      expect(refusalOfResult(await call({ rootType: "query" }))).toMatchObject({
+        code: "invalidArguments",
+        reason: "Root type query is not one of container, note",
+      });
+      expect(create.mock.calls).toHaveLength(calls);
+    } finally {
+      boot.dispose();
     }
   });
 
