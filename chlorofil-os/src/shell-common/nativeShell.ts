@@ -444,6 +444,7 @@ export function createNativeShell(
             focus();
             await flush();
           }),
+        onReveal: stage.reveal,
       });
     let stopHash = syncHash();
     const offersChanged = () => {

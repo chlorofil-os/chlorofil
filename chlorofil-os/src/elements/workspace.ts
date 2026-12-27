@@ -694,6 +694,7 @@ export class ChlorofilWorkspace extends ElementBase {
               focus();
               return Promise.resolve();
             }),
+          onReveal: stageController.reveal,
         }),
       );
     }

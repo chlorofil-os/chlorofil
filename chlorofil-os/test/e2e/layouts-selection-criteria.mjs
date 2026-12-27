@@ -504,6 +504,28 @@ async function leafCheck(id, page, kind) {
     ok: !edit.isError && entry?.tool === "card.fxls-entry.edit",
     detail: J({ edit: edit.text.slice(0, 60), tool: entry?.tool }),
   }));
+  await focus(page, "root");
+  const before = await page.evaluate((leaf) => {
+    document.activeElement?.blur();
+    const { length } = window.history;
+    window.location.hash = `#/c/${leaf}`;
+    return length;
+  }, t.E2);
+  const atLink = await until(async () => {
+    const now = await page.evaluate(() => ({
+      hash: window.location.hash,
+      length: window.history.length,
+      row: window.__fxls.active()?.getAttribute?.("data-layout-item") ?? null,
+    }));
+    return now.row === t.E2 && (await stageOf(page)) === t.P ? now : null;
+  });
+  await R.check(
+    `${id}e a pasted URL of the leaf puts its parent on the stage, in the URL too, and focuses its row, with no further history entry`,
+    () => ({
+      ok: !!atLink?.hash.endsWith(`/c/${t.P}`) && atLink.length === before + 1,
+      detail: J({ before, atLink }),
+    }),
+  );
   return t;
 }
 
