@@ -779,12 +779,13 @@ export async function bootWorkspaces(
   };
 
   /**
-   * An exported tree as a new workspace (spec 06-persistence-sync §3, decision 108): created,
-   * loaded, replaced by the tree with the UI state an import starts with (card ids kept: unique per
-   * workspace), stored through its adapter's import, then opened.
+   * An exported tree as a new workspace (spec 06-persistence-sync §3, decision 108): created with
+   * the tree's root type (decision 298), loaded, replaced by the tree with the UI state an import
+   * starts with (card ids kept: unique per workspace), stored through its adapter's import, then
+   * opened.
    */
   const importAsNew = async (tree: CardNode): Promise<void> => {
-    const entry = await directory.create({ title: tree.title });
+    const entry = await directory.create({ title: tree.title, rootType: tree.type });
     await listed();
     const slice = await sliceOf(entry.id, false);
     if (!("persistence" in slice)) throw new ToolError(slice);

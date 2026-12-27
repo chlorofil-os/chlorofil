@@ -310,6 +310,34 @@ describe("root type per workspace (decision 298)", () => {
     }
   });
 
+  it("Import as new creates the workspace with the imported root's type", async () => {
+    stubPage();
+    const at = "2026-10-01T00:00:00.000Z";
+    const { directory } = directoryOf(
+      [
+        {
+          id: "w1",
+          tenantId: "local",
+          title: "Notes",
+          createdAt: at,
+          openedAt: at,
+          rootType: "note",
+        },
+      ],
+      {},
+    );
+    const create = vi.spyOn(directory, "create");
+    const boot = await createBoot({ directory, rootTypes: ["container", "note"] }, NO_HISTORY)();
+    try {
+      await boot.workspaces.importAsNew(boot.store.getState().tree);
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ rootType: "note" }));
+      expect(boot.workspaces.root.getState().active).toBe("w2");
+      expect(boot.store.getState().tree.type).toBe("note");
+    } finally {
+      boot.dispose();
+    }
+  });
+
   it("rootTypeProblem names an unregistered type and a rootType outside rootTypes", () => {
     expect(rootTypeProblem({ rootTypes: ["container", "nope"] })).toMatch(/nope is not registered/);
     expect(rootTypeProblem({ rootType: "note", rootTypes: ["container"] })).toMatch(
