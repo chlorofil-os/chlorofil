@@ -21,6 +21,7 @@ import {
   type CardView,
   DEBUG_TYPE,
   type Disposable,
+  DOCK_TYPE,
   type FieldRef,
   type FilterOp,
   type FullContext,
@@ -213,8 +214,8 @@ function chipList(
 }
 
 /**
- * The types to list (every registered type but the trash, templates, activity, shortcuts and debug
- * types, plus any type the data names that is not registered now) and the filters, with a form
+ * The types to list (every registered type but the trash, templates, activity, shortcuts,
+ * approvals, debug and dock types, plus any other type the data names) and the filters, with a form
  * that adds one: a fact (by key) or a meta field, an operator, and an operand typed as JSON
  * (`true`, `12`, `2026-10-01`, a comma-separated list for `in`; none for `exists`). Each change is
  * one `ctx.setData`.
@@ -335,7 +336,8 @@ function queryEditor(initial: FullContext<QueryViewData>, strings: ShellStrings)
           def.type !== ACTIVITY_TYPE &&
           def.type !== SHORTCUTS_TYPE &&
           def.type !== APPROVALS_TYPE &&
-          def.type !== DEBUG_TYPE,
+          def.type !== DEBUG_TYPE &&
+          def.type !== DOCK_TYPE,
       )
       .map((def) => ({ type: def.type, label: typeLabel(strings, def) }));
     const choices = [
