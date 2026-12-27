@@ -42,9 +42,10 @@ export function IconViewHost(props: {
     const now = loaded();
     return now && now !== "loading" && !(now instanceof Error) ? now : undefined;
   });
+  const cardId = createMemo(() => props.node.id);
   createEffect(() => {
     const el = box();
-    const id = props.node.id;
+    const id = cardId();
     const shown = view();
     if (!el || !shown) return;
     const stop = untrack(() => {

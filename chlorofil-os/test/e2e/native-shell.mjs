@@ -92,6 +92,7 @@
  * added, also through the link picker, and a cancelled picker activates nothing later (§3.1).
  * V59 a table cell keeps its draft and focus while cards change.
  * V60 a change of a card does not load its failed view again.
+ * V61 a change of a card does not mount its icon view again.
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -2333,6 +2334,25 @@ try {
       "V60 a view whose lazy load failed is not loaded again by a change of the card, only by Reload card",
       loads === 1 && alerts === 1,
       J({ loads, alerts }),
+    );
+  });
+
+  await apart("V61", async (p) => {
+    const { first } = await cellsStage(p, "icons");
+    await settleAnimations(p);
+    const view = p.locator(`main [data-layout-item="${first}"] [data-size="icon"]`);
+    const mark = await view.evaluate((el) => {
+      el.__mark = true;
+      return window.__iconMounts;
+    });
+    await call(p, "workspace.card.rename", { cardId: first, title: "Renamed" });
+    await frames(p, 6);
+    const kept = await view.evaluate((el) => el.__mark === true && el.textContent === "cell");
+    const mounts = await p.evaluate(() => window.__iconMounts);
+    R.record(
+      "V61 a type's icon view stays mounted when its card changes (03-views §1.2 rules 2-3)",
+      kept && mounts === mark,
+      J({ kept, mark, mounts }),
     );
   });
 } catch (e) {
