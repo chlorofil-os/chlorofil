@@ -11,6 +11,11 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+### Fixed
+
+- Contract fake: a tab (`link`) arriving in the `dock` card is no longer refused with
+  `parent-closed`, so docking a card is saved.
+
 ## [0.7.1] - 2026-12-27
 
 ### Added

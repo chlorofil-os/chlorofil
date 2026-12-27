@@ -1350,7 +1350,8 @@ const inTrash = (ws, id) => lineage(ws, id).slice(1).some((a) => ws.records.get(
  * push alike. Record flags always: a reorder (same parent, new orderKey) or a leave of a `canMove:
  * false` card or of a child of a `canMoveChildren: false` card → card-immovable; a leave of a
  * `canMoveOut: false` card or of a child of a `canMoveChildrenOut: false` card → card-kept; an
- * arrival in a `canAddChildren: false` card → parent-closed. Type rules only for types published
+ * arrival in a `canAddChildren: false` card → parent-closed (but not a dock card's tab, a link).
+ * Type rules only for types published
  * with PUT …/schemas: acceptsChildren and allowedParents → type-not-accepted, maxChildren and
  * maxPerParent → parent-full, singleton (one card outside the trash; checked on a create or a
  * restore, not a move) → singleton-exists. A move into the trash or out of it (trash and restore)
@@ -1373,7 +1374,8 @@ function placement(ws, id, type, existing, parent, orderKey) {
       throw problem(409, "card-kept", "Card cannot leave its parent", { cardId: id });
     }
   }
-  if (!can(parent, "canAddChildren")) {
+  // a dock card is closed to every card but its tabs: links, which the dock tools add
+  if (!can(parent, "canAddChildren") && !(parent.type === "dock" && type === "link")) {
     throw problem(409, "parent-closed", "Parent takes no new cards", { cardId: parent.id });
   }
   typeAccepted(ws, parent, type);
