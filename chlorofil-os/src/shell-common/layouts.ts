@@ -36,7 +36,6 @@ import {
   type LayoutName,
   type LayoutSpec,
   liveChildren,
-  MAX_QUERY_LIMIT,
   queryCards,
   readCard,
   readScopeOf,
@@ -165,13 +164,12 @@ export function layoutSource(
       });
       return { items, groups: [{ key: "", value: null, items }], total: items.length };
     }
+    const ids = liveChildren(owner).map((c) => c.id);
     const query: CardQuery = {
-      ids: liveChildren(owner)
-        .map((c) => c.id)
-        .slice(0, MAX_QUERY_LIMIT),
+      ids,
       ...(sort?.length ? { sort } : {}),
       ...(group ? { group } : {}),
-      limit: MAX_QUERY_LIMIT,
+      limit: ids.length,
     };
     const result = queryCards(tree, ownerId, query);
     return isRefusal(result)

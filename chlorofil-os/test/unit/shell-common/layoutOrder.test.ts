@@ -27,6 +27,27 @@ const order = (spec: LayoutSpec, sort: TableSort | null) =>
 
 const TABLE: LayoutSpec = { layout: "table", source: "children" };
 
+describe("a sorted or grouped children layout (spec 03-views §3.1)", () => {
+  const many = build(...Array.from({ length: 600 }, (_, i) => [`c${String(i)}`, ROOT_ID] as const));
+  const shown = (options: LayoutSpec["options"]) =>
+    layoutSource(many, ROOT_ID, {
+      layout: "list",
+      source: "children",
+      ...(options && { options }),
+    });
+
+  it("shows every child, sorted, however many there are", () => {
+    const { items, total } = shown({ sort: [{ meta: "title", dir: "desc" }] });
+    expect(items).toHaveLength(600);
+    expect(total).toBe(600);
+  });
+
+  it("groups every child", () => {
+    const { groups } = shown({ group: { meta: "type" } });
+    expect(groups.flatMap((g) => g.items)).toHaveLength(600);
+  });
+});
+
 describe("a table's drawn order (decision 201)", () => {
   it("follows the header sort, and the source's order without one", () => {
     expect(order(TABLE, null)).toEqual(["x", "n", "y", "z"]);
