@@ -52,7 +52,7 @@ import {
 import { viewSourceOf } from "@/shell-common/viewMount";
 import { tileDrag } from "./drag";
 import type { LayoutHost } from "./layout";
-import { contextMenuTriggers, openListMenu } from "./menu";
+import { contextMenuTriggers, openListMenu, openOnArrows } from "./menu";
 
 let tabsUid = 0;
 
@@ -157,42 +157,48 @@ export function createTabsLayout(options: {
     }
   };
 
+  const openAdd = (focusLast: boolean) => {
+    const tree = store.getState().tree;
+    const owner = selectNode(tree, ownerId);
+    if (!owner) return;
+    const types = addChoices(registry, owner).types;
+    const entries = addEntries(registry, strings, owner, types, tree);
+    if (entries.length > 1) {
+      const label = addBtn.element.getAttribute("aria-label") ?? strings.addCard;
+      const items = entries.map((entry) => ({ ...entry, onSelect: () => runAdd(entry) }));
+      openListMenu(addBtn.element, label, items, iconResolver, { focusLast });
+    } else if (entries[0]) {
+      runAdd(entries[0]);
+    }
+  };
   const addBtn = iconButton(
     {
       icon: "plus",
       label: strings.addCard,
       size: "xs",
       attrs: { "aria-haspopup": "menu", "aria-expanded": "false" },
-      onClick: () => {
-        const tree = store.getState().tree;
-        const owner = selectNode(tree, ownerId);
-        if (!owner) return;
-        const types = addChoices(registry, owner).types;
-        const entries = addEntries(registry, strings, owner, types, tree);
-        if (entries.length > 1) {
-          const label = addBtn.element.getAttribute("aria-label") ?? strings.addCard;
-          const items = entries.map((entry) => ({ ...entry, onSelect: () => runAdd(entry) }));
-          openListMenu(addBtn.element, label, items, iconResolver);
-        } else if (entries[0]) {
-          runAdd(entries[0]);
-        }
-      },
+      onClick: () => openAdd(false),
     },
     iconResolver,
   );
+  openOnArrows(addBtn.element, openAdd);
   addWrap.append(addBtn.element);
 
-  moreBtn.addEventListener("click", (event) => {
-    event.stopPropagation();
+  const openMore = (focusLast: boolean) => {
     if (lastOverflow.length === 0) return;
     openListMenu(
       moreBtn,
       fill(strings.tabsMore, { n: lastOverflow.length }),
       lastOverflow.map((tab) => ({ label: tab.title, onSelect: () => activateTab(tab) })),
       iconResolver,
-      { align: "end" },
+      { align: "end", focusLast },
     );
+  };
+  moreBtn.addEventListener("click", (event) => {
+    event.stopPropagation();
+    openMore(false);
   });
+  openOnArrows(moreBtn, openMore);
 
   strip.addEventListener("keydown", (event) => {
     const target =

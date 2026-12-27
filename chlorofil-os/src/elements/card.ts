@@ -89,7 +89,7 @@ import { cardMotion, holdExit } from "@/shell-common/cardMotion";
 import type { DragController } from "@/shell-common/dragController";
 import type { DropAxis } from "@/shell-common/drop";
 import type { CardActions } from "./actions";
-import { contextMenuTriggers, openListMenu, openPopupMenu } from "./menu";
+import { contextMenuTriggers, openListMenu, openOnArrows, openPopupMenu } from "./menu";
 import { confirmDialog, textButton } from "@/shell-common/dialog";
 import { recommendedSlots } from "./recommended";
 import {
@@ -1299,42 +1299,44 @@ export class ChlorofilCard extends ElementBase {
    * link type opens the link picker instead); with more it is a menu of them, by label.
    */
   #addButton(id: string, size: "xs" | "sm"): IconButtonHandle {
+    const open = (focusLast: boolean) => {
+      const node = this.#store && selectNode(this.#store.getState().tree, id);
+      const registry = this.#commands;
+      if (!node || !registry) return;
+      const { strings } = this.#config;
+      const tree = this.#store?.getState().tree;
+      const types = addChoices(registry, node).types;
+      const entries = addEntries(registry, strings, node, types, tree);
+      const run = (entry: AddEntry) =>
+        this.#actions
+          ? this.#actions.add(id, entry)
+          : entry.upload
+            ? addFromFile(registry, strings, id, entry.type)
+            : entry.templateId !== undefined
+              ? this.#call("workspace.template.use", {
+                  templateId: entry.templateId,
+                  parentId: id,
+                })
+              : entry.picker
+                ? this.#call("ui.linkPicker.open", { parentId: id })
+                : this.#call("workspace.card.create", { parentId: id, type: entry.type });
+      if (entries.length > 1) {
+        const label = button.element.getAttribute("aria-label") ?? strings.addCard;
+        const items = entries.map((entry) => ({ ...entry, onSelect: () => run(entry) }));
+        openListMenu(button.element, label, items, this.#iconResolver, { focusLast });
+      } else if (entries[0]) run(entries[0]);
+    };
     const button: IconButtonHandle = iconButton(
       {
         icon: "plus",
         label: this.#config.strings.addCard,
         size,
         attrs: { "aria-haspopup": "menu", "aria-expanded": "false" },
-        onClick: () => {
-          const node = this.#store && selectNode(this.#store.getState().tree, id);
-          const registry = this.#commands;
-          if (!node || !registry) return;
-          const { strings } = this.#config;
-          const tree = this.#store?.getState().tree;
-          const types = addChoices(registry, node).types;
-          const entries = addEntries(registry, strings, node, types, tree);
-          const run = (entry: AddEntry) =>
-            this.#actions
-              ? this.#actions.add(id, entry)
-              : entry.upload
-                ? addFromFile(registry, strings, id, entry.type)
-                : entry.templateId !== undefined
-                  ? this.#call("workspace.template.use", {
-                      templateId: entry.templateId,
-                      parentId: id,
-                    })
-                  : entry.picker
-                    ? this.#call("ui.linkPicker.open", { parentId: id })
-                    : this.#call("workspace.card.create", { parentId: id, type: entry.type });
-          if (entries.length > 1) {
-            const label = button.element.getAttribute("aria-label") ?? strings.addCard;
-            const items = entries.map((entry) => ({ ...entry, onSelect: () => run(entry) }));
-            openListMenu(button.element, label, items, this.#iconResolver);
-          } else if (entries[0]) run(entries[0]);
-        },
+        onClick: () => open(false),
       },
       this.#iconResolver,
     );
+    openOnArrows(button.element, open);
     return button;
   }
 
@@ -1363,12 +1365,7 @@ export class ChlorofilCard extends ElementBase {
       },
       this.#iconResolver,
     );
-    button.element.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (button.element.getAttribute("aria-disabled") !== "true") open(event.key === "ArrowUp");
-    });
+    openOnArrows(button.element, open);
     if (anchor) this.#stops.push(actions.bindMenuButton(id, button.element));
     return button;
   }

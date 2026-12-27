@@ -79,7 +79,7 @@ import {
 } from "@/shell-common/workspaceMenu";
 import { dialogId } from "@/shell-common/dialog";
 import { h, iconButton, iconElement, type IconResolver, setAttrs } from "@/shell-common/dom";
-import { itemElement, openListMenu } from "./menu";
+import { itemElement, openListMenu, openOnArrows } from "./menu";
 import { dropOnCrumb } from "./drag";
 import type { Part } from "./panel";
 
@@ -167,7 +167,7 @@ export function breadcrumb({
       },
       iconElement({ name: "chevron-right" }, iconResolver, 12),
     );
-    button.addEventListener("click", () => {
+    const open = (focusLast: boolean) => {
       const children = selectChildren(store.getState().tree, owner.id);
       const items = children.map((child) => ({
         label: child.title,
@@ -175,8 +175,10 @@ export function breadcrumb({
         current: child.id === onPath.id,
         onSelect: () => focus(child.id),
       }));
-      openListMenu(button, label, items, iconResolver, { align: "start" });
-    });
+      openListMenu(button, label, items, iconResolver, { align: "start", focusLast });
+    };
+    button.addEventListener("click", () => open(false));
+    openOnArrows(button, open);
     return button;
   };
   const draw = (path: readonly CardNode[]) => {
@@ -209,15 +211,16 @@ export function breadcrumb({
           },
           "…",
         );
-        more.addEventListener("click", () =>
+        const open = (focusLast: boolean) =>
           openListMenu(
             more,
             strings.hiddenPath,
             item.hidden.map((crumb) => ({ label: crumb.title, onSelect: () => focus(crumb.id) })),
             iconResolver,
-            { align: "start" },
-          ),
-        );
+            { align: "start", focusLast },
+          );
+        more.addEventListener("click", () => open(false));
+        openOnArrows(more, open);
         li.append(more);
         return li;
       }
@@ -323,7 +326,9 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
   const { store, registry, panel, layout, workspaces, iconResolver } = sources;
   const { strings } = sources.config;
   const statusId = dialogId("workspace-status");
+  const popupId = dialogId("workspace-menu");
   const popup = h("div", {
+    id: popupId,
     role: "menu",
     "aria-label": strings.workspaceMenu,
     "aria-describedby": statusId,
@@ -339,7 +344,7 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
   });
   let release = (): void => undefined;
   const onToggle = () => {
-    if (popup.hidden) openMenu();
+    if (popup.hidden) openMenu(false);
     else closeMenu(true);
   };
   const toggle = header
@@ -365,6 +370,7 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
     release();
     play?.();
     toggle.element.setAttribute("aria-expanded", "false");
+    toggle.element.removeAttribute("aria-controls");
     if (refocus) toggle.element.focus();
   };
   const status = h("div", { id: statusId, class: menuSyncStatus });
@@ -406,7 +412,7 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
           : null,
     });
   };
-  const openMenu = () => {
+  const openMenu = (focusLast: boolean) => {
     const columns = workspaceMenuColumns(groups(), (group) => group.key).map((column, i) =>
       h(
         "div",
@@ -428,8 +434,12 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
     release = anchorMenu(popup, toggle.element);
     popup.showPopover();
     toggle.element.setAttribute("aria-expanded", "true");
-    items()[0]?.focus();
+    toggle.element.setAttribute("aria-controls", popupId);
+    items()
+      .at(focusLast ? -1 : 0)
+      ?.focus();
   };
+  openOnArrows(toggle.element, openMenu);
   const groupBox = (group: WorkspaceMenuGroup) => {
     const box = h(
       "div",

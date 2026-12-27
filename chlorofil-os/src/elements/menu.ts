@@ -41,6 +41,7 @@ import {
   modalOf,
   placeAtPoint,
 } from "@/shell-common/overlays";
+import { dialogId } from "@/shell-common/dialog";
 import { h, iconElement, type IconResolver } from "@/shell-common/dom";
 import {
   createLongPress,
@@ -352,21 +353,38 @@ export interface ListMenuItem {
   readonly onSelect: () => void;
 }
 
+/**
+ * Down on the menu button `button` opens its menu on the first item, Up on the last (spec 05-shell
+ * §3.2; Enter and Space are its click); nothing while it is disabled or opens no menu.
+ */
+export function openOnArrows(button: HTMLElement, open: (focusLast: boolean) => void): void {
+  button.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (!button.hasAttribute("aria-haspopup")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (button.getAttribute("aria-disabled") !== "true") open(event.key === "ArrowUp");
+  });
+}
+
 /** The list menus open now, by their menu button. */
 const listMenus = new WeakMap<HTMLElement, PopupMenu>();
 
 /**
  * A menu of `items` from the menu button `anchor` (Plus, crumb menus, spec 05-shell §2.2, §4.2),
  * named `label`: `openPopupMenu` in the anchor's shadow root (else the document body), at most
- * `CRUMB_MENU_HEIGHT` tall; `aria-expanded` on the anchor while it is open, and a second press on
- * the anchor closes it.
+ * `CRUMB_MENU_HEIGHT` tall; `aria-expanded` and `aria-controls` on the anchor while it is open, and
+ * a second press on the anchor closes it. `focusLast` opens it on its last item.
  */
 export function openListMenu(
   anchor: HTMLElement,
   label: string,
   items: readonly ListMenuItem[],
   resolver: IconResolver | undefined,
-  { align = "end" }: { readonly align?: "start" | "end" } = {},
+  {
+    align = "end",
+    focusLast = false,
+  }: { readonly align?: "start" | "end"; readonly focusLast?: boolean } = {},
 ): void {
   const open = listMenus.get(anchor);
   if (open) {
@@ -375,9 +393,13 @@ export function openListMenu(
   }
   const root = anchor.getRootNode();
   const host = (root instanceof ShadowRoot ? root.firstElementChild : null) ?? document.body;
+  const id = dialogId("list-menu");
   anchor.setAttribute("aria-expanded", "true");
+  anchor.setAttribute("aria-controls", id);
   const menu = openPopupMenu({
+    id,
     label,
+    ...(focusLast ? { initialFocus: "last" } : {}),
     entries: items.map((item, i) => ({
       kind: "item",
       key: String(i),
@@ -395,6 +417,7 @@ export function openListMenu(
     onClose: () => {
       listMenus.delete(anchor);
       anchor.setAttribute("aria-expanded", "false");
+      anchor.removeAttribute("aria-controls");
     },
   });
   listMenus.set(anchor, menu);
