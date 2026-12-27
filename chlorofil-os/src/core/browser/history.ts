@@ -251,9 +251,8 @@ export function createHashSync(
     }
     const item = selectBinItem(tree, id);
     const shown = (item && selectBinOf(tree, item.id)?.id) ?? id;
-    const { ui } = store.getState();
-    const { focusId } = ui;
-    if (selectDockSlot(ui, id) !== undefined) {
+    const { focusId } = store.getState().ui;
+    if (selectDockSlot(store.getState(), id) !== undefined) {
       replace(here(focusId));
       return;
     }
