@@ -102,11 +102,13 @@ export interface UiState {
   selection?: CardId[];                 // multi-select (03-views; decision 157); not persisted
   theme: "dark" | "light" | "system";   // default "dark"; system follows prefers-color-scheme
   singleKeys?: false;                   // device pref; unset = on (decision 118)
-  debugModes?: DebugMode[];             // device pref; "grid"; unset = none (decision 216)
+  debugModes?: DebugMode[];             // device pref; "grid" | "spacing"; unset = none (decision 216)
   toolApprovals?: string[];             // device pref; <CallerKind>:<tool>; unset = none (decision 265)
-  dockedCardId?: CardId;                // never root, the focus, a binned or canDock:false card;
-                                        // the side slot's dock card (decision 246)
+  dockedCardId?: CardId;                // the side slot's shown card (decision 246); never root, the
+                                        // focus, a binned or canDock:false card
+  bottomDockedCardId?: CardId;          // the bottom slot's, same rules (decision 239)
   dockWidth?: number;                   // px, 280–640, unset = 360 (decision 123)
+  dockHeight?: number;                  // px, 200–480, unset = 280 (decision 239)
   panelWidth?: number;                  // px, 240–480, unset = 288 (decision 206)
   binItem?: CardId;                     // the bin item highlighted while its bin is focused (§4)
 }
@@ -164,7 +166,8 @@ export type WorkspaceAction =
       ids: Record<CardId, CardId>; stamp: Stamp }                  // source id → copy id, whole subtree
   | { type: "setData"; id: CardId; data: JsonValue; stamp: Stamp }
   | { type: "setTile"; id: CardId; tile?: CardNode["tile"]; stamp: Stamp } // absent = remove; the whole value
-  | { type: "runCardAction"; ids: CardId[]; name: string; args: JsonObject; stamp: Stamp }
+  | { type: "runCardAction"; ids: CardId[]; name: string; args: JsonObject;
+      loaded?: JsonValue; stamp: Stamp }                           // loaded: what the action's `load` read
   | { type: "trash"; id: CardId; stamp: Stamp }                    // §4
   | { type: "archive"; id: CardId; stamp: Stamp }                  // §4
   | { type: "restore"; id: CardId; stamp: Stamp }                  // §4
@@ -172,8 +175,12 @@ export type WorkspaceAction =
   | { type: "replaceWorkspace"; state: WorkspaceState }            // import, storage subscribe
   | { type: "select"; ids: CardId[] }                              // ui.selection (decision 157)
   | { type: "togglePanel"; open: boolean }
-  | { type: "dock"; id: CardId } | { type: "undock" }
+  | { type: "dock"; id: CardId; position?: DockPosition;           // default "side" (decision 247)
+      linkId?: CardId; stamp?: Stamp }                             // the new tab's, from the tool
+  | { type: "undock"; id?: CardId; position?: DockPosition }       // no id: the slot's active tab
+  | { type: "activateDockTab"; id: CardId; position?: DockPosition }
   | { type: "setDockWidth"; width: number }                        // rounded, clamped 280–640
+  | { type: "setDockHeight"; height: number }                      // rounded, clamped 200–480
   | { type: "setPanelWidth"; width: number }                       // rounded, clamped 240–480
   | { type: "setShellLayout"; layout: "cards" | "classic" }        // clears panelVisible
   | { type: "setRowExpanded"; id: CardId; expanded: boolean }
@@ -184,6 +191,9 @@ export type WorkspaceAction =
   | { type: "setTheme"; theme: "dark" | "light" | "system" }
   | { type: "setSystemTheme"; mode: "dark" | "light" }             // store-only
   | { type: "setSingleKeys"; on: boolean }
+  | { type: "setDebugMode"; mode: DebugMode; on: boolean }         // decision 216
+  | { type: "setToolApproval"; key: string; allowed: boolean }     // decision 265
+  | { type: "tick"; at: string }                                   // store-only: a wakeAt passed
   | { type: "setSyncStatus"; status: SyncStatus }                  // store-only
   | { type: "setOversize"; oversize: boolean }                     // store-only
   | { type: "notify"; notice: Notice } | { type: "dismissNotice"; id: string };
@@ -191,9 +201,10 @@ export type WorkspaceAction =
 ```
 
 The reducer is the only state transition and is pure: no ids, no clock. New ids (`addChild.id`,
-`copy.ids`) come from the tool via the registry's `newId`, stamps from the tool's clock and
-session. The command registry validates, checks scope and confirmation, then dispatches exactly
-these actions (07-commands); only it dispatches `runCardAction` and `applyRecords`. A
+`copy.ids`, `dock.linkId`) come from the tool via the registry's `newId`, stamps from the tool's
+clock and session; a `dock` without them derives the tab's id from the card's and slot's and stamps
+it with the epoch. The command registry validates, checks scope and confirmation, then dispatches
+exactly these actions (07-commands); only it dispatches `runCardAction` and `applyRecords`. A
 rejected action returns the same state object.
 
 Invariants:
@@ -210,13 +221,17 @@ Invariants:
   card's own subtree is allowed (the source is snapshotted first). All-or-nothing. References to
   cards inside the copied subtree are re-pointed to the copies, others kept (§7).
 - `delete` rejects root, `canDelete: false`, a type with `controls.delete: "never"` and a locked
-  card (§5): one `deletable` rule (`rules.ts`, code `notDeletable` / `locked`) shared by `trash`,
-  `archive` and the delete tools. A bin item (trash or archive) is always deletable (Delete
-  permanently, Empty trash, purge).
+  card (§5): one `deletable` rule (`rules.ts`, code `notDeletable` / `locked`) shared by `trash`
+  and the delete tools; `archive` asks none of these of the card, only an unlocked parent and an
+  archive (§4). A bin item (trash or archive) is always deletable (Delete permanently, Empty trash,
+  purge).
 - A `move` to the card's own place (same parent, same clamped index) is one `samePlace` rule for
   the reducer, `canCall` and the tool: idempotent success.
-- `setData` comes only from the card's own bound `ctx.setData` (full view) or the shell's
-  runtime-field editors (03-views §3.4); no card writes another card's data.
+- A view writes only its own card's data, through its bound `ctx.setData` (full view); no card
+  writes another card's data. The shell and core tools dispatch `setData` on a card too: the
+  runtime-field editors (03-views §3.4), the layout settings and a `tabs` layout's active tab, and
+  on a parent `workspace.card.setTile` with `tiles.storage: "parent"`,
+  `workspace.card.setPosition` and `workspace.template.setScope`.
 - `runCardAction` changes only the `data` of the cards it names, through their type's pure action
   (02-card-types); more than one id needs a `batch` action and applies all-or-nothing as one step
   (decision 157). An `iframe:<cardId>` caller names only its own card. Rejects: unknown card or
@@ -419,6 +434,7 @@ export interface WorkspacesState {
   spaces: Record<WorkspaceId, WorkspaceSlot>;
   directory: WorkspaceEntry[];          // the active tenant's workspaces
   device: DevicePrefs;                  // decision 106
+  emptied?: "deleted" | "lost";         // why the active tenant has no workspace open (decision 319)
 }
 interface WorkspaceEntry {
   id: WorkspaceId; tenantId: TenantId; title: string; createdAt: string; openedAt: string;
@@ -431,8 +447,8 @@ type WorkspaceSlot =
   | { status: "failed"; reason: string };
 interface DevicePrefs {                 // chlorofil:device; folded into every slice's ui
   theme?: "dark" | "light" | "system"; shellLayout?: "cards" | "classic"; panelVisible?: boolean;
-  collapsedSections?: PanelSection[]; dockWidth?: number; panelWidth?: number; singleKeys?: false;
-  debugModes?: DebugMode[]; toolApprovals?: string[];
+  collapsedSections?: PanelSection[]; dockWidth?: number; dockHeight?: number;
+  panelWidth?: number; singleKeys?: false; debugModes?: DebugMode[]; toolApprovals?: string[];
   systemTheme?: "light";                // store-only, never saved; every slice's systemTheme
 }
 ```
@@ -448,6 +464,8 @@ interface DevicePrefs {                 // chlorofil:device; folded into every s
     loaded workspace active; every other slot dropped
   - `tenantEmptied { tenantId }` (decision 319): the tenant active with no workspace, `active` `""`,
     no slot, an empty directory
+  - `emptiedBecause { reason }`: sets `emptied`, only while no workspace is active; the next
+    `tenantEmptied` clears it
   - `membershipSet { workspaceId, role }`: `role: null` = access lost, entry and slot dropped
     (06-persistence-sync §9.6)
 - Roles (decision 249): workspace membership is a grant on the root (`viewer | editor | owner`,
@@ -456,8 +474,8 @@ interface DevicePrefs {                 // chlorofil:device; folded into every s
   `member` creates workspaces (owner of each) and sees those it holds a grant in. A tenant keeps at
   least one admin, a root at least one owner.
 - `setTheme`, `setShellLayout`, `togglePanel`, `setSectionCollapsed`, `setDockWidth`,
-  `setPanelWidth`, `setSingleKeys`, `setDebugMode`, `setToolApproval` change `device` only (one set
-  for every tenant); a field unset there is the default.
+  `setDockHeight`, `setPanelWidth`, `setSingleKeys`, `setDebugMode`, `setToolApproval` change
+  `device` only (one set for every tenant); a field unset there is the default.
 - A workspace's name is its root's title; a loaded slice and a root rename set the entry's
   `title`, the sync status its `pending` marker.
 - The `WorkspaceStore` everything reads is a projection of the active slice with device prefs

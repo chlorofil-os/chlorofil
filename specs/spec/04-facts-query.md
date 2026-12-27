@@ -149,8 +149,9 @@ interface ReadContext {        // on ThumbnailContext and FullContext, not on ic
 - `read(id)`: refusals `notFound`, `outsideScope` `{ cardId }`, `alreadyInTrash` /
   `alreadyArchived` `{ cardId }`.
 - `query(q)`: cards inside the scope root (or `under`) matching every given field. Bin contents
-  (trash, archives) and the templates card's descendants are skipped. `invalidArguments` for a
-  query outside the schema; `outsideScope` / `notFound` for `under`.
+  (trash, archives), the templates card's descendants and the dock cards with their tabs are
+  skipped, also when `ids` names them. `invalidArguments` for a query outside the schema;
+  `outsideScope` / `notFound` for `under`.
 - Paging (decision 269): `items` are the ordered matches from `offset` up to `offset + limit`;
   `total` counts every match; `groups` partition the page's items. `workspace.card.query`
   (07-commands §5) takes the same `offset`.
@@ -215,10 +216,11 @@ interface QueryData {
 - `readScope: "parent"`, `reads: ["query"]` with `queryOf(data)` (its matches arrive as
   `env.matches`), accepts no children, summary without facts; its icon `badge` is the live match
   count (decision 161).
-- Full view: "Cards in {parent}", the editor (a checkbox per registered type but trash and
-  templates; filters as removable chips plus an add form; sort, group, layout, columns; one
-  `setData` each; hidden for a viewer) and the live result in its layout. "N matching cards" in a
-  polite live line; "N more not shown" past 100.
+- Full view: "Cards in {parent}", the editor (a checkbox per registered type but the
+  shell's own: trash, templates, activity, shortcuts, approvals, debug and dock; filters as
+  removable chips plus an add form; sort, group, layout, columns; one `setData` each; hidden for a
+  viewer) and the live result in its layout. "N matching cards" in a polite live line; "N more not
+  shown" past 100.
 - Tile: no `data`; shows its filters in words from its summary.
 - A queue is a saved view whose `sort` orders the work; no other primitive.
 - Domain views ("My tasks", reports) are application types with fixed queries.

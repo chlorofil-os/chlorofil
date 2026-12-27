@@ -65,7 +65,7 @@ on. Domain features are the application's (decision 110):
 | Bin | Holder of removed cards with their origin: the trash (root's) or an archive (owned by an `archive: true` card) (decision 159). |
 | Lock | A type's `locked(data, summary)` making a card, or its subtree, read-only to every caller (decision 158). |
 | Private path | A JSON Pointer into a type's data visible only from a grant level (decision 165). |
-| Layout | How a set of cards renders: `grid`, `icons`, `list`, `table`, `board`, `calendar`, `timeline`, `tabs` (decisions 154, 209, 245). |
+| Layout | How a set of cards renders: `grid`, `icons`, `list`, `table`, `board`, `calendar`, `timeline`, `tabs`, `canvas` (decisions 154, 209, 245, 254). |
 | Saved view | A `query` card persisting filters, sort, group, layout and columns (decision 155). |
 | Runtime fields | A field schema a card applies to children of a type, values in `data.fields` (decision 166). |
 | Selection | Cards multi-selected in the panel or a layout; target of batch actions (decision 157). |
@@ -132,7 +132,7 @@ their members.
 
 Out:
 
-- Co-editing inside one card's `data` (conflicts resolve per card field); redo.
+- Co-editing inside one card's `data` (conflicts resolve per card field).
 - Multi-parent cards; rendering another card's full view inside a card (embeds render tiles,
   decision 168).
 - Floating, tiled or split windows; free / grid desktop modes.

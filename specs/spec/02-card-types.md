@@ -340,7 +340,7 @@ Views take shell wording per definition object.
 | --- | --- | --- | --- | --- |
 | `container` | `{ fieldsFor?, layout?, layoutOptions?, preview? }` | `"any"` | `text` "N cards"; number facts summed | child layout (`grid` unless `layout`, one of 03-views §3.1 with `icons` the stage of icon cells, decision 209; picker in its Settings view) + recommended actions; thumbnail: child icons, or `preview` `list` / `table` (decision 189; "Tile preview" in its Settings view) |
 | `note` | `{ text }`: a string, or rich text `(string \| { ref })[]` (decision 168), ≤ 100 000 chars | none | `text` first 140 chars (a token as `@card`) | `textarea` (tokens as `[[<card id>]]`), `setData` per input (decision 71), the rich text with inline tiles under it; Escape focuses the note container |
-| `link` | `{ target: CardRef }` | none | status "Link", no facts | target summary + Open (04-facts-query §6) |
+| `link` | `{ target: CardRef }` | none | status "Link"; one fact, `link.target` (04-facts-query §6, decision 295) | target summary + Open (04-facts-query §6) |
 | `app` | `AppCardData` | none | app `summary`, else host / "Inline app" / "No app yet" | MCP Apps host (§5) |
 | `assistant` | `{ messages, transcript }` ≤ 64KB, file parts via `blobs(data)` | none | last text; metric "Questions" | conversation (08-assistant) |
 | `templates` | `{ scopes? }` (decision 303), plus the `container` fields | `"any"` | "N templates", no facts | as `container` |
@@ -372,11 +372,12 @@ Views take shell wording per definition object.
   `{ canMoveOut: false, canCopy: false }`. A workspace menu item focuses each, creating it under
   the root first when none is live. Their views read the shell, not their data (`ctx` fields:
   03-views §1):
-  - `activity` (decision 187): never in Plus; menu "Activity" (`ui.activity.open`); its views read
-    the feed `ctx.activity` (05-shell §5.2).
-  - `shortcuts` (decision 204): never in Plus; menu "Keyboard shortcuts", also `?` and Ctrl/Cmd+/
-    (`ui.shortcuts.open`); its views read the shell's shortcut rows (`shortcutSections`, the single
-    source) and its full view the device switch `ctx.singleKeys` (05-shell §5.4).
+  - `activity` (decision 187): never in Plus nor the query type picker; menu "Activity"
+    (`ui.activity.open`); its views read the feed `ctx.activity` (05-shell §5.2).
+  - `shortcuts` (decision 204): never in Plus nor the query type picker; menu "Keyboard shortcuts",
+    also `?` and Ctrl/Cmd+/ (`ui.shortcuts.open`); its views read the shell's shortcut rows
+    (`shortcutSections`, the single source) and its full view the device switch `ctx.singleKeys`
+    (05-shell §5.4).
   - `approvals` (decision 265): never in Plus nor the query type picker; menu "Tool approvals"
     (`ui.approvals.open`); the full view reads, grants and revokes pre-approvals and reads the
     permission matrix through `ctx.approvals` (`ui.toolApprovals.list` / `.set`,
@@ -474,8 +475,8 @@ JSON-RPC 2.0 over `postMessage`.
 - Iframe types: `getState`, `setState { state, summary? }`; `app` adds `setSource` (destructive,
   not callable by the frame).
 - Caller `iframe:<cardId>`: only `card.<type>.*` on its own card, own resources, and
-  `workspace.notify`, `.notify.cancel`, `workspace.people.list` (decision 111). No reads of other
-  cards (decision 142).
+  `workspace.notify`, `.notify.batch`, `.notify.cancel`, `workspace.people.list` (decisions 111,
+  306). No reads of other cards (decision 142).
 - App-exposed tools (flag `iframe.appTools`, decision 179): an app that declares
   `appCapabilities.tools` in `ui/initialize` is asked `tools/list` once it is initialized and again
   on its `notifications/tools/list_changed`; the first 20 tools (names `[A-Za-z0-9_-]`, ≤ 40) are
