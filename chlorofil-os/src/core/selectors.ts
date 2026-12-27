@@ -152,8 +152,8 @@ function buildIndex(tree: CardNode): TreeIndex {
  * are new objects (an unchanged node object means an unchanged subtree) and the removed subtrees.
  * The new layer is merged into the previous one while that holds under 256 entries, else stacked
  * on it; past 8 stacked layers the tree is indexed in full again.
- * When no card was added, removed or reordered, the numbers are shared with the previous index,
- * and so are the link cards when no link card was touched.
+ * When no card was added, removed, reordered, binned or restored, the numbers are shared with the
+ * previous index, and so are the link cards when no link card was touched.
  */
 function patchIndex(from: TreeIndex, tree: CardNode): TreeIndex {
   const base = from.entries;
@@ -181,7 +181,11 @@ function patchIndex(from: TreeIndex, tree: CardNode): TreeIndex {
     if (was && was !== node.children) {
       changed.push(old.node);
       reshaped ||=
-        was.length !== node.children.length || was.some((c, i) => c.id !== node.children[i]?.id);
+        was.length !== node.children.length ||
+        was.some((c, i) => {
+          const now = node.children[i];
+          return c.id !== now?.id || Boolean(c.binned) !== Boolean(now.binned);
+        });
     }
     for (const child of node.children) visit(child, node.id);
   };
