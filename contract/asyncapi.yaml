@@ -296,7 +296,7 @@ components:
     userReset:
       name: user.reset
       title: Feed position lost
-      summary: The resume position could not be replayed from; the client reads the inbox and the watch list again. The stream continues from the head.
+      summary: The resume position could not be replayed from; the client reads the inbox and the watch list again and, with feature `directoryEvents`, re-reads `GET /me` and re-lists the tenant (it may have missed directory events). The stream continues from the head.
       contentType: application/cloudevents+json
       payload:
         $ref: "#/components/schemas/UserResetEvent"
