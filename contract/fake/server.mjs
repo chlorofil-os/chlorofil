@@ -1280,7 +1280,7 @@ function createCard(ws, body, user) {
     const same =
       !existing.deleted &&
       Object.keys(fields).every((k) => sameJson(existing[k], fields[k]));
-    if (same) return { status: 200, body: existing, headers: { ETag: quoted(existing.rev) } };
+    if (same) return { status: 200, body: visible(ws, user, existing), headers: { ETag: quoted(existing.rev) } };
     throw problem(409, "id-conflict", "Card exists with different content", { cardId: body.id });
   }
   const parent = ws.records.get(body.parentId);
@@ -1293,7 +1293,7 @@ function createCard(ws, body, user) {
   appendActivity(ws, user, writes);
   return {
     status: 201,
-    body: record,
+    body: visible(ws, user, record),
     headers: { Location: `/workspaces/${ws.id}/cards/${record.id}`, ETag: quoted(record.rev) },
   };
 }
@@ -1444,7 +1444,7 @@ function patchCard(req, ws, id, body, user) {
   touch(ws);
   appendActivity(ws, user, writes);
   if (id === "root" && record.title !== updated.title) notifyDirectory(ws.tenantId, ws);
-  return { status: 200, body: updated, headers: { ETag: quoted(updated.rev) } };
+  return { status: 200, body: visible(ws, user, updated), headers: { ETag: quoted(updated.rev) } };
 }
 
 function deleteCard(req, ws, id, user) {
@@ -1493,7 +1493,7 @@ function moveCard(req, ws, id, body, user) {
   );
   touch(ws);
   appendActivity(ws, user, writes);
-  return { status: 200, body: moved, headers: { ETag: quoted(moved.rev) } };
+  return { status: 200, body: visible(ws, user, moved), headers: { ETag: quoted(moved.rev) } };
 }
 
 function putSchemas(req, ws, body, user) {

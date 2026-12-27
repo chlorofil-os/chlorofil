@@ -1,0 +1,125 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+
+/** The contract fake against contract/openapi.yaml and spec 06-persistence-sync, over HTTP. */
+const FAKE = fileURLToPath(new URL("../../../../contract/fake/server.mjs", import.meta.url));
+const WS = "11111111-1111-4111-8111-111111111111";
+const CARD = "22222222-2222-4222-8222-222222222222";
+const MERGE_PATCH = "application/merge-patch+json";
+
+interface Answer {
+  status: number;
+  etag: string;
+  body: Record<string, unknown>;
+}
+
+let child: ChildProcess | null = null;
+let base = "";
+
+/** Starts a fake on a free port with `flags`. */
+async function start(...flags: string[]): Promise<void> {
+  const fake = spawn(process.execPath, [FAKE, "--port", "0", ...flags]);
+  child = fake;
+  base = await new Promise<string>((resolve, reject) => {
+    fake.once("exit", () => reject(new Error("the fake exited")));
+    fake.stdout.on("data", (chunk: Buffer) => {
+      const url = /listening (\S+)/.exec(chunk.toString())?.[1];
+      if (url) resolve(url);
+    });
+  });
+}
+
+afterEach(() => {
+  child?.kill();
+  child = null;
+});
+
+const auth = (user: string) => ({ Authorization: `Bearer user:${user}` });
+
+/** One request as `user`; `headers` override the JSON defaults. */
+async function api(
+  user: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Answer> {
+  const res = await fetch(base + path, {
+    method,
+    headers: { ...auth(user), "Content-Type": "application/json", ...headers },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await res.text();
+  return {
+    status: res.status,
+    etag: res.headers.get("ETag") ?? "",
+    body: text ? (JSON.parse(text) as Record<string, unknown>) : {},
+  };
+}
+
+const card = (id: string, data: unknown = {}) => ({
+  id,
+  parentId: "root",
+  orderKey: "V",
+  type: "vault",
+  title: "Vault",
+  autoTitle: false,
+  data,
+});
+
+const createWorkspace = (user = "a") =>
+  api(user, "POST", "/workspaces", { id: WS, title: "Workspace" });
+
+const grant = (user: string, role: string, cardId = "root") =>
+  api("a", "POST", `/workspaces/${WS}/cards/${cardId}/grants`, {
+    principal: { kind: "user", id: user },
+    role,
+  });
+
+describe("private paths on card writes (spec 06-persistence-sync §9.4)", () => {
+  it("strips them from the records create, patch and move answer an editor with", async () => {
+    await start("--levels", "L0,L1,L4");
+    await createWorkspace();
+    await grant("b", "editor");
+    const schemas = await api("a", "GET", `/workspaces/${WS}/schemas`);
+    const published = await api(
+      "a",
+      "PUT",
+      `/workspaces/${WS}/schemas`,
+      { types: { vault: { privatePaths: [{ path: "/secret", level: "owner" }] } } },
+      { "If-Match": schemas.etag },
+    );
+    expect(published.status).toBe(200);
+    const path = `/workspaces/${WS}/cards`;
+    const created = await api("a", "POST", path, card(CARD, { secret: "s3", n: 1 }));
+    expect(created.body["data"]).toEqual({ secret: "s3", n: 1 });
+
+    const replayed = await api("b", "POST", path, card(CARD, { secret: "s3", n: 1 }));
+    expect(replayed.status).toBe(200);
+    expect(replayed.body["data"]).toEqual({ n: 1 });
+
+    const patched = await api(
+      "b",
+      "PATCH",
+      `${path}/${CARD}`,
+      { data: { n: 2 } },
+      { "If-Match": created.etag, "Content-Type": MERGE_PATCH },
+    );
+    expect(patched.status).toBe(200);
+    expect(patched.body["data"]).toEqual({ n: 2 });
+
+    const moved = await api(
+      "b",
+      "POST",
+      `${path}/${CARD}/move`,
+      { newParentId: "root", orderKey: "W" },
+      { "If-Match": patched.etag },
+    );
+    expect(moved.status).toBe(200);
+    expect(moved.body["data"]).toEqual({ n: 2 });
+
+    const own = await api("a", "GET", `${path}/${CARD}`);
+    expect(own.body["records"]).toMatchObject([{ data: { secret: "s3", n: 2 } }]);
+  });
+});
