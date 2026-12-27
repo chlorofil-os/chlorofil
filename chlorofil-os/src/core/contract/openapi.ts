@@ -3645,6 +3645,7 @@ export interface operations {
           "application/json": components["schemas"]["LinkResolution"];
         };
       };
+      401: components["responses"]["Unauthenticated"];
       404: components["responses"]["NotFound"];
       410: components["responses"]["Gone"];
       501: components["responses"]["NotImplemented"];

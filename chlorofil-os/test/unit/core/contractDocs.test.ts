@@ -17,6 +17,17 @@ interface CardEvent {
 const liveCards = (events: readonly CardEvent[]) =>
   events.filter((e) => e.type === "card.upserted" || e.type === "card.moved").map((e) => e.data);
 
+describe("401 unauthenticated (openapi.yaml)", () => {
+  it("is documented by every operation but the public GET /capabilities", () => {
+    const operations = OPENAPI.split(/^ {6}operationId: /m).slice(1);
+    expect(operations.length).toBeGreaterThan(50);
+    const without = operations
+      .filter((text) => !/^ {8}"401":/m.test(text))
+      .map((text) => /^\w+/.exec(text)?.[0]);
+    expect(without).toEqual(["getCapabilities"]);
+  });
+});
+
 describe("live card records in the event examples carry createdAt (CardRecord)", () => {
   it("in openapi.yaml's stream example", () => {
     const events = [...OPENAPI.matchAll(/^ *data: (\{"specversion".*\})$/gm)].map(

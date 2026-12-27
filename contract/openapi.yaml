@@ -1331,6 +1331,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/LinkResolution" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
         "404": { $ref: "#/components/responses/NotFound" }
         "410": { $ref: "#/components/responses/Gone" }
         "501": { $ref: "#/components/responses/NotImplemented" }
