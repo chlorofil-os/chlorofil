@@ -399,7 +399,11 @@ describe("a dock card's tabs (spec 06-persistence-sync, parent-closed)", () => {
 
     const pushed = await api("a", "POST", `/workspaces/${WS}/sync/push`, {
       mutations: [
-        { mutationId: "66666666-6666-4666-8666-666666666666", baseRev: null, record: link("66666666-6666-4666-8666-666666666666", DOCK) },
+        {
+          mutationId: "66666666-6666-4666-8666-666666666666",
+          baseRev: null,
+          record: link("66666666-6666-4666-8666-666666666666", DOCK),
+        },
       ],
     });
     expect([pushed.body["applied"], pushed.body["rejected"]]).toEqual([expect.any(Array), []]);
@@ -412,7 +416,10 @@ describe("a dock card's tabs (spec 06-persistence-sync, parent-closed)", () => {
     await api("a", "POST", cards, card(CARD));
     await api("a", "POST", cards, closed(DOCK, "dock"));
     const vault = await api("a", "POST", cards, { ...card(LINK), parentId: DOCK });
-    expect([vault.status, vault.body["type"]]).toEqual([409, "urn:chlorofil:problem:parent-closed"]);
+    expect([vault.status, vault.body["type"]]).toEqual([
+      409,
+      "urn:chlorofil:problem:parent-closed",
+    ]);
 
     await api("a", "POST", cards, closed(OTHER, "vault"));
     const tab = await api("a", "POST", cards, link(LINK, OTHER));
