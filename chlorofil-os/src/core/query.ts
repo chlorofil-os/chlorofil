@@ -10,7 +10,7 @@
 import { evaluate, type FunctionPolicy, isFnRef } from "./functions";
 import { isPlainObject, type JsonSchema, jsonEqual, type JsonValue, validate } from "./jsonSchema";
 import { lastValueMap } from "./lastValues";
-import { type CardId, type CardNode, liveChildren, TEMPLATES_TYPE } from "./model";
+import { type CardId, type CardNode, DOCK_TYPE, liveChildren, TEMPLATES_TYPE } from "./model";
 import {
   alreadyArchived,
   alreadyInTrash,
@@ -455,6 +455,13 @@ function collect(matcher: Matcher, tree: CardNode, node: CardNode): readonly Car
   return found;
 }
 
+/** Whether `collect` from `rootId` skips card `id` inside it: a template's, a dock card or its tab. */
+function skipped(tree: CardNode, id: CardId, rootId: CardId): boolean {
+  const path = selectPath(tree, id);
+  const below = path.slice(path.findIndex((n) => n.id === rootId) + 1);
+  return below.some((n) => n.type === DOCK_TYPE || (n.type === TEMPLATES_TYPE && n.id !== id));
+}
+
 /** JSON type rank for mixed-type sorting: boolean < number < string < other. */
 function rank(value: JsonValue): number {
   switch (typeof value) {
@@ -562,6 +569,7 @@ export function queryCards(
           id !== rootId &&
           within(tree, id, rootId) &&
           !selectInBin(tree, id) &&
+          !skipped(tree, id, rootId) &&
           matches(matcher, tree, node)
         );
       })
