@@ -4,7 +4,9 @@
  * exit criterion n; C11 repeats 1, 6, 7 and 8 in the Web Components shell (W1, W6, W7, W8). C12
  * (W12 in the Web Components shell) is decision 201: grid tiles, board tiles, calendar items and
  * timeline bars are selectable as list rows are. C13 / W13 the layout picker's structured controls
- * in each shell (decision 202). The unit
+ * in each shell (decision 202). W14–W16 a redraw keeps the Web Components
+ * shell's controls and tiles: a table cell's draft, mounted tiles, keyboard focus. C14 / W17 a board
+ * or calendar drop acts on the card it carries. The unit
  * side is test/unit/core/{workspace,audit,rules,jsonSchema,navTools}.test.ts (in `npm run check`).
  *
  * Runs on the dev server: the React shell at `/` and `<chlorofil-workspace>` at
@@ -1213,6 +1215,113 @@ await block("W16", "wc", async ({ page }) => {
     "W16 a sort header, a month button and a bulk button keep keyboard focus when pressed",
     () => ({ ok: focusKept.sort && focusKept.month && focusKept.bulk, detail: J(focusKept) }),
   );
+});
+
+/**
+ * Drags `stale` in `layout` and moves it into `parentId` mid-drag (its tile leaves the layout
+ * before `dragend`), or without `parentId` starts the drag on its title, which the tile cancels (no
+ * `dragend` follows); then drops plain text and card `carried` from outside on `toSel`. Resolves
+ * to both cards' `fact` after each drop.
+ */
+async function dropAfterStaleDrag(page, { parentId, layout, stale, carried, fact, toSel }) {
+  const facts = async () => {
+    const out = [];
+    for (const c of [stale, carried]) out.push((await get(page, c))?.summary?.facts?.[fact]);
+    return out;
+  };
+  const item = page.locator(`main [data-layout="${layout}"] [data-layout-item="${stale}"]`);
+  await item.waitFor({ timeout: 4000 });
+  await settleAnimations(page);
+  if (!parentId) await item.locator("[data-no-drag]").first().dispatchEvent("pointerdown");
+  const source = layout === "board" ? item.locator("article").first() : item;
+  const cancelled = await source.evaluate((el) => {
+    const init = { bubbles: true, cancelable: true, composed: true };
+    init.dataTransfer = new DataTransfer();
+    window.__endDrag = () => el.dispatchEvent(new DragEvent("dragend", init));
+    return !el.dispatchEvent(new DragEvent("dragstart", init));
+  });
+  await frames(page, 4);
+  if (parentId) {
+    await call(page, "workspace.card.move", { cardId: stale, newParentId: parentId });
+    await item.waitFor({ state: "detached", timeout: 4000 });
+    await page.evaluate(() => window.__endDrag());
+  }
+  const drop = (type, text) =>
+    page
+      .locator(toSel)
+      .first()
+      .evaluate(
+        async (el, [type, text]) => {
+          const init = { bubbles: true, cancelable: true, composed: true };
+          init.dataTransfer = new DataTransfer();
+          init.dataTransfer.setData(type, text);
+          for (const name of ["dragover", "drop"]) {
+            el.dispatchEvent(new DragEvent(name, init));
+            await new Promise((done) => requestAnimationFrame(done));
+          }
+        },
+        [type, text],
+      );
+  const before = await facts();
+  await drop("text/plain", "not a card");
+  await frames(page, 6);
+  const afterText = await facts();
+  await drop("application/x-chlorofil-card", carried);
+  await until(async () => J(await facts()) !== J(before));
+  await frames(page, 6);
+  return { cancelled, before, afterText, afterCard: await facts() };
+}
+
+async function carriedDropCheck(id, page) {
+  const right = (seen, to) =>
+    J(seen.afterText) === J(seen.before) && J(seen.afterCard) === J([seen.before[0], to]);
+  const t = await seed(page);
+  await focus(page, t.P);
+  await setLayout(page, t.P, "board");
+  const title = await dropAfterStaleDrag(page, {
+    layout: "board",
+    stale: t.I4,
+    carried: t.I1,
+    fact: "status",
+    toSel: `main [data-lane='"doing"']`,
+  });
+  await R.check(
+    `${id}c nor on a card whose drag the tile cancelled (a press on its title, which sends no dragend)`,
+    () => ({ ok: title.cancelled && right(title, "doing"), detail: J(title) }),
+  );
+  const board = await dropAfterStaleDrag(page, {
+    parentId: t.X,
+    layout: "board",
+    stale: t.I1,
+    carried: t.I2,
+    fact: "status",
+    toSel: `main [data-lane='"done"']`,
+  });
+  await setLayout(page, t.P, "calendar", { dropAction: "setDue" });
+  const calendar = await dropAfterStaleDrag(page, {
+    parentId: t.X,
+    layout: "calendar",
+    stale: t.I4,
+    carried: t.I3,
+    fact: "due",
+    toSel: `main [data-day="${day(15)}"]`,
+  });
+  for (const [part, layout, seen, to] of [
+    ["a", "board lane", board, "done"],
+    ["b", "calendar day", calendar, day(15)],
+  ]) {
+    await R.check(
+      `${id}${part} a drop on a ${layout} acts on the card it carries, not on one dragged earlier whose tile left mid-drag; a drop without a card does nothing`,
+      () => ({ ok: right(seen, to), detail: J(seen) }),
+    );
+  }
+}
+
+await block("C14", "react", async ({ page }) => {
+  await carriedDropCheck("C14", page);
+});
+await block("W17", "wc", async ({ page }) => {
+  await carriedDropCheck("W17", page);
 });
 
 consoleCheck(

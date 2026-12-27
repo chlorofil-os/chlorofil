@@ -38,7 +38,7 @@ import {
   canvasMovable,
   canvasOptions,
 } from "@/shell-common/canvas";
-import { CARD_MIME } from "@/shell-common/cardDrag";
+import { CARD_MIME, carriedCard, whenDragEnds } from "@/shell-common/cardDrag";
 import {
   boardLane,
   boardLaneCount,
@@ -824,11 +824,7 @@ export function mountLayout(
 
   /** A lane or day as a drop target calling `dropAction` with `value` (spec 03-views §3.2). */
   const dropTarget = (target: HTMLElement, value: JsonValue) => {
-    const idOf = (event: DragEvent): CardId | null => {
-      if (dragged !== null) return dragged;
-      const data = event.dataTransfer?.getData(CARD_MIME);
-      return data === undefined || data === "" ? null : data;
-    };
+    const idOf = (event: DragEvent) => carriedCard(event, dragged);
     target.addEventListener(
       "dragover",
       (event) => {
@@ -874,11 +870,13 @@ export function mountLayout(
         (event) => {
           const item =
             event.target instanceof Element ? event.target.closest("[data-layout-item]") : null;
-          dragged = item?.getAttribute("data-layout-item") ?? dragged;
+          const id = item?.getAttribute("data-layout-item");
+          if (!id) return;
+          dragged = id;
+          whenDragEnds(event, () => (dragged = null));
         },
         { capture: true },
       );
-      made.addEventListener("dragend", () => (dragged = null), { capture: true });
       return made;
     });
     const boardGrid = tileGridFor("board", options);
