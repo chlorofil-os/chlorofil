@@ -21,6 +21,7 @@ import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
 import { shellHosts } from "./hosts.mjs";
+import { parkPointer } from "./pointer.mjs";
 import { PASS, RUN_DIR, RUN_KEY, STARTED, say } from "./worker.mjs";
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
@@ -187,14 +188,17 @@ export function createReporter(suite) {
 /* ------------------------------------------------------------------ browser */
 
 /**
- * Headless Chromium, headed with `E2E_HEADED=1` (needs a display: `xvfb-run -a`, or a VNC desktop).
+ * Headless Chromium, headed with `E2E_HEADED=1` (needs a display: `xvfb-run -a`, or a VNC desktop,
+ * whose pointer is parked first so it takes no part in the run, pointer.mjs).
  * `channel: "chromium"` runs full Chromium in new-headless mode instead of the headless shell, for
  * APIs the shell lacks (notification permission, so `showNotification`). Every context lists
  * `E2E_WORKSPACE` first (`prepareE2eStorage`) unless `e2eWorkspace: false` (a suite that checks the
  * directory from empty).
  */
 export async function launch({ e2eWorkspace = true, ...options } = {}) {
-  const browser = await chromium.launch({ headless: process.env.E2E_HEADED !== "1", ...options });
+  const headless = process.env.E2E_HEADED !== "1";
+  if (!headless) await parkPointer();
+  const browser = await chromium.launch({ headless, ...options });
   if (!e2eWorkspace) return browser;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (...args) => {
