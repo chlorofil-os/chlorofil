@@ -90,7 +90,7 @@ import type { DragController } from "@/shell-common/dragController";
 import type { DropAxis } from "@/shell-common/drop";
 import type { CardActions } from "./actions";
 import { contextMenuTriggers, openListMenu, openOnArrows, openPopupMenu } from "./menu";
-import { confirmDialog, textButton } from "@/shell-common/dialog";
+import { confirmDialog, dialogId, textButton } from "@/shell-common/dialog";
 import { recommendedSlots } from "./recommended";
 import {
   badge,
@@ -289,7 +289,7 @@ interface Chrome {
   readonly last: IconButtonHandle;
   readonly lastGroup: readonly Element[];
   /** A tile's bar: the number is the subtle one, and the rollup count shows (decision 181). */
-  readonly tile?: { readonly count: HTMLElement };
+  readonly tile?: { readonly count: HTMLElement; readonly titleId: string };
   readonly uuid?: HTMLElement;
   /** The dock frame: `last` is Undock, always shown. */
   readonly docked?: boolean;
@@ -1001,9 +1001,10 @@ export class ChlorofilCard extends ElementBase {
   #thumbnailFrame(id: string) {
     const { strings } = this.#config;
     const tileSize = this.#tileSize();
+    const titleId = dialogId("tile-title");
     const frame = h("article", {
       "data-chlorofil-card": id,
-      "aria-labelledby": "chlorofil-tile-title",
+      "aria-labelledby": titleId,
       tabindex: -1,
       "data-tile-size": tileSize,
       "data-tile-span": spanText(this.#span),
@@ -1011,14 +1012,14 @@ export class ChlorofilCard extends ElementBase {
       class: cn(tile, tileFrame, tileShapeFrame[this.#span.shape ?? "rect"]),
     });
     const title = new EditableTitle({
-      id: "chlorofil-tile-title",
+      id: titleId,
       label: strings.titleLabel,
       hint: strings.clickToRename,
       onChange: (next) => this.#call("workspace.card.rename", { cardId: id, title: next }),
     });
     const icon = h("span", { class: "flex shrink-0" });
     const number = h("span", {
-      id: "chlorofil-tile-number",
+      id: dialogId("tile-number"),
       "data-card-number": "",
       class: tileNumber,
     });
@@ -1075,7 +1076,7 @@ export class ChlorofilCard extends ElementBase {
       middleGroup,
       last,
       lastGroup,
-      tile: { count },
+      tile: { count, titleId },
     };
     return {
       frame,
@@ -1180,10 +1181,12 @@ export class ChlorofilCard extends ElementBase {
     const { strings } = config;
     const node = selectNode(store.getState().tree, id);
     if (!node) return;
+    const titleId = dialogId("tile-title");
+    const dockedId = dialogId("tile-docked");
     const frame = h("article", {
       "data-chlorofil-card": id,
       "data-docked-tile": "",
-      "aria-labelledby": "chlorofil-tile-title chlorofil-tile-docked",
+      "aria-labelledby": `${titleId} ${dockedId}`,
       tabindex: -1,
       "data-tile-size": this.#tileSize(),
       "data-tile-span": spanText(this.#span),
@@ -1192,7 +1195,7 @@ export class ChlorofilCard extends ElementBase {
     const icon = h("span", { class: "flex shrink-0" });
     const number = h("span", { "data-card-number": "", class: tileNumber });
     const title = h("span", {
-      id: "chlorofil-tile-title",
+      id: titleId,
       "data-tile-title": "",
       class: dockedTileTitle,
     });
@@ -1212,7 +1215,7 @@ export class ChlorofilCard extends ElementBase {
       h(
         "span",
         {
-          id: "chlorofil-tile-docked",
+          id: dockedId,
           class: "rounded-full border border-border px-2 py-0.5 text-xs font-medium",
         },
         strings.docked,
@@ -1460,12 +1463,12 @@ export class ChlorofilCard extends ElementBase {
     }
     for (const el of chrome.entriesGroup) setAttrs(el, { hidden: typed.length === 0 });
     if (chrome.tile) {
+      const { count, titleId } = chrome.tile;
       this.#frame?.setAttribute(
         "aria-labelledby",
-        number ? "chlorofil-tile-number chlorofil-tile-title" : "chlorofil-tile-title",
+        number ? `${chrome.badge.id} ${titleId}` : titleId,
       );
       const children = liveChildren(node).length;
-      const { count } = chrome.tile;
       const text = counted(children, strings.childCountOne, strings.childCount);
       if (count.dataset["n"] !== String(children)) {
         count.dataset["n"] = String(children);
