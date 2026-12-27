@@ -359,7 +359,8 @@ function section(
       title,
     );
     tree.hidden = collapsed;
-    if (state.ui.focusId !== lastFocus) {
+    const refocused = state.ui.focusId !== lastFocus;
+    if (refocused) {
       lastFocus = state.ui.focusId;
       activeId = lastFocus;
     }
@@ -378,6 +379,7 @@ function section(
         drawRow(row, data, state.tree, current, data.node.id === tabbable);
       }
     }
+    if (refocused) rows.get(state.ui.focusId)?.scrollIntoView({ block: "nearest" });
   };
 
   tree.addEventListener("keydown", (event) => {
