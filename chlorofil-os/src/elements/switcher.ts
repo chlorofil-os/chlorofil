@@ -168,6 +168,7 @@ function switcherDialog(
   const dialog = h(
     "dialog",
     {
+      role: "dialog",
       "aria-label": jumpLabel(strings),
       "aria-modal": "true",
       "data-switcher": "",

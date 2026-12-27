@@ -156,6 +156,7 @@ export function openSheet(
   const dialog = h(
     "dialog",
     {
+      role: "dialog",
       "aria-labelledby": `chlorofil-${name}-title`,
       "data-sheet": name,
       class: cn(sheetPanel, "m-auto", dialogBackdrop),
