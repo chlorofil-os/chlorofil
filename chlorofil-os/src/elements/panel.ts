@@ -8,7 +8,8 @@
  * title, opening the workspace menu) and the Hide button ("Keep panel open" during a peek), "Jump
  * to…" (`ui.switcher.open`), then the Pinned, Recent and Cards sections, each a collapsible tree
  * (Pinned and Recent hidden while empty). Opening focuses the stage card's row in Cards; hiding
- * with focus inside returns it to the stage H1; a peek never moves focus. A row of any section
+ * with focus inside returns it to where it was before an overlay opened, else to the stage H1, and
+ * closes a card menu one of its rows opened; a peek never moves focus. A row of any section
  * opens its card's menu (spec 05-shell §3) by right-click, Shift+F10 or the ContextMenu key,
  * long-press and its hover `⋮`; on a Pinned row the menu adds Move up / Move down. Every change is
  * a registry call with caller `ui`.
@@ -36,7 +37,7 @@ import {
 } from "@/core";
 import { createHoverPeek } from "@/core/browser/panel";
 import { cn } from "@/lib/cn";
-import { modKeyHint, modKeyShortcut } from "@/lib/dom";
+import { modKeyHint, modKeyShortcut, nothingFocused } from "@/lib/dom";
 import { cardMotion } from "@/shell-common/cardMotion";
 import {
   focusRing,
@@ -54,6 +55,8 @@ import {
   treeRow,
   treeRowMenu,
 } from "@/shell-common/classes";
+import { deepActiveElement } from "@/shell-common/dialog";
+import type { CardMenuController } from "@/shell-common/menuController";
 import type { PanelController, PanelFocus } from "@/shell-common/panelController";
 import { captureExit } from "@/shell-common/overlays";
 import { attachResizeHandle } from "@/shell-common/resizeHandle";
@@ -157,6 +160,9 @@ export function panelToggle({ registry, panel, config, iconResolver }: PanelSour
   draw();
   return { element: button.element, dispose: onPanel(panel, draw) };
 }
+
+/** What can be pressed without closing a floating panel besides the panel: a row's menu too. */
+const NOT_OUTSIDE = `[${PANEL_TOGGLE_ATTR}], [data-menu-popup], [aria-modal="true"]`;
 
 /** One row of a tree (spec 05-shell §2.3): its element and what it last drew. */
 interface RowElement extends HTMLElement {
@@ -450,7 +456,13 @@ function section(
  * the panel controller's (shell-common/panelController.ts); this part draws its snapshot and
  * forwards the events.
  */
-export function navPanel(sources: PanelSources & { panelController: PanelController }): Part {
+export function navPanel(
+  sources: PanelSources & {
+    panelController: PanelController;
+    /** The card menu: one a row opened closes as the panel hides. */
+    cardMenu: Pick<CardMenuController<HTMLElement>, "snapshot" | "close">;
+  },
+): Part {
   const { store, registry, panel, layout, config, iconResolver, focusStage } = sources;
   const controller = sources.panelController;
   const { strings } = config;
@@ -596,6 +608,21 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
       if (nextFrame) requestAnimationFrame(focusStage);
       else focusStage();
     },
+    capture: deepActiveElement,
+    restore: (captured) => {
+      if (!(captured instanceof HTMLElement) || captured === document.body) return false;
+      if (!captured.isConnected) return false;
+      captured.focus();
+      return true;
+    },
+    lost: () => nothingFocused() || container.contains(deepActiveElement()),
+    closeOrphanMenu: () => {
+      const { request } = sources.cardMenu.snapshot();
+      if (!request) return false;
+      if (request.opener.isConnected && !container.contains(request.opener)) return false;
+      sources.cardMenu.close();
+      return true;
+    },
   };
   let drawn = controller.snapshot();
   const onChange = () => {
@@ -616,7 +643,7 @@ export function navPanel(sources: PanelSources & { panelController: PanelControl
         (target) =>
           target === container ||
           target === scrim ||
-          (target instanceof Element && target.hasAttribute(PANEL_TOGGLE_ATTR)),
+          (target instanceof Element && target.matches(NOT_OUTSIDE)),
       );
     if (!inside) controller.pressOutside();
   };

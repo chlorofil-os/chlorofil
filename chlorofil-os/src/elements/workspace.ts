@@ -834,7 +834,7 @@ export class ChlorofilWorkspace extends ElementBase {
       actions: topBarActions(sources),
       menu: workspaceMenu(sources),
       header,
-      nav: navPanel({ ...sources, header: header.element }),
+      nav: navPanel({ ...sources, header: header.element, cardMenu: shell.cardMenu }),
       toasts: toastStack(toasts, strings, this.#iconResolver),
     };
     const banner = saveBanner(sources, this.#holds);
