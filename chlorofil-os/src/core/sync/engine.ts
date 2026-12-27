@@ -212,9 +212,14 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     });
   };
 
-  /** Records without a root at L4 (spec 06-persistence-sync §5.2): shown under a synthetic root. */
+  /**
+   * Records without a root at L4 (spec 06-persistence-sync §5.2): shown under a synthetic root.
+   * Offline, with the capabilities unknown, pulled records without a root can only be L4's.
+   */
   const partial = (records: ReadonlyMap<CardId, WireCard>) =>
-    transport.shares() && !missing && !records.has(ROOT_ID);
+    (transport.ready() ? transport.shares() : sync.checkpoint !== null || sync.shadow.size > 0) &&
+    !missing &&
+    !records.has(ROOT_ID);
   const shown = (records: ReadonlyMap<CardId, WireCard>) =>
     partial(records) ? withSyntheticRoot(records, title ?? initialTree.title) : records;
   /** The records of `tree` keyed against `against`, back in their real places when partial. */
