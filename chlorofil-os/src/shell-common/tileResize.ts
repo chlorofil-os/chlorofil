@@ -8,8 +8,8 @@
  * the snapped span as a dashed outline with a "2×1" label in the top layer (no layout shift); the
  * release saves it with one `commit` (none when unchanged), Escape cancels. With
  * `tiles.resize.keys`, Shift+arrows on the focused handle step the columns (←/→) and rows (↑/↓)
- * by one, each step one `commit`. The handle never starts a card drag (`data-no-drag`, its
- * pointer presses and clicks stop at it).
+ * by one within the same limits, each step one `commit`. The handle never starts a card drag
+ * (`data-no-drag`, its pointer presses and clicks stop at it).
  */
 import {
   type CardNode,
@@ -291,6 +291,8 @@ export function attachTileResize(handle: HTMLElement, options: TileResizeOptions
     if (d.valueText !== null) handle.setAttribute("aria-valuetext", d.valueText);
     if (commit && !sameSpan(d.to, d.from)) options.commit(d.to);
   };
+  const gridLimits = (grid: HTMLElement | null) =>
+    limitsWithin(options.limits(), grid ? gridColumnsOf(grid) : undefined);
   const onDown = (e: PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -306,7 +308,7 @@ export function attachTileResize(handle: HTMLElement, options: TileResizeOptions
       y: e.clientY,
       rect,
       geometry: gridGeometryOf(grid),
-      limits: limitsWithin(options.limits(), grid ? gridColumnsOf(grid) : undefined),
+      limits: gridLimits(grid),
       from,
       to: from,
       layer,
@@ -347,7 +349,8 @@ export function attachTileResize(handle: HTMLElement, options: TileResizeOptions
   const onKey = (e: KeyboardEvent) => {
     if (drag || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || !options.keys()) return;
     const from = options.span();
-    const to = stepTileSpan(from, e.key, options.limits());
+    const frame = options.frame();
+    const to = stepTileSpan(from, e.key, gridLimits(frame && tileGridElementOf(frame)));
     if (!to) return;
     e.preventDefault();
     e.stopPropagation();
