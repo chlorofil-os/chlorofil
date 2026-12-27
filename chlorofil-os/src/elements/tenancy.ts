@@ -26,7 +26,7 @@ import {
   emptyTenantView,
   type MembersScope,
   type MembersSnapshot,
-  openTenant,
+  pickTenant,
   tenantChoices,
 } from "@/shell-common/tenancy";
 
@@ -70,7 +70,7 @@ export function tenantPicker(
       tenants.find((t) => t.checked)?.id ?? "",
       tenantPickerSelect,
     );
-    select.addEventListener("change", () => void openTenant(registry, select.value));
+    select.addEventListener("change", () => void pickTenant(registry, handle.root, select));
     element.replaceChildren(strings.tenantPicker, select);
   };
   draw();

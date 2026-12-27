@@ -27,7 +27,7 @@ import {
   type MembersController,
   type MembersScope,
   type MembersSnapshot,
-  openTenant,
+  pickTenant,
   type RoleChoice,
   tenantChoices,
 } from "@/shell-common/tenancy";
@@ -64,7 +64,7 @@ export function tenantPicker(shell: LitShell): TemplateResult | typeof nothing {
       data-tenant-picker=""
       class=${tenantPickerSelect}
       @change=${(event: Event) => {
-        void openTenant(registry, inputValue(event));
+        void pickTenant(registry, shell.workspaces?.root, event.target as HTMLSelectElement);
       }}
     >
       ${options(

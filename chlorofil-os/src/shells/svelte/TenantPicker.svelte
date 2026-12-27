@@ -5,8 +5,7 @@
    * nothing with one tenant.
    */
   import { tenantPickerSelect } from "@/shell-common/classes";
-  import { openTenant, tenantChoices } from "@/shell-common/tenancy";
-  import { inputValue } from "./dialogs.svelte";
+  import { pickTenant, tenantChoices } from "@/shell-common/tenancy";
   import { workspacesCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
 
@@ -23,7 +22,7 @@
       data-tenant-picker=""
       class={tenantPickerSelect}
       value={tenants.find((t) => t.checked)?.id ?? ""}
-      onchange={(event) => void openTenant(registry, inputValue(event))}
+      onchange={(event) => void pickTenant(registry, shell.workspaces?.root, event.currentTarget)}
     >
       {#each tenants as tenant (tenant.id)}
         <option value={tenant.id}>{tenant.label}</option>

@@ -15,7 +15,8 @@
  * (410 `workspace-gone`) moves the tab off with "This workspace was deleted"; T7 the same in
  * document mode (L0/L1, decision 320); T8 a tab that started without the backend offers the share
  * tools and redeems a share link once the backend answers (decision 129); T9 after a workspace
- * switch a server notice keeps its card.
+ * switch a server notice keeps its card. On all six framework shells: T10 a refused tenant switch
+ * or role change puts the select back.
  * Usage: npm run test:e2e -- tenancy-criteria   (env: ONLY=T1,T2,..., E2E_SHELL, DEBUG=1)
  */
 import { spawn } from "node:child_process";
@@ -631,6 +632,77 @@ for (const host of HOSTS) {
     } finally {
       await opened?.context.close().catch(() => undefined);
       notifying.stop();
+    }
+  }
+}
+
+for (const host of shellHosts(["react", "wc", "vue", "svelte", "solid", "lit"])) {
+  const id = (n) => `${host.id} ${n}`;
+  const pages = async (levels, extra, spaces) => {
+    const own = await fake(levels, extra);
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    for (const [ws, title, tenantId] of spaces) {
+      await own.api("POST", "/workspaces", { id: ws, title, tenantId });
+    }
+    const page = await context.newPage();
+    await page.goto(pageUrl(host, own.url, "admin", spaces[0][0]), { waitUntil: "load" });
+    await until(async () => ((await state(page)).active === spaces[0][0] ? true : null), 20000);
+    const close = async () => {
+      await context.close().catch(() => undefined);
+      own.stop();
+    };
+    return { ...own, context, page, close };
+  };
+
+  if (want("T10")) {
+    const own = await pages(
+      "L0,L1,L2,L3,L4",
+      ["--tenants", "acme=admin:admin+b"],
+      [
+        [A1, "Alpha", "acme"],
+        [G1, "Gamma", "globex"],
+      ],
+    );
+    try {
+      const { page, context } = own;
+      const dialog = await openManage(page);
+      const picker = dialog.locator("[data-tenant-picker]");
+      const listing = (url) =>
+        url.pathname === "/workspaces" && url.searchParams.get("tenant") === "globex";
+      await context.route(listing, (route) => route.abort());
+      const failed = page.waitForEvent("requestfailed", { timeout: 10000 }).then(
+        () => true,
+        () => false,
+      );
+      await picker.selectOption("globex");
+      const refused = await failed;
+      const tenant = await until(async () =>
+        (await picker.inputValue()) === "acme" ? "acme" : null,
+      );
+      const active = (await state(page)).tenant;
+      await context.unroute(listing);
+
+      await dialog.locator('[data-workspaces-tab="members"]').click();
+      const panel = dialog.locator("[data-members-panel]");
+      await dialog.locator("[data-member-scope]").selectOption("tenant");
+      const role = panel.locator('[data-member-row="admin"] [data-member-role]');
+      await until(async () => ((await role.inputValue()) === "admin" ? true : null));
+      await role.selectOption("member");
+      const alert = await until(async () =>
+        (await panel.locator("[data-member-error]").count()) > 0 ? true : null,
+      );
+      const kept = await until(async () => ((await role.inputValue()) === "admin" ? true : null));
+      R.record(
+        id(
+          "T10 a refused tenant switch and a refused role change put the select back to the value in force (spec 05-shell §1.3)",
+        ),
+        refused && tenant === "acme" && active === "acme" && !!alert && !!kept,
+        J({ refused, tenant, active, alert, kept, shown: await role.inputValue() }),
+      );
+    } catch (error) {
+      R.record(id("T10 a refused choice puts the select back"), false, String(error).slice(0, 300));
+    } finally {
+      await own.close();
     }
   }
 }

@@ -33,7 +33,7 @@ import {
   createWorkspace,
   emptyTenantView,
   type MembersScope,
-  openTenant,
+  pickTenant,
   type RoleChoice,
   tenantChoices,
 } from "@/shell-common/tenancy";
@@ -73,7 +73,9 @@ export function TenantPicker(props: { shell: SolidShell }): JSX.Element {
             data-tenant-picker=""
             class={tenantPickerSelect}
             value={list().find((t) => t.checked)?.id ?? ""}
-            on:change={(event) => void openTenant(registry, inputValue(event))}
+            on:change={(event) =>
+              void pickTenant(registry, props.shell.workspaces?.root, event.currentTarget)
+            }
           >
             <For each={list()}>
               {(tenant) => (
