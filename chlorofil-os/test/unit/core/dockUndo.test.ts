@@ -10,7 +10,7 @@ import {
   selectDockNode,
   linkTargetId,
 } from "@/core";
-import type { DockPosition } from "@/core/model";
+import { type DockPosition, SAVED_STATUS } from "@/core/model";
 import { CARD_ID, IDEMPOTENT } from "@/core/tools/common";
 import { build, childIds, type Harness, harness, registerTestTypes } from "./fixtures";
 
@@ -56,6 +56,25 @@ function docks() {
     selectDockActiveTargetId(store.getState().tree, position);
   return { store, audit, registry, call, tabs, active };
 }
+
+describe("docking with roles", () => {
+  it("is refused before the call when the dock's parent, the root, is view-only", async () => {
+    const { store, registry, tabs } = docks();
+    await registry.callTool("ui.card.dock", { cardId: "b" }, "ui");
+    const access = { roles: { [ROOT_ID]: "viewer", a: "editor", b: "editor" } } as const;
+    store.dispatch({ type: "setSyncStatus", status: { ...SAVED_STATUS, access } });
+    for (const [tool, cardId] of [
+      ["ui.card.dock", "a"],
+      ["ui.card.undock", "b"],
+    ] as const) {
+      expect(registry.checkCall(tool, { cardId }, "ui")).toMatchObject({ code: "readOnly" });
+    }
+    expect(tabs()).toEqual(["b"]);
+    const editor = { roles: { [ROOT_ID]: "editor" } } as const;
+    store.dispatch({ type: "setSyncStatus", status: { ...SAVED_STATUS, access: editor } });
+    expect(registry.checkCall("ui.card.dock", { cardId: "a" }, "ui")).toBe(true);
+  });
+});
 
 describe("undo of docking", () => {
   it("undoes the docking, not the change before it", async () => {
