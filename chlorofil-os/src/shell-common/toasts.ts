@@ -193,26 +193,37 @@ export function undoNotice(
 
 /**
  * The one-shot sync notices (spec 06-persistence-sync §7) as toasts: local edits a delete elsewhere
- * overrode (a warning) and mutations the server refused (an error), each when its list changes.
- * Returns the unsubscribe.
+ * overrode (a warning) and mutations the server refused (an error), each when its list changes, and
+ * each list once: a workspace keeps its last one, so a switch back to it is no new notice. Returns
+ * the unsubscribe.
  */
 export function watchSyncNotices(
   store: WorkspaceStore,
   registry: CommandRegistry,
   strings: ShellStrings,
 ): () => void {
+  const shown = new WeakSet();
+  const once = (list: object | undefined, post: () => void) => {
+    if (!list || shown.has(list)) return;
+    shown.add(list);
+    post();
+  };
   const stops = [
     watch(
       store,
       (state) => selectSyncStatus(state).dropped,
-      (_list, _previous, full) =>
-        notify(registry, "warning", syncDroppedText(strings, selectSyncStatus(full)) ?? ""),
+      (list, _previous, full) =>
+        once(list, () =>
+          notify(registry, "warning", syncDroppedText(strings, selectSyncStatus(full)) ?? ""),
+        ),
     ),
     watch(
       store,
       (state) => selectSyncStatus(state).rejected,
-      (_list, _previous, full) =>
-        notify(registry, "error", syncRejectedText(strings, selectSyncStatus(full)) ?? ""),
+      (list, _previous, full) =>
+        once(list, () =>
+          notify(registry, "error", syncRejectedText(strings, selectSyncStatus(full)) ?? ""),
+        ),
     ),
   ];
   return () => {
