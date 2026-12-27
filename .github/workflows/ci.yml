@@ -57,10 +57,10 @@ jobs:
       - name: Schemathesis against the contract fake
         run: node scripts/contract-fuzz.mjs
 
-  # The browser suites and, in the `vue`, `svelte`, `solid` and `lit` entries, the shell-generic suites (`SHELL_SUITES`
-  # in test/e2e/suites.mjs) on that native shell's host page (plan phases F3, F5; decisions 222, 228,
-  # 241, 244; spec 10-shell-conformance). React and `wc` run them in the `default` shards, as does
-  # every `<shell>-shell-criteria` suite.
+  # The browser suites and, in the `wc`, `vue`, `svelte`, `solid` and `lit` entries, the shell-generic
+  # suites (`SHELL_SUITES` in test/e2e/suites.mjs) on that shell's host page (plan phases F3, F5;
+  # decisions 222, 228, 241, 244; spec 10-shell-conformance). React runs them in the `default`
+  # shards, as does every `<shell>-shell-criteria` suite.
   e2e:
     name: e2e ${{ matrix.shell }} (${{ matrix.shard }})
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
@@ -74,6 +74,8 @@ jobs:
           - { shell: default, shard: 2/4, suites: "" }
           - { shell: default, shard: 3/4, suites: "" }
           - { shell: default, shard: 4/4, suites: "" }
+          - { shell: wc, shard: 1/2, suites: shell-suites }
+          - { shell: wc, shard: 2/2, suites: shell-suites }
           - { shell: vue, shard: 1/2, suites: shell-suites }
           - { shell: vue, shard: 2/2, suites: shell-suites }
           - { shell: svelte, shard: 1/2, suites: shell-suites }

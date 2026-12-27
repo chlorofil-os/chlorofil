@@ -3,11 +3,12 @@
  * suite, the shell-generic ones, the ones that run alone, the builds each reads from disk, and the
  * selection of a run. A suite is `<name>.mjs` in this directory.
  *
- * Env: E2E_SUITES=shell-suites picks `SHELL_SUITES` (CI runs them with E2E_SHELL=vue,
- * E2E_SHELL=svelte, E2E_SHELL=solid and E2E_SHELL=lit); E2E_SHARD=<i>/<n> keeps only job i's part
- * of an n-way split (CI's parallel jobs, shard.mjs), E2E_SHARD_LOADS=<s1>,<s2>,… the seconds each
- * job spends on other work (check, fuzz); E2E_JOBS=<n> suites at once (default 2 locally, 1 on
- * CI). Suite names on the command line narrow the selection further.
+ * Env: E2E_SUITES=shell-suites picks `SHELL_SUITES` (CI runs them with E2E_SHELL=wc,
+ * E2E_SHELL=vue, E2E_SHELL=svelte, E2E_SHELL=solid and E2E_SHELL=lit); E2E_SHARD=<i>/<n> keeps
+ * only job i's part of an n-way split (CI's parallel jobs, shard.mjs),
+ * E2E_SHARD_LOADS=<s1>,<s2>,… the seconds each job spends on other work (check, fuzz);
+ * E2E_JOBS=<n> suites at once (default 2 locally, 1 on CI). Suite names on the command line narrow
+ * the selection further.
  *
  * Suites by feature: name, what it covers, and its plan phase (a [tag] prefixes the suite's
  * ONLY= ids, see its header). Each name takes `-criteria`.

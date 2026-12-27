@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
 import { shellHosts } from "./hosts.mjs";
 import { parkPointer } from "./pointer.mjs";
+import { bridgeContext, bridgePage } from "./wcBridge.mjs";
 import { PASS, RUN_DIR, RUN_KEY, STARTED, say } from "./worker.mjs";
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
@@ -43,6 +44,8 @@ mkdirSync(OUT, { recursive: true });
 
 /** The page path of the shell host this process runs on (`suiteShell`); `""` is the React host. */
 let shellPath = "";
+/** Whether this suite reaches the Web Components host through wcBridge.mjs (`suiteShell`). */
+let bridged = false;
 
 /**
  * The one shell host this suite process runs on (spec 10-shell-conformance §1, decision 228), as
@@ -59,6 +62,7 @@ export async function suiteShell(defaults = ["react"]) {
     process.env.E2E_SHELL = first.id;
   }
   shellPath = first.path;
+  bridged = first.id === "wc" && !defaults.includes("wc");
   console.log(`INFO  shell host: ${first.id}`);
   return first;
 }
@@ -216,8 +220,11 @@ export async function launch({ e2eWorkspace = true, ...options } = {}) {
           deviceFields: DEVICE_FIELDS,
           id: E2E_WORKSPACE,
         });
+        if (bridged) await bridgeContext(context);
       }
-      return newPage(...pageArgs);
+      const page = await newPage(...pageArgs);
+      if (bridged) await bridgePage(page);
+      return page;
     };
     return context;
   };
