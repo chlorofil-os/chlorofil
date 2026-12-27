@@ -9,7 +9,7 @@
  *
  * @jsxImportSource solid-js
  */
-import { createMemo, createSignal, For, type JSX, Show } from "solid-js";
+import { createMemo, createSignal, For, type JSX, Show, untrack } from "solid-js";
 import { type CardId, type CardLayoutOptions, summaryNow, type WorkspaceState } from "@/core";
 import {
   calendarDate,
@@ -29,6 +29,7 @@ import {
   undatedText,
 } from "@/shell-common/layouts";
 import { fill } from "@/shell-common/strings";
+import { KeyedFor } from "./dom";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { useLayoutDrop } from "./layouts";
@@ -90,55 +91,55 @@ export function LayoutCalendar(props: {
             )}
           </For>
         </div>
-        <For each={grid().weeks}>
+        <KeyedFor each={grid().weeks} by={(week) => week[0]?.day ?? ""}>
           {(week) => (
             <div role="row" class="contents">
-              <For each={week}>
+              <KeyedFor each={week()} by={(day) => day.day}>
                 {(day) => (
                   <div
                     role="gridcell"
-                    data-day={day.day}
-                    data-out={day.inMonth ? undefined : "true"}
-                    data-today={day.today ? "true" : undefined}
-                    aria-current={day.today ? "date" : undefined}
+                    data-day={day().day}
+                    data-out={day().inMonth ? undefined : "true"}
+                    data-today={day().today ? "true" : undefined}
+                    aria-current={day().today ? "date" : undefined}
                     class={calendarDay}
-                    {...drop.target(day.day, day.day)}
+                    {...untrack(() => drop.target(day().day, day().day))}
                   >
-                    <span class={calendarDate(day.today)}>{day.date}</span>
-                    <For each={day.shown}>
+                    <span class={calendarDate(day().today)}>{day().date}</span>
+                    <KeyedFor each={day().shown} by={(item) => item.id}>
                       {(item) => (
                         <button
                           type="button"
                           draggable={true}
-                          data-layout-item={item.id}
-                          data-chlorofil-card={item.id}
-                          data-selected={props.selected.includes(item.id) ? "true" : undefined}
+                          data-layout-item={item().id}
+                          data-chlorofil-card={item().id}
+                          data-selected={props.selected.includes(item().id) ? "true" : undefined}
                           class={calendarItem}
-                          on:dragstart={(event) => drop.start(event, item.id)}
+                          on:dragstart={(event) => drop.start(event, item().id)}
                           on:dragend={drop.end}
-                          on:click={() => shell.actions.focus(item.id)}
+                          on:click={() => shell.actions.focus(item().id)}
                         >
                           <Icon
-                            icon={typeIconRef(item.node)}
+                            icon={typeIconRef(item().node)}
                             px={12}
                             iconClass="shrink-0"
                             resolver={shell.iconResolver}
                           />
-                          <span class="min-w-0 truncate">{item.read.meta.title}</span>
+                          <span class="min-w-0 truncate">{item().read.meta.title}</span>
                         </button>
                       )}
-                    </For>
-                    <Show when={day.more > 0}>
+                    </KeyedFor>
+                    <Show when={day().more > 0}>
                       <span data-day-more="" class={calendarMore}>
-                        {fill(strings.moreCards, { n: day.more })}
+                        {fill(strings.moreCards, { n: day().more })}
                       </span>
                     </Show>
                   </div>
                 )}
-              </For>
+              </KeyedFor>
             </div>
           )}
-        </For>
+        </KeyedFor>
       </div>
       <Show when={undated()}>
         <p class="text-xs text-muted-foreground">{undated()}</p>

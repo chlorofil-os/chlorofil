@@ -93,6 +93,7 @@
  * V59 a table cell keeps its draft and focus while cards change.
  * V60 a change of a card does not load its failed view again.
  * V61 a change of a card does not mount its icon view again.
+ * V62 calendar items and timeline bars keep focus while cards change.
  * Plus no console errors (V52's aborted requests aside). Usage: npm run test:e2e --
  * vue-shell-criteria | svelte-shell-criteria | solid-shell-criteria |
  *   lit-shell-criteria
@@ -2353,6 +2354,35 @@ try {
       "V61 a type's icon view stays mounted when its card changes (03-views §1.2 rules 2-3)",
       kept && mounts === mark,
       J({ kept, mark, mounts }),
+    );
+  });
+
+  await apart("V62", async (p) => {
+    const due = { fact: "due" };
+    const { box, first, second } = await cellsStage(p, "calendar", { date: due });
+    const kept = {};
+    for (const layout of ["calendar", "timeline"]) {
+      await call(p, "workspace.card.setData", {
+        cardId: box,
+        data: { layout, layoutOptions: { date: due, start: due } },
+      });
+      const item = p.locator(`main [data-layout="${layout}"] [data-layout-item="${second}"]`);
+      await item.waitFor({ timeout: 5000 });
+      await item.focus();
+      await call(p, "workspace.card.rename", { cardId: first, title: `Renamed in ${layout}` });
+      await call(p, "workspace.card.rename", { cardId: second, title: `Mine in ${layout}` });
+      await frames(p, 6);
+      kept[layout] = await p.evaluate(() => {
+        const el = document.activeElement;
+        return { id: el?.getAttribute("data-layout-item"), text: el?.textContent };
+      });
+    }
+    R.record(
+      "V62 a focused calendar item and a focused timeline bar keep focus when cards change, and show their own new title",
+      Object.entries(kept).every(
+        ([layout, el]) => el.id === second && !!el.text?.includes(`Mine in ${layout}`),
+      ),
+      J({ second, kept }),
     );
   });
 } catch (e) {
