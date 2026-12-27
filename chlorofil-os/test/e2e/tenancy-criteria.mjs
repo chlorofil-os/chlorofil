@@ -13,7 +13,9 @@
  * moves that member's open tab off with "You no longer have access"; T5 losing the last workspace
  * shows the empty state, whose New workspace opens one; T6 a workspace deleted on the backend
  * (410 `workspace-gone`) moves the tab off with "This workspace was deleted"; T7 the same in
- * document mode (L0/L1, decision 320).
+ * document mode (L0/L1, decision 320); T8 a tab that started without the backend offers the share
+ * tools and redeems a share link once the backend answers (decision 129); T9 after a workspace
+ * switch a server notice keeps its card.
  * Usage: npm run test:e2e -- tenancy-criteria   (env: ONLY=T1,T2,..., E2E_SHELL, DEBUG=1)
  */
 import { spawn } from "node:child_process";
@@ -169,6 +171,38 @@ const A2 = "a0000000-0000-4000-8000-0000000000a2";
 const G1 = "c0000000-0000-4000-8000-0000000000c1";
 const W1 = "d0000000-0000-4000-8000-0000000000d1";
 const W2 = "d0000000-0000-4000-8000-0000000000d2";
+const CARD = "e0000000-0000-4000-8000-0000000000e1";
+
+/** A card under the root as the backend's `CardWrite`. */
+const newCard = (cardId, title) => ({
+  id: cardId,
+  parentId: "root",
+  orderKey: "V",
+  type: "container",
+  title,
+  autoTitle: false,
+  data: {},
+});
+
+/** The names of the tools the page's registry offers its user; empty before it booted. */
+const toolNames = (page) =>
+  page.evaluate(() => {
+    const reg =
+      window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
+    return (reg?.listTools("ui") ?? []).map((tool) => tool.name);
+  });
+
+/** The open workspace's focused card, the root's cards and the notices. */
+const stage = (page) =>
+  page.evaluate(() => {
+    const { store } = window.__chlorofil?.mount ?? document.querySelector("chlorofil-workspace");
+    const { ui, tree, notices } = store.getState();
+    return {
+      focusId: ui.focusId,
+      cardIds: tree.children.map((c) => c.id),
+      notices: (notices ?? []).map((n) => ({ text: n.text, cardId: n.cardId ?? null })),
+    };
+  });
 
 /** The root grant of `user` on workspace `ws`, as the fake lists it; null when none. */
 async function rootGrant(api, ws, user) {
@@ -495,6 +529,108 @@ for (const host of HOSTS) {
     } finally {
       await opened?.context.close().catch(() => undefined);
       gone.stop();
+    }
+  }
+
+  if (want("T8")) {
+    const late = await fake("L0,L1,L2,L3,L4", ["--features", "directoryEvents"]);
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    try {
+      await late.api("POST", "/workspaces", { id: W1, title: "One", tenantId: "acme" });
+      await late.api("POST", `/workspaces/${W1}/cards`, newCard(CARD, "Linked"));
+      const link = await late.api("POST", `/workspaces/${W1}/cards/${CARD}/links`, {
+        role: "viewer",
+      });
+      const page = await context.newPage();
+      await page.goto(pageUrl(host, late.url, "admin", W1), { waitUntil: "load" });
+      const cached = await until(async () =>
+        (await stage(page)).cardIds.includes(CARD) ? true : null,
+      );
+      await page.waitForTimeout(1000);
+      await context.route(`${late.url}/**`, (route) => route.abort());
+      await page.reload({ waitUntil: "load" });
+      const early = await until(async () => {
+        const names = await toolNames(page);
+        return names.includes("ui.card.dock") ? names : null;
+      }, 20000);
+      await context.unroute(`${late.url}/**`);
+      const shared = await until(
+        async () => ((await toolNames(page)).includes("ui.share.open") ? true : null),
+        20000,
+      );
+      await page.evaluate((token) => {
+        location.hash = `#/s/${token}`;
+      }, link.json?.token);
+      const focused = await until(async () => {
+        const { focusId } = await stage(page);
+        return focusId === CARD ? focusId : null;
+      });
+      const after = { ...(await stage(page)), hash: await page.evaluate(() => location.hash) };
+      R.record(
+        id(
+          "T8 a tab that started without the backend offers the share tools once it answers, and redeems a #/s/<token> link (decision 129)",
+        ),
+        !!early && !early.includes("ui.share.open") && !!shared && !!link.json?.token && !!focused,
+        J({ early: !!early, shared, token: !!link.json?.token, cached, focused, after }),
+      );
+    } finally {
+      await context.close().catch(() => undefined);
+      late.stop();
+    }
+  }
+
+  if (want("T9")) {
+    const notifying = await fake("L0,L1,L2,L3,L4", ["--features", "notifications"]);
+    let opened = null;
+    try {
+      for (const [ws, title] of [
+        [W1, "One"],
+        [W2, "Two"],
+      ]) {
+        await notifying.api("POST", "/workspaces", { id: ws, title, tenantId: "acme" });
+      }
+      await notifying.api("POST", `/workspaces/${W2}/cards`, newCard(CARD, "Noticed"));
+      await notifying.api("POST", `/workspaces/${W2}/cards/root/grants`, {
+        principal: { kind: "user", id: "b" },
+        role: "editor",
+      });
+      opened = await openPage(pageUrl(host, notifying.url, "admin", W1));
+      const { page } = opened;
+      await until(async () => ((await state(page)).active === W1 ? true : null));
+      await page.evaluate(async (ws) => {
+        const reg =
+          window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
+        await reg.callTool("workspace.directory.open", { workspaceId: ws }, "ui");
+      }, W2);
+      const switched = await until(async () =>
+        (await stage(page)).cardIds.includes(CARD) ? true : null,
+      );
+      const notice = await until(async () => {
+        await notifying.api(
+          "POST",
+          `/workspaces/${W2}/notifications`,
+          {
+            recipients: { principals: ["admin"] },
+            kind: "e2e.notice",
+            level: "info",
+            text: "Look at it",
+            cardId: CARD,
+          },
+          "b",
+        );
+        await page.waitForTimeout(300);
+        return (await stage(page)).notices.find((n) => n.text === "Look at it") ?? null;
+      });
+      R.record(
+        id(
+          "T9 after a workspace switch a server notice about a card of the open workspace keeps its card (spec 05-shell §5.1)",
+        ),
+        !!switched && notice?.cardId === CARD,
+        J({ switched, notice }),
+      );
+    } finally {
+      await opened?.context.close().catch(() => undefined);
+      notifying.stop();
     }
   }
 }

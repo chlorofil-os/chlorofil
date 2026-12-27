@@ -573,10 +573,12 @@ export class ChlorofilWorkspace extends ElementBase {
         )
       : undefined;
     const inboxController = createInboxController(context, {
-      source: () =>
-        services && activeServices()
-          ? { notifications: services.notifications, workspaceId: services.workspaceId }
-          : null,
+      source: () => {
+        const active = activeServices();
+        return active
+          ? { notifications: active.notifications, workspaceId: active.workspaceId }
+          : null;
+      },
       workspaceId: () => handle.root.getState().active,
       workspaces: handle,
       dialogs,
