@@ -17,12 +17,12 @@ import {
 import { CardThumbnail, DockedTile } from "@/components/card/CardThumbnail";
 import { CardLayout } from "@/components/layout/CardLayout";
 import { TrashDropOverlay } from "@/components/card/TrashDropOverlay";
-import { DANGER_RING, NEST_RING } from "@/components/card/useTileDrag";
 import type { CardActions } from "@/components/cardActions";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { IconButton } from "@/components/ui";
 import { useCardMotion } from "@/components/hooks";
 import {
+  dangerRing,
   dockBody,
   dockTabsBody,
   dockFrame,
@@ -30,6 +30,7 @@ import {
   dockPlacement,
   dockResizeHandle,
   dockResizeHandleTop,
+  nestRing,
 } from "@/shell-common/classes";
 import { tileGridFor } from "@/shell-common/tiles";
 import { TileGrid } from "@/components/layout/TileGrid";
@@ -105,8 +106,8 @@ export function DockedCard({
       className={cn(
         dockFrame,
         below ? dockPlacement.below : overlay ? dockPlacement.overlay : dockPlacement.beside,
-        nesting && NEST_RING,
-        trashing && DANGER_RING,
+        nesting && nestRing,
+        trashing && dangerRing,
       )}
       style={
         below ? { height: dockFrameHeight(height) } : { width: dockFrameWidth(width, overlay) }

@@ -5,9 +5,10 @@
 import type { DragEvent } from "react";
 import { type CardNode, selectSummary, type WorkspaceState } from "@/core";
 import { useIsDocked, useWorkspace } from "@/bindings/react";
-import { type CardActions, openReason } from "@/components/cardActions";
+import type { CardActions } from "@/components/cardActions";
 import { cn } from "@/lib/cn";
 import { childDangerRing, childNestRing, dragSourceFade } from "@/shell-common/classes";
+import { openRefusal } from "@/shell-common/controls";
 import type { DropAxis } from "@/shell-common/drop";
 import { shownNumber } from "@/shell-common/strings";
 import { useTileDrag } from "./useTileDrag";
@@ -37,7 +38,7 @@ export function useChildOpener(
   const summary = useWorkspace((state: WorkspaceState) => selectSummary(state.tree, node.id));
   const badgeText = summary.badge === undefined ? "" : String(summary.badge.value);
   const label = [open, shown, node.title, badgeText].filter(Boolean).join(" ");
-  const openWhy = openReason(actions, node);
+  const openWhy = openRefusal(node, actions.reason);
   const { movable, menuTriggers, dragging, nesting, trashing, source, target } = useTileDrag(
     node,
     actions,

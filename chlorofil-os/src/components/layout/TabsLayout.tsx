@@ -22,10 +22,11 @@ import { typeIconFor } from "@/components/typeIcon";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { MenuButton } from "@/components/ui/Menu";
 import { useContextMenuTriggers } from "@/components/useLongPress";
-import { NEST_RING, useTileDrag } from "@/components/card/useTileDrag";
+import { useTileDrag } from "@/components/card/useTileDrag";
 import { IconButton } from "@/components/ui/IconButton";
 import { NumberBadge } from "@/components/ui/NumberBadge";
 import {
+  nestRing,
   tabCloseButton,
   tabItem,
   tabItemActive,
@@ -325,7 +326,7 @@ function TabTile({ tab, id, panelId, number, actions, onActivate, onClose }: Tab
       aria-selected={tab.active}
       aria-controls={panelId}
       tabIndex={tab.active ? 0 : -1}
-      className={cn(tabItem, tab.active && tabItemActive, nesting && NEST_RING)}
+      className={cn(tabItem, tab.active && tabItemActive, nesting && nestRing)}
       onClick={() => onActivate(tab)}
     >
       <Icon size={16} className="shrink-0" aria-hidden="true" />

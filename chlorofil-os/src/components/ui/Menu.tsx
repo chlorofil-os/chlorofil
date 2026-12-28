@@ -105,9 +105,6 @@ type MenuAnchor = HTMLElement | { readonly x: number; readonly y: number };
 
 export type { MenuCloseReason };
 
-/** A group heading inside a menu or listbox (Layout, Recent, Pinned). */
-export const MENU_GROUP_LABEL = menuGroupLabel;
-
 type ItemEntry = Extract<MenuEntry, { kind: "item" }>;
 
 const isDisabled = (entry: ItemEntry) => !!entry.disabled || !!entry.disabledReason;
@@ -317,7 +314,7 @@ export function Menu({
         case "group":
           return (
             <div key={entry.key} role="group" aria-label={entry.label}>
-              <div role="presentation" className={MENU_GROUP_LABEL}>
+              <div role="presentation" className={menuGroupLabel}>
                 {entry.label}
               </div>
               {renderEntries(entry.entries)}

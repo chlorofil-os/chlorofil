@@ -34,14 +34,12 @@ import { MembersPanel, TenantPicker } from "./Tenancy";
  * offered the tabs Workspaces and Members split it, Members drawing `MembersPanel` (decision 318).
  */
 export function ManageWorkspacesDialog({
-  open,
-  create = false,
+  create,
   strings,
   onClose,
 }: {
-  open: boolean;
   /** Opens with the new workspace's title field ("New workspace…"). */
-  create?: boolean;
+  create: boolean;
   strings: ShellStrings;
   onClose: () => void;
 }) {
@@ -97,7 +95,7 @@ export function ManageWorkspacesDialog({
 
   return (
     <Modal
-      open={open}
+      open
       labelledBy={titleId}
       {...(create ? { initialFocusRef: titleRef } : {})}
       className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-2xl"

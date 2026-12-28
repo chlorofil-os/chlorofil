@@ -101,7 +101,6 @@ export function CardTitleBar({
         number={shownNumber(config, node, number)}
         uid={withId ? node.id : undefined}
         cardId={node.id}
-        fixed
       />
       <div data-title-column="" className={docked ? "min-w-0 flex-1" : "min-w-32 flex-[1_1_8rem]"}>
         <Heading id={headingId} tabIndex={-1} className="min-w-0 focus:outline-none">

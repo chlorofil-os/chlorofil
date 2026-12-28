@@ -56,9 +56,6 @@ import {
 } from "@/shell-common/workspaceMenu";
 import { ManageWorkspacesDialog } from "./ManageWorkspacesDialog";
 
-/** The workspace menu popup: two columns wide from the `sm` breakpoint (spec 05-shell §1.2). */
-const WIDE_MENU = workspaceMenuWidth;
-
 /** Marks the `[⋯]` button so the shell can return keyboard focus to it after a layout switch. */
 export const WORKSPACE_MENU_BUTTON_ATTR = "data-workspace-menu-button";
 
@@ -210,7 +207,7 @@ export function WorkspaceMenu(props: WorkspaceMenuProps) {
         entries={entries}
         align="end"
         fitBelow
-        className={WIDE_MENU}
+        className={workspaceMenuWidth}
         {...describedBy}
       >
         {(trigger) => (
@@ -239,7 +236,6 @@ function useManageWorkspaces(
   const dialog = managing ? (
     <ManageWorkspacesDialog
       key={managing}
-      open
       create={managing === "create"}
       onClose={() => setManaging(null)}
       strings={strings}
@@ -283,7 +279,7 @@ export function WorkspaceHeaderMenu(props: WorkspaceMenuProps) {
         menuLabel={strings.workspaceMenu}
         entries={entries}
         fitBelow
-        className={WIDE_MENU}
+        className={workspaceMenuWidth}
         {...describedBy}
       >
         {(trigger) => (

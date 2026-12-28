@@ -15,7 +15,6 @@ import {
   DEFAULT_LAYOUT_OPTIONS,
   type LayoutOptions,
   selectNode,
-  type ShellLayout,
   selectTrashItems,
   type ToolCall,
   type WorkspaceState,
@@ -175,9 +174,6 @@ function menuAnchorFor(id: CardId) {
   );
   return tile ? { opener: tile, trigger: "context" as const } : undefined;
 }
-
-/** The root element's classes per layout (spec 05-shell §1.2), as every shell's. */
-const ROOT_CLASS: Readonly<Record<ShellLayout, string>> = shellRoot;
 
 /**
  * Reference React shell (spec 05-shell §1.2, 09-architecture §5) in one of two layouts: `cards`
@@ -546,7 +542,7 @@ export function Shell({
       ref={rootRef}
       data-chlorofil-workspace=""
       data-shell-layout={shellLayout}
-      className={ROOT_CLASS[shellLayout]}
+      className={shellRoot[shellLayout]}
       style={dragStyle}
     >
       {bodyShown && (

@@ -3,17 +3,7 @@ import type { DropAxis } from "@/shell-common/drop";
 import { useCardTypesRevision, useControllerSelect, useWorkspace } from "@/bindings/react";
 import type { CardActions } from "@/components/cardActions";
 import { useContextMenuTriggers } from "@/components/useLongPress";
-import { dangerRing, nestRing, trashRing } from "@/shell-common/classes";
 import { dropMark } from "@/shell-common/dragController";
-
-/** The nest target of a drag (spec 03-views §4), shared with the Web Components shell. */
-export const NEST_RING = nestRing;
-
-/** The `danger` ring of a drop on the trash (DS §3.11), on a frame that is already positioned. */
-export const DANGER_RING = dangerRing;
-
-/** A drop on the trash (DS §3.11): the `danger` ring; the tile adds the `danger` tint. */
-export const TRASH_RING = trashRing;
 
 /**
  * What a thumbnail or icon tile needs to be a drag source, a drop target and a card-menu opener

@@ -73,7 +73,7 @@ import {
   runRecommended,
 } from "@/shell-common/recommended";
 import { focusStageHeading } from "@/shell-common/stageHeading";
-import { DEFAULT_SHELL_STRINGS, type ShellStrings, typeLabel } from "@/shell-common/strings";
+import { type ShellStrings, typeLabel } from "@/shell-common/strings";
 import { tileSpanCell } from "@/shell-common/tiles";
 
 type Views = { readonly [S in HostSize]: SizedView<S> };
@@ -195,8 +195,7 @@ interface CardViewHostProps {
   /** Full size: the type's `recommendedActions` above the view, unless it opts out (DS §3.9). */
   readonly recommended?: boolean;
   /** The render-failure wording (spec 05-shell §1.2 `strings`). */
-  readonly strings?: ShellStrings;
-  readonly className?: string;
+  readonly strings: ShellStrings;
 }
 
 /**
@@ -216,7 +215,7 @@ interface CardViewHostProps {
  * card is empty (no children, but it may hold some), else a dismissable strip above it.
  */
 export function CardViewHost({ node, size, recommended, ...rest }: CardViewHostProps) {
-  const strings = rest.strings ?? DEFAULT_SHELL_STRINGS;
+  const { strings } = rest;
   if (size === "settings") {
     const def = cardTypeStatus(node) === "ok" ? getCardType(node.type) : undefined;
     const worded = def && wordedViewsOf(def);
@@ -314,11 +313,7 @@ interface SlotProps<S extends HostSize> extends Omit<CardViewHostProps, "size"> 
   readonly lazy: SizedView<S>;
 }
 
-function ViewSlot<S extends HostSize>({
-  lazy,
-  strings = DEFAULT_SHELL_STRINGS,
-  ...rest
-}: SlotProps<S>) {
+function ViewSlot<S extends HostSize>({ lazy, strings, ...rest }: SlotProps<S>) {
   const [attempt, setAttempt] = useState(0);
   const view = useView(lazy, attempt);
   const store = useWorkspaceStore();
@@ -377,8 +372,7 @@ function MountedView<S extends HostSize>({
   renderLayout,
   renderChildIcons,
   recommended = false,
-  strings = DEFAULT_SHELL_STRINGS,
-  className,
+  strings,
   tile,
 }: MountedProps<S>) {
   const store = useWorkspaceStore();
@@ -490,7 +484,7 @@ function MountedView<S extends HostSize>({
   const dismissed = useWorkspace((state) => state.ui.dismissedActions?.includes(id) === true);
   const empty = !!shownCtx && recommendedPlacement(shownCtx, actions) === "empty";
   const box = (
-    <div ref={boxRef} className={cn(empty ? "flex min-h-0 flex-col" : VIEW_BOX, className)}>
+    <div ref={boxRef} className={empty ? "flex min-h-0 flex-col" : VIEW_BOX}>
       {renderLayout
         ? layouts.map((p) => createPortal(renderLayout(p.what), p.el, String(p.key)))
         : null}

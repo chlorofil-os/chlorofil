@@ -4,11 +4,10 @@ import { CardLayout } from "@/components/layout/CardLayout";
 import { TileGrid } from "@/components/layout/TileGrid";
 import { CardThumbnail, DockedTile } from "@/components/card/CardThumbnail";
 import { TrashDropOverlay } from "@/components/card/TrashDropOverlay";
-import { TRASH_RING } from "@/components/card/useTileDrag";
 import type { CardActions } from "@/components/cardActions";
 import { useCardMotion } from "@/components/hooks";
 import { dropMark } from "@/shell-common/dragController";
-import { stageBody, stageFrame, zoomMotion } from "@/shell-common/classes";
+import { stageBody, stageFrame, trashRing, zoomMotion } from "@/shell-common/classes";
 import { tileGridFor } from "@/shell-common/tiles";
 import {
   useCardTypesRevision,
@@ -46,10 +45,6 @@ interface StageProps {
    * §1.4).
    */
   overlay?: ReactNode;
-  /** Appended last to the stage frame's classes (spec 05-shell §9; precedence: `cn`). */
-  className?: string | undefined;
-  /** Appended last to every thumbnail frame's classes (spec 05-shell §9). */
-  tileClassName?: string | undefined;
 }
 
 /**
@@ -77,8 +72,6 @@ export function Stage({
   titleTrailing,
   banner,
   overlay,
-  className,
-  tileClassName,
 }: StageProps) {
   const tree = useWorkspaceTree();
   const { focusId, left, zoom } = useControllerSnapshot(controller);
@@ -122,7 +115,7 @@ export function Stage({
       aria-labelledby={STAGE_HEADING_ID}
       data-chlorofil-card={node.id}
       data-zoom-pending={settledFocus !== focusId ? "" : undefined}
-      className={cn(stageFrame, className)}
+      className={stageFrame}
     >
       <CardTitleBar
         node={node}
@@ -133,7 +126,7 @@ export function Stage({
         trailing={titleTrailing}
       />
       {banner}
-      <div className={cn("relative flex min-h-0 flex-1 flex-col", trashing && TRASH_RING)}>
+      <div className={cn("relative flex min-h-0 flex-1 flex-col", trashing && trashRing)}>
         {trashing ? <TrashDropOverlay label={actions.config.strings.dropToTrash} /> : null}
         {overlay}
         <div
@@ -174,7 +167,6 @@ export function Stage({
                                 shape={span.shape}
                                 breakpoint={span.breakpoint}
                                 grid={grid}
-                                className={tileClassName}
                               />
                             );
                           }}

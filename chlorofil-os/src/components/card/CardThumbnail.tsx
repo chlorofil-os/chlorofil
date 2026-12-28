@@ -19,6 +19,7 @@ import {
   cardToolbar,
   dockedTileTitle,
   focusRing,
+  nestRing,
   tile,
   tileBody,
   tileCount,
@@ -27,6 +28,7 @@ import {
   tileHeader,
   tileShapeFrame,
   tileTitle,
+  trashRing,
 } from "@/shell-common/classes";
 import { tileShapeAttrsOf, tileSpanStyleOf } from "@/shell-common/tiles";
 import { inSelection } from "@/shell-common/selection";
@@ -37,7 +39,7 @@ import { IconGrid } from "./CardIcon";
 import { CardMenuButton, CardToolbar } from "./CardToolbar";
 import { TileResizeHandle } from "./TileResizeHandle";
 import { TrashDropOverlay } from "./TrashDropOverlay";
-import { NEST_RING, TRASH_RING, useTileDrag } from "./useTileDrag";
+import { useTileDrag } from "./useTileDrag";
 
 interface CardThumbnailProps {
   node: CardNode;
@@ -134,8 +136,8 @@ export const CardThumbnail = memo(function CardThumbnail({
         tileFrame,
         tileGridItem,
         tileShapeFrame[shape],
-        nesting && NEST_RING,
-        trashing && TRASH_RING,
+        nesting && nestRing,
+        trashing && trashRing,
         className,
       )}
       draggable={movable}
@@ -162,7 +164,6 @@ export const CardThumbnail = memo(function CardThumbnail({
           numberId={numberId}
           uid={uid}
           cardId={node.id}
-          fixed
           subtle
           danger={trashing}
         />
@@ -269,22 +270,15 @@ export const DockedTile = memo(function DockedTile({
         tileFrame,
         tileGridItem,
         "bg-muted/40",
-        nesting && NEST_RING,
-        trashing && TRASH_RING,
+        nesting && nestRing,
+        trashing && trashRing,
         className,
       )}
       {...menuTriggers}
       {...target}
     >
       <header className={tileHeader}>
-        <CardLeading
-          Icon={typeIconFor(node)}
-          number={shown}
-          uid={uid}
-          fixed
-          subtle
-          danger={trashing}
-        />
+        <CardLeading Icon={typeIconFor(node)} number={shown} uid={uid} subtle danger={trashing} />
         <span id={titleId} data-tile-title="" className={dockedTileTitle}>
           {node.title}
         </span>

@@ -14,7 +14,6 @@ export function CardLeading({
   numberId,
   uid,
   cardId,
-  fixed = false,
   subtle = false,
   danger = false,
 }: {
@@ -26,22 +25,13 @@ export function CardLeading({
   numberId?: string;
   /** Shown as the number's tooltip only; never in an accessible name. */
   uid?: string | undefined;
-  /**
-   * Never shrinks, so the number badge is never clipped (the full title bar and the tile's bar).
-   */
-  fixed?: boolean;
   /** The tile's subtle, tabular number instead of the outline badge. */
   subtle?: boolean;
   /** The icon in the `danger` tone (the trash's drop highlight, DS §3.11). */
   danger?: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        "flex items-center gap-2",
-        fixed ? "shrink-0" : "min-w-0 shrink overflow-hidden",
-      )}
-    >
+    <div className="flex items-center gap-2 shrink-0">
       <Icon
         size={20}
         className={cn("shrink-0", danger ? "text-destructive" : "text-muted-foreground")}
@@ -51,7 +41,7 @@ export function CardLeading({
           {number}
         </span>
       ) : (
-        <NumberBadge {...(numberId ? { id: numberId } : {})} value={number} title={uid} />
+        <NumberBadge value={number} title={uid} />
       )}
       {cardId === undefined ? null : <LeadingBadge cardId={cardId} />}
     </div>
