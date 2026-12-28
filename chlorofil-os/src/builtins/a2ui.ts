@@ -20,7 +20,8 @@ import {
   writePath,
 } from "@/core/a2ui";
 import { cardAction, type CardTypeDef, IDEMPOTENT, type JsonValue, MUTATING } from "@/core";
-import { DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings";
+import { DEFAULT_SHELL_STRINGS } from "@/shell-common/strings";
+import { oncePerStrings } from "./drawn";
 import type { WordedViews } from "@/shell-common/wordedViews";
 import { a2uiFull, a2uiThumbnail } from "./a2uiViews";
 
@@ -33,20 +34,11 @@ function checked(next: A2uiData, result: JsonValue): { data: A2uiData; result: J
 
 const COMPONENT_HELP = `Catalogue (A2UI ${A2UI_VERSION}): ${A2UI_CATALOGUE.join(", ")}. Each entry is { id, component: { <Name>: props } }. Values are { literalString } | { literalNumber } | { literalBoolean } | { path: "/a/b" } (into dataModel). Text { text, usageHint?: h1–h5 | caption | body }; Row, Column, List { children: { explicitList: [ids] } }; Card { child: id }; Divider {}; Button { label, action: { name, context?: [{ key, value }] } }; CheckBox { label, value: { path } }; TextField { label, text: { path } }.`;
 
-const viewsByStrings = new WeakMap<ShellStrings, ReturnType<WordedViews<A2uiData>>>();
-
-/** The A2UI views worded by `strings`, made once per strings object. */
-export const a2uiViews: WordedViews<A2uiData> = (strings) => {
-  let views = viewsByStrings.get(strings);
-  if (!views) {
-    views = {
-      thumbnail: a2uiThumbnail(strings),
-      full: a2uiFull(strings),
-    };
-    viewsByStrings.set(strings, views);
-  }
-  return views;
-};
+/** The A2UI views worded by `strings` (the host picks them). */
+export const a2uiViews: WordedViews<A2uiData> = oncePerStrings((strings) => ({
+  thumbnail: a2uiThumbnail(strings),
+  full: a2uiFull(strings),
+}));
 
 /**
  * The `a2ui` type: data `A2uiData`, a leaf; summary the first text from the root; `describe` the

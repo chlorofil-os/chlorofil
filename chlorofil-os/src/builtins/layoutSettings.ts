@@ -1,14 +1,7 @@
 /**
- * The layout settings of a built-in's Settings view (spec 05-shell §4.4, decisions 172, 188, 202):
- * the container's and the trash's. For a board, calendar or timeline a grouped select of the
- * sources it reads ("Custom…" shows a text input), for a board or calendar the drop action, a
- * board's lanes and a table's columns as list editors, for a container's grid its row fit,
- * packing and tile sizes, and its column width, row height, gap and largest span as number fields
- * (empty: the mount's `tiles` value; decisions 212, 217). `ownViewPicker` is the whole picker of a
- * card with its own view of its children (the trash's list): that view offered first. It renders
- * the model of `shell-common/layoutSettings.ts`, redrawn on every update with the focused control
- * (by `data-focus-key`) and its typed text kept; each change is one `ctx.setData` of `layout` /
- * `layoutOptions`.
+ * The layout settings of a built-in's Settings view (spec 05-shell §4.4): the model of
+ * `shell-common/layoutSettings.ts`, redrawn on every update with the focused control and its typed
+ * text kept; each change is one `ctx.setData` of `layout` / `layoutOptions`.
  */
 import type {
   CardLayoutOptions,
@@ -21,7 +14,13 @@ import type {
 import { cn } from "@/lib/cn";
 import { buttonBase, buttonVariant, fieldInput, fieldSelect } from "@/shell-common/classes";
 import { LAYOUT_FIELDS } from "@/shell-common/containerData";
-import { fieldText, isTitleColumn, LAYOUT_CHOICES, parseFieldText } from "@/shell-common/layouts";
+import {
+  fieldText,
+  isTitleColumn,
+  LAYOUT_CHOICES,
+  parseFieldText,
+  textOf,
+} from "@/shell-common/layouts";
 import {
   addableColumns,
   columnLabel,
@@ -35,24 +34,19 @@ import {
   findSource,
   focusAfter,
   laneList,
-  laneText,
   layoutSources,
   type ListEdit,
   setLane,
   type SourceGroup,
   type SourceSetting,
   sourceChoice,
-  withColumns,
-  withDropAction,
   withGridNumber,
-  withGridSetting,
-  withNewTab,
-  withTabClose,
   withLanes,
+  withOption,
   withSource,
 } from "@/shell-common/layoutSettings";
 import { fill, type ShellStrings } from "@/shell-common/strings";
-import { h, iconButton } from "@/shell-common/dom";
+import { FOCUS_KEY_ATTR, focusedIn, h, iconButton, selectOf } from "@/shell-common/dom";
 import { BUILTIN_ICONS } from "./icons";
 
 const LABEL = "flex flex-col gap-1 text-xs font-medium text-foreground";
@@ -102,15 +96,11 @@ export function layoutSettings<D extends LayoutData>(
   let current: FullContext<D> | undefined;
   const render = (ctx: FullContext<D>) => {
     current = ctx;
-    const root = host.getRootNode() as Document | ShadowRoot;
-    const active = root.activeElement;
-    const kept =
-      active instanceof HTMLElement && host.contains(active)
-        ? {
-            key: active.dataset["focusKey"],
-            value: active instanceof HTMLInputElement ? active.value : undefined,
-          }
-        : undefined;
+    const active = focusedIn(host);
+    const kept = active && {
+      key: active.dataset["focusKey"],
+      value: active instanceof HTMLInputElement ? active.value : undefined,
+    };
     host.replaceChildren(...draw(ctx, strings, settings, state, () => current && render(current)));
     const key = state.focus ?? kept?.key;
     state.focus = null;
@@ -136,19 +126,20 @@ export function ownViewPicker<D extends LayoutData>(
 ): { readonly element: HTMLElement; readonly render: (ctx: FullContext<D>) => void } {
   let current: FullContext<D> | undefined;
   const element = h("div", { "data-layout-picker": "", class: "flex flex-wrap items-end gap-3" });
-  const select = h("select", { class: fieldSelect });
-  select.append(h("option", { value: "" }, ownView));
-  for (const name of LAYOUT_CHOICES) {
-    select.append(h("option", { value: name }, strings.layoutNames[name]));
-  }
-  select.addEventListener("change", () => {
-    const next = LAYOUT_CHOICES.find((l) => l === select.value);
-    current?.setData((prev) => {
-      if (next) return { ...prev, layout: next };
-      const { layout: _old, ...rest } = prev;
-      return rest as D;
-    });
-  });
+  const select = selectOf(
+    { class: fieldSelect },
+    [
+      { value: "", label: ownView },
+      ...LAYOUT_CHOICES.map((value) => ({ value, label: strings.layoutNames[value] })),
+    ],
+    "",
+    (layout) =>
+      current?.setData((prev) => {
+        if (layout) return { ...prev, layout };
+        const { layout: _old, ...rest } = prev;
+        return rest as D;
+      }),
+  );
   const fields = h("div", { class: "contents" });
   element.append(h("label", { class: LABEL }, strings.layoutLabel, select), fields);
   const settings = layoutSettings<D>(fields, strings, { ownView: true });
@@ -160,6 +151,23 @@ export function ownViewPicker<D extends LayoutData>(
       settings.render(ctx);
     },
   };
+}
+
+/** The labelled select of layout setting `setting`; `focusKey` names it over redraws. */
+function settingSelect<V extends string>(
+  label: string,
+  setting: string,
+  options: readonly { readonly value: V; readonly label: string }[],
+  value: string,
+  onChange: (value: V) => void,
+  focusKey = setting,
+): HTMLElement {
+  const attrs = {
+    class: fieldSelect,
+    "data-layout-setting": setting,
+    [FOCUS_KEY_ATTR]: focusKey,
+  };
+  return h("label", { class: LABEL }, label, selectOf(attrs, options, value, onChange));
 }
 
 /** The settings' elements for `ctx`; `redraw` draws again after a change of local state only. */
@@ -174,6 +182,10 @@ function draw<D extends LayoutData>(
   const options = ctx.data.layoutOptions ?? {};
   const write = (next: CardLayoutOptions) =>
     ctx.setData((prev) => ({ ...prev, layoutOptions: next }));
+  const set = <K extends keyof CardLayoutOptions>(
+    key: K,
+    value: CardLayoutOptions[K] | undefined,
+  ) => write(withOption(options, key, value));
   const groups = layoutSources({ children: ctx.children, fieldsFor: ctx.data.fieldsFor }, strings);
   const labels = {
     by: strings.layoutBy,
@@ -195,21 +207,22 @@ function draw<D extends LayoutData>(
   );
   if (layout === "grid" && !settings.ownView) {
     for (const setting of ["fit", "packing", "spans"] as const) {
-      const select = h("select", {
-        class: fieldSelect,
-        "data-layout-setting": setting,
-        "data-focus-key": setting,
-      });
-      select.append(h("option", { value: "" }, strings.layoutGridDefault));
       const names: Readonly<Record<string, string>> = strings.layoutGridValues[setting];
-      for (const value of GRID_SETTING_VALUES[setting]) {
-        select.append(h("option", { value }, names[value] ?? value));
-      }
-      select.value = options[setting] ?? "";
-      select.addEventListener("change", () =>
-        write(withGridSetting(options, setting, select.value)),
+      out.push(
+        settingSelect(
+          strings.layoutGridSettings[setting],
+          setting,
+          [
+            { value: "", label: strings.layoutGridDefault },
+            ...GRID_SETTING_VALUES[setting].map((value) => ({
+              value,
+              label: names[value] ?? value,
+            })),
+          ],
+          options[setting] ?? "",
+          (value) => set(setting, value || undefined),
+        ),
       );
-      out.push(h("label", { class: LABEL }, strings.layoutGridSettings[setting], select));
     }
     const problem = h("p", {
       id: "chlorofil-grid-number-problem",
@@ -223,42 +236,38 @@ function draw<D extends LayoutData>(
     out.push(problem);
   }
   if (layout === "tabs") {
-    const select = h("select", {
-      class: fieldSelect,
-      "data-layout-setting": "close",
-      "data-focus-key": "close",
-    });
-    for (const value of ["trash", "delete"] as const) {
-      select.append(h("option", { value }, strings.layoutTabsCloseValues[value]));
-    }
-    select.value = options.close ?? "trash";
-    select.addEventListener("change", () => write(withTabClose(options, select.value)));
-    out.push(h("label", { class: LABEL }, strings.layoutTabsClose, select));
-    const newTab = h("select", {
-      class: fieldSelect,
-      "data-layout-setting": "newTab",
-      "data-focus-key": "newTab",
-    });
-    for (const value of ["shown", "hidden"] as const) {
-      newTab.append(h("option", { value }, strings.layoutTabsNewTabValues[value]));
-    }
-    newTab.value = options.newTab === false ? "hidden" : "shown";
-    newTab.addEventListener("change", () => write(withNewTab(options, newTab.value)));
-    out.push(h("label", { class: LABEL }, strings.layoutTabsNewTab, newTab));
+    const { layoutTabsCloseValues: closing, layoutTabsNewTabValues: newTab } = strings;
+    out.push(
+      settingSelect(
+        strings.layoutTabsClose,
+        "close",
+        (["trash", "delete"] as const).map((value) => ({ value, label: closing[value] })),
+        options.close ?? "trash",
+        (value) => set("close", value === "delete" ? value : undefined),
+      ),
+      settingSelect(
+        strings.layoutTabsNewTab,
+        "newTab",
+        (["shown", "hidden"] as const).map((value) => ({ value, label: newTab[value] })),
+        options.newTab === false ? "hidden" : "shown",
+        (value) => set("newTab", value === "hidden" ? false : undefined),
+      ),
+    );
   }
   if (layout === "board" || layout === "calendar") {
-    const select = h("select", {
-      class: fieldSelect,
-      "data-layout-setting": "dropAction",
-      "data-focus-key": "drop",
-    });
-    select.append(h("option", { value: "" }, strings.layoutNoDropAction));
-    for (const d of dropChoices(ctx.children, options.dropAction)) {
-      select.append(h("option", { value: d.name }, d.label));
-    }
-    select.value = options.dropAction ?? "";
-    select.addEventListener("change", () => write(withDropAction(options, select.value)));
-    out.push(h("label", { class: LABEL }, strings.layoutDropAction, select));
+    out.push(
+      settingSelect(
+        strings.layoutDropAction,
+        "dropAction",
+        [
+          { value: "", label: strings.layoutNoDropAction },
+          ...dropChoices(ctx.children, options.dropAction),
+        ],
+        options.dropAction ?? "",
+        (value) => set("dropAction", value || undefined),
+        "drop",
+      ),
+    );
   }
   if (layout === "board") out.push(laneEditor(options, groups, strings, state, redraw, write));
   if (layout === "table") out.push(columnEditor(options, groups, strings, state, write));
@@ -282,7 +291,7 @@ function gridNumberField(
     inputmode: "numeric",
     min: String(field.min),
     max: field.max === undefined ? null : String(field.max),
-    step: String(field.step),
+    step: "1",
     placeholder: strings.layoutGridDefault,
     "data-layout-setting": field.key,
     "data-focus-key": field.key,
@@ -473,7 +482,7 @@ function laneEditor(
   const lanes = laneList(options, groups);
   const known = options.by ? (findSource(groups, options.by)?.values ?? []) : [];
   const rename = (text: string, at: number) => {
-    if (text.trim() === laneText(lanes[at] ?? "")) return;
+    if (text.trim() === textOf(lanes[at] ?? "")) return;
     const result = setLane(lanes, known, text, at, strings);
     if (!result) {
       redraw();
@@ -495,7 +504,7 @@ function laneEditor(
   if (lanes.length > 0) {
     const list = h("ol", { class: "flex flex-col gap-1" });
     lanes.forEach((value, i) => {
-      const name = laneText(value);
+      const name = textOf(value);
       list.append(
         h(
           "li",
@@ -570,7 +579,7 @@ function columnEditor(
 ): HTMLElement {
   const columns = columnList(options, groups);
   const addable = addableColumns(columns, groups);
-  const commit = (next: readonly LayoutColumn[]) => write(withColumns(options, next));
+  const commit = (next: readonly LayoutColumn[]) => write(withOption(options, "columns", next));
   const fieldset = h(
     "fieldset",
     { "data-column-editor": "", class: "flex basis-full flex-col gap-2" },
@@ -637,7 +646,7 @@ function columnEditor(
       textButton(
         strings.layoutColumnsReset,
         {},
-        () => write(withColumns(options, undefined)),
+        () => write(withOption(options, "columns", undefined)),
         "ghost",
       ),
     );

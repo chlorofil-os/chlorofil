@@ -20,6 +20,7 @@ import {
 import { h } from "@/shell-common/dom";
 import type { WordedViews } from "@/shell-common/wordedViews";
 import { DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings";
+import { oncePerStrings } from "./drawn";
 import { messageBlobs } from "@/core/assistant/parts";
 import { type Conversation, isAssistantData, isConversation, withinLimit } from "./assistantData";
 import { numberedTitle } from "@/shell-common/numberedTitle";
@@ -78,20 +79,11 @@ function assistantThumbnail(strings: ShellStrings): CardView<ThumbnailContext> {
   };
 }
 
-const viewsByStrings = new WeakMap<ShellStrings, ReturnType<WordedViews<Conversation>>>();
-
 /** The assistant views worded by `strings` (the host picks them); the full view is lazy. */
-export const assistantViews: WordedViews<Conversation> = (strings) => {
-  let views = viewsByStrings.get(strings);
-  if (!views) {
-    views = {
-      thumbnail: assistantThumbnail(strings),
-      full: () => import("./assistantView").then(({ assistantFull }) => assistantFull(strings)),
-    };
-    viewsByStrings.set(strings, views);
-  }
-  return views;
-};
+export const assistantViews: WordedViews<Conversation> = oncePerStrings((strings) => ({
+  thumbnail: assistantThumbnail(strings),
+  full: () => import("./assistantView").then(({ assistantFull }) => assistantFull(strings)),
+}));
 
 const SUMMARY_LENGTH = 140;
 

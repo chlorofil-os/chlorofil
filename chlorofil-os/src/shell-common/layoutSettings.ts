@@ -1,11 +1,7 @@
 /**
- * The layout picker's model (spec 05-shell §4.4, decision 202), one for all shells: the sources a
- * board, calendar or timeline reads and a table shows, built from what the card's children offer
- * (the facts their summaries publish, the meta fields, the runtime fields the card's `fieldsFor`
- * gives their types); the child types' actions a drop can call; the board's lanes as an editable
- * list prefilled from the data; the table's columns as an editable list; and the options each
- * control writes. Framework-free and pure; each shell renders it in its own DOM and writes the
- * result with one `ctx.setData`.
+ * The layout picker's model (spec 05-shell §4.4, decision 202), one for all shells: the sources a card's
+ * children offer, the drop actions, lanes and columns, and the options each control writes. Pure; each
+ * shell renders it in its own DOM and writes the result with one `ctx.setData`.
  */
 import {
   type CardLayoutOptions,
@@ -174,6 +170,16 @@ export function findSource(
   return undefined;
 }
 
+/** `groups` with the options `keep` takes, less the groups left empty. */
+function filterSources(
+  groups: readonly SourceGroup[],
+  keep: (option: SourceOption) => boolean,
+): SourceGroup[] {
+  return groups
+    .map((g) => ({ ...g, options: g.options.filter(keep) }))
+    .filter((g) => g.options.length > 0);
+}
+
 /**
  * The select of `setting`: its groups (only date-valued sources for `date`, `start` and `end`) and
  * the value it shows: "" while unset, the source's key when listed, else `CUSTOM_SOURCE` (the set
@@ -184,12 +190,7 @@ export function sourceChoice(
   setting: SourceSetting,
   current: LayoutField | undefined,
 ): { readonly groups: readonly SourceGroup[]; readonly selected: string } {
-  const shown =
-    setting === "by"
-      ? groups
-      : groups
-          .map((g) => ({ ...g, options: g.options.filter((o) => o.date) }))
-          .filter((g) => g.options.length > 0);
+  const shown = setting === "by" ? groups : filterSources(groups, (o) => o.date);
   if (!current) return { groups: shown, selected: "" };
   return {
     groups: shown,
@@ -209,6 +210,21 @@ export function customSource(text: string): { readonly ref: LayoutField | undefi
   return ref ? { ref } : undefined;
 }
 
+/** `options` with `key` set to `value`, removed for undefined. */
+export function withOption<K extends keyof CardLayoutOptions>(
+  options: CardLayoutOptions,
+  key: K,
+  value: CardLayoutOptions[K] | undefined,
+): CardLayoutOptions;
+export function withOption(
+  options: CardLayoutOptions,
+  key: keyof CardLayoutOptions,
+  value: unknown,
+): CardLayoutOptions {
+  const { [key]: _old, ...rest } = options;
+  return value === undefined ? rest : { ...rest, [key]: value };
+}
+
 /**
  * `options` with `setting` reading `ref` (removed when undefined). A new `by` drops `lanes`: they
  * named the old source's values.
@@ -218,15 +234,15 @@ export function withSource(
   setting: SourceSetting,
   ref: LayoutField | undefined,
 ): CardLayoutOptions {
-  const { [setting]: old, ...rest } = options;
+  const old = options[setting];
   const same = !!old && !!ref && fieldText(old) === fieldText(ref);
-  const kept = setting === "by" && !same ? withLanes(rest, undefined) : rest;
-  return ref ? { ...kept, [setting]: ref } : kept;
+  const kept = setting === "by" && !same ? withLanes(options, undefined) : options;
+  return withOption(kept, setting, ref);
 }
 
 /** A drop action the picker offers: the action's name and its title. */
 interface DropChoice {
-  readonly name: string;
+  readonly value: string;
   readonly label: string;
 }
 
@@ -244,10 +260,11 @@ export function dropChoices(
     for (const [name, action] of Object.entries(getCardType(type)?.actions ?? {})) {
       if (isBatchAction(action) || !action.inputSchema.properties["value"]) continue;
       if (action.exposedTo && !action.exposedTo.includes("ui")) continue;
-      if (!out.some((a) => a.name === name)) out.push({ name, label: action.title });
+      if (!out.some((a) => a.value === name)) out.push({ value: name, label: action.title });
     }
   }
-  if (current && !out.some((a) => a.name === current)) out.push({ name: current, label: current });
+  if (current && !out.some((a) => a.value === current))
+    out.push({ value: current, label: current });
   return out;
 }
 
@@ -271,13 +288,12 @@ export const GRID_NUMBERS: readonly {
   readonly key: GridNumber;
   readonly min: number;
   readonly max?: number;
-  readonly step: number;
 }[] = [
-  { key: "column", min: 1, step: 1 },
-  { key: "row", min: 1, step: 1 },
-  { key: "gap", min: 0, step: 1 },
-  { key: "maxCols", min: 1, max: 6, step: 1 },
-  { key: "maxRows", min: 1, max: 6, step: 1 },
+  { key: "column", min: 1 },
+  { key: "row", min: 1 },
+  { key: "gap", min: 0 },
+  { key: "maxCols", min: 1, max: 6 },
+  { key: "maxRows", min: 1, max: 6 },
 ];
 
 /**
@@ -290,49 +306,10 @@ export function withGridNumber(
   key: GridNumber,
   text: string,
 ): CardLayoutOptions | undefined {
-  const { [key]: _old, ...rest } = options;
-  if (text.trim() === "") return rest;
+  if (text.trim() === "") return withOption(options, key, undefined);
   const value = Number(text);
   if (gridOptionsProblem({ [key]: value }) !== undefined) return undefined;
-  return { ...rest, [key]: value };
-}
-
-/**
- * `options` with grid setting `key` set to `value`, removed for "" (the mount's `tiles` value
- * applies) or a value the setting does not have.
- */
-export function withGridSetting(
-  options: CardLayoutOptions,
-  key: GridSetting,
-  value: string,
-): CardLayoutOptions {
-  const { [key]: _old, ...rest } = options;
-  const known: readonly string[] = GRID_SETTING_VALUES[key];
-  return known.includes(value) ? { ...rest, [key]: value } : rest;
-}
-
-/**
- * `options` with the tabs close setting (decision 261): `delete` stored, anything else removes it
- * (trash).
- */
-export function withTabClose(options: CardLayoutOptions, value: string): CardLayoutOptions {
-  const { close: _old, ...rest } = options;
-  return value === "delete" ? { ...rest, close: "delete" } : rest;
-}
-
-/**
- * `options` with the tabs new card button (decision 263): `hidden` stores `newTab: false`, else
- * removed.
- */
-export function withNewTab(options: CardLayoutOptions, value: string): CardLayoutOptions {
-  const { newTab: _old, ...rest } = options;
-  return value === "hidden" ? { ...rest, newTab: false } : rest;
-}
-
-/** `options` with `dropAction` set to `name` (removed for ""). */
-export function withDropAction(options: CardLayoutOptions, name: string): CardLayoutOptions {
-  const { dropAction: _old, ...rest } = options;
-  return name ? { ...rest, dropAction: name } : rest;
+  return withOption(options, key, value);
 }
 
 /**
@@ -343,11 +320,6 @@ export function laneList(options: CardLayoutOptions, groups: readonly SourceGrou
   if (options.lanes) return [...options.lanes];
   if (!options.by) return [];
   return [...(findSource(groups, options.by)?.values ?? [])];
-}
-
-/** A lane as its input shows it. */
-export function laneText(value: JsonValue): string {
-  return textOf(value);
 }
 
 /**
@@ -381,8 +353,7 @@ export function withLanes(
   options: CardLayoutOptions,
   lanes: readonly JsonValue[] | undefined,
 ): CardLayoutOptions {
-  const { lanes: _old, ...rest } = options;
-  return lanes && lanes.length > 0 ? { ...rest, lanes } : rest;
+  return withOption(options, "lanes", lanes && lanes.length > 0 ? lanes : undefined);
 }
 
 /** A list edit of the lane and column editors: remove an entry, or move it one place. */
@@ -446,18 +417,7 @@ export function addableColumns(
   groups: readonly SourceGroup[],
 ): SourceGroup[] {
   const used = new Set(columns.map((c) => fieldText(c.ref)));
-  return groups
-    .map((g) => ({ ...g, options: g.options.filter((o) => !used.has(o.key)) }))
-    .filter((g) => g.options.length > 0);
-}
-
-/** `options` with `columns` (removed when undefined: the table shows its default columns). */
-export function withColumns(
-  options: CardLayoutOptions,
-  columns: readonly LayoutColumn[] | undefined,
-): CardLayoutOptions {
-  const { columns: _old, ...rest } = options;
-  return columns ? { ...rest, columns } : rest;
+  return filterSources(groups, (o) => !used.has(o.key));
 }
 
 /**

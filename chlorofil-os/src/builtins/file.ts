@@ -266,7 +266,6 @@ const fileFull = (strings: ShellStrings): CardView<FullContext<FileData>> => ({
   },
 });
 
-/** The file views worded by `strings`, made once per strings object (the host picks them). */
 const fileViews: WordedViews<FileData> = oncePerStrings((strings) => {
   const full = fileFull(strings);
   return { thumbnail: fileThumbnail(), full, settings: full };

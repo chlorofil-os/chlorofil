@@ -12,7 +12,6 @@
  * `strings` (spec 05-shell §1.2).
  */
 import {
-  type CardTypeDef,
   type CardView,
   DEBUG_MODES,
   DEBUG_TYPE,
@@ -30,11 +29,8 @@ import { fieldCheckbox, fieldSelect, fieldTextarea } from "@/shell-common/classe
 import { textButton } from "@/shell-common/dialog";
 import { h } from "@/shell-common/dom";
 import { counted, DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings";
-import { registerWordedViews, type WordedViews } from "@/shell-common/wordedViews";
-import { drawnView, oncePerStrings } from "./drawn";
-
-/** The debug card's data: none; the switches are the device's `ui.debugModes`. */
-type DebugData = Readonly<Record<string, never>>;
+import type { WordedViews } from "@/shell-common/wordedViews";
+import { drawnView, type NoData, oncePerStrings, systemCard } from "./drawn";
 
 /** Tile body: how many debug modes the device offers ("2 debug modes available"). */
 const debugThumbnail = (strings: ShellStrings) =>
@@ -271,7 +267,7 @@ interface DrawnDebug {
  * Full view: a checkbox per debug mode with its hint, then the command runner; nothing without
  * `ctx.debug`. A refused switch shows the device's setting again.
  */
-const debugFull = (strings: ShellStrings): CardView<FullContext<DebugData>> => ({
+const debugFull = (strings: ShellStrings): CardView<FullContext<NoData>> => ({
   mount(container, first) {
     let ctx = first;
     let drawn: DrawnDebug | null = null;
@@ -338,35 +334,20 @@ const debugFull = (strings: ShellStrings): CardView<FullContext<DebugData>> => (
   },
 });
 
-/** The debug views worded by `strings`, made once per strings object (the host picks them). */
-const debugViews: WordedViews<DebugData> = oncePerStrings((strings) => ({
+const debugViews: WordedViews<NoData> = oncePerStrings((strings) => ({
   thumbnail: debugThumbnail(strings),
   full: debugFull(strings),
 }));
 
-/**
- * A singleton without children that stays where it is made (`canMoveOut` off) and is not copied;
- * its summary is the number of debug modes ("N debug modes"), with no facts.
- */
-export const debugType: CardTypeDef<DebugData> = {
-  type: DEBUG_TYPE,
-  label: DEFAULT_SHELL_STRINGS.debugTitle,
-  icon: { name: "bug" },
-  defaultData: () => ({}),
-  isValid: (data: unknown): data is DebugData =>
-    isPlainObject(data) && Object.keys(data).length === 0,
-  acceptsChildren: false,
-  singleton: true,
-  defaultCapabilities: { canMoveOut: false, canCopy: false },
-  suggestTitle: () => DEFAULT_SHELL_STRINGS.debugTitle,
-  summarize: () => ({
+/** Its summary is the number of debug modes, with no facts. */
+export const debugType = systemCard(
+  { type: DEBUG_TYPE, label: DEFAULT_SHELL_STRINGS.debugTitle, icon: { name: "bug" } },
+  debugViews,
+  () => ({
     text: counted(
       DEBUG_MODES.length,
       DEFAULT_SHELL_STRINGS.debugCountOne,
       DEFAULT_SHELL_STRINGS.debugCount,
     ),
   }),
-  views: debugViews(DEFAULT_SHELL_STRINGS),
-};
-
-registerWordedViews(debugType, debugViews);
+);

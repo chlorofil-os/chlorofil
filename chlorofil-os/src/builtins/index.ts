@@ -1,22 +1,7 @@
 /**
- * First-party card types (spec 02-card-types §4). `registerBuiltInCardTypes` registers them on the
- * first call and returns the function that releases that call; they are removed when the last
- * caller releases (two mounts on one page share one registration). Every definition is exported for
- * apps that boot with `builtInTypes: false` and register some themselves: `containerType` (the
- * default root type), `noteType`, `linkType` for link cards, `trashType` for a trash,
- * `templatesType` for templates, `appType` for iframe app cards (spec 02-card-types §5),
- * `assistantType` for assistant cards (spec 08-assistant §1), `queryType` for query views (spec
- * 04-facts-query §3), `fileType` for files (decision 164), `activityType` for the activity card
- * (decision 187), `shortcutsType` for the keyboard shortcuts card (decision 204), `debugType` for
- * the debug card (decision 216), `dockType` for the dock slots' cards (decision 246), `a2uiType`
- * for declarative UI cards (spec 08-assistant §4, registered only through `registerA2uiType`, which
- * the React mount calls with flag `assistant.a2ui`); `NOTE_TYPE`, `QUERY_TYPE` and `FILE_TYPE` name
- * their types, and `ASSISTANT_TYPE`, `ACTIVITY_TYPE`, `SHORTCUTS_TYPE` and `DEBUG_TYPE` are
- * re-exported from core (which also exports `DEFAULT_CARD_TYPE`, `LINK_TYPE`, `TRASH_TYPE` and
- * `TEMPLATES_TYPE`). Every definition is a framework-free built-in of src/builtins (decision 220);
- * most word their own views, and the app, assistant and a2ui views are worded here
- * (`registerWordedViews`, keyed by their `views`, so a spread copy such as `{ ...trashType, label:
- * "Bin" }` does too and an app's own `note` type does not).
+ * First-party card types (spec 02-card-types §4). Every definition is exported for apps that boot
+ * with `builtInTypes: false` and register some themselves. The app, assistant, a2ui and dock views
+ * are worded here; the other types word their own.
  */
 import { registerCardType } from "@/core";
 import { registerWordedViews } from "@/shell-common/wordedViews";
@@ -63,10 +48,25 @@ registerWordedViews(assistantType, assistantViews);
 registerWordedViews(a2uiType, a2uiViews);
 registerWordedViews(dockType, dockViews);
 
-let users = 0;
-let unregister: (() => void) | undefined;
+/** `register`, run on the first call; what it returns runs once every caller has released. */
+function shared(register: () => () => void): () => () => void {
+  let users = 0;
+  let unregister: (() => void) | undefined;
+  return () => {
+    if (users === 0) unregister = register();
+    users += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      users -= 1;
+      if (users === 0) unregister?.();
+    };
+  };
+}
 
-function registerAll(): () => void {
+/** Registers the built-in types for as long as a caller holds them (two mounts share them). */
+export const registerBuiltInCardTypes = shared(() => {
   const offs = [
     registerCardType(containerType),
     registerCardType(noteType),
@@ -86,40 +86,7 @@ function registerAll(): () => void {
   return () => {
     for (const off of offs) off();
   };
-}
+});
 
-export function registerBuiltInCardTypes(): () => void {
-  if (users === 0) unregister = registerAll();
-  users += 1;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    users -= 1;
-    if (users > 0) return;
-    unregister?.();
-    unregister = undefined;
-  };
-}
-
-let a2uiUsers = 0;
-let unregisterA2ui: (() => void) | undefined;
-
-/**
- * Registers `a2uiType` (flag `assistant.a2ui`) on the first call and returns the
- * function that releases that call; removed when the last caller releases, as
- * `registerBuiltInCardTypes`.
- */
-export function registerA2uiType(): () => void {
-  if (a2uiUsers === 0) unregisterA2ui = registerCardType(a2uiType);
-  a2uiUsers += 1;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    a2uiUsers -= 1;
-    if (a2uiUsers > 0) return;
-    unregisterA2ui?.();
-    unregisterA2ui = undefined;
-  };
-}
+/** Registers `a2uiType` (flag `assistant.a2ui`), as `registerBuiltInCardTypes`. */
+export const registerA2uiType = shared(() => registerCardType(a2uiType));

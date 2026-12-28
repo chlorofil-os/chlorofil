@@ -6,7 +6,7 @@
  * cards by create, move or copy (`canAddChildren: false`) and lets none out by a move
  * (`canMoveChildrenOut: false`; its tabs reorder in place): only the dock tools add or drop links.
  */
-import { type CardTypeDef, DOCK_TYPE, LINK_TYPE } from "@/core";
+import { type CardTypeDef, DOCK_TYPE, isPlainObject, LINK_TYPE } from "@/core";
 import type { ContainerData } from "@/shell-common/containerData";
 import { DEFAULT_SHELL_STRINGS } from "@/shell-common/strings";
 import type { WordedViews } from "@/shell-common/wordedViews";
@@ -23,8 +23,7 @@ export const dockType: CardTypeDef<ContainerData> = {
   label: "Dock",
   icon: { name: "panel-right" },
   defaultData: () => ({ layout: "tabs" }),
-  isValid: (data: unknown): data is ContainerData =>
-    typeof data === "object" && data !== null && !Array.isArray(data),
+  isValid: (data: unknown): data is ContainerData => isPlainObject(data),
   acceptsChildren: [LINK_TYPE],
   defaultCapabilities: {
     canMoveOut: false,

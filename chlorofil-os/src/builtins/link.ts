@@ -235,7 +235,6 @@ const linkFull = (strings: ShellStrings) =>
     },
   );
 
-/** The link views worded by `strings`, made once per strings object (the host picks them). */
 const linkViews: WordedViews<LinkData> = oncePerStrings((strings) => ({
   thumbnail: linkThumbnail(strings),
   full: linkFull(strings),
