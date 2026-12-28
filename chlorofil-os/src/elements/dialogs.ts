@@ -109,7 +109,7 @@ export function drawShellDialogs(sources: DialogSources): () => void {
         id,
       ),
     history: (id) => openHistoryDialog(host, sheetSources, id),
-    picker: (request) => openPicker(host, sheetSources, request),
+    picker: (request) => openPicker(host, context, iconResolver, request),
     sheet: (name) => {
       const { model } = sources.inbox.snapshot();
       if (name === "inbox")
