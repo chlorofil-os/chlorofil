@@ -18,15 +18,13 @@ npm install @chlorofil-os/core @chlorofil-os/lit lit
 npm install -D tailwindcss@3 postcss autoprefixer vite
 ```
 
-The entry file: the host's storage keys, a first-run seed and the package's icons
+The entry file: a first-run seed and the package's icons
 (`@chlorofil-os/lit/icons`: `shellIconResolver` and the table `SHELL_ICONS`, the names the shell
 and the built-in card types draw).
 
 ```ts
 import { type CommandRegistry, ROOT_ID } from "@chlorofil-os/core";
 import {
-  createLocalAuditStorage,
-  createLocalStorageAdapter,
   mountChlorofilLit,
   NOTE_TYPE,
 } from "@chlorofil-os/lit";
@@ -43,10 +41,6 @@ function seed(registry: CommandRegistry): void {
 }
 
 const mount = mountChlorofilLit(document.getElementById("root")!, {
-  storage: {
-    workspace: createLocalStorageAdapter("my-app:workspace"),
-    audit: createLocalAuditStorage("my-app:audit"),
-  },
   seed,
   iconResolver: shellIconResolver,
 });
