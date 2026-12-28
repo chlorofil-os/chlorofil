@@ -340,29 +340,29 @@ export function topmost(state: WorkspaceState, ids: readonly CardId[]): readonly
 /**
  * The place a card of an id-list move or copy takes in `newParentId` (spec 07-commands §5.2: the
  * ids keep their order on arrival): just before `anchor` (the child at the asked index when the
- * call began, not itself moved), else last; among the children other than the card itself.
+ * call began), else last. A move passes the card as `moved`: it leaves its own place.
  */
 function arrivalIndex(
   state: WorkspaceState,
-  id: CardId,
+  moved: CardId | undefined,
   newParentId: CardId,
   anchor: CardId | undefined,
 ): number {
   const parent = selectNode(state.tree, newParentId);
-  const children = (parent ? liveChildren(parent) : []).filter((c) => c.id !== id);
+  const children = (parent ? liveChildren(parent) : []).filter((c) => c.id !== moved);
   const at = anchor === undefined ? -1 : children.findIndex((c) => c.id === anchor);
   return at === -1 ? children.length : at;
 }
 
-/** The child of `newParentId` at `index` when the call begins that is not one of `ids`. */
+/** The child of `newParentId` at `index` when the call begins, skipping the `moved` cards. */
 function anchorOf(
   state: WorkspaceState,
-  ids: readonly CardId[],
+  moved: readonly CardId[],
   newParentId: CardId,
   index: number | undefined,
 ): CardId | undefined {
   if (index === undefined) return undefined;
-  const named = new Set(ids);
+  const named = new Set(moved);
   const parent = selectNode(state.tree, newParentId);
   return (parent ? liveChildren(parent) : []).slice(index).find((c) => !named.has(c.id))?.id;
 }
@@ -394,9 +394,10 @@ function copySteps(
   index: number | undefined,
 ) {
   const anchor =
-    newParentId === undefined ? undefined : anchorOf(env.state, ids, newParentId, index);
+    newParentId === undefined ? undefined : anchorOf(env.state, [], newParentId, index);
   const actionOf = (id: CardId, state: WorkspaceState): WorkspaceAction => {
-    const at = newParentId === undefined ? undefined : arrivalIndex(state, id, newParentId, anchor);
+    const at =
+      newParentId === undefined ? undefined : arrivalIndex(state, undefined, newParentId, anchor);
     return copyAction(env, state, { cardId: id, newParentId, index: at }).action;
   };
   const check = (id: CardId, state: WorkspaceState) => copyProblem(env, id, newParentId, state);

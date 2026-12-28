@@ -331,6 +331,27 @@ describe("id lists (spec 07-commands §5.2, decision 157)", () => {
     expect(childIds(store.getState(), ROOT_ID)).toEqual(childIds(named, ROOT_ID));
   });
 
+  it("a copy of several cards into their own parent goes last, or before the card at the index", () => {
+    const titled = apply(
+      build(["a", ROOT_ID], ["b", ROOT_ID], ["c", ROOT_ID]),
+      { type: "rename", id: "a", title: "A", stamp: STAMP },
+      { type: "rename", id: "b", title: "B", stamp: STAMP },
+      { type: "rename", id: "c", title: "C", stamp: STAMP },
+    );
+    const titlesAfter = (args: { readonly index?: number }) => {
+      const { store, registry } = harness(titled);
+      const result = registry.callToolSync(
+        "workspace.card.copy",
+        { cardIds: ["a", "b"], newParentId: ROOT_ID, ...args },
+        "ui",
+      );
+      expect(result.isError).toBeFalsy();
+      return card(store.getState(), ROOT_ID).children.map((c) => c.title);
+    };
+    expect(titlesAfter({})).toEqual(["A", "B", "C", "A (copy)", "B (copy)"]);
+    expect(titlesAfter({ index: 1 })).toEqual(["A", "A (copy)", "B (copy)", "B", "C"]);
+  });
+
   it("a trash of a card and its descendant moves the card with its subtree", () => {
     const { store, registry } = harness(start);
     const result = registry.callToolSync("workspace.card.trash", { cardIds: ["d", "d1"] }, "ui");
