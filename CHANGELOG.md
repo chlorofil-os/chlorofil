@@ -11,7 +11,32 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+### Added
+
+- Web Components: "N conflicts" opens the Conflicts dialog (Keep mine, Keep theirs), as in the other
+  shells; the workspace menu finds an item by typing.
+
+### Changed
+
+- The shells share one controller each for Share, the card picker, Notification settings, Manage
+  workspaces, History and runtime field rows. No public export changed.
+- React: Notification settings opens empty until its lists load; the Invalid data view has the other
+  shells' markup.
+- Web Components: Notification settings shows the saved quiet hours after Save; Share follows a rename
+  while it is open.
+
 ### Fixed
+
+- `workspace.card.copy` of several cards into their own parent puts the copies in the asked place,
+  last if omitted.
+- An open History dialog lists the new entry right after Restore, and drops an old error once a read
+  succeeds.
+- The assistant's Undo shows whenever `workspace.undo` allows it, not only within the newest 50
+  history entries.
+- React: the card settings' Close button uses the shell's wording; the `archive`, `history` and
+  `undo-2` menu icons draw at once.
+- Web Components: Rename and a template picked in the palette start the title edit.
+- The Vue, Svelte, Solid and Lit READMEs no longer show the removed `storage` option.
 
 - Contract fake: a tab (`link`) arriving in the `dock` card is no longer refused with
   `parent-closed`, so docking a card is saved.
