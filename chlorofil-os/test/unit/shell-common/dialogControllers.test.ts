@@ -13,7 +13,7 @@ import { createFieldRowController } from "@/shell-common/fieldRowController";
 import { createHistoryController } from "@/shell-common/historyController";
 import { createManageWorkspacesController } from "@/shell-common/manageWorkspacesController";
 import { shellConfigOf } from "@/shell-common/strings";
-import { build, registerTestTypes } from "../core/fixtures";
+import { build, registerTestTypes, STAMP } from "../core/fixtures";
 import { flush } from "./fixtures";
 
 registerTestTypes();
@@ -138,7 +138,7 @@ describe("History (spec 07-commands §7.3)", () => {
     answers[0]?.(REFUSED);
     await flush();
     expect(history.snapshot().error).toBe("");
-    shell.store.dispatch({ type: "setTitle", id: "a", title: "Alpha", stamp: { at: AT, by: "t" } });
+    shell.store.dispatch({ type: "rename", id: "a", title: "Alpha", stamp: STAMP });
     expect(calls).toHaveLength(3);
     expect(history.snapshot().title).toContain("Alpha");
     stop();

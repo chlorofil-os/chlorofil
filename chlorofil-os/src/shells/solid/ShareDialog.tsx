@@ -154,9 +154,7 @@ export function ShareDialog(props: {
             <For each={view().links}>
               {(link) => (
                 <li class="flex items-center gap-2 py-1">
-                  <span class="flex-1 truncate text-sm text-foreground">
-                    {link.text}
-                  </span>
+                  <span class="flex-1 truncate text-sm text-foreground">{link.text}</span>
                   <button
                     type="button"
                     class={textButton()}

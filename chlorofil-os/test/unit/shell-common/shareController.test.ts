@@ -15,7 +15,11 @@ import { flush } from "./fixtures";
 registerTestTypes();
 
 const OK: ToolResult = { content: [{ type: "text", text: "" }] };
-const refused = (text: string): ToolResult => ({ ...OK, content: [{ type: "text", text }], isError: true });
+const refused = (text: string): ToolResult => ({
+  ...OK,
+  content: [{ type: "text", text }],
+  isError: true,
+});
 
 /** A started controller for card `b` in `a`; `answer` is what every tool call gives. */
 function shareOf({ canShare = true, answer = OK } = {}) {

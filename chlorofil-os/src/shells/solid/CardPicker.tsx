@@ -110,9 +110,7 @@ export function CardPicker(props: {
           aria-expanded="true"
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={
-            view().rows[view().active] ? rowId(view().active) : undefined
-          }
+          aria-activedescendant={view().rows[view().active] ? rowId(view().active) : undefined}
           placeholder={strings.pickerFilter}
           spellcheck={false}
           value={view().query}

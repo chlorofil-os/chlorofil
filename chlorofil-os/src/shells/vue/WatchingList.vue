@@ -8,7 +8,8 @@
 import { type PropType, ref } from "vue";
 import type { NotificationsApi } from "@/core/browser/services";
 import { toastAction } from "@/shell-common/classes";
-import { useWatching } from "./notifications";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/vue";
+import { createWatchingController } from "@/shell-common/notificationSettingsController";
 import type { VueShell } from "./shell";
 
 const props = defineProps({
@@ -16,9 +17,12 @@ const props = defineProps({
   api: { type: Object as PropType<NotificationsApi>, required: true },
 });
 const { strings } = props.shell.context.config;
-const { rows, stop } = useWatching(props.shell, props.api);
+const watching = createWatchingController(props.shell.context, props.api);
+useControllerStart(watching);
+const rows = useControllerSnapshot(watching);
 const heading = ref<HTMLHeadingElement | null>(null);
-const stopWatching = (cardId: string) => stop(cardId, heading.value);
+const stopWatching = (cardId: string) =>
+  void watching.stopWatching(cardId).then(() => heading.value?.focus());
 </script>
 
 <template>

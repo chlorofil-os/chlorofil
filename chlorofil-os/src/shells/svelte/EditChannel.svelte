@@ -1,10 +1,7 @@
 <script lang="ts">
   /**
-   * A channel's edit form (`data-edit-channel`), as the React shell's `EditChannel`: its title,
-   * Deliver to this channel (`data-channel-enabled`) and, for a `form` connector, its config fields
-   * filled from the listed config; a secret field shows empty (`secretKept`) and is sent only when
-   * typed. Save (`data-channel-save`) sends the patch, validated first; Cancel closes. State:
-   * notifications.svelte.ts `useEditChannel`.
+   * A channel's edit form (channelsController.ts): its title, Deliver to this channel and, for a
+   * `form` connector, its config fields; a secret field shows empty and is sent only when typed.
    */
   import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
   import type { Channel, Connector } from "@/core/notifications";
@@ -12,7 +9,8 @@
   import type { ShellStrings } from "@/shell-common/strings";
   import { textButton } from "@/shell-common/dialogParts";
   import { inputChecked, inputValue } from "@/shell-common/inputEvents";
-  import { useEditChannel } from "./notifications.svelte";
+  import { controllerState } from "@/bindings/svelte";
+  import { createEditChannel } from "@/shell-common/channelsController";
   import ChannelFieldInput from "./ChannelFieldInput.svelte";
 
   let {
@@ -32,20 +30,16 @@
     ondone?: (saved: Channel | null) => void;
     onfailure?: (error: unknown) => void;
   } = $props();
-  const form = useEditChannel(
+  const form = createEditChannel({
     api,
     target,
     channel,
     connector,
-    (saved) => ondone?.(saved),
-    (error) => onfailure?.(error),
-  );
-  const setTitle = (event: Event) => {
-    form.title = inputValue(event);
-  };
-  const setEnabled = (event: Event) => {
-    form.enabled = inputChecked(event);
-  };
+    onDone: (saved) => ondone?.(saved),
+    onFailure: (error) => onfailure?.(error),
+  });
+  const snapshot = controllerState(form);
+  const view = $derived(snapshot.current);
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     form.submit();
@@ -60,23 +54,23 @@
 >
   <label class="flex flex-col gap-1 text-xs text-muted-foreground">
     {strings.channelName}
-    <input class={fieldInput} value={form.title} maxlength="100" oninput={setTitle} />
+    <input class={fieldInput} value={view.title} maxlength="100" oninput={(event) => form.setTitle(inputValue(event))} />
   </label>
   <label class="flex items-center gap-2 text-sm text-foreground">
     <input
       type="checkbox"
       class={fieldCheckbox}
       data-channel-enabled=""
-      checked={form.enabled}
-      onchange={setEnabled}
+      checked={view.enabled}
+      onchange={(event) => form.setEnabled(inputChecked(event))}
     />
     {strings.channelEnabled}
   </label>
-  {#each form.fields as field (field.name)}
+  {#each view.fields as field (field.name)}
     <ChannelFieldInput
       {field}
-      value={form.values[field.name]}
-      error={form.tried ? form.errors[field.name] : undefined}
+      value={view.values[field.name]}
+      error={view.errors[field.name]}
       {strings}
       placeholder={form.secrets.has(field.name) ? strings.secretKept : undefined}
       onchange={(value) => form.setValue(field.name, value)}

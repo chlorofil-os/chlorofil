@@ -1,77 +1,28 @@
 /**
- * The Notifications settings sheet (spec 05-shell §5, decision 126),
- * `<chlorofil-lit-notification-settings>`, opened by `ui.notifications.open` and
- * `#/settings/channels`, as the Solid shell's `NotificationSettings`, `ChannelSection`,
- * `EditChannel`, `AddChannel`, `ChannelFieldInput`, `WatchingList` and notifications.ts: the
- * user's channels; the workspace's channels for an owner of the root, or below L4 (no roles) while
- * the backend lists them; the preferences matrix (`data-pref-kind` × `data-pref-channel`), the
- * digest and quiet hours (`data-save-preferences`); the cards the user watches (`data-watch`, Stop
- * watching, then focus on the list's heading); push on this device (`data-push-enable`).
- * Everything is read when it connects; the status line (`data-settings-status`) and failures show
- * in it. A channel list (`<chlorofil-lit-channel-section>`, `data-section` `channels` or
- * `workspace-channels`) lists each channel (`data-channel`, `data-channel-kind`,
- * `data-channel-off`) with Edit (`data-channel-edit`, the `<chlorofil-lit-edit-channel>` form:
- * title, on / off, a form connector's config with secrets kept unless typed), Send test and Remove,
- * then Add (`<chlorofil-lit-add-channel>`, `data-add-channel`: the connector, then its generated
- * form, validated before it is sent, or Connect for an OAuth connector). The rules are
- * shell-common/notifications.ts's and core's.
+ * The Notifications settings sheet (spec 05-shell §5, decision 126;
+ * notificationSettingsController.ts), `<chlorofil-lit-notification-settings>`: the user's channels;
+ * the workspace's for an owner of the root, or below L4 (no roles) while the backend lists them;
+ * the preferences; the watched cards; push on this device. Also its parts: a channel list
+ * (channelsController.ts), `<chlorofil-lit-channel-section>`, and the forms
+ * `<chlorofil-lit-edit-channel>` and `<chlorofil-lit-add-channel>`.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import { type CardNode, messageOf, ROOT_ID, type Role, selectRole } from "@/core";
-import { channelsReturnUrl } from "@/core/browser/history";
-import { subscribePush, unsubscribePush } from "@/core/browser/push";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
-import {
-  ANY_KIND,
-  type Channel,
-  type Connector,
-  DEFAULT_PREFERENCES,
-  type NotificationPreferences,
-  preferenceKinds,
-  preferenceOf,
-  withPreference,
-} from "@/core/notifications";
-import { WorkspaceController } from "@/bindings/lit";
+import { type Channel, type Connector, preferenceKinds, preferenceOf } from "@/core/notifications";
+import { ControllerStart, ControllerState } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, fieldInput, fieldSelect, toastAction } from "@/shell-common/classes";
-import { callUi } from "@/shell-common/controller";
-import {
-  addableConnectors,
-  channelConfig,
-  channelEditErrors,
-  channelEditFields,
-  channelErrors,
-  type ChannelField,
-  channelFields,
-  type ChannelFormValues,
-  channelsRefused,
-  channelValues,
-  kindLabel,
-  preferenceChannels,
-  preferencesToSave,
-  quietHoursDraft,
-  readPushState,
-} from "@/shell-common/notifications";
+import { type AddChannelController, type ChannelFormSnapshot, type ChannelSectionController, type ChannelSectionSnapshot, createAddChannel, createChannelSection, createEditChannel, type EditChannelController } from "@/shell-common/channelsController";
+import { type ChannelField, kindLabel } from "@/shell-common/notifications";
+import { createNotificationSettingsController, createWatchingController, DIGESTS, type NotificationSettingsController, type NotificationSettingsSnapshot, type QuietChange, type WatchingController } from "@/shell-common/notificationSettingsController";
 import { fill, type ShellStrings } from "@/shell-common/strings";
-import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
+import type { WatchRow } from "@/shell-common/watches";
 import { textButton } from "@/shell-common/dialogParts";
 import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 import { ShellElement, uniqueId } from "./element";
-import { Listen } from "./reactive";
 import type { LitShell } from "./shell";
-
-const DIGESTS = ["instant", "hourly", "daily"] as const;
-
-/** Whether this browser has a push subscription: unknown until asked. */
-type PushState = "unknown" | "on" | "off" | "denied" | "unavailable";
-
-/** Quiet hours as the inputs change them. */
-type QuietChange = Partial<NonNullable<NotificationPreferences["quietHours"]>>;
-
-/** The browser's time zone, quiet hours' default. */
-const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** One generated input of a channel form (spec 07-commands §10 subset). */
 function channelFieldInput(
@@ -153,164 +104,69 @@ export class LitNotificationSettings extends ShellElement {
     shell: { attribute: false },
     api: { attribute: false },
     seenKinds: { attribute: false },
-    channels: { state: true },
-    prefs: { state: true },
-    status: { state: true },
-    failure: { state: true },
-    push: { state: true },
   };
 
   declare shell: LitShell;
   declare api: NotificationsApi;
   declare seenKinds: readonly string[] | undefined;
   onClose: (() => void) | undefined;
-  declare channels: readonly Channel[];
-  declare prefs: NotificationPreferences;
-  declare status: string;
-  declare failure: string | null;
-  declare push: PushState;
-  private rootRole: WorkspaceController<Role | null | undefined> | undefined;
-  private tree: WorkspaceController<CardNode> | undefined;
-  private connectors: readonly Connector[] = [];
-  private vapid: string | null | undefined;
-  private alive = false;
+  private settings: NotificationSettingsController | undefined;
+  private view: ControllerState<NotificationSettingsSnapshot> | undefined;
+  private watched: WatchingController | undefined;
+  private watchRows: ControllerState<readonly WatchRow[]> | undefined;
   private readonly titleId = uniqueId();
 
-  constructor() {
-    super();
-    this.channels = [];
-    this.prefs = DEFAULT_PREFERENCES;
-    this.status = "";
-    this.failure = null;
-    this.push = "unknown";
-  }
-
   override connectedCallback(): void {
-    if (!this.rootRole) {
-      const { store } = this.shell.context;
-      this.rootRole = new WorkspaceController(this, store, (state) => selectRole(state, ROOT_ID));
-      this.tree = new WorkspaceController(this, store, (state) => state.tree);
-      const watches = this.api.watches;
-      new Listen(this, (changed) => watches.subscribe(() => changed()));
+    if (!this.settings) {
+      const { context } = this.shell;
+      this.settings = createNotificationSettingsController(context, this.api);
+      this.view = new ControllerState(this, this.settings);
+      new ControllerStart(this, this.settings);
+      this.watched = createWatchingController(context, this.api);
+      this.watchRows = new ControllerState(this, this.watched);
+      new ControllerStart(this, this.watched);
     }
     super.connectedCallback();
-    if (this.alive) return;
-    this.alive = true;
-    const api = this.api;
-    this.connectors = api.connectors();
-    this.vapid = api.vapidPublicKey();
-    void api.watches.refresh();
-    api.preferences().then((loaded) => {
-      if (this.alive) this.prefs = loaded;
-    }, this.fail);
-    void readPushState(
-      this.vapid,
-      (state) => {
-        if (this.alive) this.push = state;
-      },
-      this.fail,
-    );
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.alive = false;
   }
 
   private get strings(): ShellStrings {
     return this.shell.context.config.strings;
   }
 
-  private readonly fail = (error: unknown) => {
-    if (this.alive) this.failure = fill(this.strings.settingsFailed, { message: messageOf(error) });
-  };
-
-  private readonly setStatus = (text: string) => {
-    this.status = text;
-  };
-
   private readonly close = () => {
     this.onClose?.();
   };
 
-  private kindText(kind: string): string {
-    const strings = this.strings;
-    return kind === ANY_KIND
-      ? (strings.notificationKinds[ANY_KIND] ?? kind)
-      : kindLabel(strings, kind);
-  }
-
-  private setQuiet(change: QuietChange): void {
-    this.prefs = quietHoursDraft(this.prefs, change, browserZone());
-  }
-
-  private readonly savePrefs = () =>
-    void this.api.setPreferences(preferencesToSave(this.prefs, browserZone())).then((saved) => {
-      if (!this.alive) return;
-      this.prefs = saved;
-      this.status = this.strings.preferencesSaved;
-    }, this.fail);
-
-  private readonly enablePush = () => {
-    const vapid = this.vapid;
-    if (!vapid) return;
-    void (async () => {
-      try {
-        const outcome = await subscribePush(vapid);
-        if (outcome.state !== "subscribed") {
-          this.push = outcome.state;
-          return;
-        }
-        await this.api.addPushSubscription(outcome.subscription);
-        this.push = "on";
-        this.status = this.strings.pushOn;
-      } catch (error) {
-        this.fail(error);
-      }
-    })();
-  };
-
-  private readonly disablePush = () =>
-    void (async () => {
-      try {
-        const endpoint = await unsubscribePush();
-        if (endpoint) await this.api.removePushSubscription(endpoint);
-        this.push = "off";
-      } catch (error) {
-        this.fail(error);
-      }
-    })();
-
-  private section(target: ChannelTarget, optional: boolean): TemplateResult {
+  private section(
+    settings: NotificationSettingsController,
+    target: ChannelTarget,
+    optional: boolean,
+  ): TemplateResult {
     const strings = this.strings;
     const user = target === "user";
     return html`<chlorofil-lit-channel-section
       .api=${this.api}
       .target=${target}
-      .connectors=${this.connectors}
+      .connectors=${settings.connectors}
       .strings=${strings}
       .heading=${user ? strings.channelsHeading : strings.workspaceChannelsHeading}
       .hint=${user ? undefined : strings.workspaceChannelsHint}
       .empty=${user ? strings.channelsEmpty : strings.workspaceChannelsEmpty}
       .optional=${optional}
-      .onList=${user
-        ? (list: readonly Channel[]) => {
-            this.channels = list;
-          }
-        : undefined}
-      .onStatus=${this.setStatus}
-      .onFailure=${this.fail}
+      .onList=${user ? settings.setChannels : undefined}
+      .onStatus=${settings.setStatus}
+      .onFailure=${settings.fail}
     ></chlorofil-lit-channel-section>`;
   }
 
-  private preferences(): TemplateResult {
+  private preferences(
+    settings: NotificationSettingsController,
+    { prefs, columns }: NotificationSettingsSnapshot,
+  ): TemplateResult {
     const strings = this.strings;
-    const columns = preferenceChannels(strings, this.connectors, this.channels);
-    const kinds = preferenceKinds(this.prefs, this.seenKinds ?? []);
-    const prefs = this.prefs;
-    const zone = browserZone();
+    const kinds = preferenceKinds(prefs, this.seenKinds ?? []);
     const quiet = (key: keyof QuietChange) => (event: Event) => {
-      this.setQuiet({ [key]: inputValue(event) });
+      settings.setQuiet({ [key]: inputValue(event) });
     };
     return html`<section aria-label=${strings.preferencesHeading} data-section="preferences">
       <h3 class="text-sm font-semibold text-foreground">${strings.preferencesHeading}</h3>
@@ -334,7 +190,7 @@ export class LitNotificationSettings extends ShellElement {
               (kind) =>
                 html`<tr data-pref-kind=${kind}>
                   <th scope="row" class="py-1 pr-2 text-left font-normal text-foreground">
-                    ${this.kindText(kind)}
+                    ${kindLabel(strings, kind)}
                   </th>
                   ${columns.map(
                     (column) =>
@@ -343,15 +199,10 @@ export class LitNotificationSettings extends ShellElement {
                           type="checkbox"
                           class=${fieldCheckbox}
                           data-pref-channel=${column.id}
-                          aria-label=${`${this.kindText(kind)} · ${column.title}`}
+                          aria-label=${`${kindLabel(strings, kind)} · ${column.title}`}
                           .checked=${live(preferenceOf(prefs, kind, column.id) === "on")}
                           @change=${(event: Event) => {
-                            this.prefs = withPreference(
-                              this.prefs,
-                              kind,
-                              column.id,
-                              inputChecked(event) ? "on" : "off",
-                            );
+                            settings.setPreference(kind, column.id, inputChecked(event));
                           }}
                         />
                       </td>`,
@@ -367,8 +218,7 @@ export class LitNotificationSettings extends ShellElement {
           <select
             class=${fieldSelect}
             @change=${(event: Event) => {
-              const digest = DIGESTS.find((d) => d === inputValue(event));
-              if (digest) this.prefs = { ...this.prefs, digest };
+              settings.setDigest(inputValue(event));
             }}
           >
             ${DIGESTS.map(
@@ -404,7 +254,7 @@ export class LitNotificationSettings extends ShellElement {
             <input
               class=${cn(fieldInput, "w-40")}
               .value=${live(prefs.quietHours?.tz ?? "")}
-              placeholder=${zone}
+              placeholder=${settings.zone}
               @input=${quiet("tz")}
             />
           </label>
@@ -413,7 +263,7 @@ export class LitNotificationSettings extends ShellElement {
           type="button"
           class=${textButton("primary")}
           data-save-preferences=""
-          @click=${this.savePrefs}
+          @click=${settings.savePrefs}
         >
           ${strings.savePreferences}
         </button>
@@ -421,10 +271,8 @@ export class LitNotificationSettings extends ShellElement {
     </section>`;
   }
 
-  private watching(tree: CardNode): TemplateResult {
+  private watching(watched: WatchingController, rows: readonly WatchRow[]): TemplateResult {
     const strings = this.strings;
-    const { context } = this.shell;
-    const rows = watchRows(this.api.watches.get(), tree, strings);
     return html`<section aria-label=${strings.watchingHeading} data-section="watching">
       <h3
         data-watching-heading=""
@@ -464,12 +312,11 @@ export class LitNotificationSettings extends ShellElement {
                     data-watch-stop=""
                     class=${toastAction}
                     @click=${() =>
-                      void callUi(context, WATCH_TOOL, {
-                        cardId: row.cardId,
-                        watching: false,
-                      }).then(() =>
-                        this.querySelector<HTMLElement>("[data-watching-heading]")?.focus(),
-                      )}
+                      void watched
+                        .stopWatching(row.cardId)
+                        .then(() =>
+                          this.querySelector<HTMLElement>("[data-watching-heading]")?.focus(),
+                        )}
                   >
                     ${strings.unwatch}
                   </button>
@@ -480,16 +327,19 @@ export class LitNotificationSettings extends ShellElement {
     </section>`;
   }
 
-  private pushRow(): TemplateResult | typeof nothing {
+  private pushRow(
+    settings: NotificationSettingsController,
+    push: NotificationSettingsSnapshot["push"],
+  ): TemplateResult | typeof nothing {
     const strings = this.strings;
-    switch (this.push) {
+    switch (push) {
       case "unavailable":
         return html`<span class="text-muted-foreground">${strings.pushUnavailable}</span>`;
       case "denied":
         return html`<span class="text-muted-foreground">${strings.pushDenied}</span>`;
       case "on":
         return html`<span class="text-foreground">${strings.pushOn}</span>
-          <button type="button" class=${textButton()} @click=${this.disablePush}>
+          <button type="button" class=${textButton()} @click=${settings.disablePush}>
             ${strings.pushDisable}
           </button>`;
       case "off":
@@ -497,7 +347,7 @@ export class LitNotificationSettings extends ShellElement {
           type="button"
           class=${textButton("primary")}
           data-push-enable=""
-          @click=${this.enablePush}
+          @click=${settings.enablePush}
         >
           ${strings.pushEnable}
         </button>`;
@@ -507,28 +357,29 @@ export class LitNotificationSettings extends ShellElement {
   }
 
   protected override render(): TemplateResult | typeof nothing {
-    const tree = this.tree?.value;
-    if (!tree) return nothing;
+    const { settings, watched } = this;
+    const view = this.view?.value;
+    if (!settings || !view || !watched) return nothing;
     const strings = this.strings;
-    const role = this.rootRole?.value;
+    const { rootRole: role, failure, status, push } = view;
     const content = html`<h2 id=${this.titleId} class="text-lg font-semibold text-foreground">
         ${strings.notificationSettingsTitle}
       </h2>
       <div data-sheet="notifications" class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
-        ${this.failure
-          ? html`<p role="alert" class="text-sm text-destructive">${this.failure}</p>`
+        ${failure
+          ? html`<p role="alert" class="text-sm text-destructive">${failure}</p>`
           : nothing}
         <p aria-live="polite" data-settings-status="" class="text-sm text-muted-foreground">
-          ${this.status}
+          ${status}
         </p>
-        ${this.section("user", false)}
+        ${this.section(settings, "user", false)}
         ${role === undefined || role === "owner"
-          ? this.section("workspace", role === undefined)
+          ? this.section(settings, "workspace", role === undefined)
           : nothing}
-        ${this.preferences()} ${this.watching(tree)}
+        ${this.preferences(settings, view)} ${this.watching(watched, this.watchRows?.value ?? [])}
         <section aria-label=${strings.pushHeading} data-section="push">
           <h3 class="text-sm font-semibold text-foreground">${strings.pushHeading}</h3>
-          <div class="mt-2 flex items-center gap-3 text-sm">${this.pushRow()}</div>
+          <div class="mt-2 flex items-center gap-3 text-sm">${this.pushRow(settings, push)}</div>
         </section>
       </div>
       <div class="flex justify-end">
@@ -554,9 +405,6 @@ export class LitChannelSection extends ShellElement {
     hint: { attribute: false },
     empty: { attribute: false },
     optional: { attribute: false },
-    channels: { state: true },
-    hidden: { state: true },
-    editing: { state: true },
   };
 
   declare api: NotificationsApi;
@@ -567,72 +415,54 @@ export class LitChannelSection extends ShellElement {
   declare hint: string | undefined;
   declare empty: string;
   declare optional: boolean;
-  declare channels: readonly Channel[];
-  declare hidden: boolean;
-  declare editing: string | null;
   onList: ((channels: readonly Channel[]) => void) | undefined;
   onStatus: ((status: string) => void) | undefined;
   onFailure: ((error: unknown) => void) | undefined;
-  private alive = false;
+  private controller: ChannelSectionController | undefined;
+  private view: ControllerState<ChannelSectionSnapshot> | undefined;
 
   constructor() {
     super();
     this.optional = false;
-    this.channels = [];
-    this.hidden = false;
-    this.editing = null;
   }
 
   override connectedCallback(): void {
+    if (!this.controller) {
+      const { api, target, connectors, strings, optional } = this;
+      this.controller = createChannelSection({
+        api,
+        target,
+        connectors,
+        strings,
+        optional,
+        onList: (list) => this.onList?.(list),
+        onStatus: (status) => this.onStatus?.(status),
+        onFailure: this.failed,
+      });
+      this.view = new ControllerState(this, this.controller);
+      new ControllerStart(this, this.controller);
+    }
     super.connectedCallback();
-    if (this.alive) return;
-    this.alive = true;
-    this.reload();
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.alive = false;
   }
 
   private readonly failed = (error: unknown) => {
     this.onFailure?.(error);
   };
 
-  private readonly reload = () =>
-    void this.api.channels(this.target).then(
-      (list) => {
-        if (!this.alive) return;
-        this.channels = list;
-        this.onList?.(list);
-      },
-      (error: unknown) => {
-        if (!this.alive) return;
-        if (this.optional && channelsRefused(error)) this.hidden = true;
-        else this.failed(error);
-      },
-    );
-
-  private readonly edited = (saved: Channel | null) => {
-    this.editing = null;
-    if (!saved) return;
-    this.onStatus?.(fill(this.strings.channelSaved, { title: saved.title }));
-    this.reload();
-  };
-
   protected override render(): TemplateResult | typeof nothing {
-    if (this.hidden) return nothing;
-    const strings = this.strings;
-    const { api, target } = this;
-    const choices = addableConnectors(this.connectors, target);
+    const { api, target, strings, controller } = this;
+    const view = this.view?.value;
+    if (!controller || !view || view.hidden) return nothing;
+    const { channels, editing } = view;
+    const { choices } = controller;
     const name = target === "user" ? "channels" : "workspace-channels";
     return html`<section aria-label=${this.heading} data-section=${name}>
       <h3 class="text-sm font-semibold text-foreground">${this.heading}</h3>
       ${this.hint ? html`<p class="mt-1 text-xs text-muted-foreground">${this.hint}</p>` : nothing}
-      ${this.channels.length > 0
+      ${channels.length > 0
         ? html`<ul class="mt-2 flex flex-col gap-1">
             ${repeat(
-              this.channels,
+              channels,
               (channel) => channel.id,
               (channel) =>
                 html`<li
@@ -655,10 +485,10 @@ export class LitChannelSection extends ShellElement {
                     <button
                       type="button"
                       data-channel-edit=""
-                      aria-expanded=${this.editing === channel.id ? "true" : "false"}
+                      aria-expanded=${editing === channel.id ? "true" : "false"}
                       class=${toastAction}
                       @click=${() => {
-                        this.editing = this.editing === channel.id ? null : channel.id;
+                        controller.toggleEdit(channel);
                       }}
                     >
                       ${strings.editChannel}
@@ -666,33 +496,30 @@ export class LitChannelSection extends ShellElement {
                     <button
                       type="button"
                       class=${toastAction}
-                      @click=${() =>
-                        void api
-                          .testChannel(target, channel.id)
-                          .then(
-                            () => this.onStatus?.(fill(strings.testSent, { title: channel.title })),
-                            this.failed,
-                          )}
+                      @click=${() => {
+                        controller.test(channel);
+                      }}
                     >
                       ${strings.testChannel}
                     </button>
                     <button
                       type="button"
                       class=${toastAction}
-                      @click=${() =>
-                        void api.removeChannel(target, channel.id).then(this.reload, this.failed)}
+                      @click=${() => {
+                        controller.remove(channel);
+                      }}
                     >
                       ${strings.removeChannel}
                     </button>
                   </div>
-                  ${this.editing === channel.id
+                  ${editing === channel.id
                     ? html`<chlorofil-lit-edit-channel
                         .api=${api}
                         .target=${target}
                         .channel=${channel}
-                        .connector=${this.connectors.find((c) => c.kind === channel.kind)}
+                        .connector=${controller.connectorOf(channel)}
                         .strings=${strings}
-                        .onDone=${this.edited}
+                        .onDone=${controller.edited}
                         .onFailure=${this.failed}
                       ></chlorofil-lit-edit-channel>`
                     : nothing}
@@ -706,7 +533,7 @@ export class LitChannelSection extends ShellElement {
             .target=${target}
             .choices=${choices}
             .strings=${strings}
-            .onAdded=${this.reload}
+            .onAdded=${controller.reload}
             .onFailure=${this.failed}
           ></chlorofil-lit-add-channel>`
         : nothing}
@@ -722,10 +549,6 @@ export class LitEditChannel extends ShellElement {
     channel: { attribute: false },
     connector: { attribute: false },
     strings: { attribute: false },
-    values: { state: true },
-    title: { state: true },
-    enabled: { state: true },
-    tried: { state: true },
   };
 
   declare api: NotificationsApi;
@@ -733,70 +556,48 @@ export class LitEditChannel extends ShellElement {
   declare channel: Channel;
   declare connector: Connector | undefined;
   declare strings: ShellStrings;
-  declare values: ChannelFormValues;
-  declare title: string;
-  declare enabled: boolean;
-  declare tried: boolean;
   onDone: ((saved: Channel | null) => void) | undefined;
   onFailure: ((error: unknown) => void) | undefined;
-  private fields: ChannelField[] = [];
-  private started = false;
+  private form: EditChannelController | undefined;
+  private view: ControllerState<ChannelFormSnapshot> | undefined;
 
   override connectedCallback(): void {
-    if (!this.started) {
-      this.started = true;
-      const form = this.form();
-      this.fields = form ? channelEditFields(form) : [];
-      this.values = channelValues(this.fields, this.channel.config);
-      this.title = this.channel.title;
-      this.enabled = this.channel.enabled;
-      this.tried = false;
+    if (!this.form) {
+      const { api, target, channel, connector } = this;
+      this.form = createEditChannel({
+        api,
+        target,
+        channel,
+        connector,
+        onDone: (saved) => this.onDone?.(saved),
+        onFailure: (error) => this.onFailure?.(error),
+      });
+      this.view = new ControllerState(this, this.form);
     }
     super.connectedCallback();
   }
 
-  private form(): Connector | undefined {
-    return this.connector?.connect === "form" ? this.connector : undefined;
-  }
-
-  private readonly submit = (event: Event) => {
-    event.preventDefault();
-    const form = this.form();
-    this.tried = true;
-    const errors = form ? channelEditErrors(form, this.fields, this.values) : {};
-    if (Object.keys(errors).length > 0) return;
-    const name = this.title.trim();
-    void this.api
-      .updateChannel(this.target, this.channel.id, {
-        ...(name ? { title: name } : {}),
-        enabled: this.enabled,
-        ...(form ? { config: channelConfig(this.fields, this.values) } : {}),
-      })
-      .then(
-        (saved) => this.onDone?.(saved),
-        (error: unknown) => this.onFailure?.(error),
-      );
-  };
-
-  protected override render(): TemplateResult {
-    const strings = this.strings;
-    const form = this.form();
-    const errors = form ? channelEditErrors(form, this.fields, this.values) : {};
-    const secrets = new Set(form?.secretFields ?? []);
+  protected override render(): TemplateResult | typeof nothing {
+    const { strings, form } = this;
+    const view = this.view?.value;
+    if (!form || !view) return nothing;
     return html`<form
       novalidate
       data-edit-channel=${this.channel.id}
       class="flex flex-col gap-2 rounded-md border border-border p-3"
-      @submit=${this.submit}
+      @submit=${(event: Event) => {
+        event.preventDefault();
+        form.submit();
+      }}
     >
       <label class="flex flex-col gap-1 text-xs text-muted-foreground">
         ${strings.channelName}
         <input
           class=${fieldInput}
-          .value=${live(this.title)}
+          .value=${live(view.title)}
           maxlength="100"
           @input=${(event: Event) => {
-            this.title = inputValue(event);
+            form.setTitle(inputValue(event));
           }}
         />
       </label>
@@ -805,23 +606,23 @@ export class LitEditChannel extends ShellElement {
           type="checkbox"
           class=${fieldCheckbox}
           data-channel-enabled=""
-          .checked=${live(this.enabled)}
+          .checked=${live(view.enabled)}
           @change=${(event: Event) => {
-            this.enabled = inputChecked(event);
+            form.setEnabled(inputChecked(event));
           }}
         />
         ${strings.channelEnabled}
       </label>
-      ${this.fields.map((field) =>
+      ${view.fields.map((field) =>
         channelFieldInput(
           field,
-          this.values[field.name],
-          this.tried ? errors[field.name] : undefined,
+          view.values[field.name],
+          view.errors[field.name],
           strings,
           (value) => {
-            this.values = { ...this.values, [field.name]: value };
+            form.setValue(field.name, value);
           },
-          secrets.has(field.name) ? strings.secretKept : undefined,
+          form.secrets.has(field.name) ? strings.secretKept : undefined,
         ),
       )}
       <div class="flex gap-2">
@@ -843,78 +644,38 @@ export class LitAddChannel extends ShellElement {
     target: { attribute: false },
     choices: { attribute: false },
     strings: { attribute: false },
-    kind: { state: true },
-    values: { state: true },
-    title: { state: true },
-    tried: { state: true },
   };
 
   declare api: NotificationsApi;
   declare target: ChannelTarget;
   declare choices: readonly Connector[];
   declare strings: ShellStrings;
-  declare kind: string;
-  declare values: ChannelFormValues;
-  declare title: string;
-  declare tried: boolean;
   onAdded: (() => void) | undefined;
   onFailure: ((error: unknown) => void) | undefined;
+  private form: AddChannelController | undefined;
+  private view: ControllerState<ChannelFormSnapshot> | undefined;
   private readonly kindId = `${uniqueId()}-kind`;
 
-  constructor() {
-    super();
-    this.kind = "";
-    this.values = {};
-    this.title = "";
-    this.tried = false;
+  override connectedCallback(): void {
+    if (!this.form) {
+      const { api, target, choices } = this;
+      this.form = createAddChannel({
+        api,
+        target,
+        choices,
+        onAdded: () => this.onAdded?.(),
+        onFailure: (error) => this.onFailure?.(error),
+      });
+      this.view = new ControllerState(this, this.form);
+    }
+    super.connectedCallback();
   }
-
-  private connector(): Connector | undefined {
-    return this.choices.find((c) => c.kind === this.kind) ?? this.choices[0];
-  }
-
-  private readonly submit = (event: Event) => {
-    event.preventDefault();
-    const chosen = this.connector();
-    this.tried = true;
-    if (!chosen) return;
-    const fields = channelFields(chosen);
-    if (Object.keys(channelErrors(chosen, fields, this.values)).length > 0) return;
-    const name = this.title.trim();
-    void this.api
-      .addChannel(this.target, {
-        kind: chosen.kind,
-        ...(name ? { title: name } : {}),
-        config: channelConfig(fields, this.values),
-      })
-      .then(
-        () => {
-          this.values = {};
-          this.title = "";
-          this.tried = false;
-          this.onAdded?.();
-        },
-        (error: unknown) => this.onFailure?.(error),
-      );
-  };
-
-  private readonly connect = () => {
-    const chosen = this.connector();
-    if (!chosen) return;
-    void this.api.connect(this.target, chosen.kind, channelsReturnUrl()).then(
-      (url) => {
-        location.assign(url);
-      },
-      (error: unknown) => this.onFailure?.(error),
-    );
-  };
 
   protected override render(): TemplateResult | typeof nothing {
-    const connector = this.connector();
-    if (!connector) return nothing;
-    const strings = this.strings;
-    const fields = channelFields(connector);
-    const errors = channelErrors(connector, fields, this.values);
+    const { strings, form } = this;
+    const view = this.view?.value;
+    const connector = view?.connector;
+    if (!form || !connector) return nothing;
     const body =
       connector.connect === "oauth"
         ? html`<div>
@@ -922,35 +683,42 @@ export class LitAddChannel extends ShellElement {
               type="button"
               class=${textButton("primary")}
               data-connect=${connector.kind}
-              @click=${this.connect}
+              @click=${form.connect}
             >
               ${fill(strings.connectChannel, { title: connector.title })}
             </button>
           </div>`
-        : html`<form novalidate class="flex flex-col gap-2" @submit=${this.submit}>
+        : html`<form
+            novalidate
+            class="flex flex-col gap-2"
+            @submit=${(event: Event) => {
+              event.preventDefault();
+              form.submit();
+            }}
+          >
             <label class="flex flex-col gap-1 text-xs text-muted-foreground">
               ${strings.channelName}
               <input
                 class=${fieldInput}
-                .value=${live(this.title)}
+                .value=${live(view.title)}
                 maxlength="100"
                 placeholder=${connector.title}
                 @input=${(event: Event) => {
-                  this.title = inputValue(event);
+                  form.setTitle(inputValue(event));
                 }}
               />
             </label>
             ${repeat(
-              fields,
+              view.fields,
               (field) => `${connector.kind}:${field.name}`,
               (field) =>
                 channelFieldInput(
                   field,
-                  this.values[field.name],
-                  this.tried ? errors[field.name] : undefined,
+                  view.values[field.name],
+                  view.errors[field.name],
                   strings,
                   (value) => {
-                    this.values = { ...this.values, [field.name]: value };
+                    form.setValue(field.name, value);
                   },
                 ),
             )}
@@ -967,9 +735,7 @@ export class LitAddChannel extends ShellElement {
         id=${this.kindId}
         class=${fieldSelect}
         @change=${(event: Event) => {
-          this.kind = inputValue(event);
-          this.values = {};
-          this.tried = false;
+          form.chooseKind(inputValue(event));
         }}
       >
         ${this.choices.map(

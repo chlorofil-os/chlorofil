@@ -1,20 +1,18 @@
 /**
- * A channel's edit form (`data-edit-channel`), as the React shell's `EditChannel`: its title,
- * Deliver to this channel (`data-channel-enabled`) and, for a `form` connector, its config fields
- * filled from the listed config; a secret field shows empty (`secretKept`) and is sent only when
- * typed. Save (`data-channel-save`) sends the patch, validated first; Cancel closes. State:
- * notifications.ts `useEditChannel`.
+ * A channel's edit form (channelsController.ts): its title, Deliver to this channel and, for a
+ * `form` connector, its config fields; a secret field shows empty and is sent only when typed.
  *
  * @jsxImportSource solid-js
  */
-import { For, type JSX } from "solid-js";
+import { For, type JSX, untrack } from "solid-js";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import type { Channel, Connector } from "@/core/notifications";
 import { fieldCheckbox, fieldInput } from "@/shell-common/classes";
 import type { ShellStrings } from "@/shell-common/strings";
 import { textButton } from "@/shell-common/dialogParts";
 import { inputChecked, inputValue } from "@/shell-common/inputEvents";
-import { useEditChannel } from "./notifications";
+import { useControllerSnapshot } from "@/bindings/solid";
+import { createEditChannel } from "@/shell-common/channelsController";
 import { ChannelFieldInput } from "./ChannelFieldInput";
 
 export function EditChannel(props: {
@@ -27,18 +25,21 @@ export function EditChannel(props: {
   onFailure: (error: unknown) => void;
 }): JSX.Element {
   const strings = props.strings;
-  const form = useEditChannel(
-    props.api,
-    props.target,
-    props.channel,
-    props.connector,
-    (saved) => {
-      props.onDone(saved);
-    },
-    (error) => {
-      props.onFailure(error);
-    },
+  const form = untrack(() =>
+    createEditChannel({
+      api: props.api,
+      target: props.target,
+      channel: props.channel,
+      connector: props.connector,
+      onDone: (saved) => {
+        props.onDone(saved);
+      },
+      onFailure: (error) => {
+        props.onFailure(error);
+      },
+    }),
   );
+  const view = useControllerSnapshot(form);
   return (
     <form
       novalidate
@@ -53,10 +54,10 @@ export function EditChannel(props: {
         {strings.channelName}
         <input
           class={fieldInput}
-          value={form.title}
+          value={view().title}
           maxlength="100"
           on:input={(event) => {
-            form.title = inputValue(event);
+            form.setTitle(inputValue(event));
           }}
         />
       </label>
@@ -65,19 +66,19 @@ export function EditChannel(props: {
           type="checkbox"
           class={fieldCheckbox}
           data-channel-enabled=""
-          checked={form.enabled}
+          checked={view().enabled}
           on:change={(event) => {
-            form.enabled = inputChecked(event);
+            form.setEnabled(inputChecked(event));
           }}
         />
         {strings.channelEnabled}
       </label>
-      <For each={form.fields}>
+      <For each={view().fields}>
         {(field) => (
           <ChannelFieldInput
             field={field}
-            value={form.values[field.name]}
-            error={form.tried ? form.errors[field.name] : undefined}
+            value={view().values[field.name]}
+            error={view().errors[field.name]}
             strings={strings}
             placeholder={form.secrets.has(field.name) ? strings.secretKept : undefined}
             onChange={(value) => {

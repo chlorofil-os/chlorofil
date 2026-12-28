@@ -1,20 +1,20 @@
 <script setup lang="ts">
 /**
- * The Notifications settings sheet (spec 05-shell §5, decision 126), opened by
- * `ui.notifications.open` and `#/settings/channels`, as the React shell's: the user's channels;
- * the workspace's channels for an owner of the root, or below L4 (no roles) while the backend
- * lists them; the preferences matrix (`data-pref-kind` × `data-pref-channel`), the digest and
- * quiet hours (`data-save-preferences`); the cards the user watches; push on this device
- * (`data-push-enable`). Everything is read when it opens; the status line
- * (`data-settings-status`) and failures show in it. State: notifications.ts.
+ * The Notifications settings sheet (spec 05-shell §5, decision 126;
+ * notificationSettingsController.ts): the user's channels; the workspace's for an owner of the
+ * root, or below L4 (no roles) while the backend lists them; the preferences; the watched cards;
+ * push on this device.
  */
-import { type PropType, useId } from "vue";
+import { computed, type PropType, useId } from "vue";
 import type { NotificationsApi } from "@/core/browser/services";
+import { preferenceKinds, preferenceOf } from "@/core/notifications";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/vue";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
 import { textButton } from "@/shell-common/dialogParts";
 import { inputChecked, inputValue } from "@/shell-common/inputEvents";
-import { browserZone, type QuietChange, useNotificationSettings } from "./notifications";
+import { kindLabel } from "@/shell-common/notifications";
+import { createNotificationSettingsController, DIGESTS } from "@/shell-common/notificationSettingsController";
 import type { VueShell } from "./shell";
 import ChannelSection from "./ChannelSection.vue";
 import ModalDialog from "./ModalDialog.vue";
@@ -27,22 +27,11 @@ const props = defineProps({
 });
 const emit = defineEmits<{ close: [] }>();
 const { strings } = props.shell.context.config;
-const settings = useNotificationSettings(props.shell, props.api, () => props.seenKinds);
-const { rootRole, status, failure, prefs, push, connectors, columns, kinds } = settings;
+const settings = createNotificationSettingsController(props.shell.context, props.api);
+useControllerStart(settings);
+const view = useControllerSnapshot(settings);
+const kinds = computed(() => preferenceKinds(view.value.prefs, props.seenKinds));
 const titleId = useId();
-const digests = ["instant", "hourly", "daily"] as const;
-const zone = browserZone();
-const setStatus = (text: string) => {
-  status.value = text;
-};
-const check = (kind: string, channel: string, event: Event) =>
-  settings.setChecked(kind, channel, inputChecked(event));
-const setDigest = (event: Event) => {
-  const digest = digests.find((d) => d === inputValue(event));
-  if (digest) settings.setDigest(digest);
-};
-const quiet = (key: keyof QuietChange, event: Event) =>
-  settings.setQuiet({ [key]: inputValue(event) });
 </script>
 
 <template>
@@ -55,34 +44,34 @@ const quiet = (key: keyof QuietChange, event: Event) =>
       {{ strings.notificationSettingsTitle }}
     </h2>
     <div data-sheet="notifications" class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
-      <p v-if="failure" role="alert" class="text-sm text-destructive">{{ failure }}</p>
+      <p v-if="view.failure" role="alert" class="text-sm text-destructive">{{ view.failure }}</p>
       <p aria-live="polite" data-settings-status="" class="text-sm text-muted-foreground">
-        {{ status }}
+        {{ view.status }}
       </p>
 
       <ChannelSection
         :api="api"
         target="user"
-        :connectors="connectors"
+        :connectors="settings.connectors"
         :strings="strings"
         :heading="strings.channelsHeading"
         :empty="strings.channelsEmpty"
         @list="settings.setChannels"
-        @status="setStatus"
+        @status="settings.setStatus"
         @failure="settings.fail"
       />
 
       <ChannelSection
-        v-if="rootRole === undefined || rootRole === 'owner'"
+        v-if="view.rootRole === undefined || view.rootRole === 'owner'"
         :api="api"
         target="workspace"
-        :connectors="connectors"
+        :connectors="settings.connectors"
         :strings="strings"
         :heading="strings.workspaceChannelsHeading"
         :hint="strings.workspaceChannelsHint"
         :empty="strings.workspaceChannelsEmpty"
-        :optional="rootRole === undefined"
-        @status="setStatus"
+        :optional="view.rootRole === undefined"
+        @status="settings.setStatus"
         @failure="settings.fail"
       />
 
@@ -94,7 +83,7 @@ const quiet = (key: keyof QuietChange, event: Event) =>
               <tr>
                 <th />
                 <th
-                  v-for="column in columns"
+                  v-for="column in view.columns"
                   :key="column.id"
                   scope="col"
                   class="px-2 py-1 text-xs font-medium text-muted-foreground"
@@ -106,16 +95,16 @@ const quiet = (key: keyof QuietChange, event: Event) =>
             <tbody>
               <tr v-for="kind in kinds" :key="kind" :data-pref-kind="kind">
                 <th scope="row" class="py-1 pr-2 text-left font-normal text-foreground">
-                  {{ settings.kindText(kind) }}
+                  {{ kindLabel(strings, kind) }}
                 </th>
-                <td v-for="column in columns" :key="column.id" class="px-2 py-1 text-center">
+                <td v-for="column in view.columns" :key="column.id" class="px-2 py-1 text-center">
                   <input
                     type="checkbox"
                     :class="fieldCheckbox"
                     :data-pref-channel="column.id"
-                    :aria-label="`${settings.kindText(kind)} · ${column.title}`"
-                    :checked="settings.checked(kind, column.id)"
-                    @change="check(kind, column.id, $event)"
+                    :aria-label="`${kindLabel(strings, kind)} · ${column.title}`"
+                    :checked="preferenceOf(view.prefs, kind, column.id) === 'on'"
+                    @change="settings.setPreference(kind, column.id, inputChecked($event))"
                   />
                 </td>
               </tr>
@@ -125,8 +114,8 @@ const quiet = (key: keyof QuietChange, event: Event) =>
         <div class="mt-3 flex flex-wrap items-end gap-3">
           <label class="flex flex-col gap-1 text-xs text-muted-foreground">
             {{ strings.digestLabel }}
-            <select :class="fieldSelect" :value="prefs.digest" @change="setDigest">
-              <option v-for="digest in digests" :key="digest" :value="digest">
+            <select :class="fieldSelect" :value="view.prefs.digest" @change="settings.setDigest(inputValue($event))">
+              <option v-for="digest in DIGESTS" :key="digest" :value="digest">
                 {{ strings.digestOptions[digest] }}
               </option>
             </select>
@@ -138,8 +127,8 @@ const quiet = (key: keyof QuietChange, event: Event) =>
               <input
                 type="time"
                 :class="fieldInput"
-                :value="prefs.quietHours?.start ?? ''"
-                @input="quiet('start', $event)"
+                :value="view.prefs.quietHours?.start ?? ''"
+                @input="settings.setQuiet({ start: inputValue($event) })"
               />
             </label>
             <label class="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -147,17 +136,17 @@ const quiet = (key: keyof QuietChange, event: Event) =>
               <input
                 type="time"
                 :class="fieldInput"
-                :value="prefs.quietHours?.end ?? ''"
-                @input="quiet('end', $event)"
+                :value="view.prefs.quietHours?.end ?? ''"
+                @input="settings.setQuiet({ end: inputValue($event) })"
               />
             </label>
             <label class="flex flex-col gap-1 text-xs text-muted-foreground">
               {{ strings.quietZone }}
               <input
                 :class="cn(fieldInput, 'w-40')"
-                :value="prefs.quietHours?.tz ?? ''"
-                :placeholder="zone"
-                @input="quiet('tz', $event)"
+                :value="view.prefs.quietHours?.tz ?? ''"
+                :placeholder="settings.zone"
+                @input="settings.setQuiet({ tz: inputValue($event) })"
               />
             </label>
           </fieldset>
@@ -177,20 +166,20 @@ const quiet = (key: keyof QuietChange, event: Event) =>
       <section :aria-label="strings.pushHeading" data-section="push">
         <h3 class="text-sm font-semibold text-foreground">{{ strings.pushHeading }}</h3>
         <div class="mt-2 flex items-center gap-3 text-sm">
-          <span v-if="push === 'unavailable'" class="text-muted-foreground">
+          <span v-if="view.push === 'unavailable'" class="text-muted-foreground">
             {{ strings.pushUnavailable }}
           </span>
-          <span v-else-if="push === 'denied'" class="text-muted-foreground">
+          <span v-else-if="view.push === 'denied'" class="text-muted-foreground">
             {{ strings.pushDenied }}
           </span>
-          <template v-else-if="push === 'on'">
+          <template v-else-if="view.push === 'on'">
             <span class="text-foreground">{{ strings.pushOn }}</span>
             <button type="button" :class="textButton()" @click="settings.disablePush()">
               {{ strings.pushDisable }}
             </button>
           </template>
           <button
-            v-else-if="push === 'off'"
+            v-else-if="view.push === 'off'"
             type="button"
             :class="textButton('primary')"
             data-push-enable=""

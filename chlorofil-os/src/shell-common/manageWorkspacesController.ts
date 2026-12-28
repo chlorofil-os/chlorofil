@@ -94,9 +94,7 @@ export function createManageWorkspacesController(
     selectTab: (tab) => patch(listed(tab)),
     startRename: ({ id, title }) => patch({ editing: { id, title } }),
     setRename: (title) =>
-      state.update((now) =>
-        now.editing ? { ...now, editing: { ...now.editing, title } } : now,
-      ),
+      state.update((now) => (now.editing ? { ...now, editing: { ...now.editing, title } } : now)),
     saveRename: () => {
       const { editing, rows } = state.get();
       if (!editing) return;

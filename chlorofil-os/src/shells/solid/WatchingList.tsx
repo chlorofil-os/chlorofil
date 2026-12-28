@@ -6,16 +6,19 @@
  *
  * @jsxImportSource solid-js
  */
-import { type JSX, Show } from "solid-js";
+import { type JSX, Show, untrack } from "solid-js";
 import type { NotificationsApi } from "@/core/browser/services";
 import { toastAction } from "@/shell-common/classes";
 import { KeyedFor } from "./dom";
-import { useWatching } from "./notifications";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/solid";
+import { createWatchingController } from "@/shell-common/notificationSettingsController";
 import type { SolidShell } from "./shell";
 
 export function WatchingList(props: { shell: SolidShell; api: NotificationsApi }): JSX.Element {
   const { strings } = props.shell.context.config;
-  const watching = useWatching(props.shell, props.api);
+  const watching = untrack(() => createWatchingController(props.shell.context, props.api));
+  useControllerStart(watching);
+  const rows = useControllerSnapshot(watching);
   let heading: HTMLHeadingElement | undefined;
   return (
     <section aria-label={strings.watchingHeading} data-section="watching">
@@ -27,11 +30,11 @@ export function WatchingList(props: { shell: SolidShell; api: NotificationsApi }
         {strings.watchingHeading}
       </h3>
       <Show
-        when={watching.rows.length > 0}
+        when={rows().length > 0}
         fallback={<p class="mt-2 text-sm text-muted-foreground">{strings.watchingEmpty}</p>}
       >
         <ul class="mt-2 flex flex-col gap-1">
-          <KeyedFor each={watching.rows} by={(row) => row.id}>
+          <KeyedFor each={rows()} by={(row) => row.id}>
             {(row) => (
               <li
                 aria-label={row().title}
@@ -58,7 +61,7 @@ export function WatchingList(props: { shell: SolidShell; api: NotificationsApi }
                   data-watch-stop=""
                   class={toastAction}
                   on:click={() => {
-                    watching.stop(row().cardId, heading);
+                    void watching.stopWatching(row().cardId).then(() => heading?.focus());
                   }}
                 >
                   {strings.unwatch}

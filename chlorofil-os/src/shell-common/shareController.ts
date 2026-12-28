@@ -113,7 +113,9 @@ export function createShareController(
   };
   const linkText = ({ role, expiresAt }: LinkToken) =>
     `${roleLabel(strings, role)} · ${
-      expiresAt ? fill(strings.shareExpiresOn, { date: localDate(expiresAt) }) : strings.shareNoExpiry
+      expiresAt
+        ? fill(strings.shareExpiresOn, { date: localDate(expiresAt) })
+        : strings.shareNoExpiry
     }`;
   /** What reads the tree: the texts naming cards. */
   const named = (): Pick<ShareSnapshot, "title" | "homePath" | "grants"> => {
@@ -208,10 +210,12 @@ export function createShareController(
     removeGrant: ({ id }) => void run("workspace.share.revoke", { grantId: id }),
     createLink: () => {
       const { linkRole, expiry } = state.get();
-      void run("workspace.share.createLink", createLinkArgs(linkRole, expiry)).then(async (done) => {
-        const url = createdLinkUrl(done);
-        if (url) patch({ created: { url, copied: await copy(url) } });
-      });
+      void run("workspace.share.createLink", createLinkArgs(linkRole, expiry)).then(
+        async (done) => {
+          const url = createdLinkUrl(done);
+          if (url) patch({ created: { url, copied: await copy(url) } });
+        },
+      );
     },
     revokeLink: (linkId) => {
       patch({ error: null });

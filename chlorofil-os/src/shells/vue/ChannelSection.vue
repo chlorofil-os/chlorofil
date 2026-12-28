@@ -1,17 +1,15 @@
 <script setup lang="ts">
 /**
- * One list of notification channels of a target (`data-section` `channels` or
- * `workspace-channels`), as the React shell's `ChannelSection`: read when it mounts, each row
- * (`data-channel`, `data-channel-kind`, `data-channel-off`) with Edit (`data-channel-edit`), Send
- * test and Remove, then Add. `optional`: a list refused for access hides the section. State:
- * notifications.ts `useChannelSection`.
+ * One list of notification channels of a target (channelsController.ts): each row with Edit, Send
+ * test and Remove, then Add. `optional`: a list refused for access hides the section.
  */
 import type { PropType } from "vue";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import type { Channel, Connector } from "@/core/notifications";
 import { toastAction } from "@/shell-common/classes";
 import type { ShellStrings } from "@/shell-common/strings";
-import { useChannelSection } from "./notifications";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/vue";
+import { createChannelSection } from "@/shell-common/channelsController";
 import AddChannel from "./AddChannel.vue";
 import EditChannel from "./EditChannel.vue";
 
@@ -30,7 +28,7 @@ const emit = defineEmits<{
   status: [status: string];
   failure: [error: unknown];
 }>();
-const section = useChannelSection({
+const section = createChannelSection({
   api: props.api,
   strings: props.strings,
   target: props.target,
@@ -40,21 +38,19 @@ const section = useChannelSection({
   onStatus: (status) => emit("status", status),
   onFailure: (error) => emit("failure", error),
 });
-const { channels, hidden, editing, choices } = section;
+useControllerStart(section);
+const view = useControllerSnapshot(section);
 const name = props.target === "user" ? "channels" : "workspace-channels";
-const toggleEdit = (channel: Channel) => {
-  editing.value = editing.value === channel.id ? null : channel.id;
-};
 </script>
 
 <template>
-  <section v-if="!hidden" :aria-label="heading" :data-section="name">
+  <section v-if="!view.hidden" :aria-label="heading" :data-section="name">
     <h3 class="text-sm font-semibold text-foreground">{{ heading }}</h3>
     <p v-if="hint" class="mt-1 text-xs text-muted-foreground">{{ hint }}</p>
-    <p v-if="channels.length === 0" class="mt-2 text-sm text-muted-foreground">{{ empty }}</p>
+    <p v-if="view.channels.length === 0" class="mt-2 text-sm text-muted-foreground">{{ empty }}</p>
     <ul v-else class="mt-2 flex flex-col gap-1">
       <li
-        v-for="channel in channels"
+        v-for="channel in view.channels"
         :key="channel.id"
         :aria-label="channel.title"
         :data-channel="channel.id"
@@ -73,9 +69,9 @@ const toggleEdit = (channel: Channel) => {
           <button
             type="button"
             data-channel-edit=""
-            :aria-expanded="editing === channel.id ? 'true' : 'false'"
+            :aria-expanded="view.editing === channel.id ? 'true' : 'false'"
             :class="toastAction"
-            @click="toggleEdit(channel)"
+            @click="section.toggleEdit(channel)"
           >
             {{ strings.editChannel }}
           </button>
@@ -87,7 +83,7 @@ const toggleEdit = (channel: Channel) => {
           </button>
         </div>
         <EditChannel
-          v-if="editing === channel.id"
+          v-if="view.editing === channel.id"
           :api="api"
           :target="target"
           :channel="channel"
@@ -99,10 +95,10 @@ const toggleEdit = (channel: Channel) => {
       </li>
     </ul>
     <AddChannel
-      v-if="choices.length > 0"
+      v-if="section.choices.length > 0"
       :api="api"
       :target="target"
-      :choices="choices"
+      :choices="section.choices"
       :strings="strings"
       @added="section.reload()"
       @failure="emit('failure', $event)"

@@ -7,14 +7,19 @@
    */
   import type { NotificationsApi } from "@/core/browser/services";
   import { toastAction } from "@/shell-common/classes";
-  import { useWatching } from "./notifications.svelte";
+  import { onMount } from "svelte";
+  import { controllerStart, controllerState } from "@/bindings/svelte";
+  import { createWatchingController } from "@/shell-common/notificationSettingsController";
   import type { SvelteShell } from "./shell";
 
   let { shell, api }: { shell: SvelteShell; api: NotificationsApi } = $props();
   const { strings } = shell.context.config;
-  const watching = useWatching(shell, api);
+  const watching = createWatchingController(shell.context, api);
+  onMount(() => controllerStart(watching));
+  const rows = controllerState(watching);
   let heading: HTMLHeadingElement | undefined = $state();
-  const stopWatching = (cardId: string) => watching.stop(cardId, heading);
+  const stopWatching = (cardId: string) =>
+    void watching.stopWatching(cardId).then(() => heading?.focus());
 </script>
 
 <section aria-label={strings.watchingHeading} data-section="watching">
@@ -25,11 +30,11 @@
   >
     {strings.watchingHeading}
   </h3>
-  {#if watching.rows.length === 0}
+  {#if rows.current.length === 0}
     <p class="mt-2 text-sm text-muted-foreground">{strings.watchingEmpty}</p>
   {:else}
     <ul class="mt-2 flex flex-col gap-1">
-      {#each watching.rows as row (row.id)}
+      {#each rows.current as row (row.id)}
         <li
           aria-label={row.title}
           data-watch={row.cardId}
