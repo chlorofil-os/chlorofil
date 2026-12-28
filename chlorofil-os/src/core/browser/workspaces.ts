@@ -33,8 +33,8 @@ import {
   type TenantId,
   type WorkspaceDirectory,
   type WorkspaceEntry,
+  type WorkspacePrincipal,
   type WorkspaceStorage,
-  type WorkspaceUser,
 } from "../workspaces";
 import { createHttpStorageAdapter } from "./http";
 import {
@@ -302,10 +302,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
   let tenantId: TenantId = LOCAL_TENANT.id;
   let scoped = false;
   let chosen = false;
-  let principal: { readonly me: WorkspaceUser; readonly tenants: readonly TenantEntry[] } = {
-    me: LOCAL_USER,
-    tenants: [LOCAL_TENANT],
-  };
+  let principal: WorkspacePrincipal = { me: LOCAL_USER, tenants: [LOCAL_TENANT] };
   const openedKey = (tenant: TenantId) => `chlorofil:tenant:${tenant}:workspaces:opened`;
   const activeKeyOf = (tenant: TenantId) => `chlorofil:tenant:${tenant}:workspaces:active`;
   const activeKey = () => activeKeyOf(tenantId);
@@ -341,9 +338,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     };
   };
   const entryListeners = new Set<(entries: readonly WorkspaceEntry[]) => void>();
-  const principalListeners = new Set<
-    (principal: { readonly me: WorkspaceUser; readonly tenants: readonly TenantEntry[] }) => void
-  >();
+  const principalListeners = new Set<(principal: WorkspacePrincipal) => void>();
   const listened = () => entryListeners.size > 0 || principalListeners.size > 0;
   let missing: "capabilities" | "me" | null = null;
   const askAgain = () => {

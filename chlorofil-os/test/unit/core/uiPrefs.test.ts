@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { importedUi } from "@/core/exportImport";
 import { parseWorkspace } from "@/core/validate";
-import { withDebugMode, withToolApproval } from "@/core/workspace";
+import { withDebugMode, withToolApproval } from "@/core/devicePrefs";
 import { parseDevicePrefs } from "@/core/browser/workspaces";
 import { apply, build, registerTestTypes } from "./fixtures";
 

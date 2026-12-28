@@ -809,12 +809,15 @@ export function selectDockSlot(
   return undefined;
 }
 
+/** The `ui` field that names the card in each dock slot. */
+export const DOCKED_KEY = { side: "dockedCardId", bottom: "bottomDockedCardId" } as const;
+
 /** The card in the dock slot `position`, if any. */
 export function selectDocked(
   ui: Pick<UiState, "dockedCardId" | "bottomDockedCardId">,
   position: DockPosition,
 ): CardId | undefined {
-  return position === "bottom" ? ui.bottomDockedCardId : ui.dockedCardId;
+  return ui[DOCKED_KEY[position]];
 }
 
 /**

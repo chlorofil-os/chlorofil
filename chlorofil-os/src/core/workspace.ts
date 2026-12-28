@@ -4,15 +4,12 @@
  */
 import { type JsonObject, jsonEqual, type JsonValue } from "./jsonSchema";
 import {
+  type BinnedInfo,
   type CardId,
   type CardNode,
   type CardSnapshot,
   capabilitiesOf,
-  clampDockHeight,
-  clampDockWidth,
-  clampPanelWidth,
   createdStamps,
-  DEBUG_MODES,
   type DebugMode,
   DEFAULT_CARD_TYPE,
   liveIndexOf,
@@ -34,9 +31,10 @@ import {
   type WorkspaceId,
   type WorkspaceState,
 } from "./model";
+import { type DeviceAction, deviceReducer } from "./devicePrefs";
 import { copyTitle, normalizeTitle, suggestedTitle, withLinkTitles } from "./naming";
 import { type CardTypeDef, dataValid, getCardType } from "./registry";
-import { isRefusal } from "./refusal";
+import { isRefusal, type Refusal } from "./refusal";
 import { parseTileSpan, sameTileOverride, type TileOverride } from "./tiles";
 import {
   addChildProblem,
@@ -51,6 +49,7 @@ import {
   storedData,
 } from "./rules";
 import {
+  DOCKED_KEY,
   keepsDock,
   selectArchiveOwner,
   selectBinItem,
@@ -349,6 +348,30 @@ function setTree(state: WorkspaceState, tree: CardNode): WorkspaceState {
   return tree === state.tree ? state : { ...state, tree };
 }
 
+/** `state` with `tree`, its `ui` repaired to match. */
+function withTree(state: WorkspaceState, tree: CardNode): WorkspaceState {
+  return { ...state, tree, ui: repairUi(state.ui, tree, state.tree, state.ui.focusId) };
+}
+
+/** A card moved to the end of `bin` with its `binned` set, unless there is a `problem`. */
+function intoBin(
+  state: WorkspaceState,
+  { id, stamp }: { readonly id: CardId; readonly stamp: Stamp },
+  kind: BinnedInfo["bin"],
+  bin: CardNode | undefined,
+  problem: true | Refusal,
+): WorkspaceState {
+  const { tree } = state;
+  const node = selectNode(tree, id);
+  const parent = selectParent(tree, id);
+  if (!node || !parent || !bin || problem !== true) return state;
+  const binned = { bin: kind, from: parent.id, index: liveIndexOf(parent, node), at: stamp.at };
+  return withTree(
+    state,
+    moveNode(tree, id, bin.id, Infinity, (n) => touched({ ...n, binned }, stamp)),
+  );
+}
+
 /**
  * The reducer (spec 01-model §3). After any change to the tree, auto-titled link cards take their
  * target's title (spec 04-facts-query §6).
@@ -380,10 +403,7 @@ function syncDockUi(state: WorkspaceState): WorkspaceState {
     ui =
       target === undefined
         ? withoutDocked(ui, position)
-        : {
-            ...ui,
-            ...(position === "bottom" ? { bottomDockedCardId: target } : { dockedCardId: target }),
-          };
+        : { ...ui, [DOCKED_KEY[position]]: target };
   }
   return tree === state.tree && ui === state.ui ? state : { ...state, tree, ui };
 }
@@ -413,11 +433,7 @@ function withoutDockCard(tree: CardNode, position: DockPosition): CardNode {
 
 /** `ui` with the dock slot `position` empty. */
 function withoutDocked(ui: UiState, position: DockPosition): UiState {
-  if (position === "bottom") {
-    const { bottomDockedCardId: _bottom, ...rest } = ui;
-    return rest;
-  }
-  const { dockedCardId: _side, ...rest } = ui;
+  const { [DOCKED_KEY[position]]: _card, ...rest } = ui;
   return rest;
 }
 
@@ -562,57 +578,28 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
     case "delete": {
       const node = selectNode(tree, action.id);
       if (!node || !deletable(tree, node)) return state;
-      const nextTree = removeSubtree(tree, action.id) ?? tree;
-      return { ...state, tree: nextTree, ui: repairUi(ui, nextTree, tree, ui.focusId) };
+      return withTree(state, removeSubtree(tree, action.id) ?? tree);
     }
 
     case "trash": {
-      const node = selectNode(tree, action.id);
-      const parent = selectParent(tree, action.id);
-      const bin = selectTrash(tree);
-      if (!node || !parent || !bin || trashProblem(tree, action.id) !== true) return state;
-      const { stamp } = action;
-      const binned = {
-        bin: "trash" as const,
-        from: parent.id,
-        index: liveIndexOf(parent, node),
-        at: stamp.at,
-      };
-      const nextTree = moveNode(tree, action.id, bin.id, Infinity, (n) =>
-        touched({ ...n, binned }, stamp),
-      );
-      return { ...state, tree: nextTree, ui: repairUi(ui, nextTree, tree, ui.focusId) };
+      const problem = trashProblem(tree, action.id);
+      return intoBin(state, action, "trash", selectTrash(tree), problem);
     }
 
     case "archive": {
-      const node = selectNode(tree, action.id);
-      const parent = selectParent(tree, action.id);
-      const owner = selectArchiveOwner(tree, action.id);
-      if (!node || !parent || !owner || archiveProblem(tree, action.id) !== true) return state;
-      const { stamp } = action;
-      const binned = {
-        bin: "archive" as const,
-        from: parent.id,
-        index: liveIndexOf(parent, node),
-        at: stamp.at,
-      };
-      const nextTree = moveNode(tree, action.id, owner.id, Infinity, (n) =>
-        touched({ ...n, binned }, stamp),
-      );
-      return { ...state, tree: nextTree, ui: repairUi(ui, nextTree, tree, ui.focusId) };
+      const problem = archiveProblem(tree, action.id);
+      return intoBin(state, action, "archive", selectArchiveOwner(tree, action.id), problem);
     }
 
     case "restore": {
       const place = restorePlace(tree, action.id);
       if (isRefusal(place)) return state;
-      const nextTree = moveNode(
-        tree,
-        action.id,
-        place.parentId,
-        place.index,
-        ({ binned: _binned, ...n }) => touched(n, action.stamp),
+      return withTree(
+        state,
+        moveNode(tree, action.id, place.parentId, place.index, ({ binned: _binned, ...n }) =>
+          touched(n, action.stamp),
+        ),
       );
-      return { ...state, tree: nextTree, ui: repairUi(ui, nextTree, tree, ui.focusId) };
     }
 
     case "move": {
@@ -663,10 +650,6 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
       );
     }
 
-    case "togglePanel":
-      if (ui.panelVisible === action.open) return state;
-      return { ...state, ui: { ...ui, panelVisible: action.open } };
-
     case "dock": {
       const position = action.position ?? "side";
       const parent = selectParent(tree, action.id);
@@ -702,31 +685,6 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
       return { ...state, tree: nextTree };
     }
 
-    case "setDockWidth": {
-      const width = clampDockWidth(action.width);
-      if (ui.dockWidth === width) return state;
-      return { ...state, ui: { ...ui, dockWidth: width } };
-    }
-
-    case "setDockHeight": {
-      const height = clampDockHeight(action.height);
-      if (ui.dockHeight === height) return state;
-      return { ...state, ui: { ...ui, dockHeight: height } };
-    }
-
-    case "setPanelWidth": {
-      const width = clampPanelWidth(action.width);
-      if (ui.panelWidth === width) return state;
-      return { ...state, ui: { ...ui, panelWidth: width } };
-    }
-
-    case "setShellLayout": {
-      if (ui.shellLayout === action.layout && ui.panelVisible === undefined) return state;
-      const { panelVisible, ...rest } = ui;
-      const next: UiState = { ...rest, shellLayout: action.layout };
-      return { ...state, ui: next };
-    }
-
     case "setRowExpanded": {
       const node = selectNode(tree, action.id);
       if (!node || action.expanded === ui.expandedRows.includes(action.id)) return state;
@@ -754,24 +712,11 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
       return { ...state, ui: { ...ui, pinned } };
     }
 
-    case "setSectionCollapsed": {
-      const collapsed = ui.collapsedSections ?? [];
-      if (collapsed.includes(action.section) === action.collapsed) return state;
-      const collapsedSections = action.collapsed
-        ? [...collapsed, action.section]
-        : collapsed.filter((section) => section !== action.section);
-      return { ...state, ui: { ...ui, collapsedSections } };
-    }
-
     case "dismissActions": {
       const dismissed = ui.dismissedActions ?? [];
       if (!selectNode(tree, action.id) || dismissed.includes(action.id)) return state;
       return { ...state, ui: { ...ui, dismissedActions: [...dismissed, action.id] } };
     }
-
-    case "setTheme":
-      if (ui.theme === action.theme) return state;
-      return { ...state, ui: { ...ui, theme: action.theme } };
 
     case "setSystemTheme": {
       if ((state.systemTheme ?? "dark") === action.mode) return state;
@@ -779,35 +724,14 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
       return action.mode === "dark" ? rest : { ...rest, systemTheme: action.mode };
     }
 
-    case "setSingleKeys": {
-      if ((ui.singleKeys !== false) === action.on) return state;
-      const { singleKeys: _off, ...rest } = ui;
-      return { ...state, ui: action.on ? rest : { ...rest, singleKeys: false } };
-    }
-
-    case "setDebugMode": {
-      const debugModes = withDebugMode(ui.debugModes, action.mode, action.on);
-      if (debugModes === ui.debugModes) return state;
-      const { debugModes: _modes, ...rest } = ui;
-      return { ...state, ui: debugModes ? { ...rest, debugModes } : rest };
-    }
-
-    case "setToolApproval": {
-      const toolApprovals = withToolApproval(ui.toolApprovals, action.key, action.allowed);
-      if (toolApprovals === ui.toolApprovals) return state;
-      const { toolApprovals: _approvals, ...rest } = ui;
-      return { ...state, ui: toolApprovals ? { ...rest, toolApprovals } : rest };
-    }
-
     case "applyRecords": {
       const { upserts, stamp } = action;
       const ready = prepareDockRecords(tree, upserts, action.deletes, stamp);
       const nextTree = applyRecords(ready.tree, upserts, ready.deletes, stamp);
       if (!nextTree || nextTree === tree || selectTrashCount(nextTree) > 1) return state;
-      const next = { ...state, tree: nextTree, ui: repairUi(ui, nextTree, tree, ui.focusId) };
       return upserts
         .filter((r) => isDockCardId(r.parentId ?? "") && !selectNode(tree, r.id))
-        .reduce((s, tab) => showDockTab(s, tab.id), next);
+        .reduce((s, tab) => showDockTab(s, tab.id), withTree(state, nextTree));
     }
 
     case "replaceWorkspace": {
@@ -836,39 +760,10 @@ function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState 
 
     case "tick":
       return state.tick === action.at ? state : { ...state, tick: action.at };
+
+    default: {
+      const next = deviceReducer(ui, action satisfies DeviceAction);
+      return next === ui ? state : { ...state, ui: next };
+    }
   }
-}
-
-/**
- * `modes` with `mode` turned on or off, in `DEBUG_MODES` order (decision 216); undefined when none
- * is left; the same array when nothing changed.
- */
-export function withDebugMode(
-  modes: readonly DebugMode[] | undefined,
-  mode: DebugMode,
-  on: boolean,
-): readonly DebugMode[] | undefined {
-  if ((modes?.includes(mode) ?? false) === on) return modes;
-  const wanted = new Set(modes);
-  if (on) wanted.add(mode);
-  else wanted.delete(mode);
-  const next = DEBUG_MODES.filter((m) => wanted.has(m));
-  return next.length > 0 ? next : undefined;
-}
-
-/**
- * `approvals` with `key` added or removed, sorted (decision 265); undefined when none is left;
- * the same array when nothing changed.
- */
-export function withToolApproval(
-  approvals: readonly string[] | undefined,
-  key: string,
-  allowed: boolean,
-): readonly string[] | undefined {
-  if ((approvals?.includes(key) ?? false) === allowed) return approvals;
-  const wanted = new Set(approvals);
-  if (allowed) wanted.add(key);
-  else wanted.delete(key);
-  const next = [...wanted].sort();
-  return next.length > 0 ? next : undefined;
 }

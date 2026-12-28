@@ -312,10 +312,11 @@ export const MAX_RECENT = 10;
 /** The dock's width in px (spec 05-shell §1.4, DS §2.3): first shown, narrowest, widest. */
 export const DOCK_WIDTH = { initial: 360, min: 280, max: 640 } as const;
 
-/** `width` rounded and held within `DOCK_WIDTH`'s `min` and `max`. */
-export function clampDockWidth(width: number): number {
-  return Math.min(DOCK_WIDTH.max, Math.max(DOCK_WIDTH.min, Math.round(width)));
-}
+/** `value` rounded and held within `range`. */
+const clampTo = (range: { readonly min: number; readonly max: number }, value: number): number =>
+  Math.min(range.max, Math.max(range.min, Math.round(value)));
+
+export const clampDockWidth = (width: number): number => clampTo(DOCK_WIDTH, width);
 
 /**
  * The dock's two slots (spec 05-shell §1.4, decision 239): `side`, beside the stage, in every
@@ -329,10 +330,7 @@ export type DockPosition = "side" | "bottom";
  */
 export const DOCK_HEIGHT = { initial: 280, min: 200, max: 480 } as const;
 
-/** `height` rounded and held within `DOCK_HEIGHT`'s `min` and `max`. */
-export function clampDockHeight(height: number): number {
-  return Math.min(DOCK_HEIGHT.max, Math.max(DOCK_HEIGHT.min, Math.round(height)));
-}
+export const clampDockHeight = (height: number): number => clampTo(DOCK_HEIGHT, height);
 
 /**
  * The navigation panel's width in px (spec 05-shell §2.3, decision 206): first shown, narrowest,
@@ -340,10 +338,7 @@ export function clampDockHeight(height: number): number {
  */
 export const PANEL_WIDTH = { initial: 288, min: 240, max: 480 } as const;
 
-/** `width` rounded and held within `PANEL_WIDTH`'s `min` and `max`. */
-export function clampPanelWidth(width: number): number {
-  return Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, Math.round(width)));
-}
+export const clampPanelWidth = (width: number): number => clampTo(PANEL_WIDTH, width);
 
 export interface UiState {
   /** The global pointer; the current path is derived from it. */
