@@ -17,7 +17,13 @@ export function focusInitial(
 /** The parts of a keydown and of a click used here, so a framework's own event object fits too. */
 type ModalKey = Pick<
   KeyboardEvent,
-  "key" | "ctrlKey" | "metaKey" | "shiftKey" | "defaultPrevented" | "preventDefault" | "stopPropagation"
+  | "key"
+  | "ctrlKey"
+  | "metaKey"
+  | "shiftKey"
+  | "defaultPrevented"
+  | "preventDefault"
+  | "stopPropagation"
 >;
 type ModalPress = Pick<MouseEvent, "target" | "clientX" | "clientY">;
 

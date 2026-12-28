@@ -82,10 +82,7 @@ const groupEntry = (group: WorkspaceMenuGroup): MenuEntry => ({
  * The workspace menu now. It reads the store, the registry, the panel and the directory: a shell
  * calls it again when one of them changes.
  */
-export function workspaceMenuView(
-  shell: WorkspaceMenuShell,
-  statusId: string,
-): WorkspaceMenuView {
+export function workspaceMenuView(shell: WorkspaceMenuShell, statusId: string): WorkspaceMenuView {
   const { store, registry, config, layout } = shell.context;
   const { strings } = config;
   const now = store.getState();

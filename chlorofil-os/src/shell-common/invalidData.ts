@@ -19,16 +19,10 @@ const ICON: IconRef = { name: "file-warning" };
  * `resolver` the shell draws the icon (`ctx.mountIcon`).
  */
 export const invalidDataView = oncePerPair(
-  (
-    def: CardTypeDef,
-    strings: ShellStrings,
-    resolver?: IconResolver,
-  ): CardView<FullContext> => ({
+  (def: CardTypeDef, strings: ShellStrings, resolver?: IconResolver): CardView<FullContext> => ({
     mount(container, ctx) {
       let current = ctx;
-      const icon = resolver
-        ? iconElement(ICON, resolver, 32, "text-destructive")
-        : h("span", { class: "flex text-destructive" });
+      const slot = h("span", { class: "flex text-destructive" });
       const json = h("pre", {
         "aria-label": strings.storedData,
         "data-invalid-data": "",
@@ -63,7 +57,7 @@ export const invalidDataView = oncePerPair(
           h(
             "div",
             { class: "flex flex-col items-center justify-center gap-3 p-6 text-center" },
-            icon,
+            resolver ? iconElement(ICON, resolver, 32, "text-destructive") : slot,
             h("p", { class: "font-medium text-destructive" }, strings.invalidDataTitle),
             h(
               "p",
@@ -75,7 +69,7 @@ export const invalidDataView = oncePerPair(
           h("div", {}, reset),
         ),
       );
-      const drawn = resolver ? undefined : ctx.mountIcon(icon, ICON, 32);
+      const drawn = resolver ? undefined : ctx.mountIcon(slot, ICON, 32);
       draw();
       return {
         update(next) {
