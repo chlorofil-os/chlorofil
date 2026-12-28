@@ -1,16 +1,26 @@
 import { assistantFiles } from "@/shell-common/assistantFiles";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createValue, messageOf, type PageHolds } from "@/core";
 import type { AssistantSource } from "@/core/assistant/provider";
 import { createAppBridges } from "@/core/browser/appBridge";
 import { WorkspaceContext } from "@/bindings/react";
 import { Button } from "@/components/ui";
 import type { Boot } from "@/shell-common/boot";
+import { bootFailureFrame, bootFailurePanel, shellBooting } from "@/shell-common/classes";
 import type { MountOptions } from "@/shell-common/mountRuntime";
 import { appHostWords, DEFAULT_SHELL_STRINGS } from "@/shell-common/strings";
 import { markSaveFailed } from "@/shell-common/syncStatus";
 import { workspaceAppInbox } from "@/shell-common/workspaces";
 import { activityFeed } from "@/shell-common/activity";
+
+const NOT_BOOTED = () => () => undefined;
 
 /**
  * Boots the workspace and provides its instances: a blank frame until then, the error with Try
@@ -64,14 +74,8 @@ export function WorkspaceProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the hook as it was when the boot ran
   }, [bootPage, attempt]);
 
-  const [storage, setStorage] = useState<Boot["storage"] | null>(null);
-  useEffect(() => {
-    const active = boot?.workspaces.storage;
-    if (!active) return;
-    setStorage(active.get());
-    return active.subscribe(setStorage);
-  }, [boot]);
-  const shown = storage ?? boot?.storage;
+  const active = boot?.workspaces.storage;
+  const shown = useSyncExternalStore(active?.subscribe ?? NOT_BOOTED, () => active?.get());
   const inbox = useMemo(() => workspaceAppInbox(boot?.workspaces), [boot]);
   const gone = strings?.activityCardGone ?? DEFAULT_SHELL_STRINGS.activityCardGone;
   const services = shown?.workspace.services;
@@ -136,7 +140,7 @@ export function WorkspaceProvider({
       />
     );
   }
-  if (!instances) return <div className="h-full bg-chlorofil-desktop" />;
+  if (!instances) return <div className={shellBooting} />;
 
   return <WorkspaceContext.Provider value={instances}>{children}</WorkspaceContext.Provider>;
 }
@@ -154,10 +158,10 @@ function BootFailure({
   onRetry: () => void;
 }) {
   return (
-    <div className="flex h-full items-center justify-center bg-chlorofil-desktop p-4">
+    <div className={bootFailureFrame}>
       <div
         role="alert"
-        className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm"
+        className={bootFailurePanel}
       >
         <h1 className="text-base font-semibold">{title}</h1>
         <p className="mt-2 break-words text-sm text-muted-foreground">{message}</p>
