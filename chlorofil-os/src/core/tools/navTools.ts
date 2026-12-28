@@ -6,7 +6,7 @@
  * docked: true }`: the shell moves keyboard focus into the dock (spec 05-shell §1.4).
  */
 import type { CommandRegistry } from "../commandTypes";
-import { ToolError } from "../toolResults";
+import { must, ToolError } from "../toolResults";
 import { type CardId, capabilitiesOf, type WorkspaceState } from "../model";
 import { isRefusal, outsideScope, type Refusal, refuse } from "../refusal";
 import {
@@ -115,8 +115,7 @@ export function registerNavTools(registry: CommandRegistry, history: HistoryHook
         return env.inScope(target) ? true : outsideScope(target);
       },
       handler: (_args, env) => {
-        const target = zoomOutCheck(env.state);
-        if (isRefusal(target)) throw new ToolError(target);
+        const target = must(zoomOutCheck(env.state));
         commit(env, { type: "focus", id: target }, "Could not zoom out");
         return { id: target };
       },

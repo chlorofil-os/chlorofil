@@ -7,20 +7,15 @@
  */
 import type { AppInbox } from "../assistant/appInbox";
 import { PROVISION_TOOLS, withOwnCard } from "../callerPolicy";
-import type { CommandRegistry, ConfirmRequest } from "../commandTypes";
+import { cardLabel } from "../cardInfo";
+import type { Caller, CommandRegistry, ConfirmRequest } from "../commandTypes";
 import { ToolError } from "../toolResults";
 import { isPlainObject, type JsonObject, type JsonValue } from "../jsonSchema";
 import type { AppToolDecl } from "../iframeCardType";
 import type { CardId, WorkspaceState } from "../model";
 import { messageOf, refuse } from "../refusal";
 import { getCardType } from "../registry";
-import {
-  selectDisplayNumber,
-  selectInBin,
-  selectNode,
-  selectParent,
-  selectPath,
-} from "../selectors";
+import { selectInBin, selectNode, selectParent, selectPath } from "../selectors";
 import type { AppBridge, AppHostWords } from "../view";
 import type { WorkspaceStore } from "../workspace";
 
@@ -95,6 +90,14 @@ export function createAppBridges(
       signal.addEventListener("abort", off, { once: true });
       return off;
     };
+    /** A call another caller makes of this card's own tools on this card, without its `cardId`. */
+    const ownCall = (by: Caller, tool: string, args: JsonValue | undefined) => {
+      const start = prefix();
+      if (by === caller || !tool.startsWith(start)) return undefined;
+      if (!isPlainObject(args) || args["cardId"] !== id) return undefined;
+      const { cardId: _card, ...rest } = args;
+      return { name: tool.slice(start.length), args: rest };
+    };
     if (inbox) own(() => inbox.forget(id));
     return {
       ...(sandboxOrigin ? { sandboxOrigin } : {}),
@@ -119,14 +122,13 @@ export function createAppBridges(
         return registry.readResource(uri, caller);
       },
       confirmLink: (url) => {
-        const card = node();
+        const card = cardLabel(store.getState().tree, [id]);
         if (signal.aborted || !card) return Promise.resolve(false);
-        const number = selectDisplayNumber(store.getState().tree, id);
         const request: ConfirmRequest = {
           tool: "ui/open-link",
           title: words.openLink,
           caller,
-          card: { id, number, title: card.title },
+          card,
           args: { url },
         };
         return registry.confirm(request);
@@ -149,27 +151,19 @@ export function createAppBridges(
       onToolCall: (listener) =>
         own(
           registry.onToolCalled(({ detail, args, result }) => {
-            const start = prefix();
-            if (detail.caller === caller || !detail.tool.startsWith(start)) return;
-            if (!isPlainObject(args) || args["cardId"] !== id) return;
-            const { cardId: _card, ...rest } = args;
-            listener({ name: detail.tool.slice(start.length), args: rest, result });
+            const call = ownCall(detail.caller, detail.tool, args);
+            if (call) listener({ ...call, result });
           }),
         ),
       onToolPending: (listener) =>
         own(
           registry.onToolPending(({ caller: by, tool, args, outcome }) => {
-            const start = prefix();
-            if (by === caller || !tool.startsWith(start)) return;
-            if (!isPlainObject(args) || args["cardId"] !== id) return;
-            const { cardId: _card, ...rest } = args;
-            listener({
-              name: tool.slice(start.length),
-              args: rest,
-              cancelled: outcome.then(({ ran, result }) =>
-                ran ? null : (result.content[0]?.text ?? ""),
-              ),
-            });
+            const call = ownCall(by, tool, args);
+            if (!call) return;
+            const cancelled = outcome.then(({ ran, result }) =>
+              ran ? null : (result.content[0]?.text ?? ""),
+            );
+            listener({ ...call, cancelled });
           }),
         ),
       exposeTools: (tools, run, untrusted = false) => {

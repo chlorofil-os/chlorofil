@@ -8,7 +8,7 @@ import { ToolError } from "../toolResults";
 import { capabilitiesOf, type CardId, type CardNode, type WorkspaceState } from "../model";
 import { MAX_TITLE_LENGTH } from "../naming";
 import { selectNode } from "../selectors";
-import { isRefusal, NOT_FOUND, type Refusal, refuse } from "../refusal";
+import { invalidArguments, isRefusal, NOT_FOUND, type Refusal, refuse } from "../refusal";
 import { editProblem } from "../rules";
 import { reducer, type WorkspaceAction } from "../workspace";
 
@@ -77,7 +77,7 @@ export function renamable(state: WorkspaceState, id: CardId): true | Refusal {
 export function titleProblem(title: string | undefined): true | Refusal {
   if (title === undefined || Array.from(title.trim()).length <= MAX_TITLE_LENGTH) return true;
   const details = `/title must have at most ${MAX_TITLE_LENGTH} characters once trimmed`;
-  return refuse("invalidArguments", `Invalid arguments: ${details}`, { details });
+  return invalidArguments(details);
 }
 
 /** The card, or a `ToolError` (for handlers, after `canCall` passed on the same state). */
@@ -132,7 +132,7 @@ export function idsOf(args: {
   const { cardId, cardIds } = args;
   if ((cardId === undefined) === (cardIds === undefined)) {
     const details = "give exactly one of cardId and cardIds";
-    return refuse("invalidArguments", `Invalid arguments: ${details}`, { details });
+    return invalidArguments(details);
   }
   return cardIds ?? (cardId === undefined ? [] : [cardId]);
 }
@@ -148,7 +148,7 @@ export function planSteps<T>(
   steps: readonly T[],
   check: (step: T, state: WorkspaceState) => true | Refusal,
   actionOf: (step: T, state: WorkspaceState) => WorkspaceAction | undefined,
-  idOf: (step: T) => CardId,
+  idOf: (step: T) => CardId = String,
 ): WorkspaceState | Refusal {
   let current = state;
   for (const step of steps) {

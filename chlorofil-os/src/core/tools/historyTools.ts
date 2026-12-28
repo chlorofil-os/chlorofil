@@ -27,9 +27,9 @@ import {
 import type { CommandRegistry, ToolEnv } from "../commandTypes";
 import { isDockCardId } from "../dock";
 import { isLinkData } from "../links";
-import { ToolError } from "../toolResults";
+import { must, ToolError } from "../toolResults";
 import type { CardId, WorkspaceState } from "../model";
-import { isRefusal, NOT_FOUND, type Refusal, refuse } from "../refusal";
+import { invalidArguments, NOT_FOUND, type Refusal, refuse } from "../refusal";
 import { dataValid, getCardType } from "../registry";
 import { editProblem, invalidData } from "../rules";
 import { selectNode } from "../selectors";
@@ -100,7 +100,7 @@ export const HISTORY_RESTORE_OUTPUT = {
 
 /** `invalidArguments` naming why `entryId` gives no version of the card. */
 function noVersion(details: string): Refusal {
-  return refuse("invalidArguments", `Invalid arguments: ${details}`, { details });
+  return invalidArguments(details);
 }
 
 /** Why card `cardId` cannot take an older version in `state`: gone, in a bin or locked. */
@@ -115,8 +115,7 @@ function restorable({ tree }: WorkspaceState, cardId: CardId): true | Refusal {
  */
 function writeVersion(env: ToolEnv, cardId: CardId, version: VersionFields) {
   const state = env.current();
-  const allowed = restorable(state, cardId);
-  if (isRefusal(allowed)) throw new ToolError(allowed);
+  must(restorable(state, cardId));
   const node = selectNode(state.tree, cardId);
   if (!node) throw new ToolError(NOT_FOUND);
   const def = getCardType(node.type);

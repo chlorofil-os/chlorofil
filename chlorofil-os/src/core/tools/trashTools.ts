@@ -10,8 +10,8 @@ import type { AuditEntry } from "../audit";
 import { type BlobStore, orphanedBlobs, removeBlobs } from "../blobs";
 import type { CommandRegistry, ToolEnv } from "../commandTypes";
 import type { CardId, WorkspaceState } from "../model";
-import { isRefusal, type Refusal, refuse } from "../refusal";
-import { ToolError } from "../toolResults";
+import { allowed, isRefusal, type Refusal, refuse } from "../refusal";
+import { must } from "../toolResults";
 import type { WorkspaceAction } from "../workspace";
 import { selectDisplayNumber, selectParent, selectTrash } from "../selectors";
 import {
@@ -68,18 +68,17 @@ function eachCard(
     canCall: (args: { cardId?: string; cardIds?: readonly string[] }, env: ToolEnv) => {
       const ids = steps(env.state, args);
       if (isRefusal(ids)) return ids;
-      const planned = planSteps(
-        env.state,
-        ids,
-        (id, state) => problem(state, id),
-        (id) => actionOf(id, env),
-        (id) => id,
+      return allowed(
+        planSteps(
+          env.state,
+          ids,
+          (id, state) => problem(state, id),
+          (id) => actionOf(id, env),
+        ),
       );
-      return isRefusal(planned) ? planned : true;
     },
     handler: (args: { cardId?: string; cardIds?: readonly string[] }, env: ToolEnv) => {
-      const ids = steps(env.state, args);
-      if (isRefusal(ids)) throw new ToolError(ids);
+      const ids = must(steps(env.state, args));
       let state = env.state;
       for (const id of ids) state = commit(env, actionOf(id, env), reason, state);
       return placeOf(state, ids[0] ?? "");
