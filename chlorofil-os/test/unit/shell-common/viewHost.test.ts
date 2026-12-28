@@ -1,7 +1,7 @@
 /** A lazy card view's load in every shell (spec 03-views §1, 02-card-types §2.1). */
 import { describe, expect, it, vi } from "vitest";
 import { type CardView, ROOT_ID } from "@/core";
-import type { NativeShell } from "@/shell-common/nativeShell";
+import type { ShellModel } from "@/shell-common/shellModel";
 import { createLazyView } from "@/shell-common/viewHost";
 import { build, registerTestTypes } from "../core/fixtures";
 import { flush } from "./fixtures";
@@ -19,7 +19,7 @@ function lazyView() {
   const shell = {
     context: { store: { getState: () => state } },
     views: { onViewError },
-  } as unknown as NativeShell;
+  } as unknown as ShellModel;
   return { lazy: createLazyView<never>(shell), onViewError };
 }
 

@@ -12,7 +12,7 @@ import {
   type TileBox,
 } from "@/core";
 import { foldIconGrid, type IconGridFold, iconGridFit, iconGridStyleOf } from "./icons";
-import type { NativeShell } from "./nativeShell";
+import type { ShellModel } from "./shellModel";
 import { iconTooltip, shownNumber } from "./strings";
 import { badgeOf } from "./typeEntries";
 
@@ -31,7 +31,7 @@ export interface ChildIcon {
  * "Open <number> <title> <badge>", the tooltip, Open's refusal and the summary.
  */
 export function childIconOf(
-  shell: Pick<NativeShell, "context" | "openWhy">,
+  shell: Pick<ShellModel, "context" | "openWhy">,
   tree: CardNode,
   node: CardNode,
   number: string,
@@ -55,7 +55,7 @@ export function childIconOf(
  * element through the stage controller, unless Open is refused; the click goes no further.
  */
 export function openChild(
-  shell: Pick<NativeShell, "stage">,
+  shell: Pick<ShellModel, "stage">,
   icon: ChildIcon,
   event: MouseEvent,
 ): void {
@@ -77,7 +77,7 @@ export interface ChildIconGrid {
  * (`iconGridFit` of its `ctx.tile`; without one, two rows for its size class).
  */
 export function childIconGrid(
-  shell: Pick<NativeShell, "context" | "openWhy">,
+  shell: Pick<ShellModel, "context" | "openWhy">,
   tree: CardNode,
   parent: CardNode,
   parentNumber: string,

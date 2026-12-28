@@ -4,17 +4,14 @@
  * synchronously, so its render flush is the next microtask.
  */
 import type { Boot } from "@/shell-common/boot";
-import {
-  createNativeShell,
-  type NativeShell,
-  type NativeShellOptions,
-} from "@/shell-common/nativeShell";
+import { createNativeShell } from "@/shell-common/nativeShell";
+import type { ShellModel, ShellModelOptions } from "@/shell-common/shellModel";
 
 /** The shell options the Solid shell renders with, besides the boot's. */
-export type SolidShellOptions = NativeShellOptions;
+export type SolidShellOptions = ShellModelOptions;
 
 /** The mounted Solid shell's model. */
-export type SolidShell = NativeShell;
+export type SolidShell = ShellModel;
 
 /** The shell model of a booted workspace, rendered by Solid. */
 export function createSolidShell(boot: Boot, options: SolidShellOptions): SolidShell {

@@ -22,7 +22,7 @@ import { cn } from "@/lib/cn";
 import { fieldInput, focusRing, scrollArea } from "@/shell-common/classes";
 import type { DialogSnapshot } from "@/shell-common/dialogController";
 import { deleteConfirm, importConfirm, type PendingImport } from "@/shell-common/dialogs";
-import type { ManageWorkspaces } from "@/shell-common/nativeShell";
+import type { ManageWorkspaces } from "@/shell-common/shellModel";
 import type { InboxSnapshot } from "@/shell-common/inboxController";
 import type { InboxModel } from "@/shell-common/notifications";
 import { emptyTrashConfirm, type ShellStrings } from "@/shell-common/strings";

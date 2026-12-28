@@ -49,7 +49,7 @@ import { createDialogController } from "@/shell-common/dialogController";
 import { createInboxController } from "@/shell-common/inboxController";
 import { createToastController } from "@/shell-common/toastController";
 import { createDockController } from "@/shell-common/dockController";
-import type { ManageWorkspaces } from "@/shell-common/nativeShell";
+import type { ManageWorkspaces } from "@/shell-common/shellModel";
 import { createPanelController } from "@/shell-common/panelController";
 import { focusDock, focusStageTile } from "@/shell-common/dockFocus";
 import { followWatches } from "@/shell-common/watches";

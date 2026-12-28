@@ -10,7 +10,7 @@ import {
   type SyncStatus,
 } from "@/core";
 import { type MenuEntry, modShortcut } from "./menuEntries";
-import type { NativeShell } from "./nativeShell";
+import type { ShellModel } from "./shellModel";
 import { type ShellStrings, syncStatusText } from "./strings";
 import {
   assistantDocked,
@@ -57,10 +57,10 @@ export interface WorkspaceMenuView {
 }
 
 /** What the menu reads of a shell, and where its choices go. */
-interface WorkspaceMenuShell extends Pick<NativeShell, "context" | "workspaces"> {
-  readonly panel: Pick<NativeShell["panel"], "snapshot">;
-  readonly dialogs: Pick<NativeShell["dialogs"], "showConflicts">;
-  readonly manageWorkspaces: Pick<NativeShell["manageWorkspaces"], "set">;
+interface WorkspaceMenuShell extends Pick<ShellModel, "context" | "workspaces"> {
+  readonly panel: Pick<ShellModel["panel"], "snapshot">;
+  readonly dialogs: Pick<ShellModel["dialogs"], "showConflicts">;
+  readonly manageWorkspaces: Pick<ShellModel["manageWorkspaces"], "set">;
 }
 
 const groupEntry = (group: WorkspaceMenuGroup): MenuEntry => ({

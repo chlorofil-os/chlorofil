@@ -3,7 +3,7 @@ import { type CardNode, selectChildren } from "@/core";
 import { crumbBase, type CrumbItem, crumbItems, crumbsOverflow } from "./breadcrumb";
 import { typeIconRef } from "./icons";
 import type { MenuEntry } from "./menuEntries";
-import type { NativeShell } from "./nativeShell";
+import type { ShellModel } from "./shellModel";
 
 /** A crumb: a card on the path or the trail. */
 export interface Crumb {
@@ -64,7 +64,7 @@ export function crumbRow(
   };
 }
 
-type Navigator = Pick<NativeShell, "context" | "actions">;
+type Navigator = Pick<ShellModel, "context" | "actions">;
 
 /** The `…` menu's entries: the ancestors hidden in `items`. */
 export function hiddenCrumbEntries(
