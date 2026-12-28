@@ -599,7 +599,15 @@ export function Shell({
         strings={strings}
         onClose={() => dialogs.close("shareFallback")}
       />
-      <ShareDialog cardId={open.share} strings={strings} onClose={() => dialogs.close("share")} />
+      {open.share && shareApi ? (
+        <ShareDialog
+          key={open.share}
+          shell={shellContext}
+          share={shareApi}
+          cardId={open.share}
+          onClose={() => dialogs.close("share")}
+        />
+      ) : null}
       <ConflictDialog
         open={open.conflicts}
         strings={strings}
