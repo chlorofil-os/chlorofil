@@ -11,6 +11,7 @@ import { isJsonValue, isPlainObject, jsonEqual, type JsonValue, stringProp } fro
 import { type CardId, type CardNode, type CardSnapshot, ROOT_ID } from "./model";
 import { selectBinOf, selectInBin, selectNode, selectTrash } from "./selectors";
 import { createStore } from "./store";
+import { MERGE_FIELDS } from "./sync/flatten";
 import { parseTileSpan } from "./tiles";
 import { cardFields, parseBinned, parseCapabilities } from "./validate";
 import type { WorkspaceAction } from "./workspace";
@@ -213,17 +214,17 @@ export interface CardHistoryEntry {
   readonly changes: readonly { readonly cardId: CardId; readonly fields: readonly string[] }[];
 }
 
-/** The fields history reports changed: the merge fields, `place`, and `created` / `deleted`. */
-const HISTORY_FIELDS = ["title", "autoTitle", "data", "capabilities", "tile", "binned"] as const;
-
-/** What changed on one card between its two snapshots (either may be absent). */
+/**
+ * What changed on one card between its two snapshots (either may be absent): merge fields, `place`,
+ * or only `created` / `deleted`.
+ */
 export function changedFields(
   before: CardSnapshot | undefined,
   after: CardSnapshot | undefined,
 ): string[] {
   if (!before) return ["created"];
   if (!after) return ["deleted"];
-  const fields: string[] = HISTORY_FIELDS.filter((f) => !jsonEqual(before[f], after[f]));
+  const fields: string[] = MERGE_FIELDS.filter((f) => !jsonEqual(before[f], after[f]));
   if (before.parentId !== after.parentId || before.index !== after.index) fields.push("place");
   return fields;
 }

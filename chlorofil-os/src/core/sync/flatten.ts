@@ -3,11 +3,29 @@
  * mode (L0/L1) positions a record by its index among its siblings; sync mode (L2/L3) orders by
  * `orderKey` (core/sync/orderKey.ts). `tile` and `binned` ride the record like `title`.
  */
-import type { CardId, CardNode, CardSnapshot, CardStamps } from "../model";
+import { type CardId, type CardNode, type CardSnapshot, type CardStamps, ROOT_ID } from "../model";
 import { jsonEqual } from "../jsonSchema";
 
 /** A card without its children: parent id and index give its place. */
 export type CardRecordFlat = CardSnapshot;
+
+/** The card fields both sync modes merge one by one (spec 06-persistence-sync §7). */
+export const MERGE_FIELDS = [
+  "title",
+  "autoTitle",
+  "data",
+  "capabilities",
+  "tile",
+  "binned",
+] as const;
+
+/** What a card holds besides its id, place and stamps. */
+export type CardFields = Pick<CardSnapshot, "type" | (typeof MERGE_FIELDS)[number]>;
+
+/** Whether two records hold the same card fields (place and stamps aside). */
+export function sameCard(a: CardFields, b: CardFields): boolean {
+  return a.type === b.type && MERGE_FIELDS.every((field) => jsonEqual(a[field], b[field]));
+}
 
 /** Whether two cards carry the same meta stamps (decision 150). */
 function sameStamps(a: CardStamps, b: CardStamps): boolean {
@@ -33,16 +51,7 @@ export function flatten(tree: CardNode): Map<CardId, CardRecordFlat> {
 
 /** Whether two records hold the same card fields and meta stamps (place excluded). */
 export function sameFields(a: CardRecordFlat, b: CardRecordFlat): boolean {
-  return (
-    sameStamps(a, b) &&
-    a.title === b.title &&
-    a.autoTitle === b.autoTitle &&
-    a.type === b.type &&
-    jsonEqual(a.data, b.data) &&
-    jsonEqual(a.capabilities, b.capabilities) &&
-    jsonEqual(a.tile, b.tile) &&
-    jsonEqual(a.binned, b.binned)
-  );
+  return sameStamps(a, b) && sameCard(a, b);
 }
 
 /**
@@ -90,4 +99,29 @@ function flattenNodes(tree: CardNode): Map<CardId, CardNode> {
   };
   walk(tree);
   return nodes;
+}
+
+interface Placed {
+  readonly id: CardId;
+  readonly parentId: CardId | null;
+}
+
+/** Child ids per parent id (unordered). */
+export function groupByParent(records: ReadonlyMap<CardId, Placed>): Map<CardId, CardId[]> {
+  const groups = new Map<CardId, CardId[]>();
+  for (const { id, parentId } of records.values()) {
+    if (parentId === null) continue;
+    const group = groups.get(parentId);
+    if (group) group.push(id);
+    else groups.set(parentId, [id]);
+  }
+  return groups;
+}
+
+/** Ids reachable from the root through `records`' parent links. */
+export function reachableIn(records: ReadonlyMap<CardId, Placed>): Set<CardId> {
+  const children = groupByParent(records);
+  const reachable = new Set<CardId>(records.has(ROOT_ID) ? [ROOT_ID] : []);
+  for (const id of reachable) for (const child of children.get(id) ?? []) reachable.add(child);
+  return reachable;
 }
