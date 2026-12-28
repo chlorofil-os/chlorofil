@@ -90,27 +90,25 @@ export function createShareController(
 ): ShareController {
   const { store, config } = shell;
   const { strings } = config;
+  let { tree } = store.getState();
   let permissions: EffectivePermissions | null = null;
   let grants: readonly Grant[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const canShare = () => permissions?.actions.share === true;
-  const rowOf = ({ id, role, principal, inheritedFrom }: Grant): GrantRow => {
-    const { tree } = store.getState();
-    return {
-      id,
-      role,
-      name: principalName(principal),
-      inherited:
-        inheritedFrom === undefined
-          ? null
-          : fill(strings.shareInherited, {
-              title: selectNode(tree, inheritedFrom)?.title ?? inheritedFrom,
-            }),
-      who: principalArgs(principal),
-      editable: canShare() && inheritedFrom === undefined,
-    };
-  };
+  const rowOf = ({ id, role, principal, inheritedFrom }: Grant): GrantRow => ({
+    id,
+    role,
+    name: principalName(principal),
+    inherited:
+      inheritedFrom === undefined
+        ? null
+        : fill(strings.shareInherited, {
+            title: selectNode(tree, inheritedFrom)?.title ?? inheritedFrom,
+          }),
+    who: principalArgs(principal),
+    editable: canShare() && inheritedFrom === undefined,
+  });
   const linkText = ({ role, expiresAt }: LinkToken) =>
     `${roleLabel(strings, role)} · ${
       expiresAt
@@ -118,14 +116,11 @@ export function createShareController(
         : strings.shareNoExpiry
     }`;
   /** What reads the tree: the texts naming cards. */
-  const named = (): Pick<ShareSnapshot, "title" | "homePath" | "grants"> => {
-    const { tree } = store.getState();
-    return {
-      title: fill(strings.shareTitle, { title: selectNode(tree, cardId)?.title ?? "" }),
-      homePath: selectHomePath(tree, cardId),
-      grants: grants.map(rowOf),
-    };
-  };
+  const named = (): Pick<ShareSnapshot, "title" | "homePath" | "grants"> => ({
+    title: fill(strings.shareTitle, { title: selectNode(tree, cardId)?.title ?? "" }),
+    homePath: selectHomePath(tree, cardId),
+    grants: grants.map(rowOf),
+  });
 
   const { controller, state } = createController<ShareSnapshot>(
     {
@@ -147,7 +142,11 @@ export function createShareController(
         follow(
           store,
           (now) => now.tree,
-          () => patch(named()),
+          (next) => {
+            if (next === tree) return;
+            tree = next;
+            patch(named());
+          },
         ),
         () => {
           clearTimeout(timer);

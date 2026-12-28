@@ -77,7 +77,9 @@ export function createManageWorkspacesController(
     { ...listed("workspaces"), editing: null, creating: create, newTitle: "", pendingDelete: null },
     () => {
       const read = () => patch(listed(state.get().tab));
-      read();
+      const { rows, tabs } = state.get();
+      const now = listed("workspaces");
+      if (tabs !== now.tabs || JSON.stringify(rows) !== JSON.stringify(now.rows)) read();
       return [
         registry.onListChanged(read),
         ...(workspaces ? [workspaces.root.subscribe(read)] : []),

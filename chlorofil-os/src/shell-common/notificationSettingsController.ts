@@ -87,7 +87,9 @@ export function createNotificationSettingsController(
       return follow(
         store,
         (now) => selectRole(now, ROOT_ID),
-        (rootRole) => patch({ rootRole }),
+        (rootRole) => {
+          if (rootRole !== state.get().rootRole) patch({ rootRole });
+        },
       );
     },
   );
@@ -148,11 +150,18 @@ export function createWatchingController(
   { watches }: Pick<NotificationsApi, "watches">,
 ): WatchingController {
   const { store, config } = shell;
-  const rows = () => watchRows(watches.get(), store.getState().tree, config.strings);
-  const { controller, state } = createController<readonly WatchRow[]>(rows(), () => {
-    const read = () => state.set(rows());
-    return [follow(store, (now) => now.tree, read), watches.subscribe(read)];
+  let shown: readonly unknown[] = [];
+  const read = () => {
+    const now = [watches.get(), store.getState().tree] as const;
+    if (now[0] === shown[0] && now[1] === shown[1]) return state.get();
+    shown = now;
+    return watchRows(...now, config.strings);
+  };
+  const { controller, state } = createController<readonly WatchRow[]>([], () => {
+    const update = () => state.set(read());
+    return [follow(store, (now) => now.tree, update), watches.subscribe(update)];
   });
+  state.set(read());
   return {
     ...controller,
     stopWatching: (cardId) => callUi(shell, WATCH_TOOL, { cardId, watching: false }),

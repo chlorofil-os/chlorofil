@@ -44,7 +44,8 @@ export function createHistoryController(
         store,
         (now) => now.tree,
         () => {
-          patch({ title: titled() });
+          const title = titled();
+          if (title !== state.get().title) patch({ title });
           clearTimeout(timer);
           timer = setTimeout(() => void read(), 0);
         },
