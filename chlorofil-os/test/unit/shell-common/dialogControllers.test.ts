@@ -13,7 +13,7 @@ import { createFieldRowController } from "@/shell-common/fieldRowController";
 import { createHistoryController } from "@/shell-common/historyController";
 import { createManageWorkspacesController } from "@/shell-common/manageWorkspacesController";
 import { shellConfigOf } from "@/shell-common/strings";
-import { build, registerTestTypes, STAMP } from "../core/fixtures";
+import { build, harness, registerTestTypes, STAMP } from "../core/fixtures";
 import { flush } from "./fixtures";
 
 registerTestTypes();
@@ -131,6 +131,7 @@ describe("History (spec 07-commands §7.3)", () => {
     const { shell, calls } = shellOf(() => new Promise((resolve) => answers.push(resolve)));
     const history = createHistoryController(shell, "a");
     const stop = history.start();
+    await flush();
     history.setSubtree(true);
     answers[1]?.(result({ entries: [] }));
     await flush();
@@ -139,12 +140,26 @@ describe("History (spec 07-commands §7.3)", () => {
     await flush();
     expect(history.snapshot().error).toBe("");
     shell.store.dispatch({ type: "rename", id: "a", title: "Alpha", stamp: STAMP });
-    expect(calls).toHaveLength(3);
     expect(history.snapshot().title).toContain("Alpha");
+    await flush();
+    expect(calls).toHaveLength(3);
     stop();
     answers[2]?.(REFUSED);
     await flush();
     expect(history.snapshot().error).toBe("");
+  });
+
+  it("lists the change that made it read again", async () => {
+    const { store, registry } = harness(build(["a", ROOT_ID]));
+    const history = createHistoryController({ store, registry, config: shellConfigOf() }, "a");
+    history.start();
+    await flush();
+    await registry.callTool("workspace.card.rename", { cardId: "a", title: "One" }, "ui");
+    await flush();
+    expect(history.snapshot().rows).toHaveLength(1);
+    await registry.callTool("workspace.card.rename", { cardId: "a", title: "Two" }, "ui");
+    await flush();
+    expect(history.snapshot().rows).toHaveLength(2);
   });
 
   it("shows why Restore was refused", async () => {

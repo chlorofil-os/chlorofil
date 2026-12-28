@@ -1,6 +1,8 @@
 /**
  * The History dialog of a card (spec 07-commands §7.3, decision 162): its history, or its subtree's,
- * read again after every workspace change while started, the latest read winning; and Restore.
+ * read again after every workspace change while started, the latest read winning; and Restore. A
+ * change arrives before the call that made it is in the audit log, so the read waits for the next
+ * task.
  */
 import { type CardId, selectNode } from "@/core";
 import { type Controller, createController, follow, type ShellContext } from "./controller";
@@ -32,6 +34,7 @@ export function createHistoryController(
   const { store, registry, config } = shell;
   const { strings } = config;
   let reads = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const titled = () =>
     fill(strings.historyTitle, { title: selectNode(store.getState().tree, cardId)?.title ?? "" });
   const { controller, state } = createController<HistorySnapshot>(
@@ -42,10 +45,12 @@ export function createHistoryController(
         (now) => now.tree,
         () => {
           patch({ title: titled() });
-          void read();
+          clearTimeout(timer);
+          timer = setTimeout(() => void read(), 0);
         },
       ),
       () => {
+        clearTimeout(timer);
         reads += 1;
       },
     ],
