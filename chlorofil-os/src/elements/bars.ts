@@ -25,6 +25,7 @@ import {
 import { cn } from "@/lib/cn";
 import { modKeyShortcut } from "@/lib/dom";
 import type { ZoomTo } from "@/shell-common/cardDrag";
+import type { DialogController } from "@/shell-common/dialogController";
 import type { DragController } from "@/shell-common/dragController";
 import {
   crumb as crumbClass,
@@ -77,6 +78,7 @@ import {
   workspaceMenuColumns,
   workspaceMenuGroups,
 } from "@/shell-common/workspaceMenu";
+import { syncStatusView } from "@/shell-common/workspaceMenuEntries";
 import { dialogId } from "@/shell-common/dialog";
 import {
   type Attrs,
@@ -113,6 +115,7 @@ interface BarSources {
     readonly root: WorkspacesStore;
     readonly manage: (create: boolean) => void;
   };
+  readonly shell: { readonly dialogs: Pick<DialogController, "showConflicts"> };
 }
 
 const call = (registry: CommandRegistry, tool: string, args: JsonObject = {}) =>
@@ -566,7 +569,7 @@ function headerTrigger(
  * `ui.assistant.open` is offered; each action disabled with its tool's reason while it is refused.
  * A `display: contents` box, so the items sit in the bar's own row.
  */
-export function topBarActions({ store, registry, config, iconResolver }: BarSources): Part {
+export function topBarActions({ store, registry, config, iconResolver, shell }: BarSources): Part {
   const { strings } = config;
   const reason = (tool: string, args: JsonObject = {}) => toolReason(registry, strings, tool, args);
   const action = (icon: string, label: string, tool: string, attrs = {}) =>
@@ -604,10 +607,18 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
   const assistant = action("sparkles", strings.assistant, ASSISTANT_OPEN, {
     "data-top-bar-action": "assistant",
   });
-  const status = h("div", {
+  const statusLine = h("div", {
     "data-sync-indicator": "",
     class: cn(syncStatusLine, "shrink-0 gap-1.5"),
   });
+  const statusButton = h("button", {
+    type: "button",
+    "data-sync-indicator": "",
+    class: cn(syncStatusLine, "shrink-0 gap-1.5 rounded-sm px-1.5 py-1", hoverSurface, focusRing),
+  });
+  statusButton.addEventListener("click", shell.dialogs.showConflicts);
+  const conflicts = placed(statusButton);
+  const saved = placed(statusLine);
   let shownTheme = "";
   let shownStatus: unknown;
   const draw = () => {
@@ -629,7 +640,14 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
     const sync = selectSyncStatus(state);
     if (sync === shownStatus) return;
     shownStatus = sync;
-    status.replaceChildren(...syncStatusParts({ store, config, iconResolver }));
+    const { text, icon, alert } = syncStatusView(strings, sync);
+    const conflicted = sync.state === "conflict";
+    (conflicted ? statusButton : statusLine).replaceChildren(
+      iconElement(icon, iconResolver, 14, alert ? "text-primary" : ""),
+      text,
+    );
+    conflicts.show(conflicted);
+    saved.show(!conflicted);
   };
   draw();
   const offStore = store.subscribe(draw);
@@ -642,7 +660,8 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
       theme.element,
       exporter.element,
       importer.element,
-      status,
+      saved.node(),
+      conflicts.node(),
       assistant.element,
     ),
     dispose: () => {

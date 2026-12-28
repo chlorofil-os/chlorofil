@@ -606,6 +606,7 @@ export class ChlorofilWorkspace extends ElementBase {
         importAsNew: !!handle.importAsNew,
         viewHost: (id) => stage.viewHost(id),
         share,
+        resolveConflict: persistence.resolveConflict,
         inbox: inboxController,
         notifications: () => {
           const { api } = inboxController.snapshot();
@@ -718,6 +719,7 @@ export class ChlorofilWorkspace extends ElementBase {
       actions: shell.actions,
       watches,
       drag,
+      shell: { dialogs },
       workspaces: {
         root: handle.root,
         manage: (create: boolean) =>

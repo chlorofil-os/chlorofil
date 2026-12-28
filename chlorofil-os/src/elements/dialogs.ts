@@ -31,6 +31,7 @@ import type { InboxController } from "@/shell-common/inboxController";
 import { type ConfirmWording, emptyTrashConfirm, type ShellStrings } from "@/shell-common/strings";
 import { h, type IconResolver } from "@/shell-common/dom";
 import { openSettingsDialog, openShareFallback } from "./cardDialogs";
+import { openConflictDialog } from "./conflicts";
 import { openToolConfirm } from "./confirm";
 import { openInboxSheet, openNotificationSettings } from "./notifications";
 import { openPicker } from "./picker";
@@ -50,6 +51,8 @@ interface DialogSources {
   readonly viewHost: (id: CardId) => ContextHost | undefined;
   /** The adapter's share API at L4 (spec 06-persistence-sync §9.3); null below. */
   readonly share: ShareApi | null;
+  /** Settles a listed conflict (spec 06-persistence-sync §7). */
+  readonly resolveConflict: (id: CardId, keep: "mine" | "theirs") => void;
   /** The inbox (its model and rules) behind the bell. */
   readonly inbox: InboxController;
   /** The notifications API the settings sheet talks to, while the backend offers one. */
@@ -105,6 +108,7 @@ export function drawShellDialogs(sources: DialogSources): () => void {
       openSettingsDialog(host, { ...context, viewHost: sources.viewHost, iconResolver }, id),
     history: (id) => openHistoryDialog(host, context, id),
     picker: (request) => openPicker(host, context, iconResolver, request),
+    conflicts: () => openConflictDialog(host, store, strings, sources.resolveConflict),
     sheet: (name) => {
       const { model } = sources.inbox.snapshot();
       if (name === "inbox")
