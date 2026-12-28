@@ -14,9 +14,26 @@ import { type Channel, type Connector, preferenceKinds, preferenceOf } from "@/c
 import { ControllerStart, ControllerState } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, fieldInput, fieldSelect, toastAction } from "@/shell-common/classes";
-import { type AddChannelController, type ChannelFormSnapshot, type ChannelSectionController, type ChannelSectionSnapshot, createAddChannel, createChannelSection, createEditChannel, type EditChannelController } from "@/shell-common/channelsController";
+import {
+  type AddChannelController,
+  type ChannelFormSnapshot,
+  type ChannelSectionController,
+  type ChannelSectionSnapshot,
+  createAddChannel,
+  createChannelSection,
+  createEditChannel,
+  type EditChannelController,
+} from "@/shell-common/channelsController";
 import { type ChannelField, kindLabel } from "@/shell-common/notifications";
-import { createNotificationSettingsController, createWatchingController, DIGESTS, type NotificationSettingsController, type NotificationSettingsSnapshot, type QuietChange, type WatchingController } from "@/shell-common/notificationSettingsController";
+import {
+  createNotificationSettingsController,
+  createWatchingController,
+  DIGESTS,
+  type NotificationSettingsController,
+  type NotificationSettingsSnapshot,
+  type QuietChange,
+  type WatchingController,
+} from "@/shell-common/notificationSettingsController";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import type { WatchRow } from "@/shell-common/watches";
 import { textButton } from "@/shell-common/dialogParts";
@@ -366,9 +383,7 @@ export class LitNotificationSettings extends ShellElement {
         ${strings.notificationSettingsTitle}
       </h2>
       <div data-sheet="notifications" class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
-        ${failure
-          ? html`<p role="alert" class="text-sm text-destructive">${failure}</p>`
-          : nothing}
+        ${failure ? html`<p role="alert" class="text-sm text-destructive">${failure}</p>` : nothing}
         <p aria-live="polite" data-settings-status="" class="text-sm text-muted-foreground">
           ${status}
         </p>

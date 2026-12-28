@@ -156,7 +156,11 @@ const onInput = (event: Event) => picker.setQuery(inputValue(event));
           >
         </div>
       </div>
-      <p aria-live="polite" class="shrink-0 text-sm text-destructive empty:hidden">{{ view.error }}</p>
+      <p
+        aria-live="polite"
+        class="shrink-0 text-sm text-destructive empty:hidden"
+        v-text="view.error"
+      />
       <div class="flex shrink-0 justify-end">
         <button type="button" :class="textButton()" @click="emit('close')">
           {{ strings.cancel }}

@@ -17,7 +17,12 @@
   import { jumpLabel } from "@/shell-common/strings";
   import { watch } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
-  import { type NumberedGroup, numberedGroups, SWITCHER_LIST_ID as listId, switcherOptionId as optionId } from "@/shell-common/switcherView";
+  import {
+    type NumberedGroup,
+    numberedGroups,
+    SWITCHER_LIST_ID as listId,
+    switcherOptionId as optionId,
+  } from "@/shell-common/switcherView";
   import CommandForm from "./CommandForm.svelte";
   import ModalDialog from "./ModalDialog.svelte";
   import SwitcherOption from "./SwitcherOption.svelte";

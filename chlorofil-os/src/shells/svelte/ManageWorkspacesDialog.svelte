@@ -8,9 +8,23 @@
   import { onMount, tick } from "svelte";
   import { controllerStart, controllerState } from "@/bindings/svelte";
   import { cn } from "@/lib/cn";
-  import { dialogTab, dialogTabActive, dialogTabList, fieldInput, rootTypeSelect, workspaceActiveBadge, workspaceRow, workspaceRowDelete, workspaceRowName, workspaceRowRename } from "@/shell-common/classes";
+  import {
+    dialogTab,
+    dialogTabActive,
+    dialogTabList,
+    fieldInput,
+    rootTypeSelect,
+    workspaceActiveBadge,
+    workspaceRow,
+    workspaceRowDelete,
+    workspaceRowName,
+    workspaceRowRename,
+  } from "@/shell-common/classes";
   import { fill } from "@/shell-common/strings";
-  import { createManageWorkspacesController, MANAGE_TABS } from "@/shell-common/manageWorkspacesController";
+  import {
+    createManageWorkspacesController,
+    MANAGE_TABS,
+  } from "@/shell-common/manageWorkspacesController";
   import { newWorkspaceArgs, rootTypeChoices } from "@/shell-common/workspaces";
   import { textButton } from "@/shell-common/dialogParts";
   import { inputValue } from "@/shell-common/inputEvents";

@@ -8,7 +8,13 @@
    */
   import { onMount } from "svelte";
   import { cn } from "@/lib/cn";
-  import { buttonBase, buttonVariant, fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
+  import {
+    buttonBase,
+    buttonVariant,
+    fieldCheckbox,
+    fieldInput,
+    fieldSelect,
+  } from "@/shell-common/classes";
   import type { ShellStrings } from "@/shell-common/strings";
   import { inputChecked, inputValue } from "@/shell-common/inputEvents";
   import type { FormState } from "@/shell-common/switcher";

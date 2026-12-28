@@ -7,7 +7,11 @@ import { html, nothing, type PropertyDeclarations, type TemplateResult } from "l
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { ControllerStart, ControllerState } from "@/bindings/lit";
-import { createPickerController, type PickerController, type PickerSnapshot } from "@/shell-common/pickerController";
+import {
+  createPickerController,
+  type PickerController,
+  type PickerSnapshot,
+} from "@/shell-common/pickerController";
 import { cn } from "@/lib/cn";
 import { fieldInput, focusRing, scrollArea } from "@/shell-common/classes";
 import { PICKER_MODES } from "@/shell-common/picker";

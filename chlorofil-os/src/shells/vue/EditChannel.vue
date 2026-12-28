@@ -42,7 +42,12 @@ const view = useControllerSnapshot(form);
   >
     <label class="flex flex-col gap-1 text-xs text-muted-foreground">
       {{ strings.channelName }}
-      <input :class="fieldInput" :value="view.title" maxlength="100" @input="form.setTitle(inputValue($event))" />
+      <input
+        :class="fieldInput"
+        :value="view.title"
+        maxlength="100"
+        @input="form.setTitle(inputValue($event))"
+      />
     </label>
     <label class="flex items-center gap-2 text-sm text-foreground">
       <input

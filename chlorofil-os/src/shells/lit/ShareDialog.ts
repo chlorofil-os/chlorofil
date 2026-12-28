@@ -13,7 +13,11 @@ import { ControllerStart, ControllerState } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { fieldInput, fieldSelect } from "@/shell-common/classes";
 import { LINK_ROLES, roleLabel, SHARE_ROLES } from "@/shell-common/share";
-import { createShareController, type ShareController, type ShareSnapshot } from "@/shell-common/shareController";
+import {
+  createShareController,
+  type ShareController,
+  type ShareSnapshot,
+} from "@/shell-common/shareController";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { textButton } from "@/shell-common/dialogParts";
 import { inputValue, selectInput } from "@/shell-common/inputEvents";

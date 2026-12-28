@@ -1,6 +1,14 @@
 /** What the Vue shell's dialogs read, kept current by Vue; the rules are shell-common's. */
 import { computed, type ComputedRef, onScopeDispose, type Ref, ref, shallowRef } from "vue";
-import { type CardId, type CardNode, type CardView, type FullContext, type Lazy, selectNode, type Value } from "@/core";
+import {
+  type CardId,
+  type CardNode,
+  type CardView,
+  type FullContext,
+  type Lazy,
+  selectNode,
+  type Value,
+} from "@/core";
 import { copyText } from "@/core/browser/history";
 import { useWorkspace } from "@/bindings/vue";
 import { trashCounts } from "@/shell-common/dialogParts";

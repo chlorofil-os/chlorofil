@@ -9,9 +9,25 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import { ControllerStart, ControllerState } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
-import { dialogTab, dialogTabActive, dialogTabList, fieldInput, rootTypeSelect, workspaceActiveBadge, workspaceRow, workspaceRowDelete, workspaceRowName, workspaceRowRename } from "@/shell-common/classes";
+import {
+  dialogTab,
+  dialogTabActive,
+  dialogTabList,
+  fieldInput,
+  rootTypeSelect,
+  workspaceActiveBadge,
+  workspaceRow,
+  workspaceRowDelete,
+  workspaceRowName,
+  workspaceRowRename,
+} from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
-import { createManageWorkspacesController, MANAGE_TABS, type ManageWorkspacesController, type ManageWorkspacesSnapshot } from "@/shell-common/manageWorkspacesController";
+import {
+  createManageWorkspacesController,
+  MANAGE_TABS,
+  type ManageWorkspacesController,
+  type ManageWorkspacesSnapshot,
+} from "@/shell-common/manageWorkspacesController";
 import { newWorkspaceArgs, rootTypeChoices, type WorkspaceRow } from "@/shell-common/workspaces";
 import { iconSpan } from "./controls";
 import { textButton } from "@/shell-common/dialogParts";

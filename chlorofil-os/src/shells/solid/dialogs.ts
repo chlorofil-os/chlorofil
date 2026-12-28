@@ -1,6 +1,13 @@
 /** What the Solid shell's dialogs read, kept current by Solid; the rules are shell-common's. */
 import { type Accessor, createMemo, createSignal, on, onCleanup } from "solid-js";
-import { type CardId, type CardNode, type CardView, type FullContext, type Lazy, selectNode } from "@/core";
+import {
+  type CardId,
+  type CardNode,
+  type CardView,
+  type FullContext,
+  type Lazy,
+  selectNode,
+} from "@/core";
 import { copyText } from "@/core/browser/history";
 import { useWorkspace } from "@/bindings/solid";
 import { trashCounts } from "@/shell-common/dialogParts";

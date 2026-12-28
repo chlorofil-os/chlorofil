@@ -40,7 +40,12 @@ const kindId = useId();
     class="mt-3 flex flex-col gap-2 rounded-md border border-border p-3"
   >
     <label :for="kindId" class="text-xs text-muted-foreground">{{ strings.channelKind }}</label>
-    <select :id="kindId" :class="fieldSelect" :value="connector.kind" @change="form.chooseKind(inputValue($event))">
+    <select
+      :id="kindId"
+      :class="fieldSelect"
+      :value="connector.kind"
+      @change="form.chooseKind(inputValue($event))"
+    >
       <option v-for="choice in choices" :key="choice.kind" :value="choice.kind">
         {{ choice.title }}
       </option>

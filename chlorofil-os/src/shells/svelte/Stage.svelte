@@ -27,7 +27,12 @@
   import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
   import type { SvelteShell } from "./shell";
   import { useStage } from "./stage.svelte";
-  import { contextMenuHandlers, type TitleRef, useCapabilities, useTitleBinding } from "./toolbar.svelte";
+  import {
+    contextMenuHandlers,
+    type TitleRef,
+    useCapabilities,
+    useTitleBinding,
+  } from "./toolbar.svelte";
   import CardLayout from "./CardLayout.svelte";
   import CardLeading from "./CardLeading.svelte";
   import CardToolbar from "./CardToolbar.svelte";

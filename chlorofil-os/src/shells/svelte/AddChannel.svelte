@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * Add a channel (channelsController.ts): the connector, then its generated form, or Connect for an
-   * OAuth connector (the browser goes to the backend's flow).
+   * Add a channel (channelsController.ts): the connector, then its generated form, or Connect for
+   * an OAuth connector (the browser goes to the backend's flow).
    */
   import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
   import type { Connector } from "@/core/notifications";
@@ -49,7 +49,12 @@
   {@const connector = view.connector}
   <div data-add-channel="" class="mt-3 flex flex-col gap-2 rounded-md border border-border p-3">
     <label for={kindId} class="text-xs text-muted-foreground">{strings.channelKind}</label>
-    <select id={kindId} class={fieldSelect} value={connector.kind} onchange={(event) => form.chooseKind(inputValue(event))}>
+    <select
+      id={kindId}
+      class={fieldSelect}
+      value={connector.kind}
+      onchange={(event) => form.chooseKind(inputValue(event))}
+    >
       {#each choices as choice (choice.kind)}
         <option value={choice.kind}>{choice.title}</option>
       {/each}

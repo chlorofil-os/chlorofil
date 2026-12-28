@@ -14,7 +14,10 @@
   import { textButton } from "@/shell-common/dialogParts";
   import { inputChecked, inputValue } from "@/shell-common/inputEvents";
   import { kindLabel } from "@/shell-common/notifications";
-  import { createNotificationSettingsController, DIGESTS } from "@/shell-common/notificationSettingsController";
+  import {
+    createNotificationSettingsController,
+    DIGESTS,
+  } from "@/shell-common/notificationSettingsController";
   import type { SvelteShell } from "./shell";
   import ChannelSection from "./ChannelSection.svelte";
   import ModalDialog from "./ModalDialog.svelte";
@@ -109,7 +112,8 @@
                       data-pref-channel={column.id}
                       aria-label={`${kindLabel(strings, kind)} · ${column.title}`}
                       checked={preferenceOf(view.prefs, kind, column.id) === "on"}
-                      onchange={(event) => settings.setPreference(kind, column.id, inputChecked(event))}
+                      onchange={(event) =>
+                        settings.setPreference(kind, column.id, inputChecked(event))}
                     />
                   </td>
                 {/each}
@@ -121,7 +125,11 @@
       <div class="mt-3 flex flex-wrap items-end gap-3">
         <label class="flex flex-col gap-1 text-xs text-muted-foreground">
           {strings.digestLabel}
-          <select class={fieldSelect} value={view.prefs.digest} onchange={(event) => settings.setDigest(inputValue(event))}>
+          <select
+            class={fieldSelect}
+            value={view.prefs.digest}
+            onchange={(event) => settings.setDigest(inputValue(event))}
+          >
             {#each DIGESTS as digest (digest)}
               <option value={digest}>{strings.digestOptions[digest]}</option>
             {/each}

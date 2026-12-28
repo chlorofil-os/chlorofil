@@ -15,7 +15,11 @@ import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
 import { textButton } from "@/shell-common/dialogParts";
 import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 import { kindLabel } from "@/shell-common/notifications";
-import { createNotificationSettingsController, DIGESTS, type QuietChange } from "@/shell-common/notificationSettingsController";
+import {
+  createNotificationSettingsController,
+  DIGESTS,
+  type QuietChange,
+} from "@/shell-common/notificationSettingsController";
 import type { SolidShell } from "./shell";
 import { ChannelSection } from "./ChannelSection";
 import { ModalDialog } from "./ModalDialog";

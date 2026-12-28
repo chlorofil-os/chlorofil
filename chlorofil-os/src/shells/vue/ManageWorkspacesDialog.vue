@@ -1,15 +1,30 @@
 <script setup lang="ts">
 /**
- * "Manage workspaces…" (spec 05-shell §1.2, decisions 108, 317, 318; manageWorkspacesController.ts):
- * the tenant picker, the tabs Workspaces and Members, and one row per workspace. The title form
- * replaces "New workspace…" while open and takes focus; Cancel brings the button back with focus.
+ * "Manage workspaces…" (spec 05-shell §1.2, decisions 108, 317, 318;
+ * manageWorkspacesController.ts): the tenant picker, the tabs Workspaces and Members, and one row
+ * per workspace. The title form replaces "New workspace…" while open and takes focus; Cancel
+ * brings the button back with focus.
  */
 import { nextTick, type PropType, ref, useId, watch } from "vue";
 import { useControllerSnapshot, useControllerStart } from "@/bindings/vue";
 import { cn } from "@/lib/cn";
-import { dialogTab, dialogTabActive, dialogTabList, fieldInput, rootTypeSelect, workspaceActiveBadge, workspaceRow, workspaceRowDelete, workspaceRowName, workspaceRowRename } from "@/shell-common/classes";
+import {
+  dialogTab,
+  dialogTabActive,
+  dialogTabList,
+  fieldInput,
+  rootTypeSelect,
+  workspaceActiveBadge,
+  workspaceRow,
+  workspaceRowDelete,
+  workspaceRowName,
+  workspaceRowRename,
+} from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
-import { createManageWorkspacesController, MANAGE_TABS } from "@/shell-common/manageWorkspacesController";
+import {
+  createManageWorkspacesController,
+  MANAGE_TABS,
+} from "@/shell-common/manageWorkspacesController";
 import { newWorkspaceArgs, rootTypeChoices } from "@/shell-common/workspaces";
 import { textButton } from "@/shell-common/dialogParts";
 import { inputValue } from "@/shell-common/inputEvents";
@@ -75,7 +90,8 @@ const onRenameKey = (event: KeyboardEvent) => {
   }
 };
 const submitCreate = (event: Event) => {
-  manage.submitCreate(newWorkspaceArgs(view.value.newTitle, event.currentTarget as HTMLFormElement));
+  const form = event.currentTarget as HTMLFormElement;
+  manage.submitCreate(newWorkspaceArgs(view.value.newTitle, form));
 };
 </script>
 

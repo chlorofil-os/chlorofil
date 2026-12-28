@@ -10,7 +10,11 @@ import type { CardId } from "@/core";
 import { ControllerStart, ControllerState } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, sheetScroll, toastAction } from "@/shell-common/classes";
-import { createHistoryController, type HistoryController, type HistorySnapshot } from "@/shell-common/historyController";
+import {
+  createHistoryController,
+  type HistoryController,
+  type HistorySnapshot,
+} from "@/shell-common/historyController";
 import { localDateTime } from "@/shell-common/strings";
 import { textButton } from "@/shell-common/dialogParts";
 import { inputChecked } from "@/shell-common/inputEvents";

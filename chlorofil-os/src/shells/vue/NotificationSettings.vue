@@ -14,7 +14,10 @@ import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
 import { textButton } from "@/shell-common/dialogParts";
 import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 import { kindLabel } from "@/shell-common/notifications";
-import { createNotificationSettingsController, DIGESTS } from "@/shell-common/notificationSettingsController";
+import {
+  createNotificationSettingsController,
+  DIGESTS,
+} from "@/shell-common/notificationSettingsController";
 import type { VueShell } from "./shell";
 import ChannelSection from "./ChannelSection.vue";
 import ModalDialog from "./ModalDialog.vue";
@@ -114,7 +117,11 @@ const titleId = useId();
         <div class="mt-3 flex flex-wrap items-end gap-3">
           <label class="flex flex-col gap-1 text-xs text-muted-foreground">
             {{ strings.digestLabel }}
-            <select :class="fieldSelect" :value="view.prefs.digest" @change="settings.setDigest(inputValue($event))">
+            <select
+              :class="fieldSelect"
+              :value="view.prefs.digest"
+              @change="settings.setDigest(inputValue($event))"
+            >
               <option v-for="digest in DIGESTS" :key="digest" :value="digest">
                 {{ strings.digestOptions[digest] }}
               </option>

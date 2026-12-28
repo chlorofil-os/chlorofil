@@ -1,6 +1,13 @@
 /** What the Svelte shell's dialogs read, kept current by Svelte; the rules are shell-common's. */
 import { onDestroy } from "svelte";
-import { type CardId, type CardNode, type CardView, type FullContext, type Lazy, selectNode } from "@/core";
+import {
+  type CardId,
+  type CardNode,
+  type CardView,
+  type FullContext,
+  type Lazy,
+  selectNode,
+} from "@/core";
 import { copyText } from "@/core/browser/history";
 import { trashCounts } from "@/shell-common/dialogParts";
 import { type SettingsRowModel, settingsRows, settingsTitle } from "@/shell-common/settings";

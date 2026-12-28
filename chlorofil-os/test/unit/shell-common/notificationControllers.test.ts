@@ -246,7 +246,11 @@ describe("the channel forms", () => {
     form.setTitle("Me");
     form.submit();
     await flush();
-    expect(mocks.addChannel).toHaveBeenCalledWith("user", { kind: "mail", title: "Me", config: {} });
+    expect(mocks.addChannel).toHaveBeenCalledWith("user", {
+      kind: "mail",
+      title: "Me",
+      config: {},
+    });
     expect(form.snapshot()).toMatchObject({ connector: MAIL, title: "", errors: {} });
     expect(onAdded).toHaveBeenCalledOnce();
   });

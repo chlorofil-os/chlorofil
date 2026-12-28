@@ -8,7 +8,15 @@ import { html, nothing, type PropertyDeclarations, type TemplateResult } from "l
 import { live } from "lit/directives/live.js";
 import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
-import { type CardId, type CardView, type FullContext, type Lazy, messageOf, selectNode, type WorkspaceState } from "@/core";
+import {
+  type CardId,
+  type CardView,
+  type FullContext,
+  type Lazy,
+  messageOf,
+  selectNode,
+  type WorkspaceState,
+} from "@/core";
 import { copyText } from "@/core/browser/history";
 import { ControllerState, WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
@@ -18,7 +26,11 @@ import { textOf } from "@/shell-common/layouts";
 import { settingsRows, settingsTitle } from "@/shell-common/settings";
 import { mountCardView } from "@/shell-common/viewMount";
 import { settingsViewOf } from "@/shell-common/settingsView";
-import { createFieldRowController, type FieldRowController, type FieldRowSnapshot } from "@/shell-common/fieldRowController";
+import {
+  createFieldRowController,
+  type FieldRowController,
+  type FieldRowSnapshot,
+} from "@/shell-common/fieldRowController";
 import { iconButton } from "./controls";
 import { textButton } from "@/shell-common/dialogParts";
 import { inputChecked, inputValue } from "@/shell-common/inputEvents";
