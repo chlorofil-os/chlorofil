@@ -5,9 +5,9 @@ import {
   selectDisplayNumber,
   type WorkspaceState,
 } from "@/core";
-import { useCommandRegistry, useDockedKey } from "@/bindings/react";
+import { useCommandRegistry } from "@/bindings/react";
 import type { CardActions } from "@/components/cardActions";
-import { CardThumbnail, DockedTile } from "@/components/card/CardThumbnail";
+import { ChildTile } from "@/components/card/CardThumbnail";
 import { canvasFrame, canvasItem, canvasMoveHandle } from "@/shell-common/classes";
 import {
   attachCanvas,
@@ -39,20 +39,17 @@ export function CanvasLayout({ state, nodes, options, actions }: CanvasLayoutPro
     const el = ref.current;
     return el ? attachCanvas(el, { registry, strings }) : undefined;
   }, [registry, strings]);
-  const dockedIds = useDockedKey().split("\n");
   const model = canvasModel(nodes, tiles, options);
   return (
     <div ref={ref} data-canvas="" data-tile-grid="" className={canvasFrame} style={model.style}>
-      {model.tiles.map(({ node, placement }) => {
-        const Tile = dockedIds.includes(node.id) ? DockedTile : CardThumbnail;
-        return (
+      {model.tiles.map(({ node, placement }) => (
           <div
             key={node.id}
             {...canvasItemAttrs(placement)}
             className={canvasItem}
             style={canvasItemStyle(placement)}
           >
-            <Tile
+            <ChildTile
               node={node}
               number={selectDisplayNumber(state.tree, node.id)}
               actions={actions}
@@ -67,8 +64,7 @@ export function CanvasLayout({ state, nodes, options, actions }: CanvasLayoutPro
               />
             ) : null}
           </div>
-        );
-      })}
+      ))}
     </div>
   );
 }

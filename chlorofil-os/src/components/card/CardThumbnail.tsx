@@ -9,7 +9,7 @@ import {
   type TileShape,
   tileSizeClass,
 } from "@/core";
-import { useCapabilities, useCardTypesRevision, useWorkspace } from "@/bindings/react";
+import { useCapabilities, useCardTypesRevision, useIsDocked, useWorkspace } from "@/bindings/react";
 import type { CardActions } from "@/components/cardActions";
 import { useExitCopy, useTitleBinding } from "@/components/hooks";
 import { CardViewHost } from "@/components/host/CardViewHost";
@@ -237,7 +237,7 @@ function RollupCount({ n, strings }: { n: number; strings: ShellStrings }) {
  * tile), never a drag source: Undock takes it out; Move re-parents it and it stays docked (plan
  * decision 94).
  */
-export const DockedTile = memo(function DockedTile({
+const DockedTile = memo(function DockedTile({
   node,
   number,
   actions,
@@ -312,3 +312,9 @@ export const DockedTile = memo(function DockedTile({
     </article>
   );
 });
+
+/** A child's tile: its thumbnail, or the placeholder while it is docked. */
+export function ChildTile(props: CardThumbnailProps) {
+  const Tile = useIsDocked(props.node.id) ? DockedTile : CardThumbnail;
+  return <Tile {...props} />;
+}
