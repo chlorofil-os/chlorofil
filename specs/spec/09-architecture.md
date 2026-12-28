@@ -33,6 +33,7 @@ Everything with behaviour is plain TypeScript written once; each framework only 
 | `store.ts`, `selectors.ts` | §3; memoised selectors |
 | `registry.ts`, `view.ts`, `context.ts` | `CardTypeDef`, `Summary`, `IconRef`; view contract; `ctx` builder |
 | `pathContext.ts`, `query.ts`, `links.ts`, `refs.ts` | path context; read provision; link targets; reference integrity and backlinks (decision 151) |
+| `devicePrefs.ts` | the device prefs and their reducer: theme, layout, panel and dock sizes, tool approvals |
 | `functions.ts` | `registerFunction`, evaluation of `{ fn, args }` values (decision 160) |
 | `hashRoute.ts` | card URLs `#/c/<id>`, `#/w/<ws>`, `#/w/<ws>/c/<id>` |
 | `notifications.ts` | inbox, watches, preferences state; pure |
@@ -44,9 +45,9 @@ Everything with behaviour is plain TypeScript written once; each framework only 
 | `cardInfo.ts`, `access.ts`, `search.ts`, `palette.ts`, `panel.ts`, `trash.ts` | plain-data card views; grants; search; palette; panel state; bins (decision 159) |
 | `flags.ts`, `iframeCardType.ts`, `pluginApi.ts`, `a2ui.ts` | feature flags (decision 179); iframe types; plugin API; the declarative UI card's model |
 | `assistant/` | turn loop, context, app inbox, `ModelProvider`; no I/O |
-| `sync/` | pure flatten, order keys, diff, 3-way merge, outbox, cache records |
+| `sync/` | pure flatten, order keys, diff, 3-way merge, outbox, retry backoff, cache records |
 | `contract/` | types generated from `contract/openapi.yaml` (types only) |
-| `browser/` | `history`, `keys`, `storage`, `download`, `http` (+ `httpClient`, `cacheDb`, `documentTransport`, `syncTransport`, `shareClient`), `services`, `workspaces`, `push`, `appHost`, `appBridge`, `inbound`, `outbound`, `theme`, `panel`, `runtimeConfig`, `wake`, `webmcp`, `providers/` |
+| `browser/` | `history`, `keys`, `storage`, `download`, `http` (+ `httpClient`, `cacheDb`, `documentTransport`, `syncTransport`, `userStream`, `shareClient`), `services`, `workspaces`, `push`, `appHost`, `appBridge`, `inbound`, `outbound`, `theme`, `panel`, `runtimeConfig`, `wake`, `webmcp`, `providers/` |
 
 ### 1.2 Shell rules (`shell-common/`)
 
