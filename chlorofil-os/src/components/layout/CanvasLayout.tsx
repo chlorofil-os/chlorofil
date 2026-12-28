@@ -27,9 +27,8 @@ interface CanvasLayoutProps {
 }
 
 /**
- * The `canvas` layout (decisions 254–256, spec 05-shell §1.7): each child's thumbnail in a
- * `data-canvas-item` frame at its cell, with a move handle where it can be moved; the docked card's
- * is its placeholder, `DockedTile` (§1.4). Model and behaviour are shell-common's (`canvas.ts`).
+ * The `canvas` layout (spec 05-shell §1.7): each child's tile in a frame at its cell, with a move
+ * handle where it can be moved. Model and behaviour are shell-common's (`canvas.ts`).
  */
 export function CanvasLayout({ state, nodes, options, actions }: CanvasLayoutProps) {
   const ref = useRef<HTMLDivElement>(null);

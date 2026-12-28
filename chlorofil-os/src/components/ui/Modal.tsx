@@ -54,16 +54,11 @@ const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Modal dialog (spec 05-shell §2.4 rule 3, decision 184): a native `<dialog>` opened with
- * `showModal()`, in the top layer over its `::backdrop`, the rest of the page inert, as the Web
- * Components shell's (elements/dialog.ts). Escape is handled on the dialog's own element and
- * consumed with `preventDefault()` (the native cancel is suppressed), so the shell key controller
- * does not also zoom out; there is no `window` listener. Ctrl/Cmd chords stop here too
- * (`stopPropagation()`, default kept, so copy still works): a shell shortcut such as undo must not
- * act on the workspace behind the dialog. Tab and Shift+Tab wrap inside it; a press on the backdrop
- * dismisses it. Focus goes to the initial target, else the first focusable element, and returns to
- * the element that had it when the dialog opened. It fades in, and on close leaves an exit copy
- * that fades out (shell-common/overlays.ts).
+ * Modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened with `showModal()`. Escape
+ * is handled on the dialog and consumed with `preventDefault()`, so the shell's keys do not also
+ * zoom out; Ctrl/Cmd chords stop here too (default kept, so copy works), so a shell shortcut does
+ * not act on the workspace behind it. Focus returns to the element that had it. It leaves an exit
+ * copy that fades out (shell-common/overlays.ts).
  */
 export function Modal(props: ModalProps) {
   return props.open ? <ModalDialog {...props} /> : null;

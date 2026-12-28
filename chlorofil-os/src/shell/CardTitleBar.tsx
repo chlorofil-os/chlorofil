@@ -47,14 +47,11 @@ const PATH_MIN_REM = 24;
 const TITLE_MIN_REM = 8;
 
 /**
- * Shell-owned title bar of the full-size card frame (spec 02-card-types §1 "Full"), the same for
- * every card, root included: type icon, number, H1 (H2 in the dock) editable title, the UUID line
- * under it only with `chrome.cardIdLine` (off by default, decision 182), toolbar; the number and
- * the UUID only where the shell's `chrome` and the type's `display` allow (spec 05-shell §4.1).
- * Wraps instead of overlapping: in `cards` the breadcrumb takes a row of its own when it cannot
- * share one with the title column, and the toolbar wraps under the title when it does not fit. The
- * H1 takes keyboard focus after a zoom (spec 05-shell §2.1). A right-click opens the card menu
- * (spec 05-shell §3), except on the breadcrumb and an edited title.
+ * The title bar of the full-size card frame (spec 02-card-types §1 "Full"). It wraps instead of
+ * overlapping: in `cards` the breadcrumb takes a row of its own when it cannot share one with the
+ * title column, and the toolbar wraps under the title. The heading takes keyboard focus after a
+ * zoom (spec 05-shell §2.1); a right-click opens the card menu, except on the breadcrumb and an
+ * edited title.
  */
 export function CardTitleBar({
   node,

@@ -7,10 +7,8 @@ import { type ShellStrings, syncStatusText } from "@/shell-common/strings";
 import { SYNC_STATUS_ICONS } from "@/shell-common/workspaceMenu";
 
 /**
- * Save and sync status (spec 05-shell §1.2, 06-persistence-sync §1.1): "Saved", "Syncing…",
- * "Offline — N changes pending", "N conflicts" or "Not saved"; text, not interactive, except "N
- * conflicts" when `onConflicts` is given (the classic top bar), which opens the conflict dialog.
- * The workspace menu shows the same text as its status line.
+ * Save and sync status (spec 06-persistence-sync §1.1) as text; "N conflicts" is a button that
+ * opens the conflict dialog when `onConflicts` is given.
  */
 export function SyncIndicator({
   strings,

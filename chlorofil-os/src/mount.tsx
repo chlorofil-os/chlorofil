@@ -1,18 +1,9 @@
 /**
  * Public mount of the React shell (spec 09-architecture §5): `mountChlorofil(element, options)`
- * boots a workspace and renders the shell into `element`; it returns a `ChlorofilMount` handle
- * (decision 175). App card types register before it is called. Options absent = the default
- * ChloroFilOS. Also exports the localStorage factories for a fixed directory's storage under an
- * app's own keys (`createLocalStorageAdapter`, `createLocalAuditStorage`), the workspace
- * directories for `directory` (`createLocalWorkspaceDirectory`, `createBackendWorkspaceDirectory`,
- * `createFixedWorkspaceDirectory`), the
- * built-in type definitions an app with `builtInTypes: false` registers itself (`containerType`,
- * `noteType`, `trashType`, `linkType`, …, src/builtins), the type ids of the built-ins core does
- * not name (`NOTE_TYPE`, `QUERY_TYPE`, `FILE_TYPE`, `ASSISTANT_TYPE`, `A2UI_TYPE`; `a2uiType`
- * registers itself with flag `assistant.a2ui`), the shell option types (`ShellStrings`,
- * `ShellOptions`, `ShellChrome`) and what a view needs for the shell prompts, page holds and
- * tooltips (`ConfirmOptions`, `PickOptions`, `PickItem`, `PickValue`, `PageHold`, `HoldEntry`,
- * `TIP_ATTR`; decision 195), all public through `@chlorofil-os/react` (plan decision 147).
+ * boots a workspace, renders the shell into `element` and returns a `ChlorofilMount` handle. App
+ * card types register before it is called. It also exports what an app needs beside the mount
+ * (decision 147): the storage and workspace-directory factories, the built-in type definitions an
+ * app with `builtInTypes: false` registers itself, and the option, prompt and hold types.
  */
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
