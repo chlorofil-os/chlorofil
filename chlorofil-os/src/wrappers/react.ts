@@ -69,7 +69,9 @@ function Workspace(props: ChlorofilWorkspaceProps, ref: Ref<WorkspaceElement>): 
   useLayoutEffect(() => {
     leaving.current = false;
     const off = listenWorkspaceEvents(el, (key: WorkspaceEventKey, detail: unknown) => {
-      const callback = latest.current[WORKSPACE_CALLBACKS[key]] as ((detail: unknown) => void) | undefined;
+      const callback = latest.current[WORKSPACE_CALLBACKS[key]] as
+        | ((detail: unknown) => void)
+        | undefined;
       callback?.(detail);
     });
     if (host.current && el.parentNode !== host.current) host.current.append(el);

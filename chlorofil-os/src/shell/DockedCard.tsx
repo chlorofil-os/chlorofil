@@ -26,11 +26,7 @@ import {
   dockResizeHandleTop,
   nestRing,
 } from "@/shell-common/classes";
-import {
-  useControllerSelect,
-  useControllerSnapshot,
-  useWorkspaceTree,
-} from "@/bindings/react";
+import { useControllerSelect, useControllerSnapshot, useWorkspaceTree } from "@/bindings/react";
 import { dropMark } from "@/shell-common/dragController";
 import {
   type DockController,

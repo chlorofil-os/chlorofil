@@ -43,27 +43,27 @@ export function CanvasLayout({ state, nodes, options, actions }: CanvasLayoutPro
   return (
     <div ref={ref} data-canvas="" data-tile-grid="" className={canvasFrame} style={model.style}>
       {model.tiles.map(({ node, placement }) => (
-          <div
-            key={node.id}
-            {...canvasItemAttrs(placement)}
-            className={canvasItem}
-            style={canvasItemStyle(placement)}
-          >
-            <ChildTile
-              node={node}
-              number={selectDisplayNumber(state.tree, node.id)}
-              actions={actions}
-              cols={placement.span.cols}
-              rows={placement.span.rows}
-              grid={model.grid}
+        <div
+          key={node.id}
+          {...canvasItemAttrs(placement)}
+          className={canvasItem}
+          style={canvasItemStyle(placement)}
+        >
+          <ChildTile
+            node={node}
+            number={selectDisplayNumber(state.tree, node.id)}
+            actions={actions}
+            cols={placement.span.cols}
+            rows={placement.span.rows}
+            grid={model.grid}
+          />
+          {canvasMovable(registry, node.id) ? (
+            <button
+              {...canvasHandleAttrs(strings, node.title, placement)}
+              className={canvasMoveHandle}
             />
-            {canvasMovable(registry, node.id) ? (
-              <button
-                {...canvasHandleAttrs(strings, node.title, placement)}
-                className={canvasMoveHandle}
-              />
-            ) : null}
-          </div>
+          ) : null}
+        </div>
       ))}
     </div>
   );

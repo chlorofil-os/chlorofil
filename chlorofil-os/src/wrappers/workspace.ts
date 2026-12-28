@@ -113,7 +113,9 @@ export type ChlorofilWorkspaceCallbacks = {
 };
 
 /** Each event's callback prop. */
-export const WORKSPACE_CALLBACKS: Readonly<Record<WorkspaceEventKey, keyof ChlorofilWorkspaceCallbacks>> = {
+export const WORKSPACE_CALLBACKS: Readonly<
+  Record<WorkspaceEventKey, keyof ChlorofilWorkspaceCallbacks>
+> = {
   focusChange: "onFocusChange",
   themeChange: "onThemeChange",
   saveError: "onSaveError",

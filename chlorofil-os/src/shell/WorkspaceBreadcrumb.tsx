@@ -53,8 +53,7 @@ export function WorkspaceBreadcrumb({ className }: { className?: string }) {
   const current = path.at(-1);
   const focusId = current?.id;
   const forward = useMemo(
-    () =>
-      chrome.crumbTrail && focusId ? forwardTrail(trail.current, tree, focusId) : NO_CARDS,
+    () => (chrome.crumbTrail && focusId ? forwardTrail(trail.current, tree, focusId) : NO_CARDS),
     [chrome.crumbTrail, tree, focusId],
   );
   const highlightId = useControllerSelect(drag, (now) => now.nest?.id ?? null);
