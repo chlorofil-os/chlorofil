@@ -1,12 +1,11 @@
 import { useCallback, useMemo, useRef } from "react";
 import { selectChildren, selectCurrentPath } from "@/core";
 import { type CrumbTrail, forwardTrail } from "@/shell-common/breadcrumb";
-import type { ZoomTo } from "@/shell-common/cardDrag";
-import type { DragController } from "@/shell-common/dragController";
 import { typeIconFor } from "@/components/typeIcon";
 import { Breadcrumb } from "@/components/ui";
 import { useControllerSelect, useWorkspace, useWorkspaceStore } from "@/bindings/react";
-import { fill, type ShellStrings } from "@/shell-common/strings";
+import { fill } from "@/shell-common/strings";
+import { useShellModel } from "@/state/shellModel";
 
 /**
  * The breadcrumb of the current card (spec 05-shell §2.2), shared by both layouts' bars. A crumb
@@ -16,19 +15,10 @@ import { fill, type ShellStrings } from "@/shell-common/strings";
  * `trail` (`chrome.crumbTrail`) it shows the forward trail (decision 186), this breadcrumb's own:
  * it starts over when the breadcrumb remounts.
  */
-export function WorkspaceBreadcrumb({
-  className,
-  strings,
-  trail: showTrail,
-  drag,
-  navigate,
-}: {
-  className?: string;
-  strings: ShellStrings;
-  trail: boolean;
-  drag: DragController;
-  navigate: ZoomTo;
-}) {
+export function WorkspaceBreadcrumb({ className }: { className?: string }) {
+  const { config, drag, navigate } = useShellModel().actions;
+  const { strings } = config;
+  const showTrail = config.chrome.crumbTrail;
   const store = useWorkspaceStore();
   const path = useWorkspace(selectCurrentPath);
   const tree = useWorkspace((state) => state.tree);

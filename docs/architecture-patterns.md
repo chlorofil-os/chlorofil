@@ -175,8 +175,8 @@ files and names, not line numbers. Paths are relative to `chlorofil-os/src/`.
 - **What:** the shell picks a layout body from a table keyed by `ShellLayout`; both bodies
   compose the same parts.
 - **Where:** `LayoutBody` and its `BODIES` table (`shell/layouts.tsx`) with `CardsLayout` and
-  `ClassicLayout`, both taking `LayoutBodyProps`. Shared parts: `Stage`, `NavPanel` and
-  `PanelToggle` (`shell/NavPanel.tsx`), `WorkspaceBreadcrumb`, `WorkspaceMenu`,
+  `ClassicLayout`, both reading the shell model (`state/shellModel.ts`). Shared parts: `Stage`,
+  `NavPanel` and `PanelToggle` (`shell/NavPanel.tsx`), `WorkspaceBreadcrumb`, `WorkspaceMenu`,
   `SaveFailureBanner`, `BarSeparator`; the card menu and the quick switcher render once in `Shell`,
   outside the body. Effective layout: `selectShellLayout` (`core/selectors.ts`). One `NavPanel`
   serves both layouts; a body only decides where it sits (after the stage, or in the row beside it);

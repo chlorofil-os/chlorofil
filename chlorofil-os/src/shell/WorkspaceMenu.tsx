@@ -1,74 +1,62 @@
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
 import { ChevronsUpDown, Ellipsis, Moon, Sun } from "lucide-react";
-import { ASSISTANT_TYPE, type LayoutOptions, type PanelState, type ThemeMode } from "@/core";
+import { ASSISTANT_TYPE, type ThemeMode } from "@/core";
 import { resolveIcon } from "@/components/icons";
 import { IconButton, type MenuEntry, MenuButton } from "@/components/ui";
 import {
   useCommandRegistry,
   usePanelView,
+  useWorkspace,
   useWorkspaceStore,
-  useWorkspaces,
   useShellLayout,
   useSyncStatus,
   useThemeMode,
   useThemePreference,
   useToolList,
   useUiCall,
-  useWorkspaceTree,
 } from "@/bindings/react";
 import { focusRing, hoverSurface, workspaceMenuWidth } from "@/shell-common/classes";
 import { cn } from "@/lib/cn";
 import { modKeyHint, modKeyShortcut } from "@/lib/dom";
 import { SyncIndicator } from "./SyncIndicator";
 import { toolReason } from "@/shell-common/controls";
-import { fill, type ShellStrings, syncStatusText } from "@/shell-common/strings";
+import { fill, syncStatusText } from "@/shell-common/strings";
 import {
   assistantDocked,
   SYNC_STATUS_ICONS,
   workspaceMenuColumns,
   workspaceMenuGroups,
 } from "@/shell-common/workspaceMenu";
+import { useShellModel } from "@/state/shellModel";
 import { ManageWorkspacesDialog } from "./ManageWorkspacesDialog";
+import { useWorkspacesHandle } from "./useWorkspacesHandle";
 
 /** Marks the `[⋯]` button so the shell can return keyboard focus to it after a layout switch. */
 export const WORKSPACE_MENU_BUTTON_ATTR = "data-workspace-menu-button";
 
-interface WorkspaceMenuProps {
-  layout: LayoutOptions;
-  panel: PanelState;
-  strings: ShellStrings;
-  /** Opens the conflict dialog (spec 06-persistence-sync §7). */
-  onConflicts: () => void;
-  /** Opens "Manage workspaces…", with the new workspace's title field for "New workspace…". */
-  onManageWorkspaces?: (create: boolean) => void;
-}
-
 /**
- * The workspace menu's entries (spec 05-shell §1.2): shell-common's groups (`workspaceMenuGroups`,
- * shared with the Web Components shell) in its two columns (`workspaceMenuColumns`) over the status
- * line, the save status as a non-focusable line; while conflicts are listed it is an item that
- * opens the conflict dialog (spec 06-persistence-sync §1.1). `describedBy` is the status line's id
- * while there is one.
+ * The workspace menu (spec 05-shell §1.2): shell-common's groups in two columns over the save
+ * status, which is an item that opens the conflict dialog while conflicts are listed. `header`: its
+ * button is the root card's title at the top of the navigation panel (§2.3), else `[⋯]`.
  */
-function useWorkspaceMenu({
-  layout,
-  panel,
-  strings,
-  onConflicts,
-  onManageWorkspaces,
-}: WorkspaceMenuProps) {
+export function WorkspaceMenu({ header = false }: { header?: boolean }) {
+  const { actions, layout, panel, onConflicts } = useShellModel();
+  const { strings } = actions.config;
+  const [managing, setManaging] = useState<"list" | "create" | null>(null);
   const registry = useCommandRegistry();
   const store = useWorkspaceStore();
-  const { workspaces, activeId, entries: wsEntries } = useWorkspaces();
+  const { root } = useWorkspacesHandle();
+  const rootTitle = useWorkspace((state) => state.tree.title);
   const current = useShellLayout(layout);
   const theme = useThemePreference();
-  const panelOpen = usePanelView(panel).open;
+  const panelOpen = usePanelView(panel.state).open;
   useToolList("ui");
   const statusId = useId();
   const sync = useSyncStatus();
   const conflicted = sync.state === "conflict";
-  const groups = (): MenuEntry[] =>
-    workspaceMenuGroups({
+  const groups = (): MenuEntry[] => {
+    const { directory, active, tenants, activeTenant, me } = root.getState();
+    return workspaceMenuGroups({
       registry,
       strings,
       theme,
@@ -77,17 +65,14 @@ function useWorkspaceMenu({
       panelOpen,
       assistantOpen: assistantDocked(store.getState(), ASSISTANT_TYPE),
       tree: () => store.getState().tree,
-      workspaces:
-        workspaces && activeId !== null
-          ? {
-              directory: wsEntries,
-              active: activeId,
-              manage: (create) => onManageWorkspaces?.(create),
-              tenants: workspaces.root.getState().tenants,
-              activeTenant: workspaces.root.getState().activeTenant,
-              me: workspaces.root.getState().me,
-            }
-          : null,
+      workspaces: {
+        directory,
+        active,
+        manage: (create) => setManaging(create ? "create" : "list"),
+        tenants,
+        activeTenant,
+        me,
+      },
     }).map(
       (group): MenuEntry => ({
         kind: "group",
@@ -108,6 +93,7 @@ function useWorkspaceMenu({
         ),
       }),
     );
+  };
   const entries = (): MenuEntry[] => [
     {
       kind: "columns",
@@ -133,63 +119,65 @@ function useWorkspaceMenu({
           content: <SyncIndicator strings={strings} id={statusId} className="gap-2" />,
         },
   ];
-  return { entries, describedBy: conflicted ? {} : { describedBy: statusId } };
-}
-
-/** `[⋯]` (spec 05-shell §1.2): in the stage title bar (`cards`) or the top bar (`classic`). */
-export function WorkspaceMenu(props: WorkspaceMenuProps) {
-  const [dialog, onManageWorkspaces] = useManageWorkspaces(props.strings);
-  const { entries, describedBy } = useWorkspaceMenu({ ...props, onManageWorkspaces });
-  const label = props.strings.workspaceMenu;
   return (
     <>
       <MenuButton
-        menuLabel={label}
+        menuLabel={strings.workspaceMenu}
         entries={entries}
-        align="end"
+        align={header ? "start" : "end"}
         fitBelow
         className={workspaceMenuWidth}
-        {...describedBy}
+        {...(conflicted ? {} : { describedBy: statusId })}
       >
-        {(trigger) => (
-          <IconButton
-            {...trigger}
-            icon={Ellipsis}
-            label={label}
-            className="shrink-0"
-            {...{ [WORKSPACE_MENU_BUTTON_ATTR]: "" }}
-          />
-        )}
+        {(trigger) =>
+          header ? (
+            <button
+              type="button"
+              {...trigger}
+              aria-label={fill(strings.workspaceMenuOf, { title: rootTitle })}
+              title={rootTitle}
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-sm font-semibold text-foreground transition-colors",
+                hoverSurface,
+                focusRing,
+              )}
+            >
+              <span className="min-w-0 truncate">{rootTitle}</span>
+              <ChevronsUpDown
+                size={14}
+                aria-hidden="true"
+                className="shrink-0 text-muted-foreground"
+              />
+            </button>
+          ) : (
+            <IconButton
+              {...trigger}
+              icon={Ellipsis}
+              label={strings.workspaceMenu}
+              className="shrink-0"
+              {...{ [WORKSPACE_MENU_BUTTON_ATTR]: "" }}
+            />
+          )
+        }
       </MenuButton>
-      {dialog}
+      {managing ? (
+        <ManageWorkspacesDialog
+          key={managing}
+          create={managing === "create"}
+          onClose={() => setManaging(null)}
+          strings={strings}
+        />
+      ) : null}
     </>
   );
-}
-
-/**
- * The "Manage workspaces…" dialog of a workspace menu: the element to render and
- * the menu items' opener (`create`: with the new workspace's title field).
- */
-function useManageWorkspaces(
-  strings: ShellStrings,
-): readonly [ReactNode, (create: boolean) => void] {
-  const [managing, setManaging] = useState<"list" | "create" | null>(null);
-  const dialog = managing ? (
-    <ManageWorkspacesDialog
-      key={managing}
-      create={managing === "create"}
-      onClose={() => setManaging(null)}
-      strings={strings}
-    />
-  ) : null;
-  return [dialog, (create) => setManaging(create ? "create" : "list")] as const;
 }
 
 /**
  * Theme toggle in the `classic` top bar (spec 05-shell §1.2): names and shows the theme it switches
  * to, `Sun` while dark, `Moon` while light.
  */
-export function ThemeToggleButton({ strings }: { strings: ShellStrings }) {
+export function ThemeToggleButton() {
+  const { strings } = useShellModel().actions.config;
   const call = useUiCall();
   const registry = useCommandRegistry();
   const theme = useThemeMode();
@@ -202,49 +190,5 @@ export function ThemeToggleButton({ strings }: { strings: ShellStrings }) {
       className="shrink-0"
       onClick={() => void call("ui.theme.set", { mode: next })}
     />
-  );
-}
-
-/**
- * The workspace header at the top of the navigation panel (spec 05-shell §2.3): the root card's
- * title as a menu button that opens the same workspace menu.
- */
-export function WorkspaceHeaderMenu(props: WorkspaceMenuProps) {
-  const { strings } = props;
-  const [dialog, onManageWorkspaces] = useManageWorkspaces(strings);
-  const { entries, describedBy } = useWorkspaceMenu({ ...props, onManageWorkspaces });
-  const rootTitle = useWorkspaceTree().title;
-  return (
-    <>
-      <MenuButton
-        menuLabel={strings.workspaceMenu}
-        entries={entries}
-        fitBelow
-        className={workspaceMenuWidth}
-        {...describedBy}
-      >
-        {(trigger) => (
-          <button
-            type="button"
-            {...trigger}
-            aria-label={fill(strings.workspaceMenuOf, { title: rootTitle })}
-            title={rootTitle}
-            className={cn(
-              "flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-2 py-1.5 text-left text-sm font-semibold text-foreground transition-colors",
-              hoverSurface,
-              focusRing,
-            )}
-          >
-            <span className="min-w-0 truncate">{rootTitle}</span>
-            <ChevronsUpDown
-              size={14}
-              aria-hidden="true"
-              className="shrink-0 text-muted-foreground"
-            />
-          </button>
-        )}
-      </MenuButton>
-      {dialog}
-    </>
   );
 }

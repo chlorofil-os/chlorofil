@@ -17,7 +17,6 @@ import {
 import { CardThumbnail, DockedTile } from "@/components/card/CardThumbnail";
 import { CardLayout } from "@/components/layout/CardLayout";
 import { TrashDropOverlay } from "@/components/card/TrashDropOverlay";
-import type { CardActions } from "@/components/cardActions";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { IconButton } from "@/components/ui";
 import { useCardMotion } from "@/components/hooks";
@@ -47,6 +46,7 @@ import {
   dockFrameWidth,
 } from "@/shell-common/dockController";
 import { cn } from "@/lib/cn";
+import { useShellModel } from "@/state/shellModel";
 import { BarSeparator } from "./BarSeparator";
 import { CardTitleBar } from "./CardTitleBar";
 import { ResizeHandle } from "./ResizeHandle";
@@ -73,13 +73,12 @@ import { ResizeHandle } from "./ResizeHandle";
  */
 export function DockedCard({
   controller,
-  actions,
-  overlay,
+  overlay = false,
 }: {
   controller: DockController;
-  actions: CardActions;
-  overlay: boolean;
+  overlay?: boolean;
 }) {
+  const { actions } = useShellModel();
   const { cardId: dockedId, width, position, height } = useControllerSnapshot(controller);
   const below = position === "bottom";
   const tree = useWorkspaceTree();

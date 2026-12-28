@@ -94,7 +94,6 @@ import { createKeysController } from "@/shell-common/keyController";
 import { createStageController, type StagePage } from "@/shell-common/stageController";
 import { createSwitcherController } from "@/shell-common/switcherController";
 import { focusDock, focusStageTile } from "@/shell-common/dockFocus";
-import { DockedCard } from "./DockedCard";
 import {
   DeleteDialog,
   EmptyTrashDialog,
@@ -102,6 +101,7 @@ import {
   NoticeDialog,
   ShareFallbackDialog,
 } from "./dialogs";
+import { type ShellModel, ShellModelContext } from "@/state/shellModel";
 import { LayoutBody } from "./layouts";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { ShareDialog } from "./ShareDialog";
@@ -480,6 +480,28 @@ export function Shell({
       return Promise.resolve();
     });
   const trashItems = useWorkspace(selectTrashItemsOf);
+  const model = useMemo<ShellModel>(
+    () => ({
+      layout,
+      actions,
+      panel: panelController,
+      stage: stageController,
+      dock: dockController,
+      bottomDock: bottomDockController,
+      inbox,
+      onConflicts: dialogs.showConflicts,
+    }),
+    [
+      layout,
+      actions,
+      panelController,
+      stageController,
+      dockController,
+      bottomDockController,
+      inbox,
+      dialogs,
+    ],
+  );
 
   return (
     <div
@@ -490,18 +512,10 @@ export function Shell({
       style={dragStyle}
     >
       {bodyShown && (
-        <LayoutBody
-          shellLayout={shellLayout}
-          layout={layout}
-          actions={actions}
-          panel={panel}
-          panelController={panelController}
-          stageController={stageController}
-          onConflicts={dialogs.showConflicts}
-          inbox={inbox}
-          dock={(overlay) => (
-            <DockedCard controller={dockController} actions={actions} overlay={overlay} />
-          )}
+        <ShellModelContext.Provider value={model}>
+          <LayoutBody shellLayout={shellLayout} />
+        </ShellModelContext.Provider>
+      )}
           bottomDock={
             bottomDockController ? (
               <DockedCard controller={bottomDockController} actions={actions} overlay={false} />

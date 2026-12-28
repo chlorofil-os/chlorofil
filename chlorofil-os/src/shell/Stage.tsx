@@ -4,7 +4,6 @@ import { CardLayout } from "@/components/layout/CardLayout";
 import { TileGrid } from "@/components/layout/TileGrid";
 import { CardThumbnail, DockedTile } from "@/components/card/CardThumbnail";
 import { TrashDropOverlay } from "@/components/card/TrashDropOverlay";
-import type { CardActions } from "@/components/cardActions";
 import { useCardMotion } from "@/components/hooks";
 import { dropMark } from "@/shell-common/dragController";
 import { stageBody, stageFrame, trashRing, zoomMotion } from "@/shell-common/classes";
@@ -27,12 +26,9 @@ import {
   STAGE_HEADING_ID,
   tileSelector,
 } from "@/shell-common/stageHeading";
-import type { StageController } from "@/shell-common/stageController";
+import { useShellModel } from "@/state/shellModel";
 
 interface StageProps {
-  /** The stage's controller (shell-common/stageController.ts): the card shown, the zoom, focus. */
-  controller: StageController;
-  actions: CardActions;
   /**
    * Title bar slots (layout `cards`): `[≡]` + breadcrumb before, `[⋯]` after (spec 05-shell §1.2).
    */
@@ -65,14 +61,8 @@ interface StageProps {
  * left, the zoom and where focus goes are the stage controller's (shell-common/stageController.ts):
  * this renders its snapshot and calls `settle` once it has.
  */
-export function Stage({
-  controller,
-  actions,
-  titleLeading,
-  titleTrailing,
-  banner,
-  overlay,
-}: StageProps) {
+export function Stage({ titleLeading, titleTrailing, banner, overlay }: StageProps) {
+  const { actions, stage: controller } = useShellModel();
   const tree = useWorkspaceTree();
   const { focusId, left, zoom } = useControllerSnapshot(controller);
   const dockedIds = useDockedKey().split("\n");

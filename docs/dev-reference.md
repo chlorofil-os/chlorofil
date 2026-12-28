@@ -309,7 +309,8 @@ job once the others pass.
 - `shells/lit/` — the native Lit shell: Lit components
   (`LitStage`, `LitDock`, `LitPanel`, etc.) and plain template functions on the shell-common controllers
   through `bindings/lit.ts`; `mountChlorofilLit` in `@chlorofil-os/lit`; host page `test/e2e/fixtures/host/lit.html`.
-- `state/` — `WorkspaceProvider` (persistence loop).
+- `state/` — `WorkspaceProvider` (persistence loop), `shellModel.ts` (what the layout body reads
+  of the shell).
 - `mount.tsx` — `mountChlorofil`, the public mount, on the shared mount runtime
   (`shell-common/mountRuntime.ts`); `main.tsx` — the dev and e2e host entry of `index.html` (not a
   product, in no package).
