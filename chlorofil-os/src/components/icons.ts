@@ -6,10 +6,11 @@
  */
 import { createElement, forwardRef, useEffect, useState } from "react";
 import {
-  Bug,
   AppWindow,
+  Archive,
   ArrowDown,
   ArrowUp,
+  Bug,
   Check,
   ChevronDown,
   ChevronRight,
@@ -24,6 +25,7 @@ import {
   FileWarning,
   FlaskConical,
   Folder,
+  History,
   LayoutGrid,
   Link,
   Link2,
@@ -50,6 +52,7 @@ import {
   Sun,
   Trash2,
   TriangleAlert,
+  Undo2,
   Upload,
 } from "lucide-react";
 import type { IconRef } from "@/core";
@@ -60,10 +63,11 @@ import { sanitizeSvg, SVG_NS } from "@/shell-common/svg";
  * any other name loads by name.
  */
 const NAMED: Readonly<Record<string, LucideIcon>> = {
-  bug: Bug,
   "app-window": AppWindow,
+  archive: Archive,
   "arrow-down": ArrowDown,
   "arrow-up": ArrowUp,
+  bug: Bug,
   check: Check,
   "chevron-down": ChevronDown,
   "chevron-right": ChevronRight,
@@ -78,6 +82,7 @@ const NAMED: Readonly<Record<string, LucideIcon>> = {
   "file-warning": FileWarning,
   "flask-conical": FlaskConical,
   folder: Folder,
+  history: History,
   "layout-grid": LayoutGrid,
   link: Link,
   "link-2": Link2,
@@ -102,6 +107,7 @@ const NAMED: Readonly<Record<string, LucideIcon>> = {
   sun: Sun,
   "trash-2": Trash2,
   "triangle-alert": TriangleAlert,
+  "undo-2": Undo2,
   upload: Upload,
 };
 
