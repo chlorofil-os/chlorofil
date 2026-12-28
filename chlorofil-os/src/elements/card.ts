@@ -1458,7 +1458,8 @@ export class ChlorofilCard extends ElementBase {
           config: this.#config,
           iconResolver: this.#iconResolver,
         }),
-      mountFields: (el: HTMLElement) => fieldsFormInto(el, id, store, registry, this.#config),
+      mountFields: (el: HTMLElement) =>
+        fieldsFormInto(el, id, { store, registry, config: this.#config }),
       confirm: (request, signal) =>
         confirms.open(signal, (answer) => this.#confirmPrompt(request, answer)),
       pick: (anchor, options, signal) =>

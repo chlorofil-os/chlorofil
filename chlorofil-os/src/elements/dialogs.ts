@@ -59,7 +59,7 @@ interface DialogSources {
 /** Draws `sources.dialogs`' open slots until the returned stop. */
 export function drawShellDialogs(sources: DialogSources): () => void {
   const { context, host, dialogs, iconResolver } = sources;
-  const { store, registry, config } = context;
+  const { store, config } = context;
   const { strings } = config;
 
   const confirmImport = (pending: PendingImport): Modal => {
@@ -102,11 +102,7 @@ export function drawShellDialogs(sources: DialogSources): () => void {
       return share ? openShareDialog(host, context, share, cardId) : null;
     },
     settings: (id) =>
-      openSettingsDialog(
-        host,
-        { store, registry, config, viewHost: sources.viewHost, iconResolver },
-        id,
-      ),
+      openSettingsDialog(host, { ...context, viewHost: sources.viewHost, iconResolver }, id),
     history: (id) => openHistoryDialog(host, context, id),
     picker: (request) => openPicker(host, context, iconResolver, request),
     sheet: (name) => {
