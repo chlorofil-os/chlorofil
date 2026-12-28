@@ -29,6 +29,7 @@ import {
   focusRing,
   layoutIconSelected,
 } from "@/shell-common/classes";
+import { ICON_VIEW_BOX } from "@/shell-common/cardViewParts";
 import { typeIconRef } from "@/shell-common/icons";
 import { useTileDrag } from "./drag";
 import type { SolidShell } from "./shell";
@@ -38,8 +39,6 @@ import { Icon } from "./Icon";
 import { IconViewHost } from "./IconViewHost";
 import { SummaryBadge } from "./SummaryBadge";
 import { TrashDropOverlay } from "./TrashDropOverlay";
-
-const ICON_VIEW_BOX = "flex w-full flex-col items-center gap-1.5";
 
 export function CardIconCell(props: {
   shell: SolidShell;

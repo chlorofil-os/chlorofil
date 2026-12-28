@@ -30,6 +30,7 @@
     summaryBadge,
     summaryBadgeTone,
   } from "@/shell-common/classes";
+  import { ICON_VIEW_BOX } from "@/shell-common/cardViewParts";
   import { typeIconRef } from "@/shell-common/icons";
   import { useTileDrag } from "./drag.svelte";
   import type { SvelteShell } from "./shell";
@@ -51,7 +52,6 @@
   const badge = $derived(badgeOf(icon.summary));
   const drag = useTileDrag(shell, () => icon.node.id);
   const open = (event: MouseEvent) => openChild(shell, icon, event);
-  const ICON_VIEW_BOX = "flex w-full flex-col items-center gap-1.5";
 </script>
 
 <div

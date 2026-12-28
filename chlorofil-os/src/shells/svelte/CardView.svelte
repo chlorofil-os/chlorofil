@@ -20,15 +20,14 @@
   import { type CardNode, type LayoutSpec, messageOf, type TileBox, type TileSpan } from "@/core";
   import { cn } from "@/lib/cn";
   import { buttonBase, buttonVariant } from "@/shell-common/classes";
-  import { fill } from "@/shell-common/strings";
+  import { pickEntries, VIEW_BOX, viewNotice } from "@/shell-common/cardViewParts";
   import { invalidDataView } from "@/shell-common/invalidData";
-  import type { MenuEntry } from "@/shell-common/menuEntries";
   import { type HostSize, viewSourceOf } from "@/shell-common/viewMount";
-  import { confirmShown, pickKey, pickLabelOf, selectedPickKey } from "@/shell-common/viewPrompts";
+  import { confirmShown, pickLabelOf, selectedPickKey } from "@/shell-common/viewPrompts";
   import { portal } from "./dom";
   import { cardTypesCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
-  import { useLoadedView, useMountedView, useRecommended, VIEW_BOX } from "./views.svelte";
+  import { useLoadedView, useMountedView, useRecommended } from "./views.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import FieldsForm from "./FieldsForm.svelte";
   import Icon from "./Icon.svelte";
@@ -94,27 +93,7 @@
   const suggested = useRecommended(shell, node.id, () => mounted.shown);
   const placement = $derived(withActions ? suggested.placement() : null);
   const empty = $derived(placement === "empty");
-  const notice = $derived.by(() => {
-    const at = source;
-    if (at.kind === "unknown") {
-      const type = node.type;
-      return {
-        icon: "file-question",
-        title: fill(strings.unknownTypeTitle, { type }),
-        body: size === "full" ? fill(strings.unknownTypeBody, { type }) : "",
-        tone: "text-muted-foreground",
-      };
-    }
-    if (at.kind === "invalid" && size !== "full") {
-      return {
-        icon: "file-warning",
-        title: strings.invalidDataTitle,
-        body: "",
-        tone: "text-destructive",
-      };
-    }
-    return null;
-  });
+  const notice = $derived(viewNotice(source, node.type, size, strings));
   const reload = () => {
     thrown = null;
     attempt += 1;
@@ -124,20 +103,6 @@
   );
   const uid = $props.id();
   const pickMenuId = `${uid}-pick`;
-  const pickEntries = $derived.by((): readonly MenuEntry[] => {
-    const ask = mounted.pickAsk;
-    if (!ask) return [];
-    return ask.options.items.map((item, i) => ({
-      kind: "item",
-      key: pickKey(i),
-      label: item.label,
-      role: "menuitemradio",
-      checked: item.value === ask.options.selected,
-      ...(item.description ? { description: item.description } : {}),
-      ...(item.disabled ? { disabled: true } : {}),
-      onSelect: () => ask.answer(item.value),
-    }));
-  });
   const pickClosed = (reason: string) => {
     if (reason !== "select") mounted.pickAsk?.answer(null);
   };
@@ -241,7 +206,7 @@
     <PopupMenu
       id={pickMenuId}
       label={pickLabelOf(strings, mounted.pickAsk.options)}
-      entries={pickEntries}
+      entries={pickEntries(mounted.pickAsk)}
       anchor={mounted.pickAsk.anchor}
       initialKey={selectedPickKey(mounted.pickAsk.options)}
       opener={mounted.pickAsk.anchor}

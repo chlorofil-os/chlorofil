@@ -43,14 +43,12 @@ import {
 } from "@/core";
 import { cn } from "@/lib/cn";
 import { buttonBase, buttonVariant } from "@/shell-common/classes";
-import { fill } from "@/shell-common/strings";
+import { pickEntries, VIEW_BOX, viewNotice } from "@/shell-common/cardViewParts";
 import { invalidDataView } from "@/shell-common/invalidData";
-import type { MenuEntry } from "@/shell-common/menuEntries";
 import { recommendedOf, recommendedPlacement } from "@/shell-common/recommended";
 import {
   confirmShown,
   createPromptSlot,
-  pickKey,
   pickLabelOf,
   selectedPickKey,
 } from "@/shell-common/viewPrompts";
@@ -70,9 +68,6 @@ import { popupMenu } from "./menu";
 import { CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
 import { LazyView } from "./views";
-
-/** The view box: fills the frame's body; the container a DOM view gets has the same classes. */
-export const VIEW_BOX = "flex min-h-0 flex-1 flex-col";
 
 /** A shell element moved into an element a view handed over. */
 interface Portal<T = LayoutSpec> {
@@ -384,24 +379,8 @@ export class LitCardView extends ShellElement {
         </button>
       </div>`;
     }
-    const source = this.source;
-    const type = this.node.type;
-    const notice =
-      source?.kind === "unknown"
-        ? {
-            icon: "file-question",
-            title: fill(strings.unknownTypeTitle, { type }),
-            body: size === "full" ? fill(strings.unknownTypeBody, { type }) : "",
-            tone: "text-muted-foreground",
-          }
-        : source?.kind === "invalid" && size !== "full"
-          ? {
-              icon: "file-warning",
-              title: strings.invalidDataTitle,
-              body: "",
-              tone: "text-destructive",
-            }
-          : null;
+    const { source } = this;
+    const notice = source ? viewNotice(source, this.node.type, size, strings) : null;
     if (notice) {
       return html`<div
         data-chlorofil-card=${this.node.id}
@@ -489,24 +468,12 @@ export class LitCardView extends ShellElement {
     const ask = this.pickAsk;
     if (!ask) return nothing;
     const { strings } = this.shell.context.config;
-    const entries: readonly MenuEntry[] = ask.options.items.map((item, i) => ({
-      kind: "item",
-      key: pickKey(i),
-      label: item.label,
-      role: "menuitemradio",
-      checked: item.value === ask.options.selected,
-      ...(item.description ? { description: item.description } : {}),
-      ...(item.disabled ? { disabled: true } : {}),
-      onSelect: () => {
-        ask.answer(item.value);
-      },
-    }));
     return keyed(
       ask.key,
       popupMenu({
         id: this.pickMenuId,
         label: pickLabelOf(strings, ask.options),
-        entries,
+        entries: pickEntries(ask),
         anchor: ask.anchor,
         initialKey: selectedPickKey(ask.options),
         opener: ask.anchor,

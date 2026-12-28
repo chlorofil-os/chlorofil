@@ -44,7 +44,7 @@ import { Flash, inputChecked, inputValue, textButton } from "./dialogState";
 import { ShellElement, uniqueId } from "./element";
 import { CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
-import { VIEW_BOX } from "./CardView";
+import { VIEW_BOX } from "@/shell-common/cardViewParts";
 import { fieldsFormInto } from "./FieldsForm";
 import { LazyView } from "./views";
 

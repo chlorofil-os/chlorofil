@@ -33,6 +33,7 @@ import {
   type TileSpan,
 } from "@/core";
 import { useWorkspace } from "@/bindings/solid";
+import { VIEW_BOX } from "@/shell-common/cardViewParts";
 import { type ValueCell, tileSpanCell } from "@/shell-common/tiles";
 import {
   type HostSize,
@@ -313,9 +314,6 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
     },
   };
 }
-
-/** The view box: fills the frame's body; the container a DOM view gets has the same classes. */
-export const VIEW_BOX = "flex min-h-0 flex-1 flex-col";
 
 /** The recommended actions of a full view (DS §3.9): the actions, their placement, dismissed. */
 interface Recommended {

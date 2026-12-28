@@ -49,6 +49,7 @@ import {
   summaryBadgeTone,
   tileNumber,
 } from "@/shell-common/classes";
+import { ICON_VIEW_BOX } from "@/shell-common/cardViewParts";
 import { typeIconRef } from "@/shell-common/icons";
 import {
   iconTooltip,
@@ -179,7 +180,6 @@ function openChild(shell: LitShell, child: ChildIcon, event: MouseEvent): void {
   shell.stage.open(child.node.id, from);
 }
 
-const ICON_VIEW_BOX = "flex w-full flex-col items-center gap-1.5";
 
 /** The corner Open glyph (decision 208), with `chrome.openGlyph` only. */
 function openGlyph(shell: LitShell, title: string, cls: string): TemplateResult | typeof nothing {

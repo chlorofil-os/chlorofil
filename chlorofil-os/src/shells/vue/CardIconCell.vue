@@ -31,6 +31,7 @@ import {
   summaryBadge,
   summaryBadgeTone,
 } from "@/shell-common/classes";
+import { ICON_VIEW_BOX } from "@/shell-common/cardViewParts";
 import { typeIconRef } from "@/shell-common/icons";
 import { useTileDrag } from "./drag";
 import type { VueShell } from "./shell";
@@ -55,7 +56,6 @@ const { movable, dragging, nesting, trashing, listeners } = useTileDrag(
   () => props.icon.node.id,
 );
 const open = (event: MouseEvent) => openChild(props.shell, props.icon, event);
-const ICON_VIEW_BOX = "flex w-full flex-col items-center gap-1.5";
 </script>
 
 <template>
