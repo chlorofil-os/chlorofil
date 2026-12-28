@@ -3,6 +3,7 @@ import {
   type MouseEvent,
   type ReactNode,
   type RefObject,
+  useId,
   useLayoutEffect,
   useRef,
 } from "react";
@@ -13,12 +14,21 @@ import { activeFocusTarget } from "@/lib/dom";
 
 type ModalName =
   | {
-      /** id of the element naming the dialog. */
-      labelledBy: string;
+      /** The heading drawn first in the dialog, which names it. */
+      title: string;
+      labelledBy?: never;
       label?: never;
     }
   | {
-      /** The dialog's accessible name, when no visible heading names it. */ label: string;
+      /** id of the element naming the dialog, for a heading that does not come first or alone. */
+      labelledBy: string;
+      title?: never;
+      label?: never;
+    }
+  | {
+      /** The dialog's accessible name, when no visible heading names it. */
+      label: string;
+      title?: never;
       labelledBy?: never;
     };
 
@@ -65,6 +75,7 @@ export function Modal(props: ModalProps) {
  */
 function ModalDialog({
   onDismiss,
+  title,
   labelledBy,
   label,
   describedBy,
@@ -73,6 +84,7 @@ function ModalDialog({
   placement = "center",
   children,
 }: ModalProps) {
+  const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
@@ -150,13 +162,18 @@ function ModalDialog({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-labelledby={labelledBy}
+      aria-labelledby={title === undefined ? labelledBy : titleId}
       aria-label={label}
       aria-describedby={describedBy}
       onKeyDown={onKeyDown}
       onClick={onClick}
       className={cn(dialogPanel, dialogPlacement[placement], className)}
     >
+      {title === undefined ? null : (
+        <h2 id={titleId} className="text-lg font-semibold text-foreground">
+          {title}
+        </h2>
+      )}
       {children}
     </dialog>
   );

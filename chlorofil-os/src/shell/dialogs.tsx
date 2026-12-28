@@ -88,13 +88,14 @@ export function ImportDialog({
   onConfirm: (into: "new" | "current") => void;
 }) {
   const wording = pending ? importConfirm(strings, pending) : null;
-  const titleId = useId();
   const messageId = useId();
   return (
-    <Modal open={!!pending} onDismiss={onCancel} labelledBy={titleId} describedBy={messageId}>
-      <h2 id={titleId} className="text-lg font-semibold text-foreground">
-        {wording?.title ?? ""}
-      </h2>
+    <Modal
+      open={!!pending}
+      onDismiss={onCancel}
+      title={wording?.title ?? ""}
+      describedBy={messageId}
+    >
       <p id={messageId} className="mt-2 text-sm text-muted-foreground">
         {wording?.message ?? ""}
       </p>
@@ -128,13 +129,9 @@ export function NoticeDialog({
   closeLabel: string;
   onClose: () => void;
 }) {
-  const titleId = useId();
   const messageId = useId();
   return (
-    <Modal open={message !== null} onDismiss={onClose} labelledBy={titleId} describedBy={messageId}>
-      <h2 id={titleId} className="text-lg font-semibold text-foreground">
-        {title}
-      </h2>
+    <Modal open={message !== null} onDismiss={onClose} title={title} describedBy={messageId}>
       <p id={messageId} className="mt-2 break-words text-sm text-muted-foreground">
         {message}
       </p>
@@ -155,7 +152,6 @@ export function ShareFallbackDialog({
   strings: ShellStrings;
   onClose: () => void;
 }) {
-  const titleId = useId();
   const noteId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -165,13 +161,10 @@ export function ShareFallbackDialog({
     <Modal
       open={!!url}
       onDismiss={onClose}
-      labelledBy={titleId}
+      title={strings.copyLinkTitle}
       describedBy={noteId}
       initialFocusRef={inputRef}
     >
-      <h2 id={titleId} className="text-lg font-semibold text-foreground">
-        {strings.copyLinkTitle}
-      </h2>
       <input
         ref={inputRef}
         readOnly

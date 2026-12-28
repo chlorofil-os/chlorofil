@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useRef } from "react";
 import { type CardId, getCardType, selectNode } from "@/core";
 import { Button, Modal } from "@/components/ui";
 import { useWorkspaceTree } from "@/bindings/react";
@@ -22,7 +22,6 @@ export function CardSettings({
   onClose: () => void;
 }) {
   const tree = useWorkspaceTree();
-  const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const node = selectNode(tree, cardId);
   if (!node) return null;
@@ -30,10 +29,7 @@ export function CardSettings({
   const def = getCardType(node.type);
   const rows = settingsRows(config, tree, node);
   return (
-    <Modal open onDismiss={onClose} labelledBy={titleId} initialFocusRef={closeRef}>
-      <h2 id={titleId} className="text-lg font-semibold text-foreground">
-        {settingsTitle(node)}
-      </h2>
+    <Modal open onDismiss={onClose} title={settingsTitle(node)} initialFocusRef={closeRef}>
       {rows.length > 0 ? (
         <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
           {rows.map(({ row, label, value }) => (
