@@ -38,7 +38,6 @@ const submit = () => {
   <ModalDialog
     v-if="view"
     :labelled-by="titleId"
-    :dismissable="false"
     panel-class="flex w-full max-w-md flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-2xl"
   >
     <div :data-empty-tenant="view.tenantId" class="flex flex-col gap-4">

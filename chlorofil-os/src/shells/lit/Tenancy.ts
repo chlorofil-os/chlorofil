@@ -284,7 +284,6 @@ export class LitEmptyTenant extends ShellElement {
     </div>`;
     return html`<chlorofil-lit-modal
       .labelledBy=${this.titleId}
-      .dismissable=${false}
       .initialFocus=${() => this.querySelector<HTMLElement>("[data-empty-tenant] input")}
       .panelClass=${"flex w-full max-w-md flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-2xl"}
       .content=${content}

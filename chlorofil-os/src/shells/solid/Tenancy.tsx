@@ -244,7 +244,6 @@ export function EmptyTenantDialog(props: { shell: SolidShell }): JSX.Element {
       {(shown) => (
         <ModalDialog
           labelledBy={titleId}
-          dismissable={false}
           panelClass="flex w-full max-w-md flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-2xl"
           onDismiss={() => undefined}
         >
