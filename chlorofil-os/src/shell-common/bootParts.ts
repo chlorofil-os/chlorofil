@@ -99,8 +99,6 @@ export interface Boot {
    * workspace's, decision 267); `dispose` stops it after a last flush.
    */
   readonly persistence: Persistence;
-  /** Storage could not be read: run with the initial workspace and the save-failure banner. */
-  readonly unavailable: boolean;
   /**
    * Trash items the purge after load removed (spec 05-shell §4.6), for the shell's announcement.
    */

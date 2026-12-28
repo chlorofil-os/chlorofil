@@ -87,6 +87,7 @@ import {
 import { rootMembers, selfMembers, tenantMembers } from "./members";
 import { registerNotifyTools } from "./tools/notifyTools";
 import { registerWatchTools } from "./tools/watchTools";
+import { followWatches } from "./watches";
 
 /** At most this many loaded workspaces by default (decision 105). */
 const MAX_LOADED = 5;
@@ -131,39 +132,13 @@ function activeAudit(
 }
 
 /**
- * Boots the workspaces of `options.directory` (decisions 105–108, 250; default the local
- * directory, or the backend's with `backend`). The user and its tenants come from the directory
- * (`principal`, absent = `LOCAL_USER` in `LOCAL_TENANT`, decision 248). The directory is listed (an
- * empty one gets a first workspace, which `seed` runs for, 108, also when the directory created
- * it with an empty root, decision 267; without a backend `seed` also runs for the only listed
- * workspace when nothing valid is stored for it, as on a fixed directory; the first workspace
- * keeps its root's initial title, which then names its entry); the last active workspace on this
- * device is loaded and active. Each load runs the root-type check, the seed rule and the trash
- * purge on its slice (spec 09-architecture §5, 05-shell §4.6; the hourly purge of the active
- * one goes through the registry, so the shell announces it like any tool call) and starts its
- * persistence loop, live only while active. The switch (`workspace.directory.open`) flushes the
- * active slice (refused when that fails), stops a running assistant turn, loads the target if
- * needed, pulls it (its adapter's `setLive(true)`), idles the one it leaves (which still pushes its
- * outbox) and then activates; slices beyond `maxLoaded` are unloaded, least recently active first,
- * never the active one or one with anything unsaved (105); `order` holds the loaded ids, least
- * recently active first. Registry calls bind to the workspace active when they start
- * (`createCallBinding`) and stamp the active workspace's backend user (`services.me`, else
- * `local`); each workspace has its own audit log and its root type from its entry (decision 298).
- * The boot's `persistence` is the active workspace's loop as the shells use it (flush before
- * export and import, conflicts). A workspace whose adapter reports `gone` (decision 314), or that a
- * re-listing of a directory with tenant operations no longer holds (lost access, decision 252), is
- * dropped: its slice stops without a flush (a deleted one's audit log goes), an active one moves
- * to the most recently opened remaining workspace with "This workspace was deleted" / "You no
- * longer have access", its entry leaves the directory and the id is never loaded again in this
- * page. The tenant switch (`workspace.tenant.open`, decision 313) flushes every loaded slice
- * (`notSaved`), unloads them and opens the tenant's last active workspace; a principal change that
- * drops the active tenant switches to the directory's tenant, else the first remaining one (no
- * lost-access notice when it leaves `local`, decision 321). A tenant left without workspaces
- * (a switch into an empty one, its last one dropped) has none active (`tenantEmptied`, decision
- * 319, the shell's empty state) until a create opens one or a re-listing brings some back, which
- * opens the most recently opened.
- * The tenant and member tools (decisions 315, 316) run on the directory's tenant operations and
- * the loaded workspaces' share APIs.
+ * Boots the workspaces of `options.directory` (decisions 105–108, 250; default the local directory,
+ * or the backend's with `backend`): lists them, loads the last active one and activates it. Switches,
+ * drops and tenant switches run one after the other (`queued`), and registry calls bind to the
+ * workspace active when they start. Slices beyond `maxLoaded` are unloaded, least recently active
+ * first, never one with anything unsaved. A workspace that is deleted or that a listing no longer
+ * holds is dropped for good (decisions 252, 314); a tenant left without workspaces has none active
+ * (`tenantEmptied`, decision 319).
  */
 export async function bootWorkspaces(
   options: BootOptions,
@@ -246,15 +221,20 @@ export async function bootWorkspaces(
     return slice.persistence.isDirty() || (sync?.pending ?? 0) > 0 || sync?.state === "syncing";
   };
 
+  /** Stops `slice` and lets it go: `dispose` saves what it holds, `discard` does not. */
+  const closeSlice = (slice: Slice, how: "dispose" | "discard") => {
+    slice.persistence[how]();
+    slice.stop();
+    slices.delete(slice.id);
+    order.splice(order.indexOf(slice.id), 1);
+  };
+
   /** Unloads slices beyond `maxLoaded` (never one in `keep` or `busy`). */
   const unloadExtra = (keep: ReadonlySet<WorkspaceId>) => {
     for (const id of slicesToUnload(order, maxLoaded, keep, busy)) {
       const slice = slices.get(id);
       if (!slice) continue;
-      slice.persistence.dispose();
-      slice.stop();
-      slices.delete(id);
-      order.splice(order.indexOf(id), 1);
+      closeSlice(slice, "dispose");
       root.dispatch({ type: "workspaceUnloaded", workspaceId: id });
     }
   };
@@ -374,6 +354,18 @@ export async function bootWorkspaces(
       .catch(() => undefined);
   };
   followPrincipal();
+  const switched = () => {
+    for (const listener of [...switchListeners]) listener();
+  };
+  /** What follows once the root store has `slice` as the active one. */
+  const activated = (slice: Slice, at: string) => {
+    directory.setLastActive(slice.id, at);
+    order.splice(order.indexOf(slice.id), 1);
+    order.push(slice.id);
+    storage.set(slice.storage);
+    followPrincipal();
+    switched();
+  };
 
   let switching: Promise<unknown> = Promise.resolve();
   /** Runs `step` after every switch, drop and tenant switch queued before it. */
@@ -400,12 +392,7 @@ export async function bootWorkspaces(
     void from?.persistence.setLive(false);
     const at = new Date().toISOString();
     root.dispatch({ type: "activate", workspaceId: id, at });
-    directory.setLastActive(id, at);
-    order.splice(order.indexOf(id), 1);
-    order.push(id);
-    storage.set(target.storage);
-    followPrincipal();
-    for (const listener of [...switchListeners]) listener();
+    activated(target, at);
     unloadExtra(new Set([id]));
     return true;
   };
@@ -438,14 +425,9 @@ export async function bootWorkspaces(
 
   /** Every slice stopped and tenant `tenantId` active without a workspace (decision 319). */
   const emptyNow = (tenantId: TenantId = root.getState().activeTenant) => {
-    for (const slice of [...slices.values()]) {
-      slice.persistence.dispose();
-      slice.stop();
-      slices.delete(slice.id);
-    }
-    order.splice(0, order.length);
+    for (const slice of [...slices.values()]) closeSlice(slice, "dispose");
     root.dispatch({ type: "tenantEmptied", tenantId });
-    for (const listener of [...switchListeners]) listener();
+    switched();
   };
 
   /**
@@ -461,10 +443,7 @@ export async function bootWorkspaces(
     return queued(async () => {
       const slice = slices.get(id);
       if (slice) {
-        slice.persistence.discard();
-        slice.stop();
-        slices.delete(id);
-        order.splice(order.indexOf(id), 1);
+        closeSlice(slice, "discard");
         if (kind === "deleted") {
           try {
             slice.storage.audit.clear();
@@ -542,12 +521,8 @@ export async function bootWorkspaces(
     }
     await target.persistence.setLive(true);
     for (const other of [...slices.values()]) {
-      if (other.id === entry.id) continue;
-      other.persistence.dispose();
-      other.stop();
-      slices.delete(other.id);
+      if (other.id !== entry.id) closeSlice(other, "dispose");
     }
-    order.splice(0, order.length, entry.id);
     const at = new Date().toISOString();
     root.dispatch({
       type: "tenantActivate",
@@ -556,10 +531,7 @@ export async function bootWorkspaces(
       workspaceId: entry.id,
       at,
     });
-    directory.setLastActive(entry.id, at);
-    storage.set(target.storage);
-    followPrincipal();
-    for (const listener of [...switchListeners]) listener();
+    activated(target, at);
     return true;
   };
   /** The tenant switch (decision 313); queued with the workspace switches. */
@@ -611,12 +583,7 @@ export async function bootWorkspaces(
         throw error;
       }
       const slice = slices.get(id);
-      if (slice) {
-        slice.persistence.discard();
-        slice.stop();
-        slices.delete(id);
-        order.splice(order.indexOf(id), 1);
-      }
+      if (slice) closeSlice(slice, "discard");
       root.dispatch({ type: "workspaceRemoved", workspaceId: id });
       dropped.delete(id);
       await listed();
@@ -683,13 +650,10 @@ export async function bootWorkspaces(
     backend
       ? {
           available: () => services()?.notifications.available() ?? false,
-          watches: {
-            get: () => needServices().notifications.watches.get(),
-            subscribe: (listener) => needServices().notifications.watches.subscribe(listener),
-            refresh: () => needServices().notifications.watches.refresh(),
-            put: (cardId, subtree) => needServices().notifications.watches.put(cardId, subtree),
-            remove: (watchId) => needServices().notifications.watches.remove(watchId),
-          },
+          watches: followWatches(
+            () => services()?.notifications.watches,
+            (listener) => storage.subscribe(() => listener()),
+          ),
         }
       : null,
   );
@@ -746,22 +710,17 @@ export async function bootWorkspaces(
   const offGone = root.subscribe(watchGone);
   watchGone();
 
+  const current = () => slices.get(root.getState().active)?.persistence;
   const persistence: Persistence = {
-    flush: () => slices.get(root.getState().active)?.persistence.flush() ?? Promise.resolve(false),
-    resolveConflict: (id, keep) =>
-      slices.get(root.getState().active)?.persistence.resolveConflict(id, keep),
-    replaced: () => slices.get(root.getState().active)?.persistence.replaced(),
+    flush: () => current()?.flush() ?? Promise.resolve(false),
+    resolveConflict: (id, keep) => current()?.resolveConflict(id, keep),
+    replaced: () => current()?.replaced(),
     dispose: () => {
-      for (const slice of slices.values()) {
-        slice.persistence.dispose();
-        slice.stop();
-      }
-      slices.clear();
+      for (const slice of [...slices.values()]) closeSlice(slice, "dispose");
     },
-    isDirty: () => slices.get(root.getState().active)?.persistence.isDirty() ?? false,
+    isDirty: () => current()?.isDirty() ?? false,
     discard: () => undefined,
-    setLive: (live) =>
-      slices.get(root.getState().active)?.persistence.setLive(live) ?? Promise.resolve(),
+    setLive: (live) => current()?.setLive(live) ?? Promise.resolve(),
   };
 
   /**
@@ -836,7 +795,6 @@ export async function bootWorkspaces(
     audit,
     storage: first.storage,
     persistence,
-    unavailable: false,
     purged,
     dispose,
     assistantScope,
