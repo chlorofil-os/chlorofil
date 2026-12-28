@@ -68,7 +68,7 @@ export function MovePicker({
                   const next = picker.modeKey(e.key);
                   if (!next) return;
                   e.preventDefault();
-                  modeRefs.current[PICKER_MODES.indexOf(next)]?.focus();
+                  modeRefs.current[PICKER_MODES.findIndex((m) => m === next)]?.focus();
                 }}
                 className={cn(
                   "rounded-sm px-3 py-1 text-sm font-medium transition-colors",

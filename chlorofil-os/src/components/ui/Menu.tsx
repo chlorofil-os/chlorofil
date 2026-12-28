@@ -151,7 +151,8 @@ export function Menu({
     }),
   );
   const { submenu } = useControllerSnapshot(controller);
-  const subEntry = submenu === null ? undefined : itemsOf(entries).find(({ key }) => key === submenu);
+  const subEntry =
+    submenu === null ? undefined : itemsOf(entries).find(({ key }) => key === submenu);
   const subItem =
     submenu === null
       ? null

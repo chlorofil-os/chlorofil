@@ -1,10 +1,4 @@
-import {
-  type ReactNode,
-  type RefObject,
-  useId,
-  useLayoutEffect,
-  useRef,
-} from "react";
+import { type ReactNode, type RefObject, useId, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { dialogPanel, dialogPlacement } from "@/shell-common/classes";
 import { focusInitial, modalKeydown, onBackdrop } from "@/shell-common/modalKeys";
