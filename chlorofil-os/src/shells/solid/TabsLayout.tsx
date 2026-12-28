@@ -45,12 +45,11 @@ import {
   activateAddedCall,
   activateTabCall,
   closeTab,
-  nextTabId,
   partitionTabs,
   type TabItem,
   tabsModelOf,
-  tabsThatFit,
 } from "@/shell-common/tabsLayout";
+import { fitTabs, tabStripKey } from "@/shell-common/tabStrip";
 import { Keyed, KeyedFor } from "./dom";
 import { useMenuButton } from "./menu";
 import { cardTypesAccessor, toolsAccessor } from "./reactive";
@@ -108,23 +107,7 @@ export function TabsLayout(props: {
   const measure = () => {
     const strip = stripEl();
     const row = measureEl();
-    if (!strip || !row) return;
-    const cells = Array.from(row.children) as HTMLElement[];
-    const more = cells.pop();
-    const style = getComputedStyle(strip);
-    const gap = parseFloat(style.columnGap) || 0;
-    const add = addEl();
-    const plus = add ? add.offsetWidth + gap : 0;
-    const available =
-      strip.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - plus;
-    setMaxVisible(
-      tabsThatFit(
-        cells.map((cell) => cell.offsetWidth),
-        available,
-        (more?.offsetWidth ?? 0) + gap,
-        gap,
-      ),
-    );
+    if (strip && row) setMaxVisible(fitTabs(strip, row, addEl()));
   };
 
   createEffect(() => {
@@ -149,41 +132,7 @@ export function TabsLayout(props: {
     const activate = activateAddedCall(store.getState().tree, props.ownerId, id);
     if (activate) void runLayoutCall(registry, strings, activate);
   };
-  const onKeyDown = (event: KeyboardEvent) => {
-    const target =
-      event.target instanceof HTMLElement
-        ? event.target.closest<HTMLElement>('[role="tab"]')
-        : null;
-    if (!target) return;
-    const currentId = target.getAttribute("data-layout-item");
-    if (!currentId) return;
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      const prevId = nextTabId(visible(), currentId, "prev");
-      if (prevId) stripEl()?.querySelector<HTMLElement>(`[data-layout-item="${prevId}"]`)?.focus();
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      const nextId = nextTabId(visible(), currentId, "next");
-      if (nextId) stripEl()?.querySelector<HTMLElement>(`[data-layout-item="${nextId}"]`)?.focus();
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      const homeId = nextTabId(visible(), currentId, "home");
-      if (homeId) stripEl()?.querySelector<HTMLElement>(`[data-layout-item="${homeId}"]`)?.focus();
-    } else if (event.key === "End") {
-      event.preventDefault();
-      const endId = nextTabId(visible(), currentId, "end");
-      if (endId) stripEl()?.querySelector<HTMLElement>(`[data-layout-item="${endId}"]`)?.focus();
-    } else if (event.key === "Enter" || event.key === " ") {
-      if (event.target instanceof HTMLElement && event.target.closest("[data-tab-close]")) return;
-      event.preventDefault();
-      const tab = visible().find((item) => item.id === currentId);
-      if (tab) onActivate(tab);
-    } else if (event.key === "Delete" || event.key === "Backspace") {
-      event.preventDefault();
-      const tab = visible().find((item) => item.id === currentId);
-      if (tab) onClose(tab);
-    }
-  };
+  const onKeyDown = (event: KeyboardEvent) => tabStripKey(event, visible(), onActivate, onClose);
 
   const moreButton = useMenuButton();
   const moreEntries = (): MenuEntry[] =>

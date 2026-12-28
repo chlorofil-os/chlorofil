@@ -34,12 +34,11 @@
     activateAddedCall,
     activateTabCall,
     closeTab,
-    nextTabId,
     partitionTabs,
     type TabItem,
     tabsModelOf,
-    tabsThatFit,
   } from "@/shell-common/tabsLayout";
+  import { fitTabs, tabStripKey } from "@/shell-common/tabStrip";
   import { useMenuButton } from "./menu.svelte";
   import { cardTypesCurrent, toolsCurrent, workspaceCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
@@ -100,19 +99,7 @@
     const row = measureRef;
     if (!strip || !row) return;
     const measure = () => {
-      const cells = Array.from(row.children) as HTMLElement[];
-      const more = cells.pop();
-      const style = getComputedStyle(strip);
-      const gap = parseFloat(style.columnGap) || 0;
-      const plus = addRef ? addRef.offsetWidth + gap : 0;
-      const available =
-        strip.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - plus;
-      maxVisible = tabsThatFit(
-        cells.map((c) => c.offsetWidth),
-        available,
-        (more?.offsetWidth ?? 0) + gap,
-        gap,
-      );
+      maxVisible = fitTabs(strip, row, addRef);
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -129,39 +116,7 @@
     const activate = activateAddedCall(store.getState().tree, ownerId, id);
     if (activate) void runLayoutCall(registry, strings, activate);
   };
-  const onKeydown = (e: KeyboardEvent) => {
-    const target =
-      e.target instanceof HTMLElement ? e.target.closest<HTMLElement>('[role="tab"]') : null;
-    if (!target) return;
-    const currentId = target.getAttribute("data-layout-item");
-    if (!currentId) return;
-    if (e.key === "ArrowLeft") {
-      e.preventDefault();
-      const prevId = nextTabId(visible, currentId, "prev");
-      if (prevId) stripRef?.querySelector<HTMLElement>(`[data-layout-item="${prevId}"]`)?.focus();
-    } else if (e.key === "ArrowRight") {
-      e.preventDefault();
-      const nextId = nextTabId(visible, currentId, "next");
-      if (nextId) stripRef?.querySelector<HTMLElement>(`[data-layout-item="${nextId}"]`)?.focus();
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      const homeId = nextTabId(visible, currentId, "home");
-      if (homeId) stripRef?.querySelector<HTMLElement>(`[data-layout-item="${homeId}"]`)?.focus();
-    } else if (e.key === "End") {
-      e.preventDefault();
-      const endId = nextTabId(visible, currentId, "end");
-      if (endId) stripRef?.querySelector<HTMLElement>(`[data-layout-item="${endId}"]`)?.focus();
-    } else if (e.key === "Enter" || e.key === " ") {
-      if (e.target instanceof HTMLElement && e.target.closest("[data-tab-close]")) return;
-      e.preventDefault();
-      const tab = visible.find((t) => t.id === currentId);
-      if (tab) onActivate(tab);
-    } else if (e.key === "Delete" || e.key === "Backspace") {
-      e.preventDefault();
-      const tab = visible.find((t) => t.id === currentId);
-      if (tab) onClose(tab);
-    }
-  };
+  const onKeydown = (event: KeyboardEvent) => tabStripKey(event, visible, onActivate, onClose);
 
   const moreButton = useMenuButton();
   const moreEntries = (): MenuEntry[] =>
