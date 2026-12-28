@@ -535,8 +535,8 @@ export function Shell({
       {open.picker ? (
         <MovePicker
           key={open.picker.key}
+          shell={shellContext}
           request={open.picker}
-          actions={actions}
           onClose={() => dialogs.close("picker")}
         />
       ) : null}
