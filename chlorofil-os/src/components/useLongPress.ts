@@ -6,6 +6,8 @@ import {
   useRef,
   useState,
 } from "react";
+import type { CardId } from "@/core";
+import type { CardActions } from "@/components/cardActions";
 import { useLatest } from "@/components/hooks";
 import { isContextMenuKey, keepsNativeContextMenu } from "@/lib/dom";
 import { createLongPress, type PressPoint, type PressPointer } from "@/shell-common/menuController";
@@ -106,5 +108,12 @@ export function useContextMenuTriggers(
       },
     }),
     [longPress, latest],
+  );
+}
+
+/** The context-menu triggers that open card `id`'s menu. */
+export function useCardMenuTriggers(id: CardId, actions: CardActions): ContextMenuTriggers {
+  return useContextMenuTriggers((opener, at) =>
+    actions.openMenu({ cardId: id, opener, trigger: "context", ...(at ? { at } : {}) }),
   );
 }

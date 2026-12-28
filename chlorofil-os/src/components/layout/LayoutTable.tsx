@@ -4,7 +4,7 @@ import { selectReadOnly, type WorkspaceState } from "@/core";
 import { useCommandRegistry, useWorkspace } from "@/bindings/react";
 import type { CardActions } from "@/components/cardActions";
 import { SummaryBadge } from "@/components/ui";
-import { useContextMenuTriggers } from "@/components/useLongPress";
+import { useCardMenuTriggers } from "@/components/useLongPress";
 import {
   fieldCheckbox,
   fieldInput,
@@ -130,9 +130,7 @@ function TableRow({
   const registry = useCommandRegistry();
   const readOnly = useWorkspace((s) => selectReadOnly(s, item.id));
   const selected = selection.selected.includes(item.id);
-  const menu = useContextMenuTriggers((opener, at) =>
-    actions.openMenu({ cardId: item.id, opener, trigger: "context", ...(at ? { at } : {}) }),
-  );
+  const menu = useCardMenuTriggers(item.id, actions);
   const open = () => actions.focus(item.id);
   return (
     <tr

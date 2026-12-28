@@ -6,7 +6,7 @@ import { CardMenuButton } from "@/components/card/CardToolbar";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { typeIconFor } from "@/components/typeIcon";
 import { SummaryBadge } from "@/components/ui";
-import { useContextMenuTriggers } from "@/components/useLongPress";
+import { useCardMenuTriggers } from "@/components/useLongPress";
 import { binDetails } from "@/shell-common/binFacts";
 import { layoutRow, layoutRows, layoutRowTitle } from "@/shell-common/classes";
 import type { LayoutItem } from "@/shell-common/layouts";
@@ -69,9 +69,7 @@ const LayoutRow = memo(function LayoutRow({
   const { id, node, read } = item;
   const Icon = typeIconFor(node);
   const readOnly = useWorkspace((state) => selectReadOnly(state, id));
-  const menu = useContextMenuTriggers((opener, at) =>
-    actions.openMenu({ cardId: id, opener, trigger: "context", ...(at ? { at } : {}) }),
-  );
+  const menu = useCardMenuTriggers(id, actions);
   const open = () => actions.focus(id);
   const { summary } = read;
   const line = summary.text ?? summary.status?.label ?? "";

@@ -26,7 +26,7 @@ import {
   cardPreviewTitleCell,
 } from "@/shell-common/classes";
 import { cn } from "@/lib/cn";
-import { iconTooltip, localDateTime, shortWhen, typeNameOf } from "@/shell-common/strings";
+import { localDateTime, shortWhen, typeNameOf } from "@/shell-common/strings";
 import { TrashDropOverlay } from "./TrashDropOverlay";
 import { useChildOpener } from "./useChildOpener";
 
@@ -70,17 +70,7 @@ function ListRow({
   return (
     <div {...o.frame} className={cn(cardPreviewRow, o.frameState)}>
       {o.trashing ? <TrashDropOverlay label={actions.config.strings.dropToTrash} /> : null}
-      <button
-        type="button"
-        data-chlorofil-card={node.id}
-        aria-label={o.label}
-        aria-disabled={o.openWhy !== null ? "true" : undefined}
-        title={o.openWhy ?? iconTooltip(o.shown, node.title)}
-        aria-description={o.openWhy ?? undefined}
-        {...o.menuTriggers}
-        onClick={o.onClick}
-        className={cardPreviewButton}
-      >
+      <button {...o.button} className={cardPreviewButton}>
         <span className={cn(cardPreviewIcon, o.trashing && dangerIcon)}>
           <Icon size={16} />
         </span>
@@ -152,17 +142,7 @@ function TableRow({
     <tr {...o.frame} className={cn(cardPreviewTableRow, o.frameState)}>
       <td className={cardPreviewTitleCell}>
         {o.trashing ? <TrashDropOverlay label={actions.config.strings.dropToTrash} /> : null}
-        <button
-          type="button"
-          data-chlorofil-card={node.id}
-          aria-label={o.label}
-          aria-disabled={o.openWhy !== null ? "true" : undefined}
-          title={o.openWhy ?? iconTooltip(o.shown, node.title)}
-          aria-description={o.openWhy ?? undefined}
-          {...o.menuTriggers}
-          onClick={o.onClick}
-          className={cardPreviewRowButton}
-        >
+        <button {...o.button} className={cardPreviewRowButton}>
           {node.title}
         </button>
       </td>

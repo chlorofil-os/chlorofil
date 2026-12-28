@@ -14,6 +14,7 @@ import type { CardActions } from "@/components/cardActions";
 import { useExitCopy, useTitleBinding } from "@/components/hooks";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { typeIconFor } from "@/components/typeIcon";
+import { useCardMenuTriggers } from "@/components/useLongPress";
 import { EditableText } from "@/components/ui";
 import {
   cardToolbar,
@@ -112,10 +113,8 @@ export const CardThumbnail = memo(function CardThumbnail({
   const pressOnNoDrag = useRef(false);
   const frameRef = useRef<HTMLElement>(null);
   useExitCopy(frameRef);
-  const { movable, menuTriggers, dragging, nesting, trashing, source, target } = useTileDrag(
-    node,
-    actions,
-  );
+  const menuTriggers = useCardMenuTriggers(node.id, actions);
+  const { movable, dragging, nesting, trashing, source, target } = useTileDrag(node, actions);
   const selected = useInSelection(node.id);
   const span = useMemo(
     () => ({ cols, rows, shape, ...(breakpoint ? { breakpoint } : {}) }),
@@ -251,7 +250,8 @@ const DockedTile = memo(function DockedTile({
   const uid = showsCardId(config, node) ? node.id : undefined;
   const titleId = useId();
   const badgeId = useId();
-  const { menuTriggers, nesting, trashing, target } = useTileDrag(node, actions);
+  const menuTriggers = useCardMenuTriggers(node.id, actions);
+  const { nesting, trashing, target } = useTileDrag(node, actions);
   const frameRef = useRef<HTMLElement>(null);
   useExitCopy(frameRef);
   const selected = useInSelection(node.id);

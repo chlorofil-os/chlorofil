@@ -145,15 +145,8 @@ function CardIcon({
     >
       {o.trashing ? <TrashDropOverlay label={actions.config.strings.dropToTrash} /> : null}
       <button
-        type="button"
-        data-chlorofil-card={node.id}
+        {...o.button}
         data-layout-item={selected !== undefined ? node.id : undefined}
-        aria-label={o.label}
-        aria-disabled={o.openWhy !== null ? "true" : undefined}
-        title={o.openWhy ?? undefined}
-        aria-description={o.openWhy ?? undefined}
-        {...o.menuTriggers}
-        onClick={o.onClick}
         className={cardIconButton}
       >
         <IconViewHost
