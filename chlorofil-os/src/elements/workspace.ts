@@ -65,6 +65,8 @@ import { switcherPart } from "./switcher";
 import { openManageWorkspaces } from "./workspaces";
 import { followEmptyTenant } from "./tenancy";
 import type { StageFocus } from "@/shell-common/stageController";
+import { nothingFocused } from "@/lib/dom";
+import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
 
 export const WORKSPACE_TAG = "chlorofil-workspace";
 
@@ -674,7 +676,15 @@ export class ChlorofilWorkspace extends ElementBase {
     stops.push(inbox.subscribe(drawBell), inbox.start(), () => bell?.part.dispose());
     stops.push(
       drawShellDialogs(shell, frame, (id) => stage.viewHost(id)),
-      watch(store, (state) => selectShellLayout(state, layout), arrange),
+      watch(
+        store,
+        (state) => selectShellLayout(state, layout),
+        (next) => {
+          arrange(next);
+          if (!nothingFocused()) return;
+          menu.querySelector<HTMLElement>(`[${WORKSPACE_MENU_BUTTON_ATTR}]`)?.focus();
+        },
+      ),
       stageController.start(),
       stageController.subscribe(() => {
         const { focusId } = stageController.snapshot();
