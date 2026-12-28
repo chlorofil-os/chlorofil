@@ -516,13 +516,6 @@ export function Shell({
           <LayoutBody shellLayout={shellLayout} />
         </ShellModelContext.Provider>
       )}
-          bottomDock={
-            bottomDockController ? (
-              <DockedCard controller={bottomDockController} actions={actions} overlay={false} />
-            ) : null
-          }
-        />
-      )}
       {openMenu ? (
         <CardMenu
           request={openMenu}
