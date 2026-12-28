@@ -81,7 +81,7 @@ export function mountChlorofil(element: HTMLElement, options: MountOptions = {})
   root.render(
     <StrictMode>
       <WorkspaceProvider boot={boot} options={options} assistant={assistant} holds={holds}>
-        <Shell options={options} assistant={assistant} />
+        {(shell) => <Shell shell={shell} chrome={options.chrome} />}
       </WorkspaceProvider>
     </StrictMode>,
   );

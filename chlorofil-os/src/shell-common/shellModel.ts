@@ -181,6 +181,8 @@ export interface ShellPage {
   readonly dock: DockFocus;
   /** Runs `focus`, a hash change's focus change in a zoom; resolves once it is rendered. */
   readonly show: (focus: () => void) => Promise<void>;
+  /** What the hash sync reveals a leaf with; default the stage controller's `reveal`. */
+  readonly reveal?: (id: CardId) => void;
   /** Moves keyboard focus after a notification from the inbox opened its card. */
   readonly inboxOpened?: () => void;
   /** Starts what the page itself needs while the shell is attached; returns the stop. */
@@ -363,7 +365,7 @@ export function createShellModel(
           ? { onSettings: () => dialogs.showSheet("notifications") }
           : {}),
         navigate: (id, focus) => stage.navigate(id, () => page.show(focus)),
-        onReveal: stage.reveal,
+        onReveal: page.reveal ?? stage.reveal,
       });
     let stopHash = hash ? syncHash() : null;
     const offersChanged = () => {
