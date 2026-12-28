@@ -6,13 +6,13 @@
  * arguments as formatted JSON, strings cut at 200 characters with a "Show all" toggle. Cancel is
  * the default button; closing in any other way declines. Mounted once per request (keyed), so
  * the disclosure starts closed for each. Every word is the shell's `strings`
- * (shell-common/confirm.ts through dialogs.ts `toolConfirmText`).
+ * (shell-common/confirm.ts through dialogParts.ts).
  */
 import { computed, type PropType, ref } from "vue";
 import type { ConfirmAnswer, ConfirmRequest } from "@/core";
 import { cn } from "@/lib/cn";
 import { focusRing, scrollArea } from "@/shell-common/classes";
-import { textButton, toolConfirmText } from "./dialogs";
+import { textButton, toolConfirmText } from "@/shell-common/dialogParts";
 import type { VueShell } from "./shell";
 import ConfirmDialog from "./ConfirmDialog.vue";
 
@@ -22,7 +22,7 @@ const props = defineProps({
 });
 const emit = defineEmits<{ answer: [confirmed: ConfirmAnswer] }>();
 const { strings } = props.shell.context.config;
-const text = computed(() => toolConfirmText(props.shell, props.request));
+const text = computed(() => toolConfirmText(props.shell.context, props.request));
 const showAll = ref(false);
 const detailsOpen = ref(false);
 const onToggle = (event: Event) => {

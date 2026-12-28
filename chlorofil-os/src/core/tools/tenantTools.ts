@@ -1,20 +1,15 @@
 /**
- * The tenant and member tools (spec 07-commands §5.1, decisions 253, 315, 316):
- * `workspace.tenant.list`, `.get`, `.open` (the tenant switch) and `.create` (feature
- * `tenantCreate`), and `workspace.members.list`, `.invite`, `.setRole`, `.remove` on a workspace's
- * root grants or a tenant's members. They work through the boot's `TenantLifecycle`, need no shell,
- * change no tree (so they write no local audit entry) and are not undoable. A backend refusal maps
- * by its problem type: `last-owner` `lastOwner`, `last-admin` `lastAdmin`, `not-member`
- * `notMember`, `forbidden` `notAllowed`, any other `refused` `{ problem }`; a network failure is
- * `failed`.
+ * The tenant and member tools (spec 07-commands §5.1). They work through the boot's
+ * `TenantLifecycle` and need no shell; they change no tree, so they write no audit entry and are not
+ * undoable.
  */
 import type { CommandRegistry } from "../commandTypes";
 import type { JsonObject } from "../jsonSchema";
 import type { WorkspaceId } from "../model";
-import { type Refusal, refuse } from "../refusal";
-import { ToolError } from "../toolResults";
+import { allowed, isRefusal, type Refusal, refuse } from "../refusal";
+import { must, ToolError } from "../toolResults";
 import type { MemberEntry, TenantEntry, TenantId, WorkspacesStore } from "../workspaces";
-import { WORKSPACE_NOT_FOUND } from "./directoryTools";
+import { NOT_MEMBER, WORKSPACE_NOT_FOUND } from "./directoryTools";
 import { DESTRUCTIVE, IDEMPOTENT, MUTATING, READ_ONLY } from "./common";
 import { via } from "./requestRefusal";
 
@@ -50,7 +45,7 @@ export interface TenantLifecycle {
   readonly members: (target: MemberScope) => MemberClient | Refusal;
 }
 
-export const NOT_MEMBER = refuse("notMember", "You are not a member of this tenant");
+export { NOT_MEMBER };
 const NO_TENANT_CREATE = refuse("refused", "This backend does not create tenants", {
   problem: "urn:chlorofil:problem:not-implemented",
 });
@@ -119,9 +114,6 @@ export function registerTenantTools(
     role: tenant.role,
     ...(tenant.id === root.getState().activeTenant ? { active: true } : {}),
   });
-  const fail = (result: true | Refusal) => {
-    if (result !== true) throw new ToolError(result);
-  };
 
   /** The scope a call names, its default the active workspace or tenant; or the refusal. */
   const targetOf = (args: {
@@ -142,9 +134,8 @@ export function registerTenantTools(
   };
   const clientOf = (args: Parameters<typeof targetOf>[0]): MemberClient | Refusal => {
     const target = targetOf(args);
-    return "kind" in target ? target : lifecycle.members(target);
+    return isRefusal(target) ? target : lifecycle.members(target);
   };
-  const isRefusal = (value: MemberClient | Refusal): value is Refusal => "kind" in value;
   const roleFits = (scope: "workspace" | "tenant", role: string): true | Refusal =>
     (scope === "workspace" ? WORKSPACE_ROLES : TENANT_ROLES).includes(role)
       ? true
@@ -164,10 +155,14 @@ export function registerTenantTools(
     if (isRefusal(client)) return client;
     return client[write] ? true : NO_MEMBERS;
   };
-  const requireClient = (args: Parameters<typeof targetOf>[0]): MemberClient => {
-    const client = clientOf(args);
-    if (isRefusal(client)) throw new ToolError(client);
-    return client;
+  /** The write `writable` allowed. */
+  const writeOf = <W extends "invite" | "setRole" | "remove">(
+    args: Parameters<typeof targetOf>[0],
+    write: W,
+  ): NonNullable<MemberClient[W]> => {
+    const method = must(clientOf(args))[write];
+    if (!method) throw new ToolError(NO_MEMBERS);
+    return method;
   };
 
   const offs = [
@@ -227,7 +222,7 @@ export function registerTenantTools(
       exposedTo: ["ui"],
       canCall: ({ tenantId }) => member(tenantId),
       handler: async ({ tenantId }) => {
-        fail(await lifecycle.open(tenantId));
+        must(await lifecycle.open(tenantId));
         return { tenantId };
       },
     }),
@@ -251,7 +246,7 @@ export function registerTenantTools(
       handler: async ({ name, open }) => {
         const tenant = await via(() => lifecycle.create(name));
         await lifecycle.principal().catch(() => undefined);
-        if (open !== false) fail(await lifecycle.open(tenant.id));
+        if (open !== false) must(await lifecycle.open(tenant.id));
         return { tenant: tenantOut(tenant) };
       },
     }),
@@ -274,11 +269,10 @@ export function registerTenantTools(
       annotations: READ_ONLY,
       exposedTo: ["ui", "assistant"],
       canCall: (args) => {
-        const client = clientOf(args);
-        return isRefusal(client) ? client : true;
+        return allowed(clientOf(args));
       },
       handler: async (args) => {
-        const members = await via(() => requireClient(args).list());
+        const members = await via(() => must(clientOf(args)).list());
         return { members: members.map(memberOut) };
       },
     }),
@@ -301,11 +295,7 @@ export function registerTenantTools(
       exposedTo: ["ui", "assistant"],
       canCall: (args) => writable(args, "invite"),
       handler: async (args) => {
-        const added = await via(() => {
-          const invite = requireClient(args).invite;
-          if (!invite) throw new ToolError(NO_MEMBERS);
-          return invite(args.email, args.role);
-        });
+        const added = await via(() => writeOf(args, "invite")(args.email, args.role));
         return { member: memberOut(added) };
       },
     }),
@@ -323,11 +313,7 @@ export function registerTenantTools(
       exposedTo: ["ui", "assistant"],
       canCall: (args) => writable(args, "setRole"),
       handler: async (args) => {
-        const changed = await via(() => {
-          const setRole = requireClient(args).setRole;
-          if (!setRole) throw new ToolError(NO_MEMBERS);
-          return setRole(args.userId, args.role);
-        });
+        const changed = await via(() => writeOf(args, "setRole")(args.userId, args.role));
         return { member: memberOut(changed) };
       },
     }),
@@ -346,11 +332,7 @@ export function registerTenantTools(
       exposedTo: ["ui", "assistant"],
       canCall: (args) => writable(args, "remove"),
       handler: async (args) => {
-        await via(() => {
-          const remove = requireClient(args).remove;
-          if (!remove) throw new ToolError(NO_MEMBERS);
-          return remove(args.userId);
-        });
+        await via(() => writeOf(args, "remove")(args.userId));
         return { userId: args.userId };
       },
     }),

@@ -10,9 +10,6 @@ import {
   type NativeShell,
   type NativeShellOptions,
 } from "@/shell-common/nativeShell";
-import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
-
-export type { ManageWorkspaces, ViewBridges } from "@/shell-common/nativeShell";
 
 /** The shell options the Vue shell renders with, besides the boot's. */
 export type VueShellOptions = NativeShellOptions;
@@ -24,6 +21,3 @@ export type VueShell = NativeShell;
 export function createVueShell(boot: Boot, options: VueShellOptions): VueShell {
   return createNativeShell(boot, options, { flush: () => nextTick() });
 }
-
-/** The id of the stage heading (spec 10-shell-conformance §3.2), for the templates. */
-export const STAGE_HEADING = STAGE_HEADING_ID;

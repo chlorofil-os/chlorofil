@@ -175,8 +175,8 @@ files and names, not line numbers. Paths are relative to `chlorofil-os/src/`.
 - **What:** the shell picks a layout body from a table keyed by `ShellLayout`; both bodies
   compose the same parts.
 - **Where:** `LayoutBody` and its `BODIES` table (`shell/layouts.tsx`) with `CardsLayout` and
-  `ClassicLayout`, both taking `LayoutBodyProps`. Shared parts: `Stage`, `NavPanel` and
-  `PanelToggle` (`shell/NavPanel.tsx`), `WorkspaceBreadcrumb`, `WorkspaceMenu`,
+  `ClassicLayout`, both reading the shell model (`state/shellModel.ts`). Shared parts: `Stage`,
+  `NavPanel` and `PanelToggle` (`shell/NavPanel.tsx`), `WorkspaceBreadcrumb`, `WorkspaceMenu`,
   `SaveFailureBanner`, `BarSeparator`; the card menu and the quick switcher render once in `Shell`,
   outside the body. Effective layout: `selectShellLayout` (`core/selectors.ts`). One `NavPanel`
   serves both layouts; a body only decides where it sits (after the stage, or in the row beside it);
@@ -607,7 +607,7 @@ react-refresh rules and the core-boundary block ([09-architecture §2](../specs/
   (`ok`), `SyncStatus` (`state`), `CardToolbarProps` (`size`), breadcrumb items (`kind`).
 - **Exhaustiveness by type:** the reducer's `switch` has no `default`; with the declared return
   type, a missing `WorkspaceAction` case fails to compile (TS2366), so no `assertNever` helper is
-  needed. Lookup tables use `Record<Union, …>` (`BODIES` and `ROOT_CLASS` per `ShellLayout`,
+  needed. Lookup tables use `Record<Union, …>` (`BODIES` and `shellRoot` per `ShellLayout`,
   `IconButton` sizes, `Button` variants) for the same check.
 - **Schema-typed tool arguments:** `FromSchema<S>` (`core/jsonSchema.ts`) computes the argument
   type from a tool's `inputSchema` literal (inferred through `register`'s `const S` type

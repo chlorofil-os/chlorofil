@@ -1,16 +1,15 @@
 <script lang="ts">
   /**
-   * One list of notification channels of a target (`data-section` `channels` or
-   * `workspace-channels`), as the React shell's `ChannelSection`: read when it mounts, each row
-   * (`data-channel`, `data-channel-kind`, `data-channel-off`) with Edit (`data-channel-edit`),
-   * Send test and Remove, then Add. `optional`: a list refused for access hides the section.
-   * State: notifications.svelte.ts `useChannelSection`.
+   * One list of notification channels of a target (channelsController.ts): each row with Edit, Send
+   * test and Remove, then Add. `optional`: a list refused for access hides the section.
    */
   import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
   import type { Channel, Connector } from "@/core/notifications";
   import { toastAction } from "@/shell-common/classes";
   import type { ShellStrings } from "@/shell-common/strings";
-  import { useChannelSection } from "./notifications.svelte";
+  import { onMount } from "svelte";
+  import { controllerStart, controllerState } from "@/bindings/svelte";
+  import { createChannelSection } from "@/shell-common/channelsController";
   import AddChannel from "./AddChannel.svelte";
   import EditChannel from "./EditChannel.svelte";
 
@@ -39,7 +38,7 @@
     onstatus?: (status: string) => void;
     onfailure?: (error: unknown) => void;
   } = $props();
-  const section = useChannelSection({
+  const section = createChannelSection({
     api,
     strings,
     target,
@@ -50,22 +49,22 @@
     onFailure: (error) => onfailure?.(error),
   });
   const name = target === "user" ? "channels" : "workspace-channels";
-  const toggleEdit = (channel: Channel) => {
-    section.editing = section.editing === channel.id ? null : channel.id;
-  };
+  onMount(() => controllerStart(section));
+  const snapshot = controllerState(section);
+  const view = $derived(snapshot.current);
 </script>
 
-{#if !section.hidden}
+{#if !view.hidden}
   <section aria-label={heading} data-section={name}>
     <h3 class="text-sm font-semibold text-foreground">{heading}</h3>
     {#if hint}
       <p class="mt-1 text-xs text-muted-foreground">{hint}</p>
     {/if}
-    {#if section.channels.length === 0}
+    {#if view.channels.length === 0}
       <p class="mt-2 text-sm text-muted-foreground">{empty}</p>
     {:else}
       <ul class="mt-2 flex flex-col gap-1">
-        {#each section.channels as channel (channel.id)}
+        {#each view.channels as channel (channel.id)}
           <li
             aria-label={channel.title}
             data-channel={channel.id}
@@ -84,9 +83,9 @@
               <button
                 type="button"
                 data-channel-edit=""
-                aria-expanded={section.editing === channel.id ? "true" : "false"}
+                aria-expanded={view.editing === channel.id ? "true" : "false"}
                 class={toastAction}
-                onclick={() => toggleEdit(channel)}
+                onclick={() => section.toggleEdit(channel)}
               >
                 {strings.editChannel}
               </button>
@@ -97,7 +96,7 @@
                 {strings.removeChannel}
               </button>
             </div>
-            {#if section.editing === channel.id}
+            {#if view.editing === channel.id}
               <EditChannel
                 {api}
                 {target}

@@ -44,22 +44,15 @@ import {
 export {
   cardMenuEntry,
   isDisabled,
-  itemsOf,
   MENU_POPUP_ATTR,
   menuHost,
-  menuId,
   modShortcut,
   SUBMENU_ATTR,
 } from "@/shell-common/menuEntries";
-export type {
-  MenuAnchor,
-  MenuEntry,
-  MenuItemEntry,
-  MenuShortcut,
-} from "@/shell-common/menuEntries";
+export type { MenuAnchor, MenuEntry, MenuItemEntry } from "@/shell-common/menuEntries";
 
 /** What `useMenu` reads from its component. */
-export interface MenuSource {
+interface MenuSource {
   readonly id: string;
   readonly entries: () => readonly MenuEntry[];
   readonly anchor: MenuAnchor;
@@ -78,7 +71,7 @@ export interface MenuSource {
 }
 
 /** The open submenu as `PopupMenu.vue` draws it. */
-export interface OpenSubmenu {
+interface OpenSubmenu {
   readonly id: string;
   readonly label: string;
   readonly entries: readonly MenuEntry[];
@@ -86,7 +79,7 @@ export interface OpenSubmenu {
 }
 
 /** What `useMenu` gives the template. */
-export interface MenuState {
+interface MenuState {
   readonly controller: MenuController;
   readonly submenu: Readonly<Ref<string | null>>;
   readonly open: ComputedRef<OpenSubmenu | null>;

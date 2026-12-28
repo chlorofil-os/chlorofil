@@ -16,6 +16,7 @@
     fieldSelect,
   } from "@/shell-common/classes";
   import type { ShellStrings } from "@/shell-common/strings";
+  import { inputChecked, inputValue } from "@/shell-common/inputEvents";
   import type { FormState } from "@/shell-common/switcher";
 
   let {
@@ -46,12 +47,6 @@
     event.preventDefault();
     submit();
   };
-  const valueOf = (event: Event) =>
-    event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement
-      ? event.target.value
-      : "";
-  const checkedOf = (event: Event) =>
-    event.target instanceof HTMLInputElement ? event.target.checked : false;
   const text = (raw: string | boolean | undefined) => (typeof raw === "string" ? raw : "");
   const button = cn(buttonBase, buttonVariant.secondary);
   const primary = cn(buttonBase, buttonVariant.primary);
@@ -79,7 +74,7 @@
             type="checkbox"
             checked={form.values[field.name] === true}
             class={fieldCheckbox}
-            onchange={(event) => setField(field.name, checkedOf(event))}
+            onchange={(event) => setField(field.name, inputChecked(event))}
           />
           {field.label}
         </label>
@@ -91,7 +86,7 @@
               id={fieldId(field.name)}
               value={text(form.values[field.name]) || "0"}
               class={cn(fieldSelect, "mt-1 w-full")}
-              onchange={(event) => setField(field.name, valueOf(event))}
+              onchange={(event) => setField(field.name, inputValue(event))}
             >
               {#each field.options as value, k (String(value))}
                 <option value={String(k)}>{String(value)}</option>
@@ -107,7 +102,7 @@
                 ? `${fieldId(field.name)}-message`
                 : undefined}
               class={cn(fieldInput, "mt-1 w-full")}
-              oninput={(event) => setField(field.name, valueOf(event))}
+              oninput={(event) => setField(field.name, inputValue(event))}
             />
           {/if}
           {#if form.invalid[field.name]}

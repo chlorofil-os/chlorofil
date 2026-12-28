@@ -20,7 +20,7 @@ export interface ShortcutRow {
   readonly keymap: boolean;
 }
 
-export interface ShortcutSection {
+interface ShortcutSection {
   readonly group: ShortcutGroup;
   readonly label: string;
   readonly rows: readonly ShortcutRow[];

@@ -2,6 +2,7 @@
  * The assistant card's data (spec 08-assistant §1): the conversation, as `core/assistant/loop.ts`
  * keeps it. Pure checks only, so the type's registration loads none of the loop.
  */
+import { isPlainObject } from "@/core";
 import { isUserContent } from "@/core/assistant/parts";
 import type { Conversation } from "@/core/assistant/loop";
 import { MAX_CONVERSATION_BYTES } from "@/core/assistant/limits";
@@ -19,9 +20,6 @@ const NOTICES = new Set([
   "declined",
 ]);
 
-const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const isString = (value: unknown): value is string => typeof value === "string";
 
 /** `value` is absent, or passes `check`. */
@@ -29,11 +27,11 @@ const optional = (value: unknown, check: (v: unknown) => boolean) =>
   value === undefined || check(value);
 
 /** A proposed call kept in the history: string id and name, any arguments. */
-const isCall = (c: unknown) => isObject(c) && isString(c["id"]) && isString(c["name"]);
+const isCall = (c: unknown) => isPlainObject(c) && isString(c["id"]) && isString(c["name"]);
 
 /** One provider message (spec 08-assistant §5 `AssistantMessage`), with the fields of its role. */
 function isMessage(m: unknown): boolean {
-  if (!isObject(m)) return false;
+  if (!isPlainObject(m)) return false;
   if (m["role"] === "user") return isUserContent(m["content"]);
   if (!isString(m["content"])) return false;
   switch (m["role"]) {
@@ -48,15 +46,15 @@ function isMessage(m: unknown): boolean {
 
 /** A tool row's target: the card's id, number and title. */
 const isTarget = (t: unknown) =>
-  isObject(t) && isString(t["id"]) && isString(t["number"]) && isString(t["title"]);
+  isPlainObject(t) && isString(t["id"]) && isString(t["number"]) && isString(t["title"]);
 
 /** A refusal as a tool row keeps it: its code, reason and params. */
 const isRefusal = (r: unknown) =>
-  isObject(r) && isString(r["code"]) && isString(r["reason"]) && isObject(r["params"]);
+  isPlainObject(r) && isString(r["code"]) && isString(r["reason"]) && isPlainObject(r["params"]);
 
 /** One transcript item, with the fields of its kind. */
 function isItem(t: unknown): boolean {
-  if (!isObject(t) || !isString(t["id"])) return false;
+  if (!isPlainObject(t) || !isString(t["id"])) return false;
   switch (t["kind"]) {
     case "user":
     case "assistant":
@@ -91,7 +89,7 @@ function isItem(t: unknown): boolean {
  * any item an import or a sync brings.
  */
 export function isConversation(data: unknown): data is Conversation {
-  if (!isObject(data)) return false;
+  if (!isPlainObject(data)) return false;
   const { messages, transcript } = data;
   return (
     Array.isArray(messages) &&

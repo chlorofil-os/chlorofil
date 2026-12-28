@@ -9,7 +9,8 @@ import { computed, type PropType, ref, useId } from "vue";
 import { cn } from "@/lib/cn";
 import { fieldInput } from "@/shell-common/classes";
 import { createWorkspace, emptyTenantView } from "@/shell-common/tenancy";
-import { inputValue, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
 import type { VueShell } from "./shell";
 import { useWorkspacesState } from "./tenancy";
 import ModalDialog from "./ModalDialog.vue";
@@ -38,7 +39,6 @@ const submit = () => {
   <ModalDialog
     v-if="view"
     :labelled-by="titleId"
-    :dismissable="false"
     panel-class="flex w-full max-w-md flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-2xl"
   >
     <div :data-empty-tenant="view.tenantId" class="flex flex-col gap-4">

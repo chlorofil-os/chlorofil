@@ -11,6 +11,7 @@ import { isJsonValue, isPlainObject, jsonEqual, type JsonValue, stringProp } fro
 import { type CardId, type CardNode, type CardSnapshot, ROOT_ID } from "./model";
 import { selectBinOf, selectInBin, selectNode, selectTrash } from "./selectors";
 import { createStore } from "./store";
+import { MERGE_FIELDS } from "./sync/flatten";
 import { parseTileSpan } from "./tiles";
 import { cardFields, parseBinned, parseCapabilities } from "./validate";
 import type { WorkspaceAction } from "./workspace";
@@ -47,7 +48,7 @@ export const MAX_AUDIT_ENTRIES = 200;
 /**
  * Serialised size limit, counted as `JSON.stringify(entries).length` (spec 07-commands §7: 1MB).
  */
-export const MAX_AUDIT_LENGTH = 1_048_576;
+const MAX_AUDIT_LENGTH = 1_048_576;
 const COALESCE_MS = 1000;
 /**
  * Calls of these tools on the same card by the same caller within 1s are one entry (spec
@@ -141,7 +142,7 @@ export function newestUndoable(entries: readonly AuditEntry[]): AuditEntry | und
 }
 
 /** What `workspace.redo` reverses: an undo of this device and the entry it undid. */
-export interface Redoable {
+interface Redoable {
   readonly undo: AuditEntry;
   readonly entry: AuditEntry;
 }
@@ -213,17 +214,17 @@ export interface CardHistoryEntry {
   readonly changes: readonly { readonly cardId: CardId; readonly fields: readonly string[] }[];
 }
 
-/** The fields history reports changed: the merge fields, `place`, and `created` / `deleted`. */
-const HISTORY_FIELDS = ["title", "autoTitle", "data", "capabilities", "tile", "binned"] as const;
-
-/** What changed on one card between its two snapshots (either may be absent). */
+/**
+ * What changed on one card between its two snapshots (either may be absent): merge fields, `place`,
+ * or only `created` / `deleted`.
+ */
 export function changedFields(
   before: CardSnapshot | undefined,
   after: CardSnapshot | undefined,
 ): string[] {
   if (!before) return ["created"];
   if (!after) return ["deleted"];
-  const fields: string[] = HISTORY_FIELDS.filter((f) => !jsonEqual(before[f], after[f]));
+  const fields: string[] = MERGE_FIELDS.filter((f) => !jsonEqual(before[f], after[f]));
   if (before.parentId !== after.parentId || before.index !== after.index) fields.push("place");
   return fields;
 }

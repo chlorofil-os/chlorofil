@@ -8,7 +8,8 @@
   import type { CardNode, TileGrid, TileSpan } from "@/core";
   import { tileResizeHandle } from "@/shell-common/classes";
   import type { SvelteShell } from "./shell";
-  import { TILE_RESIZE, useTileResizeHandle } from "./tiles.svelte";
+  import { TILE_RESIZE_ATTR } from "@/shell-common/tileResize";
+  import { useTileResizeHandle } from "./tiles.svelte";
 
   let {
     shell,
@@ -29,7 +30,7 @@
     const given = handle.current;
     if (!given) return null;
     const { tabindex, ...rest } = given;
-    return { ...rest, [TILE_RESIZE]: "", tabindex: Number(tabindex) };
+    return { ...rest, [TILE_RESIZE_ATTR]: "", tabindex: Number(tabindex) };
   });
 </script>
 

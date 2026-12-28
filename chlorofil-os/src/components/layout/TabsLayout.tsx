@@ -21,11 +21,12 @@ import type { CardActions } from "@/components/cardActions";
 import { typeIconFor } from "@/components/typeIcon";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { MenuButton } from "@/components/ui/Menu";
-import { useContextMenuTriggers } from "@/components/useLongPress";
-import { NEST_RING, useTileDrag } from "@/components/card/useTileDrag";
+import { useCardMenuTriggers } from "@/components/useLongPress";
+import { useTileDrag } from "@/components/card/useTileDrag";
 import { IconButton } from "@/components/ui/IconButton";
 import { NumberBadge } from "@/components/ui/NumberBadge";
 import {
+  nestRing,
   tabCloseButton,
   tabItem,
   tabItemActive,
@@ -300,9 +301,7 @@ interface TabTileProps {
  */
 function TabTile({ tab, id, panelId, number, actions, onActivate, onClose }: TabTileProps) {
   const Icon = typeIconFor(tab.targetNode);
-  const menu = useContextMenuTriggers((opener, at) =>
-    actions.openMenu({ cardId: tab.targetId, opener, trigger: "context", ...(at ? { at } : {}) }),
-  );
+  const menu = useCardMenuTriggers(tab.targetId, actions);
   const { movable, dragging, nesting, source, target } = useTileDrag(tab.node, actions);
   return (
     <div
@@ -325,7 +324,7 @@ function TabTile({ tab, id, panelId, number, actions, onActivate, onClose }: Tab
       aria-selected={tab.active}
       aria-controls={panelId}
       tabIndex={tab.active ? 0 : -1}
-      className={cn(tabItem, tab.active && tabItemActive, nesting && NEST_RING)}
+      className={cn(tabItem, tab.active && tabItemActive, nesting && nestRing)}
       onClick={() => onActivate(tab)}
     >
       <Icon size={16} className="shrink-0" aria-hidden="true" />

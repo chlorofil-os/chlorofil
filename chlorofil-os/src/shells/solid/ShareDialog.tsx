@@ -1,22 +1,22 @@
 /**
- * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3), as the React shell's: the
- * card's title, home path and the caller's role; People (its grants, inherited ones read-only with
- * "from <ancestor>"; role select, Remove, Add by email); Link access (active links with Revoke;
- * Create link, whose `#/s/<token>` URL is copied and shown once); Copy link. Without
- * `actions.share` it only lists access and copies the link. State and calls: share.ts.
+ * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3; shareController.ts): People,
+ * Link access, Copy link. Without `actions.share` it only lists access and copies the link.
  *
  * @jsxImportSource solid-js
  */
-import { createUniqueId, For, type JSX, Show } from "solid-js";
-import type { CardId, Role } from "@/core";
+import { createUniqueId, For, type JSX, Show, untrack } from "solid-js";
+import type { CardId } from "@/core";
+import { copyText } from "@/core/browser/history";
 import type { ShareApi } from "@/core/browser/shareClient";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/solid";
+import { createShareController } from "@/shell-common/shareController";
 import { cn } from "@/lib/cn";
 import { fieldInput } from "@/shell-common/classes";
 import { LINK_ROLES, SHARE_ROLES } from "@/shell-common/share";
 import { fill } from "@/shell-common/strings";
-import { inputValue, selectInput, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue, selectInput } from "@/shell-common/inputEvents";
 import { KeyedFor } from "./dom";
-import { useShareDialog } from "./share";
 import type { SolidShell } from "./shell";
 import { ModalDialog } from "./ModalDialog";
 import { RoleSelect } from "./RoleSelect";
@@ -28,28 +28,33 @@ export function ShareDialog(props: {
   onClose: () => void;
 }): JSX.Element {
   const { strings } = props.shell.context.config;
-  const state = useShareDialog(props.shell, props.share, props.cardId);
+  const controller = untrack(() =>
+    createShareController(props.shell.context, {
+      share: props.share,
+      cardId: props.cardId,
+      copy: copyText,
+    }),
+  );
+  useControllerStart(controller);
+  const view = useControllerSnapshot(controller);
   const titleId = createUniqueId();
   const peopleId = createUniqueId();
   const linksId = createUniqueId();
   const close = () => {
     props.onClose();
   };
-  const setLinkRole = (role: Role) => {
-    if (role !== "owner") state.setLinkRole(role);
-  };
   return (
     <ModalDialog labelledBy={titleId} panelClass="max-w-lg" onDismiss={close}>
       <h2 id={titleId} class="truncate text-lg font-semibold text-foreground">
-        {state.title()}
+        {view().title}
       </h2>
-      <p class="mt-1 truncate text-sm text-muted-foreground">{state.homePath()}</p>
-      <Show when={state.roleLine()}>
-        <p class="mt-1 text-sm text-foreground">{state.roleLine()}</p>
+      <p class="mt-1 truncate text-sm text-muted-foreground">{view().homePath}</p>
+      <Show when={view().roleLine}>
+        <p class="mt-1 text-sm text-foreground">{view().roleLine}</p>
       </Show>
-      <Show when={state.error()}>
+      <Show when={view().error}>
         <p role="alert" class="mt-3 text-sm text-destructive">
-          {state.error()}
+          {view().error}
         </p>
       </Show>
 
@@ -58,11 +63,11 @@ export function ShareDialog(props: {
           {strings.sharePeople}
         </h3>
         <Show
-          when={state.grants().length > 0}
+          when={view().grants.length > 0}
           fallback={<p class="mt-2 text-sm text-muted-foreground">{strings.shareNobody}</p>}
         >
           <ul class="mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto">
-            <KeyedFor each={state.grants()} by={(row) => row.grant.id}>
+            <KeyedFor each={view().grants} by={(row) => row.id}>
               {(row) => (
                 <li aria-label={row().name} class="flex items-center gap-2 py-1">
                   <div class="min-w-0 flex-1">
@@ -72,13 +77,13 @@ export function ShareDialog(props: {
                     </Show>
                   </div>
                   <RoleSelect
-                    value={row().grant.role}
+                    value={row().role}
                     roles={SHARE_ROLES}
                     label={fill(strings.shareRoleOf, { name: row().name })}
                     disabled={!row().editable || !row().who}
                     strings={strings}
                     onChange={(role) => {
-                      state.setRole(row(), role);
+                      controller.setRole(row(), role);
                     }}
                   />
                   <button
@@ -86,7 +91,7 @@ export function ShareDialog(props: {
                     class={textButton()}
                     disabled={!row().editable}
                     on:click={() => {
-                      state.removeGrant(row());
+                      controller.removeGrant(row());
                     }}
                   >
                     {strings.shareRemove}
@@ -97,9 +102,9 @@ export function ShareDialog(props: {
           </ul>
         </Show>
         <Show
-          when={state.canShare()}
+          when={view().canShare}
           fallback={
-            <Show when={state.permissions()}>
+            <Show when={view().canShare === false}>
               <p class="mt-3 text-sm text-muted-foreground">{strings.shareOwnersOnly}</p>
             </Show>
           }
@@ -108,29 +113,29 @@ export function ShareDialog(props: {
             class="mt-3 flex items-center gap-2"
             on:submit={(event) => {
               event.preventDefault();
-              state.addPerson();
+              controller.addPerson();
             }}
           >
             <input
               type="email"
               aria-label={strings.shareEmail}
               placeholder={strings.shareEmail}
-              value={state.email()}
+              value={view().email}
               class={cn(fieldInput, "min-w-0 flex-1")}
               on:input={(event) => {
-                state.setEmail(inputValue(event));
+                controller.setEmail(inputValue(event));
               }}
             />
             <RoleSelect
-              value={state.newRole()}
+              value={view().newRole}
               roles={SHARE_ROLES}
               label={strings.shareNewRole}
               strings={strings}
               onChange={(role) => {
-                state.setNewRole(role);
+                controller.setNewRole(role);
               }}
             />
-            <button type="submit" class={textButton("primary")} disabled={!state.email().trim()}>
+            <button type="submit" class={textButton("primary")} disabled={!view().email.trim()}>
               {strings.shareAdd}
             </button>
           </form>
@@ -142,22 +147,20 @@ export function ShareDialog(props: {
           {strings.shareLinks}
         </h3>
         <Show
-          when={state.links().length > 0}
+          when={view().links.length > 0}
           fallback={<p class="mt-2 text-sm text-muted-foreground">{strings.shareNoLinks}</p>}
         >
           <ul class="mt-2 flex flex-col gap-1">
-            <For each={state.links()}>
+            <For each={view().links}>
               {(link) => (
                 <li class="flex items-center gap-2 py-1">
-                  <span class="flex-1 truncate text-sm text-foreground">
-                    {state.linkText(link)}
-                  </span>
+                  <span class="flex-1 truncate text-sm text-foreground">{link.text}</span>
                   <button
                     type="button"
                     class={textButton()}
-                    disabled={!state.canShare()}
+                    disabled={!view().canShare}
                     on:click={() => {
-                      state.revokeLink(link.id);
+                      controller.revokeLink(link.id);
                     }}
                   >
                     {strings.shareRevoke}
@@ -167,30 +170,30 @@ export function ShareDialog(props: {
             </For>
           </ul>
         </Show>
-        <Show when={state.canShare()}>
+        <Show when={view().canShare}>
           <div class="mt-3 flex flex-wrap items-center gap-2">
             <RoleSelect
-              value={state.linkRole()}
+              value={view().linkRole}
               roles={LINK_ROLES}
               label={strings.shareLinkRole}
               strings={strings}
-              onChange={setLinkRole}
+              onChange={controller.setLinkRole}
             />
             <input
               type="date"
               aria-label={strings.shareExpires}
-              value={state.expiry()}
+              value={view().expiry}
               class={fieldInput}
               on:input={(event) => {
-                state.setExpiry(inputValue(event));
+                controller.setExpiry(inputValue(event));
               }}
             />
-            <button type="button" class={textButton()} on:click={() => state.createLink()}>
+            <button type="button" class={textButton()} on:click={() => controller.createLink()}>
               {strings.shareCreateLink}
             </button>
           </div>
         </Show>
-        <Show when={state.created()}>
+        <Show when={view().created}>
           {(made) => (
             <div class="mt-3">
               <input
@@ -209,8 +212,8 @@ export function ShareDialog(props: {
       </section>
 
       <div class="mt-6 flex justify-end gap-2">
-        <button type="button" class={textButton()} on:click={() => state.copyLink()}>
-          {state.copied() ? strings.linkCopied : strings.copyLinkTitle}
+        <button type="button" class={textButton()} on:click={() => controller.copyLink()}>
+          {view().copied ? strings.linkCopied : strings.copyLinkTitle}
         </button>
         <button type="button" class={textButton("primary")} on:click={close}>
           {strings.close}

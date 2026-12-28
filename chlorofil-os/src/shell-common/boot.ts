@@ -9,15 +9,7 @@ import { historySteps } from "@/core/browser/history";
 import type { Boot, BootOptions, HistorySteps } from "./bootParts";
 import { bootWorkspaces } from "./workspacesBoot";
 
-export {
-  type Boot,
-  type BootOptions,
-  type BootStorage,
-  type HistorySteps,
-  NO_HISTORY,
-  rootTypeProblem,
-  whenReady,
-} from "./bootParts";
+export { type Boot, type BootOptions, NO_HISTORY, rootTypeProblem, whenReady } from "./bootParts";
 
 /**
  * Returns a page's boot function (spec 09-architecture §5); the card types (the React mount's

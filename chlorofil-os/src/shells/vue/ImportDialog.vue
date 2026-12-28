@@ -7,7 +7,7 @@
 import { computed, type PropType, useId } from "vue";
 import { importConfirm, type PendingImport } from "@/shell-common/dialogs";
 import type { ShellStrings } from "@/shell-common/strings";
-import { textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import ModalDialog from "./ModalDialog.vue";
 

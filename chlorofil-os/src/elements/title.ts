@@ -15,7 +15,7 @@ import { h } from "@/shell-common/dom";
 
 const BASE = "block w-full truncate text-left text-sm";
 
-export interface EditableTitleOptions {
+interface EditableTitleOptions {
   /** On the displayed text, so `aria-labelledby` can point at the title. */
   readonly id?: string;
   readonly className?: string;
@@ -81,14 +81,7 @@ export class EditableTitle {
     this.element = h("span", { class: "block min-w-0" });
   }
 
-  get editing(): boolean {
-    return this.#input !== null;
-  }
-
-  /**
-   * Shows `value`. While editing, a new title (a rename from elsewhere) replaces the draft, so
-   * leaving the field keeps the new title, not a stale draft (web-components-parity-b V7).
-   */
+  /** Shows `value`; while editing it replaces the draft. */
   set(value: string, editable: boolean): void {
     const changed = value !== this.#value;
     this.#value = value;

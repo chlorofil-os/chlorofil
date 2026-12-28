@@ -17,17 +17,12 @@ import {
   fieldSelect,
 } from "@/shell-common/classes";
 import type { ShellStrings } from "@/shell-common/strings";
+import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 import type { FormState } from "@/shell-common/switcher";
 
 const BUTTON = cn(buttonBase, buttonVariant.secondary);
 const PRIMARY = cn(buttonBase, buttonVariant.primary);
 
-const valueOf = (event: Event) =>
-  event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement
-    ? event.target.value
-    : "";
-const checkedOf = (event: Event) =>
-  event.target instanceof HTMLInputElement ? event.target.checked : false;
 const text = (raw: string | boolean | undefined) => (typeof raw === "string" ? raw : "");
 
 export function CommandForm(props: {
@@ -96,7 +91,7 @@ export function CommandForm(props: {
                           }
                           class={cn(fieldInput, "mt-1 w-full")}
                           on:input={(event) => {
-                            props.setField(field.name, valueOf(event));
+                            props.setField(field.name, inputValue(event));
                           }}
                         />
                         <Show when={props.form.invalid[field.name]}>
@@ -116,7 +111,7 @@ export function CommandForm(props: {
                         value={text(props.form.values[field.name]) || "0"}
                         class={cn(fieldSelect, "mt-1 w-full")}
                         on:change={(event) => {
-                          props.setField(field.name, valueOf(event));
+                          props.setField(field.name, inputValue(event));
                         }}
                       >
                         <For each={options()}>
@@ -134,7 +129,7 @@ export function CommandForm(props: {
                   checked={props.form.values[field.name] === true}
                   class={fieldCheckbox}
                   on:change={(event) => {
-                    props.setField(field.name, checkedOf(event));
+                    props.setField(field.name, inputChecked(event));
                   }}
                 />
                 {field.label}

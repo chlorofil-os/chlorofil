@@ -9,7 +9,8 @@
 import type { PropType } from "vue";
 import type { CardMenuRequest } from "@/shell-common/menuController";
 import type { VueShell } from "./shell";
-import { CARD_MENU_ID, useCardMenu } from "./toolbar";
+import { CARD_MENU_ID } from "@/shell-common/menuEntries";
+import { useCardMenu } from "./toolbar";
 import PopupMenu from "./PopupMenu.vue";
 
 const props = defineProps({

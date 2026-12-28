@@ -45,7 +45,7 @@ import {
 } from "@/shell-common/layouts";
 import { fill } from "@/shell-common/strings";
 import { iconSpan } from "./controls";
-import { inputChecked, inputValue } from "./dialogState";
+import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 import { ShellElement } from "./element";
 import { type LayoutSelection, rowHandlers } from "./layoutState";
 import { toolsListen } from "./reactive";

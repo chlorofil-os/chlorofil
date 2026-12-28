@@ -105,16 +105,10 @@ export function LayoutIcon({
 }
 
 /**
- * The whole tile is the one Open button (spec 02-card-types §1, 05-shell §6.1): a single tab stop
- * named "Open <number> <title>"; the corner Maximize2, shown only with `chrome.openGlyph` (decision
- * 208), is decorative. The caption is the title only, the number in the name and the caption's
- * tooltip (decision 181). When focused, it is the card menu's opener, where focus returns (spec
- * 05-shell §3). The button is the icon's frame; inside it the type's own icon view (`views.icon`,
- * mounted by `IconViewHost`) or the shell's default icon is the view container (`data-size="icon"`,
- * spec 03-views §1 rule 1). A drag source and drop target like a thumbnail (spec 03-views §4). The
- * docked card's icon is a drop target only: not draggable, and a drag started on it is cancelled
- * rather than dragging the parent's tile (spec 05-shell §1.4, 03-views §4, plan decision 94);
- * opening it switches to the dock (decision 93).
+ * The whole tile is the one Open button (spec 05-shell §6.1), a single tab stop; the corner glyph
+ * (`chrome.openGlyph`) is decorative. Inside it the type's own icon view or the shell's default
+ * icon. The docked card's icon is a drop target only: a drag started on it is cancelled rather than
+ * dragging the parent's tile (spec 03-views §4).
  */
 function CardIcon({
   node,
@@ -145,15 +139,8 @@ function CardIcon({
     >
       {o.trashing ? <TrashDropOverlay label={actions.config.strings.dropToTrash} /> : null}
       <button
-        type="button"
-        data-chlorofil-card={node.id}
+        {...o.button}
         data-layout-item={selected !== undefined ? node.id : undefined}
-        aria-label={o.label}
-        aria-disabled={o.openWhy !== null ? "true" : undefined}
-        title={o.openWhy ?? undefined}
-        aria-description={o.openWhy ?? undefined}
-        {...o.menuTriggers}
-        onClick={o.onClick}
         className={cardIconButton}
       >
         <IconViewHost

@@ -25,31 +25,22 @@ import { cn } from "@/lib/cn";
 import { focusRing } from "@/shell-common/classes";
 import { h } from "@/shell-common/dom";
 import type { ShellStrings } from "@/shell-common/strings";
+import { drawnView } from "./drawn";
 
 /** The thumbnail: the summary text, or `strings`' wording of an empty surface. */
-export function a2uiThumbnail(strings: ShellStrings): CardView<ThumbnailContext> {
-  return {
-    mount(container, first) {
-      let p: HTMLParagraphElement | undefined;
-      const render = (ctx: ThumbnailContext) => {
-        const text = ctx.summary.text ?? "";
-        p?.remove();
-        p = text
-          ? h(
-              "p",
-              {
-                class: "h-full overflow-hidden break-words text-sm leading-5 text-card-foreground",
-              },
-              text,
-            )
-          : h("p", { class: "text-sm italic text-muted-foreground" }, strings.a2uiEmpty);
-        container.append(p);
-      };
-      render(first);
-      return { update: render, unmount: () => p?.remove() };
-    },
-  };
-}
+export const a2uiThumbnail = (strings: ShellStrings): CardView<ThumbnailContext> =>
+  drawnView(
+    (ctx) => ctx.summary.text ?? "",
+    ({ summary: { text } }) => ({
+      el: text
+        ? h(
+            "p",
+            { class: "h-full overflow-hidden break-words text-sm leading-5 text-card-foreground" },
+            text,
+          )
+        : h("p", { class: "text-sm italic text-muted-foreground" }, strings.a2uiEmpty),
+    }),
+  );
 
 const TEXT_CLASSES: Readonly<Record<string, string>> = {
   h1: "text-2xl font-semibold",

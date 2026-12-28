@@ -6,7 +6,7 @@
  */
 import { isPlainObject } from "./jsonSchema";
 import type { CardId } from "./model";
-import type { TileSpan } from "./tiles";
+import { type TileSpan, withOption } from "./tiles";
 
 /** A stored canvas position: grid cells from the top-left, and the stacking order. */
 export interface CanvasPosition {
@@ -149,15 +149,13 @@ export function withChildPosition(
   at: CanvasPosition | undefined,
   live: ReadonlySet<CardId>,
 ): unknown {
-  const base = isPlainObject(data) ? data : {};
-  const options = isPlainObject(base["layoutOptions"]) ? base["layoutOptions"] : {};
-  const kept = Object.entries(canvasPositionsOf(options)).filter(
-    ([other]) => other !== id && live.has(other),
-  );
-  const positions: Record<string, CanvasPosition> = Object.fromEntries(kept);
-  if (at) positions[id] = at.z === undefined ? { x: at.x, y: at.y } : { x: at.x, y: at.y, z: at.z };
-  const { positions: _map, ...rest } = options;
-  const nextOptions = Object.keys(positions).length > 0 ? { ...rest, positions } : rest;
-  const { layoutOptions: _options, ...fields } = base;
-  return Object.keys(nextOptions).length > 0 ? { ...fields, layoutOptions: nextOptions } : fields;
+  return withOption(data, "positions", (current) => {
+    const kept = Object.entries(canvasPositionsOf({ positions: current })).filter(
+      ([other]) => other !== id && live.has(other),
+    );
+    const positions: Record<string, CanvasPosition> = Object.fromEntries(kept);
+    if (at)
+      positions[id] = at.z === undefined ? { x: at.x, y: at.y } : { x: at.x, y: at.y, z: at.z };
+    return positions;
+  });
 }

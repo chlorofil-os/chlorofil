@@ -41,10 +41,10 @@ import {
   openModal,
   textButton,
 } from "@/shell-common/dialog";
-import { FOCUS_KEY_ATTR, h, keepFocus } from "@/shell-common/dom";
+import { FOCUS_KEY_ATTR, h, keepFocus, selectOf } from "@/shell-common/dom";
 
 /** What the Share dialog works with. */
-export interface ShareSources {
+interface ShareSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly strings: ShellStrings;
@@ -61,17 +61,12 @@ function roleSelect<R extends Role>(
   focusKey: string,
   onChange: (role: R) => void,
 ): HTMLSelectElement {
-  const select = h(
-    "select",
+  return selectOf(
     { "aria-label": label, disabled, [FOCUS_KEY_ATTR]: focusKey, class: fieldSelect },
-    ...roles.map((role) => h("option", { value: role }, roleLabel(strings, role))),
+    roles.map((role) => ({ value: role, label: roleLabel(strings, role) })),
+    value,
+    onChange,
   );
-  select.value = value;
-  select.addEventListener("change", () => {
-    const next = roles.find((r) => r === select.value);
-    if (next) onChange(next);
-  });
-  return select;
 }
 
 /** Opens the Share dialog of card `cardId` in `host`. */

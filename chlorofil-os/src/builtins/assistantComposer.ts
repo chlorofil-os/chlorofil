@@ -358,7 +358,6 @@ export function composer(
     edit,
     bar,
     refresh,
-    close,
     add,
     key,
     value,
@@ -366,8 +365,6 @@ export function composer(
     reset,
     status,
     describe,
-    load,
-    history,
     restore,
   };
 }

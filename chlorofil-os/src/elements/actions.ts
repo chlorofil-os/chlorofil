@@ -20,7 +20,7 @@ import type { DragController } from "@/shell-common/dragController";
 import type { CardMenuActions } from "@/shell-common/cardMenu";
 import type { ShellContext, Stop } from "@/shell-common/controller";
 import type { AddEntry } from "@/shell-common/controls";
-import { cardActionDialogs, type DialogController } from "@/shell-common/dialogController";
+import type { DialogController } from "@/shell-common/dialogController";
 import {
   type CardMenuController,
   type CardMenuRequest,
@@ -30,13 +30,13 @@ import {
 import type { ShellToolFiles } from "@/shell-common/shellToolsController";
 import type { StageController } from "@/shell-common/stageController";
 import type { IconResolver } from "@/shell-common/dom";
-import { openPopupMenu, type PopupMenu } from "./menu";
+import { contextMenuTriggers, openPopupMenu, type PopupMenu } from "./menu";
 import type { TitleTargets } from "./title";
 
 /**
  * The one card menu's element id (spec 05-shell §3): `aria-controls` of the `⋮` while it is open.
  */
-export const CARD_MENU_ID = "chlorofil-card-menu";
+const CARD_MENU_ID = "chlorofil-card-menu";
 
 /** An entry point asking for the card menu (spec 05-shell §3). */
 export type MenuRequest = CardMenuRequest<HTMLElement>;
@@ -67,6 +67,28 @@ export interface CardActions {
   readonly shareTool: () => string;
 }
 
+/**
+ * The context-menu entry points of `element` for card `cardId` (spec 05-shell §3), none without a
+ * shell's `actions`; `pinned` on a Pinned row. Returns the function that removes them.
+ */
+export function cardMenuTriggers(
+  element: HTMLElement,
+  actions: CardActions | undefined,
+  cardId: () => CardId,
+  pinned = false,
+): Stop {
+  if (!actions) return () => undefined;
+  return contextMenuTriggers(element, (opener, at) =>
+    actions.openMenu({
+      cardId: cardId(),
+      opener,
+      trigger: "context",
+      pinned,
+      ...(at ? { at } : {}),
+    }),
+  );
+}
+
 /** Where the shell moves focus after an add or a delete. */
 export interface StageFocus {
   /** The tile of child `id` of the stage card, or with `icon` that card's icon in it. */
@@ -75,7 +97,7 @@ export interface StageFocus {
 }
 
 /** What the shell actions work with. */
-export interface ShellActionSources {
+interface ShellActionSources {
   readonly context: ShellContext;
   readonly iconResolver: IconResolver | undefined;
   /** Where dialogs and menus go: the workspace's shadow frame. */
@@ -92,11 +114,16 @@ export interface ShellActionSources {
 }
 
 /** The shell actions: the cards' `actions` and title targets, the controllers, the file modules. */
-export interface ShellActions {
+interface ShellActions {
   readonly actions: CardActions;
   readonly titles: TitleTargets;
   readonly controller: CardActionsController<HTMLElement>;
   readonly cardMenu: CardMenuController<HTMLElement>;
+  /** What the palette's commands on a card run, so they behave as the card's own controls. */
+  readonly palette: Pick<
+    CardActionsController<HTMLElement>,
+    "requestDelete" | "requestEmptyTrash" | "beginRename" | "useTemplate"
+  >;
   /** The browser modules of the shell tools (shell-common/shellToolsController.ts). */
   readonly toolFiles: ShellToolFiles;
   /** Starts the card menu and the card actions, and draws the open card menu; returns the stop. */
@@ -132,7 +159,7 @@ export function createShellActions(sources: ShellActionSources): ShellActions {
         return !!parent && stage.focusTile(parent.id, id);
       },
     },
-    dialogs: cardActionDialogs(sources.dialogs),
+    dialogs: sources.dialogs,
     links: { copy: copyText, deepLink: (id) => deepLinkFor(id) },
   });
 
@@ -217,6 +244,12 @@ export function createShellActions(sources: ShellActionSources): ShellActions {
     titles: { bind: (id, title) => controller.bindTitle(id, () => title) },
     controller,
     cardMenu,
+    palette: {
+      requestDelete: controller.requestDelete,
+      requestEmptyTrash: controller.requestEmptyTrash,
+      beginRename: controller.beginRename,
+      useTemplate: controller.useTemplate,
+    },
     toolFiles: {
       pickImport: () => pickTextFile(".json,application/json"),
       download: downloadFile,

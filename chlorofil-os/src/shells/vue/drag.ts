@@ -15,7 +15,7 @@ import type { VueShell } from "./shell";
 import { useCardTypesRevision } from "./tiles";
 
 /** DOM listeners in Vue's `v-bind` form (`onDragenter`, `onPointerdownCapture`, …). */
-export type Listeners = Record<string, (event: never) => void>;
+type Listeners = Record<string, (event: never) => void>;
 
 /** The Vue listener key of each drag handler (Vue hyphenates the part after `on`). */
 const LISTENER_KEYS = {
@@ -28,7 +28,7 @@ const LISTENER_KEYS = {
 } as const;
 
 /** Drag or source handlers (`DragProps`, `SourceProps`) as listeners for `v-bind`. */
-export function dragListeners(props: Partial<DragProps & SourceProps>): Listeners {
+function dragListeners(props: Partial<DragProps & SourceProps>): Listeners {
   const out: Record<string, (event: DragEvent) => void> = {};
   for (const [key, name] of Object.entries(LISTENER_KEYS)) {
     const handler = props[key as keyof typeof LISTENER_KEYS];
@@ -71,7 +71,7 @@ export function crumbListeners(
 }
 
 /** A tile's drag wiring and state. */
-export interface TileDrag {
+interface TileDrag {
   /** Whether it is a drag source now (`draggable`). */
   readonly movable: ComputedRef<boolean>;
   /** Whether it is the card being dragged (`data-dragging`). */

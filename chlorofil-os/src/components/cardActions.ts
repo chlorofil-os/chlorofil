@@ -1,7 +1,5 @@
 import type { CardActions as SharedCardActions } from "@/shell-common/cardActionsController";
 import type { CardMenuRequest as SharedCardMenuRequest } from "@/shell-common/menuController";
-import { openRefusal } from "@/shell-common/controls";
-import type { CardNode } from "@/core";
 
 /**
  * The interface between a card's tiles and the shell (spec 05-shell §4.1, §3): the card actions'
@@ -19,10 +17,3 @@ export type CardMenuRequest = SharedCardMenuRequest<HTMLElement>;
 
 /** What a card can ask the shell to do (shell-common/cardActionsController.ts `CardActions`). */
 export type CardActions = SharedCardActions<HTMLElement>;
-
-/**
- * Open = zoom in (spec 05-shell §4.8): why it is disabled, or `null` (shell-common/controls.ts).
- */
-export function openReason(actions: CardActions, node: CardNode): string | null {
-  return openRefusal(node, actions.reason);
-}

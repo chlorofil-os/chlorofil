@@ -22,12 +22,11 @@ import {
 } from "./refusal";
 import { selectCardRefs } from "./refs";
 import {
-  dataValid,
+  callType,
   type CardMeta,
   cardTypesRevision,
   type ChildSummary,
   getCardType,
-  publicData,
   type Summary,
   summaryNow,
 } from "./registry";
@@ -352,7 +351,7 @@ function same(a: JsonValue | undefined, b: JsonValue): boolean {
 }
 
 /** Whether `actual` passes `filter` (operand already evaluated), spec 04-facts-query §3.3. */
-export function passes(actual: JsonValue | undefined, filter: Filter): boolean {
+function passes(actual: JsonValue | undefined, filter: Filter): boolean {
   switch (filter.op) {
     case "eq":
       return same(actual, filter.value);
@@ -529,7 +528,7 @@ function grouped(tree: CardNode, items: readonly CardRead[], field: FieldRef): C
 }
 
 /** How a query run evaluates function references in filter operands (decision 160). */
-export interface QueryRun {
+interface QueryRun {
   /** The reading card's type policy. */
   readonly policy?: FunctionPolicy | undefined;
   /** The run's time (ISO); default the summary clock. */
@@ -557,7 +556,7 @@ export function queryCards(
     "value" in f && isFnRef(f.value)
       ? ({
           ...f,
-          value: evaluate(f.value, { now, ...(run.policy ? { policy: run.policy } : {}) }),
+          value: evaluate(f.value, { now, policy: run.policy }),
         } as Filter)
       : f,
   );
@@ -593,19 +592,11 @@ export function queryCards(
  */
 export function queryMatches(tree: CardNode, id: CardId): readonly ChildSummary[] {
   const node = selectNode(tree, id);
-  const def = node && getCardType(node.type);
-  if (!node || !def?.queryOf || !dataValid(def, node.data)) return [];
-  let query: CardQuery;
-  try {
-    query = def.queryOf(publicData(def, node.data, summaryNow()));
-  } catch (error) {
-    console.error(error);
-    return [];
-  }
-  if (queryProblem(query) !== true) return [];
-  const result = queryCards(tree, readScopeOf(tree, id), query, id, {
-    ...(def.functions ? { policy: def.functions } : {}),
-  });
+  if (!node) return [];
+  const query = callType(node, "queryOf", (def, data) => def.queryOf?.(data), undefined);
+  if (!query || queryProblem(query) !== true) return [];
+  const policy = getCardType(node.type)?.functions;
+  const result = queryCards(tree, readScopeOf(tree, id), query, id, { policy });
   return isRefusal(result) ? [] : result.items;
 }
 

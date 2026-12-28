@@ -24,7 +24,7 @@ import { useMenu } from "./menu";
 import { MenuEntries } from "./MenuEntries";
 
 /** `PopupMenu`'s props. */
-export interface PopupMenuProps {
+interface PopupMenuProps {
   id: string;
   label: string;
   entries: readonly MenuEntry[];

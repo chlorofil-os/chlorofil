@@ -4,8 +4,7 @@
  * not yet applied by the server, coalesced per card until sent. What the client shows is the shadow
  * with the outbox applied on top (`viewOf`).
  */
-import { jsonEqual } from "../jsonSchema";
-import { type CardId, ROOT_ID, type SyncConflict } from "../model";
+import type { CardId, SyncConflict } from "../model";
 import {
   isTombstone,
   sameRecord,
@@ -14,7 +13,8 @@ import {
   type WireWrite,
   wireOf,
 } from "./diff";
-import { MERGE_FIELDS } from "./merge";
+import { reachableIn } from "./flatten";
+import { mergeFields } from "./merge";
 
 /** One mutation (contract `Mutation`) plus what the client needs to merge its conflict. */
 export interface Pending {
@@ -38,7 +38,7 @@ export interface SyncState {
 export const EMPTY_SYNC: SyncState = { shadow: new Map(), checkpoint: null, outbox: [] };
 
 /** A local change the server's state overrode, for the notice (spec 06-persistence-sync §7). */
-export interface SyncNotice {
+interface SyncNotice {
   readonly id: CardId;
   readonly title: string;
 }
@@ -47,7 +47,7 @@ export interface SyncNotice {
  * A mutation the server refused (spec 06-persistence-sync §7 `rejected`): the Problem's slug and
  * title.
  */
-export interface SyncRejection extends SyncNotice {
+interface SyncRejection extends SyncNotice {
   readonly code: string;
   readonly message: string;
 }
@@ -72,7 +72,7 @@ export interface PushOutcome {
   }[];
 }
 
-export interface Settled {
+interface Settled {
   readonly state: SyncState;
   readonly conflicts: readonly SyncConflict[];
   readonly held: ReadonlyMap<CardId, HeldRecord>;
@@ -191,42 +191,9 @@ export function receive(
   return { state: { ...state, shadow, outbox }, changed, dropped };
 }
 
-/**
- * Three-way merge of one card (spec 06-persistence-sync §7): per field over `MERGE_FIELDS` (the
- * document-mode merge's list, merge.ts), and `place` = (parentId, orderKey) as one. Changed on one
- * side → that side; on both to different values → the server's, listed in `fields` with the local
- * value held for "Keep mine". `base` null: every difference is a conflict.
- */
-export function mergeRecord(
-  base: WireCard | null,
-  local: WireCard,
-  current: WireCard,
-): { record: WireCard; fields: string[]; held: HeldRecord } {
-  const out: Record<string, unknown> = { ...current };
-  const held: Record<string, unknown> = {};
-  const fields: string[] = [];
-  const pick = (name: string, l: unknown, c: unknown, b: unknown): boolean => {
-    if (jsonEqual(l, c) || (base && jsonEqual(l, b))) return false;
-    if (base && jsonEqual(c, b)) return true;
-    fields.push(name);
-    return false;
-  };
-  for (const field of MERGE_FIELDS) {
-    if (pick(field, local[field], current[field], base?.[field])) out[field] = local[field];
-    else if (fields.at(-1) === field) held[field] = local[field];
-  }
-  const place = (r: WireCard | null) => (r ? [r.parentId, r.orderKey] : undefined);
-  if (pick("place", place(local), place(current), place(base))) {
-    out["parentId"] = local.parentId;
-    out["orderKey"] = local.orderKey;
-  } else if (fields.at(-1) === "place") {
-    held["parentId"] = local.parentId;
-    held["orderKey"] = local.orderKey;
-  }
-  if (out["binned"] === undefined) delete out["binned"];
-  if (out["tile"] === undefined) delete out["tile"];
-  return { record: out as unknown as WireCard, fields, held };
-}
+/** `mergeFields` of two records in sync mode, where parent and order key are one place. */
+export const mergeRecord = (base: WireCard | null, local: WireCard, current: WireCard) =>
+  mergeFields(base, local, current, ["parentId", "orderKey"]);
 
 /** The slug of a Problem type (`urn:chlorofil:problem:<slug>`). */
 const slugOf = (type: string) => type.slice(type.lastIndexOf(":") + 1);
@@ -337,25 +304,6 @@ export function settle(
   };
 }
 
-/** Ids reachable from the root through `records`' parent links. */
-function reachable(records: ReadonlyMap<CardId, WireCard>): Set<CardId> {
-  const children = new Map<CardId, CardId[]>();
-  for (const r of records.values()) {
-    if (r.parentId === null) continue;
-    const list = children.get(r.parentId);
-    if (list) list.push(r.id);
-    else children.set(r.parentId, [r.id]);
-  }
-  const seen = new Set<CardId>();
-  const stack: CardId[] = records.has(ROOT_ID) ? [ROOT_ID] : [];
-  for (let id = stack.pop(); id !== undefined; id = stack.pop()) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    stack.push(...(children.get(id) ?? []));
-  }
-  return seen;
-}
-
 /**
  * What the client shows (spec 06-persistence-sync §7 `rebase`): the shadow's live records with the
  * outbox applied. An edit of a card the server deleted is not applied (delete wins). A local move
@@ -376,7 +324,7 @@ export function viewOf(state: SyncState): Map<CardId, WireCard> {
   }
   for (let changed = true; changed; ) {
     changed = false;
-    const seen = reachable(view);
+    const seen = reachableIn(view);
     for (const record of view.values()) {
       if (seen.has(record.id)) continue;
       const known = liveOf(state.shadow.get(record.id));

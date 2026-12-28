@@ -40,7 +40,7 @@ export function numberedGroups(groups: readonly Group[]): NumberedGroup[] {
 export type Marked = readonly [string, string, string];
 
 /** `text` split around `match`. */
-export function marked(text: string, match: Highlight | undefined): Marked {
+function marked(text: string, match: Highlight | undefined): Marked {
   if (!match) return [text, "", ""];
   const end = match.start + match.length;
   return [text.slice(0, match.start), text.slice(match.start, end), text.slice(end)];

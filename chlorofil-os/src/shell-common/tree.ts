@@ -64,7 +64,7 @@ export function tabbableRowId(
  * What a plain key (no modifier) does on `row`: move the tab stop (`id` undefined: the key is
  * consumed, nothing moves), expand or collapse a row, or activate one; null = not a tree key.
  */
-export type TreeKeyAction =
+type TreeKeyAction =
   | { readonly kind: "move"; readonly id: CardId | undefined }
   | { readonly kind: "toggle"; readonly id: CardId; readonly expanded: boolean }
   | { readonly kind: "activate"; readonly id: CardId }

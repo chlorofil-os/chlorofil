@@ -12,10 +12,11 @@ export interface PrivatePath {
   readonly level: "editor" | "owner";
 }
 
-const RANK: Readonly<Record<Role, number>> = { viewer: 1, editor: 2, owner: 3 };
+/** The roles in order: a higher one may do all a lower one may. */
+export const RANK: Readonly<Record<Role, number>> = { viewer: 1, editor: 2, owner: 3 };
 
 /** Whether `value` is a JSON Pointer naming a value inside data (`/a/0/b`; not the whole data). */
-export function isDataPointer(value: unknown): value is string {
+function isDataPointer(value: unknown): value is string {
   return typeof value === "string" && /^(\/([^~/]|~[01])*)+$/.test(value);
 }
 

@@ -1,12 +1,6 @@
 /**
- * The `canvas` layout in the shells (decisions 254–256, spec 05-shell §1.7), framework-free and
- * shared by all of them: the drawn model (core `canvasPlacements` over the tiles' resolved spans,
- * the frame's track counts, each tile's placement properties and attributes), whether a tile shows
- * its move handle, and the handle's behaviour, attached once per canvas frame by event delegation
- * (`attachCanvas`): a pointer drag moves the tile frame by whole cells and the release makes one
- * `workspace.card.setPosition`, Escape cancels, arrows step one cell and Shift+arrows four. A shell
- * draws the frame (`canvasFrame`, `canvasFrameStyle`), one `canvasItem` per tile around its
- * thumbnail and, where `canvasMovable`, a `canvasMoveHandle` button with `canvasHandleAttrs`.
+ * The `canvas` layout (decisions 254–256, spec 05-shell §1.7): its drawn model, and the move handles'
+ * behaviour, attached once per frame by event delegation.
  */
 import {
   CANVAS_MAX,
@@ -24,30 +18,31 @@ import {
   type TileGrid,
   type WorkspaceState,
 } from "@/core";
+import { listen } from "@/lib/dom";
 import { fill, type ShellStrings } from "./strings";
-import { gridGeometryOf } from "./tileResize";
+import { ARROW_STEPS, gridGeometryOf } from "./tileResize";
 import { gridStyleOf, tileGridFor, tileSpanIn, tileSpanStyleOf } from "./tiles";
 
 /** The tool a move calls. */
-export const CANVAS_MOVE_TOOL = "workspace.card.setPosition";
+const CANVAS_MOVE_TOOL = "workspace.card.setPosition";
 
 /** The attribute on a canvas tile's frame (its card id); `data-moving="true"` while it moves. */
-export const CANVAS_ITEM_ATTR = "data-canvas-item";
+const CANVAS_ITEM_ATTR = "data-canvas-item";
 
 /** The attribute on a canvas tile's move handle (its card id). */
-export const CANVAS_MOVE_ATTR = "data-canvas-move";
+const CANVAS_MOVE_ATTR = "data-canvas-move";
 
 /** How many cells Shift+arrow steps. */
-export const CANVAS_BIG_STEP = 4;
+const CANVAS_BIG_STEP = 4;
 
 /** A canvas tile as drawn: its card and its placement. */
-export interface CanvasTile {
+interface CanvasTile {
   readonly node: CardNode;
   readonly placement: CanvasPlacement;
 }
 
 /** A canvas as drawn: its tiles in tree order, the grid they are in, the frame's properties. */
-export interface CanvasModel {
+interface CanvasModel {
   readonly tiles: readonly CanvasTile[];
   readonly grid: TileGrid;
   readonly style: Record<string, string>;
@@ -152,19 +147,13 @@ export function canvasHandleAttrs(
 }
 
 /** The cell the arrow `key` steps to from `x`, `y` (`big` with Shift), held at 0–999; or none. */
-export function stepCanvasCell(
+function stepCanvasCell(
   x: number,
   y: number,
   key: string,
   big: boolean,
 ): { readonly x: number; readonly y: number } | undefined {
-  const steps: Readonly<Record<string, readonly [number, number]>> = {
-    ArrowRight: [1, 0],
-    ArrowLeft: [-1, 0],
-    ArrowDown: [0, 1],
-    ArrowUp: [0, -1],
-  };
-  const step = steps[key];
+  const step = ARROW_STEPS[key];
   if (!step) return undefined;
   const n = big ? CANVAS_BIG_STEP : 1;
   return { x: clampCell(x + step[0] * n), y: clampCell(y + step[1] * n) };
@@ -173,7 +162,7 @@ export function stepCanvasCell(
 const clampCell = (value: number) => Math.min(CANVAS_MAX, Math.max(0, Math.round(value)));
 
 /** What a canvas needs: the registry its moves call and the strings of the handle's position. */
-export interface CanvasDeps {
+interface CanvasDeps {
   readonly registry: CommandRegistry;
   readonly strings: ShellStrings;
 }
@@ -292,20 +281,19 @@ export function attachCanvas(frame: HTMLElement, deps: CanvasDeps): () => void {
     e.stopPropagation();
     if (to.x !== from.x || to.y !== from.y) commit(id, to.x, to.y);
   };
-  const listeners: [string, EventListener][] = [
-    ["pointerdown", onDown as EventListener],
-    ["pointermove", onMove as EventListener],
-    ["pointerup", onUp as EventListener],
-    ["pointercancel", onCancel],
-    ["lostpointercapture", onCancel],
-    ["click", onClick],
-    ["dblclick", onClick],
-    ["dragstart", onDragStart],
-    ["keydown", onKey as EventListener],
-  ];
-  for (const [name, listener] of listeners) frame.addEventListener(name, listener);
+  const off = listen(frame, {
+    pointerdown: onDown,
+    pointermove: onMove,
+    pointerup: onUp,
+    pointercancel: onCancel,
+    lostpointercapture: onCancel,
+    click: onClick,
+    dblclick: onClick,
+    dragstart: onDragStart,
+    keydown: onKey,
+  });
   return () => {
     end(false);
-    for (const [name, listener] of listeners) frame.removeEventListener(name, listener);
+    off();
   };
 }

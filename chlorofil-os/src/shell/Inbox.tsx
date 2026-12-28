@@ -3,6 +3,7 @@ import { Bell } from "lucide-react";
 import { useUiCall } from "@/bindings/react";
 import { Button, IconButton, Modal } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { useShellModel } from "@/state/shellModel";
 import {
   bellCount,
   focusRing,
@@ -24,7 +25,8 @@ function useInbox(inbox: InboxModel) {
  * The bell in the workspace header: the unread count over it and in its label;
  * it opens the inbox (`ui.inbox.open`).
  */
-export function InboxButton({ inbox, strings }: { inbox: InboxModel; strings: ShellStrings }) {
+export function InboxButton({ inbox }: { inbox: InboxModel }) {
+  const { strings } = useShellModel().actions.config;
   const call = useUiCall();
   const { unread } = useInbox(inbox);
   const label = unread > 0 ? fill(strings.inboxUnread, { n: unread }) : strings.inboxButton;

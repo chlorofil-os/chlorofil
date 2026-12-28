@@ -19,14 +19,14 @@ import { cn } from "@/lib/cn";
 import { fieldInput } from "@/shell-common/classes";
 import { settingsRows, settingsTitle } from "@/shell-common/settings";
 import type { ShellConfig, ShellStrings } from "@/shell-common/strings";
-import { loadView, mountCardView, reportViewError } from "@/shell-common/viewMount";
+import { mountLazyView } from "@/shell-common/viewMount";
 import { wordedViewsOf } from "@/shell-common/wordedViews";
 import { dialogId, type Modal, openModal, textButton } from "@/shell-common/dialog";
 import { h, iconButton, type IconResolver } from "@/shell-common/dom";
 import { fieldsFormInto } from "./fields";
 
 /** What the card dialogs work with. */
-export interface CardDialogSources {
+interface CardDialogSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly config: ShellConfig;
@@ -49,37 +49,21 @@ function mountSettingsView(
   const lazy = def && (wordedViewsOf(def)?.(config.strings).settings ?? def.views.settings);
   const host = viewHost(id);
   if (!lazy || !host) return () => undefined;
-  let live = true;
-  let stop = (): void => undefined;
-  const fail = (error: unknown) => {
-    stop();
-    box.replaceChildren(
-      h("p", { role: "alert", class: "text-sm text-destructive" }, messageOf(error)),
-    );
-  };
-  void loadView(lazy).then(
-    (view) => {
-      if (!live) return;
-      stop = mountCardView({
-        host,
-        id,
-        size: "full",
-        view,
-        box,
-        className: "flex flex-col",
-        onError: fail,
-      });
+  const stop = mountLazyView({
+    host,
+    id,
+    size: "full",
+    lazy,
+    box,
+    className: "flex flex-col",
+    onError: (error) => {
+      stop();
+      box.replaceChildren(
+        h("p", { role: "alert", class: "text-sm text-destructive" }, messageOf(error)),
+      );
     },
-    (error: unknown) => {
-      if (!live) return;
-      reportViewError(host, error, id, "full");
-      fail(error);
-    },
-  );
-  return () => {
-    live = false;
-    stop();
-  };
+  });
+  return stop;
 }
 
 /**

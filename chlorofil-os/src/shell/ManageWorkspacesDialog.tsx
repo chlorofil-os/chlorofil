@@ -1,6 +1,6 @@
-import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { useCommandRegistry, useUiCall, useWorkspaces } from "@/bindings/react";
+import { useCommandRegistry, useUiCall } from "@/bindings/react";
 import { Button, ConfirmDialog, Modal } from "@/components/ui";
 import type { WorkspaceId } from "@/core";
 import {
@@ -20,40 +20,28 @@ import { membersOffered } from "@/shell-common/tenancy";
 import { newWorkspaceArgs, rootTypeChoices, workspaceRows } from "@/shell-common/workspaces";
 import { cn } from "@/lib/cn";
 import { MembersPanel, TenantPicker } from "./Tenancy";
+import { useWorkspacesHandle } from "./useWorkspacesHandle";
 
 /**
- * "Manage workspaces…" (spec 05-shell §1.2, decision 108): one row per workspace
- * (shell-common/workspaces.ts `workspaceRows`) to open, rename and delete it, and "New
- * workspace…". Every action is a `workspace.directory.*` call with caller `ui`; Delete asks first
- * and is disabled with the tool's reason on the last workspace. The dialog stays open on a
- * rename or delete; opening or creating a workspace closes it. The title form replaces the "New
- * workspace…" button while it is open and takes focus (also when opened with `create`); Cancel
- * brings the button back with focus. Rows and buttons take shell-common's classes, shared with the
- * Web Components shell; Add, the form's submit, is `primary` (DS §2.9: a form's commit action).
- * With more than one tenant the tenant picker heads it (decision 317); while member writes are
- * offered the tabs Workspaces and Members split it, Members drawing `MembersPanel` (decision 318).
+ * "Manage workspaces…" (spec 05-shell §1.2, §1.3): the workspaces to open, rename and delete, and
+ * "New workspace…"; the tenant picker with more than one tenant; a Members tab while member writes
+ * are offered. It stays open on a rename or delete; opening or creating a workspace closes it.
  */
 export function ManageWorkspacesDialog({
-  open,
-  create = false,
+  create,
   strings,
   onClose,
 }: {
-  open: boolean;
   /** Opens with the new workspace's title field ("New workspace…"). */
-  create?: boolean;
+  create: boolean;
   strings: ShellStrings;
   onClose: () => void;
 }) {
   const titleId = useId();
   const registry = useCommandRegistry();
-  const { workspaces, entries, activeId } = useWorkspaces();
+  const workspaces = useWorkspacesHandle();
   const call = useUiCall();
-  const rows = useMemo(
-    () => (workspaces ? workspaceRows(workspaces, registry, strings) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- entries, activeId: the listing changed
-    [workspaces, registry, strings, entries, activeId],
-  );
+  const rows = workspaceRows(workspaces, registry, strings);
   const [editing, setEditing] = useState<{ id: WorkspaceId; title: string } | null>(null);
   const [creating, setCreating] = useState(create);
   const [newTitle, setNewTitle] = useState("");
@@ -97,7 +85,7 @@ export function ManageWorkspacesDialog({
 
   return (
     <Modal
-      open={open}
+      open
       labelledBy={titleId}
       {...(create ? { initialFocusRef: titleRef } : {})}
       className="flex w-full max-w-lg flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-2xl"

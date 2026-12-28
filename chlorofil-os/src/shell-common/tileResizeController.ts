@@ -21,7 +21,7 @@ import {
 } from "./tileResize";
 
 /** What the controller reads: the workspace, its registry and the shell's tile options. */
-export type TileResizeContext = Pick<ShellContext, "store" | "registry" | "config">;
+type TileResizeContext = Pick<ShellContext, "store" | "registry" | "config">;
 
 /** One tile's handle as the shell draws it now. */
 export interface TileResizeTile {

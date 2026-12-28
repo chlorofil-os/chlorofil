@@ -24,6 +24,7 @@ import {
   type TileBox,
   type TileSpan,
 } from "@/core";
+import { VIEW_BOX } from "@/shell-common/cardViewParts";
 import { type ValueCell, tileSpanCell } from "@/shell-common/tiles";
 import {
   type HostSize,
@@ -39,7 +40,7 @@ import { type Current, workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
 /** A shell element moved into an element a view handed over. */
-export interface Portal<T> {
+interface Portal<T> {
   readonly key: number;
   readonly el: HTMLElement;
   readonly what: T;
@@ -48,7 +49,7 @@ export interface Portal<T> {
 let portalKeys = 0;
 
 /** A lazy view's module: the view, "loading", the load's error, or undefined without a view. */
-export type LoadedView<C> = CardView<C> | "loading" | Error | undefined;
+type LoadedView<C> = CardView<C> | "loading" | Error | undefined;
 
 /**
  * The view `lazy()` names, loaded once per loader (`loadView`) and shared by every card of the
@@ -109,7 +110,7 @@ export function useLoadedView<C>(
 }
 
 /** What `useMountedView` mounts. */
-export interface MountedViewOptions<S extends HostSize> {
+interface MountedViewOptions<S extends HostSize> {
   readonly shell: SvelteShell;
   /** The element the view container goes in; mounted while it is set. */
   readonly box: () => HTMLElement | undefined;
@@ -125,14 +126,14 @@ export interface MountedViewOptions<S extends HostSize> {
 }
 
 /** An open `ctx.confirm`: its key, request and the function that answers it. */
-export interface ConfirmAsk {
+interface ConfirmAsk {
   readonly key: number;
   readonly request: ConfirmOptions;
   readonly answer: (yes: boolean) => void;
 }
 
 /** An open `ctx.pick`: its key, anchor, options and the function that answers it. */
-export interface PickAsk {
+interface PickAsk {
   readonly key: number;
   readonly anchor: HTMLElement;
   readonly options: PickOptions;
@@ -140,7 +141,7 @@ export interface PickAsk {
 }
 
 /** The mounted view's portals and what the shell draws around it. */
-export interface MountedView {
+interface MountedView {
   /** The view's open confirmation, if any. */
   readonly confirmAsk: ConfirmAsk | null;
   /** The view's open picker, if any. */
@@ -301,11 +302,8 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
   };
 }
 
-/** The view box: fills the frame's body; the container a DOM view gets has the same classes. */
-export const VIEW_BOX = "flex min-h-0 flex-1 flex-col";
-
 /** The recommended actions of a full view (DS §3.9): the actions, their placement, dismissed. */
-export interface Recommended {
+interface Recommended {
   readonly actions: () => readonly RecommendedAction[];
   readonly placement: () => "empty" | "strip" | null;
   readonly dismissed: boolean;

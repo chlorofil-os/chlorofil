@@ -1,24 +1,18 @@
 /**
- * A modal dialog (spec 05-shell §2.4 rule 3, decision 184), `<chlorofil-lit-modal>`, as the Solid
- * shell's `ModalDialog`: a native `<dialog>` opened with `showModal()` once rendered, in the top
- * layer over its backdrop, the rest of the page inert; its contents the `content` template. Escape
- * is consumed on the dialog (the native cancel suppressed) and dismisses it, so the shell's key
- * controller does not also zoom out; Ctrl/Cmd chords stop here (default kept). Tab and Shift+Tab
- * wrap inside it; a press on the backdrop dismisses it. Focus goes to `initialFocus` (a getter),
- * else the first focusable element, and returns on removal to the element that had it. It fades
- * in; its owner calls `leave` while it is still on the page, for the exit copy.
- * `placement` `top` is the quick switcher's. `dismissable` `false` (decision 319): Escape and the
- * backdrop leave it open; only its owner removes it.
+ * A modal dialog (spec 05-shell §2.4 rule 3), `<chlorofil-lit-modal>`: a native `<dialog>` opened
+ * with `showModal()` once rendered, its contents the `content` template. Escape and a press on the
+ * backdrop ask to dismiss it; only its owner removes it, and calls `leave` while it is still on the
+ * page, for the exit copy. Focus goes to `initialFocus` (a getter), else the first focusable
+ * element, and returns on removal to the element that had it. `placement` `top` is the quick
+ * switcher's.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { cn } from "@/lib/cn";
 import { activeFocusTarget, type FocusTarget } from "@/lib/dom";
 import { dialogPanel, dialogPlacement } from "@/shell-common/classes";
+import { focusInitial, modalKeydown, onBackdrop } from "@/shell-common/modalKeys";
 import { captureExit, finishExits } from "@/shell-common/overlays";
 import { ShellElement } from "./element";
-
-const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export class LitModalDialog extends ShellElement {
   static override properties: PropertyDeclarations = {
@@ -28,7 +22,6 @@ export class LitModalDialog extends ShellElement {
     placement: { attribute: false },
     panelClass: { attribute: false },
     content: { attribute: false },
-    dismissable: { attribute: false },
   };
 
   declare label: string | undefined;
@@ -37,7 +30,6 @@ export class LitModalDialog extends ShellElement {
   declare placement: keyof typeof dialogPlacement | undefined;
   declare panelClass: string | undefined;
   declare content: unknown;
-  declare dismissable: false | undefined;
   initialFocus: (() => HTMLElement | null | undefined) | undefined;
   onDismiss: (() => void) | undefined;
   private restoreTo: FocusTarget | null = null;
@@ -49,7 +41,7 @@ export class LitModalDialog extends ShellElement {
   }
 
   private readonly dismiss = () => {
-    if (this.dismissable !== false) this.onDismiss?.();
+    this.onDismiss?.();
   };
 
   private readonly cancel = (event: Event) => {
@@ -70,9 +62,7 @@ export class LitModalDialog extends ShellElement {
     finishExits();
     if (!el.open) el.showModal();
     el.addEventListener("close", this.closed);
-    const wanted = this.initialFocus?.();
-    const first = (wanted?.isConnected ? wanted : null) ?? el.querySelector<HTMLElement>(FOCUSABLE);
-    (first ?? el).focus();
+    focusInitial(el, this.initialFocus?.());
   }
 
   /** Takes the exit copy while the dialog is on the page and closes it; returns the copy's play. */
@@ -98,45 +88,11 @@ export class LitModalDialog extends ShellElement {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey) {
-      event.stopPropagation();
-      return;
-    }
-    if (event.key === "Escape") {
-      if (event.defaultPrevented) return;
-      event.preventDefault();
-      this.dismiss();
-      return;
-    }
-    const el = this.dialog();
-    if (event.key !== "Tab" || !el) return;
-    const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    const first = items[0];
-    const last = items.at(-1);
-    if (!first || !last) {
-      event.preventDefault();
-      return;
-    }
-    const active = document.activeElement;
-    if (event.shiftKey && (active === first || !el.contains(active))) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && (active === last || !el.contains(active))) {
-      event.preventDefault();
-      first.focus();
-    }
+    modalKeydown(this.dialog(), event, this.dismiss);
   };
 
   private readonly onClick = (event: MouseEvent) => {
-    const el = this.dialog();
-    if (!el || event.target !== el) return;
-    const r = el.getBoundingClientRect();
-    const inside =
-      event.clientX >= r.left &&
-      event.clientX <= r.right &&
-      event.clientY >= r.top &&
-      event.clientY <= r.bottom;
-    if (!inside) this.dismiss();
+    if (onBackdrop(this.dialog(), event)) this.dismiss();
   };
 
   protected override render(): TemplateResult {

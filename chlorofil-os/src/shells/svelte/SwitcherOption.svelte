@@ -3,14 +3,14 @@
    * A quick switcher row (spec 05-shell §2.7, §7), as the React shell's `SwitcherOption`: a card
    * with its type icon, the match in `font-semibold`, "Current", its summary badge and the parent
    * path truncated from the start; or a command with its target. A `role="option"` named as
-   * switcher.ts `optionView` gives; the pointer moving over it makes it active, a click chooses it.
+   * switcherView.ts gives; the pointer moving over it makes it active, a click chooses it.
    */
   import { cn } from "@/lib/cn";
   import { summaryBadge, summaryBadgeTone } from "@/shell-common/classes";
   import type { Option } from "@/shell-common/switcher";
   import { workspaceCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
-  import { optionView } from "./switcher";
+  import { optionView } from "@/shell-common/switcherView";
   import Icon from "./Icon.svelte";
 
   let {

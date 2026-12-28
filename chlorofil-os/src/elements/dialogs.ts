@@ -38,7 +38,7 @@ import { openShareDialog } from "./share";
 import { openHistoryDialog } from "./sheets";
 
 /** What the dialogs work with. */
-export interface DialogSources {
+interface DialogSources {
   readonly context: ShellContext;
   readonly iconResolver: IconResolver | undefined;
   /** Where the dialogs go: the workspace's shadow frame. */

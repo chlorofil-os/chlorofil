@@ -7,8 +7,9 @@ import { SquareTerminal } from "lucide-react";
 import { selectSummary, type WorkspaceState } from "@/core";
 import { useWorkspace } from "@/bindings/react";
 import { typeIconFor } from "@/components/typeIcon";
-import { MENU_GROUP_LABEL, SummaryBadge } from "@/components/ui";
+import { SummaryBadge } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { menuGroupLabel } from "@/shell-common/classes";
 import type { ShellStrings } from "@/shell-common/strings";
 import { cardOptionName, commandName, type Highlight, type Option } from "@/shell-common/switcher";
 
@@ -17,7 +18,7 @@ export function Wrap({ label, children }: { label: string; children: ReactNode }
   if (!label) return <>{children}</>;
   return (
     <div role="group" aria-label={label}>
-      <div aria-hidden="true" className={MENU_GROUP_LABEL}>
+      <div aria-hidden="true" className={menuGroupLabel}>
         {label}
       </div>
       {children}

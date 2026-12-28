@@ -44,7 +44,7 @@ export interface MenuItemModel {
 export type MenuCloseReason = "escape" | "outside" | "tab" | "select";
 
 /** The shell's DOM moves of one menu. */
-export interface MenuPage {
+interface MenuPage {
   /** The index of the item holding keyboard focus, or -1. */
   readonly focused: () => number;
   readonly focus: (index: number) => void;
@@ -56,7 +56,7 @@ export interface MenuPage {
   readonly tabOut: () => void;
 }
 
-export interface MenuOptions {
+interface MenuOptions {
   /** The items now, in keyboard order; read on every key and choice. */
   readonly items: () => readonly MenuItemModel[];
   /** A submenu: Left closes it back to its item. */
@@ -241,7 +241,7 @@ export interface PressPointer extends PressPoint {
   readonly pointerType?: string;
 }
 
-export interface LongPressOptions {
+interface LongPressOptions {
   /** The press was held: opens the menu at the press point. */
   readonly onLongPress: (at: PressPoint) => void;
   /** The clock, in ms (default `performance.now`). */
@@ -328,7 +328,7 @@ export interface CardMenuSnapshot<O> {
   readonly request: CardMenuRequest<O> | null;
 }
 
-export interface CardMenuOptions<O> {
+interface CardMenuOptions<O> {
   /**
    * What can anchor the menu of card `id` when no entry point asked for it (`ui.cardMenu.open`
    * from the palette or the assistant): the card's `⋮`, else an element of the card on screen.

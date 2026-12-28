@@ -4,7 +4,7 @@ import { useCommandRegistry, useWorkspace, useWorkspaceTree } from "@/bindings/r
 import { type FieldControl, fieldForm, fieldsCall, parseFieldInput } from "@/shell-common/fields";
 import { textOf } from "@/shell-common/layouts";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
-import { DEFAULT_SHELL_STRINGS, resultText, type ShellStrings } from "@/shell-common/strings";
+import { resultText, type ShellStrings } from "@/shell-common/strings";
 import { cn } from "@/lib/cn";
 
 /**
@@ -16,13 +16,7 @@ import { cn } from "@/lib/cn";
  * `workspace.card.setData` writing `data.fields`; a refusal shows under the field. The controls are
  * disabled on a card the caller may only view.
  */
-export function FieldsForm({
-  cardId,
-  strings = DEFAULT_SHELL_STRINGS,
-}: {
-  cardId: string;
-  strings?: ShellStrings;
-}) {
+export function FieldsForm({ cardId, strings }: { cardId: string; strings: ShellStrings }) {
   const tree = useWorkspaceTree();
   const readOnly = useWorkspace((state) => selectReadOnly(state, cardId));
   const form = fieldForm(tree, cardId);

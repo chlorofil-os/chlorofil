@@ -1,30 +1,14 @@
 /**
- * DOM helpers of the Solid shell's components (decision 241): an inline style record as the
- * `style` attribute's text; `MovedInto`, which renders its children in an element moved into an
- * element a card view handed over (`ctx.mountLayout`, `ctx.renderTile`, `ctx.mountChildIcons`),
- * as Vue's `Teleport` and React's `createPortal` do, from inside a wrapper that stays where Solid
- * put it, so Solid never removes a node it no longer holds; and `Keyed`, which renders its
- * children afresh whenever `key` changes (Svelte's `{#key}`, Vue's `:key`); and `KeyedFor`, a list
- * keyed by each item's key rather than by the item object (Svelte's keyed `{#each}`, Vue's
- * `v-for` with `:key`): the store's items are new objects after every change, and a row must keep
- * its nodes, views and focus while its card stays.
+ * What Solid lacks for the shell: `MovedInto` renders its children in an element moved into one a
+ * card view handed over (`ctx.mountLayout`, `ctx.renderTile`, `ctx.mountChildIcons`), from inside a
+ * wrapper that stays where Solid put it, so Solid never removes a node it no longer holds; `Keyed`
+ * renders its children afresh whenever `key` changes; `KeyedFor` is a list keyed by each item's key
+ * rather than by the item object: the store's items are new objects after every change, and a row
+ * must keep its nodes, views and focus while its card stays.
  *
  * @jsxImportSource solid-js
  */
 import { type Accessor, createMemo, For, type JSX, onCleanup, untrack } from "solid-js";
-
-/** `style` as an attribute value (`name: value; …`), custom properties included. */
-export function styleText(style: Readonly<Record<string, string>> | undefined): string {
-  if (!style) return "";
-  return Object.entries(style)
-    .map(([name, value]) => `${name.startsWith("--") ? name : kebab(name)}: ${value}`)
-    .join("; ");
-}
-
-/** A camelCase style property as CSS spells it (`gridColumn` → `grid-column`). */
-function kebab(name: string): string {
-  return name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-}
 
 /** `children` in an element moved into `target` (read once) while the component lives. */
 export function MovedInto(props: { target: HTMLElement; children?: JSX.Element }): JSX.Element {

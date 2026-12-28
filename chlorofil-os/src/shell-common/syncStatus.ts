@@ -10,7 +10,7 @@ import { type ShellStrings, syncStatusText } from "./strings";
  * The attribute on `<html>` while the save status is `error` (spec 05-shell §1.2,
  * 06-persistence-sync §1.1).
  */
-export const SAVE_FAILED_ATTR = "data-save-failed";
+const SAVE_FAILED_ATTR = "data-save-failed";
 
 /**
  * Keeps `root`'s `data-save-failed` equal to "the save status is `error`", now and on every

@@ -30,10 +30,12 @@
     summaryBadge,
     summaryBadgeTone,
   } from "@/shell-common/classes";
+  import { ICON_VIEW_BOX } from "@/shell-common/cardViewParts";
   import { typeIconRef } from "@/shell-common/icons";
   import { useTileDrag } from "./drag.svelte";
   import type { SvelteShell } from "./shell";
-  import { type ChildIcon, openChild, summaryBadgeOf } from "./tiles.svelte";
+  import { badgeOf } from "@/shell-common/typeEntries";
+  import { type ChildIcon, openChild } from "./tiles.svelte";
   import { contextMenuHandlers } from "./toolbar.svelte";
   import Icon from "./Icon.svelte";
   import IconViewHost from "./IconViewHost.svelte";
@@ -47,10 +49,9 @@
   }: { shell: SvelteShell; icon: ChildIcon; item?: boolean; selected?: boolean } = $props();
   const { strings, chrome } = shell.context.config;
   const menuTriggers = contextMenuHandlers(shell, () => icon.node.id);
-  const badge = $derived(summaryBadgeOf(icon.summary));
+  const badge = $derived(badgeOf(icon.summary));
   const drag = useTileDrag(shell, () => icon.node.id);
   const open = (event: MouseEvent) => openChild(shell, icon, event);
-  const ICON_VIEW_BOX = "flex w-full flex-col items-center gap-1.5";
 </script>
 
 <div

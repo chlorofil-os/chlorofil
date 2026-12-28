@@ -32,7 +32,7 @@ import {
 } from "@/shell-common/icons";
 import { inSelection } from "@/shell-common/selection";
 import { counted, iconTooltip, shownNumber, showsCardId } from "@/shell-common/strings";
-import { attachTileResize, TILE_RESIZE_ATTR } from "@/shell-common/tileResize";
+import { attachTileResize } from "@/shell-common/tileResize";
 import {
   gridFit,
   gridPacking,
@@ -45,7 +45,7 @@ import {
   tileSpansIn,
 } from "@/shell-common/tiles";
 import { badgeOf } from "@/shell-common/typeEntries";
-import { styleText } from "./dom";
+import { styleText } from "@/shell-common/styleText";
 import { cardTypesCurrent, type Current, workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
@@ -94,7 +94,7 @@ export function useKeptFocus(el: () => HTMLElement | undefined, items: () => unk
 }
 
 /** A tile grid's state: its attributes and inline style, and the span of each node. */
-export interface TileGridState {
+interface TileGridState {
   readonly packing: TilePacking;
   readonly fit: string;
   readonly style: string;
@@ -181,7 +181,7 @@ export function tileSpanAttrs(span: ResolvedTile): {
 }
 
 /** What a tile's bar shows. */
-export interface TileBar {
+interface TileBar {
   /** The number shown (by `chrome` and the type's `display`) and the UUID as its tooltip. */
   readonly bar: { readonly number: string; readonly uid: string | undefined };
   readonly summary: Summary;
@@ -223,9 +223,6 @@ export function useTileBar(
   };
 }
 
-/** A summary badge as shown (spec 05-shell §4.11): text and tone, or undefined. */
-export const summaryBadgeOf = badgeOf;
-
 /**
  * The tile resize handle's attributes for `id` at `span` in `grid`, or null when it has none; the
  * handle element `el` gets the controller's session while it is rendered.
@@ -266,9 +263,6 @@ export function useTileResizeHandle(
     },
   };
 }
-
-/** The attribute that marks a tile's resize handle. */
-export const TILE_RESIZE = TILE_RESIZE_ATTR;
 
 /** One child icon of a thumbnail: the card, its number, Open's name and refusal. */
 export interface ChildIcon {
@@ -316,7 +310,7 @@ export function openChild(shell: SvelteShell, icon: ChildIcon, event: MouseEvent
 }
 
 /** A thumbnail's child preview (decision 189): which, the icons shown and the "+N more". */
-export interface IconGridState {
+interface IconGridState {
   readonly preview: ChildPreview;
   readonly style: string;
   readonly fold: IconGridFold<ChildIcon>;

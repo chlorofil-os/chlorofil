@@ -1,26 +1,13 @@
 /**
- * "Manage workspaces…" (spec 05-shell §1.2, decision 108), `<chlorofil-lit-manage-workspaces>`,
- * as the Solid shell's `ManageWorkspacesDialog` and dialogs.ts `useManageWorkspaces`: one row per
- * workspace (`data-workspace-row`, shell-common `workspaceRows`, re-read on every directory and
- * tool list change) to open, rename and delete it, and "New workspace…", each a
- * `workspace.directory.*` call with caller `ui`. Delete asks first and is disabled with the tool's
- * reason on the last workspace. Rename and delete keep the dialog; opening or creating a workspace
- * closes it. The title form replaces "New workspace…" while open and takes focus (also when opened
- * with `create`); Cancel brings the button back with focus. Focus moves after the shell flush.
- * With more than one tenant the tenant picker heads it (decision 317); while member writes are
- * offered the tabs Workspaces and Members split it, Members drawing `<chlorofil-lit-members>`
- * (decision 318).
+ * "Manage workspaces…" (spec 05-shell §1.2, decisions 108, 317, 318; manageWorkspacesController.ts),
+ * `<chlorofil-lit-manage-workspaces>`: the tenant picker, the tabs Workspaces and Members, and one
+ * row per workspace. The title form replaces "New workspace…" while open and takes focus; Cancel
+ * brings the button back with focus. Focus moves after the shell flush.
  */
-import {
-  html,
-  nothing,
-  type PropertyDeclarations,
-  type PropertyValues,
-  type TemplateResult,
-} from "lit";
+import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import type { WorkspaceId } from "@/core";
+import { ControllerStart, ControllerState } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import {
   dialogTab,
@@ -34,78 +21,55 @@ import {
   workspaceRowName,
   workspaceRowRename,
 } from "@/shell-common/classes";
-import { callUi } from "@/shell-common/controller";
 import { fill } from "@/shell-common/strings";
-import { membersOffered } from "@/shell-common/tenancy";
 import {
-  newWorkspaceArgs,
-  rootTypeChoices,
-  type WorkspaceRow,
-  workspaceRows,
-} from "@/shell-common/workspaces";
+  createManageWorkspacesController,
+  MANAGE_TABS,
+  type ManageWorkspacesController,
+  type ManageWorkspacesSnapshot,
+} from "@/shell-common/manageWorkspacesController";
+import { newWorkspaceArgs, rootTypeChoices, type WorkspaceRow } from "@/shell-common/workspaces";
 import { iconSpan } from "./controls";
-import { confirmDialog, inputValue, textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
+import { confirmDialog } from "./dialogState";
 import { flushShell, ShellElement, uniqueId } from "./element";
 import type { LitModalDialog } from "./ModalDialog";
-import { Listen, toolsListen } from "./reactive";
 import type { LitShell } from "./shell";
 import { tenantPicker } from "./Tenancy";
-
-/** A workspace being renamed or asked about. */
-interface WorkspaceRef {
-  readonly id: WorkspaceId;
-  readonly title: string;
-}
 
 export class LitManageWorkspaces extends ShellElement {
   static override properties: PropertyDeclarations = {
     shell: { attribute: false },
     create: { attribute: false },
-    editing: { state: true },
-    creating: { state: true },
-    newTitle: { state: true },
-    pendingDelete: { state: true },
-    tab: { state: true },
   };
 
   declare shell: LitShell;
   declare create: boolean;
   onClose: (() => void) | undefined;
-  declare editing: WorkspaceRef | null;
-  declare creating: boolean;
-  declare newTitle: string;
-  declare pendingDelete: WorkspaceRef | null;
-  declare tab: "workspaces" | "members";
-  private started = false;
-  private cancelled = false;
-  private refocusNew = false;
+  private manage: ManageWorkspacesController | undefined;
+  private view: ControllerState<ManageWorkspacesSnapshot> | undefined;
+  private asking = false;
   private readonly titleId = uniqueId();
   private readonly tabsId = uniqueId();
 
   constructor() {
     super();
     this.create = false;
-    this.editing = null;
-    this.creating = false;
-    this.newTitle = "";
-    this.pendingDelete = null;
-    this.tab = "workspaces";
   }
 
   override connectedCallback(): void {
-    if (!this.started) {
-      this.started = true;
-      this.creating = this.create;
-      const { workspaces, context } = this.shell;
-      toolsListen(this, context.registry);
-      if (workspaces) new Listen(this, (changed) => workspaces.root.subscribe(() => changed()));
+    if (!this.manage) {
+      const { shell, create, close } = this;
+      this.manage = createManageWorkspacesController(shell.context, {
+        workspaces: shell.workspaces,
+        create,
+        close,
+      });
+      this.view = new ControllerState(this, this.manage);
+      new ControllerStart(this, this.manage);
     }
     super.connectedCallback();
-  }
-
-  private rows(): readonly WorkspaceRow[] {
-    const { workspaces, context } = this.shell;
-    return workspaces ? workspaceRows(workspaces, context.registry, context.config.strings) : [];
   }
 
   private readonly close = () => {
@@ -116,40 +80,14 @@ export class LitManageWorkspaces extends ShellElement {
     void flushShell().then(() => this.querySelector<HTMLElement>(selector)?.focus());
   }
 
-  private setCreating(now: boolean): void {
-    this.creating = now;
-    if (now) this.focusAfter("[data-new-workspace-title]");
-    else if (this.refocusNew) this.focusAfter("[data-new-workspace]");
-    this.refocusNew = false;
-  }
-
-  private saveRename(): void {
-    const now = this.editing;
-    if (this.cancelled || !now) {
-      this.cancelled = false;
-      return;
-    }
-    const title = now.title.trim();
-    const row = this.rows().find((r) => r.id === now.id);
-    if (title && row && title !== row.title) {
-      void callUi(this.shell.context, "workspace.directory.rename", { workspaceId: now.id, title });
-    }
-    this.editing = null;
-  }
-
-  private readonly submitCreate = (event: Event) => {
-    event.preventDefault();
-    const args = newWorkspaceArgs(this.newTitle, event.currentTarget as HTMLFormElement);
-    void callUi(this.shell.context, "workspace.directory.create", args);
-    this.newTitle = "";
-    this.creating = false;
-    this.close();
-  };
-
-  private row(row: WorkspaceRow): TemplateResult {
+  private row(
+    manage: ManageWorkspacesController,
+    view: ManageWorkspacesSnapshot,
+    row: WorkspaceRow,
+  ): TemplateResult {
     const shell = this.shell;
     const { strings } = shell.context.config;
-    const editing = this.editing?.id === row.id ? this.editing : null;
+    const editing = view.editing?.id === row.id ? view.editing : null;
     return html`<li data-workspace-row=${row.id} class=${workspaceRow}>
       <div class="flex min-w-0 flex-1 items-center gap-2">
         ${editing
@@ -160,20 +98,17 @@ export class LitManageWorkspaces extends ShellElement {
               aria-label=${strings.rename}
               .value=${live(editing.title)}
               @input=${(event: Event) => {
-                this.editing = { id: row.id, title: inputValue(event) };
+                manage.setRename(inputValue(event));
               }}
-              @blur=${() => {
-                this.saveRename();
-              }}
+              @blur=${manage.saveRename}
               @keydown=${(event: KeyboardEvent) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
-                  this.saveRename();
+                  manage.saveRename();
                 } else if (event.key === "Escape") {
                   event.preventDefault();
                   event.stopPropagation();
-                  this.cancelled = true;
-                  this.editing = null;
+                  manage.cancelRename();
                 }
               }}
             />`
@@ -181,10 +116,7 @@ export class LitManageWorkspaces extends ShellElement {
               type="button"
               class=${workspaceRowName}
               @click=${() => {
-                if (!row.active) {
-                  void callUi(shell.context, "workspace.directory.open", { workspaceId: row.id });
-                }
-                this.close();
+                manage.open(row);
               }}
             >
               ${row.title}
@@ -203,8 +135,7 @@ export class LitManageWorkspaces extends ShellElement {
               type="button"
               class=${textButton("ghost", workspaceRowRename)}
               @click=${() => {
-                this.cancelled = false;
-                this.editing = { id: row.id, title: row.title };
+                manage.startRename(row);
                 this.focusAfter("[data-workspace-rename]");
               }}
             >
@@ -218,7 +149,7 @@ export class LitManageWorkspaces extends ShellElement {
           aria-description=${row.deleteReason ?? nothing}
           class=${textButton("ghost", workspaceRowDelete)}
           @click=${() => {
-            this.pendingDelete = { id: row.id, title: row.title };
+            manage.askDelete(row);
           }}
         >
           ${iconSpan({ name: "trash-2" }, 16, "h-4 w-4", shell.iconResolver)}
@@ -248,63 +179,69 @@ export class LitManageWorkspaces extends ShellElement {
   }
 
   /** The delete confirmation, a dialog nested in this one, leaves an exit copy as it closes. */
-  protected override willUpdate(changed: PropertyValues): void {
-    if (!changed.has("pendingDelete") || !changed.get("pendingDelete") || this.pendingDelete)
-      return;
+  protected override willUpdate(): void {
+    const was = this.asking;
+    this.asking = !!this.view?.value.pendingDelete;
+    if (!was || this.asking) return;
     const inner = this.querySelector<LitModalDialog>("chlorofil-lit-modal chlorofil-lit-modal");
     const play = inner?.leave();
     if (play) void this.updateComplete.then(play);
   }
 
   /** The tabs Workspaces and Members while member writes are offered (decision 318). */
-  private tabs(): TemplateResult | typeof nothing {
-    const { registry, config } = this.shell.context;
-    if (!membersOffered(registry)) return nothing;
+  private tabs(
+    manage: ManageWorkspacesController,
+    { tabs, tab }: ManageWorkspacesSnapshot,
+  ): TemplateResult | typeof nothing {
+    if (!tabs) return nothing;
+    const { strings } = this.shell.context.config;
     return html`<div role="tablist" class=${dialogTabList}>
-      ${(["workspaces", "members"] as const).map(
+      ${MANAGE_TABS.map(
         (key) =>
           html`<button
             type="button"
             role="tab"
             id=${`${this.tabsId}-${key}`}
             data-workspaces-tab=${key}
-            aria-selected=${String(this.tab === key)}
+            aria-selected=${String(tab === key)}
             aria-controls=${`${this.tabsId}-panel`}
-            class=${cn(dialogTab, this.tab === key && dialogTabActive)}
+            class=${cn(dialogTab, tab === key && dialogTabActive)}
             @click=${() => {
-              this.tab = key;
+              manage.selectTab(key);
             }}
           >
-            ${key === "workspaces" ? config.strings.workspacesTab : config.strings.membersTab}
+            ${key === "workspaces" ? strings.workspacesTab : strings.membersTab}
           </button>`,
       )}
     </div>`;
   }
 
-  protected override render(): TemplateResult {
-    const shell = this.shell;
+  protected override render(): TemplateResult | typeof nothing {
+    const { shell, manage } = this;
+    const view = this.view?.value;
+    if (!manage || !view) return nothing;
     const { strings } = shell.context.config;
-    const pending = this.pendingDelete;
-    const members = this.tab === "members" && membersOffered(shell.context.registry);
+    const { pendingDelete: pending, onMembers: members } = view;
     const content = html`<div class="flex items-center justify-between gap-2">
         <h2 id=${this.titleId} class="text-lg font-semibold text-foreground">
           ${strings.manageWorkspacesTitle}
         </h2>
-        ${this.creating || members
+        ${view.creating || members
           ? nothing
           : html`<button
               type="button"
               data-new-workspace=""
               class=${textButton("secondary", "inline-flex shrink-0 items-center gap-1.5")}
               @click=${() => {
-                this.setCreating(true);
+                manage.startCreate();
+                this.focusAfter("[data-new-workspace-title]");
               }}
             >
               ${iconSpan({ name: "plus" }, 16, "h-4 w-4", shell.iconResolver)}
               ${strings.newWorkspace}
             </button>`}
       </div>
-      ${tenantPicker(shell)} ${this.tabs()}
+      ${tenantPicker(shell)} ${this.tabs(manage, view)}
       ${members
         ? html`<div
             role="tabpanel"
@@ -314,17 +251,24 @@ export class LitManageWorkspaces extends ShellElement {
             <chlorofil-lit-members .shell=${shell}></chlorofil-lit-members>
           </div>`
         : nothing}
-      ${this.creating && !members
-        ? html`<form class="flex gap-2" @submit=${this.submitCreate}>
+      ${view.creating && !members
+        ? html`<form
+            class="flex gap-2"
+            @submit=${(event: Event) => {
+              event.preventDefault();
+              const form = event.currentTarget as HTMLFormElement;
+              manage.submitCreate(newWorkspaceArgs(view.newTitle, form));
+            }}
+          >
             <input
               type="text"
               data-new-workspace-title=""
               class=${fieldInput}
               aria-label=${strings.newWorkspacePlaceholder}
               placeholder=${strings.newWorkspacePlaceholder}
-              .value=${live(this.newTitle)}
+              .value=${live(view.newTitle)}
               @input=${(event: Event) => {
-                this.newTitle = inputValue(event);
+                manage.setNewTitle(inputValue(event));
               }}
             />
             ${this.rootTypes()}
@@ -333,9 +277,8 @@ export class LitManageWorkspaces extends ShellElement {
               type="button"
               class=${textButton("ghost")}
               @click=${() => {
-                this.refocusNew = true;
-                this.newTitle = "";
-                this.setCreating(false);
+                manage.cancelCreate();
+                this.focusAfter("[data-new-workspace]");
               }}
             >
               ${strings.cancel}
@@ -344,9 +287,9 @@ export class LitManageWorkspaces extends ShellElement {
         : nothing}
       <ul class=${cn("flex max-h-80 flex-col gap-2 overflow-y-auto", members && "hidden")}>
         ${repeat(
-          this.rows(),
+          view.rows,
           (row) => row.id,
-          (row) => this.row(row),
+          (row) => this.row(manage, view, row),
         )}
       </ul>
       <div class="flex justify-end pt-2">
@@ -359,13 +302,8 @@ export class LitManageWorkspaces extends ShellElement {
             message: fill(strings.deleteWorkspaceConfirm, { title: pending.title }),
             confirmLabel: strings.deleteWorkspace,
             cancelLabel: strings.cancel,
-            onCancel: () => {
-              this.pendingDelete = null;
-            },
-            onConfirm: () => {
-              void callUi(shell.context, "workspace.directory.delete", { workspaceId: pending.id });
-              this.pendingDelete = null;
-            },
+            onCancel: manage.cancelDelete,
+            onConfirm: manage.confirmDelete,
           })
         : nothing}`;
     return html`<chlorofil-lit-modal

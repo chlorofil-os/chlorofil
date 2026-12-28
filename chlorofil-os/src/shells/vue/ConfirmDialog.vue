@@ -5,7 +5,7 @@
  * `destructive` token for a permanent delete. Escape, the backdrop and Cancel emit `cancel`.
  */
 import { ref, useId } from "vue";
-import { textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
 import ModalDialog from "./ModalDialog.vue";
 
 defineProps({

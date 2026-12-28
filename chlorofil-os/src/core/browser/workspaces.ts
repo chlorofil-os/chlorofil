@@ -1,16 +1,9 @@
 /**
- * The workspace directories and the device prefs' storage (spec 06-persistence-sync §1.4, §5.5,
- * decisions 105–108, 248, 250). Local: one tenant `local` (`<prefix>:tenant:active`), its listing
- * on `<prefix>:tenant:local:workspaces`, each workspace on `<prefix>:workspace:<id>` with its audit
- * log on `<prefix>:audit:<id>`, the last active one on `<prefix>:tenant:local:workspaces:active`.
- * Backend: the tenants of `GET /me` (decision 313), L1 `listWorkspaces` / `createWorkspace` of the
- * active tenant, a rename as `PATCH …/cards/root`, `DELETE /workspaces/{ws}` (decision 107), each
- * workspace on its own `HttpStorageAdapter`, the user stream's directory events; an L0 backend
- * keeps its configured workspace. Fixed: exactly one workspace on given storage. The device prefs
- * live on `chlorofil:device`. Browser module: nothing runs at import time.
+ * The workspace directories (local, backend, fixed) and the device prefs' storage (spec
+ * 06-persistence-sync §1.4, §5.5). Browser module: nothing runs at import time.
  */
 import { isApprovalKey } from "../callerPolicy";
-import { isPlainObject } from "../jsonSchema";
+import { isPlainObject, parseJson } from "../jsonSchema";
 import {
   clampDockHeight,
   DEBUG_MODES,
@@ -20,7 +13,7 @@ import {
   type WorkspaceId,
 } from "../model";
 import { auditKeyOf } from "../sync/cacheKey";
-import { ProblemError } from "../sync/problem";
+import { createRetry } from "../sync/retry";
 import {
   type DevicePrefs,
   LOCAL_TENANT,
@@ -33,12 +26,20 @@ import {
   type TenantId,
   type WorkspaceDirectory,
   type WorkspaceEntry,
+  type WorkspacePrincipal,
   type WorkspaceStorage,
-  type WorkspaceUser,
 } from "../workspaces";
 import { createHttpStorageAdapter } from "./http";
-import { createHttpClient, type HttpClient, type HttpStorageConfig, problemOf } from "./httpClient";
+import {
+  accepted,
+  createHttpClient,
+  done,
+  type HttpStorageConfig,
+  itemsOf,
+  jsonOf,
+} from "./httpClient";
 import { createLocalAuditStorage, createLocalStorageAdapter } from "./storage";
+import { followUserStream, STREAM_BACKOFF_MAX_MS } from "./userStream";
 
 /** The device prefs' key (decision 106). */
 export const DEVICE_KEY = "chlorofil:device";
@@ -79,16 +80,6 @@ export function parseDevicePrefs(value: unknown): DevicePrefs {
   };
 }
 
-/** Reads `key` as JSON; undefined when missing, unreadable or invalid. */
-function readJson(key: string): unknown {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw === null ? undefined : (JSON.parse(raw) as unknown);
-  } catch {
-    return undefined;
-  }
-}
-
 /** The `localStorage` item `key` as stored; undefined when missing, empty or unreadable. */
 function readItem(key: string): string | undefined {
   try {
@@ -99,6 +90,9 @@ function readItem(key: string): string | undefined {
   }
 }
 
+/** Reads `key` as JSON; undefined when missing, unreadable or invalid. */
+const readJson = (key: string): unknown => parseJson(readItem(key) ?? "");
+
 /** Writes `value` to `key`; a failed write (storage full or disabled) is a warning. */
 function writeJson(key: string, value: unknown): void {
   try {
@@ -106,6 +100,16 @@ function writeJson(key: string, value: unknown): void {
   } catch (error) {
     console.warn(`ChloroFilOS: ${key} not saved.`, error);
   }
+}
+
+/** Calls `listener` with what another tab stored under `key`: undefined when removed or not JSON. */
+function onStored(key: string, listener: (value: unknown) => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.storageArea !== localStorage || event.key !== key) return;
+    listener(parseJson(event.newValue ?? ""));
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
 }
 
 /** The device prefs on this device (decision 106). */
@@ -124,16 +128,7 @@ export function saveDevicePrefs(prefs: DevicePrefs): void {
  * wins, the theme included). Returns the unsubscribe.
  */
 export function subscribeDevicePrefs(listener: (prefs: DevicePrefs) => void): () => void {
-  const onStorage = (event: StorageEvent) => {
-    if (event.storageArea !== localStorage || event.key !== DEVICE_KEY) return;
-    try {
-      listener(parseDevicePrefs(event.newValue === null ? {} : JSON.parse(event.newValue)));
-    } catch {
-      listener({});
-    }
-  };
-  window.addEventListener("storage", onStorage);
-  return () => window.removeEventListener("storage", onStorage);
+  return onStored(DEVICE_KEY, (value) => listener(parseDevicePrefs(value)));
 }
 
 /** The valid entries of a stored listing of tenant `tenantId`. */
@@ -232,13 +227,7 @@ export function createLocalWorkspaceDirectory(prefix = "chlorofil"): WorkspaceDi
       workspace: createLocalStorageAdapter(workspaceKey(id)),
       audit: createLocalAuditStorage(auditKey(id)),
     }),
-    lastActive: () => {
-      try {
-        return localStorage.getItem(activeKey) ?? undefined;
-      } catch {
-        return undefined;
-      }
-    },
+    lastActive: () => readItem(activeKey),
     setLastActive: (id, at) => {
       try {
         localStorage.setItem(activeKey, id);
@@ -247,19 +236,7 @@ export function createLocalWorkspaceDirectory(prefix = "chlorofil"): WorkspaceDi
       }
       update(id, (entry) => ({ ...entry, openedAt: at }));
     },
-    subscribe: (listener) => {
-      const onStorage = (event: StorageEvent) => {
-        if (event.storageArea !== localStorage || event.key !== listKey) return;
-        try {
-          const value: unknown = event.newValue === null ? [] : JSON.parse(event.newValue);
-          listener(parseEntries(value, tenantId));
-        } catch {
-          listener([]);
-        }
-      };
-      window.addEventListener("storage", onStorage);
-      return () => window.removeEventListener("storage", onStorage);
-    },
+    subscribe: (listener) => onStored(listKey, (value) => listener(parseEntries(value, tenantId))),
   };
 }
 
@@ -267,8 +244,6 @@ export function createLocalWorkspaceDirectory(prefix = "chlorofil"): WorkspaceDi
 const TENANT_KEY = "chlorofil:tenant:active";
 /** The user-stream event types the backend directory follows (decisions 252, 311). */
 const DIRECTORY_EVENTS = ["directory.changed", "membership.changed", "user.reset"] as const;
-const STREAM_BACKOFF_MIN_MS = 1000;
-const STREAM_BACKOFF_MAX_MS = 30_000;
 
 /** A `TenantMember` of the wire as a `MemberEntry`; null when malformed. */
 function tenantMemberOf(item: unknown): MemberEntry | null {
@@ -291,109 +266,19 @@ function tenantOf(item: unknown): TenantEntry | null {
 }
 
 /**
- * `GET /me/stream` for the directory events (spec 06-persistence-sync §9.6, decision 313): each
- * event's type and `data` to `onEvent` (`user.reset` too: events were lost), `onSynced` after a
- * connect that did not resume, resuming after the last event id, reconnecting with backoff (1 s →
- * 30 s). Returns the close.
- */
-function followUserStream(
-  client: HttpClient,
-  onEvent: (type: string, data: unknown) => void,
-  onSynced: () => void,
-): () => void {
-  let closed = false;
-  let source: EventSource | null = null;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  let backoff = STREAM_BACKOFF_MIN_MS;
-  let lastEventId: string | null = null;
-  const again = () => {
-    if (closed) return;
-    const wait = backoff * (0.8 + Math.random() * 0.4);
-    backoff = Math.min(STREAM_BACKOFF_MAX_MS, backoff * 2);
-    retry = setTimeout(() => void open().catch(again), wait);
-  };
-  const open = async () => {
-    const resume = lastEventId;
-    const query = new URLSearchParams();
-    if (resume) query.set("lastEventId", resume);
-    if (await client.config.getToken?.()) {
-      const res = await client.request("POST", "/me/stream-ticket");
-      if (!res.ok) throw new ProblemError(await problemOf(res));
-      const body = (await res.json()) as { ticket?: unknown };
-      if (typeof body.ticket === "string") query.set("ticket", body.ticket);
-    }
-    if (closed) return;
-    const stream = new EventSource(`${client.base}/me/stream?${query.toString()}`, {
-      withCredentials: client.config.credentials === "include",
-    });
-    source = stream;
-    stream.onopen = () => {
-      backoff = STREAM_BACKOFF_MIN_MS;
-      if (!resume) onSynced();
-    };
-    const listener = (event: Event) => {
-      const message = event as MessageEvent<string>;
-      if (message.lastEventId) lastEventId = message.lastEventId;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(message.data);
-      } catch {
-        return;
-      }
-      if (!isPlainObject(parsed) || typeof parsed["type"] !== "string") return;
-      onEvent(parsed["type"], parsed["data"]);
-    };
-    for (const type of DIRECTORY_EVENTS) stream.addEventListener(type, listener);
-    stream.onerror = () => {
-      if (source !== stream) return;
-      stream.close();
-      source = null;
-      again();
-    };
-  };
-  void open().catch(again);
-  return () => {
-    closed = true;
-    clearTimeout(retry);
-    source?.close();
-    source = null;
-  };
-}
-
-/**
- * The backend directory over `config`'s backend (decisions 107, 313): the user and its tenants
- * from `GET /me` (`principalOfMe`; without a signed-in user or a tenant row tenant `local`,
- * unscoped), the active tenant kept on `chlorofil:tenant:active`, the listing from `GET
- * /workspaces?tenant=<t>` (every page), a create posting `tenantId`, each workspace's `openedAt`
- * kept on this device per tenant (`chlorofil:tenant:<t>:workspaces:opened`, the backend does not
- * know it), each on its own `HttpStorageAdapter` with the audit log under
- * `chlorofil:audit:<ws>[:<principal>]` (spec 07-commands §7). The configured workspace
- * (`config.workspaceId`) is the one a device opens first. More than one workspace needs L1: at L0
- * the directory lists the configured workspace only, refuses create and delete, and says so once
- * on the console. While the backend cannot be reached (no capabilities yet) it lists one
- * workspace: this device's last active one (of the tenant chosen last on it), else the configured
- * one, which the boot opens from its adapter's cache (the adapter retries); with neither, the
- * listing rejects. The user, the tenants and the scoping are decided by the first `/me` read
- * after the backend answered; until then the directory stays on tenant `local`. With a listener
- * it asks for the capabilities again meanwhile (1 s → 30 s, at once on `online`); when they come
- * (its own fetch or the shared adapter's), it reads `/me` for the principal listeners, follows the
- * user stream and lists again. A first `/me` that fails is asked again the same way. With
- * `features.directoryEvents` and a listener it follows the user stream: `directory.changed` and a
- * root `membership.changed` of the active tenant re-list it, a tenant `membership.changed` or a
- * `directory.changed` reads `/me` again for the principal listeners, `user.reset` does both, the
- * first connect re-lists. `tenants` holds the tenant and member operations (decisions 315,
- * 316). The first adapter of the configured workspace shares the directory's client, so a boot asks
- * for the capabilities once.
+ * The backend directory over `config`'s backend (decisions 107, 313). More than one workspace needs
+ * L1; an L0 backend keeps its configured one. The first `/me` answer decides the user, the tenants
+ * and whether the listing is scoped to one; until then the directory stays on tenant `local`. While
+ * the backend cannot be reached it lists the one workspace the boot can open from its cache, and
+ * asks again as long as someone listens. The first adapter of the configured workspace shares the
+ * directory's client, so a boot asks for the capabilities once.
  */
 export function createBackendWorkspaceDirectory(config: HttpStorageConfig): WorkspaceDirectory {
   const client = createHttpClient(config);
   let tenantId: TenantId = LOCAL_TENANT.id;
   let scoped = false;
   let chosen = false;
-  let principal: { readonly me: WorkspaceUser; readonly tenants: readonly TenantEntry[] } = {
-    me: LOCAL_USER,
-    tenants: [LOCAL_TENANT],
-  };
+  let principal: WorkspacePrincipal = { me: LOCAL_USER, tenants: [LOCAL_TENANT] };
   const openedKey = (tenant: TenantId) => `chlorofil:tenant:${tenant}:workspaces:opened`;
   const activeKeyOf = (tenant: TenantId) => `chlorofil:tenant:${tenant}:workspaces:active`;
   const activeKey = () => activeKeyOf(tenantId);
@@ -429,34 +314,21 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     };
   };
   const entryListeners = new Set<(entries: readonly WorkspaceEntry[]) => void>();
-  const principalListeners = new Set<
-    (principal: { readonly me: WorkspaceUser; readonly tenants: readonly TenantEntry[] }) => void
-  >();
+  const principalListeners = new Set<(principal: WorkspacePrincipal) => void>();
   const listened = () => entryListeners.size > 0 || principalListeners.size > 0;
   let missing: "capabilities" | "me" | null = null;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  let backoff = STREAM_BACKOFF_MIN_MS;
   const askAgain = () => {
-    clearTimeout(retry);
-    retry = undefined;
+    retry.stop();
     if (!missing || !listened()) return;
-    if (missing === "me") {
-      rereadPrincipal();
-      return;
-    }
-    void client.fetchCapabilities().catch(() => {
-      if (missing && retry === undefined) waitToAsk();
-    });
+    if (missing === "me") rereadPrincipal();
+    else void client.fetchCapabilities().catch(waitToAsk);
   };
+  const retry = createRetry(askAgain, STREAM_BACKOFF_MAX_MS);
   const waitToAsk = () => {
-    if (!missing || !listened() || retry !== undefined) return;
-    const wait = backoff * (0.8 + Math.random() * 0.4);
-    backoff = Math.min(STREAM_BACKOFF_MAX_MS, backoff * 2);
-    retry = setTimeout(askAgain, wait);
+    if (missing && listened()) retry.schedule();
   };
   const stopAsking = () => {
-    clearTimeout(retry);
-    retry = undefined;
+    retry.stop();
     if (typeof window !== "undefined") window.removeEventListener("online", askAgain);
   };
   /**
@@ -472,7 +344,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
   /** What was missing has come (or never will). */
   const arrived = () => {
     missing = null;
-    backoff = STREAM_BACKOFF_MIN_MS;
+    retry.reset();
     stopAsking();
   };
   const capsNow = async () => {
@@ -492,10 +364,6 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
       );
     }
     return level1;
-  };
-  const json = async (res: Response): Promise<unknown> => {
-    if (!res.ok) throw new ProblemError(await problemOf(res));
-    return (await res.json()) as unknown;
   };
   const tenantPath = (id: TenantId) => `/tenants/${encodeURIComponent(id)}`;
 
@@ -569,23 +437,8 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
       }
       return [{ id, tenantId, title: UNTITLED, createdAt: "", openedAt: times[id] ?? "" }];
     }
-    const entries: WorkspaceEntry[] = [];
-    let cursor: string | null = null;
-    do {
-      const query = new URLSearchParams();
-      if (scoped) query.set("tenant", tenant);
-      if (cursor !== null) query.set("cursor", cursor);
-      const search = query.toString();
-      const res = await client.request("GET", `/workspaces${search ? `?${search}` : ""}`);
-      const body = await json(res);
-      if (!isPlainObject(body) || !Array.isArray(body["items"])) break;
-      for (const item of body["items"]) {
-        const entry = entryOf(item, times, tenant);
-        if (entry) entries.push(entry);
-      }
-      cursor = typeof body["next"] === "string" ? body["next"] : null;
-    } while (cursor !== null);
-    return entries;
+    const items = await itemsOf(client, "/workspaces", scoped ? { tenant } : {});
+    return items.flatMap((item) => entryOf(item, times, tenant) ?? []);
   };
 
   let closeStream: (() => void) | null = null;
@@ -614,7 +467,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
       if (entryListeners.size > 0) relist();
     });
   };
-  const onEvent = (type: string, data: unknown) => {
+  const onEvent = ({ type, data }: { readonly type: string; readonly data: unknown }) => {
     if (type === "user.reset") {
       relist();
       rereadPrincipal();
@@ -632,7 +485,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
   };
   const follow = () => {
     if (closeStream || !signedIn() || client.caps()?.features?.directoryEvents !== true) return;
-    closeStream = followUserStream(client, onEvent, relist);
+    closeStream = followUserStream(client, DIRECTORY_EVENTS, onEvent, relist);
   };
   const unfollow = () => {
     if (listened()) return;
@@ -653,33 +506,22 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
 
   const tenants: TenantClient = {
     get: async (id) => {
-      const tenant = tenantOf(await json(await client.request("GET", tenantPath(id))));
+      const tenant = tenantOf(await jsonOf(await client.request("GET", tenantPath(id))));
       if (!tenant) throw new Error("The backend's tenant is invalid");
       return tenant;
     },
     creates: () => scoped && client.caps()?.features?.tenantCreate === true,
     create: async (name) => {
       const tenant = tenantOf(
-        await json(await client.request("POST", "/tenants", { body: { name } })),
+        await jsonOf(await client.request("POST", "/tenants", { body: { name } })),
       );
       if (!tenant) throw new Error("The backend's new tenant is invalid");
       return tenant;
     },
     managesMembers: () => scoped && (client.caps()?.levels.includes("L4") ?? false),
     members: async (id) => {
-      const members: MemberEntry[] = [];
-      let cursor: string | null = null;
-      do {
-        const query: string = cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`;
-        const body = await json(await client.request("GET", `${tenantPath(id)}/members${query}`));
-        if (!isPlainObject(body) || !Array.isArray(body["items"])) break;
-        for (const item of body["items"]) {
-          const member = tenantMemberOf(item);
-          if (member) members.push(member);
-        }
-        cursor = typeof body["next"] === "string" ? body["next"] : null;
-      } while (cursor !== null);
-      return members;
+      const items = await itemsOf(client, `${tenantPath(id)}/members`);
+      return items.flatMap((item) => tenantMemberOf(item) ?? []);
     },
     addMember: async (id, who, role) => {
       const body = {
@@ -687,7 +529,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
         role,
       };
       const member = tenantMemberOf(
-        await json(await client.request("POST", `${tenantPath(id)}/members`, { body })),
+        await jsonOf(await client.request("POST", `${tenantPath(id)}/members`, { body })),
       );
       if (!member) throw new Error("The backend's new member is invalid");
       return member;
@@ -698,17 +540,14 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
         `${tenantPath(id)}/members/${encodeURIComponent(userId)}`,
         { body: { role }, headers: { "Content-Type": "application/merge-patch+json" } },
       );
-      const member = tenantMemberOf(await json(res));
+      const member = tenantMemberOf(await jsonOf(res));
       if (!member) throw new Error("The backend's member is invalid");
       return member;
     },
     removeMember: async (id, userId) => {
-      const res = await client.request(
-        "DELETE",
-        `${tenantPath(id)}/members/${encodeURIComponent(userId)}`,
+      await done(
+        await client.request("DELETE", `${tenantPath(id)}/members/${encodeURIComponent(userId)}`),
       );
-      if (!res.ok) throw new ProblemError(await problemOf(res));
-      void res.body?.cancel();
     },
   };
 
@@ -731,31 +570,28 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
           ...(scoped ? { tenantId: tenant } : {}),
         },
       });
-      if (!res.ok) throw new ProblemError(await problemOf(res));
+      const item = await jsonOf(res);
       const now = new Date().toISOString();
-      const entry = entryOf(await res.json(), { [id]: now }, tenant);
+      const entry = entryOf(item, { [id]: now }, tenant);
       if (!entry) throw new Error("The backend's new workspace is invalid");
       writeJson(openedKey(tenant), { ...opened(tenant), [id]: now });
       return entry;
     },
     rename: async (id, title) => {
       const path = `/workspaces/${encodeURIComponent(id)}/cards/root`;
-      const got = await client.request("GET", path);
-      if (!got.ok) throw new ProblemError(await problemOf(got));
+      const got = await accepted(await client.request("GET", path));
       const etag = got.headers.get("ETag");
       if (etag === null) throw new Error("The backend sent the workspace's root without an ETag");
       const res = await client.request("PATCH", path, {
         body: { title },
         headers: { "If-Match": etag, "Content-Type": "application/merge-patch+json" },
       });
-      if (!res.ok) throw new ProblemError(await problemOf(res));
+      await accepted(res);
     },
     remove: async (id) => {
       if (!(await hasL1())) throw new Error("Deleting a workspace needs an L1 backend");
       const res = await client.request("DELETE", `/workspaces/${encodeURIComponent(id)}`);
-      if (!res.ok && res.status !== 404 && res.status !== 410) {
-        throw new ProblemError(await problemOf(res));
-      }
+      if (res.status !== 404 && res.status !== 410) await accepted(res);
       const { [id]: _gone, ...times } = opened();
       writeJson(openedKey(tenantId), times);
     },

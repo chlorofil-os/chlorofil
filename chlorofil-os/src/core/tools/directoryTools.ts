@@ -9,7 +9,7 @@
 import type { CommandRegistry } from "../commandTypes";
 import { DEFAULT_CARD_TYPE, type WorkspaceId } from "../model";
 import { type Refusal, refuse } from "../refusal";
-import { ToolError } from "../toolResults";
+import { must } from "../toolResults";
 import {
   LOCAL_TENANT,
   type TenantId,
@@ -61,7 +61,7 @@ const ROOT_TYPE = {
   maxLength: 128,
   description: "The root card's type, one this app allows; default the app's.",
 } as const;
-const NOT_MEMBER = refuse("notMember", "You are not a member of this tenant");
+export const NOT_MEMBER = refuse("notMember", "You are not a member of this tenant");
 const WORKSPACE_ID = { type: "string", minLength: 1, maxLength: 128 } as const;
 
 const ENTRY = {
@@ -123,9 +123,6 @@ export function registerDirectoryTools(
     ...(entry.pending ? { pending: true } : {}),
     ...(entry.id === root.getState().active ? { active: true } : {}),
   });
-  const fail = (result: true | Refusal) => {
-    if (result !== true) throw new ToolError(result);
-  };
 
   const offs = [
     registry.register({
@@ -187,10 +184,10 @@ export function registerDirectoryTools(
         );
         if (other) {
           if (open === false || !lifecycle.openTenant) return { workspace: entryOut(entry) };
-          fail(await lifecycle.openTenant(entry.tenantId));
+          must(await lifecycle.openTenant(entry.tenantId));
         }
         await via(lifecycle.listed);
-        if (open !== false) fail(await lifecycle.open(entry.id));
+        if (open !== false) must(await lifecycle.open(entry.id));
         const listed = root.getState().directory.find((e) => e.id === entry.id) ?? entry;
         return { workspace: entryOut(listed) };
       },
@@ -228,7 +225,7 @@ export function registerDirectoryTools(
       exposedTo: ["ui"],
       canCall: ({ workspaceId }) => known(workspaceId),
       handler: async ({ workspaceId }) => {
-        fail(await lifecycle.open(workspaceId));
+        must(await lifecycle.open(workspaceId));
         return { workspaceId };
       },
     }),
@@ -253,7 +250,7 @@ export function registerDirectoryTools(
         return root.getState().directory.length > 1 ? true : LAST_WORKSPACE;
       },
       handler: async ({ workspaceId }) => {
-        fail(await via(() => lifecycle.remove(workspaceId)));
+        must(await via(() => lifecycle.remove(workspaceId)));
         return { workspaceId };
       },
     }),

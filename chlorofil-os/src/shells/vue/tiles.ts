@@ -44,7 +44,7 @@ import {
 } from "@/shell-common/icons";
 import { inSelection } from "@/shell-common/selection";
 import { counted, iconTooltip, shownNumber, showsCardId } from "@/shell-common/strings";
-import { attachTileResize, TILE_RESIZE_ATTR } from "@/shell-common/tileResize";
+import { attachTileResize } from "@/shell-common/tileResize";
 import {
   gridFit,
   gridPacking,
@@ -84,7 +84,7 @@ export function useSummary(shell: VueShell, id: CardId): ComputedRef<Summary> {
 }
 
 /** A tile grid's state: its attributes and inline style, and the span of each node. */
-export interface TileGridState {
+interface TileGridState {
   readonly packing: ComputedRef<string>;
   readonly fit: ComputedRef<string>;
   readonly style: ComputedRef<Record<string, string>>;
@@ -215,9 +215,6 @@ export function useTileBar(
   };
 }
 
-/** A summary badge as shown (spec 05-shell §4.11): text and tone, or undefined. */
-export const summaryBadgeOf = badgeOf;
-
 /** The tile resize handle's attributes for `id` at `span` in `grid`, or null when it has none. */
 export function useTileResizeHandle(
   shell: VueShell,
@@ -255,9 +252,6 @@ export function useTileResizeHandle(
   onScopeDispose(() => stop?.());
   return handle;
 }
-
-/** The attribute that marks a tile's resize handle. */
-export const TILE_RESIZE = TILE_RESIZE_ATTR;
 
 /** One child icon of a thumbnail: the card, its number, Open's name and refusal. */
 export interface ChildIcon {
@@ -305,7 +299,7 @@ export function openChild(shell: VueShell, icon: ChildIcon, event: MouseEvent): 
 }
 
 /** A thumbnail's child preview (decision 189): which, the icons shown and the "+N more". */
-export interface IconGridState {
+interface IconGridState {
   readonly preview: ChildPreview;
   readonly style: Record<string, string>;
   readonly fold: IconGridFold<ChildIcon>;

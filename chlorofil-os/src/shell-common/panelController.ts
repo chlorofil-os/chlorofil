@@ -49,7 +49,7 @@ export interface PanelFocus {
   readonly closeOrphanMenu?: () => boolean;
 }
 
-export interface PanelOptions {
+interface PanelOptions {
   /** The viewport is ≥ 1024px wide as the shell mounts (core/browser/panel.ts `isWideViewport`). */
   readonly wide: boolean;
   /**

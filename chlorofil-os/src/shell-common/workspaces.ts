@@ -18,7 +18,7 @@ import { toolReason } from "./controls";
 import { fill, type ShellStrings, typeNameOf } from "./strings";
 
 /** Opens workspace `id` (a registry call); true once it is the active one. */
-export async function openWorkspace(registry: CommandRegistry, id: WorkspaceId): Promise<boolean> {
+async function openWorkspace(registry: CommandRegistry, id: WorkspaceId): Promise<boolean> {
   const result = await registry.callTool("workspace.directory.open", { workspaceId: id }, "ui");
   return !result.isError;
 }
@@ -116,7 +116,7 @@ export function workspaceRows(
 }
 
 /** The New workspace form's root type select: its options and the one chosen first. */
-export interface RootTypeChoices {
+interface RootTypeChoices {
   readonly value: string;
   readonly options: readonly { readonly value: string; readonly label: string }[];
 }

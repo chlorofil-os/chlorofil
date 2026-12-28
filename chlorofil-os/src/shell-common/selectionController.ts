@@ -12,7 +12,7 @@ import { applySelection, type SelectGesture, selectionAfter, treeSelection } fro
 import { siblingRow } from "./tree";
 
 /** What the selection controllers reach: the store they read and the registry they call. */
-export type SelectionShell = Pick<ShellContext, "store" | "registry">;
+type SelectionShell = Pick<ShellContext, "store" | "registry">;
 
 /** A layout's selection state. */
 export interface SelectionSnapshot {
@@ -23,7 +23,7 @@ export interface SelectionSnapshot {
 }
 
 /** What a layout draws for its items `ordered` from a `SelectionSnapshot`. */
-export interface SelectionView {
+interface SelectionView {
   /** The selected items: the shell selection while all its cards are among `ordered`, else none. */
   readonly selected: readonly CardId[];
   /** The item holding the roving tab stop: the active one while shown, else the first. */

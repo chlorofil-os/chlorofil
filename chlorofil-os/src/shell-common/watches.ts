@@ -12,7 +12,6 @@ import {
   type PaletteCommand,
   selectNode,
 } from "@/core";
-import { matchText } from "@/core/search";
 import { EMPTY_WATCHES, type WatchState, watchOf } from "@/core/notifications";
 import type { WatchesApi } from "@/core/browser/services";
 import type { ShellStrings } from "./strings";
@@ -24,7 +23,7 @@ export const WATCH_TOOL = "workspace.watch";
  * One Watch control: `watch` = "Watch" or "Stop watching", `subtree` = the "Watch subtree"
  * checkbox (checked while the watch covers the subtree; choosing it toggles that).
  */
-export interface WatchItem {
+interface WatchItem {
   readonly key: "watch" | "subtree";
   readonly label: string;
   readonly role: "menuitem" | "menuitemcheckbox";
@@ -78,36 +77,25 @@ export function watchItems(
 
 /**
  * The palette's Watch commands for the focused card (spec 05-shell §7): "Watch" or "Stop watching",
- * and "Watch card and subtree" unless the watch already covers it; matched by title like the other
- * commands.
+ * and "Watch card and subtree" unless the watch already covers it.
  */
 export function watchCommands(
   registry: CommandRegistry,
   strings: ShellStrings,
-  focused: CardNode | undefined,
+  focused: CardNode,
   watches: WatchState,
-  query: string,
   target: string,
 ): PaletteCommand[] {
-  if (!focused) return [];
-  const q = query.trim().toLowerCase();
-  return watchItems(registry, strings, focused, watches).flatMap((item) => {
-    if (item.key === "subtree" && item.checked) return [];
-    const title = item.key === "subtree" ? strings.watchSubtreeCommand : item.label;
-    const match = q ? matchText(title, q) : undefined;
-    if (q && !match) return [];
-    return [
-      {
-        key: `watch:${item.key}`,
-        tool: WATCH_TOOL,
-        title,
-        target,
-        args: item.args,
-        fields: [],
-        ...(match ? { match } : {}),
-      },
-    ];
-  });
+  return watchItems(registry, strings, focused, watches)
+    .filter((item) => !item.checked)
+    .map((item) => ({
+      key: `watch:${item.key}`,
+      tool: WATCH_TOOL,
+      title: item.key === "subtree" ? strings.watchSubtreeCommand : item.label,
+      target,
+      args: item.args,
+      fields: [],
+    }));
 }
 
 /** One row of the "Watching" list. */

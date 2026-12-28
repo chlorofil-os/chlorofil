@@ -8,7 +8,7 @@
 import { createMemo, createUniqueId, type JSX, Show } from "solid-js";
 import { importConfirm, type PendingImport } from "@/shell-common/dialogs";
 import type { ShellStrings } from "@/shell-common/strings";
-import { textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ModalDialog } from "./ModalDialog";
 

@@ -1,13 +1,7 @@
 /**
- * The card actions' controller (spec 05-shell §4.1 – §4.6, 07-commands §4, plan decisions 222,
- * 229): what a card's toolbar, tiles, titles and menu ask of the shell, written once for every
- * shell. Every change is a registry call with caller `ui`; the controller adds the flows around
- * them: Delete (asks when `deleteRequest` says so, then moves focus to a neighbour), Share (copy
- * link with the fallback dialog, or the Share dialog at L4), Plus (the added card's tile takes
- * focus with its title in edit mode), the titles on screen as the targets of
- * `ui.card.beginRename`, and the card menu's entry points. Dialogs are still the shell's
- * (`CardActionDialogs`), DOM focus is too (`CardActionsPage`). The snapshot is whether Share
- * opens the Share dialog.
+ * What a card's toolbar, tiles, titles and menu ask of the shell (spec 05-shell §4.1 – §4.6), written
+ * once for every shell. Every change is a registry call with caller `ui`; the controller adds the flows
+ * around them. The snapshot is whether Share opens the Share dialog.
  */
 import {
   type CardId,
@@ -28,8 +22,9 @@ import {
   type ShellContext,
   type Stop,
 } from "./controller";
-import { type AddEntry, deleteToolFor, toolReason } from "./controls";
-import { deleteNeighbour, deleteRequest, type PendingDelete } from "./dialogs";
+import { type AddEntry, deleteToolFor, refusalCode, toolReason } from "./controls";
+import type { DialogController } from "./dialogController";
+import { deleteNeighbour, deleteRequest } from "./dialogs";
 import type { ZoomTo } from "./dragReturn";
 import { addFromFile } from "./files";
 import type { CardMenuController, CardMenuRequest } from "./menuController";
@@ -39,7 +34,7 @@ import type { BeforeDelete } from "./tabsLayout";
 import type { PickerRequest } from "./tools/ui";
 
 /** An editable title on screen (spec 05-shell §4.3). */
-export interface TitleHandle {
+interface TitleHandle {
   /** Enters edit mode; false when the title is not editable now. */
   readonly startEditing: () => unknown;
 }
@@ -63,20 +58,12 @@ export interface CardActionsPage {
 }
 
 /** The dialogs the actions open, each drawn by the shell. */
-export interface CardActionDialogs {
-  /** The delete confirmation (spec 05-shell §4.6); the shell calls `remove` when confirmed. */
-  readonly confirmDelete: (pending: PendingDelete) => void;
-  /** The Empty trash confirmation (spec 05-shell §4.6). */
-  readonly emptyTrash: () => void;
-  /**
-   * The link to copy by hand, when the clipboard is unavailable (spec 06-persistence-sync §9.3).
-   */
-  readonly shareFallback: (url: string) => void;
-  /** The card's History dialog (spec 07-commands §7.3). */
-  readonly history: (id: CardId) => void;
-}
+type CardActionDialogs = Pick<
+  DialogController,
+  "showDelete" | "showEmptyTrash" | "showShareFallback" | "showHistory"
+>;
 
-export interface CardActionsOptions<O> {
+interface CardActionsOptions<O> {
   /** The navigation panel's view: a floating panel hides before a rename. */
   readonly panel: { readonly get: () => Pick<PanelView, "floating"> };
   /** Open, Zoom out and Navigate (shell-common/stageController.ts). */
@@ -118,7 +105,6 @@ export interface CardActions<O> {
    * code leaves the control out (decision 95, shell-common/controls `isHidden`).
    */
   readonly code: (tool: string, args: JsonObject) => RefusalCode | undefined;
-  /** `workspace.nav.focus`. */
   readonly focus: (id: CardId) => void;
   /**
    * Open from a tile or the card menu (spec 05-shell §2.1): `workspace.nav.focus` with `open` on
@@ -155,7 +141,6 @@ export interface CardActions<O> {
    * cancelled add never runs it.
    */
   readonly add: (parentId: CardId, entry: AddEntry, onAdded?: (id: CardId) => void) => void;
-  /** `workspace.card.rename`. */
   readonly rename: (id: CardId, title: string) => void;
   /** `ui.card.beginRename`, after a floating navigation panel hid. */
   readonly beginRename: (id: CardId) => void;
@@ -178,7 +163,6 @@ export interface CardActions<O> {
   readonly shareTool: () => string;
   /** Copies the card's UUID (Copy card ID in the card menu, `chrome.cardIds`). */
   readonly copyId: (id: CardId) => void;
-  /** `ui.share.open`. */
   readonly openShare: (id: CardId) => void;
   /** Drag and drop of cards (spec 03-views §4). */
   readonly drag: DragController;
@@ -304,7 +288,7 @@ export function createCardActionsController<O>(
       return true;
     }
     const url = refusalOfResult(result)?.params["url"];
-    dialogs.shareFallback(typeof url === "string" ? url : links.deepLink(id));
+    dialogs.showShareFallback(typeof url === "string" ? url : links.deepLink(id));
     return false;
   };
   const openShare = (id: CardId) => void call("ui.share.open", { cardId: id });
@@ -363,10 +347,7 @@ export function createCardActionsController<O>(
     ...controller,
     config,
     reason: (tool, args) => toolReason(registry, strings, tool, args),
-    code: (tool, args) => {
-      const allowed = registry.checkCall(tool, args, "ui");
-      return allowed === true ? undefined : allowed.code;
-    },
+    code: (tool, args) => refusalCode(registry, tool, args),
     focus: (id) => void call("workspace.nav.focus", { cardId: id }),
     open: (id) => stage.open(id),
     zoomOut: () => stage.zoomOut(),
@@ -389,9 +370,9 @@ export function createCardActionsController<O>(
       requested = before ? { id, before } : null;
       const request = deleteRequest(store.getState().tree, id);
       if (request === "now") remove(id);
-      else if (request) dialogs.confirmDelete(request);
+      else if (request) dialogs.showDelete(request);
     },
-    requestEmptyTrash: () => dialogs.emptyTrash(),
+    requestEmptyTrash: () => dialogs.showEmptyTrash(),
     share,
     shareButton: (id) => {
       if (!shareOpens()) return share(id);
@@ -428,7 +409,7 @@ export function createCardActionsController<O>(
     cardMenu,
     closeMenu: () => cardMenu.close(),
     openSettings: (id) => void call("ui.settings.open", { cardId: id }),
-    openHistory: (id) => dialogs.history(id),
+    openHistory: (id) => dialogs.showHistory(id),
     remove,
     hasTitle: (id) => !!titles.get(id)?.() || !!pending(id),
     startRename: (id) => {

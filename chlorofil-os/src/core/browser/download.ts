@@ -37,22 +37,7 @@ export function downloadBlob(fileName: string, blob: Blob): void {
  * the picker.
  */
 export function pickTextFile(accept: string): Promise<string | null> {
-  return new Promise((resolve, reject) => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = accept;
-    input.addEventListener("cancel", () => resolve(null), { once: true });
-    input.addEventListener(
-      "change",
-      () => {
-        const file = input.files?.[0];
-        if (!file) resolve(null);
-        else file.text().then(resolve, reject);
-      },
-      { once: true },
-    );
-    input.click();
-  });
+  return pickFile(accept).then((file) => file?.text() ?? null);
 }
 
 /**

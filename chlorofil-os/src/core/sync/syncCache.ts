@@ -105,7 +105,7 @@ function cachedPending(raw: unknown): Pending | null {
 }
 
 /** What the cache holds: the sync state, this device's `ui` and the workspace title. */
-export interface CachedSync {
+interface CachedSync {
   readonly state: SyncState;
   readonly ui: unknown;
   readonly title: string | null;

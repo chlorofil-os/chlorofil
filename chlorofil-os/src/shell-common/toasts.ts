@@ -8,10 +8,7 @@
 import {
   type CardNode,
   type CommandRegistry,
-  conforms,
-  HISTORY_RESTORE_OUTPUT,
   type JsonValue,
-  MOVE_OUTPUT,
   type Notice,
   type NoticeLevel,
   selectSyncStatus,
@@ -20,7 +17,7 @@ import {
   watch,
   type WorkspaceStore,
 } from "@/core";
-import { createdId, toolAnnouncement } from "./announce";
+import { toolAnnouncement } from "./announce";
 import { type ShellStrings, syncDroppedText, syncRejectedText } from "./strings";
 
 /** How long a non-sticky toast shows (spec 05-shell §5). */
@@ -154,8 +151,8 @@ const UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
 
 /**
  * The success notice with Undo for a trash, archive, move, copy or history restore the UI made
- * (spec 05-shell §5): the live
- * region's sentence ("Moved … to the trash") and `workspace.undo` of exactly that change (its
+ * (spec 05-shell §5): the live region's sentence
+ * ("Moved … to the trash") and `workspace.undo` of exactly that change (its
  * audit entry), so the button is disabled once another change is newer. Undefined for any other
  * call, a failed one or one that logged no entry.
  */
@@ -173,16 +170,6 @@ export function undoNotice(
   | undefined {
   if (detail.caller !== "ui" || detail.isError || detail.auditId === undefined) return undefined;
   if (!UNDOABLE_TOOLS.has(detail.tool)) return undefined;
-  const content = result.structuredContent;
-  const shaped =
-    detail.tool === "workspace.card.copy"
-      ? createdId(content) !== undefined
-      : detail.tool === "workspace.card.history.restore"
-        ? conforms(HISTORY_RESTORE_OUTPUT, content)
-        : conforms(MOVE_OUTPUT, content);
-  if (!shaped) {
-    return undefined;
-  }
   const text = toolAnnouncement(tree, strings, detail, result, args);
   if (!text) return undefined;
   return {
@@ -203,29 +190,21 @@ export function watchSyncNotices(
   strings: ShellStrings,
 ): () => void {
   const shown = new WeakSet();
-  const once = (list: object | undefined, post: () => void) => {
-    if (!list || shown.has(list)) return;
-    shown.add(list);
-    post();
-  };
-  const stops = [
+  const lists = [
+    ["dropped", "warning", syncDroppedText],
+    ["rejected", "error", syncRejectedText],
+  ] as const;
+  const stops = lists.map(([key, level, textOf]) =>
     watch(
       store,
-      (state) => selectSyncStatus(state).dropped,
-      (list, _previous, full) =>
-        once(list, () =>
-          notify(registry, "warning", syncDroppedText(strings, selectSyncStatus(full)) ?? ""),
-        ),
+      (state) => selectSyncStatus(state)[key],
+      (list, _previous, full) => {
+        if (!list || shown.has(list)) return;
+        shown.add(list);
+        notify(registry, level, textOf(strings, selectSyncStatus(full)) ?? "");
+      },
     ),
-    watch(
-      store,
-      (state) => selectSyncStatus(state).rejected,
-      (list, _previous, full) =>
-        once(list, () =>
-          notify(registry, "error", syncRejectedText(strings, selectSyncStatus(full)) ?? ""),
-        ),
-    ),
-  ];
+  );
   return () => {
     for (const stop of stops) stop();
   };

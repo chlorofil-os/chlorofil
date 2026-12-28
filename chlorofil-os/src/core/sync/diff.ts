@@ -4,11 +4,11 @@
  * children, placed by `parentId` and `orderKey`; the order keys of a tree come from the last
  * records the client knows (`view`), so a single move or insert changes one record.
  */
-import { isPlainObject, jsonEqual } from "../jsonSchema";
+import { isPlainObject } from "../jsonSchema";
 import type { CardCapabilities, CardId, CardNode, CardStamps, BinnedInfo } from "../model";
 import { parseTileSpan, type TileOverride } from "../tiles";
 import { parseStamps } from "../validate";
-import { type CardRecordFlat, unflatten } from "./flatten";
+import { type CardRecordFlat, sameCard, unflatten } from "./flatten";
 import { orderKeys } from "./orderKey";
 
 /**
@@ -44,47 +44,29 @@ export type ServerRecord = WireWrite & { readonly rev: string };
 
 export const isTombstone = (record: WireWrite): record is Tombstone => "deleted" in record;
 
+const cardOf = (record: WireCard) => {
+  const { id, parentId, orderKey, type, title, autoTitle, data, capabilities } = record;
+  return { id, parentId, orderKey, type, title, autoTitle, data, capabilities };
+};
+
+/** The optional fields `record` has: never one that is set to undefined. */
+const optionalsOf = ({ tile, binned }: WireCard) => ({
+  ...(tile ? { tile } : {}),
+  ...(binned ? { binned } : {}),
+});
+
 /** `record` without its `rev`: the live card or tombstone as the client keeps it. */
 export function wireOf(record: WireWrite): WireWrite {
   if (isTombstone(record)) return { id: record.id, deleted: true };
-  const { id, parentId, orderKey, type, title, autoTitle, data, capabilities, tile, binned } =
-    record;
   const { createdAt, createdBy, updatedAt, updatedBy } = record;
-  return {
-    id,
-    parentId,
-    orderKey,
-    type,
-    title,
-    autoTitle,
-    data,
-    capabilities,
-    createdAt,
-    createdBy,
-    updatedAt,
-    updatedBy,
-    ...(tile ? { tile } : {}),
-    ...(binned ? { binned } : {}),
-  };
+  const stamps = { createdAt, createdBy, updatedAt, updatedBy };
+  return { ...cardOf(record), ...stamps, ...optionalsOf(record) };
 }
 
 /** What a mutation sends for `record` (contract `CardWrite`): no `rev`, no meta stamps. */
 export function mutationOf(record: WireWrite): Readonly<Record<string, unknown>> {
   if (isTombstone(record)) return { id: record.id, deleted: true };
-  const { id, parentId, orderKey, type, title, autoTitle, data, capabilities, tile, binned } =
-    record;
-  return {
-    id,
-    parentId,
-    orderKey,
-    type,
-    title,
-    autoTitle,
-    data,
-    capabilities,
-    ...(tile ? { tile } : {}),
-    ...(binned ? { binned } : {}),
-  };
+  return { ...cardOf(record), ...optionalsOf(record) };
 }
 
 const isBinned = (value: unknown): value is BinnedInfo =>
@@ -135,17 +117,7 @@ export function parseRecord(raw: unknown): ServerRecord | null {
 
 /** Whether two live records hold the same card in the same place (meta stamps aside). */
 export function sameRecord(a: WireCard, b: WireCard): boolean {
-  return (
-    a.parentId === b.parentId &&
-    a.orderKey === b.orderKey &&
-    a.title === b.title &&
-    a.autoTitle === b.autoTitle &&
-    a.type === b.type &&
-    jsonEqual(a.data, b.data) &&
-    jsonEqual(a.capabilities, b.capabilities) &&
-    jsonEqual(a.tile, b.tile) &&
-    jsonEqual(a.binned, b.binned)
-  );
+  return a.parentId === b.parentId && a.orderKey === b.orderKey && sameCard(a, b);
 }
 
 /**

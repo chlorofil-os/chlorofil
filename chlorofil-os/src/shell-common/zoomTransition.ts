@@ -24,7 +24,7 @@ import { motionScale, reducedMotion } from "./motion";
 import { zoomDirection, zoomOutTile } from "./stageHeading";
 
 /** The shared element's name. */
-export const ZOOM_TRANSITION_NAME = "chlorofil-zoom";
+const ZOOM_TRANSITION_NAME = "chlorofil-zoom";
 
 /**
  * Marks shell chrome that shows the focused card outside the stage body (the React shell's stage
@@ -70,8 +70,8 @@ export const ZOOM_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
  * Every zoom in from a tile to the stage, at any depth: a longer duration and a curve that starts
  * moving at once without the front-loaded jump of `ZOOM_EASE`, so the card is seen to grow.
  */
-export const ZOOM_IN_MS = 320;
-export const ZOOM_IN_EASE = "cubic-bezier(0.2, 0, 0, 1)";
+const ZOOM_IN_MS = 320;
+const ZOOM_IN_EASE = "cubic-bezier(0.2, 0, 0, 1)";
 
 /**
  * Tasks to wait, after the focus change, for the zoom's target to appear: a shell may mount the new
@@ -431,7 +431,7 @@ const NEW_FROM = 0.5;
 const NEW_SHOWN = 0.8;
 
 /** A scoped zoom's old-state element and the promise that settles once its capture is done. */
-export interface ZoomCapture {
+interface ZoomCapture {
   readonly el: Element;
   readonly done: Promise<void>;
 }
@@ -554,7 +554,7 @@ export function zoomTransition(
  * Where a shell finds the ends of a zoom: the stage frame, a tile in it, the state after the
  * change.
  */
-export interface ZoomLookup {
+interface ZoomLookup {
   readonly stage: () => Element | null | undefined;
   /** The tile (thumbnail or icon) of card `id` on the stage, or null. */
   readonly tile: (id: string) => Element | null | undefined;
@@ -601,14 +601,14 @@ export function zoomEnds(
  * Which way a jump slides: 1 to a card later in tree order (in from the right), -1 to an earlier
  * one.
  */
-export type SlideStep = 1 | -1;
+type SlideStep = 1 | -1;
 
 /**
  * The step from `left` to `target` in tree order (depth first, as the Cards tree lists them; spec
  * 02-card-types §1, decision 224): siblings and cards under other parents alike; null when either
  * is not in the tree or they are the same card.
  */
-export function slideStep(tree: CardNode, target: string, left: string): SlideStep | null {
+function slideStep(tree: CardNode, target: string, left: string): SlideStep | null {
   let from = -1;
   let to = -1;
   let index = 0;

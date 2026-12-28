@@ -3,8 +3,8 @@
  * visible and which fold into one "…" item, the width fit that folds one more while the row
  * overflows, and the forward trail after the current card.
  */
-
 import { type CardNode, selectPath } from "@/core";
+import { remPx } from "@/lib/dom";
 
 /** The deepest card of a shell's forward trail (decision 186); `null` before the first focus. */
 export interface CrumbTrail {
@@ -33,7 +33,7 @@ export function forwardTrail(
 /**
  * Above this many items: root, "…", the last 2 ancestors and the current card (spec 05-shell §2.2).
  */
-export const BREADCRUMB_MAX_ITEMS = 5;
+const BREADCRUMB_MAX_ITEMS = 5;
 
 /** An ancestor crumb, or the `…` holding the hidden ancestors; `at` = first path index shown. */
 export type CrumbItem<T> =
@@ -86,7 +86,7 @@ export const CRUMB_MENU_HEIGHT = "max-h-[min(60vh,24.5rem)]";
  * and fits again.
  */
 export function crumbsOverflow(ol: HTMLElement): boolean {
-  const rem = parseFloat(getComputedStyle(ol.ownerDocument.documentElement).fontSize) || 16;
+  const rem = remPx();
   for (const el of ol.querySelectorAll<HTMLElement>('[data-crumb], [aria-current="page"]')) {
     const li = el.parentElement;
     if (!li) continue;

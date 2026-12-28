@@ -99,8 +99,6 @@ export interface Boot {
    * workspace's, decision 267); `dispose` stops it after a last flush.
    */
   readonly persistence: Persistence;
-  /** Storage could not be read: run with the initial workspace and the save-failure banner. */
-  readonly unavailable: boolean;
   /**
    * Trash items the purge after load removed (spec 05-shell §4.6), for the shell's announcement.
    */
@@ -143,7 +141,7 @@ export function loadAudit(storage: AuditStorage): readonly AuditEntry[] {
 }
 
 /** False when the stored log could not be removed (it still describes the discarded workspace). */
-export function clearAudit(storage: AuditStorage): boolean {
+function clearAudit(storage: AuditStorage): boolean {
   try {
     storage.clear();
     return true;
@@ -193,7 +191,7 @@ function callerOf(kind: string): CardHistoryEntry["caller"] {
  * tools read it: each `CardVersion` one entry (`id` its `rev`, `tool` its operation, `changes`
  * its fields); a version's fields looked up through the pages of the card's history.
  */
-export function serverHistoryOf(services: BackendServices): ServerHistory {
+function serverHistoryOf(services: BackendServices): ServerHistory {
   return {
     available: services.historyAvailable,
     list: async (cardId, subtree, limit) => {
@@ -349,7 +347,7 @@ export function rootTypeProblem(options: BootOptions): string | null {
 }
 
 /** A workspace loaded and made ready (`loadReady`). */
-export interface ReadyWorkspace {
+interface ReadyWorkspace {
   readonly state: WorkspaceState;
   /** Storage could not be read. */
   readonly unavailable: boolean;

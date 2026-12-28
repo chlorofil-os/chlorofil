@@ -6,19 +6,17 @@ import {
   useRef,
   useState,
 } from "react";
-import { Check, Copy } from "lucide-react";
 import type { CardId, CardNode } from "@/core";
 import { useCapabilities } from "@/bindings/react";
-import { copyText } from "@/core/browser/history";
 import { CardLeading } from "@/components/card/CardLeading";
 import { CardToolbar } from "@/components/card/CardToolbar";
 import type { CardActions } from "@/components/cardActions";
-import { useFlash, useLatest, useTitleBinding } from "@/components/hooks";
+import { useLatest, useTitleBinding } from "@/components/hooks";
 import { typeIconFor } from "@/components/typeIcon";
 import { cn } from "@/lib/cn";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { keepsNativeContextMenu, remPx } from "@/lib/dom";
-import { EditableText, IconButton } from "@/components/ui";
+import { EditableText } from "@/components/ui";
 import { stageBar } from "@/shell-common/classes";
 import {
   type ShellStrings,
@@ -26,6 +24,7 @@ import {
   showsCardIdLine,
   shownNumber,
 } from "@/shell-common/strings";
+import { CopyIdButton } from "./CopyIdButton";
 
 interface CardTitleBarProps {
   node: CardNode;
@@ -48,14 +47,11 @@ const PATH_MIN_REM = 24;
 const TITLE_MIN_REM = 8;
 
 /**
- * Shell-owned title bar of the full-size card frame (spec 02-card-types §1 "Full"), the same for
- * every card, root included: type icon, number, H1 (H2 in the dock) editable title, the UUID line
- * under it only with `chrome.cardIdLine` (off by default, decision 182), toolbar; the number and
- * the UUID only where the shell's `chrome` and the type's `display` allow (spec 05-shell §4.1).
- * Wraps instead of overlapping: in `cards` the breadcrumb takes a row of its own when it cannot
- * share one with the title column, and the toolbar wraps under the title when it does not fit. The
- * H1 takes keyboard focus after a zoom (spec 05-shell §2.1). A right-click opens the card menu
- * (spec 05-shell §3), except on the breadcrumb and an edited title.
+ * The title bar of the full-size card frame (spec 02-card-types §1 "Full"). It wraps instead of
+ * overlapping: in `cards` the breadcrumb takes a row of its own when it cannot share one with the
+ * title column, and the toolbar wraps under the title. The heading takes keyboard focus after a
+ * zoom (spec 05-shell §2.1); a right-click opens the card menu, except on the breadcrumb and an
+ * edited title.
  */
 export function CardTitleBar({
   node,
@@ -101,7 +97,6 @@ export function CardTitleBar({
         number={shownNumber(config, node, number)}
         uid={withId ? node.id : undefined}
         cardId={node.id}
-        fixed
       />
       <div data-title-column="" className={docked ? "min-w-0 flex-1" : "min-w-32 flex-[1_1_8rem]"}>
         <Heading id={headingId} tabIndex={-1} className="min-w-0 focus:outline-none">
@@ -166,7 +161,6 @@ function useStackedPath(headerRef: RefObject<HTMLElement>, enabled: boolean): bo
  * §1). Text, never an accessible name (spec 05-shell §6.1).
  */
 function CardUuid({ id, strings }: { id: CardId; strings: ShellStrings }) {
-  const [copied, flashCopied] = useFlash(2000);
   return (
     <div className="flex min-w-0 items-center gap-1">
       <span
@@ -176,17 +170,7 @@ function CardUuid({ id, strings }: { id: CardId; strings: ShellStrings }) {
       >
         {id}
       </span>
-      <IconButton
-        size="xs"
-        icon={copied ? Check : Copy}
-        label={copied ? strings.idCopied : strings.copyId}
-        className="shrink-0"
-        onClick={() => {
-          void copyText(id).then((ok) => {
-            if (ok) flashCopied();
-          });
-        }}
-      />
+      <CopyIdButton id={id} strings={strings} />
     </div>
   );
 }

@@ -8,7 +8,7 @@ import { BLOBS_UNAVAILABLE, type BlobStore, orphanedBlobs, removeBlobs } from ".
 import { cardMeta, dataAsJson, subtreeIds } from "../cardInfo";
 import { htmlAppProblem, inlineAppDomains } from "../flags";
 import type { CommandRegistry, ToolEnv } from "../commandTypes";
-import { ToolError } from "../toolResults";
+import { must, ToolError } from "../toolResults";
 import { type JsonObject, jsonEqual, type JsonValue } from "../jsonSchema";
 import {
   type CardId,
@@ -31,7 +31,15 @@ import {
 } from "../canvas";
 import { MAX_TITLE_LENGTH, normalizeTitle } from "../naming";
 import { selectPathEntries } from "../pathContext";
-import { idTaken, isRefusal, NOT_FOUND, outsideScope, type Refusal, refuse } from "../refusal";
+import {
+  allowed,
+  idTaken,
+  isRefusal,
+  NOT_FOUND,
+  outsideScope,
+  type Refusal,
+  refuse,
+} from "../refusal";
 import { dataValid, describeCard, getCardType, isLeafType } from "../registry";
 import { deletedCards, deleteProblem, runDeleteHooks } from "../trash";
 import {
@@ -340,29 +348,29 @@ export function topmost(state: WorkspaceState, ids: readonly CardId[]): readonly
 /**
  * The place a card of an id-list move or copy takes in `newParentId` (spec 07-commands §5.2: the
  * ids keep their order on arrival): just before `anchor` (the child at the asked index when the
- * call began, not itself moved), else last; among the children other than the card itself.
+ * call began), else last. A move passes the card as `moved`: it leaves its own place.
  */
 function arrivalIndex(
   state: WorkspaceState,
-  id: CardId,
+  moved: CardId | undefined,
   newParentId: CardId,
   anchor: CardId | undefined,
 ): number {
   const parent = selectNode(state.tree, newParentId);
-  const children = (parent ? liveChildren(parent) : []).filter((c) => c.id !== id);
+  const children = (parent ? liveChildren(parent) : []).filter((c) => c.id !== moved);
   const at = anchor === undefined ? -1 : children.findIndex((c) => c.id === anchor);
   return at === -1 ? children.length : at;
 }
 
-/** The child of `newParentId` at `index` when the call begins that is not one of `ids`. */
+/** The child of `newParentId` at `index` when the call begins, skipping the `moved` cards. */
 function anchorOf(
   state: WorkspaceState,
-  ids: readonly CardId[],
+  moved: readonly CardId[],
   newParentId: CardId,
   index: number | undefined,
 ): CardId | undefined {
   if (index === undefined) return undefined;
-  const named = new Set(ids);
+  const named = new Set(moved);
   const parent = selectNode(state.tree, newParentId);
   return (parent ? liveChildren(parent) : []).slice(index).find((c) => !named.has(c.id))?.id;
 }
@@ -394,9 +402,10 @@ function copySteps(
   index: number | undefined,
 ) {
   const anchor =
-    newParentId === undefined ? undefined : anchorOf(env.state, ids, newParentId, index);
+    newParentId === undefined ? undefined : anchorOf(env.state, [], newParentId, index);
   const actionOf = (id: CardId, state: WorkspaceState): WorkspaceAction => {
-    const at = newParentId === undefined ? undefined : arrivalIndex(state, id, newParentId, anchor);
+    const at =
+      newParentId === undefined ? undefined : arrivalIndex(state, undefined, newParentId, anchor);
     return copyAction(env, state, { cardId: id, newParentId, index: at }).action;
   };
   const check = (id: CardId, state: WorkspaceState) => copyProblem(env, id, newParentId, state);
@@ -603,13 +612,13 @@ export function registerCardTools(
       exposedTo: ["ui", "assistant", "external"],
       sync: true,
       canCall: ({ cardId, ...ask }, { state, tiles, tileBreakpoint }) => {
-        const plan = planTile(state, tiles, cardId, ask, NO_STAMP, tileBreakpoint);
-        return isRefusal(plan) ? plan : true;
+        return allowed(planTile(state, tiles, cardId, ask, NO_STAMP, tileBreakpoint));
       },
       /** Idempotent: the size the card already has changes nothing and is not an error. */
       handler: ({ cardId, ...ask }, env) => {
-        const plan = planTile(env.state, env.tiles, cardId, ask, env.stamp(), env.tileBreakpoint);
-        if (isRefusal(plan)) throw new ToolError(plan);
+        const plan = must(
+          planTile(env.state, env.tiles, cardId, ask, env.stamp(), env.tileBreakpoint),
+        );
         let { state } = env;
         for (const action of plan.actions) {
           state = commit(env, action, "The tile size could not be set", state);
@@ -635,13 +644,11 @@ export function registerCardTools(
       exposedTo: ["ui", "assistant", "external"],
       sync: true,
       canCall: ({ cardId, x, y }, { state, tiles }) => {
-        const plan = planPosition(state, tiles, cardId, x, y, NO_STAMP);
-        return isRefusal(plan) ? plan : true;
+        return allowed(planPosition(state, tiles, cardId, x, y, NO_STAMP));
       },
       /** Idempotent: the cell the card already has, on top, changes nothing and is not an error. */
       handler: ({ cardId, x, y }, env) => {
-        const plan = planPosition(env.state, env.tiles, cardId, x, y, env.stamp());
-        if (isRefusal(plan)) throw new ToolError(plan);
+        const plan = must(planPosition(env.state, env.tiles, cardId, x, y, env.stamp()));
         if (plan.action) commit(env, plan.action, "The position could not be set");
         return { id: cardId, x: plan.at.x, y: plan.at.y, z: plan.at.z };
       },
@@ -712,13 +719,11 @@ export function registerCardTools(
         }
         if (!selectNode(env.state.tree, newParentId)) return NOT_FOUND;
         const { actionOf, check } = moveSteps(env, ids, newParentId, index);
-        const planned = planSteps(env.state, ids, check, actionOf, (id) => id);
-        return isRefusal(planned) ? planned : true;
+        return allowed(planSteps(env.state, ids, check, actionOf));
       },
       /** Idempotent: the card's current place again changes nothing and is not an error. */
       handler: ({ cardId, cardIds, newParentId, index }, env) => {
-        const ids = idsOf({ cardId, cardIds });
-        if (isRefusal(ids)) throw new ToolError(ids);
+        const ids = must(idsOf({ cardId, cardIds }));
         const [first = ""] = ids;
         let state = env.state;
         if (cardIds === undefined) {
@@ -772,12 +777,10 @@ export function registerCardTools(
         if (isRefusal(ids)) return ids;
         if (cardIds === undefined) return copyProblem(env, ids[0] ?? "", newParentId);
         const steps = copySteps(env, ids, newParentId, index);
-        const planned = planSteps(env.state, steps.ids, steps.check, steps.actionOf, (id) => id);
-        return isRefusal(planned) ? planned : true;
+        return allowed(planSteps(env.state, steps.ids, steps.check, steps.actionOf));
       },
       handler: ({ cardId, cardIds, newParentId, index }, env) => {
-        const ids = idsOf({ cardId, cardIds });
-        if (isRefusal(ids)) throw new ToolError(ids);
+        const ids = must(idsOf({ cardId, cardIds }));
         if (cardIds === undefined) {
           return copyCard(env, { cardId: ids[0] ?? "", newParentId, index });
         }
@@ -813,14 +816,14 @@ export function registerCardTools(
         const ids = idsOf(args);
         if (isRefusal(ids)) return ids;
         const steps = topmost(state, ids);
-        const planned = planSteps(
-          state,
-          steps,
-          (id, current) => deleteProblem(current.tree, id),
-          (id) => ({ type: "delete", id }),
-          (id) => id,
+        return allowed(
+          planSteps(
+            state,
+            steps,
+            (id, current) => deleteProblem(current.tree, id),
+            (id) => ({ type: "delete", id }),
+          ),
         );
-        return isRefusal(planned) ? planned : true;
       },
       /**
        * The types' `onDelete` hooks run after the commit (spec 02-card-types §2.1). With a trash
@@ -829,8 +832,7 @@ export function registerCardTools(
        * stay.
        */
       handler: (args, env) => {
-        const ids = idsOf(args);
-        if (isRefusal(ids)) throw new ToolError(ids);
+        const ids = must(idsOf(args));
         const steps = topmost(env.state, ids);
         const cards = deletedCards(env.state, steps);
         const purge = selectTrash(env.state.tree) !== undefined;

@@ -37,7 +37,8 @@ import {
   type RoleChoice,
   tenantChoices,
 } from "@/shell-common/tenancy";
-import { inputValue, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
 import { KeyedFor } from "./dom";
 import type { SolidShell } from "./shell";
 import { useWorkspacesState } from "./workspaceMenu";
@@ -244,7 +245,6 @@ export function EmptyTenantDialog(props: { shell: SolidShell }): JSX.Element {
       {(shown) => (
         <ModalDialog
           labelledBy={titleId}
-          dismissable={false}
           panelClass="flex w-full max-w-md flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-2xl"
           onDismiss={() => undefined}
         >

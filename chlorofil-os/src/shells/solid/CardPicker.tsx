@@ -1,24 +1,19 @@
 /**
- * The card picker (spec 05-shell §4.5, §4.9, 04-facts-query §6), as the React shell's
- * `MovePicker`, what the dialog queue's `picker` slot opens (Move to…, Copy to…, Link to existing
- * card…): a dialog listing every card as an indented tree, each disabled with its reason where the
- * card cannot go. The Move / Copy toggle (a radio group, arrow keys switch; none in link mode)
- * picks the call. A filter field (APG combobox) narrows the list to titles containing its text,
- * shown flat with their location; Up/Down, Home/End move over enabled rows only, Enter chooses.
- * The lit row is the hovered one, else the active one; a lit disabled row shows its reason inline,
- * and choosing it puts the reason in the live line. The state and the calls are picker.ts
- * `usePicker`'s.
+ * The card picker's dialog (spec 05-shell §4.5, §4.9; pickerController.ts): a Move / Copy radio
+ * group (none in link mode), a filter field (APG combobox) and the list of cards.
  *
  * @jsxImportSource solid-js
  */
-import { createUniqueId, For, type JSX, Show } from "solid-js";
+import { createUniqueId, For, type JSX, Show, untrack } from "solid-js";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/solid";
 import { cn } from "@/lib/cn";
 import { fieldInput, focusRing, scrollArea } from "@/shell-common/classes";
 import { PICKER_MODES, type PickerMode } from "@/shell-common/picker";
+import { createPickerController } from "@/shell-common/pickerController";
 import type { PickerRequest } from "@/shell-common/tools/ui";
-import { inputValue, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
 import { KeyedFor } from "./dom";
-import { usePicker } from "./picker";
 import type { SolidShell } from "./shell";
 import { Icon } from "./Icon";
 import { ModalDialog } from "./ModalDialog";
@@ -33,7 +28,13 @@ export function CardPicker(props: {
   const close = () => {
     props.onClose();
   };
-  const picker = usePicker(shell, props.request, close);
+  const picker = createPickerController(
+    shell.context,
+    untrack(() => props.request),
+    close,
+  );
+  useControllerStart(picker);
+  const view = useControllerSnapshot(picker);
   const titleId = createUniqueId();
   const listId = createUniqueId();
   const optionId = createUniqueId();
@@ -65,7 +66,7 @@ export function CardPicker(props: {
     >
       <div class="flex min-h-0 flex-1 flex-col gap-3 p-4">
         <h2 id={titleId} class="shrink-0 truncate text-lg font-semibold text-foreground">
-          {picker.title()}
+          {view().title}
         </h2>
         <Show when={props.request.mode !== "link"}>
           <div
@@ -81,12 +82,12 @@ export function CardPicker(props: {
                   }}
                   type="button"
                   role="radio"
-                  aria-checked={picker.mode() === value ? "true" : "false"}
-                  tabindex={picker.mode() === value ? 0 : -1}
+                  aria-checked={view().mode === value ? "true" : "false"}
+                  tabindex={view().mode === value ? 0 : -1}
                   class={cn(
                     "rounded-sm px-3 py-1 text-sm font-medium transition-colors",
                     focusRing,
-                    picker.mode() === value
+                    view().mode === value
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground",
                   )}
@@ -109,12 +110,10 @@ export function CardPicker(props: {
           aria-expanded="true"
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={
-            picker.rows()[picker.active()] ? rowId(picker.active()) : undefined
-          }
+          aria-activedescendant={view().rows[view().active] ? rowId(view().active) : undefined}
           placeholder={strings.pickerFilter}
           spellcheck={false}
-          value={picker.query()}
+          value={view().query}
           class={cn(fieldInput, "w-full shrink-0")}
           on:input={(event) => {
             picker.setQuery(inputValue(event));
@@ -133,12 +132,12 @@ export function CardPicker(props: {
             picker.hover(null);
           }}
         >
-          <KeyedFor each={picker.rows()} by={(row) => row.id}>
+          <KeyedFor each={view().rows} by={(row) => row.id}>
             {(row, i) => (
               <div
                 id={rowId(i())}
                 role="option"
-                aria-selected={i() === picker.active() ? "true" : "false"}
+                aria-selected={i() === view().active ? "true" : "false"}
                 aria-disabled={row().reason !== null ? "true" : undefined}
                 aria-label={row().label}
                 aria-description={row().reason ?? undefined}
@@ -147,7 +146,7 @@ export function CardPicker(props: {
                 style={{ "padding-left": `${String(row().indent)}px` }}
                 class={cn(
                   "flex min-h-8 cursor-default items-center gap-2 py-1 pr-3 text-sm [@media(pointer:coarse)]:min-h-11",
-                  i() === picker.lit() && "bg-accent",
+                  i() === view().lit && "bg-accent",
                   row().reason !== null ? "text-muted-foreground" : "text-foreground",
                 )}
                 on:pointermove={() => {
@@ -172,7 +171,7 @@ export function CardPicker(props: {
                     {row().location}
                   </span>
                 </Show>
-                <Show when={row().reason !== null && i() === picker.lit()}>
+                <Show when={row().reason !== null && i() === view().lit}>
                   <span data-picker-reason="" class="ml-auto shrink-0 text-xs italic">
                     {row().reason}
                   </span>
@@ -182,7 +181,7 @@ export function CardPicker(props: {
           </KeyedFor>
         </div>
         <p aria-live="polite" class="shrink-0 text-sm text-destructive empty:hidden">
-          {picker.error()}
+          {view().error}
         </p>
         <div class="flex shrink-0 justify-end">
           <button type="button" class={textButton()} on:click={close}>

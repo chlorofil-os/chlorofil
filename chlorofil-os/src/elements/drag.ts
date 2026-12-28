@@ -115,7 +115,7 @@ export function dropOnCrumb(
 }
 
 /** What a tile's drag wiring needs to know beyond the card. */
-export interface TileDragOptions {
+interface TileDragOptions {
   /**
    * The tile's highlights (spec 03-views §4); its ring and trash highlight go on the tile itself.
    */

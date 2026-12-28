@@ -1,27 +1,13 @@
 /**
- * The built-in `query` type (spec 02-card-types §4, 04-facts-query §3, decisions 141, 220): a query
- * view, the framework's generic answer to filtered views across the tree, with
- * framework-free DOM views on the view contract (spec 03-views §1) mounted by all shells. Its data
- * names card types and fact filters; its full view lists the matching cards of its parent's
- * subtree (`readScope: "parent"`), live through `ctx.query` / `ctx.watch`, in its saved layout with
- * its sort, group and columns (`ctx.mountLayout`, decision 155), under the filter editor (types;
- * filters on a fact or a meta field with any operator, decision 149) that saves through
- * `ctx.setData`. A tile has no `data` (spec 02-card-types §1.1), so it shows the filters in words
- * from its summary. Its icon badge is the live match count (`reads: ["query"]`, decision 161). Its
- * own summary has no facts, so its parents never count the matches twice (as a link's). Nothing
- * here reads another card's `data`. Worded by the shell's strings (`registerWordedViews`, spec
- * 05-shell §1.2); icons are inline lucide SVG (ISC licence). The views touch no DOM outside their
- * container (spec 03-views §1 rule 8).
+ * The built-in `query` type (spec 02-card-types §4, 04-facts-query §3): the cards of its parent's
+ * subtree that match its types and filters, live, under the filter editor. Its summary has no facts, so
+ * its parents never count the matches twice.
  */
 import {
-  ACTIVITY_TYPE,
-  APPROVALS_TYPE,
   type CardQueryResult,
   type CardTypeDef,
   type CardView,
-  DEBUG_TYPE,
   type Disposable,
-  DOCK_TYPE,
   type FieldRef,
   type FilterOp,
   type FullContext,
@@ -31,15 +17,14 @@ import {
   MAX_QUERY_LIMIT,
   META_FIELDS,
   type Refusal,
-  SHORTCUTS_TYPE,
-  TEMPLATES_TYPE,
   type ThumbnailContext,
   TRASH_TYPE,
 } from "@/core";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, fieldInput, fieldSelect, tileLineClamp } from "@/shell-common/classes";
+import { SYSTEM_TYPES } from "@/shell-common/controls";
 import { textButton } from "@/shell-common/dialog";
-import { h, iconButton, iconElement, reconcile } from "@/shell-common/dom";
+import { h, iconButton, iconElement, reconcile, setStyle } from "@/shell-common/dom";
 import { QUERY_LAYOUT_CHOICES } from "@/shell-common/layouts";
 import {
   counted,
@@ -51,6 +36,7 @@ import {
 } from "@/shell-common/strings";
 import { fitCount, tileLinesStyleOf } from "@/shell-common/tiles";
 import { registerWordedViews, type WordedViews } from "@/shell-common/wordedViews";
+import { drawnView, oncePerStrings } from "./drawn";
 import {
   countQueryOf,
   fieldText as queryFieldText,
@@ -128,40 +114,35 @@ function setOptions(
   select.value = value;
 }
 
+const tileLines = (ctx: ThumbnailContext) =>
+  ctx.tile ? fitCount(ctx.tile.height - QUERY_MARK, QUERY_LINE) : 4;
+
 /**
  * Tile: the list-filter mark and the filters in words (the summary text), clamped to the lines the
  * tile's height holds (`ctx.tile`, decision 215; without one, 4).
  */
-const queryThumbnail: CardView<ThumbnailContext> = {
-  mount(container, first) {
-    const root = h("div", { class: "flex h-full min-h-0 flex-col gap-2 overflow-hidden" });
-    root.append(iconElement(QUERY_ICONS.listFilter, undefined, 20, "text-muted-foreground"));
-    let line: HTMLParagraphElement | undefined;
-    const render = (ctx: ThumbnailContext) => {
-      const lines = ctx.tile ? fitCount(ctx.tile.height - QUERY_MARK, QUERY_LINE) : 4;
-      const text = ctx.summary.text;
-      if (!text) {
-        line?.remove();
-        line = undefined;
-        return;
-      }
-      if (!line) {
-        line = h("p", {
-          class: cn("break-words text-sm leading-5 text-card-foreground", tileLineClamp),
-        });
-        root.append(line);
-      }
-      line.setAttribute("data-query-lines", String(lines));
-      for (const [name, value] of Object.entries(tileLinesStyleOf(lines))) {
-        line.style.setProperty(name, value);
-      }
-      if (line.textContent !== text) line.textContent = text;
+const queryThumbnail = drawnView<ThumbnailContext>(
+  (ctx) => `${tileLines(ctx)}:${ctx.summary.text ?? ""}`,
+  (ctx) => {
+    const lines = tileLines(ctx);
+    const text = ctx.summary.text;
+    const line = text
+      ? h(
+          "p",
+          {
+            class: cn("break-words text-sm leading-5 text-card-foreground", tileLineClamp),
+            "data-query-lines": lines,
+          },
+          text,
+        )
+      : null;
+    if (line) setStyle(line, tileLinesStyleOf(lines));
+    const mark = iconElement(QUERY_ICONS.listFilter, undefined, 20, "text-muted-foreground");
+    return {
+      el: h("div", { class: "flex h-full min-h-0 flex-col gap-2 overflow-hidden" }, mark, line),
     };
-    render(first);
-    container.append(root);
-    return { update: render, unmount: () => root.remove() };
   },
-};
+);
 
 /** The field picker's value for a field: `meta:<name>`, else `fact:<key>`. */
 const fieldKey = (field: FieldRef) =>
@@ -329,16 +310,7 @@ function queryEditor(initial: FullContext<QueryViewData>, strings: ShellStrings)
     ctx = next;
     const { types, where } = ctx.data;
     const registered = listCardTypes()
-      .filter(
-        (def) =>
-          def.type !== TRASH_TYPE &&
-          def.type !== TEMPLATES_TYPE &&
-          def.type !== ACTIVITY_TYPE &&
-          def.type !== SHORTCUTS_TYPE &&
-          def.type !== APPROVALS_TYPE &&
-          def.type !== DEBUG_TYPE &&
-          def.type !== DOCK_TYPE,
-      )
+      .filter(({ type }) => type !== TRASH_TYPE && !SYSTEM_TYPES.has(type))
       .map((def) => ({ type: def.type, label: typeLabel(strings, def) }));
     const choices = [
       ...registered,
@@ -630,17 +602,10 @@ function queryFull(strings: ShellStrings): CardView<FullContext<QueryViewData>> 
   };
 }
 
-const viewsByStrings = new WeakMap<ShellStrings, ReturnType<WordedViews<QueryViewData>>>();
-
-/** The query views worded by `strings`, made once per strings object (the shell picks them). */
-const queryViews: WordedViews<QueryViewData> = (strings) => {
-  let views = viewsByStrings.get(strings);
-  if (!views) {
-    views = { thumbnail: queryThumbnail, full: queryFull(strings) };
-    viewsByStrings.set(strings, views);
-  }
-  return views;
-};
+const queryViews: WordedViews<QueryViewData> = oncePerStrings((strings) => ({
+  thumbnail: queryThumbnail,
+  full: queryFull(strings),
+}));
 
 /**
  * `{ types, where }`, both empty by default (every card of the parent's subtree), with optional

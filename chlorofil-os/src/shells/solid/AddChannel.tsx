@@ -1,19 +1,19 @@
 /**
- * Add a channel (`data-add-channel`), as the React shell's `AddChannel`: the connector, then its
- * generated form (a form connector, validated against its `configSchema` before it is sent) or
- * Connect (`data-connect`, an OAuth connector: the browser goes to the backend's flow). State:
- * notifications.ts `useAddChannel`.
+ * Add a channel (channelsController.ts): the connector, then its generated form, or Connect for an
+ * OAuth connector (the browser goes to the backend's flow).
  *
  * @jsxImportSource solid-js
  */
-import { createUniqueId, For, type JSX, Show } from "solid-js";
+import { createUniqueId, For, type JSX, Show, untrack } from "solid-js";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import type { Connector } from "@/core/notifications";
 import { fieldInput, fieldSelect } from "@/shell-common/classes";
 import { fill, type ShellStrings } from "@/shell-common/strings";
-import { inputValue, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
 import { KeyedFor } from "./dom";
-import { useAddChannel } from "./notifications";
+import { useControllerSnapshot } from "@/bindings/solid";
+import { createAddChannel } from "@/shell-common/channelsController";
 import { ChannelFieldInput } from "./ChannelFieldInput";
 
 export function AddChannel(props: {
@@ -24,21 +24,24 @@ export function AddChannel(props: {
   onAdded: () => void;
   onFailure: (error: unknown) => void;
 }): JSX.Element {
-  const form = useAddChannel(
-    props.api,
-    props.target,
-    props.choices,
-    () => {
-      props.onAdded();
-    },
-    (error) => {
-      props.onFailure(error);
-    },
+  const form = untrack(() =>
+    createAddChannel({
+      api: props.api,
+      target: props.target,
+      choices: props.choices,
+      onAdded: () => {
+        props.onAdded();
+      },
+      onFailure: (error) => {
+        props.onFailure(error);
+      },
+    }),
   );
+  const view = useControllerSnapshot(form);
   const kindId = `${createUniqueId()}-kind`;
   const strings = props.strings;
   return (
-    <Show when={form.connector}>
+    <Show when={view().connector}>
       {(connector) => (
         <div
           data-add-channel=""
@@ -78,20 +81,20 @@ export function AddChannel(props: {
                   {strings.channelName}
                   <input
                     class={fieldInput}
-                    value={form.title}
+                    value={view().title}
                     maxlength="100"
                     placeholder={connector().title}
                     on:input={(event) => {
-                      form.title = inputValue(event);
+                      form.setTitle(inputValue(event));
                     }}
                   />
                 </label>
-                <KeyedFor each={form.fields} by={(field) => `${connector().kind}:${field.name}`}>
+                <KeyedFor each={view().fields} by={(field) => `${connector().kind}:${field.name}`}>
                   {(field) => (
                     <ChannelFieldInput
                       field={field()}
-                      value={form.values[field().name]}
-                      error={form.tried ? form.errors[field().name] : undefined}
+                      value={view().values[field().name]}
+                      error={view().errors[field().name]}
                       strings={strings}
                       onChange={(value) => {
                         form.setValue(field().name, value);

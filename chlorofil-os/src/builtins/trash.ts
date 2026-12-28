@@ -1,15 +1,8 @@
 /**
- * The built-in `trash` type (spec 02-card-types §4, 05-shell §4.6, DS §3.11) and the archive
- * section of an archive owner (any type with `archive: true`, decision 159; 05-shell §4.7), with
- * framework-free DOM views on the view contract (spec 03-views §1, decision 220) mounted by both
- * shells. The trash's tile counts the items and names the next removal; its full view lists them
- * with Restore and Delete permanently (`binList`), or shows them in the shell layout its Settings
- * view picks (decision 188), and holds Empty trash and the retention. Every change is a bin tool
- * on `ctx.bin` or the type's `setRetention` action; the permanent deletes confirm first, in a
- * native `<dialog>` inside the view (spec 03-views §1 rule 8). Worded by the shell's `strings`
- * (`registerWordedViews`, spec 05-shell §1.2). Core keeps the trash's rules (one per workspace,
- * items only through `workspace.card.trash`, read-only items, restore, purge) for any card of this
- * type; an app booted with `builtInTypes: false` opts in by registering `trashType` itself.
+ * The built-in `trash` type (spec 02-card-types §4, 05-shell §4.6) and the archive section of an
+ * archive owner (any type with `archive: true`, 05-shell §4.7), with DOM views for every shell. Every
+ * change is a bin tool on `ctx.bin` or the type's `setRetention` action. Core keeps the trash's rules
+ * for any card of this type.
  */
 import {
   type BinContext,
@@ -34,7 +27,7 @@ import {
 import { cn } from "@/lib/cn";
 import { fieldInput, focusRing } from "@/shell-common/classes";
 import { confirmDialog, dialogId, type Modal, textButton } from "@/shell-common/dialog";
-import { h, iconElement } from "@/shell-common/dom";
+import { h } from "@/shell-common/dom";
 import {
   type ConfirmWording,
   counted,
@@ -48,6 +41,7 @@ import {
 } from "@/shell-common/strings";
 import { registerWordedViews, type WordedViews } from "@/shell-common/wordedViews";
 import { binList, type BinList } from "./binList";
+import { drawnView, iconEmptyState, oncePerStrings } from "./drawn";
 import { ownViewPicker } from "./layoutSettings";
 
 /** lucide `trash-2` (ISC licence), inline as the other built-in icons. */
@@ -63,28 +57,6 @@ function nextPurge(items: readonly BinItem[]): string {
   );
 }
 
-/** DS §3.8: the `trash-2` icon in a muted circle above the copy. */
-function emptyState(compact: boolean, copy: HTMLElement): HTMLElement {
-  return h(
-    "div",
-    {
-      class: cn(
-        "flex flex-1 flex-col items-center justify-center text-center",
-        compact ? "h-full gap-2 p-2" : "gap-4 px-6 py-6",
-      ),
-    },
-    h(
-      "div",
-      {
-        class:
-          "flex h-12 w-12 items-center justify-center rounded-full border border-muted-foreground bg-muted text-muted-foreground dark:border-transparent",
-      },
-      iconElement(TRASH_ICON, undefined, 24),
-    ),
-    copy,
-  );
-}
-
 /** The live error line under a bin's header (`report` sets it). */
 function errorLine(): HTMLParagraphElement {
   return h("p", { "aria-live": "polite", class: "text-sm text-destructive empty:hidden" });
@@ -95,36 +67,67 @@ function report(line: HTMLElement, strings: ShellStrings, outcome: true | Refusa
   line.textContent = isRefusal(outcome) ? refusalText(strings, outcome) : "";
 }
 
-/** The Delete permanently wording of `item` (spec 05-shell §4.6). */
-function deleteWording(strings: ShellStrings, item: BinItem): ConfirmWording {
+/**
+ * Restore and the confirmed permanent deletes of the bin shown in `host`: each runs on `bin()` and
+ * writes a refusal into `line`; `close` takes an open confirmation down.
+ */
+function binActions(
+  host: HTMLElement,
+  strings: ShellStrings,
+  line: HTMLElement,
+  bin: () => BinContext | undefined,
+) {
+  let modal: Modal | undefined;
+  const run = (step: (bin: BinContext) => true | Refusal) => {
+    const now = bin();
+    if (now) report(line, strings, step(now));
+  };
+  const close = () => modal?.close();
+  const ask = (wording: ConfirmWording, step: (bin: BinContext) => true | Refusal) => {
+    close();
+    modal = confirmDialog(host, wording, {
+      cancelLabel: strings.cancel,
+      destructive: true,
+      name: "bin-confirm",
+      onConfirm: () => run(step),
+    });
+  };
   return {
-    title: strings.deletePermanentlyTitle,
-    message: deletePermanentlyMessage(strings, { ...item, links: item.refs }),
-    confirmLabel: strings.deletePermanently,
+    ask,
+    close,
+    onRestore: (item: BinItem) => run((now) => now.restore(item.id)),
+    onDelete: (item: BinItem) =>
+      ask(
+        {
+          title: strings.deletePermanentlyTitle,
+          message: deletePermanentlyMessage(strings, { ...item, links: item.refs }),
+          confirmLabel: strings.deletePermanently,
+        },
+        (now) => now.remove(item.id),
+      ),
   };
 }
 
 /** Tile body: "N items" and "Next removal <date>", or "The trash is empty." */
-const trashThumbnail = (strings: ShellStrings): CardView<ThumbnailContext> => ({
-  mount(container, first) {
-    let el: HTMLElement | undefined;
-    const draw = (ctx: ThumbnailContext) => {
-      const items = ctx.bin?.items ?? [];
-      let next: HTMLElement;
-      if (items.length === 0) {
-        next = emptyState(
-          true,
-          h("p", { class: "text-sm italic text-muted-foreground" }, strings.trashEmpty),
-        );
-      } else {
-        const date = localDate(nextPurge(items));
-        next = h(
+const trashThumbnail = (strings: ShellStrings): CardView<ThumbnailContext> => {
+  const next = (ctx: ThumbnailContext) => localDate(nextPurge(ctx.bin?.items ?? []));
+  return drawnView(
+    (ctx) => `${ctx.bin?.items.length ?? 0}:${next(ctx)}`,
+    (ctx) => {
+      const count = ctx.bin?.items.length ?? 0;
+      if (count === 0) {
+        const copy = h("p", { class: "text-sm italic text-muted-foreground" }, strings.trashEmpty);
+        return { el: iconEmptyState(TRASH_ICON, copy, true) };
+      }
+      const date = next(ctx);
+      return {
+        el: h(
           "div",
           { class: "flex h-full min-h-0 flex-col gap-1 overflow-hidden" },
           h(
             "p",
             { class: "text-sm text-card-foreground" },
-            counted(items.length, strings.trashItemsOne, strings.trashItems),
+            counted(count, strings.trashItemsOne, strings.trashItems),
           ),
           date
             ? h(
@@ -133,16 +136,11 @@ const trashThumbnail = (strings: ShellStrings): CardView<ThumbnailContext> => ({
                 fill(strings.trashNextPurge, { date }),
               )
             : null,
-        );
-      }
-      if (el) el.replaceWith(next);
-      else container.append(next);
-      el = next;
-    };
-    draw(first);
-    return { update: draw, unmount: () => el?.remove() };
-  },
-});
+        ),
+      };
+    },
+  );
+};
 
 /**
  * The retention as a number input (1–365): commits on blur or Enter through `setRetention`; a
@@ -218,12 +216,12 @@ function retentionField(
 }
 
 /** The layout spec of the trash's laid-out full view (decision 188). */
-function layoutKey(data: TrashData): string {
-  return JSON.stringify({
+function layoutOf(data: TrashData): LayoutSpec {
+  return {
     source: "children",
     layout: data.layout ?? "list",
     ...(data.layoutOptions ? { options: data.layoutOptions } : {}),
-  });
+  };
 }
 
 /**
@@ -249,28 +247,11 @@ const trashFull = (strings: ShellStrings): CardView<FullContext<TrashData>> => (
       ),
       error,
     );
-    let modal: Modal | undefined;
-    const ask = (wording: ConfirmWording, run: (bin: BinContext) => true | Refusal) => {
-      modal?.close();
-      modal = confirmDialog(root, wording, {
-        cancelLabel: strings.cancel,
-        destructive: true,
-        name: "bin-confirm",
-        onConfirm: () => {
-          if (ctx.bin) report(error, strings, run(ctx.bin));
-        },
-      });
-    };
+    const actions = binActions(root, strings, error, () => ctx.bin);
     empty.addEventListener("click", () => {
       const items = ctx.bin?.items ?? [];
-      ask(
-        emptyTrashConfirm(
-          strings,
-          items.length,
-          items.reduce((sum, item) => sum + item.refs, 0),
-        ),
-        (bin) => (bin.empty ? bin.empty() : true),
-      );
+      const links = items.reduce((sum, item) => sum + item.refs, 0);
+      actions.ask(emptyTrashConfirm(strings, items.length, links), (bin) => bin.empty?.() ?? true);
     });
     const listProps = () => ({
       items: ctx.bin?.items ?? [],
@@ -278,10 +259,8 @@ const trashFull = (strings: ShellStrings): CardView<FullContext<TrashData>> => (
       highlight: ctx.bin?.highlight,
       archive: false,
       mountIcon: ctx.mountIcon,
-      onRestore: (item: BinItem) => {
-        if (ctx.bin) report(error, strings, ctx.bin.restore(item.id));
-      },
-      onDelete: (item: BinItem) => ask(deleteWording(strings, item), (bin) => bin.remove(item.id)),
+      onRestore: actions.onRestore,
+      onDelete: actions.onDelete,
     });
     let key = "";
     let body: HTMLElement | undefined;
@@ -296,7 +275,7 @@ const trashFull = (strings: ShellStrings): CardView<FullContext<TrashData>> => (
         items.length === 0
           ? `empty:${ctx.data.retentionDays}`
           : laidOut
-            ? `layout:${layoutKey(ctx.data)}`
+            ? `layout:${JSON.stringify(layoutOf(ctx.data))}`
             : "list";
       if (nextKey === key) {
         list?.update(listProps());
@@ -308,8 +287,8 @@ const trashFull = (strings: ShellStrings): CardView<FullContext<TrashData>> => (
       body?.remove();
       layout = list = undefined;
       if (items.length === 0) {
-        body = emptyState(
-          false,
+        body = iconEmptyState(
+          TRASH_ICON,
           h(
             "p",
             { class: "max-w-prose text-sm italic text-muted-foreground" },
@@ -317,12 +296,13 @@ const trashFull = (strings: ShellStrings): CardView<FullContext<TrashData>> => (
             h("br"),
             counted(ctx.data.retentionDays, strings.trashEmptyBodyOne, strings.trashEmptyBody),
           ),
+          false,
         );
         error.after(body);
       } else if (laidOut) {
         body = h("div", { "data-trash-layout": ctx.data.layout });
         error.after(body);
-        layout = ctx.mountLayout(body, JSON.parse(layoutKey(ctx.data)) as LayoutSpec);
+        layout = ctx.mountLayout(body, layoutOf(ctx.data));
       } else {
         list = binList(listProps(), (el) => error.after(el));
         body = list.element;
@@ -336,7 +316,7 @@ const trashFull = (strings: ShellStrings): CardView<FullContext<TrashData>> => (
         render();
       },
       unmount() {
-        modal?.close();
+        actions.close();
         layout?.unmount();
         list?.unmount();
         root.remove();
@@ -395,7 +375,7 @@ export function mountArchiveList(
     error,
   );
   const none = h("p", { class: "text-sm italic text-muted-foreground" }, strings.archiveEmpty);
-  let modal: Modal | undefined;
+  const actions = binActions(details, strings, error, () => ctx.bin);
   let list: BinList | undefined;
   let open: boolean | undefined;
   const listProps = (bin: BinContext) => ({
@@ -404,20 +384,8 @@ export function mountArchiveList(
     highlight: bin.highlight,
     archive: true,
     mountIcon: ctx.mountIcon,
-    onRestore: (item: BinItem) => {
-      if (ctx.bin) report(error, strings, ctx.bin.restore(item.id));
-    },
-    onDelete: (item: BinItem) => {
-      modal?.close();
-      modal = confirmDialog(details, deleteWording(strings, item), {
-        cancelLabel: strings.cancel,
-        destructive: true,
-        name: "bin-confirm",
-        onConfirm: () => {
-          if (ctx.bin) report(error, strings, ctx.bin.remove(item.id));
-        },
-      });
-    },
+    onRestore: actions.onRestore,
+    onDelete: actions.onDelete,
   });
   const render = () => {
     const bin = ctx.bin;
@@ -451,28 +419,18 @@ export function mountArchiveList(
       render();
     },
     unmount() {
-      modal?.close();
+      actions.close();
       list?.unmount();
       details.remove();
     },
   };
 }
 
-const viewsByStrings = new WeakMap<ShellStrings, ReturnType<WordedViews<TrashData>>>();
-
-/** The trash views worded by `strings`, made once per strings object (the host picks them). */
-export const trashViews: WordedViews<TrashData> = (strings) => {
-  let views = viewsByStrings.get(strings);
-  if (!views) {
-    views = {
-      thumbnail: trashThumbnail(strings),
-      full: trashFull(strings),
-      settings: trashSettings(strings),
-    };
-    viewsByStrings.set(strings, views);
-  }
-  return views;
-};
+const trashViews: WordedViews<TrashData> = oncePerStrings((strings) => ({
+  thumbnail: trashThumbnail(strings),
+  full: trashFull(strings),
+  settings: trashSettings(strings),
+}));
 
 /**
  * Data `{ retentionDays, layout?, layoutOptions? }` (retention 1–365, default 30; the layout of its

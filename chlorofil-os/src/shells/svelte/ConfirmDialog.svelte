@@ -5,7 +5,7 @@
    * `destructive` token for a permanent delete. Escape, the backdrop and Cancel call `oncancel`.
    */
   import type { Snippet } from "svelte";
-  import { textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
   import ModalDialog from "./ModalDialog.svelte";
 
   let {

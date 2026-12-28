@@ -1,44 +1,32 @@
 import { useId, useRef } from "react";
 import { PanelBottomClose, PanelRightClose } from "lucide-react";
 import {
-  type CardNode,
-  childNumber,
   DOCK_ATTR,
   DOCK_HEIGHT,
   DOCK_POSITION_ATTR,
   DOCK_TYPE,
   DOCK_WIDTH,
   liveChildren,
-  liveIndexOf,
   selectDisplayNumber,
   selectDockNode,
   selectNode,
 } from "@/core";
-import { CardThumbnail, DockedTile } from "@/components/card/CardThumbnail";
-import { CardLayout } from "@/components/layout/CardLayout";
+import { ChildLayout } from "@/components/layout/ChildLayout";
 import { TrashDropOverlay } from "@/components/card/TrashDropOverlay";
-import { DANGER_RING, NEST_RING } from "@/components/card/useTileDrag";
-import type { CardActions } from "@/components/cardActions";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { IconButton } from "@/components/ui";
 import { useCardMotion } from "@/components/hooks";
 import {
+  dangerRing,
   dockBody,
   dockTabsBody,
   dockFrame,
-  dockGrid,
   dockPlacement,
   dockResizeHandle,
   dockResizeHandleTop,
+  nestRing,
 } from "@/shell-common/classes";
-import { tileGridFor } from "@/shell-common/tiles";
-import { TileGrid } from "@/components/layout/TileGrid";
-import {
-  useControllerSelect,
-  useControllerSnapshot,
-  useDockedKey,
-  useWorkspaceTree,
-} from "@/bindings/react";
+import { useControllerSelect, useControllerSnapshot, useWorkspaceTree } from "@/bindings/react";
 import { dropMark } from "@/shell-common/dragController";
 import {
   type DockController,
@@ -46,43 +34,28 @@ import {
   dockFrameWidth,
 } from "@/shell-common/dockController";
 import { cn } from "@/lib/cn";
+import { useShellModel } from "@/state/shellModel";
 import { BarSeparator } from "./BarSeparator";
 import { CardTitleBar } from "./CardTitleBar";
 import { ResizeHandle } from "./ResizeHandle";
 
 /**
- * The dock (spec 05-shell §1.4): the card in `ui.dockedCardId` in the standard full-size frame;
- * with two or more cards docked in the slot, its dock card in the `tabs` layout instead (decisions
- * 246, 247, 262), `data-docked-card` still naming the card shown (title bar with toolbar and card
- * menu, then its full view; a container's children as one column of thumbnails), as wide as the
- * device's `ui.dockWidth` (360px at first, at most half the row beside the stage), resized by the
- * handle on its left edge. Its title bar is one row: no stage navigation (Zoom out), and Undock
- * always last. `overlay`: drawn over the stage card's body (the layout passes it there below
- * 1024px), so the stage title bar and the `classic` top bar stay uncovered. Escape inside it does
- * not move the stage (core/browser/keys.ts). Its body is a drop target (spec 03-views §4, plan
- * decision 94): a drop there appends to the docked card (the frame shows the accent ring), or on a
- * docked trash moves the card to the trash (the destructive ring and tint); a container's child
- * tiles are sources and targets as on the stage. Nothing renders while nothing is docked. Which
- * card, how wide, the resize save and Undock are `controller`'s (shell-common/dockController.ts).
- * The bottom slot's controller (decision 239, a shell with `dock.bottom`) gives a row under the
- * navigation panel and the stage instead: full width, as high as the device's `ui.dockHeight`
- * (280px at first, at most half the page), resized by the handle on its top edge, never an overlay.
- * The frame carries `data-dock-position`, so the card's full view can lay itself out for the column
- * or the row.
+ * The dock (spec 05-shell §1.4): the docked card in the full-size frame beside the stage, or as a
+ * row under it for the bottom slot; its dock card in the `tabs` layout while the slot holds more
+ * than one. Nothing renders while nothing is docked. `overlay`: drawn over the stage card's body.
+ * Which card, its size, the resize save and Undock are `controller`'s.
  */
 export function DockedCard({
   controller,
-  actions,
-  overlay,
+  overlay = false,
 }: {
   controller: DockController;
-  actions: CardActions;
-  overlay: boolean;
+  overlay?: boolean;
 }) {
+  const { actions } = useShellModel();
   const { cardId: dockedId, width, position, height } = useControllerSnapshot(controller);
   const below = position === "bottom";
   const tree = useWorkspaceTree();
-  const dockedIds = useDockedKey().split("\n");
   const headingId = useId();
   const mark = useControllerSelect(actions.drag, (now) =>
     dockedId === undefined ? null : dropMark(now, dockedId),
@@ -105,8 +78,8 @@ export function DockedCard({
       className={cn(
         dockFrame,
         below ? dockPlacement.below : overlay ? dockPlacement.overlay : dockPlacement.beside,
-        nesting && NEST_RING,
-        trashing && DANGER_RING,
+        nesting && nestRing,
+        trashing && dangerRing,
       )}
       style={
         below ? { height: dockFrameHeight(height) } : { width: dockFrameWidth(width, overlay) }
@@ -165,39 +138,7 @@ export function DockedCard({
             size="full"
             strings={strings}
             renderLayout={(spec) => (
-              <CardLayout
-                ownerId={node.id}
-                spec={spec}
-                actions={actions}
-                {...(spec.source === "children"
-                  ? {
-                      renderTiles: (tiles: readonly CardNode[]) => (
-                        <TileGrid
-                          grid={tileGridFor(spec.layout, spec.options, true)}
-                          nodes={tiles}
-                          actions={actions}
-                          className={dockGrid}
-                          render={(child, span, grid) => {
-                            const Tile = dockedIds.includes(child.id) ? DockedTile : CardThumbnail;
-                            return (
-                              <Tile
-                                key={child.id}
-                                node={child}
-                                number={childNumber(number, liveIndexOf(node, child))}
-                                actions={actions}
-                                cols={span.cols}
-                                rows={span.rows}
-                                shape={span.shape}
-                                breakpoint={span.breakpoint}
-                                grid={grid}
-                              />
-                            );
-                          }}
-                        />
-                      ),
-                    }
-                  : {})}
-              />
+              <ChildLayout node={node} number={number} spec={spec} actions={actions} docked />
             )}
           />
         </div>

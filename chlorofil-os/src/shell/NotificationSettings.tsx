@@ -65,7 +65,6 @@ export function NotificationSettings({
   strings: ShellStrings;
   onClose: () => void;
 }) {
-  const titleId = useId();
   const connectors = api.connectors();
   const rootRole = useWorkspace((state) => selectRole(state, ROOT_ID));
   const [channels, setChannels] = useState<readonly Channel[]>([]);
@@ -125,12 +124,9 @@ export function NotificationSettings({
     <Modal
       open={open}
       onDismiss={onClose}
-      labelledBy={titleId}
+      title={strings.notificationSettingsTitle}
       className="flex max-h-[85vh] !max-w-2xl flex-col gap-4 overflow-hidden"
     >
-      <h2 id={titleId} className="text-lg font-semibold text-foreground">
-        {strings.notificationSettingsTitle}
-      </h2>
       <div
         data-sheet="notifications"
         className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto"

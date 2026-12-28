@@ -29,27 +29,25 @@ import { cn } from "@/lib/cn";
 import { cardToolbar } from "@/shell-common/classes";
 import { addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
 import type { CardMenuRequest } from "@/shell-common/menuController";
-import type { MenuEntry } from "@/shell-common/menuEntries";
+import { type MenuEntry, CARD_MENU_ID } from "@/shell-common/menuEntries";
 import { toolbarEntries } from "@/shell-common/typeEntries";
 import { iconButton } from "./controls";
 import { ShellElement } from "./element";
 import { MenuButton, popupMenu } from "./menu";
 import { CardTypesRevision, toolsListen } from "./reactive";
+import { Flash } from "./dialogState";
 import type { LitShell } from "./shell";
-import { CARD_MENU_ID } from "./toolbar";
 
 export class LitCardToolbar extends ShellElement {
   static override properties: PropertyDeclarations = {
     shell: { attribute: false },
     node: { attribute: false },
     size: {},
-    copied: { state: true },
   };
 
   declare shell: LitShell;
   declare node: CardNode;
   declare size: "thumbnail" | "full" | "dock";
-  declare copied: boolean;
   private state: WorkspaceController<WorkspaceState> | undefined;
   private shareOpens: ControllerState<{ readonly shareOpens: boolean }, boolean> | undefined;
   private menuRequest:
@@ -66,12 +64,11 @@ export class LitCardToolbar extends ShellElement {
     return true;
   });
   private addTypes: readonly CardTypeDef[] = [];
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly copied = new Flash(this, 2000);
 
   constructor() {
     super();
     this.size = "thumbnail";
-    this.copied = false;
     new CardTypesRevision(this);
   }
 
@@ -85,12 +82,6 @@ export class LitCardToolbar extends ShellElement {
     }
     super.connectedCallback();
     if (!this.classList.contains("bg-inherit")) this.classList.add("bg-inherit");
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    clearTimeout(this.timer);
-    this.copied = false;
   }
 
   /** Plus's entries now (spec 05-shell §4.2), each adding through the card actions. */
@@ -112,12 +103,7 @@ export class LitCardToolbar extends ShellElement {
 
   private readonly share = () => {
     void this.shell.actions.shareButton(this.node.id).then((ok) => {
-      if (!ok) return;
-      this.copied = true;
-      clearTimeout(this.timer);
-      this.timer = setTimeout(() => {
-        this.copied = false;
-      }, 2000);
+      if (ok) this.copied.flash();
     });
   };
 
@@ -258,8 +244,8 @@ export class LitCardToolbar extends ShellElement {
         : nothing}
       ${model.share.shown
         ? iconButton({
-            icon: this.copied ? "check" : "share-2",
-            label: this.copied ? strings.linkCopied : strings.share,
+            icon: this.copied.on ? "check" : "share-2",
+            label: this.copied.on ? strings.linkCopied : strings.share,
             size: buttonSize,
             reason: model.share.reason,
             resolver: shell.iconResolver,

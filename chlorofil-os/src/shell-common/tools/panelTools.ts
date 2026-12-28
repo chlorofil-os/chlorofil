@@ -5,11 +5,12 @@
  * none).
  */
 import type { CommandRegistry } from "@/core/commandTypes";
+import type { JsonValue } from "@/core/jsonSchema";
 import {
   capabilitiesOf,
   type CardId,
   type DockPosition,
-  type UiState,
+  type WorkspaceState,
   type CardNode,
   DOCK_HEIGHT,
   DOCK_WIDTH,
@@ -103,26 +104,12 @@ export function registerPanelTools(
       _meta: { "chlorofil/action": "setSectionCollapsed", "chlorofil/clientOnly": true },
     }),
 
-    registry.register({
+    registerWidthTool(registry, {
       name: "ui.panel.setWidth",
       title: "Resize navigation panel",
-      description: `Sets the width of the navigation panel, in px (${String(PANEL_WIDTH.min)} to ${String(PANEL_WIDTH.max)}), on this device.`,
-      inputSchema: {
-        type: "object",
-        properties: {
-          width: { type: "integer", minimum: PANEL_WIDTH.min, maximum: PANEL_WIDTH.max },
-        },
-        required: ["width"],
-        additionalProperties: false,
-      },
-      annotations: IDEMPOTENT,
-      exposedTo: ["ui"],
-      sync: true,
-      handler: ({ width }, env) => {
-        env.dispatch({ type: "setPanelWidth", width });
-        return { width };
-      },
-      _meta: { "chlorofil/action": "setPanelWidth", "chlorofil/clientOnly": true },
+      what: "the navigation panel",
+      range: PANEL_WIDTH,
+      action: "setPanelWidth",
     }),
 
     registry.register({
@@ -148,21 +135,53 @@ export function registerPanelTools(
   ];
 }
 
+/** Registers a tool that sets a width kept on this device. */
+function registerWidthTool(
+  registry: CommandRegistry,
+  tool: {
+    readonly name: string;
+    readonly title: string;
+    readonly what: string;
+    readonly range: { readonly min: number; readonly max: number };
+    readonly action: "setPanelWidth" | "setDockWidth";
+  },
+): () => void {
+  const { min, max } = tool.range;
+  return registry.register({
+    name: tool.name,
+    title: tool.title,
+    description: `Sets the width of ${tool.what}, in px (${String(min)} to ${String(max)}), on this device.`,
+    inputSchema: {
+      type: "object",
+      properties: { width: { type: "integer", minimum: min, maximum: max } },
+      required: ["width"],
+      additionalProperties: false,
+    },
+    annotations: IDEMPOTENT,
+    exposedTo: ["ui"],
+    sync: true,
+    handler: ({ width }, env) => {
+      env.dispatch({ type: tool.action, width });
+      return { width };
+    },
+    _meta: { "chlorofil/action": tool.action, "chlorofil/clientOnly": true },
+  });
+}
+
 /**
  * The slot `ui.card.undock` undocks from and the card it undocks, the slot's active tab: the one
  * `position` names, else the side slot when a card is there, else the bottom one; undefined when
  * that slot is empty.
  */
 function undockTarget(
-  ui: Pick<UiState, "dockedCardId" | "bottomDockedCardId">,
+  { tree, ui }: Pick<WorkspaceState, "tree" | "ui">,
   position: DockPosition | undefined,
-  tree?: CardNode,
 ): { readonly position: DockPosition; readonly id: CardId } | undefined {
   const target = position ?? (ui.dockedCardId === undefined ? "bottom" : "side");
   const id = selectDocked(ui, target);
-  if (id === undefined) return undefined;
-  const active = tree ? selectDockActiveTargetId(tree, target) : undefined;
-  return { position: target, id: active ?? id };
+  return id === undefined
+    ? undefined
+    : { position: target, id: selectDockActiveTargetId(tree, target) ?? id };
 }
 
 /**
@@ -196,64 +215,6 @@ function registerDockHeightTool(registry: CommandRegistry): () => void {
 const DOCK_DESCRIPTION =
   "Shows a card's full view in the side slot beside the stage, replacing any docked card; the stage moves to the card's parent only when it showed the card or a card inside it.";
 
-/** `ui.card.dock` and `ui.card.undock` of a shell with the side slot only (spec 05-shell §1.4). */
-function registerSideTools(registry: CommandRegistry): (() => void)[] {
-  return [
-    registry.register({
-      name: "ui.card.dock",
-      title: "Dock to side",
-      description: DOCK_DESCRIPTION,
-      inputSchema: {
-        type: "object",
-        properties: { cardId: CARD_ID },
-        required: ["cardId"],
-        additionalProperties: false,
-      },
-      annotations: IDEMPOTENT,
-      exposedTo: ["ui"],
-      sync: true,
-      canCall: ({ cardId }, { state }) => dockProblem(state.tree, cardId),
-      handler: ({ cardId }, env) => {
-        env.dispatch({ type: "dock", id: cardId, linkId: env.newId(), stamp: env.stamp() });
-        return { id: cardId };
-      },
-      _meta: { "chlorofil/action": "dock", "chlorofil/clientOnly": true },
-    }),
-
-    registry.register({
-      name: "ui.card.undock",
-      title: "Undock",
-      description:
-        "Undocks cardId, else the active tab beside the stage (the slot closes with its last tab), and puts the undocked card's parent on the stage.",
-      inputSchema: {
-        type: "object",
-        properties: { cardId: CARD_ID },
-        additionalProperties: false,
-      },
-      annotations: IDEMPOTENT,
-      exposedTo: ["ui"],
-      sync: true,
-      canCall: ({ cardId }, { state }) =>
-        cardId !== undefined
-          ? selectDockSlot(state, cardId) !== undefined || notDocked(cardId)
-          : state.ui.dockedCardId !== undefined || NOTHING_DOCKED,
-      handler: ({ cardId }, env) => {
-        if (cardId !== undefined) {
-          const slot = selectDockSlot(env.state, cardId);
-          if (!slot) throw new ToolError(notDocked(cardId));
-          env.dispatch({ type: "undock", id: cardId, position: slot });
-          return { id: cardId };
-        }
-        const target = undockTarget(env.state.ui, "side", env.state.tree);
-        if (target === undefined) throw new ToolError(NOTHING_DOCKED);
-        env.dispatch({ type: "undock" });
-        return { id: target.id };
-      },
-      _meta: { "chlorofil/action": "undock", "chlorofil/clientOnly": true },
-    }),
-  ];
-}
-
 /** The `position` argument of the dock tools in a shell with the bottom slot (decision 239). */
 const DOCK_SLOT = {
   type: "string",
@@ -262,21 +223,30 @@ const DOCK_SLOT = {
 } as const;
 
 /**
- * `ui.card.dock`, `ui.card.undock` and `ui.dock.setHeight` of a shell with the bottom slot too
- * (decision 239): the first two take `position`. Docking a card that sits in the other slot moves
- * it; `ui.card.undock` without `cardId` or `position` undocks the side slot's active tab, else
- * the bottom one's.
+ * Registers the dock's tools (spec 05-shell §1.4). With `bottom` (a shell with the bottom slot,
+ * decision 239) they take `position`: docking a card that sits in the other slot moves it, and
+ * `ui.card.undock` without `cardId` or `position` undocks the side slot's active tab, else the
+ * bottom one's. The width and the height are device prefs (plan decision 123): no audit entry,
+ * kept on import.
  */
-function registerSlotTools(registry: CommandRegistry): (() => void)[] {
+export function registerDockTools(registry: CommandRegistry, bottom = false): (() => void)[] {
+  const properties: { readonly cardId: typeof CARD_ID; readonly position?: typeof DOCK_SLOT } =
+    bottom ? { cardId: CARD_ID, position: DOCK_SLOT } : { cardId: CARD_ID };
+  const named = (position: JsonValue | undefined): DockPosition | undefined =>
+    position === "side" || position === "bottom" ? position : undefined;
+  const undocked = (state: WorkspaceState, position: JsonValue | undefined) =>
+    undockTarget(state, bottom ? named(position) : "side");
   return [
-    registerDockHeightTool(registry),
+    ...(bottom ? [registerDockHeightTool(registry)] : []),
     registry.register({
       name: "ui.card.dock",
-      title: "Dock",
-      description: `${DOCK_DESCRIPTION} With position "bottom": in the row under the stage instead, which holds its own card.`,
+      title: bottom ? "Dock" : "Dock to side",
+      description: bottom
+        ? `${DOCK_DESCRIPTION} With position "bottom": in the row under the stage instead, which holds its own card.`
+        : DOCK_DESCRIPTION,
       inputSchema: {
         type: "object",
-        properties: { cardId: CARD_ID, position: DOCK_SLOT },
+        properties,
         required: ["cardId"],
         additionalProperties: false,
       },
@@ -288,7 +258,7 @@ function registerSlotTools(registry: CommandRegistry): (() => void)[] {
         env.dispatch({
           type: "dock",
           id: cardId,
-          position: position ?? "side",
+          position: named(position) ?? "side",
           linkId: env.newId(),
           stamp: env.stamp(),
         });
@@ -300,20 +270,17 @@ function registerSlotTools(registry: CommandRegistry): (() => void)[] {
     registry.register({
       name: "ui.card.undock",
       title: "Undock",
-      description:
-        "Undocks cardId wherever docked, else the active tab of the slot named by position, else of the side slot when a card is docked there, else of the bottom one (a slot closes with its last tab), and puts the undocked card's parent on the stage.",
-      inputSchema: {
-        type: "object",
-        properties: { cardId: CARD_ID, position: DOCK_SLOT },
-        additionalProperties: false,
-      },
+      description: bottom
+        ? "Undocks cardId wherever docked, else the active tab of the slot named by position, else of the side slot when a card is docked there, else of the bottom one (a slot closes with its last tab), and puts the undocked card's parent on the stage."
+        : "Undocks cardId, else the active tab beside the stage (the slot closes with its last tab), and puts the undocked card's parent on the stage.",
+      inputSchema: { type: "object", properties, additionalProperties: false },
       annotations: IDEMPOTENT,
       exposedTo: ["ui"],
       sync: true,
       canCall: ({ cardId, position }, { state }) =>
         cardId !== undefined
           ? selectDockSlot(state, cardId) !== undefined || notDocked(cardId)
-          : undockTarget(state.ui, position, state.tree) !== undefined || NOTHING_DOCKED,
+          : undocked(state, position) !== undefined || NOTHING_DOCKED,
       handler: ({ cardId, position }, env) => {
         if (cardId !== undefined) {
           const slot = selectDockSlot(env.state, cardId);
@@ -321,35 +288,21 @@ function registerSlotTools(registry: CommandRegistry): (() => void)[] {
           env.dispatch({ type: "undock", id: cardId, position: slot });
           return { id: cardId };
         }
-        const target = undockTarget(env.state.ui, position, env.state.tree);
+        const target = undocked(env.state, position);
         if (target === undefined) throw new ToolError(NOTHING_DOCKED);
         env.dispatch({ type: "undock", position: target.position });
         return { id: target.id };
       },
       _meta: { "chlorofil/action": "undock", "chlorofil/clientOnly": true },
     }),
-  ];
-}
 
-/**
- * Registers `ui.card.dock`, `ui.card.undock` and `ui.dock.setWidth` (spec 05-shell §1.4); with
- * `bottom` (a shell with the bottom slot, decision 239) the first two take `position` (`side`,
- * the default of `ui.card.dock`, or `bottom`; `ui.card.undock` without one undocks the side slot's
- * active tab, else the bottom one) and `ui.dock.setHeight` is registered too; returns their
- * unregisters. Docking the stage card (or one holding it) moves the stage to its parent first;
- * undocking puts the stage on the card's parent, where its tile is. The width and the height are
- * device prefs (plan decision 123): no audit entry, kept on import.
- */
-export function registerDockTools(registry: CommandRegistry, bottom = false): (() => void)[] {
-  return [
-    ...(bottom ? registerSlotTools(registry) : registerSideTools(registry)),
     registry.register({
       name: "ui.dock.activate",
       title: "Activate dock tab",
       description: "Makes a card's tab active in its dock slot.",
       inputSchema: {
         type: "object",
-        properties: { cardId: CARD_ID, ...(bottom ? { position: DOCK_SLOT } : {}) },
+        properties,
         required: ["cardId"],
         additionalProperties: false,
       },
@@ -359,33 +312,19 @@ export function registerDockTools(registry: CommandRegistry, bottom = false): ((
       canCall: ({ cardId }, { state }) =>
         selectDockSlot(state, cardId) !== undefined || notDocked(cardId),
       handler: ({ cardId, position }, env) => {
-        const slot =
-          (position as DockPosition | undefined) ?? selectDockSlot(env.state, cardId) ?? "side";
+        const slot = named(position) ?? selectDockSlot(env.state, cardId) ?? "side";
         env.dispatch({ type: "activateDockTab", id: cardId, position: slot });
         return { id: cardId };
       },
       _meta: { "chlorofil/action": "activateDockTab", "chlorofil/clientOnly": true },
     }),
-    registry.register({
+
+    registerWidthTool(registry, {
       name: "ui.dock.setWidth",
       title: "Resize dock",
-      description: `Sets the width of the side slot beside the stage, in px (${String(DOCK_WIDTH.min)} to ${String(DOCK_WIDTH.max)}), on this device.`,
-      inputSchema: {
-        type: "object",
-        properties: {
-          width: { type: "integer", minimum: DOCK_WIDTH.min, maximum: DOCK_WIDTH.max },
-        },
-        required: ["width"],
-        additionalProperties: false,
-      },
-      annotations: IDEMPOTENT,
-      exposedTo: ["ui"],
-      sync: true,
-      handler: ({ width }, env) => {
-        env.dispatch({ type: "setDockWidth", width });
-        return { width };
-      },
-      _meta: { "chlorofil/action": "setDockWidth", "chlorofil/clientOnly": true },
+      what: "the side slot beside the stage",
+      range: DOCK_WIDTH,
+      action: "setDockWidth",
     }),
   ];
 }

@@ -20,7 +20,8 @@ import {
 } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
 import { createMembersController, type MemberRow } from "@/shell-common/tenancy";
-import { inputValue, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
 import type { VueShell } from "./shell";
 
 const props = defineProps({

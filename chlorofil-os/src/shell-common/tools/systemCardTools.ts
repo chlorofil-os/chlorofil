@@ -11,35 +11,22 @@ import {
   APPROVALS_TYPE,
   type CardNode,
   DEBUG_TYPE,
-  liveChildren,
   SHORTCUTS_TYPE,
 } from "@/core/model";
 import { type Refusal, refuse, resultOutcome } from "@/core/refusal";
 import { getCardType } from "@/core/registry";
+import { selectFirstOfType } from "@/core/selectors";
 import { ToolError } from "@/core/toolResults";
 import { CREATE_OUTPUT } from "@/core/tools/cardTools";
-
-/** The first live card of `type` in `node`'s subtree in tree order, bins left out. */
-export function findLiveOfType(node: CardNode, type: string): CardNode | undefined {
-  if (node.type === type) return node;
-  for (const child of liveChildren(node)) {
-    const found = findLiveOfType(child, type);
-    if (found) return found;
-  }
-  return undefined;
-}
+import { IDEMPOTENT, NO_ARGS } from "@/core/tools/common";
 
 /**
  * Focuses the card of `type`, creating it under the root first when there is none (caller `ui`).
  * Both are synchronous calls of their own, audited as such. Returns true, or the refusal of the
  * call that failed.
  */
-export function openSystemCard(
-  registry: CommandRegistry,
-  tree: CardNode,
-  type: string,
-): true | Refusal {
-  let id = findLiveOfType(tree, type)?.id;
+function openSystemCard(registry: CommandRegistry, tree: CardNode, type: string): true | Refusal {
+  let id = selectFirstOfType(tree, type)?.id;
   if (id === undefined) {
     const made = registry.callToolSync("workspace.card.create", { parentId: tree.id, type }, "ui");
     const outcome = resultOutcome(made);
@@ -69,13 +56,13 @@ function systemCardTool(
     name,
     title,
     description,
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    inputSchema: NO_ARGS,
+    annotations: IDEMPOTENT,
     exposedTo: ["ui"],
     sync: true,
     canCall: (_args, { state }) => {
       if (!getCardType(type)) return refuse("unknownType", `Unknown card type ${type}`, { type });
-      if (findLiveOfType(state.tree, type)) return true;
+      if (selectFirstOfType(state.tree, type)) return true;
       return registry.checkCall("workspace.card.create", { parentId: state.tree.id, type }, "ui");
     },
     handler: (_args, { state }) => {

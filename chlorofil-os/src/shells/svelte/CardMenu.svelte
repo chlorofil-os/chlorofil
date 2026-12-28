@@ -11,7 +11,8 @@
   import { untrack } from "svelte";
   import type { CardMenuRequest } from "@/shell-common/menuController";
   import type { SvelteShell } from "./shell";
-  import { CARD_MENU_ID, useCardMenu } from "./toolbar.svelte";
+  import { CARD_MENU_ID } from "@/shell-common/menuEntries";
+  import { useCardMenu } from "./toolbar.svelte";
   import PopupMenu from "./PopupMenu.svelte";
 
   let { shell, request: live }: { shell: SvelteShell; request: CardMenuRequest<HTMLElement> } =

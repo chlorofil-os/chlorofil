@@ -13,9 +13,10 @@ import { useWorkspace } from "@/bindings/solid";
 import { cn } from "@/lib/cn";
 import { focusRing, hoverSurface, workspaceMenuWidth } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
+import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
 import { useMenuButton } from "./menu";
 import type { SolidShell } from "./shell";
-import { useWorkspaceMenu, WORKSPACE_MENU_BUTTON_ATTR } from "./workspaceMenu";
+import { useWorkspaceMenu } from "./workspaceMenu";
 import { Icon } from "./Icon";
 import { IconButton } from "./IconButton";
 import { PopupMenu } from "./PopupMenu";
@@ -81,11 +82,11 @@ export function WorkspaceMenu(props: {
           <PopupMenu
             id={button.id}
             label={strings.workspaceMenu}
-            entries={menu.entries()}
+            entries={menu().entries}
             anchor={open.opener}
             align={props.header ? "start" : "end"}
             initialFocus={open.focus}
-            describedBy={menu.describedBy()}
+            describedBy={menu().describedBy}
             fitBelow
             menuClass={workspaceMenuWidth}
             opener={open.opener}

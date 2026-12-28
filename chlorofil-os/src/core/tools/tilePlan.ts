@@ -5,7 +5,7 @@
  */
 import { jsonEqual } from "../jsonSchema";
 import type { CardId, CardNode, Stamp, WorkspaceState } from "../model";
-import { isRefusal, type Refusal, refuse } from "../refusal";
+import { invalidArguments, isRefusal, type Refusal, refuse } from "../refusal";
 import { dataValid, getCardType } from "../registry";
 import { editProblem } from "../rules";
 import { selectParent } from "../selectors";
@@ -40,7 +40,7 @@ import type { WorkspaceAction } from "../workspace";
 import { cardOrReason } from "./common";
 
 /** What a `setTile` call asks for: either axis, a shape, the breakpoint it writes. */
-export interface TileAsk {
+interface TileAsk {
   readonly cols?: number | undefined;
   readonly rows?: number | undefined;
   readonly shape?: TileShape | undefined;
@@ -51,7 +51,7 @@ export interface TileAsk {
  * A worked-out `setTile`: the actions, in order (none when nothing changes), and what the tile then
  * resolves to at the breakpoint written.
  */
-export interface TilePlan {
+interface TilePlan {
   readonly actions: readonly WorkspaceAction[];
   readonly span: TileSpan;
   readonly shape: TileShape;
@@ -124,12 +124,7 @@ function outsideLimits(cardId: CardId, asked: TileSpan, limits: ResolvedTileLimi
   const { min, max } = limits;
   const range = `${min.cols}×${min.rows}–${max.cols}×${max.rows}`;
   const details = `${asked.cols}×${asked.rows} is outside ${range}${limits.allowed ? " or not an allowed size" : ""}`;
-  return refuse("invalidArguments", `Invalid arguments: ${details}`, { details, cardId });
-}
-
-/** `details` as an `invalidArguments` refusal for `cardId`. */
-function invalid(cardId: CardId, details: string): Refusal {
-  return refuse("invalidArguments", `Invalid arguments: ${details}`, { details, cardId });
+  return invalidArguments(details, { cardId });
 }
 
 /**
@@ -170,11 +165,11 @@ export function planTile(
   }
   if (ask.breakpoint !== undefined && !isKnownBreakpoint(tiles, ask.breakpoint)) {
     const names = [BASE_BREAKPOINT, ...tiles.breakpoints.map((b) => b.name)].join(", ");
-    return invalid(cardId, `breakpoint ${ask.breakpoint} is not one of ${names}`);
+    return invalidArguments(`breakpoint ${ask.breakpoint} is not one of ${names}`, { cardId });
   }
   const shapes = tileShapesOf(def);
   if (ask.shape !== undefined && !shapes.includes(ask.shape)) {
-    return invalid(cardId, `shape ${ask.shape} is not one of ${shapes.join(", ")}`);
+    return invalidArguments(`shape ${ask.shape} is not one of ${shapes.join(", ")}`, { cardId });
   }
   const shown = tiles.breakpoints.length > 0 ? active?.(cardId) : undefined;
   const breakpoint =

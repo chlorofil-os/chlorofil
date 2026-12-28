@@ -8,8 +8,7 @@ export interface ConfirmDialogProps {
   title: string;
   message: ReactNode;
   confirmLabel: string;
-  /** Default "Cancel". */
-  cancelLabel?: string;
+  cancelLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
   /** Details under the message (e.g. the arguments of a registry call, spec 07-commands §4). */
@@ -31,7 +30,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
-  cancelLabel = "Cancel",
+  cancelLabel,
   onConfirm,
   onCancel,
   children,
@@ -39,7 +38,6 @@ export function ConfirmDialog({
   confirmAnswer,
   extraActions,
 }: ConfirmDialogProps) {
-  const titleId = useId();
   const messageId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -47,13 +45,10 @@ export function ConfirmDialog({
     <Modal
       open={open}
       onDismiss={onCancel}
-      labelledBy={titleId}
+      title={title}
       describedBy={messageId}
       initialFocusRef={cancelRef}
     >
-      <h2 id={titleId} className="text-lg font-semibold text-foreground">
-        {title}
-      </h2>
       <p id={messageId} className="mt-2 text-sm text-muted-foreground">
         {message}
       </p>

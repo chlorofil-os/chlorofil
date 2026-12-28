@@ -8,7 +8,8 @@
  */
 import { type PropType, ref, useId } from "vue";
 import type { CardId } from "@/core";
-import { useCardSettings, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { useCardSettings } from "./dialogs";
 import type { VueShell } from "./shell";
 import FieldsForm from "./FieldsForm.vue";
 import IconButton from "./IconButton.vue";

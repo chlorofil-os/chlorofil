@@ -7,6 +7,7 @@ import type { CardId, WorkspaceState } from "@/core/model";
 import { type Refusal, refuse } from "@/core/refusal";
 import type { WorkspaceAction } from "@/core/workspace";
 import { CARD_ID, cardExists, commit, IDEMPOTENT, INDEX, MUTATING } from "@/core/tools/common";
+import { CARD_ARG } from "./openTools";
 
 /** `structuredContent` of the `ui.pins.*` tools; shells read it with `conforms`. */
 export const PIN_OUTPUT = {
@@ -62,12 +63,7 @@ export function registerPinTools(registry: CommandRegistry): (() => void)[] {
       name: "ui.pins.remove",
       title: "Unpin from panel",
       description: "Removes a card from the navigation panel's Pinned section.",
-      inputSchema: {
-        type: "object",
-        properties: { cardId: CARD_ID },
-        required: ["cardId"],
-        additionalProperties: false,
-      },
+      inputSchema: CARD_ARG,
       outputSchema: PIN_OUTPUT,
       annotations: IDEMPOTENT,
       exposedTo: ["ui", "assistant"],

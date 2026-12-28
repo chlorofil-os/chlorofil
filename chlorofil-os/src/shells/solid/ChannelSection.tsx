@@ -1,19 +1,17 @@
 /**
- * One list of notification channels of a target (`data-section` `channels` or
- * `workspace-channels`), as the React shell's `ChannelSection`: read when it mounts, each row
- * (`data-channel`, `data-channel-kind`, `data-channel-off`) with Edit (`data-channel-edit`), Send
- * test and Remove, then Add. `optional`: a list refused for access hides the section. State:
- * notifications.ts `useChannelSection`.
+ * One list of notification channels of a target (channelsController.ts): each row with Edit, Send
+ * test and Remove, then Add. `optional`: a list refused for access hides the section.
  *
  * @jsxImportSource solid-js
  */
-import { type JSX, Show } from "solid-js";
+import { type JSX, Show, untrack } from "solid-js";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import type { Channel, Connector } from "@/core/notifications";
 import { toastAction } from "@/shell-common/classes";
 import type { ShellStrings } from "@/shell-common/strings";
 import { KeyedFor } from "./dom";
-import { useChannelSection } from "./notifications";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/solid";
+import { createChannelSection } from "@/shell-common/channelsController";
 import { AddChannel } from "./AddChannel";
 import { EditChannel } from "./EditChannel";
 
@@ -34,35 +32,36 @@ export function ChannelSection(props: {
   const failed = (error: unknown) => {
     props.onFailure(error);
   };
-  const section = useChannelSection({
-    api: props.api,
-    strings,
-    target: props.target,
-    connectors: props.connectors,
-    optional: props.optional ?? false,
-    onList: (list) => props.onList?.(list),
-    onStatus: (status) => {
-      props.onStatus(status);
-    },
-    onFailure: failed,
-  });
+  const section = untrack(() =>
+    createChannelSection({
+      api: props.api,
+      strings,
+      target: props.target,
+      connectors: props.connectors,
+      optional: props.optional ?? false,
+      onList: (list) => props.onList?.(list),
+      onStatus: (status) => {
+        props.onStatus(status);
+      },
+      onFailure: failed,
+    }),
+  );
+  useControllerStart(section);
+  const view = useControllerSnapshot(section);
   const name = props.target === "user" ? "channels" : "workspace-channels";
-  const toggleEdit = (channel: Channel) => {
-    section.editing = section.editing === channel.id ? null : channel.id;
-  };
   return (
-    <Show when={!section.hidden}>
+    <Show when={!view().hidden}>
       <section aria-label={props.heading} data-section={name}>
         <h3 class="text-sm font-semibold text-foreground">{props.heading}</h3>
         <Show when={props.hint}>
           <p class="mt-1 text-xs text-muted-foreground">{props.hint}</p>
         </Show>
         <Show
-          when={section.channels.length > 0}
+          when={view().channels.length > 0}
           fallback={<p class="mt-2 text-sm text-muted-foreground">{props.empty}</p>}
         >
           <ul class="mt-2 flex flex-col gap-1">
-            <KeyedFor each={section.channels} by={(channel) => channel.id}>
+            <KeyedFor each={view().channels} by={(channel) => channel.id}>
               {(channel) => (
                 <li
                   aria-label={channel().title}
@@ -82,10 +81,10 @@ export function ChannelSection(props: {
                     <button
                       type="button"
                       data-channel-edit=""
-                      aria-expanded={section.editing === channel().id ? "true" : "false"}
+                      aria-expanded={view().editing === channel().id ? "true" : "false"}
                       class={toastAction}
                       on:click={() => {
-                        toggleEdit(channel());
+                        section.toggleEdit(channel());
                       }}
                     >
                       {strings.editChannel}
@@ -109,7 +108,7 @@ export function ChannelSection(props: {
                       {strings.removeChannel}
                     </button>
                   </div>
-                  <Show when={section.editing === channel().id}>
+                  <Show when={view().editing === channel().id}>
                     <EditChannel
                       api={props.api}
                       target={props.target}

@@ -31,7 +31,8 @@ import {
 import { foldIconGrid, iconGridFit, iconGridStyleOf } from "@/shell-common/icons";
 import { fill } from "@/shell-common/strings";
 import { dragState, markOf } from "./drag";
-import { ShellElement, styleText } from "./element";
+import { styleText } from "@/shell-common/styleText";
+import { ShellElement } from "./element";
 import { CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
 import { type ChildIcon, childIconOf, iconCell, previewRow } from "./tiles";

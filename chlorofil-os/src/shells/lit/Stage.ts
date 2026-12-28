@@ -46,6 +46,7 @@ import {
   focusStageHeading,
   focusWhenShown,
   tileSelector,
+  STAGE_HEADING_ID,
 } from "@/shell-common/stageHeading";
 import type { StageSnapshot } from "@/shell-common/stageController";
 import { showsCardId, showsCardIdLine, shownNumber } from "@/shell-common/strings";
@@ -54,7 +55,7 @@ import { banners } from "./Banners";
 import { dropInto, trashOverlay } from "./drag";
 import { attrs, ShellElement } from "./element";
 import { CardTypesRevision, Listen } from "./reactive";
-import { STAGE_HEADING, type LitShell } from "./shell";
+import type { LitShell } from "./shell";
 import { cardLeading } from "./tiles";
 import { cardMenuTriggers } from "./toolbar";
 
@@ -195,7 +196,7 @@ export class LitStage extends ShellElement {
         .tileLimit=${tileLimit}
       ></chlorofil-lit-layout>`;
     return html`<main
-      aria-labelledby=${STAGE_HEADING}
+      aria-labelledby=${STAGE_HEADING_ID}
       data-chlorofil-card=${node.id}
       ?data-zoom-pending=${Number.isFinite(tileLimit)}
       class=${stageFrame}
@@ -218,7 +219,7 @@ export class LitStage extends ShellElement {
           }),
         )}
         <div data-title-column="" class="min-w-32 flex-[1_1_8rem]">
-          <h1 id=${STAGE_HEADING} tabindex="-1" class="min-w-0 focus:outline-none">
+          <h1 id=${STAGE_HEADING_ID} tabindex="-1" class="min-w-0 focus:outline-none">
             ${keyed(
               node.id,
               html`<chlorofil-lit-title

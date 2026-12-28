@@ -1,24 +1,18 @@
 /**
- * The sync engine's network (core/sync/engine.ts `SyncTransport`) over the HTTP client: pull,
- * push, document creation, import (`features.import`), and the SSE stream (`EventSource`, with
- * `lastEventId` and, for bearer auth with feature `streamTicket`, a single-use `ticket`; spec
- * 06-persistence-sync §5.2), and the workspace title for a synthetic root (L4). Pull and push
- * bodies are returned unparsed (the engine parses them); the title is read from `GET
- * /workspaces/{ws}`. A pull's 410 is read by its problem type (decision 314): `workspace-gone`
- * rejects with its `ProblemError`, any other (`checkpoint-expired`) is "expired". With `hooks`:
- * each pushed mutation carries the `meta` of the tool call that last wrote its card, and the
- * stream's `activity.appended` events go to `hooks.activity`. Browser module: nothing runs at
- * import time.
+ * The sync engine's network (core/sync/engine.ts `SyncTransport`) over the HTTP client (spec
+ * 06-persistence-sync §5.2). Pull and push bodies go to the engine unparsed. Browser module:
+ * nothing runs at import time.
  */
-import { ProblemError } from "../sync/problem";
+import { goneOfProblem, ProblemError } from "../sync/problem";
 import type { SyncTransport } from "../sync/engine";
 import { importTree } from "./documentTransport";
 import type { CardId } from "../model";
 import type { WriteMeta } from "../notifications";
-import { backendLink, type HttpClient, problemOf } from "./httpClient";
+import { accepted, backendLink, done, type HttpClient, jsonOf, problemOf } from "./httpClient";
+import { eventSourceArgs } from "./userStream";
 
 /** What the activity feed adds to the transport. */
-export interface TransportHooks {
+interface TransportHooks {
   /** The `meta` a push mutation of card `id` carries. */
   readonly meta?: (id: CardId) => WriteMeta | undefined;
   /** One `activity.appended` event's data (JSON). */
@@ -26,15 +20,12 @@ export interface TransportHooks {
 }
 
 const CARD_EVENTS = ["card.upserted", "card.moved", "card.deleted"] as const;
-/** The 410 a pull rejects with (decision 314); any other 410 is an expired checkpoint. */
-const WORKSPACE_GONE = "urn:chlorofil:problem:workspace-gone";
 /** Import attempts against a document that keeps changing (412) before giving up. */
 const IMPORT_TRIES = 3;
 
 /** The transport of `client`. */
 export function createSyncTransport(client: HttpClient, hooks: TransportHooks = {}): SyncTransport {
   const { wsPath } = client;
-  const refused = async (res: Response) => new ProblemError(await problemOf(res));
   return {
     ...backendLink(client),
     streams: () => client.caps()?.levels.includes("L3") ?? false,
@@ -53,7 +44,7 @@ export function createSyncTransport(client: HttpClient, hooks: TransportHooks = 
       if (res.status === 404) return "missing";
       if (!res.ok) {
         const problem = await problemOf(res);
-        if (res.status === 410 && problem.type !== WORKSPACE_GONE) return "expired";
+        if (res.status === 410 && !goneOfProblem(problem)) return "expired";
         throw new ProblemError(problem);
       }
       return (await res.json()) as unknown;
@@ -68,18 +59,16 @@ export function createSyncTransport(client: HttpClient, hooks: TransportHooks = 
       };
       const res = await client.request("POST", `${wsPath}/sync/push`, { body });
       if (res.status === 404) return "missing";
-      if (!res.ok) throw await refused(res);
-      return (await res.json()) as unknown;
+      return jsonOf(res);
     },
     async importWorkspace(tree) {
       for (let i = 0; i < IMPORT_TRIES; i++) {
         const head = await client.request("GET", `${wsPath}/document`);
         if (head.status === 404) return false;
-        if (!head.ok) throw await refused(head);
-        void head.body?.cancel();
-        const done = await importTree(client, tree, head.headers.get("ETag") ?? "*");
-        if (done === "stale") continue;
-        if ("refused" in done) throw new ProblemError(done.refused);
+        await done(head);
+        const written = await importTree(client, tree, head.headers.get("ETag") ?? "*");
+        if (written === "stale") continue;
+        if ("refused" in written) throw new ProblemError(written.refused);
         return true;
       }
       throw new ProblemError({
@@ -94,22 +83,16 @@ export function createSyncTransport(client: HttpClient, hooks: TransportHooks = 
         headers: { "If-None-Match": "*" },
       });
       if (res.status === 412) return false;
-      if (!res.ok) throw await refused(res);
+      await accepted(res);
       return true;
     },
     async openStream(lastEventId, handlers) {
-      const query = new URLSearchParams();
-      if (lastEventId) query.set("lastEventId", lastEventId);
-      const token = client.caps()?.features?.streamTicket ? await client.config.getToken?.() : null;
-      if (token) {
-        const res = await client.request("POST", `${wsPath}/sync/stream-ticket`);
-        if (!res.ok) throw await refused(res);
-        const body = (await res.json()) as { ticket?: unknown };
-        if (typeof body.ticket === "string") query.set("ticket", body.ticket);
-      }
-      const source = new EventSource(`${client.base}${wsPath}/sync/stream?${query.toString()}`, {
-        withCredentials: client.config.credentials === "include",
-      });
+      const ticketed = !!(
+        client.caps()?.features?.streamTicket && (await client.config.getToken?.())
+      );
+      const source = new EventSource(
+        ...(await eventSourceArgs(client, `${wsPath}/sync/stream`, lastEventId, ticketed)),
+      );
       const onCard = (event: Event) => {
         const message = event as MessageEvent<string>;
         handlers.card(message.data, message.lastEventId);

@@ -26,7 +26,7 @@ import { CARD_ID, cardExists, DESTRUCTIVE, MUTATING, READ_ONLY } from "@/core/to
 import { viaBackend } from "./backend";
 
 /** What the tools need from the backend (core/browser/services.ts `BackendServices`). */
-export interface NotifyToolHooks {
+interface NotifyToolHooks {
   /** Feature `notifications` is on. */
   readonly available: () => boolean;
   readonly create: (body: NotificationCreate) => Promise<NotificationReceipt>;
@@ -159,7 +159,7 @@ const BATCH_OUTPUT = {
 } as const;
 
 /** `structuredContent` of `workspace.people.list`. */
-export const PEOPLE_OUTPUT = {
+const PEOPLE_OUTPUT = {
   type: "object",
   properties: {
     items: {

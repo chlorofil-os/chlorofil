@@ -12,14 +12,15 @@ import type { CardId, Role } from "@/core/model";
 import { refuse } from "@/core/refusal";
 import { CARD_ID, cardExists, DESTRUCTIVE, MUTATING, READ_ONLY } from "@/core/tools/common";
 import { viaBackend as shared } from "./backend";
+import { CARD_ARG } from "./openTools";
 
 /** Who a grant is for: an email address, or a backend user id. */
-export type SharePrincipal =
+type SharePrincipal =
   | { readonly kind: "email"; readonly email: string }
   | { readonly kind: "user"; readonly id: string };
 
 /** What the share tools need from the shell: the dialog, and the adapter's share requests. */
-export interface ShareToolHooks {
+interface ShareToolHooks {
   readonly open: (cardId: CardId) => void;
   /** `POST …/grants` (upsert): the grant's id and role. */
   readonly grant: (
@@ -57,12 +58,7 @@ export function registerShareTools(
       name: "ui.share.open",
       title: "Share…",
       description: "Opens a card's Share dialog: who has access, link access, copy link.",
-      inputSchema: {
-        type: "object",
-        properties: { cardId: CARD_ID },
-        required: ["cardId"],
-        additionalProperties: false,
-      },
+      inputSchema: CARD_ARG,
       annotations: READ_ONLY,
       exposedTo: ["ui"],
       sync: true,

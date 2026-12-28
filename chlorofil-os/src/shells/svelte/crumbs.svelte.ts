@@ -38,7 +38,7 @@ export interface CrumbOwner {
 }
 
 /** What `useBreadcrumb` gives the template. */
-export interface BreadcrumbState {
+interface BreadcrumbState {
   readonly crumbs: readonly Crumb[];
   readonly current: Crumb | undefined;
   readonly forward: readonly Crumb[];

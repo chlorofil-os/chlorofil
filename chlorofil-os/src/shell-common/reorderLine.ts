@@ -6,6 +6,7 @@
  * so the drag's hit testing goes through it.
  */
 import type { CardId } from "@/core";
+import { parentAcross, pxOf } from "@/lib/dom";
 import { type Box, type DropAxis, type LineBox, reorderLineBox, type ReorderSide } from "./drop";
 
 /** The reorder line a drag shows right now: beside which card, on which side, and its box. */
@@ -47,13 +48,6 @@ function sibling(el: Element, prev: boolean): Element | undefined {
   return at ?? undefined;
 }
 
-/** `el`'s parent element, or its shadow root's host. */
-function up(el: Element): Element | null {
-  if (el.parentElement) return el.parentElement;
-  const root = el.getRootNode();
-  return root instanceof ShadowRoot ? root.host : null;
-}
-
 /**
  * The layout item `el` is: itself, or the outermost ancestor with the same box (a custom element
  * hosting the tile in its shadow root) or no box (`display: contents`), up to the first with
@@ -63,16 +57,11 @@ function itemOf(el: Element): Element {
   const box = boxOf(el);
   let item = el;
   while (!sibling(item, true) && !sibling(item, false)) {
-    const parent = up(item);
+    const parent = parentAcross(item);
     if (!parent || !(sameBox(boxOf(parent), box) || !sized(parent))) break;
     item = parent;
   }
   return item;
-}
-
-function px(value: string): number {
-  const n = parseFloat(value);
-  return Number.isFinite(n) ? n : 0;
 }
 
 /**
@@ -89,9 +78,9 @@ export function measureLine(
   const item = itemOf(el);
   const prev = sibling(item, true);
   const next = sibling(item, false);
-  const parent = up(item);
+  const parent = parentAcross(item);
   const style = parent ? getComputedStyle(parent) : null;
-  const gap = { x: px(style?.columnGap ?? ""), y: px(style?.rowGap ?? "") };
+  const gap = { x: pxOf(style?.columnGap), y: pxOf(style?.rowGap) };
   const near = { prev: prev && boxOf(prev), next: next && boxOf(next) };
   return { id, side, ...reorderLineBox(boxOf(el), side, near, gap, axis) };
 }

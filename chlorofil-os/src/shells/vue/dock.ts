@@ -29,7 +29,7 @@ import { attachResizeHandle } from "@/shell-common/resizeHandle";
 import type { VueShell } from "./shell";
 
 /** What a dock's frame renders. */
-export interface DockState {
+interface DockState {
   readonly snapshot: Readonly<Ref<DockSnapshot>>;
   /** The active card ID shown in the dock (`data-docked-card`), undefined when closed. */
   readonly dockedId: ComputedRef<string | undefined>;

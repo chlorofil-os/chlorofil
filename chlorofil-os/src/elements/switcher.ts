@@ -1,17 +1,10 @@
 /**
- * The quick switcher and command palette of the Web Components shell (spec 05-shell §2.7, §7), in
- * vanilla DOM on shell-common/switcher.ts, the rules the React shell's `QuickSwitcher` runs: a
- * native modal `<dialog>` top-anchored at 12vh with a combobox and a listbox (WAI-ARIA APG
- * combobox with listbox popup). Empty query: Recent, then Pinned. A query: `workspace.search`
- * with content (title matches, then "In content" with snippets), then commands; a leading `>`
- * lists commands only, the focused card's Watch commands among them (shell-common/watches.ts).
- * Enter opens the active card or runs the command, after a form for its remaining required
- * arguments. Escape closes and returns focus to what had it (the stage H1 if that is gone). Keys
- * inside stop at the dialog, so the shell's key controller never acts behind it. The state and the
- * rules are the switcher controller's (shell-common/switcherController.ts); this draws its
- * snapshot and forwards the input, key, pointer and click events.
+ * The quick switcher and command palette of the Web Components shell (spec 05-shell §2.7, §7): a
+ * native modal `<dialog>` with a combobox and a listbox (WAI-ARIA APG) that draws the switcher
+ * controller's snapshot. Keys inside stop at the dialog, so the shell's key controller never acts
+ * behind it.
  */
-import { type CardNode, selectSummary, type WorkspaceStore } from "@/core";
+import type { WorkspaceStore } from "@/core";
 import { cn } from "@/lib/cn";
 import {
   fieldCheckbox,
@@ -19,44 +12,26 @@ import {
   fieldSelect,
   menuGroupLabel,
   scrollArea,
-  summaryBadge,
-  summaryBadgeTone,
   switcherPanel,
   dialogBackdrop,
 } from "@/shell-common/classes";
 import { captureExit, finishExits } from "@/shell-common/overlays";
-import { typeIconRef } from "@/shell-common/icons";
-import { badgeOf } from "@/shell-common/typeEntries";
 import { jumpLabel, type ShellStrings } from "@/shell-common/strings";
-import {
-  cardOptionName,
-  type FormState,
-  type Highlight,
-  type Option,
-} from "@/shell-common/switcher";
+import type { FormState, Option } from "@/shell-common/switcher";
 import type { SwitcherController, SwitcherSnapshot } from "@/shell-common/switcherController";
+import {
+  type Marked,
+  numberedGroups,
+  optionView,
+  SWITCHER_LIST_ID,
+  switcherOptionId,
+} from "@/shell-common/switcherView";
 import { textButton } from "@/shell-common/dialog";
-import { h, iconElement, type IconResolver } from "@/shell-common/dom";
+import { h, iconElement, type IconResolver, summaryBadgeElement } from "@/shell-common/dom";
 import { landZooms } from "@/shell-common/zoomTransition";
 
-/** A card option's summary badge (spec 05-shell §4.11), or null. */
-function optionBadge(tree: CardNode, id: string): HTMLElement | null {
-  const badge = badgeOf(selectSummary(tree, id));
-  return badge
-    ? h(
-        "span",
-        {
-          "data-summary-badge": "",
-          title: badge.text,
-          class: cn(summaryBadge, summaryBadgeTone[badge.tone], "ml-auto"),
-        },
-        badge.text,
-      )
-    : null;
-}
-
 /** What the switcher's dialog draws with. */
-export interface SwitcherSources {
+interface SwitcherSources {
   readonly store: WorkspaceStore;
   readonly strings: ShellStrings;
   readonly iconResolver: IconResolver | undefined;
@@ -71,16 +46,9 @@ function deepActive(): Element | null {
   return el;
 }
 
-/** `text` with `match` in `font-semibold`. */
-function marked(text: string, match: Highlight | undefined): (Node | string)[] {
-  if (!match) return [text];
-  const end = match.start + match.length;
-  return [
-    text.slice(0, match.start),
-    h("span", { class: "font-semibold" }, text.slice(match.start, end)),
-    text.slice(end),
-  ];
-}
+/** A split text with its match in `font-semibold`. */
+const marked = ([before, match, after]: Marked): (Node | string)[] =>
+  match ? [before, h("span", { class: "font-semibold" }, match), after] : [before];
 
 /**
  * The switcher of `controller` in `host` (the shell's frame): a dialog built each time the
@@ -146,11 +114,9 @@ function switcherDialog(
   readonly shown: () => void;
   readonly remove: () => void;
 } {
-  const listId = "chlorofil-switcher-list";
-  const optionId = (i: number) => `chlorofil-switcher-option-${i}`;
   const input = h("input", {
     role: "combobox",
-    "aria-controls": listId,
+    "aria-controls": SWITCHER_LIST_ID,
     "aria-autocomplete": "list",
     "aria-label": jumpLabel(strings),
     placeholder: strings.jumpPlaceholder,
@@ -160,7 +126,7 @@ function switcherDialog(
   });
   input.value = first.query;
   const list = h("div", {
-    id: listId,
+    id: SWITCHER_LIST_ID,
     role: "listbox",
     "aria-label": strings.cardsSection,
     class: cn("min-h-0 flex-1 overflow-y-auto p-1", scrollArea),
@@ -185,7 +151,7 @@ function switcherDialog(
   const optionRow = (option: Option, i: number, isActive: boolean): HTMLElement => {
     const muted = isActive ? "text-accent-foreground" : "text-muted-foreground";
     const row = h("div", {
-      id: optionId(i),
+      id: switcherOptionId(i),
       role: "option",
       "aria-selected": String(isActive),
       class: cn(
@@ -195,39 +161,30 @@ function switcherDialog(
     });
     row.addEventListener("pointermove", () => controller.setActive(i));
     row.addEventListener("click", () => controller.choose(option));
-    if (option.kind === "command") {
-      const { command } = option;
-      row.setAttribute(
-        "aria-label",
-        command.target ? `${command.title} · ${command.target}` : command.title,
-      );
+    const view = optionView(option, store.getState().tree, strings);
+    row.setAttribute("aria-label", view.label);
+    if (view.kind === "command") {
       row.append(
         iconElement({ name: "square-terminal" }, iconResolver, 16, "mt-0.5 text-muted-foreground"),
         h(
           "div",
           { class: "min-w-0 flex-1 truncate text-sm text-foreground" },
-          ...marked(command.title, command.match),
-          command.target ? h("span", { class: muted }, ` · ${command.target}`) : null,
+          ...marked(view.title),
+          view.target ? h("span", { class: muted }, ` · ${view.target}`) : null,
         ),
       );
       return row;
     }
-    const { node, location, current, match, snippet } = option;
-    row.setAttribute("aria-label", cardOptionName(option, strings));
     row.append(
-      iconElement(typeIconRef(node), iconResolver, 16, "mt-0.5 text-muted-foreground"),
+      iconElement(view.icon, iconResolver, 16, "mt-0.5 text-muted-foreground"),
       h(
         "div",
         { class: "min-w-0 flex-1" },
         h(
           "div",
           { class: "flex min-w-0 items-center gap-2" },
-          h(
-            "span",
-            { class: "min-w-0 truncate text-sm text-foreground" },
-            ...(snippet === undefined ? marked(node.title, match) : [node.title]),
-          ),
-          current
+          h("span", { class: "min-w-0 truncate text-sm text-foreground" }, ...marked(view.title)),
+          view.current
             ? h(
                 "span",
                 {
@@ -237,16 +194,16 @@ function switcherDialog(
                 strings.switcherCurrent,
               )
             : null,
-          optionBadge(store.getState().tree, node.id),
+          summaryBadgeElement(view.badge, "ml-auto"),
         ),
-        snippet === undefined
+        view.snippet === null
           ? null
-          : h("div", { class: cn("truncate text-xs", muted) }, ...marked(snippet, match)),
-        location
+          : h("div", { class: cn("truncate text-xs", muted) }, ...marked(view.snippet)),
+        view.location
           ? h(
               "div",
               { class: cn("truncate text-left text-xs [direction:rtl]", muted) },
-              h("span", { dir: "ltr", class: "[unicode-bidi:isolate]" }, location),
+              h("span", { dir: "ltr", class: "[unicode-bidi:isolate]" }, view.location),
             )
           : null,
       ),
@@ -255,13 +212,11 @@ function switcherDialog(
   };
 
   const drawList = ({ groups, activeIndex, hint }: SwitcherSnapshot) => {
-    let index = -1;
     list.replaceChildren(
-      ...groups.map((group) => {
-        const rows = group.options.map((option) => {
-          index += 1;
-          return optionRow(option, index, index === activeIndex);
-        });
+      ...numberedGroups(groups).map((group) => {
+        const rows = group.options.map(({ option, index }) =>
+          optionRow(option, index, index === activeIndex),
+        );
         if (!group.label) return h("div", {}, ...rows);
         return h(
           "div",
@@ -276,8 +231,8 @@ function switcherDialog(
     }
     input.setAttribute("aria-expanded", String(activeIndex >= 0));
     if (activeIndex >= 0) {
-      input.setAttribute("aria-activedescendant", optionId(activeIndex));
-      list.querySelector(`#${optionId(activeIndex)}`)?.scrollIntoView({ block: "nearest" });
+      input.setAttribute("aria-activedescendant", switcherOptionId(activeIndex));
+      list.querySelector(`#${switcherOptionId(activeIndex)}`)?.scrollIntoView({ block: "nearest" });
     } else input.removeAttribute("aria-activedescendant");
   };
 

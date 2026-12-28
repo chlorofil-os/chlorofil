@@ -10,7 +10,7 @@ import type { CardId, CardNode, Role, SyncStatus } from "../model";
 import type { Channel } from "../sync/connection";
 import type { Persisted } from "../sync/persisted";
 import { ProblemError } from "../sync/problem";
-import { type HttpClient, problemOf } from "./httpClient";
+import { done, type HttpClient, jsonOf } from "./httpClient";
 
 type Schemas = components["schemas"];
 export type Grant = Schemas["Grant"];
@@ -63,26 +63,19 @@ function createShareRequests(
   client: HttpClient,
 ): Omit<ShareApi, "redeem"> & { readonly resolve: (token: string) => Promise<LinkRedemption> } {
   const card = (id: CardId) => `${client.wsPath}/cards/${encodeURIComponent(id)}`;
-  const json = async <T>(res: Response): Promise<T> => {
-    if (!res.ok) throw new ProblemError(await problemOf(res));
-    return (await res.json()) as T;
-  };
-  const done = async (res: Response) => {
-    if (!res.ok) throw new ProblemError(await problemOf(res));
-  };
   const items = async <T>(path: string): Promise<readonly T[]> =>
-    (await json<{ items?: T[] }>(await client.request("GET", path))).items ?? [];
+    (await jsonOf<{ items?: T[] }>(await client.request("GET", path))).items ?? [];
   return {
     available: () => client.caps()?.levels.includes("L4") ?? false,
-    permissions: async (id) => json(await client.request("GET", `${card(id)}/permissions`)),
+    permissions: async (id) => jsonOf(await client.request("GET", `${card(id)}/permissions`)),
     grants: (id) => items(`${card(id)}/grants`),
     grant: async (id, principal, role) =>
-      json(await client.request("POST", `${card(id)}/grants`, { body: { principal, role } })),
+      jsonOf(await client.request("POST", `${card(id)}/grants`, { body: { principal, role } })),
     revokeGrant: async (id, grantId) =>
       done(await client.request("DELETE", `${card(id)}/grants/${encodeURIComponent(grantId)}`)),
     links: (id) => items(`${card(id)}/links`),
     createLink: async (id, role, expiresAt) =>
-      json(
+      jsonOf(
         await client.request("POST", `${card(id)}/links`, {
           body: { role, ...(expiresAt ? { expiresAt } : {}) },
         }),
@@ -92,7 +85,7 @@ function createShareRequests(
     async resolve(token) {
       const res = await client.request("POST", `/links/${encodeURIComponent(token)}`);
       if (res.status === 404 || res.status === 410) return "expired";
-      const body = await json<Schemas["LinkResolution"]>(res);
+      const body = await jsonOf<Schemas["LinkResolution"]>(res);
       return body.workspaceId === client.config.workspaceId
         ? { cardId: body.cardId }
         : { workspaceId: body.workspaceId, cardId: body.cardId };

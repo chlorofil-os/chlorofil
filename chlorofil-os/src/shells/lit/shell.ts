@@ -10,7 +10,6 @@ import {
   type NativeShell,
   type NativeShellOptions,
 } from "@/shell-common/nativeShell";
-import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
 import { flushShell } from "./element";
 
 /** The shell options the Lit shell renders with, besides the boot's. */
@@ -23,6 +22,3 @@ export type LitShell = NativeShell;
 export function createLitShell(boot: Boot, options: LitShellOptions): LitShell {
   return createNativeShell(boot, options, { flush: flushShell });
 }
-
-/** The id of the stage heading (spec 10-shell-conformance §3.2), for the templates. */
-export const STAGE_HEADING = STAGE_HEADING_ID;

@@ -22,7 +22,7 @@
     numberedGroups,
     SWITCHER_LIST_ID as listId,
     switcherOptionId as optionId,
-  } from "./switcher";
+  } from "@/shell-common/switcherView";
   import CommandForm from "./CommandForm.svelte";
   import ModalDialog from "./ModalDialog.svelte";
   import SwitcherOption from "./SwitcherOption.svelte";

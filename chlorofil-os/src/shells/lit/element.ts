@@ -92,7 +92,7 @@ class IconDirective extends AsyncDirective {
 export const icon = directive(IconDirective);
 
 /** What `movedInto` runs as its part is cleared, before the move back out: an exit copy's play. */
-export type MovedLeave = (el: Element) => (() => void) | null | undefined;
+type MovedLeave = (el: Element) => (() => void) | null | undefined;
 
 /**
  * Moves its element into `target` (read once) and removes it there when its part is cleared;
@@ -138,17 +138,6 @@ class MovedIntoDirective extends AsyncDirective {
 
 /** `movedInto(target, leave?)` on the inner of two `contents` wrappers. */
 export const movedInto = directive(MovedIntoDirective);
-
-/** `style` as an attribute value (`name: value; …`), custom properties included. */
-export function styleText(style: Readonly<Record<string, string>> | undefined): string {
-  if (!style) return "";
-  return Object.entries(style)
-    .map(
-      ([name, value]) =>
-        `${name.startsWith("--") ? name : name.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)}: ${value}`,
-    )
-    .join("; ");
-}
 
 /** The attribute names an element got from `attrs` last. */
 const given = new WeakMap<Element, readonly string[]>();

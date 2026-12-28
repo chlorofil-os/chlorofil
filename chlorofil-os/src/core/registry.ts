@@ -698,7 +698,7 @@ const isRollupFact = (entry: unknown): boolean =>
 function rollupProblems(type: string, value: unknown): string[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || !value.every(isRollupFact)) return ["rollupFacts"];
-  const conflicts = (value as readonly RollupFact[]).map(rollupEntry).flatMap(({ fact, op }) => {
+  return (value as readonly RollupFact[]).map(rollupEntry).flatMap(({ fact, op }) => {
     const other = [...types.values()].find(
       (def) =>
         def.type !== type &&
@@ -709,7 +709,6 @@ function rollupProblems(type: string, value: unknown): string[] {
     );
     return other ? [`rollupFacts (${fact} rolls up otherwise in ${other.type})`] : [];
   });
-  return conflicts;
 }
 
 /**
@@ -730,6 +729,14 @@ export function rollupOpOf(fact: string): RollupOp {
 export function actionToolName(type: string, action: string): string {
   return `card.${type}.${action}`;
 }
+
+/** The labels of the checks that failed, in order. */
+const failed = (checks: readonly (readonly [passed: boolean, label: string])[]): string[] =>
+  checks.flatMap(([passed, label]) => (passed ? [] : [label]));
+
+const isFlag = (value: unknown): boolean => value === undefined || value === true;
+
+const isHook = (value: unknown): boolean => value === undefined || typeof value === "function";
 
 const isView = (view: unknown): boolean =>
   typeof view === "function" || (isPlainObject(view) && typeof view["mount"] === "function");
@@ -757,21 +764,18 @@ function lifecycleProblems(d: Readonly<Record<string, unknown>>): string[] {
   const actions = d["actions"];
   const flagsOk =
     !isPlainObject(actions) ||
-    Object.values(actions).every(
-      (a) => !isPlainObject(a) || a["whileLocked"] === undefined || a["whileLocked"] === true,
-    );
-  return [
-    ...(d["archive"] === undefined || d["archive"] === true ? [] : ["archive"]),
-    ...(d["locked"] === undefined || typeof d["locked"] === "function" ? [] : ["locked"]),
-    ...(d["lockSubtree"] === undefined ||
-    (d["lockSubtree"] === true && typeof d["locked"] === "function")
-      ? []
-      : ["lockSubtree (needs locked)"]),
-    ...(d["privatePaths"] === undefined || isPrivatePaths(d["privatePaths"])
-      ? []
-      : ["privatePaths"]),
-    ...(flagsOk ? [] : ["whileLocked"]),
-  ];
+    Object.values(actions).every((a) => !isPlainObject(a) || isFlag(a["whileLocked"]));
+  return failed([
+    [isFlag(d["archive"]), "archive"],
+    [isHook(d["locked"]), "locked"],
+    [
+      d["lockSubtree"] === undefined ||
+        (d["lockSubtree"] === true && typeof d["locked"] === "function"),
+      "lockSubtree (needs locked)",
+    ],
+    [d["privatePaths"] === undefined || isPrivatePaths(d["privatePaths"]), "privatePaths"],
+    [flagsOk, "whileLocked"],
+  ]);
 }
 
 /**
@@ -808,10 +812,12 @@ function readProblems(d: Readonly<Record<string, unknown>>): string[] {
   const fnsOk =
     fns === undefined || (isPlainObject(fns) && isNames(fns["allow"]) && isNames(fns["deny"]));
   return [
-    ...(readsOk ? [] : ["reads"]),
-    ...(queryOk ? [] : ["queryOf (reads query)"]),
-    ...(wakeOk ? [] : ["onWake (not an action of the type)"]),
-    ...(fnsOk ? [] : ["functions"]),
+    ...failed([
+      [readsOk, "reads"],
+      [queryOk, "queryOf (reads query)"],
+      [wakeOk, "onWake (not an action of the type)"],
+      [fnsOk, "functions"],
+    ]),
     ...rollupProblems(String(d["type"]), d["rollupFacts"]),
     ...loadProblems(actions),
   ];
@@ -840,15 +846,13 @@ function contributionProblems(d: Readonly<Record<string, unknown>>): string[] {
           Array.isArray(list) &&
           list.every(entryOk),
       ));
-  return [
-    ...(leafOk ? [] : ["leaf (needs acceptsChildren: false)"]),
-    ...(d["fields"] === undefined || d["fields"] === true ? [] : ["fields"]),
-    ...(d["fieldsFor"] === undefined || typeof d["fieldsFor"] === "function" ? [] : ["fieldsFor"]),
-    ...(d["childPreview"] === undefined || typeof d["childPreview"] === "function"
-      ? []
-      : ["childPreview"]),
-    ...(commandsOk ? [] : ["commands"]),
-  ];
+  return failed([
+    [leafOk, "leaf (needs acceptsChildren: false)"],
+    [isFlag(d["fields"]), "fields"],
+    [isHook(d["fieldsFor"]), "fieldsFor"],
+    [isHook(d["childPreview"]), "childPreview"],
+    [commandsOk, "commands"],
+  ]);
 }
 
 /**
@@ -863,43 +867,46 @@ function definitionProblems<D>(def: CardTypeDef<D>): string[] {
   const icon = d["icon"];
   const accepts = d["acceptsChildren"];
   const views = d["views"];
-  const parents = d["allowedParents"];
   const caps = d["defaultCapabilities"];
   const pure = ["defaultData", "isValid", "summarize"].filter(
     (key) => typeof d[key] !== "function",
   );
   const problems = [
-    ...(typeof d["label"] === "string" && d["label"].trim() ? [] : ["label"]),
-    ...(isPlainObject(icon) && (typeof icon["name"] === "string" || typeof icon["svg"] === "string")
-      ? []
-      : ["icon"]),
-    ...(accepts === false ||
-    accepts === "any" ||
-    (Array.isArray(accepts) && accepts.every((t) => typeof t === "string"))
-      ? []
-      : ["acceptsChildren"]),
-    ...(parents === undefined ||
-    (Array.isArray(parents) && parents.every((t) => typeof t === "string"))
-      ? []
-      : ["allowedParents"]),
-    ...(isCount(d["maxChildren"]) ? [] : ["maxChildren"]),
-    ...(isCount(d["maxPerParent"]) ? [] : ["maxPerParent"]),
-    ...(d["singleton"] === undefined || d["singleton"] === true ? [] : ["singleton"]),
-    ...(isReadScope(d["readScope"]) ? [] : ["readScope"]),
+    ...failed([
+      [typeof d["label"] === "string" && d["label"].trim() !== "", "label"],
+      [
+        isPlainObject(icon) &&
+          (typeof icon["name"] === "string" || typeof icon["svg"] === "string"),
+        "icon",
+      ],
+      [
+        accepts === false || accepts === "any" || (Array.isArray(accepts) && isNames(accepts)),
+        "acceptsChildren",
+      ],
+      [isNames(d["allowedParents"]), "allowedParents"],
+      [isCount(d["maxChildren"]), "maxChildren"],
+      [isCount(d["maxPerParent"]), "maxPerParent"],
+      [isFlag(d["singleton"]), "singleton"],
+      [isReadScope(d["readScope"]), "readScope"],
+    ]),
     ...readProblems(d),
     ...contributionProblems(d),
     ...lifecycleProblems(d),
     ...typeTileProblems(d),
-    ...(caps === undefined ||
-    (isPlainObject(caps) &&
-      Object.entries(caps).every(
-        ([k, v]) => CAPABILITY_KEYS.some((key) => key === k) && typeof v === "boolean",
-      ))
-      ? []
-      : ["defaultCapabilities"]),
-    ...(isPlainObject(views) && isView(views["thumbnail"]) && isView(views["full"])
-      ? []
-      : ["views.thumbnail and views.full"]),
+    ...failed([
+      [
+        caps === undefined ||
+          (isPlainObject(caps) &&
+            Object.entries(caps).every(
+              ([k, v]) => CAPABILITY_KEYS.some((key) => key === k) && typeof v === "boolean",
+            )),
+        "defaultCapabilities",
+      ],
+      [
+        isPlainObject(views) && isView(views["thumbnail"]) && isView(views["full"]),
+        "views.thumbnail and views.full",
+      ],
+    ]),
     ...pure,
   ];
   if (pure.length === 0) {
@@ -998,10 +1005,27 @@ export function summaryNow(): string {
  * private path removed, at every grant, then function references evaluated.
  */
 export function publicData(def: CardTypeDef, data: unknown, now: string): unknown {
-  return evaluate(stripPaths(data, def.privatePaths), {
-    now,
-    ...(def.functions ? { policy: def.functions } : {}),
-  });
+  return evaluate(stripPaths(data, def.privatePaths), { now, policy: def.functions });
+}
+
+/**
+ * What `read` makes of `node`'s type and public data; `fallback` when the type is unknown or has no
+ * `member`, for invalid data and after a throw (logged).
+ */
+export function callType<T>(
+  node: CardNode,
+  member: keyof CardTypeDef,
+  read: (def: CardTypeDef, data: unknown) => T,
+  fallback: T,
+): T {
+  const def = types.get(node.type);
+  if (!def?.[member] || cardTypeStatus(node) !== "ok") return fallback;
+  try {
+    return read(def, publicData(def, node.data, summaryNow()));
+  } catch (error) {
+    console.error(error);
+    return fallback;
+  }
 }
 
 /** Whether cards of `type` are archive bins (spec 01-model §4, decision 159). */
@@ -1014,14 +1038,7 @@ export function isArchiveType(type: string): boolean {
  * `summary`; false for an unknown type, invalid data, no `locked` or a throw (logged).
  */
 export function lockOf(node: CardNode, summary: Summary): boolean {
-  const def = types.get(node.type);
-  if (!def?.locked || !dataValid(def, node.data)) return false;
-  try {
-    return def.locked(publicData(def, node.data, summaryNow()), summary);
-  } catch (error) {
-    console.error(error);
-    return false;
-  }
+  return callType(node, "locked", (def, data) => def.locked?.(data, summary) ?? false, false);
 }
 
 /**
@@ -1103,11 +1120,9 @@ export function summarizeCard(
     return { text: "Invalid data", status: { label: "Invalid data", tone: "danger" } };
   }
   try {
-    const options = { now: env.now, ...(def.functions ? { policy: def.functions } : {}) };
-    const data = stripPaths(node.data, def.privatePaths);
-    const summary = def.summarize(evaluate(data, options), children, env);
+    const summary = def.summarize(publicData(def, node.data, env.now), children, env);
     if (!summary.facts) return summary;
-    const facts = evaluate(summary.facts, options);
+    const facts = evaluate(summary.facts, { now: env.now, policy: def.functions });
     return facts === summary.facts
       ? summary
       : { ...summary, facts: facts as NonNullable<Summary["facts"]> };
@@ -1125,17 +1140,7 @@ export function describeText(node: CardNode): string {
   const current = cardTypesRevision();
   const cached = describeCache.get(node);
   if (cached?.revision === current) return cached.text;
-  const def = types.get(node.type);
-  let text: string;
-  try {
-    text =
-      def?.describe && dataValid(def, node.data)
-        ? def.describe(publicData(def, node.data, summaryNow()))
-        : "";
-  } catch (error) {
-    console.error(error);
-    text = "";
-  }
+  const text = callType(node, "describe", (def, data) => def.describe?.(data) ?? "", "");
   describeCache.set(node, { revision: current, text });
   return text;
 }

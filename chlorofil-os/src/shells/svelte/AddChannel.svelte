@@ -1,16 +1,16 @@
 <script lang="ts">
   /**
-   * Add a channel (`data-add-channel`), as the React shell's `AddChannel`: the connector, then its
-   * generated form (a form connector, validated against its `configSchema` before it is sent) or
-   * Connect (`data-connect`, an OAuth connector: the browser goes to the backend's flow). State:
-   * notifications.svelte.ts `useAddChannel`.
+   * Add a channel (channelsController.ts): the connector, then its generated form, or Connect for
+   * an OAuth connector (the browser goes to the backend's flow).
    */
   import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
   import type { Connector } from "@/core/notifications";
   import { fieldInput, fieldSelect } from "@/shell-common/classes";
   import { fill, type ShellStrings } from "@/shell-common/strings";
-  import { inputValue, textButton } from "./dialogs.svelte";
-  import { useAddChannel } from "./notifications.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
+  import { inputValue } from "@/shell-common/inputEvents";
+  import { controllerState } from "@/bindings/svelte";
+  import { createAddChannel } from "@/shell-common/channelsController";
   import ChannelFieldInput from "./ChannelFieldInput.svelte";
 
   let {
@@ -28,30 +28,33 @@
     onadded?: () => void;
     onfailure?: (error: unknown) => void;
   } = $props();
-  const form = useAddChannel(
+  const form = createAddChannel({
     api,
     target,
     choices,
-    () => onadded?.(),
-    (error) => onfailure?.(error),
-  );
+    onAdded: () => onadded?.(),
+    onFailure: (error) => onfailure?.(error),
+  });
+  const snapshot = controllerState(form);
+  const view = $derived(snapshot.current);
   const uid = $props.id();
   const kindId = `${uid}-kind`;
-  const chooseKind = (event: Event) => form.chooseKind(inputValue(event));
-  const setTitle = (event: Event) => {
-    form.title = inputValue(event);
-  };
   const submit = (event: SubmitEvent) => {
     event.preventDefault();
     form.submit();
   };
 </script>
 
-{#if form.connector}
-  {@const connector = form.connector}
+{#if view.connector}
+  {@const connector = view.connector}
   <div data-add-channel="" class="mt-3 flex flex-col gap-2 rounded-md border border-border p-3">
     <label for={kindId} class="text-xs text-muted-foreground">{strings.channelKind}</label>
-    <select id={kindId} class={fieldSelect} value={connector.kind} onchange={chooseKind}>
+    <select
+      id={kindId}
+      class={fieldSelect}
+      value={connector.kind}
+      onchange={(event) => form.chooseKind(inputValue(event))}
+    >
       {#each choices as choice (choice.kind)}
         <option value={choice.kind}>{choice.title}</option>
       {/each}
@@ -73,17 +76,17 @@
           {strings.channelName}
           <input
             class={fieldInput}
-            value={form.title}
+            value={view.title}
             maxlength="100"
             placeholder={connector.title}
-            oninput={setTitle}
+            oninput={(event) => form.setTitle(inputValue(event))}
           />
         </label>
-        {#each form.fields as field (`${connector.kind}:${field.name}`)}
+        {#each view.fields as field (`${connector.kind}:${field.name}`)}
           <ChannelFieldInput
             {field}
-            value={form.values[field.name]}
-            error={form.tried ? form.errors[field.name] : undefined}
+            value={view.values[field.name]}
+            error={view.errors[field.name]}
             {strings}
             onchange={(value) => form.setValue(field.name, value)}
           />

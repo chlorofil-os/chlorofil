@@ -45,19 +45,7 @@ export function mountChlorofilSvelte(
     registerTypes: registerTypesFor,
     unrender: () => void unmount(app),
   });
-  const shellOptions: SvelteShellOptions = {
-    ...(options.layout ? { layout: options.layout } : {}),
-    ...(options.chrome ? { chrome: options.chrome } : {}),
-    ...(options.strings ? { strings: options.strings } : {}),
-    ...(options.tiles ? { tiles: options.tiles } : {}),
-    ...(options.locale ? { locale: options.locale } : {}),
-    ...(options.dock ? { dock: options.dock } : {}),
-    ...(options.sandboxOrigin ? { sandboxOrigin: options.sandboxOrigin } : {}),
-    ...(options.onError ? { onError: options.onError } : {}),
-    ...(options.iconResolver ? { iconResolver: options.iconResolver } : {}),
-    assistant,
-    holds,
-  };
+  const shellOptions: SvelteShellOptions = { ...options, assistant, holds };
   const app = mount(Shell, { target: element, props: { boot, options: shellOptions } });
   return handle;
 }

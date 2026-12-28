@@ -5,7 +5,7 @@
  * moves, bins and deletes. Pure, no framework.
  */
 import { isPlainObject } from "./jsonSchema";
-import { lastValueMap } from "./lastValues";
+import { kept, lastValueMap } from "./lastValues";
 import { type CardId, type CardNode, type CardRef, LINK_TYPE, TRASH_TYPE } from "./model";
 import type { CardRead } from "./query";
 import { isCardRef, resolveRefIn } from "./refs";
@@ -137,40 +137,22 @@ export function selectLinkTarget(tree: CardNode, id: CardId): LinkTarget | undef
   const node = selectNode(tree, id);
   const targetId = node && linkTargetId(node);
   if (targetId === undefined) return undefined;
-  const prev = lastTarget.get(id);
   const target = resolveLink(tree, targetId);
-  const read = target ? resolveRefIn(tree, target.id) : resolveRefIn(tree, targetId);
+  const read = resolveRefIn(tree, target ? target.id : targetId);
   let next: LinkTarget;
   if (read.state === "ok") {
     const homePath = read.card.location
       ? `${read.card.location}${PATH_SEPARATOR}${read.card.meta.title}`
       : read.card.meta.title;
-    if (prev?.state === "ok" && prev.card === read.card && prev.homePath === homePath) return prev;
     next = { state: "ok", card: read.card, homePath };
   } else if (read.state === "missing") {
     const bin = selectTrash(tree);
     const into = bin && bin.id !== id && !selectInBin(tree, id) ? bin.id : undefined;
-    if (prev?.state === "missing" && prev.cardId === targetId && prev.trashId === into) {
-      return prev;
-    }
     next = { state: "missing", cardId: targetId, ...(into === undefined ? {} : { trashId: into }) };
   } else if (read.state === "inBin") {
-    const archived = selectNode(tree, read.bin)?.type !== TRASH_TYPE;
-    if (
-      prev?.state === "inBin" &&
-      prev.cardId === read.cardId &&
-      prev.bin === read.bin &&
-      prev.archived === archived
-    ) {
-      return prev;
-    }
-    next = { ...read, archived };
-  } else {
-    if (prev?.state === read.state && prev.cardId === read.cardId) return prev;
-    next = read;
-  }
-  lastTarget.set(id, next);
-  return next;
+    next = { ...read, archived: selectNode(tree, read.bin)?.type !== TRASH_TYPE };
+  } else next = read;
+  return kept(lastTarget, id, next);
 }
 
 /**

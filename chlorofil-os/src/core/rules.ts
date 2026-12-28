@@ -28,6 +28,7 @@ import {
 import {
   alreadyArchived,
   alreadyInTrash,
+  invalidArguments,
   lockedRefusal,
   messageOf,
   NOT_COPYABLE,
@@ -40,8 +41,9 @@ import {
 } from "./refusal";
 import {
   acceptsChild,
-  cardTypesRevision,
+  callType,
   type CardTypeDef,
+  cardTypesRevision,
   CHILD_PREVIEWS,
   type ChildPreview,
   dataValid,
@@ -49,8 +51,6 @@ import {
   getCardType,
   isBatchAction,
   type NewCard,
-  publicData,
-  summaryNow,
 } from "./registry";
 import {
   selectBinOf,
@@ -243,15 +243,13 @@ const schemaCache = new WeakMap<
  * (logged).
  */
 export function childPreviewOf(node: CardNode): ChildPreview {
-  const def = getCardType(node.type);
-  if (!def?.childPreview || !dataValid(def, node.data)) return "icons";
-  try {
-    const preview = def.childPreview(publicData(def, node.data, summaryNow()));
-    return CHILD_PREVIEWS.find((name) => name === preview) ?? "icons";
-  } catch (error) {
-    console.error(error);
-    return "icons";
-  }
+  const preview = callType(
+    node,
+    "childPreview",
+    (def, data) => def.childPreview?.(data),
+    undefined,
+  );
+  return CHILD_PREVIEWS.find((name) => name === preview) ?? "icons";
 }
 
 /**
@@ -264,21 +262,17 @@ export function fieldSchemasOf(parent: CardNode): Readonly<Record<string, Object
   const revision = cardTypesRevision();
   const cached = schemaCache.get(parent);
   if (cached?.revision === revision) return cached.schemas;
-  const def = getCardType(parent.type);
-  let schemas: Record<string, ObjectSchema> = {};
-  if (def?.fieldsFor && dataValid(def, parent.data)) {
-    try {
-      const all = def.fieldsFor(publicData(def, parent.data, summaryNow()));
-      for (const [type, schema] of Object.entries(isPlainObject(all) ? all : {})) {
-        const problems = fieldSchemaProblems(schema);
-        if (problems.length === 0) schemas[type] = schema;
-        else console.error(`${parent.type}.fieldsFor(${type}): ${problems.join("; ")}`);
-      }
-    } catch (error) {
-      console.error(error);
-      schemas = {};
+  const read = (def: CardTypeDef, data: unknown): Record<string, ObjectSchema> => {
+    const all = def.fieldsFor?.(data);
+    const good: Record<string, ObjectSchema> = {};
+    for (const [type, schema] of Object.entries(isPlainObject(all) ? all : {})) {
+      const problems = fieldSchemaProblems(schema);
+      if (problems.length === 0) good[type] = schema;
+      else console.error(`${parent.type}.fieldsFor(${type}): ${problems.join("; ")}`);
     }
-  }
+    return good;
+  };
+  const schemas = callType(parent, "fieldsFor", read, {});
   schemaCache.set(parent, { revision, schemas });
   return schemas;
 }
@@ -592,7 +586,7 @@ export function runCardAction(
     }
     if (cards.some((c) => c.id === node.id)) {
       const details = `${node.id} is named twice`;
-      return refused(refuse("invalidArguments", `Invalid arguments: ${details}`, { details }));
+      return refused(invalidArguments(details));
     }
     if (!dataValid(def, node.data)) {
       const reason = "The card's data is invalid";
@@ -606,7 +600,7 @@ export function runCardAction(
     if (!isBatchAction(action)) {
       if (cards.length !== 1) {
         const details = `${name} runs on one card; it is not a batch action`;
-        return refused(refuse("invalidArguments", `Invalid arguments: ${details}`, { details }));
+        return refused(invalidArguments(details));
       }
       const { data, result } = action.run(first.data, args, loaded);
       if (!dataValid(def, data)) return invalidResult();

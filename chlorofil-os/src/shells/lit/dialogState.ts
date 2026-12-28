@@ -1,43 +1,7 @@
-/**
- * The Lit shell's dialog parts (spec 05-shell §4.4, §4.6, 06-persistence-sync §3, 07-commands §4),
- * as the Solid shell's dialogs.ts: the text buttons' classes, the event value readers, `Flash` (a
- * flag that reads true for a while after `flash`, a "Copied" label, as a reactive controller of its
- * host), the registry confirmation's wording, and `confirmDialog`, the confirmation template
- * (title, message, the caller's details, Cancel the default focused button, the confirm button in
- * the `destructive` token for a permanent delete) on `<chlorofil-lit-modal>`, and
- * `noticeDialog`, a message with Close. The rules are shell-common's.
- */
+/** The Lit shell's dialog parts: a flashing flag, the confirmation and the notice. */
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
-import { type ConfirmRequest, selectNode } from "@/core";
-import { cn } from "@/lib/cn";
-import { buttonBase, buttonVariant } from "@/shell-common/classes";
-import { type ConfirmText, confirmText } from "@/shell-common/confirm";
-import { numberShown } from "@/shell-common/strings";
+import { textButton } from "@/shell-common/dialogParts";
 import { uniqueId } from "./element";
-import type { LitShell } from "./shell";
-
-/** A text button's classes (DS §2.9). */
-export function textButton(variant: keyof typeof buttonVariant = "secondary", extra?: string) {
-  return cn(buttonBase, buttonVariant[variant], extra);
-}
-
-/** The value of the input or select an event came from ("" otherwise). */
-export function inputValue(event: Event): string {
-  const { target } = event;
-  return target instanceof HTMLInputElement || target instanceof HTMLSelectElement
-    ? target.value
-    : "";
-}
-
-/** Whether the checkbox an event came from is checked. */
-export function inputChecked(event: Event): boolean {
-  return event.target instanceof HTMLInputElement && event.target.checked;
-}
-
-/** Selects the text of the input an event came from (a link to copy by hand). */
-export function selectInput(event: Event): void {
-  if (event.target instanceof HTMLInputElement) event.target.select();
-}
 
 /** A flag set by `flash` and cleared `ms` later, updating its host. */
 export class Flash implements ReactiveController {
@@ -68,17 +32,8 @@ export class Flash implements ReactiveController {
   }
 }
 
-/** The registry confirmation's wording: the target card's number only where the shell shows it. */
-export function toolConfirmText(shell: LitShell, request: ConfirmRequest): ConfirmText {
-  const { store, config } = shell.context;
-  return confirmText(config.strings, request, (id) => {
-    const node = selectNode(store.getState().tree, id);
-    return !!node && numberShown(config, node);
-  });
-}
-
 /** What a confirmation shows and does. */
-export interface ConfirmOptions {
+interface ConfirmOptions {
   readonly title: string;
   readonly message: string;
   readonly confirmLabel: string;

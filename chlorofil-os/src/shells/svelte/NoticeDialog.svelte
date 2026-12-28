@@ -3,7 +3,7 @@
    * A message with a Close button (an import refused, spec 06-persistence-sync §3), as the React
    * shell's `NoticeDialog`; Escape, the backdrop and Close call `onclose`.
    */
-  import { textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
   import ModalDialog from "./ModalDialog.svelte";
 
   let {

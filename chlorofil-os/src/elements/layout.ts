@@ -18,7 +18,6 @@ import {
   selectNode,
   selectReadOnly,
   selectSummary,
-  type Summary,
   summaryNow,
   BASE_BREAKPOINT,
   type ResolvedTile,
@@ -71,8 +70,6 @@ import {
   layoutTableRow,
   layoutTd,
   layoutTh,
-  summaryBadge,
-  summaryBadgeTone,
   binTileGrid,
   tabsLayoutFrame,
   tileGrid,
@@ -127,9 +124,18 @@ import {
   tileSpansIn,
 } from "@/shell-common/tiles";
 import { badgeOf } from "@/shell-common/typeEntries";
-import type { CardActions } from "./actions";
-import { h, iconElement, type IconResolver, refill, setAttrs } from "@/shell-common/dom";
-import { contextMenuTriggers } from "./menu";
+import { type CardActions, cardMenuTriggers } from "./actions";
+import {
+  focusedIn,
+  h,
+  iconElement,
+  type IconResolver,
+  place,
+  refill,
+  setAttrs,
+  setStyle,
+  summaryBadgeElement,
+} from "@/shell-common/dom";
 import { createTabsLayout, type TabsLayoutHandle } from "./tabsLayout";
 
 /** What a layout needs of its card element. */
@@ -151,8 +157,6 @@ export interface LayoutHost {
   ) => HTMLElement & { span: ResolvedTile; tileGrid: TileGrid | undefined };
   /** The card's own grid of child tiles (leaf cards left out) into `el`. */
   readonly grid: (el: HTMLElement) => Disposable;
-  /** Mounts card `id`'s thumbnail view into `box`; returns the unmount. */
-  readonly thumbnail: (box: HTMLElement, id: CardId) => () => void;
   /** Mounts card `id`'s view at `size` into `box`; returns the unmount. */
   readonly view: (box: HTMLElement, id: CardId, size: "thumbnail" | "full") => () => void;
   /**
@@ -168,20 +172,10 @@ export interface LayoutIconCell {
   readonly dispose: () => void;
 }
 
-/**
- * A drawn icon cell and what it was drawn from: redrawn when the card, its summary or the dock
- * changes.
- */
-interface IconEntry {
-  readonly cell: LayoutIconCell;
-  readonly node: unknown;
-  readonly summary: Summary;
-  readonly docked: string;
-}
-
-/** An element kept between draws, and what to run when it is dropped. */
+/** What is kept between draws, what it was made from, and what to run when it is dropped. */
 interface Kept {
-  readonly element: HTMLElement;
+  readonly value: unknown;
+  readonly from: readonly unknown[];
   readonly offs: readonly (() => void)[];
 }
 
@@ -192,41 +186,11 @@ interface Row {
   readonly dispose: () => void;
 }
 
-/** Moves `elements` into `parent` in order, touching only those out of place (focus stays). */
-function place(parent: Element, elements: readonly Element[]): void {
-  let at: ChildNode | null = parent.firstChild;
-  for (const element of elements) {
-    if (element === at) at = at.nextSibling;
-    else parent.insertBefore(element, at);
-  }
-  while (at) {
-    const next: ChildNode | null = at.nextSibling;
-    at.remove();
-    at = next;
-  }
-}
-
-/** The summary badge element of `item` (spec 05-shell §4.11), or null. */
-function badgeElement(item: LayoutItem): HTMLElement | null {
-  const badge = badgeOf(item.read.summary);
-  return badge
-    ? h(
-        "span",
-        {
-          "data-summary-badge": "",
-          title: badge.text,
-          class: cn(summaryBadge, summaryBadgeTone[badge.tone]),
-        },
-        badge.text,
-      )
-    : null;
-}
+const badgeElement = (item: LayoutItem) => summaryBadgeElement(badgeOf(item.read.summary));
 
 /** The layout item element focused inside `root`, if any: its id. */
 function focusedItem(root: HTMLElement): CardId | undefined {
-  const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
-  if (!(active instanceof Element) || !root.contains(active)) return undefined;
-  return active.closest("[data-layout-item]")?.getAttribute("data-layout-item") ?? undefined;
+  return focusedItemElement(root)?.getAttribute("data-layout-item") ?? undefined;
 }
 
 /**
@@ -262,45 +226,38 @@ export function mountLayout(
   const body = h("div", { class: isTabs ? "flex min-h-0 flex-1 flex-col" : "flex flex-col gap-3" });
   root.append(body);
   el.append(root);
-  const rows = new Map<CardId, Row>();
-  const tiles = new Map<CardId, ReturnType<LayoutHost["tile"]>>();
-  const binTiles = new Map<CardId, { readonly box: HTMLElement; readonly caption: HTMLElement }>();
-  const icons = new Map<CardId, IconEntry>();
   let month = currentMonth(new Date(summaryNow()));
   let sort: TableSort | null = null;
-  let grid: { readonly box: HTMLElement; readonly off: Disposable } | undefined;
   let tabsLayout: TabsLayoutHandle | undefined;
-  let canvas:
-    | {
-        readonly frame: HTMLElement;
-        readonly entries: Map<CardId, { readonly item: HTMLElement; readonly handle: HTMLElement }>;
-        readonly off: () => void;
-      }
-    | undefined;
   let ordered: readonly CardId[] = [];
   let dragged: CardId | null = null;
   const kept = new Map<string, Kept>();
   const asked = new Set<string>();
   let drawing = false;
-  const cellInputs = new WeakMap<HTMLElement, CellInput>();
   let bulkNow: ReadonlyMap<string, ReturnType<typeof bulkItems>[number]> = new Map();
 
+  const drop = (key: string) => {
+    for (const off of kept.get(key)?.offs ?? []) off();
+    kept.delete(key);
+  };
   /**
-   * The element drawn under `key`, made on its first draw and kept while each draw asks for it
-   * again, so its focus, draft and mounted tiles stay (spec 03-views §1.2). `make` gets a function
-   * registering what to run when it is dropped.
+   * What is drawn under `key`, made on its first draw (again once a value of `from` changed) and kept
+   * while each draw asks for it, so its focus, draft and mounted tiles stay (spec 03-views §1.2).
+   * `make` gets a function registering what to run when it is dropped.
    */
-  const keep = <T extends HTMLElement>(
+  const keep = <T>(
     key: string,
     make: (onDrop: (off: () => void) => void) => T,
+    from: readonly unknown[] = [],
   ): T => {
     asked.add(key);
     const entry = kept.get(key);
-    if (entry) return entry.element as T;
+    if (entry?.from.every((value, i) => value === from[i])) return entry.value as T;
+    drop(key);
     const offs: (() => void)[] = [];
-    const element = make((off) => offs.push(off));
-    kept.set(key, { element, offs });
-    return element;
+    const value = make((off) => offs.push(off));
+    kept.set(key, { value, from, offs });
+    return value;
   };
 
   const selection = createSelectionController({ store, registry });
@@ -340,12 +297,7 @@ export function mountLayout(
     element.addEventListener("focus", (event) => {
       if (event.target === element) selection.setActive(id);
     });
-    if (actions) {
-      return contextMenuTriggers(element, (opener, at) =>
-        actions.openMenu({ cardId: id, opener, trigger: "context", ...(at ? { at } : {}) }),
-      );
-    }
-    return () => undefined;
+    return cardMenuTriggers(element, actions, () => id);
   };
 
   /**
@@ -415,7 +367,7 @@ export function mountLayout(
           icon.replaceChildren(iconElement(typeIconRef(item.node), iconResolver, 16));
         }
         title.textContent = item.read.meta.title;
-        badge.replaceChildren(...[badgeElement(item)].filter((b) => b !== null));
+        refill(badge, badgeElement(item));
         location.textContent = query ? item.read.location : "";
         const factsText = item.bin ? binDetails(strings, item.bin.item, item.bin.archive) : "";
         facts.textContent = factsText;
@@ -429,7 +381,7 @@ export function mountLayout(
           ...(!item.leaf && text ? [line] : []),
           ...(item.leaf ? [view] : []),
         ]);
-        if (item.leaf && !stopView) stopView = host.thumbnail(view, id);
+        if (item.leaf && !stopView) stopView = host.view(view, id, "thumbnail");
         if (!item.leaf && stopView) {
           stopView();
           stopView = undefined;
@@ -444,24 +396,18 @@ export function mountLayout(
   };
 
   /** The rows of `items` in the listbox of `group`, keeping each row's element. */
-  const listbox = (
-    items: readonly LayoutItem[],
-    state: WorkspaceState,
-    used: Set<CardId>,
-    group = "",
-  ) => {
+  const listbox = (items: readonly LayoutItem[], state: WorkspaceState, group = "") => {
     const box = keep(`list:${group}`, () =>
       h("div", { role: "listbox", "aria-multiselectable": "true", class: layoutRows }),
     );
     box.setAttribute("aria-label", selectNode(state.tree, ownerId)?.title ?? "");
     const { selected, active: tab } = selectionNow();
     const elements = items.map((item) => {
-      let row = rows.get(item.id);
-      if (!row) {
-        row = makeRow(item.id);
-        rows.set(item.id, row);
-      }
-      used.add(item.id);
+      const row = keep(`row:${item.id}`, (onDrop) => {
+        const made = makeRow(item.id);
+        onDrop(made.dispose);
+        return made;
+      });
       row.update(item, selected.includes(item.id), tab === item.id);
       return row.element;
     });
@@ -469,31 +415,20 @@ export function mountLayout(
     return box;
   };
 
-  const tileOf = (id: CardId) => {
-    let tile = tiles.get(id);
-    if (!tile) {
-      tile = host.tile(id);
-      tiles.set(id, tile);
-    }
-    return tile;
-  };
+  const tileOf = (id: CardId) => keep(`tile:${id}`, () => host.tile(id));
 
   /**
    * A bin item's tile with its facts as a caption under it, the full text its tooltip (decision
    * 198).
    */
   const binTileOf = (item: LayoutItem) => {
-    let entry = binTiles.get(item.id);
-    if (!entry) {
-      entry = {
-        box: h("div", { "data-bin-tile": item.id, class: "flex min-w-0 flex-col gap-1" }),
-        caption: h("p", {
-          "data-bin-facts": "",
-          class: "truncate px-1 text-xs text-muted-foreground",
-        }),
-      };
-      binTiles.set(item.id, entry);
-    }
+    const entry = keep(`bin:${item.id}`, () => ({
+      box: h("div", { "data-bin-tile": item.id, class: "flex min-w-0 flex-col gap-1" }),
+      caption: h("p", {
+        "data-bin-facts": "",
+        class: "truncate px-1 text-xs text-muted-foreground",
+      }),
+    }));
     const text = item.bin ? binDetails(strings, item.bin.item, item.bin.archive) : "";
     entry.caption.textContent = text;
     entry.caption.title = text;
@@ -508,17 +443,18 @@ export function mountLayout(
   const drawGrid = (
     state: WorkspaceState,
     items: readonly LayoutItem[],
-    used: Set<CardId>,
     own: boolean,
     group: string,
   ) => {
     const parts: Element[] = [];
     if (own) {
-      if (!grid) {
-        const box = h("div");
-        grid = { box, off: host.grid(box) };
-      }
-      parts.push(grid.box);
+      const box = keep("grid", (onDrop) => {
+        const made = h("div");
+        const mounted = host.grid(made);
+        onDrop(() => mounted.unmount());
+        return made;
+      });
+      parts.push(box);
     } else {
       const tileItems = items.filter((i) => !i.leaf);
       if (tileItems.length > 0) {
@@ -530,9 +466,7 @@ export function mountLayout(
           "data-fit": gridFit(config.tiles, options),
           class: bins ? binTileGrid : cn(tileGrid, tileGridPacking[packing]),
         });
-        for (const [name, value] of Object.entries(gridStyleOf(options))) {
-          box.style.setProperty(name, value);
-        }
+        setStyle(box, gridStyleOf(options));
         if (config.tiles.breakpoints.length > 0) {
           box.setAttribute(TILE_BREAKPOINT_ATTR, measured?.breakpoint ?? BASE_BREAKPOINT);
         }
@@ -549,7 +483,6 @@ export function mountLayout(
         place(
           box,
           tileItems.map((i) => {
-            used.add(i.id);
             if (i.bin) {
               tileOf(i.id).span = DEFAULT_TILE_SPAN;
               tileOf(i.id).tileGrid = undefined;
@@ -565,7 +498,7 @@ export function mountLayout(
       }
     }
     const leaves = items.filter((i) => i.leaf);
-    if (leaves.length > 0) parts.push(listbox(leaves, state, used, group));
+    if (leaves.length > 0) parts.push(listbox(leaves, state, group));
     return parts;
   };
 
@@ -574,34 +507,27 @@ export function mountLayout(
    * handle where it can be moved (shell-common `canvas.ts`), the frames kept by card; leaf rows
    * under it.
    */
-  const drawCanvas = (state: WorkspaceState, items: readonly LayoutItem[], used: Set<CardId>) => {
-    if (!canvas) {
-      const frame = h("div", { "data-canvas": "", "data-tile-grid": "", class: canvasFrame });
-      canvas = { frame, entries: new Map(), off: attachCanvas(frame, { registry, strings }) };
-    }
-    const { frame, entries } = canvas;
+  const drawCanvas = (state: WorkspaceState, items: readonly LayoutItem[]) => {
+    const frame = keep("canvas", (onDrop) => {
+      const made = h("div", { "data-canvas": "", "data-tile-grid": "", class: canvasFrame });
+      onDrop(attachCanvas(made, { registry, strings }));
+      return made;
+    });
     const model = canvasModel(
       items.filter((i) => !i.leaf).map((i) => i.node),
       config.tiles,
       canvasOptions(state, ownerId, spec),
     );
-    for (const [name, value] of Object.entries(model.style)) frame.style.setProperty(name, value);
+    setStyle(frame, model.style);
     place(
       frame,
       model.tiles.map(({ node, placement }) => {
-        used.add(node.id);
-        let entry = entries.get(node.id);
-        if (!entry) {
-          entry = {
-            item: h("div", { class: canvasItem }),
-            handle: h("button", { class: canvasMoveHandle }),
-          };
-          entries.set(node.id, entry);
-        }
+        const entry = keep(`canvasItem:${node.id}`, () => ({
+          item: h("div", { class: canvasItem }),
+          handle: h("button", { class: canvasMoveHandle }),
+        }));
         setAttrs(entry.item, { "data-canvas-auto": null, ...canvasItemAttrs(placement) });
-        for (const [name, value] of Object.entries(canvasItemStyle(placement))) {
-          entry.item.style.setProperty(name, value);
-        }
+        setStyle(entry.item, canvasItemStyle(placement));
         setAttrs(entry.handle, canvasHandleAttrs(strings, node.title, placement));
         const tile = tileOf(node.id);
         tile.span = placement.span;
@@ -610,9 +536,8 @@ export function mountLayout(
         return entry.item;
       }),
     );
-    for (const id of [...entries.keys()]) if (!used.has(id)) entries.delete(id);
     const leaves = items.filter((i) => i.leaf);
-    return leaves.length > 0 ? [frame, listbox(leaves, state, used)] : [frame];
+    return leaves.length > 0 ? [frame, listbox(leaves, state)] : [frame];
   };
 
   /**
@@ -620,12 +545,7 @@ export function mountLayout(
    * (`data-layout-item`, so `draw` focuses it again and a reveal finds it), kept while its card,
    * summary and the docked card are unchanged.
    */
-  const drawIcons = (
-    state: WorkspaceState,
-    items: readonly LayoutItem[],
-    used: Set<CardId>,
-    group: string,
-  ) => {
+  const drawIcons = (state: WorkspaceState, items: readonly LayoutItem[], group: string) => {
     const box = keep(`icons:${group}`, () =>
       h("div", { "data-layout-icons": "", class: layoutIconGrid }),
     );
@@ -633,27 +553,21 @@ export function mountLayout(
     place(
       box,
       items.map((item) => {
-        used.add(item.id);
         const summary = selectSummary(state.tree, item.id);
-        let entry = icons.get(item.id);
-        if (
-          entry &&
-          (entry.node !== item.node || entry.summary !== summary || entry.docked !== docked)
-        ) {
-          entry.cell.dispose();
-          entry = undefined;
-        }
-        if (entry) entry.cell.refresh();
-        else {
-          entry = { cell: host.icon(item.id), node: item.node, summary, docked };
-          icons.set(item.id, entry);
-          entry.cell.element.classList.add(...layoutIconSelected.split(" "));
-          entry.cell.element.querySelector("button")?.setAttribute("data-layout-item", item.id);
-        }
-        setAttrs(entry.cell.element, {
-          "data-selected": inSelection(state, item.id) ? "true" : null,
-        });
-        return entry.cell.element;
+        const cell = keep(
+          `icon:${item.id}`,
+          (onDrop) => {
+            const made = host.icon(item.id);
+            onDrop(made.dispose);
+            made.element.classList.add(...layoutIconSelected.split(" "));
+            made.element.querySelector("button")?.setAttribute("data-layout-item", item.id);
+            return made;
+          },
+          [item.node, summary, docked],
+        );
+        cell.refresh();
+        setAttrs(cell.element, { "data-selected": inSelection(state, item.id) ? "true" : null });
+        return cell.element;
       }),
     );
     return [box];
@@ -746,17 +660,13 @@ export function mountLayout(
     const editor = cellEditor(registry, state, item, c.column, readOnly);
     if (!editor) return h("span", { class: "text-sm" }, valueText(state, value));
     const editorKey = `editor:${key}:${JSON.stringify([editor.kind, editor.options ?? []])}`;
-    const input = keep(editorKey, () => {
-      const made = cellInput(editor, () => drawing);
-      cellInputs.set(made.element, made);
-      return made.element;
-    });
-    cellInputs.get(input)?.update({
+    const input = keep(editorKey, () => cellInput(editor, () => drawing));
+    input.update({
       value,
       label: fill(strings.layoutEditCell, { column: c.label, title: item.read.meta.title }),
       onCommit: (next) => void runLayoutCall(registry, strings, cellCall(editor, item, next)),
     });
-    return input;
+    return input.element;
   };
 
   /** The `table` layout (spec 03-views §3.1, §3.2). */
@@ -862,7 +772,7 @@ export function mountLayout(
   };
 
   /** The `board` layout: a lane per value, the tiles in it (spec 03-views §3.1). */
-  const drawBoard = (state: WorkspaceState, items: readonly LayoutItem[], used: Set<CardId>) => {
+  const drawBoard = (state: WorkspaceState, items: readonly LayoutItem[]) => {
     const board = keep("board", () => {
       const made = h("div", { "data-layout-board": "", class: boardLanesClass });
       made.addEventListener(
@@ -896,7 +806,6 @@ export function mountLayout(
         h("span", { "data-lane-count": "", class: boardLaneCount }, String(lane.items.length)),
       );
       const laneTiles = lane.items.map((item) => {
-        used.add(item.id);
         const tile = tileOf(item.id);
         tile.span = { cols: 1, rows: tileSpanIn(item.node, config.tiles, boardGrid, 1).rows };
         tile.tileGrid = undefined;
@@ -1131,10 +1040,9 @@ export function mountLayout(
     ordered = layoutOrder(state, source, spec, strings, sort);
     root.setAttribute("data-layout-count", String(source.items.length));
     const focused = focusedItem(root);
-    const active = activeIn(root);
+    const active = focusedIn(root);
     drawing = true;
     asked.clear();
-    const used = new Set<CardId>();
     let parts: Element[];
     switch (spec.layout) {
       case "grid":
@@ -1142,21 +1050,16 @@ export function mountLayout(
           drawGrid(
             state,
             items,
-            used,
             !query && !options?.group && selectNode(state.tree, ownerId)?.type !== TRASH_TYPE,
             group,
           ),
         );
         break;
       case "icons":
-        parts = groupsOf(state, source.groups, (items, group) =>
-          drawIcons(state, items, used, group),
-        );
+        parts = groupsOf(state, source.groups, (items, group) => drawIcons(state, items, group));
         break;
       case "list":
-        parts = groupsOf(state, source.groups, (items, group) => [
-          listbox(items, state, used, group),
-        ]);
+        parts = groupsOf(state, source.groups, (items, group) => [listbox(items, state, group)]);
         break;
       case "table":
         parts = groupsOf(state, source.groups, (items, group) => [
@@ -1164,7 +1067,7 @@ export function mountLayout(
         ]);
         break;
       case "board":
-        parts = [drawBoard(state, source.items, used)];
+        parts = [drawBoard(state, source.items)];
         break;
       case "calendar":
         parts = [drawCalendar(state, source.items)];
@@ -1173,7 +1076,7 @@ export function mountLayout(
         parts = [drawTimeline(state, source.items)];
         break;
       case "canvas":
-        parts = drawCanvas(state, source.items, used);
+        parts = drawCanvas(state, source.items);
         break;
       case "tabs":
         tabsLayout ??= createTabsLayout({ ownerId, spec, host });
@@ -1182,26 +1085,10 @@ export function mountLayout(
         break;
     }
     place(body, parts);
-    for (const [id, row] of rows) {
-      if (used.has(id)) continue;
-      row.dispose();
-      rows.delete(id);
-    }
-    for (const id of [...tiles.keys()]) if (!used.has(id)) tiles.delete(id);
-    for (const id of [...binTiles.keys()]) if (!used.has(id)) binTiles.delete(id);
-    for (const [id, entry] of icons) {
-      if (used.has(id)) continue;
-      entry.cell.dispose();
-      icons.delete(id);
-    }
     drawBar(state);
-    for (const [key, entry] of kept) {
-      if (asked.has(key)) continue;
-      for (const off of entry.offs) off();
-      kept.delete(key);
-    }
+    for (const key of [...kept.keys()]) if (!asked.has(key)) drop(key);
     drawing = false;
-    if (active && active !== activeIn(root) && root.contains(active)) {
+    if (active && active !== focusedIn(root) && root.contains(active)) {
       active.focus({ preventScroll: true });
     }
     if (focused !== undefined) {
@@ -1239,26 +1126,16 @@ export function mountLayout(
       stopSelection();
       offTypes();
       sizes.disconnect();
-      for (const entry of kept.values()) for (const stop of entry.offs) stop();
-      for (const row of rows.values()) row.dispose();
-      for (const entry of icons.values()) entry.cell.dispose();
+      for (const key of [...kept.keys()]) drop(key);
       tabsLayout?.dispose();
-      canvas?.off();
-      grid?.off.unmount();
       root.remove();
     },
   };
 }
 
-/** The focused element inside `root`, if any. */
-function activeIn(root: HTMLElement): HTMLElement | null {
-  const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
-  return active instanceof HTMLElement && root.contains(active) ? active : null;
-}
-
 /** The element of the focused layout item inside `root`, if any. */
 function focusedItemElement(root: HTMLElement): Element | null {
-  return activeIn(root)?.closest("[data-layout-item]") ?? null;
+  return focusedIn(root)?.closest("[data-layout-item]") ?? null;
 }
 
 /** What a cell's editor shows, and what commits its value. */

@@ -27,12 +27,12 @@
   import { cn } from "@/lib/cn";
   import type { Boot } from "@/shell-common/boot";
   import { shellRoot, shellStageRow } from "@/shell-common/classes";
-  import type { CardMenuRequest } from "@/shell-common/menuController";
   import { dragStyleOf } from "@/shell-common/strings";
-  import { styleText } from "./dom";
+  import { styleText } from "@/shell-common/styleText";
   import { watch, workspaceCurrent } from "./reactive.svelte";
   import { createSvelteShell, type SvelteShellOptions } from "./shell";
-  import { WORKSPACE_MENU_BUTTON_ATTR } from "./workspaceMenu.svelte";
+  import { requestKeys } from "@/shell-common/dialogParts";
+  import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
   import Banners from "./Banners.svelte";
   import Breadcrumb from "./Breadcrumb.svelte";
   import CardMenu from "./CardMenu.svelte";
@@ -59,17 +59,7 @@
   const inbox = controllerState(shell.inbox, (now) => now.model);
   const dragStyle = styleText(dragStyleOf(options.chrome));
   let root: HTMLElement | undefined = $state();
-  const requestKeys = new WeakMap<object, number>();
-  let requests = 0;
-  const keyOf = (request: CardMenuRequest<HTMLElement>) => {
-    let key = requestKeys.get(request);
-    if (key === undefined) {
-      requests += 1;
-      key = requests;
-      requestKeys.set(request, key);
-    }
-    return key;
-  };
+  const keyOf = requestKeys();
   onMount(() => {
     const stops = [
       shell.panel,

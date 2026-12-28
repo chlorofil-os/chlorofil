@@ -1,16 +1,6 @@
 /**
- * Framework-free built-in card types (spec 02-card-types §4, decisions 177, 220): `containerType`
- * and `noteType`, the shared view-less definitions (shell-common/containerData.ts,
- * shell-common/noteData.ts) with vanilla DOM views on the view contract (spec 03-views §1), styled
- * with the shell's Tailwind utilities, mounted by all shells (the React built-ins and
- * `@chlorofil-os/elements` export these). The container's thumbnail holds the shell's child icons
- * and its full view the shell's layout of its children (`ctx.mountLayout`), with the empty state
- * and, at full size, its recommended actions; its Settings view picks the layout. The note's full
- * view is a textarea saved through `ctx.setData` on every input, with rich text's reference tokens
- * as inline tiles. Both types' views and the container's recommended actions take the shell's
- * wording (`registerWordedViews`, `registerWordedActions`); icons are inline (`BUILTIN_ICONS`).
- * `<chlorofil-workspace>` registers neither; a host registers them with `registerCardType`. The
- * views touch no DOM outside their container (spec 03-views §1 rule 8).
+ * The built-in `container` and `note` types (spec 02-card-types §4): the shared view-less definitions
+ * (shell-common/containerData.ts, shell-common/noteData.ts) with DOM views for every shell.
  */
 import {
   CHILD_PREVIEWS,
@@ -18,7 +8,6 @@ import {
   type CardView,
   type Disposable,
   type FullContext,
-  type IconRef,
   type LayoutSpec,
   ROOT_ID,
   type ThumbnailContext,
@@ -43,83 +32,13 @@ import {
   type WordedViews,
 } from "@/shell-common/wordedViews";
 import { fitCount, tileHasRoom, tileLinesStyleOf } from "@/shell-common/tiles";
-import { h, iconElement } from "@/shell-common/dom";
-
-/** A thumbnail line of note text (`leading-5`). */
-const NOTE_LINE = 20;
+import { h, selectOf, setStyle } from "@/shell-common/dom";
+import { drawnView, iconEmptyState, oncePerStrings } from "./drawn";
 import { BUILTIN_ICONS } from "./icons";
 import { layoutSettings } from "./layoutSettings";
 
-/**
- * The empty state (DS §3.8): the icon in a muted circle (not with `circle` false, a short
- * tile) and italic copy; at full size the shell's recommended actions follow 16px below.
- */
-function emptyState(icon: IconRef, text: string, compact: boolean, circle = true): HTMLElement {
-  return h(
-    "div",
-    {
-      class: cn(
-        "flex flex-1 flex-col items-center justify-center text-center",
-        compact ? "h-full gap-2 p-2" : "gap-4 px-6 pb-4 pt-6",
-      ),
-    },
-    circle
-      ? h(
-          "div",
-          {
-            class:
-              "flex h-12 w-12 items-center justify-center rounded-full border border-muted-foreground bg-muted text-muted-foreground dark:border-transparent",
-          },
-          iconElement(icon, undefined, 24),
-        )
-      : null,
-    h("p", { class: "max-w-prose text-sm italic text-muted-foreground" }, text),
-  );
-}
-
-/** Whether a thumbnail has room for more than its icons or copy (`tileHasRoom`). */
-function roomy(ctx: ThumbnailContext): boolean {
-  return tileHasRoom(ctx.tile);
-}
-
-/**
- * A view whose content is drawn again only when `keyOf` of the context changes: `draw` fills a
- * fresh wrapper and returns what to dispose; `refresh` updates it in place otherwise.
- */
-function keyedView<C>(
-  keyOf: (ctx: C) => string,
-  draw: (wrap: HTMLElement, ctx: C) => Disposable | undefined,
-  refresh?: (wrap: HTMLElement, ctx: C) => void,
-  wrapClass = "flex min-h-0 flex-1 flex-col",
-): CardView<C> {
-  return {
-    mount(container, ctx) {
-      let key = keyOf(ctx);
-      let wrap = h("div", { class: wrapClass });
-      let drawn = draw(wrap, ctx);
-      container.append(wrap);
-      return {
-        update(next) {
-          const nextKey = keyOf(next);
-          if (nextKey === key) {
-            refresh?.(wrap, next);
-            return;
-          }
-          key = nextKey;
-          drawn?.unmount();
-          const fresh = h("div", { class: wrapClass });
-          drawn = draw(fresh, next);
-          wrap.replaceWith(fresh);
-          wrap = fresh;
-        },
-        unmount() {
-          drawn?.unmount();
-          wrap.remove();
-        },
-      };
-    },
-  };
-}
+/** A thumbnail line of note text (`leading-5`). */
+const NOTE_LINE = 20;
 
 /**
  * Thumbnail body: the shell's child icons (as many as fit `ctx.tile`), then the rollup line ("3
@@ -127,15 +46,18 @@ function keyedView<C>(
  * circle.
  */
 const containerThumbnail = (strings: ShellStrings) =>
-  keyedView<ThumbnailContext>(
-    (ctx) => `${ctx.meta.childCount > 0}:${roomy(ctx)}`,
-    (wrap, ctx) => {
+  drawnView<ThumbnailContext>(
+    (ctx) => `${ctx.meta.childCount > 0}:${tileHasRoom(ctx.tile)}`,
+    (ctx) => {
+      const room = tileHasRoom(ctx.tile);
+      const wrap = (child: Element) => h("div", { class: "h-full min-h-0" }, child);
       if (ctx.meta.childCount === 0) {
-        wrap.append(emptyState(BUILTIN_ICONS.folder, strings.containerEmpty, true, roomy(ctx)));
-        return undefined;
+        return {
+          el: wrap(iconEmptyState(BUILTIN_ICONS.folder, strings.containerEmpty, true, room)),
+        };
       }
-      const icons = h("div", { class: "flex min-h-0 flex-1 flex-col overflow-hidden" });
-      const line = roomy(ctx)
+      const host = h("div", { class: "flex min-h-0 flex-1 flex-col overflow-hidden" });
+      const line = room
         ? h(
             "p",
             {
@@ -145,16 +67,16 @@ const containerThumbnail = (strings: ShellStrings) =>
             ctx.summary.text ?? "",
           )
         : null;
-      wrap.append(
-        h("div", { class: "flex h-full min-h-0 flex-col gap-2 overflow-hidden" }, icons, line),
+      const el = wrap(
+        h("div", { class: "flex h-full min-h-0 flex-col gap-2 overflow-hidden" }, host, line),
       );
-      return ctx.mountChildIcons(icons);
+      const icons = ctx.mountChildIcons(host);
+      return { el, unmount: () => icons.unmount() };
     },
-    (wrap, ctx) => {
-      const line = wrap.querySelector("[data-container-summary]");
+    (el, ctx) => {
+      const line = el.querySelector("[data-container-summary]");
       if (line) line.textContent = ctx.summary.text ?? "";
     },
-    "h-full min-h-0",
   );
 
 /**
@@ -183,24 +105,22 @@ function layoutKey(data: ContainerData): string {
  * own copy) under which the shell renders the recommended actions.
  */
 const containerFull = (strings: ShellStrings) =>
-  keyedView<FullContext<ContainerData>>(
+  drawnView<FullContext<ContainerData>>(
     (ctx) => (ctx.meta.childCount > 0 ? layoutKey(ctx.data) : ""),
-    (wrap, ctx) => {
+    (ctx) => {
+      const wrap = (child: Element) => h("div", { class: "flex min-h-0 flex-1 flex-col" }, child);
       if (ctx.meta.childCount === 0) {
-        const root = ctx.id === ROOT_ID;
-        wrap.append(
-          emptyState(
-            root ? BUILTIN_ICONS.layoutGrid : BUILTIN_ICONS.folder,
-            root ? strings.workspaceEmpty : strings.containerEmpty,
-            false,
-          ),
-        );
-        return undefined;
+        const [icon, copy] =
+          ctx.id === ROOT_ID
+            ? [BUILTIN_ICONS.layoutGrid, strings.workspaceEmpty]
+            : [BUILTIN_ICONS.folder, strings.containerEmpty];
+        return { el: wrap(iconEmptyState(icon, copy, false, true, "pb-4 pt-6")) };
       }
       const spec = layoutOf(ctx.data);
-      const el = spec.layout === "tabs" ? h("div", { class: TABS_LAYOUT_HOST }) : h("div");
-      wrap.append(el);
-      return ctx.mountLayout(el, spec);
+      const host = spec.layout === "tabs" ? h("div", { class: TABS_LAYOUT_HOST }) : h("div");
+      const el = wrap(host);
+      const layout = ctx.mountLayout(host, spec);
+      return { el, unmount: () => layout.unmount() };
     },
   );
 
@@ -213,44 +133,30 @@ const containerFull = (strings: ShellStrings) =>
 const containerSettings = (strings: ShellStrings): CardView<FullContext<ContainerData>> => ({
   mount(container, first) {
     let ctx = first;
-    const root = h("div", { "data-layout-picker": "", class: "flex flex-wrap items-end gap-3" });
-    const select = h("select", { class: fieldSelect });
-    for (const name of LAYOUT_CHOICES) {
-      select.append(h("option", { value: name }, strings.layoutNames[name]));
-    }
-    select.addEventListener("change", () => {
-      const next = LAYOUT_CHOICES.find((l) => l === select.value) ?? "grid";
-      ctx.setData((prev) => ({ ...prev, layout: next }));
-    });
+    const labelClass = "flex flex-col gap-1 text-xs font-medium text-foreground";
+    const select = selectOf(
+      { class: fieldSelect },
+      LAYOUT_CHOICES.map((value) => ({ value, label: strings.layoutNames[value] })),
+      "",
+      (layout) => ctx.setData((prev) => ({ ...prev, layout })),
+    );
+    const preview = selectOf(
+      { class: fieldSelect },
+      CHILD_PREVIEWS.map((value) => ({ value, label: strings.previewNames[value] })),
+      "",
+      (next) =>
+        ctx.setData((prev) => {
+          const { preview: _old, ...rest } = prev;
+          return next === "icons" ? rest : { ...rest, preview: next };
+        }),
+    );
     const fields = h("div", { class: "contents" });
-    const preview = h("select", { class: fieldSelect });
-    for (const name of CHILD_PREVIEWS) {
-      preview.append(h("option", { value: name }, strings.previewNames[name]));
-    }
-    preview.addEventListener("change", () => {
-      const next = CHILD_PREVIEWS.find((name) => name === preview.value) ?? "icons";
-      ctx.setData((prev) => {
-        const { preview: _old, ...rest } = prev;
-        return next === "icons" ? rest : { ...rest, preview: next };
-      });
-    });
-    root.append(
-      h(
-        "label",
-        { class: "flex flex-col gap-1 text-xs font-medium text-foreground" },
-        strings.layoutLabel,
-        select,
-      ),
+    const root = h(
+      "div",
+      { "data-layout-picker": "", class: "flex flex-wrap items-end gap-3" },
+      h("label", { class: labelClass }, strings.layoutLabel, select),
       fields,
-      h(
-        "label",
-        {
-          "data-preview-picker": "",
-          class: "flex flex-col gap-1 text-xs font-medium text-foreground",
-        },
-        strings.previewLabel,
-        preview,
-      ),
+      h("label", { "data-preview-picker": "", class: labelClass }, strings.previewLabel, preview),
     );
     const settings = layoutSettings(fields, strings);
     const render = () => {
@@ -271,21 +177,12 @@ const containerSettings = (strings: ShellStrings): CardView<FullContext<Containe
   },
 });
 
-const containersByStrings = new WeakMap<ShellStrings, ReturnType<WordedViews<ContainerData>>>();
-
-/** The container views worded by `strings`, made once per strings object (the shell picks them). */
-export const containerViews: WordedViews<ContainerData> = (strings) => {
-  let views = containersByStrings.get(strings);
-  if (!views) {
-    views = {
-      thumbnail: containerThumbnail(strings),
-      full: containerFull(strings),
-      settings: containerSettings(strings),
-    };
-    containersByStrings.set(strings, views);
-  }
-  return views;
-};
+/** The container views worded by `strings`; the same object per strings object, which `dock` shares. */
+export const containerViews: WordedViews<ContainerData> = oncePerStrings((strings) => ({
+  thumbnail: containerThumbnail(strings),
+  full: containerFull(strings),
+  settings: containerSettings(strings),
+}));
 
 /** The built-in `container` with vanilla DOM views (decision 177). */
 export const containerType: CardTypeDef<ContainerData> = {
@@ -297,9 +194,9 @@ export const containerType: CardTypeDef<ContainerData> = {
 function noteThumbnail(strings: ShellStrings): CardView<ThumbnailContext> {
   const linesOf = (ctx: ThumbnailContext) =>
     ctx.tile ? fitCount(ctx.tile.height, NOTE_LINE) : undefined;
-  return keyedView<ThumbnailContext>(
+  return drawnView<ThumbnailContext>(
     (ctx) => `${linesOf(ctx) ?? ""}:${ctx.summary.text ?? ""}`,
-    (wrap, ctx) => {
+    (ctx) => {
       const text = ctx.summary.text ?? "";
       const lines = linesOf(ctx);
       const p = text
@@ -315,16 +212,9 @@ function noteThumbnail(strings: ShellStrings): CardView<ThumbnailContext> {
             text,
           )
         : h("p", { class: "text-sm italic text-muted-foreground" }, strings.noteEmpty);
-      if (text && lines !== undefined) {
-        for (const [name, value] of Object.entries(tileLinesStyleOf(lines))) {
-          p.style.setProperty(name, value);
-        }
-      }
-      wrap.append(p);
-      return undefined;
+      if (text && lines !== undefined) setStyle(p, tileLinesStyleOf(lines));
+      return { el: h("div", { class: "h-full min-h-0" }, p) };
     },
-    undefined,
-    "h-full min-h-0",
   );
 }
 
@@ -422,17 +312,10 @@ function noteFull(strings: ShellStrings): CardView<FullContext<NoteData>> {
   };
 }
 
-const notesByStrings = new WeakMap<ShellStrings, ReturnType<WordedViews<NoteData>>>();
-
-/** The note views worded by `strings`, made once per strings object (the shell picks them). */
-const noteViews: WordedViews<NoteData> = (strings) => {
-  let views = notesByStrings.get(strings);
-  if (!views) {
-    views = { thumbnail: noteThumbnail(strings), full: noteFull(strings) };
-    notesByStrings.set(strings, views);
-  }
-  return views;
-};
+const noteViews: WordedViews<NoteData> = oncePerStrings((strings) => ({
+  thumbnail: noteThumbnail(strings),
+  full: noteFull(strings),
+}));
 
 /** The built-in `note` with vanilla DOM views (decision 177). */
 export const noteType: CardTypeDef<NoteData> = {

@@ -1,16 +1,10 @@
 /**
- * The backend's services beyond storage (spec 06-persistence-sync §5.2, decisions 101, 110): the
- * signed-in principal (`GET /me`), the people directory (L4), the activity feed (feature
- * `activity`), card history (feature `history`) and notifications (feature `notifications`: inbox,
- * `/me/stream` resumed from its last event id, scheduled notifications, card watches kept current
- * by the stream's watch events, channels, preferences, Web Push subscriptions), over the HTTP
- * client. Capabilities that arrive after load (the backend was unreachable) are announced through
- * `onCapabilities` and open the user's stream for a listener already waiting. `HttpStorageAdapter`
- * exposes them as `services`. Refusals reject with a `ProblemError` (clients branch on `type`),
- * network failures with fetch's TypeError. Browser module: nothing runs at import time.
+ * The backend's services beyond storage (spec 06-persistence-sync §5.2, decisions 101, 110), which
+ * `HttpStorageAdapter` exposes as `services`. Refusals reject with a `ProblemError` (clients branch
+ * on `type`), network failures with fetch's TypeError. Browser module: nothing runs at import time.
  */
 import type { UserStreamEvent } from "../contract/events";
-import { isPlainObject } from "../jsonSchema";
+import { isPlainObject, parseJson } from "../jsonSchema";
 import type { CardId } from "../model";
 import { createStore } from "../store";
 import type {
@@ -36,7 +30,8 @@ import type {
 import { EMPTY_WATCHES, watchesReducer } from "../notifications";
 import { ProblemError } from "../sync/problem";
 import { type BlobsApi, createBlobsApi } from "./blobs";
-import { type HttpClient, problemOf } from "./httpClient";
+import { done, type HttpClient, itemsOf, jsonOf } from "./httpClient";
+import { followUserStream } from "./userStream";
 
 /** Who a channel request is for: the caller, or the adapter's workspace (needs `share`). */
 export type ChannelTarget = "user" | "workspace";
@@ -188,8 +183,6 @@ export interface BackendServices {
 
 /** Cards whose write meta is remembered at most (oldest forgotten first). */
 const MAX_META = 500;
-const BACKOFF_MIN_MS = 1000;
-const BACKOFF_MAX_MS = 30_000;
 const USER_EVENTS = [
   "notification.created",
   "notification.read",
@@ -199,7 +192,7 @@ const USER_EVENTS = [
   "user.reset",
   "directory.changed",
   "membership.changed",
-];
+] as const;
 /** Pages of watches read at most per refresh. */
 const MAX_WATCH_PAGES = 20;
 
@@ -209,17 +202,9 @@ export function createBackendServices(client: HttpClient): BackendServices {
   const caps = () => client.caps();
   const signedIn = () => caps()?.auth.some((scheme) => scheme.type !== "none") ?? false;
   const levels = () => caps()?.levels ?? [];
-  const json = async <T>(res: Response): Promise<T> => {
-    if (!res.ok) throw new ProblemError(await problemOf(res));
-    return (await res.json()) as T;
-  };
-  const done = async (res: Response): Promise<void> => {
-    if (!res.ok) throw new ProblemError(await problemOf(res));
-    void res.body?.cancel();
-  };
-  const get = async <T>(path: string) => json<T>(await client.request("GET", path));
+  const get = async <T>(path: string) => jsonOf<T>(await client.request("GET", path));
   const send = async <T>(method: "POST" | "PUT" | "PATCH", path: string, body?: unknown) =>
-    json<T>(await client.request(method, path, body === undefined ? {} : { body }));
+    jsonOf<T>(await client.request(method, path, body === undefined ? {} : { body }));
   const channelBase = (target: ChannelTarget) =>
     target === "user" ? "/me/notification-channels" : `${wsPath}/notification-channels`;
 
@@ -239,25 +224,11 @@ export function createBackendServices(client: HttpClient): BackendServices {
 
   const userListeners = new Set<(event: UserEvent) => void>();
   let closeStream: (() => void) | null = null;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  let generation = 0;
-  let backoff = BACKOFF_MIN_MS;
-  let lastEventId: string | null = null;
   const watchStore = createStore(watchesReducer, EMPTY_WATCHES);
   const readWatches = async () => {
-    const items: Watch[] = [];
-    let cursor: string | null = null;
-    for (let i = 0; i < MAX_WATCH_PAGES; i += 1) {
-      const query = new URLSearchParams({ workspace: client.config.workspaceId, limit: "200" });
-      if (cursor) query.set("cursor", cursor);
-      const page = await get<{ items?: Watch[]; next?: string | null }>(
-        `/me/watches?${query.toString()}`,
-      );
-      items.push(...(page.items ?? []));
-      cursor = page.next ?? null;
-      if (!cursor) break;
-    }
-    watchStore.dispatch({ type: "list", items });
+    const params = { workspace: client.config.workspaceId, limit: "200" };
+    const items = await itemsOf(client, "/me/watches", params, MAX_WATCH_PAGES);
+    watchStore.dispatch({ type: "list", items: items as Watch[] });
   };
   const refreshWatches = () =>
     readWatches().catch((error: unknown) => {
@@ -291,81 +262,20 @@ export function createBackendServices(client: HttpClient): BackendServices {
     }
     for (const listener of [...userListeners]) listener(event);
   };
-  const openUserStream = async () => {
-    const mine = generation;
-    const resume = lastEventId;
-    const query = new URLSearchParams();
-    if (resume) query.set("lastEventId", resume);
-    const token = await client.config.getToken?.();
-    if (token) {
-      const ticket = await send<{ ticket?: unknown }>("POST", "/me/stream-ticket");
-      if (typeof ticket.ticket === "string") query.set("ticket", ticket.ticket);
-    }
-    if (mine !== generation || userListeners.size === 0) return;
-    const source = new EventSource(`${client.base}/me/stream?${query.toString()}`, {
-      withCredentials: client.config.credentials === "include",
-    });
-    let live = true;
-    closeStream = () => {
-      live = false;
-      source.close();
-    };
-    source.onopen = () => {
-      backoff = BACKOFF_MIN_MS;
-      if (!resume) emit({ type: "resync" });
-    };
-    const onEvent = (event: Event) => {
-      const message = event as MessageEvent<string>;
-      if (message.lastEventId) lastEventId = message.lastEventId;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(message.data);
-      } catch {
-        return;
-      }
-      if (!isPlainObject(parsed) || typeof parsed["type"] !== "string") return;
-      const typed = parsed as unknown as UserStreamEvent;
-      emit(typed.type === "user.reset" ? { type: "resync" } : typed);
-    };
-    for (const type of USER_EVENTS) source.addEventListener(type, onEvent);
-    source.onerror = () => {
-      if (!live) return;
-      closeStream?.();
-      closeStream = null;
-      scheduleRetry();
-    };
-  };
-  /**
-   * Opens the stream, again later when that fails; not once the listeners it was for have left, as
-   * new ones open their own.
-   */
-  const openOrRetry = () => {
-    const mine = generation;
-    openUserStream().catch(() => {
-      if (mine === generation) scheduleRetry();
-    });
-  };
-  const scheduleRetry = () => {
-    if (userListeners.size === 0) return;
-    const mine = generation;
-    const wait = backoff * (0.8 + Math.random() * 0.4);
-    backoff = Math.min(BACKOFF_MAX_MS, backoff * 2);
-    retry = setTimeout(() => {
-      retry = undefined;
-      if (mine === generation) openOrRetry();
-    }, wait);
-  };
 
   const notificationsAvailable = () => signedIn() && caps()?.features?.notifications === true;
-  let streaming = false;
+  const resync = () => emit({ type: "resync" });
+  /** Opens the user stream for the listeners unless it is open or not offered. */
   const startUserStream = () => {
-    streaming = true;
-    backoff = BACKOFF_MIN_MS;
-    openOrRetry();
+    if (closeStream || userListeners.size === 0 || !notificationsAvailable()) return;
+    closeStream = followUserStream(
+      client,
+      USER_EVENTS,
+      (event) => (event.type === "user.reset" ? resync() : emit(event)),
+      resync,
+    );
   };
-  client.onCapabilities(() => {
-    if (userListeners.size > 0 && !streaming && notificationsAvailable()) startUserStream();
-  });
+  client.onCapabilities(startUserStream);
 
   const notifications: NotificationsApi = {
     available: notificationsAvailable,
@@ -441,17 +351,12 @@ export function createBackendServices(client: HttpClient): BackendServices {
     watches,
     onEvent(listener) {
       userListeners.add(listener);
-      if (userListeners.size === 1 && notificationsAvailable()) startUserStream();
+      startUserStream();
       return () => {
         userListeners.delete(listener);
         if (userListeners.size > 0) return;
-        generation += 1;
-        streaming = false;
-        clearTimeout(retry);
-        retry = undefined;
         closeStream?.();
         closeStream = null;
-        lastEventId = null;
       };
     },
   };
@@ -499,12 +404,7 @@ export function createBackendServices(client: HttpClient): BackendServices {
       return () => activityListeners.delete(listener);
     },
     receiveActivity(raw) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        return;
-      }
+      const parsed = parseJson(raw);
       const data = isPlainObject(parsed) ? parsed["data"] : undefined;
       if (!isPlainObject(data) || typeof data["id"] !== "string") return;
       for (const listener of [...activityListeners]) {

@@ -27,11 +27,11 @@ import { nothingFocused } from "@/lib/dom";
 import { cn } from "@/lib/cn";
 import type { Boot } from "@/shell-common/boot";
 import { shellRoot, shellStageRow } from "@/shell-common/classes";
-import type { CardMenuRequest } from "@/shell-common/menuController";
 import { dragStyleOf } from "@/shell-common/strings";
 import { useValueRef } from "./dialogs";
 import { createVueShell, type VueShellOptions } from "./shell";
-import { WORKSPACE_MENU_BUTTON_ATTR } from "./workspaceMenu";
+import { requestKeys } from "@/shell-common/dialogParts";
+import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
 import Banners from "./Banners.vue";
 import Breadcrumb from "./Breadcrumb.vue";
 import CardMenu from "./CardMenu.vue";
@@ -76,17 +76,7 @@ useControllerStart(shell.keys);
 useControllerStart(shell.shellTools, { restartOn: useValueRef(shell.capsVersion) });
 const dragStyle = dragStyleOf(props.options.chrome);
 const root = ref<HTMLElement | null>(null);
-const requestKeys = new WeakMap<object, number>();
-let requests = 0;
-const keyOf = (request: CardMenuRequest<HTMLElement>) => {
-  let key = requestKeys.get(request);
-  if (key === undefined) {
-    requests += 1;
-    key = requests;
-    requestKeys.set(request, key);
-  }
-  return key;
-};
+const keyOf = requestKeys();
 watch(
   shellLayout,
   () => {

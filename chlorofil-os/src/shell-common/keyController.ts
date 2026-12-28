@@ -10,7 +10,7 @@ import { type Controller, createController, type ShellContext } from "./controll
 import type { PanelController } from "./panelController";
 import type { StageController } from "./stageController";
 
-export interface KeyOptions {
+interface KeyOptions {
   /** The panel: an open or peeking overlay takes Escape first. */
   readonly panel: Pick<PanelController, "state">;
   /** The stage: Escape and Alt+Up zoom out its way, as a zoom transition. */

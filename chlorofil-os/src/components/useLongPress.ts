@@ -6,11 +6,13 @@ import {
   useRef,
   useState,
 } from "react";
+import type { CardId } from "@/core";
+import type { CardActions } from "@/components/cardActions";
 import { useLatest } from "@/components/hooks";
 import { isContextMenuKey, keepsNativeContextMenu } from "@/lib/dom";
 import { createLongPress, type PressPoint, type PressPointer } from "@/shell-common/menuController";
 
-export interface LongPressHandlers {
+interface LongPressHandlers {
   readonly onPointerDown: (e: PointerEvent<HTMLElement>) => void;
   readonly onPointerMove: (e: PointerEvent<HTMLElement>) => void;
   readonly onPointerUp: () => void;
@@ -25,7 +27,7 @@ export interface LongPressHandlers {
  * native `contextmenu` from the same press is ignored. Mouse right-click goes to `onContextMenu`
  * unchanged. Spread the handlers onto the pressed element.
  */
-export function useLongPress(
+function useLongPress(
   onLongPress: (at: PressPoint, element: HTMLElement) => void,
   onContextMenu: (e: MouseEvent<HTMLElement>) => void,
 ): LongPressHandlers {
@@ -106,5 +108,12 @@ export function useContextMenuTriggers(
       },
     }),
     [longPress, latest],
+  );
+}
+
+/** The context-menu triggers that open card `id`'s menu. */
+export function useCardMenuTriggers(id: CardId, actions: CardActions): ContextMenuTriggers {
+  return useContextMenuTriggers((opener, at) =>
+    actions.openMenu({ cardId: id, opener, trigger: "context", ...(at ? { at } : {}) }),
   );
 }

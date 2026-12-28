@@ -8,7 +8,8 @@
 import { computed, type PropType } from "vue";
 import { useControllerSelect } from "@/bindings/vue";
 import type { VueShell } from "./shell";
-import { CARD_MENU_ID, useToolRevision } from "./toolbar";
+import { CARD_MENU_ID } from "@/shell-common/menuEntries";
+import { useToolRevision } from "./toolbar";
 import IconButton from "./IconButton.vue";
 
 const props = defineProps({

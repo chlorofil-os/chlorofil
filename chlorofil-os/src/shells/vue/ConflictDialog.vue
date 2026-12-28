@@ -9,7 +9,7 @@
 import { type PropType, useId } from "vue";
 import { fill } from "@/shell-common/strings";
 import { useConflicts } from "./banners";
-import { textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
 import type { VueShell } from "./shell";
 import ModalDialog from "./ModalDialog.vue";
 

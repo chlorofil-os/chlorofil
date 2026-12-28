@@ -9,9 +9,6 @@ import {
   type NativeShell,
   type NativeShellOptions,
 } from "@/shell-common/nativeShell";
-import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
-
-export type { ManageWorkspaces, ViewBridges } from "@/shell-common/nativeShell";
 
 /** The shell options the Solid shell renders with, besides the boot's. */
 export type SolidShellOptions = NativeShellOptions;
@@ -23,6 +20,3 @@ export type SolidShell = NativeShell;
 export function createSolidShell(boot: Boot, options: SolidShellOptions): SolidShell {
   return createNativeShell(boot, options, { flush: () => Promise.resolve() });
 }
-
-/** The id of the stage heading (spec 10-shell-conformance §3.2), for the components. */
-export const STAGE_HEADING = STAGE_HEADING_ID;

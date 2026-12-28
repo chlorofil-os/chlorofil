@@ -21,6 +21,7 @@ import {
   type WorkspaceStore,
 } from "@/core";
 import { workspaceReadable } from "@/bindings/svelte";
+import { changeGate } from "@/shell-common/changeGate";
 
 /** A reactive value: `current` is read in a template, `$derived` or `$effect`. */
 export interface Current<T> {
@@ -81,21 +82,6 @@ export function toolsCurrent(registry: CommandRegistry): Current<number> {
         changed();
       }),
   );
-}
-
-/** The change test of `watch` and `watchPre`: true when `run` is due for `next`. */
-function changeGate<T>(immediate: boolean) {
-  let seen = false;
-  let previous: T | undefined;
-  return (next: T, run: (next: T, previous: T | undefined) => void) => {
-    if (seen && next === previous) return;
-    const first = !seen;
-    const was = previous;
-    seen = true;
-    previous = next;
-    if (first && !immediate) return;
-    run(next, was);
-  };
 }
 
 /** Runs `run` after Svelte has rendered a change of `source` (and at once with `immediate`). */

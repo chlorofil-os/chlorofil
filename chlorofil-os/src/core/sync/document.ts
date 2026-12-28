@@ -1,25 +1,15 @@
 /**
- * Document mode of `HttpStorageAdapter` (spec 06-persistence-sync §1.1; L0/L1): `load` = `GET
- * …/document`, `save` = `PUT …/document` with `If-Match` (`If-None-Match: *` when the server has no
- * document), a 412 or a changed poll result merged per card and field (merge.ts). Polls `GET
- * …/document` with `If-None-Match` on each `tick`. No I/O of its own and no browser globals: the
- * network goes through a `DocumentTransport` (core/browser/documentTransport.ts) and the cache
- * through a `CacheStore`, as the sync engine's do: records `etag`, `server` and `pending`, each
- * written when it changed (decision 268).
+ * Document mode of `HttpStorageAdapter` (spec 06-persistence-sync §1.1; L0/L1): the whole workspace
+ * by `GET` and `PUT …/document` with ETags, a 412 or a changed poll result merged per card and field
+ * (merge.ts). No I/O of its own and no browser globals.
  */
 import type { CardId, SyncConflict } from "../model";
 import { parseWorkspace } from "../validate";
-import { type CacheBatch, type CacheStore, createCacheMirror } from "./cache";
-import {
-  type BackendLink,
-  createChannel,
-  createConnection,
-  type SyncMode,
-  withConflicts,
-} from "./connection";
+import type { CacheBatch, CacheStore } from "./cache";
+import { type BackendLink, createShell, type SyncMode, withConflicts } from "./connection";
 import { applyHeld, type HeldValues, mergeTrees, repairTrash } from "./merge";
 import { checked, type Persisted } from "./persisted";
-import { CLEARED_CACHE, GONE_MESSAGES, goneOf, goneOfProblem, type Problem } from "./problem";
+import { goneOfProblem, type Problem, ProblemError } from "./problem";
 
 /** A document the server answered 200 with (unparsed) and its ETag. */
 export interface DocumentAnswer {
@@ -123,14 +113,9 @@ function documentBatch(prev: Cache | null, next: Cache): CacheBatch {
 }
 
 /**
- * Document mode over `transport` and `cache`. A `save` that arrives while a merged state is
- * delivered (the persistence loop flushing its window, spec 06-persistence-sync §1.1) is merged
- * onto it and delivered again. An import (`replace`) with `features.import` is sent as `POST
- * …/import`, replacing whatever the server holds (a 412 only refreshes the ETag), then the document
- * is put as usual so the server has this device's `ui` too; an import that finds no server document
- * creates it with the `PUT`. A `GET` or `PUT` refused 410 `workspace-gone` or 403 `not-member`
- * (decision 320) stops it for good: no poll or push again, saves ignored, the status reporting
- * `gone`, and a deleted workspace's device cache cleared.
+ * Document mode over `transport` and `cache`. An import with `features.import` goes as `POST
+ * …/import`, replacing whatever the server holds; then the document is put as usual, so the server
+ * has this device's `ui` too.
  */
 export function createDocumentMode(transport: DocumentTransport, cache: CacheStore): SyncMode {
   let etag: string | null = null;
@@ -141,49 +126,26 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
   let conflicts: readonly SyncConflict[] = [];
   const held = new Map<CardId, HeldValues>();
   let inFlight = false;
-  let gone: "deleted" | "lost" | null = null;
 
-  const connection = createConnection({
-    reconnect: () => reconnect(),
-    loginUrl: transport.loginUrl,
-    onSynced: transport.publishSchemas,
+  const { connection, channel, mirror, gone, fail, reconnect } = createShell({
+    transport,
+    cache,
+    batch: documentBatch,
+    status: () => ({
+      state: inFlight || pending ? "syncing" : "saved",
+      pending: pending ? 1 : 0,
+      conflicts,
+    }),
+    poll: () => poll(),
+    onGone() {
+      pending = null;
+      conflicts = [];
+      held.clear();
+    },
   });
-  const channel = createChannel(() => ({
-    ...connection.status(
-      conflicts.length > 0 ? "conflict" : inFlight || pending ? "syncing" : "saved",
-    ),
-    pending: pending ? 1 : 0,
-    conflicts,
-    ...(mirror.failed() ? { cacheFailed: true } : {}),
-    ...(gone ? { state: "error" as const, message: GONE_MESSAGES[gone], gone } : {}),
-  }));
-  const mirror = createCacheMirror(cache, documentBatch, () => channel.report());
 
   const writeCache = () => {
-    if (!gone) mirror.sync({ etag, server, pending });
-  };
-
-  /** The workspace is gone (decision 320): nothing is sent again; a deleted one's cache goes. */
-  const markGone = (kind: "deleted" | "lost") => {
-    if (gone) return;
-    gone = kind;
-    pending = null;
-    conflicts = [];
-    held.clear();
-    if (kind === "deleted") {
-      void mirror
-        .settled()
-        .then(() => cache.write(CLEARED_CACHE))
-        .catch(() => undefined);
-    }
-    channel.report();
-  };
-
-  /** A failure: a gone workspace (decision 320), else the connection's status. */
-  const failed = (error: unknown) => {
-    const kind = goneOf(error);
-    if (kind) markGone(kind);
-    else connection.failed(error);
+    if (!gone()) mirror.sync({ etag, server, pending });
   };
 
   /** `GET …/document` with `If-None-Match` the known ETag; null = 404 (the server has none). */
@@ -252,7 +214,7 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
 
   /** Whether a PUT may start: one at a time, something pending, online, no standing failure. */
   const canPush = () =>
-    !gone &&
+    !gone() &&
     !inFlight &&
     !!pending &&
     transport.ready() &&
@@ -281,8 +243,7 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
         if (current === "missing") etag = null;
         else if (current !== "same") integrate(fetchedOf(current));
       } else if ("refused" in put) {
-        const kind = goneOfProblem(put.refused);
-        if (kind) markGone(kind);
+        if (goneOfProblem(put.refused)) fail(new ProblemError(put.refused));
         else connection.fail(put.refused, true);
       } else {
         etag = put.etag;
@@ -294,7 +255,7 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
         writeCache();
       }
     } catch (error) {
-      failed(error);
+      fail(error);
     } finally {
       inFlight = false;
       channel.report();
@@ -307,7 +268,7 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
    * capabilities yet (loaded while the backend was unreachable) it reconnects first.
    */
   const poll = async (): Promise<void> => {
-    if (inFlight || gone) return;
+    if (inFlight || gone()) return;
     if (!transport.ready()) return reconnect();
     try {
       const got = await getChanged();
@@ -319,28 +280,15 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
         integrate(got);
       }
     } catch (error) {
-      failed(error);
+      fail(error);
     }
     channel.report();
     void push();
   };
 
-  const reconnect = async () => {
-    if (!transport.ready()) {
-      try {
-        await transport.connect();
-      } catch (error) {
-        connection.failed(error);
-        channel.report();
-        return;
-      }
-    }
-    await poll();
-  };
-
   /** A local state: pending until a PUT stores it. */
   const save = (state: Persisted) => {
-    if (gone || channel.hold(state)) return;
+    if (gone() || channel.hold(state)) return;
     if (replacing !== null && replacing === pending) replacing = state;
     app = state;
     pending = state;
@@ -370,12 +318,12 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
           }
           writeCache();
         } catch (error) {
-          failed(error);
+          fail(error);
         }
       } else {
         connection.failed(capsError);
       }
-      if (gone) {
+      if (gone()) {
         app = null;
         channel.report();
         return null;

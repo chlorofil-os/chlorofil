@@ -9,16 +9,18 @@ import {
   type TileShape,
   tileSizeClass,
 } from "@/core";
-import { useCapabilities, useCardTypesRevision, useWorkspace } from "@/bindings/react";
+import { useCapabilities, useCardTypesRevision, useIsDocked, useWorkspace } from "@/bindings/react";
 import type { CardActions } from "@/components/cardActions";
 import { useExitCopy, useTitleBinding } from "@/components/hooks";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { typeIconFor } from "@/components/typeIcon";
+import { useCardMenuTriggers } from "@/components/useLongPress";
 import { EditableText } from "@/components/ui";
 import {
   cardToolbar,
   dockedTileTitle,
   focusRing,
+  nestRing,
   tile,
   tileBody,
   tileCount,
@@ -27,6 +29,7 @@ import {
   tileHeader,
   tileShapeFrame,
   tileTitle,
+  trashRing,
 } from "@/shell-common/classes";
 import { tileShapeAttrsOf, tileSpanStyleOf } from "@/shell-common/tiles";
 import { inSelection } from "@/shell-common/selection";
@@ -37,7 +40,7 @@ import { IconGrid } from "./CardIcon";
 import { CardMenuButton, CardToolbar } from "./CardToolbar";
 import { TileResizeHandle } from "./TileResizeHandle";
 import { TrashDropOverlay } from "./TrashDropOverlay";
-import { NEST_RING, TRASH_RING, useTileDrag } from "./useTileDrag";
+import { useTileDrag } from "./useTileDrag";
 
 interface CardThumbnailProps {
   node: CardNode;
@@ -71,21 +74,10 @@ function spanProps(cols: number, rows: number) {
 }
 
 /**
- * A child of the focused card (spec 02-card-types §1: card size is derived from depth relative to
- * the focused card, never stored; full = the stage, thumbnail = its children, icon =
- * grandchildren). The tile is the focus target when zooming out of this card (spec 05-shell §2.1).
- * It is a drag source while the card may move, and a drop target (spec 03-views §4: edges reorder,
- * middle nests, with the accent ring). One bar (decision 181): icon, subtle number, summary badge,
- * the editable title, the rollup count (live children) and the toolbar; no footer. Presses that
- * begin on the title or an input never start an HTML5 drag of the tile. No UUID line: the UUID is
- * the number's tooltip (spec 02-card-types §1). The body is the type's thumbnail view (spec
- * 02-card-types §1.1): it gets a `ThumbnailContext` (summary, no data, `tile` its span and view
- * box, decision 215), and the shell's child icons that fit the tile when it asks. Its box follows
- * its span (`cols` × `rows`, decision 211; `data-tile-span` "2x3", `data-tile-size` the size
- * class). Numbers and the UUID tooltip follow the shell's `chrome` and the type's `display` (spec
- * 05-shell §4.1). A card in the multi-selection (`ui.selection`) marks its tile `data-selected`
- * (spec 03-views §3.3, decision 201). In a tile grid that lets it be resized, the corner resize
- * handle (`TileResizeHandle`, spec 05-shell §1.6).
+ * A child of the focused card (spec 02-card-types §1): its frame with one bar over the type's
+ * thumbnail view. The tile takes focus when the stage zooms out of this card (spec 05-shell §2.1).
+ * A drag source and drop target (spec 03-views §4), but a press that begins on the title or an
+ * input never starts a drag. The UUID is only the number's tooltip.
  */
 export const CardThumbnail = memo(function CardThumbnail({
   node,
@@ -110,10 +102,8 @@ export const CardThumbnail = memo(function CardThumbnail({
   const pressOnNoDrag = useRef(false);
   const frameRef = useRef<HTMLElement>(null);
   useExitCopy(frameRef);
-  const { movable, menuTriggers, dragging, nesting, trashing, source, target } = useTileDrag(
-    node,
-    actions,
-  );
+  const menuTriggers = useCardMenuTriggers(node.id, actions);
+  const { movable, dragging, nesting, trashing, source, target } = useTileDrag(node, actions);
   const selected = useInSelection(node.id);
   const span = useMemo(
     () => ({ cols, rows, shape, ...(breakpoint ? { breakpoint } : {}) }),
@@ -134,8 +124,8 @@ export const CardThumbnail = memo(function CardThumbnail({
         tileFrame,
         tileGridItem,
         tileShapeFrame[shape],
-        nesting && NEST_RING,
-        trashing && TRASH_RING,
+        nesting && nestRing,
+        trashing && trashRing,
         className,
       )}
       draggable={movable}
@@ -162,7 +152,6 @@ export const CardThumbnail = memo(function CardThumbnail({
           numberId={numberId}
           uid={uid}
           cardId={node.id}
-          fixed
           subtle
           danger={trashing}
         />
@@ -228,15 +217,10 @@ function RollupCount({ n, strings }: { n: number; strings: ShellStrings }) {
 
 /**
  * The docked card's tile in its parent's grid (spec 05-shell §1.4): a placeholder, never a second
- * live view. Its frame keeps the thumbnail's size and its one bar (number and title, not editable);
- * the body (dimmed, a "Docked" badge)
- * is a button that moves keyboard focus into the dock (`workspace.nav.focus` on the docked card);
- * the card menu (button, right-click, long press) offers Undock. A drop target like a thumbnail
- * (edges reorder beside its slot, middle nests into the docked card, a docked trash takes the whole
- * tile), never a drag source: Undock takes it out; Move re-parents it and it stays docked (plan
- * decision 94).
+ * live view; its body is a button that moves focus into the dock. A drop target like a thumbnail,
+ * never a drag source: Undock takes it out.
  */
-export const DockedTile = memo(function DockedTile({
+const DockedTile = memo(function DockedTile({
   node,
   number,
   actions,
@@ -250,7 +234,8 @@ export const DockedTile = memo(function DockedTile({
   const uid = showsCardId(config, node) ? node.id : undefined;
   const titleId = useId();
   const badgeId = useId();
-  const { menuTriggers, nesting, trashing, target } = useTileDrag(node, actions);
+  const menuTriggers = useCardMenuTriggers(node.id, actions);
+  const { nesting, trashing, target } = useTileDrag(node, actions);
   const frameRef = useRef<HTMLElement>(null);
   useExitCopy(frameRef);
   const selected = useInSelection(node.id);
@@ -269,22 +254,15 @@ export const DockedTile = memo(function DockedTile({
         tileFrame,
         tileGridItem,
         "bg-muted/40",
-        nesting && NEST_RING,
-        trashing && TRASH_RING,
+        nesting && nestRing,
+        trashing && trashRing,
         className,
       )}
       {...menuTriggers}
       {...target}
     >
       <header className={tileHeader}>
-        <CardLeading
-          Icon={typeIconFor(node)}
-          number={shown}
-          uid={uid}
-          fixed
-          subtle
-          danger={trashing}
-        />
+        <CardLeading Icon={typeIconFor(node)} number={shown} uid={uid} subtle danger={trashing} />
         <span id={titleId} data-tile-title="" className={dockedTileTitle}>
           {node.title}
         </span>
@@ -318,3 +296,9 @@ export const DockedTile = memo(function DockedTile({
     </article>
   );
 });
+
+/** A child's tile: its thumbnail, or the placeholder while it is docked. */
+export function ChildTile(props: CardThumbnailProps) {
+  const Tile = useIsDocked(props.node.id) ? DockedTile : CardThumbnail;
+  return <Tile {...props} />;
+}

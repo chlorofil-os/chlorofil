@@ -1,17 +1,8 @@
 /**
- * The Settings dialog (spec 05-shell §4.4), `<chlorofil-lit-settings-dialog>`, opened by
- * `ui.settings.open`, as the Solid shell's `SettingsDialog`, `FieldRow`, `SettingsView`, fields.ts
- * and dialogs.ts `useCardSettings`: the fixed rows of shell-common/settings.ts (the UUID with a
- * Copy card ID button that reads "Copied" for 2s), the runtime fields form while a schema applies
- * (spec 03-views §3.4, `<chlorofil-lit-fields-form>`), then the type's
- * `views.settings` (its worded one, if any) mounted in a `data-chlorofil-card` box
- * (`<chlorofil-lit-settings-view>`; a view that fails shows its message). Closes on Escape, the
- * backdrop or Close (focused first); focus returns to where it was. A card that is gone draws
- * nothing. A field row is a checkbox, select (an enum), number, date or text input labelled by
- * the field: a select, checkbox or date commits at once, text and number on Enter or blur; the
- * typed value is checked against the schema first (`parseFieldInput`), then saved by the one
- * `workspace.card.setData` (`fieldsCall`); a refusal keeps the draft and shows under it
- * (`aria-invalid`, `aria-describedby`). Read-only cards disable it.
+ * The Settings dialog (spec 05-shell §4.4), `<chlorofil-lit-settings-dialog>`: the card's fixed rows
+ * with Copy card ID, the runtime fields form while a schema applies (spec 03-views §3.4) and the
+ * type's Settings view. A field row's select, checkbox or date commits at once, text and number on
+ * Enter or blur; a refusal shows under it.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -19,32 +10,35 @@ import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   type CardId,
-  cardTypeStatus,
   type CardView,
   type FullContext,
-  getCardType,
   type Lazy,
   messageOf,
   selectNode,
   type WorkspaceState,
 } from "@/core";
 import { copyText } from "@/core/browser/history";
-import { WorkspaceController } from "@/bindings/lit";
+import { ControllerState, WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
-import { callUi } from "@/shell-common/controller";
-import { type FieldControl, fieldForm, fieldsCall, parseFieldInput } from "@/shell-common/fields";
+import { type FieldControl, fieldForm } from "@/shell-common/fields";
 import { textOf } from "@/shell-common/layouts";
 import { settingsRows, settingsTitle } from "@/shell-common/settings";
-import { resultText } from "@/shell-common/strings";
 import { mountCardView } from "@/shell-common/viewMount";
-import { wordedViewsOf } from "@/shell-common/wordedViews";
+import { settingsViewOf } from "@/shell-common/settingsView";
+import {
+  createFieldRowController,
+  type FieldRowController,
+  type FieldRowSnapshot,
+} from "@/shell-common/fieldRowController";
 import { iconButton } from "./controls";
-import { Flash, inputChecked, inputValue, textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputChecked, inputValue } from "@/shell-common/inputEvents";
+import { Flash } from "./dialogState";
 import { ShellElement, uniqueId } from "./element";
 import { CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
-import { VIEW_BOX } from "./CardView";
+import { VIEW_BOX } from "@/shell-common/cardViewParts";
 import { fieldsFormInto } from "./FieldsForm";
 import { LazyView } from "./views";
 
@@ -88,8 +82,7 @@ export class LitSettingsDialog extends ShellElement {
     const { config } = shell.context;
     const { strings } = config;
     const rows = settingsRows(config, state.tree, node);
-    const def = cardTypeStatus(node) === "ok" ? getCardType(node.type) : undefined;
-    const view = def && (wordedViewsOf(def)?.(strings).settings ?? def.views.settings);
+    const view = settingsViewOf(node, strings);
     const copied = this.copied.on;
     const content = html`<h2 id=${this.titleId} class="text-lg font-semibold text-foreground">
         ${settingsTitle(node)}
@@ -244,51 +237,34 @@ export class LitFieldRow extends ShellElement {
     cardId: { attribute: false },
     control: { attribute: false },
     readOnly: { attribute: false },
-    draft: { state: true },
-    message: { state: true },
   };
 
   declare shell: LitShell;
   declare cardId: CardId;
   declare control: FieldControl;
   declare readOnly: boolean | undefined;
-  declare draft: string | boolean | null;
-  declare message: string;
+  private row: FieldRowController | undefined;
+  private view: ControllerState<FieldRowSnapshot> | undefined;
   private readonly fieldId = uniqueId();
 
-  constructor() {
-    super();
-    this.draft = null;
-    this.message = "";
-  }
-
-  private commit(raw: string | boolean): void {
-    const { context } = this.shell;
-    this.draft = null;
-    const node = selectNode(context.store.getState().tree, this.cardId);
-    if (!node) return;
-    const now = this.control;
-    const parsed = parseFieldInput(now, raw, context.config.strings);
-    if ("message" in parsed) {
-      this.draft = raw;
-      this.message = parsed.message;
-      return;
+  override connectedCallback(): void {
+    if (!this.row) {
+      this.row = createFieldRowController(this.shell.context, this.cardId, () => this.control);
+      this.view = new ControllerState(this, this.row);
     }
-    const call = fieldsCall(node, { [now.field.name]: parsed.value });
-    void callUi(context, call.tool, call.args).then((result) => {
-      this.message = result.isError ? (resultText(context.config.strings, result) ?? "") : "";
-      if (result.isError) this.draft = raw;
-    });
+    super.connectedCallback();
   }
 
-  protected override render(): TemplateResult {
-    const control = this.control;
-    const id = this.fieldId;
-    const value = this.draft ?? control.value;
+  protected override render(): TemplateResult | typeof nothing {
+    const { control, row, fieldId: id } = this;
+    const view = this.view?.value;
+    if (!row || !view) return nothing;
+    const { draft, message: msg } = view;
+    const value = draft ?? control.value;
     const text = typeof value === "string" ? value : "";
     const disabled = this.readOnly ?? false;
-    const invalid = this.message ? "true" : nothing;
-    const described = this.message ? `${id}-message` : nothing;
+    const invalid = msg ? "true" : nothing;
+    const described = msg ? `${id}-message` : nothing;
     const name = control.field.name;
     let body: TemplateResult;
     if (control.control === "checkbox") {
@@ -303,7 +279,7 @@ export class LitFieldRow extends ShellElement {
           aria-invalid=${invalid}
           aria-describedby=${described}
           @change=${(event: Event) => {
-            this.commit(inputChecked(event));
+            row.commit(inputChecked(event));
           }}
         />
         ${control.field.label}
@@ -320,7 +296,7 @@ export class LitFieldRow extends ShellElement {
           aria-invalid=${invalid}
           aria-describedby=${described}
           @change=${(event: Event) => {
-            this.commit(inputValue(event));
+            row.commit(inputValue(event));
           }}
         >
           ${control.field.required
@@ -349,18 +325,16 @@ export class LitFieldRow extends ShellElement {
           aria-invalid=${invalid}
           aria-describedby=${described}
           @input=${(event: Event) => {
-            this.draft = inputValue(event);
-            if (control.control === "date") this.commit(inputValue(event));
+            row.input(inputValue(event));
           }}
           @blur=${(event: Event) => {
-            if (this.draft !== null) this.commit(inputValue(event));
+            row.blur(inputValue(event));
           }}
           @keydown=${(event: KeyboardEvent) => {
-            if (event.key === "Enter") this.commit(inputValue(event));
+            if (event.key === "Enter") row.commit(inputValue(event));
           }}
         />`;
     }
-    const msg = this.message;
     return html`<div class="flex flex-col gap-1">
       ${body}
       ${msg

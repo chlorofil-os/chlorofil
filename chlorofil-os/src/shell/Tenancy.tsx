@@ -1,7 +1,6 @@
-import { type FormEvent, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
-import { useCommandRegistry, useControllerSnapshot, useWorkspaces } from "@/bindings/react";
+import { type FormEvent, useId, useMemo, useState } from "react";
+import { useCommandRegistry, useControllerSnapshot, useControllerStart } from "@/bindings/react";
 import { Button, Modal } from "@/components/ui";
-import type { WorkspacesState } from "@/core";
 import { cn } from "@/lib/cn";
 import {
   buttonBase,
@@ -23,19 +22,7 @@ import {
   openTenant,
   tenantChoices,
 } from "@/shell-common/tenancy";
-
-const NO_STATE = (): (() => void) => () => undefined;
-
-/** The root state of the workspaces, re-rendering on every change; null without them. */
-function useWorkspacesState(): WorkspacesState | null {
-  const { workspaces } = useWorkspaces();
-  const root = workspaces?.root;
-  return useSyncExternalStore(
-    root?.subscribe ?? NO_STATE,
-    () => root?.getState() ?? null,
-    () => root?.getState() ?? null,
-  );
-}
+import { useWorkspacesHandle, useWorkspacesState } from "./useWorkspacesHandle";
 
 /**
  * The tenant picker (spec 05-shell §1.3, decision 317): a `select` of the tenants, the active one
@@ -43,8 +30,7 @@ function useWorkspacesState(): WorkspacesState | null {
  */
 export function TenantPicker({ strings }: { strings: ShellStrings }) {
   const registry = useCommandRegistry();
-  const state = useWorkspacesState();
-  const tenants = state ? tenantChoices(state) : null;
+  const tenants = tenantChoices(useWorkspacesState());
   if (!tenants) return null;
   return (
     <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -72,24 +58,12 @@ export function TenantPicker({ strings }: { strings: ShellStrings }) {
  */
 export function MembersPanel({ strings }: { strings: ShellStrings }) {
   const registry = useCommandRegistry();
-  const { workspaces } = useWorkspaces();
+  const { root } = useWorkspacesHandle();
   const controller = useMemo(
-    () => (workspaces ? createMembersController(registry, workspaces.root, strings) : null),
-    [registry, workspaces, strings],
+    () => createMembersController(registry, root, strings),
+    [registry, root, strings],
   );
-  useEffect(() => controller?.start(), [controller]);
-  if (!controller) return null;
-  return <MembersView controller={controller} strings={strings} />;
-}
-
-/** The Members tab's view of one controller. */
-function MembersView({
-  controller,
-  strings,
-}: {
-  controller: ReturnType<typeof createMembersController>;
-  strings: ShellStrings;
-}) {
+  useControllerStart(controller);
   const view = useControllerSnapshot(controller);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string | null>(null);
@@ -214,10 +188,9 @@ function MembersView({
  */
 export function EmptyTenantDialog({ strings }: { strings: ShellStrings }) {
   const registry = useCommandRegistry();
-  const state = useWorkspacesState();
   const titleId = useId();
   const [title, setTitle] = useState("");
-  const view = state ? emptyTenantView(state, strings) : null;
+  const view = emptyTenantView(useWorkspacesState(), strings);
   if (!view) return null;
   return (
     <Modal

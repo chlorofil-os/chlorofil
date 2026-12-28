@@ -14,11 +14,9 @@ import {
   ACTIVITY_TYPE,
   type ActivityEntry,
   type ActivityFeed,
-  type CardTypeDef,
   type CardView,
   type FullContext,
   getCardType,
-  isPlainObject,
   isRefusal,
   type ThumbnailContext,
 } from "@/core";
@@ -27,20 +25,11 @@ import { ACTIVITY_LIMIT } from "@/shell-common/activity";
 import { focusRing, rowListActions, rowListItem, rowListText } from "@/shell-common/classes";
 import { textButton } from "@/shell-common/dialog";
 import { h, iconElement, reconcile } from "@/shell-common/dom";
-import {
-  counted,
-  DEFAULT_SHELL_STRINGS,
-  localDateTime,
-  refusalText,
-  type ShellStrings,
-} from "@/shell-common/strings";
+import { counted, localDateTime, refusalText, type ShellStrings } from "@/shell-common/strings";
 import { fitCount, tileHasRoom } from "@/shell-common/tiles";
-import { registerWordedViews, type WordedViews } from "@/shell-common/wordedViews";
-import { iconEmptyState, oncePerStrings } from "./drawn";
+import type { WordedViews } from "@/shell-common/wordedViews";
+import { iconEmptyState, type NoData, oncePerStrings, systemCard } from "./drawn";
 import { INLINE_ICONS } from "./inlineIcons";
-
-/** The activity card's data: none; the changes come from the shell's feed. */
-export type ActivityData = Readonly<Record<string, never>>;
 
 /** The tile's count line (20px and a 4px gap) and an entry's two lines (20 + 16px, 4px apart). */
 const ACTIVITY_COUNT = 24;
@@ -254,9 +243,9 @@ function rowKey(ctx: FullContext, strings: ShellStrings, entry: ActivityEntry): 
  * Full view: the newest changes as rows (the trash's row style), or the empty state; nothing until
  * the first read. A refused Undo shows its reason above the list.
  */
-const activityFull = (strings: ShellStrings): CardView<FullContext<ActivityData>> => ({
+const activityFull = (strings: ShellStrings): CardView<FullContext<NoData>> => ({
   mount(container, first) {
-    let ctx: FullContext<ActivityData> = first;
+    let ctx: FullContext<NoData> = first;
     let entries: readonly ActivityEntry[] | null = null;
     const error = h("p", {
       "aria-live": "polite",
@@ -324,29 +313,14 @@ const activityFull = (strings: ShellStrings): CardView<FullContext<ActivityData>
   },
 });
 
-/** The activity views worded by `strings`, made once per strings object (the host picks them). */
-export const activityViews: WordedViews<ActivityData> = oncePerStrings((strings) => ({
+const activityViews: WordedViews<NoData> = oncePerStrings((strings) => ({
   thumbnail: activityThumbnail(strings),
   full: activityFull(strings),
 }));
 
-/**
- * A singleton without children that stays where it is made (`canMoveOut` off) and is not copied;
- * its summary is the label only, so it adds nothing to a rollup.
- */
-export const activityType: CardTypeDef<ActivityData> = {
-  type: ACTIVITY_TYPE,
-  label: "Activity",
-  icon: { name: "history" },
-  defaultData: () => ({}),
-  isValid: (data: unknown): data is ActivityData =>
-    isPlainObject(data) && Object.keys(data).length === 0,
-  acceptsChildren: false,
-  singleton: true,
-  defaultCapabilities: { canMoveOut: false, canCopy: false },
-  suggestTitle: () => "Activity",
-  summarize: () => ({ text: "Recent changes" }),
-  views: activityViews(DEFAULT_SHELL_STRINGS),
-};
-
-registerWordedViews(activityType, activityViews);
+/** Its summary is the label only, so it adds nothing to a rollup. */
+export const activityType = systemCard(
+  { type: ACTIVITY_TYPE, label: "Activity", icon: { name: "history" } },
+  activityViews,
+  () => ({ text: "Recent changes" }),
+);

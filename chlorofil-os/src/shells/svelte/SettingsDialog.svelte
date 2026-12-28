@@ -7,7 +7,8 @@
    * or Close (focused first); focus returns to where it was. A card that is gone draws nothing.
    */
   import type { CardId } from "@/core";
-  import { useCardSettings, textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
+  import { useCardSettings } from "./dialogs.svelte";
   import type { SvelteShell } from "./shell";
   import FieldsForm from "./FieldsForm.svelte";
   import IconButton from "./IconButton.svelte";

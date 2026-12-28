@@ -18,14 +18,13 @@ import { computed, type PropType, ref, shallowRef, useId } from "vue";
 import { type CardNode, messageOf, type TileSpan } from "@/core";
 import { cn } from "@/lib/cn";
 import { buttonBase, buttonVariant } from "@/shell-common/classes";
-import { fill } from "@/shell-common/strings";
+import { pickEntries, VIEW_BOX, viewNotice } from "@/shell-common/cardViewParts";
 import { invalidDataView } from "@/shell-common/invalidData";
 import { type HostSize, viewSourceOf } from "@/shell-common/viewMount";
-import { confirmShown, pickKey, pickLabelOf, selectedPickKey } from "@/shell-common/viewPrompts";
-import type { MenuEntry } from "./menu";
+import { confirmShown, pickLabelOf, selectedPickKey } from "@/shell-common/viewPrompts";
 import type { VueShell } from "./shell";
 import { useCardTypesRevision } from "./tiles";
-import { useLoadedView, useMountedView, useRecommended, VIEW_BOX } from "./views";
+import { useLoadedView, useMountedView, useRecommended } from "./views";
 import ConfirmDialog from "./ConfirmDialog.vue";
 import FieldsForm from "./FieldsForm.vue";
 import Icon from "./Icon.vue";
@@ -81,27 +80,7 @@ const { layouts, tiles, forms, icons, tileBox, shown, confirmAsk, pickAsk } = us
 const suggested = useRecommended(props.shell, props.node.id, shown);
 const placement = computed(() => (withActions ? suggested.placement() : null));
 const empty = computed(() => placement.value === "empty");
-const notice = computed(() => {
-  const at = source.value;
-  if (at.kind === "unknown") {
-    const type = props.node.type;
-    return {
-      icon: "file-question",
-      title: fill(strings.unknownTypeTitle, { type }),
-      body: props.size === "full" ? fill(strings.unknownTypeBody, { type }) : "",
-      tone: "text-muted-foreground",
-    };
-  }
-  if (at.kind === "invalid" && props.size !== "full") {
-    return {
-      icon: "file-warning",
-      title: strings.invalidDataTitle,
-      body: "",
-      tone: "text-destructive",
-    };
-  }
-  return null;
-});
+const notice = computed(() => viewNotice(source.value, props.node.type, props.size, strings));
 const reload = () => {
   thrown.value = null;
   attempt.value += 1;
@@ -110,20 +89,6 @@ const confirming = computed(() =>
   confirmAsk.value ? confirmShown(strings, confirmAsk.value.request) : null,
 );
 const pickMenuId = useId();
-const pickEntries = computed((): readonly MenuEntry[] => {
-  const ask = pickAsk.value;
-  if (!ask) return [];
-  return ask.options.items.map((item, i) => ({
-    kind: "item",
-    key: pickKey(i),
-    label: item.label,
-    role: "menuitemradio",
-    checked: item.value === ask.options.selected,
-    ...(item.description ? { description: item.description } : {}),
-    ...(item.disabled ? { disabled: true } : {}),
-    onSelect: () => ask.answer(item.value),
-  }));
-});
 const pickClosed = (reason: string) => {
   if (reason !== "select") pickAsk.value?.answer(null);
 };
@@ -212,7 +177,7 @@ const pickClosed = (reason: string) => {
     :id="pickMenuId"
     :key="pickAsk.key"
     :label="pickLabelOf(strings, pickAsk.options)"
-    :entries="pickEntries"
+    :entries="pickEntries(pickAsk)"
     :anchor="pickAsk.anchor"
     :initial-key="selectedPickKey(pickAsk.options)"
     :opener="pickAsk.anchor"

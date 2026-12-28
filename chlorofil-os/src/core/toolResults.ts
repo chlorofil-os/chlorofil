@@ -4,7 +4,7 @@
  */
 import type { ToolFile, ToolFileData, ToolResult } from "./commandTypes";
 import { isPlainObject, type JsonObject, type JsonValue } from "./jsonSchema";
-import { messageOf, type Refusal, refusalContent, refuse } from "./refusal";
+import { isRefusal, messageOf, type Refusal, refusalContent, refuse } from "./refusal";
 
 /**
  * Business-logic failure inside a handler: becomes `isError: true` with the reason as text and
@@ -18,6 +18,12 @@ export class ToolError extends Error {
     super(refusal.reason);
     this.refusal = refusal;
   }
+}
+
+/** `value`, for a handler: a refusal is thrown as its `ToolError`. */
+export function must<T>(value: T | Refusal): T {
+  if (isRefusal(value)) throw new ToolError(value);
+  return value;
 }
 
 /**

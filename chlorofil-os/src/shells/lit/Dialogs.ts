@@ -16,7 +16,7 @@
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
-import { type CardNode, type ConfirmRequest, selectTrashItems } from "@/core";
+import type { CardNode, ConfirmRequest } from "@/core";
 import { ControllerState, WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { fieldInput, focusRing, scrollArea } from "@/shell-common/classes";
@@ -26,13 +26,9 @@ import type { ManageWorkspaces } from "@/shell-common/nativeShell";
 import type { InboxSnapshot } from "@/shell-common/inboxController";
 import type { InboxModel } from "@/shell-common/notifications";
 import { emptyTrashConfirm, type ShellStrings } from "@/shell-common/strings";
-import {
-  confirmDialog,
-  noticeDialog,
-  selectInput,
-  textButton,
-  toolConfirmText,
-} from "./dialogState";
+import { textButton, toolConfirmText, trashCounts } from "@/shell-common/dialogParts";
+import { selectInput } from "@/shell-common/inputEvents";
+import { confirmDialog, noticeDialog } from "./dialogState";
 import { ShellElement, uniqueId } from "./element";
 import type { LitModalDialog } from "./ModalDialog";
 import { Listen } from "./reactive";
@@ -218,7 +214,7 @@ export class LitDialogs extends ShellElement {
 
   private toolConfirm(request: ConfirmRequest, strings: ShellStrings): unknown {
     const { dialogs } = this.shell;
-    const text = toolConfirmText(this.shell, request);
+    const text = toolConfirmText(this.shell.context, request);
     const details = html`<details class="mt-3">
       <summary
         class=${cn(
@@ -315,13 +311,12 @@ ${this.showAll ? text.full : text.short}</pre
       });
     }
     if (open.emptyTrash) {
-      const items = selectTrashItems(tree);
-      const links = items.reduce((sum, item) => sum + item.refs, 0);
+      const { n, links } = trashCounts(tree);
       out.push({
         key: "emptyTrash",
         view: () =>
           confirmDialog({
-            ...emptyTrashConfirm(strings, items.length, links),
+            ...emptyTrashConfirm(strings, n, links),
             destructive: true,
             cancelLabel: strings.cancel,
             onCancel: () => {
@@ -361,6 +356,7 @@ ${this.showAll ? text.full : text.short}</pre
         view: () =>
           html`<chlorofil-lit-share-dialog
             .shell=${shell}
+            .share=${share}
             .cardId=${shareId}
             .onClose=${() => {
               dialogs.close("share");

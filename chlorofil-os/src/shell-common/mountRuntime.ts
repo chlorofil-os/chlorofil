@@ -1,10 +1,7 @@
 /**
- * The framework-free half of a shell's public mount (spec 09-architecture §5, §5.1, decision 175),
- * shared by `mountChlorofil` (React, mount.tsx) and the native shells' mounts (decision 222): the
- * type registration and root check, the boot, the page holds and their leave guard, the mount
- * element's custom properties (motion scale, tile geometry, scrollbar width), the debug modes, the
- * assistant source with its dev stub override, the `ChlorofilMount` handle and, in dev builds,
- * `window.__chlorofil`. The shell renders on top of it and hands over its own teardown.
+ * The framework-free half of a shell's public mount (spec 09-architecture §5, §5.1), shared by
+ * `mountChlorofil` and the native shells' mounts. The shell renders on top of it and hands over its own
+ * teardown.
  */
 import {
   type CommandRegistry,
@@ -67,7 +64,7 @@ export interface ChlorofilMount {
 }
 
 /** What a shell renders with, and the handle its mount returns. */
-export interface MountRuntime {
+interface MountRuntime {
   readonly handle: ChlorofilMount;
   /** Boots once (`createBoot`); the same promise on every call while it succeeds. */
   readonly boot: () => Promise<Boot>;
@@ -78,7 +75,7 @@ export interface MountRuntime {
 }
 
 /** What the shell gives the runtime. */
-export interface MountShell {
+interface MountShell {
   /** Registers the shell's built-in types for these options; returns their removal. */
   readonly registerTypes: (options: BootOptions) => () => void;
   /** Removes the rendered shell; called once, by `unmount()`, before the boot is disposed. */
@@ -104,17 +101,6 @@ export function createMountRuntime(
   options: MountOptions,
   shell: MountShell,
 ): MountRuntime {
-  const {
-    layout: _layout,
-    chrome: _chrome,
-    strings: _strings,
-    sandboxOrigin: _sandboxOrigin,
-    onError: _onError,
-    motionScale,
-    locale: _locale,
-    assistant: _assistant,
-    ...bootOptions
-  } = options;
   const override = import.meta.env.DEV ? createValue<ModelProvider | null>(null) : undefined;
   let booted: Boot | undefined;
   const optionsOf = assistantSourceOptions(
@@ -127,13 +113,13 @@ export function createMountRuntime(
     },
     override,
   };
-  const unregisterTypes = shell.registerTypes(bootOptions);
-  const problem = rootTypeProblem(bootOptions);
+  const unregisterTypes = shell.registerTypes(options);
+  const problem = rootTypeProblem(options);
   if (problem) {
     unregisterTypes();
     throw new Error(problem);
   }
-  const bootOnce = createBoot(bootOptions);
+  const bootOnce = createBoot(options);
   let unmounted = false;
   const holds = createPageHolds();
   const taken = new Set<PageHold>();
@@ -143,7 +129,6 @@ export function createMountRuntime(
   const ready = new Promise<void>((resolve) => {
     markReady = resolve;
   });
-  let readying = false;
   const boot = () =>
     bootOnce().then((loaded) => {
       booted = loaded;
@@ -152,16 +137,13 @@ export function createMountRuntime(
         return loaded;
       }
       stopDebug ??= followDebugModes(loaded.store, element, element.ownerDocument.body);
-      if (!readying) {
-        readying = true;
-        void whenReady(loaded.store).then(() => {
-          if (!unmounted) markReady();
-        });
-      }
+      void whenReady(loaded.store).then(() => {
+        if (!unmounted) markReady();
+      });
       return loaded;
     });
-  const clearMotion = applyMotionScale(element, motionScale);
-  const clearTiles = applyTileGeometry(element, tileConfigOf(bootOptions.tiles));
+  const clearMotion = applyMotionScale(element, options.motionScale);
+  const clearTiles = applyTileGeometry(element, tileConfigOf(options.tiles));
   const clearScrollbar = applyScrollbarWidth(element);
   const handle: ChlorofilMount = {
     get store() {

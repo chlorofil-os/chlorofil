@@ -23,13 +23,13 @@ import {
   queryCards,
   queryProblem,
 } from "../query";
-import { isRefusal, refuse, type Refusal } from "../refusal";
+import { invalidArguments, type Refusal } from "../refusal";
 import { selectNode } from "../selectors";
-import { ToolError } from "../toolResults";
+import { must } from "../toolResults";
 import { CARD_ID, cardExists, READ_ONLY } from "./common";
 
 /** A CSV column (decision 167): a field, or the item's location, and its header. */
-export type QueryColumn = { readonly label?: string } & (FieldRef | { readonly location: true });
+type QueryColumn = { readonly label?: string } & (FieldRef | { readonly location: true });
 
 const COLUMNS = {
   type: "array",
@@ -59,7 +59,7 @@ function columnsProblem(columns: readonly Readonly<Record<string, unknown>>[]): 
   );
   if (at < 0) return true;
   const details = `columns/${at} must name exactly one of fact, meta and location`;
-  return refuse("invalidArguments", `Invalid arguments: ${details}`, { details });
+  return invalidArguments(details);
 }
 
 const DEFAULT_COLUMNS: readonly QueryColumn[] = [
@@ -92,7 +92,7 @@ function cellOf(tree: CardNode, item: CardRead, column: QueryColumn): JsonValue 
  * Query `items` of `tree` as CSV (decision 167): a header row, then one row per item, in the
  * query's order; `columns` default to `defaultColumns`.
  */
-export function queryCsv(
+function queryCsv(
   tree: CardNode,
   items: readonly CardRead[],
   columns?: readonly QueryColumn[],
@@ -136,8 +136,7 @@ export function registerQueryTool(registry: CommandRegistry): (() => void)[] {
         const scope = cardId ?? env.scope ?? ROOT_ID;
         const { tree } = env.state;
         const limited = format && query.limit === undefined ? { limit: MAX_QUERY_LIMIT } : {};
-        const result = queryCards(tree, scope, { ...query, ...limited } as CardQuery);
-        if (isRefusal(result)) throw new ToolError(result);
+        const result = must(queryCards(tree, scope, { ...query, ...limited } as CardQuery));
         const read = ({ meta, summary, location }: CardRead) => ({ meta, summary, location });
         const items = result.items.map(read);
         const groups = result.groups?.map((g) => ({ value: g.value, items: g.items.map(read) }));

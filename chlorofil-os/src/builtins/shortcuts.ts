@@ -11,10 +11,8 @@
  * 05-shell §1.2), with the platform's modifier names.
  */
 import {
-  type CardTypeDef,
   type CardView,
   type FullContext,
-  isPlainObject,
   isRefusal,
   SHORTCUTS_TYPE,
   type ThumbnailContext,
@@ -24,11 +22,8 @@ import { h } from "@/shell-common/dom";
 import { type ShortcutRow, shortcutSections } from "@/shell-common/shortcuts";
 import { counted, DEFAULT_SHELL_STRINGS, fill, type ShellStrings } from "@/shell-common/strings";
 import { fitCount } from "@/shell-common/tiles";
-import { registerWordedViews, type WordedViews } from "@/shell-common/wordedViews";
-import { drawnView, oncePerStrings } from "./drawn";
-
-/** The shortcuts card's data: none; the rows come from the shell's keymap. */
-export type ShortcutsData = Readonly<Record<string, never>>;
+import type { WordedViews } from "@/shell-common/wordedViews";
+import { drawnView, type NoData, oncePerStrings, systemCard } from "./drawn";
 
 /**
  * How many rows the tile lists without a `ctx.tile`: what fills a 288×320 tile under the count
@@ -159,7 +154,7 @@ function shortcutList(strings: ShellStrings): HTMLElement {
  * with its rows (up to a readable maximum width); labels wrap, chords stay on one line. A refused
  * switch shows the device's setting again.
  */
-const shortcutsFull = (strings: ShellStrings): CardView<FullContext<ShortcutsData>> => ({
+const shortcutsFull = (strings: ShellStrings): CardView<FullContext<NoData>> => ({
   mount(container, first) {
     let ctx = first;
     const box = h("input", { type: "checkbox", "data-single-keys": "", class: fieldCheckbox });
@@ -200,8 +195,7 @@ const shortcutsFull = (strings: ShellStrings): CardView<FullContext<ShortcutsDat
   },
 });
 
-/** The shortcuts views worded by `strings`, made once per strings object (the host picks them). */
-export const shortcutsViews: WordedViews<ShortcutsData> = oncePerStrings((strings) => ({
+const shortcutsViews: WordedViews<NoData> = oncePerStrings((strings) => ({
   thumbnail: shortcutsThumbnail(strings),
   full: shortcutsFull(strings),
 }));
@@ -216,29 +210,15 @@ function shortcutCount(): number {
   return rowCount;
 }
 
-/**
- * A singleton without children that stays where it is made (`canMoveOut` off) and is not copied;
- * its summary is the row count only ("N shortcuts"), with no facts.
- */
-export const shortcutsType: CardTypeDef<ShortcutsData> = {
-  type: SHORTCUTS_TYPE,
-  label: DEFAULT_SHELL_STRINGS.shortcutsTitle,
-  icon: { name: "keyboard" },
-  defaultData: () => ({}),
-  isValid: (data: unknown): data is ShortcutsData =>
-    isPlainObject(data) && Object.keys(data).length === 0,
-  acceptsChildren: false,
-  singleton: true,
-  defaultCapabilities: { canMoveOut: false, canCopy: false },
-  suggestTitle: () => DEFAULT_SHELL_STRINGS.shortcutsTitle,
-  summarize: () => ({
+/** Its summary is the row count only, with no facts. */
+export const shortcutsType = systemCard(
+  { type: SHORTCUTS_TYPE, label: DEFAULT_SHELL_STRINGS.shortcutsTitle, icon: { name: "keyboard" } },
+  shortcutsViews,
+  () => ({
     text: counted(
       shortcutCount(),
       DEFAULT_SHELL_STRINGS.shortcutCountOne,
       DEFAULT_SHELL_STRINGS.shortcutCount,
     ),
   }),
-  views: shortcutsViews(DEFAULT_SHELL_STRINGS),
-};
-
-registerWordedViews(shortcutsType, shortcutsViews);
+);

@@ -36,7 +36,8 @@ function placeable(state: WorkspaceState, id: CardId, move: boolean): true | Ref
   return placeSourceProblem(state.tree, id, !move);
 }
 
-const CARD_ARG = {
+/** The input of a tool on one card. */
+export const CARD_ARG = {
   type: "object",
   properties: { cardId: CARD_ID },
   required: ["cardId"],
@@ -124,12 +125,7 @@ export function registerOpenTools(
       name: "ui.card.beginRename",
       title: "Start renaming",
       description: "Puts a card's title on screen into edit mode.",
-      inputSchema: {
-        type: "object",
-        properties: { cardId: CARD_ID },
-        required: ["cardId"],
-        additionalProperties: false,
-      },
+      inputSchema: CARD_ARG,
       annotations: MUTATING,
       exposedTo: ["ui"],
       sync: true,

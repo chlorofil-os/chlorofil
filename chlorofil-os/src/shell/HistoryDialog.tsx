@@ -1,11 +1,12 @@
-import { useEffect, useId, useState } from "react";
-import { type CardHistoryEntry, type CardId, selectNode, type WorkspaceState } from "@/core";
+import { useEffect, useState } from "react";
+import { type CardId, selectNode, type WorkspaceState } from "@/core";
 import { useCommandRegistry, useWorkspace } from "@/bindings/react";
 import { Button, Modal } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, sheetScroll, toastAction } from "@/shell-common/classes";
-import { historyFailed, historyRows, loadHistory, restoreVersion } from "@/shell-common/history";
+import { historyRows, loadHistory, restoreVersion } from "@/shell-common/history";
 import { fill, localDateTime, refusalText, type ShellStrings } from "@/shell-common/strings";
+import { afterRead, type HistoryRead } from "./historyRead";
 
 const selectTree = (state: WorkspaceState) => state.tree;
 
@@ -24,18 +25,14 @@ export function HistoryDialog({
   strings: ShellStrings;
   onClose: () => void;
 }) {
-  const titleId = useId();
   const registry = useCommandRegistry();
   const tree = useWorkspace(selectTree);
   const [subtree, setSubtree] = useState(false);
-  const [entries, setEntries] = useState<readonly CardHistoryEntry[] | null>(null);
-  const [error, setError] = useState("");
+  const [{ entries, error }, setRead] = useState<HistoryRead>({ entries: null, error: "" });
   useEffect(() => {
     let live = true;
     void loadHistory(registry, cardId, subtree).then((list) => {
-      if (!live) return;
-      if (historyFailed(list)) setError(refusalText(strings, list));
-      else setEntries(list);
+      if (live) setRead((shown) => afterRead(shown, list, strings));
     });
     return () => {
       live = false;
@@ -45,18 +42,18 @@ export function HistoryDialog({
   const rows = entries ? historyRows(registry, strings, cardId, entries) : [];
   const restore = (entryId: string) =>
     void restoreVersion(registry, cardId, entryId).then((outcome) =>
-      setError(outcome === true ? "" : refusalText(strings, outcome)),
+      setRead((shown) => ({
+        ...shown,
+        error: outcome === true ? "" : refusalText(strings, outcome),
+      })),
     );
   return (
     <Modal
       open
       onDismiss={onClose}
-      labelledBy={titleId}
+      title={fill(strings.historyTitle, { title: node?.title ?? "" })}
       className="flex max-h-[80vh] !max-w-lg flex-col gap-4 overflow-hidden"
     >
-      <h2 id={titleId} className="text-lg font-semibold text-foreground">
-        {fill(strings.historyTitle, { title: node?.title ?? "" })}
-      </h2>
       <label className="flex items-center gap-2 text-sm text-foreground">
         <input
           type="checkbox"

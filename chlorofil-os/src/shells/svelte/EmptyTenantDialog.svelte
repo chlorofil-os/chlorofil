@@ -8,7 +8,8 @@
   import { cn } from "@/lib/cn";
   import { fieldInput } from "@/shell-common/classes";
   import { createWorkspace, emptyTenantView } from "@/shell-common/tenancy";
-  import { inputValue, textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
+  import { inputValue } from "@/shell-common/inputEvents";
   import { workspacesCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
   import ModalDialog from "./ModalDialog.svelte";

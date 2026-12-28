@@ -1,25 +1,11 @@
 /**
- * The drag controller (spec 03-views §4, plan decisions 222, 229), one drag session of cards for
- * every shell: the drop rules (shell-common/drop.ts) on DOM drag events, as handlers the React
- * shell spreads as props and the Web Components shell adds as listeners (cardDrag.ts
- * `listenDrag`). Its snapshot is what a shell highlights: the dragged card (its tile at 30%
- * opacity), the card a drop would nest into or the trash it would move the card to (`dropMark`),
- * and the reorder line. Tiles `checkCall` lets move or copy are the sources; a tile's left or
- * right quarter (a row's top or bottom one) reorders before or after it (into that tile's parent,
- * so across parents too), shown by the reorder line in the gap (decision 210), its middle half
- * nests into it, a crumb, the stage's empty grid area or the dock's body (plan decision 94)
- * appends to that card. With Alt (Option) held the drop copies instead (`dropEffect` "copy").
- * Every drop is the registry call a Move picker would make, and a target whose call `canCall`
- * refuses shows no-drop. The trash's tile, stage body and dock body are one zone: a soft delete,
- * shown by the destructive highlight. A dragged card of a multi-selection drags the selection:
- * one call with `cardIds` (spec 03-views §3.3). Only drags that started in this window count.
- * Crumbs other than the current card's are spring-loaded (decision 192): a card drag resting on
- * one for `SPRING_MS` zooms to its card and the drag goes on there. A drag that ends without a
- * drop returns to the stage it started on and snaps back to its tile (decision 193,
- * dragReturn.ts).
+ * One drag session of cards for every shell (spec 03-views §4): the drop rules (drop.ts) on DOM drag
+ * events, as handlers a shell spreads as props or adds as listeners (cardDrag.ts `listenDrag`). Every
+ * drop is the registry call a Move picker would make. Only drags that started in this window count.
  */
 import { type CardId, selectNode } from "@/core";
 import { historyPosition, type HistoryPosition } from "@/core/browser/history";
+import { listen } from "@/lib/dom";
 import {
   CARD_MIME,
   crumbSprings,
@@ -155,12 +141,7 @@ function followPointer(win: Window, session: () => Session | null): () => void {
     if (!now || !(e instanceof DragEvent) || (e.clientX === 0 && e.clientY === 0)) return;
     now.at = { x: e.clientX, y: e.clientY };
   };
-  win.addEventListener("drag", seen, true);
-  win.addEventListener("dragover", seen, true);
-  return () => {
-    win.removeEventListener("drag", seen, true);
-    win.removeEventListener("dragover", seen, true);
-  };
+  return listen(win, { drag: seen, dragover: seen }, { capture: true });
 }
 
 /**
@@ -186,22 +167,13 @@ export function createDragController(
   const { store, registry } = shell;
   let stopAll: () => void = () => undefined;
   const { controller, state } = createController<DragSnapshot>(IDLE, () => () => stopAll());
-  const source = {
-    get: () => state.get().source,
-    set: (next: CardId | null) =>
-      state.update((now) => (now.source === next ? now : { ...now, source: next })),
-  };
-  const nest = {
-    get: () => state.get().nest,
-    set: (next: NestTarget | null) =>
-      state.update((now) => (now.nest === next ? now : { ...now, nest: next })),
-  };
-  const line = {
-    get: () => state.get().line,
-    set: (next: ReorderLine | null) =>
-      state.update((now) => (now.line === next ? now : { ...now, line: next })),
-  };
-  let dragging: CardId | null = null;
+  const show = (patch: Partial<DragSnapshot>) =>
+    state.update((now) => {
+      const next = { ...now, ...patch };
+      return next.source === now.source && next.nest === now.nest && next.line === now.line
+        ? now
+        : next;
+    });
   let session: Session | null = null;
   let returning: (() => void) | null = null;
   let styled = 0;
@@ -239,12 +211,10 @@ export function createDragController(
     const was = session;
     session = null;
     was?.stop();
-    dragging = null;
     unspring();
     cancelAnimationFrame(styled);
     unstyle();
-    nest.set(null);
-    line.set(null);
+    show({ nest: null, line: null });
     if (!was) return;
     const from = was.at && { x: was.at.x - was.grabX, y: was.at.y - was.grabY };
     if (cancelled && was.tile && was.zoom && was.hops.length > 0) {
@@ -253,15 +223,15 @@ export function createDragController(
         { store, registry, origin, start, hops, zoom, cardId: id, tile, from },
         () => {
           returning = null;
-          source.set(null);
+          show({ source: null });
         },
       );
       return;
     }
-    if (cancelled && was.tile && from && source.get() !== null) {
+    if (cancelled && was.tile && from && state.get().source !== null) {
       const land = () => {
         returning = null;
-        source.set(null);
+        show({ source: null });
       };
       const stop = snapBack(was.tile, from.x, from.y, land);
       if (stop) {
@@ -269,15 +239,15 @@ export function createDragController(
         return;
       }
     }
-    source.set(null);
+    show({ source: null });
   };
   const endOn = (e?: DragEndLike) => end(e?.dataTransfer?.dropEffect === "none");
   const tree = () => store.getState().tree;
 
   /** The dragged card, if this drag started here and carries a card (other windows: none). */
   const dragged = (e: DragLike): CardId | undefined => {
-    const id = dragging;
-    if (id === null || !e.dataTransfer?.types.includes(CARD_MIME)) return undefined;
+    const id = session?.id;
+    if (id === undefined || !e.dataTransfer?.types.includes(CARD_MIME)) return undefined;
     return selectNode(tree(), id) ? id : undefined;
   };
 
@@ -304,17 +274,19 @@ export function createDragController(
       const plan = cardId === undefined ? undefined : planOf(cardId, e);
       if (!allowed(plan)) {
         if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
-        nest.set(null);
-        line.set(null);
+        show({ nest: null, line: null });
         return;
       }
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = e.altKey ? "copy" : "move";
       const ring = ringFor(e);
-      const now = nest.get();
-      if (now?.id !== ring?.id || now?.trash !== ring?.trash) nest.set(ring ?? null);
-      const next = lineFor(e) ?? null;
-      if (!sameLine(line.get(), next)) line.set(next);
+      const line = lineFor(e) ?? null;
+      const now = state.get();
+      const sameNest = now.nest?.id === ring?.id && now.nest?.trash === ring?.trash;
+      show({
+        nest: sameNest ? now.nest : (ring ?? null),
+        line: sameLine(now.line, line) ? now.line : line,
+      });
     };
     return {
       onDragEnter: accept,
@@ -323,8 +295,7 @@ export function createDragController(
         const next = e.relatedTarget;
         const box = e.currentTarget;
         if (!(next instanceof Node) || (box instanceof Node && box.contains(next))) return;
-        nest.set(null);
-        line.set(null);
+        show({ nest: null, line: null });
       },
       onDrop: (e) => {
         e.stopPropagation();
@@ -362,7 +333,6 @@ export function createDragController(
         if (e.dataTransfer) e.dataTransfer.effectAllowed = "copyMove";
         returning?.();
         session?.stop();
-        dragging = id;
         cancelAnimationFrame(styled);
         unstyle();
         const tile = e.currentTarget instanceof HTMLElement ? e.currentTarget : null;
@@ -399,7 +369,7 @@ export function createDragController(
         }
         styled = requestAnimationFrame(() => {
           unstyle();
-          source.set(dragging);
+          show({ source: session?.id ?? null });
         });
       },
       onDragEnd: endOn,

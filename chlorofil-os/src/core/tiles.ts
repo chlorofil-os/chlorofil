@@ -533,10 +533,24 @@ export function tileGridOf(parent: CardNode): TileGrid {
  * too).
  */
 function withChildEntry(data: unknown, key: string, id: string, value: unknown): unknown {
+  return withOption(data, key, (current) => {
+    const { [id]: _old, ...others } = isPlainObject(current) ? current : {};
+    return value === undefined ? others : { ...others, [id]: value };
+  });
+}
+
+/**
+ * `data` (a parent's, `{ layoutOptions? }`) with the map `key` of its options made by `change` from
+ * the current one (an empty map and empty options go).
+ */
+export function withOption(
+  data: unknown,
+  key: string,
+  change: (current: unknown) => Readonly<Record<string, unknown>>,
+): unknown {
   const base = isPlainObject(data) ? data : {};
   const options = isPlainObject(base["layoutOptions"]) ? base["layoutOptions"] : {};
-  const { [id]: _old, ...others } = isPlainObject(options[key]) ? options[key] : {};
-  const map = value === undefined ? others : { ...others, [id]: value };
+  const map = change(options[key]);
   const { [key]: _map, ...rest } = options;
   const nextOptions = Object.keys(map).length > 0 ? { ...rest, [key]: map } : rest;
   const { layoutOptions: _options, ...fields } = base;
@@ -610,9 +624,7 @@ export function tileLimits(
     cols: Math.min(limits?.min?.cols ?? 1, max.cols),
     rows: Math.min(limits?.min?.rows ?? 1, max.rows),
   };
-  const within = (s: TileSpan) =>
-    s.cols >= min.cols && s.cols <= max.cols && s.rows >= min.rows && s.rows <= max.rows;
-  const allowed = limits?.allowed?.filter(within);
+  const allowed = limits?.allowed?.filter((span) => spanFits(span, { min, max }));
   return { min, max, ...(allowed && limits?.allowed?.length ? { allowed } : {}) };
 }
 

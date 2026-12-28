@@ -19,7 +19,7 @@ const TOKEN_SELECTORS = new Set([":root", ".dark"]);
 let sheet: CSSStyleSheet | undefined;
 
 /** The shared stylesheet, built on first use. */
-export function shellSheet(): CSSStyleSheet {
+function shellSheet(): CSSStyleSheet {
   if (sheet) return sheet;
   const made = new CSSStyleSheet();
   made.replaceSync(compiled);

@@ -18,7 +18,7 @@ import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
 import { type FieldControl, fieldForm, fieldsCall, parseFieldInput } from "@/shell-common/fields";
 import { textOf } from "@/shell-common/layouts";
 import { resultText, type ShellConfig } from "@/shell-common/strings";
-import { h } from "@/shell-common/dom";
+import { focusedIn, h } from "@/shell-common/dom";
 
 let fieldIds = 0;
 
@@ -146,8 +146,7 @@ export function fieldsFormInto(
       controls?.map((c) => [c.field.name, c.control, c.value, c.field.options]) ?? null,
     );
     if (key === drawn) return;
-    const active = (form.getRootNode() as Document | ShadowRoot).activeElement;
-    if (active instanceof Element && form.contains(active)) return;
+    if (focusedIn(form)) return;
     drawn = key;
     form.hidden = !controls || controls.length === 0;
     form.replaceChildren(

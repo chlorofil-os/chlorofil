@@ -101,12 +101,9 @@ export type MenuEntry =
     };
 
 /** Under (or above) an element, or at a pointer position (right-click, long-press). */
-export type MenuAnchor = HTMLElement | { readonly x: number; readonly y: number };
+type MenuAnchor = HTMLElement | { readonly x: number; readonly y: number };
 
 export type { MenuCloseReason };
-
-/** A group heading inside a menu or listbox (Layout, Recent, Pinned). */
-export const MENU_GROUP_LABEL = menuGroupLabel;
 
 type ItemEntry = Extract<MenuEntry, { kind: "item" }>;
 
@@ -317,7 +314,7 @@ export function Menu({
         case "group":
           return (
             <div key={entry.key} role="group" aria-label={entry.label}>
-              <div role="presentation" className={MENU_GROUP_LABEL}>
+              <div role="presentation" className={menuGroupLabel}>
                 {entry.label}
               </div>
               {renderEntries(entry.entries)}
@@ -464,7 +461,7 @@ function MenuItem({
 }
 
 /** What a menu button's trigger element must carry (APG menu button). */
-export interface MenuTriggerProps {
+interface MenuTriggerProps {
   readonly ref: RefObject<HTMLButtonElement>;
   readonly "aria-haspopup": "menu";
   readonly "aria-expanded": boolean;

@@ -1,26 +1,29 @@
 /**
- * The Notifications settings sheet (spec 05-shell §5, decision 126), opened by
- * `ui.notifications.open` and `#/settings/channels`, as the React shell's: the user's channels;
- * the workspace's channels for an owner of the root, or below L4 (no roles) while the backend
- * lists them; the preferences matrix (`data-pref-kind` × `data-pref-channel`), the digest and
- * quiet hours (`data-save-preferences`); the cards the user watches; push on this device
- * (`data-push-enable`). Everything is read when it opens; the status line
- * (`data-settings-status`) and failures show in it. State: notifications.ts.
+ * The Notifications settings sheet (spec 05-shell §5, decision 126;
+ * notificationSettingsController.ts): the user's channels; the workspace's for an owner of the
+ * root, or below L4 (no roles) while the backend lists them; the preferences; the watched cards;
+ * push on this device.
  *
  * @jsxImportSource solid-js
  */
-import { createUniqueId, For, type JSX, Match, Show, Switch } from "solid-js";
+import { createMemo, createUniqueId, For, type JSX, Match, Show, Switch, untrack } from "solid-js";
 import type { NotificationsApi } from "@/core/browser/services";
+import { preferenceKinds, preferenceOf } from "@/core/notifications";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/solid";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
-import { inputChecked, inputValue, textButton } from "./dialogs";
-import { browserZone, type QuietChange, useNotificationSettings } from "./notifications";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputChecked, inputValue } from "@/shell-common/inputEvents";
+import { kindLabel } from "@/shell-common/notifications";
+import {
+  createNotificationSettingsController,
+  DIGESTS,
+  type QuietChange,
+} from "@/shell-common/notificationSettingsController";
 import type { SolidShell } from "./shell";
 import { ChannelSection } from "./ChannelSection";
 import { ModalDialog } from "./ModalDialog";
 import { WatchingList } from "./WatchingList";
-
-const DIGESTS = ["instant", "hourly", "daily"] as const;
 
 export function NotificationSettings(props: {
   shell: SolidShell;
@@ -30,18 +33,19 @@ export function NotificationSettings(props: {
 }): JSX.Element {
   const { shell } = props;
   const { strings } = shell.context.config;
-  const settings = useNotificationSettings(shell, props.api, () => props.seenKinds ?? []);
+  const settings = createNotificationSettingsController(
+    shell.context,
+    untrack(() => props.api),
+  );
+  useControllerStart(settings);
+  const view = useControllerSnapshot(settings);
+  const kinds = createMemo(() => preferenceKinds(view().prefs, props.seenKinds ?? []));
   const titleId = createUniqueId();
-  const zone = browserZone();
   const close = () => {
     props.onClose();
   };
-  const setStatus = (text: string) => {
-    settings.status = text;
-  };
   const setDigest = (event: Event) => {
-    const digest = DIGESTS.find((d) => d === inputValue(event));
-    if (digest) settings.setDigest(digest);
+    settings.setDigest(inputValue(event));
   };
   const quiet = (key: keyof QuietChange) => (event: Event) => {
     settings.setQuiet({ [key]: inputValue(event) });
@@ -56,13 +60,13 @@ export function NotificationSettings(props: {
         {strings.notificationSettingsTitle}
       </h2>
       <div data-sheet="notifications" class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
-        <Show when={settings.failure}>
+        <Show when={view().failure}>
           <p role="alert" class="text-sm text-destructive">
-            {settings.failure}
+            {view().failure}
           </p>
         </Show>
         <p aria-live="polite" data-settings-status="" class="text-sm text-muted-foreground">
-          {settings.status}
+          {view().status}
         </p>
         <ChannelSection
           api={props.api}
@@ -72,10 +76,10 @@ export function NotificationSettings(props: {
           heading={strings.channelsHeading}
           empty={strings.channelsEmpty}
           onList={settings.setChannels}
-          onStatus={setStatus}
+          onStatus={settings.setStatus}
           onFailure={settings.fail}
         />
-        <Show when={settings.rootRole === undefined || settings.rootRole === "owner"}>
+        <Show when={view().rootRole === undefined || view().rootRole === "owner"}>
           <ChannelSection
             api={props.api}
             target="workspace"
@@ -84,8 +88,8 @@ export function NotificationSettings(props: {
             heading={strings.workspaceChannelsHeading}
             hint={strings.workspaceChannelsHint}
             empty={strings.workspaceChannelsEmpty}
-            optional={settings.rootRole === undefined}
-            onStatus={setStatus}
+            optional={view().rootRole === undefined}
+            onStatus={settings.setStatus}
             onFailure={settings.fail}
           />
         </Show>
@@ -96,7 +100,7 @@ export function NotificationSettings(props: {
               <thead>
                 <tr>
                   <th />
-                  <For each={settings.columns}>
+                  <For each={view().columns}>
                     {(column) => (
                       <th scope="col" class="px-2 py-1 text-xs font-medium text-muted-foreground">
                         {column.title}
@@ -106,23 +110,23 @@ export function NotificationSettings(props: {
                 </tr>
               </thead>
               <tbody>
-                <For each={settings.kinds}>
+                <For each={kinds()}>
                   {(kind) => (
                     <tr data-pref-kind={kind}>
                       <th scope="row" class="py-1 pr-2 text-left font-normal text-foreground">
-                        {settings.kindText(kind)}
+                        {kindLabel(strings, kind)}
                       </th>
-                      <For each={settings.columns}>
+                      <For each={view().columns}>
                         {(column) => (
                           <td class="px-2 py-1 text-center">
                             <input
                               type="checkbox"
                               class={fieldCheckbox}
                               data-pref-channel={column.id}
-                              aria-label={`${settings.kindText(kind)} · ${column.title}`}
-                              checked={settings.checked(kind, column.id)}
+                              aria-label={`${kindLabel(strings, kind)} · ${column.title}`}
+                              checked={preferenceOf(view().prefs, kind, column.id) === "on"}
                               on:change={(event) => {
-                                settings.setChecked(kind, column.id, inputChecked(event));
+                                settings.setPreference(kind, column.id, inputChecked(event));
                               }}
                             />
                           </td>
@@ -137,10 +141,10 @@ export function NotificationSettings(props: {
           <div class="mt-3 flex flex-wrap items-end gap-3">
             <label class="flex flex-col gap-1 text-xs text-muted-foreground">
               {strings.digestLabel}
-              <select class={fieldSelect} value={settings.prefs.digest} on:change={setDigest}>
+              <select class={fieldSelect} value={view().prefs.digest} on:change={setDigest}>
                 <For each={DIGESTS}>
                   {(digest) => (
-                    <option value={digest} selected={settings.prefs.digest === digest}>
+                    <option value={digest} selected={view().prefs.digest === digest}>
                       {strings.digestOptions[digest]}
                     </option>
                   )}
@@ -154,7 +158,7 @@ export function NotificationSettings(props: {
                 <input
                   type="time"
                   class={fieldInput}
-                  value={settings.prefs.quietHours?.start ?? ""}
+                  value={view().prefs.quietHours?.start ?? ""}
                   on:input={quiet("start")}
                 />
               </label>
@@ -163,7 +167,7 @@ export function NotificationSettings(props: {
                 <input
                   type="time"
                   class={fieldInput}
-                  value={settings.prefs.quietHours?.end ?? ""}
+                  value={view().prefs.quietHours?.end ?? ""}
                   on:input={quiet("end")}
                 />
               </label>
@@ -171,8 +175,8 @@ export function NotificationSettings(props: {
                 {strings.quietZone}
                 <input
                   class={cn(fieldInput, "w-40")}
-                  value={settings.prefs.quietHours?.tz ?? ""}
-                  placeholder={zone}
+                  value={view().prefs.quietHours?.tz ?? ""}
+                  placeholder={settings.zone}
                   on:input={quiet("tz")}
                 />
               </label>
@@ -194,13 +198,13 @@ export function NotificationSettings(props: {
           <h3 class="text-sm font-semibold text-foreground">{strings.pushHeading}</h3>
           <div class="mt-2 flex items-center gap-3 text-sm">
             <Switch>
-              <Match when={settings.push === "unavailable"}>
+              <Match when={view().push === "unavailable"}>
                 <span class="text-muted-foreground">{strings.pushUnavailable}</span>
               </Match>
-              <Match when={settings.push === "denied"}>
+              <Match when={view().push === "denied"}>
                 <span class="text-muted-foreground">{strings.pushDenied}</span>
               </Match>
-              <Match when={settings.push === "on"}>
+              <Match when={view().push === "on"}>
                 <span class="text-foreground">{strings.pushOn}</span>
                 <button
                   type="button"
@@ -212,7 +216,7 @@ export function NotificationSettings(props: {
                   {strings.pushDisable}
                 </button>
               </Match>
-              <Match when={settings.push === "off"}>
+              <Match when={view().push === "off"}>
                 <button
                   type="button"
                   class={textButton("primary")}

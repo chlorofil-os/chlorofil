@@ -1,31 +1,18 @@
 /**
- * The assistant's turn loop (spec 08-assistant §2), one session per assistant card. The
- * conversation is the card's data (spec 08-assistant §1): the provider history and the transcript
- * the view shows, read at the start of a user turn and written back (through the host, an unaudited
- * card action) after each tool call and at the end, trimmed to `MAX_CONVERSATION_BYTES`. A user
- * turn builds the context (spec 08-assistant §3) for the card's parent subtree, asks the provider,
- * runs each proposed call through the command registry as caller `assistant` with that subtree as
- * the registry's scope (spec 07-commands §4), appends the results as untrusted data (spec
- * 08-assistant §6), and asks again until the provider stops proposing calls. What app cards
- * forwarded to the card (spec 02-card-types §5.2) rides in the context of the turn's requests: the
- * model contexts held now, and the messages queued before the turn, which that turn consumes.
- * Limits: 25 tool calls per user turn, the bulk confirmation at the 6th mutating call, one turn on
- * the page at a time (the registry has one assistant scope), and Stop, which aborts the provider
- * and any confirmation waiting. A declined confirmation (the registry's or the bulk one) ends the
- * turn: the rest of that response is answered as declined, unrun, and the model gets no further
- * step. The bulk confirmation's answer is a transcript item of its own. Each tool row knows the
- * audit entry it wrote, for its Undo, offered while that entry is the newest one Undo reverses in
- * the history (`workspace.history.list`), the same before and after a reload. Pure apart from the
- * injected provider, registry and store; no DOM.
+ * The assistant's turn loop (spec 08-assistant §2), one session per assistant card; the conversation
+ * is the card's data. Tool calls run as caller `assistant` with the card's parent subtree as the
+ * registry's scope, so only one turn runs on the page at a time; results go back as untrusted data
+ * (spec 08-assistant §6). A declined confirmation ends the turn: the rest of that response is
+ * answered as declined, unrun, and the model gets no further step. No DOM.
  */
-import { REDO_TOOL, UNDO_TOOL } from "../audit";
 import { cardArgs } from "../callerPolicy";
+import { type CardLabel, cardLabel } from "../cardInfo";
 import type { CommandRegistry, ToolDescriptor, ToolResult } from "../commandTypes";
 import { isPlainObject, type JsonValue, type ObjectSchema } from "../jsonSchema";
 import type { CardId, CardNode } from "../model";
 import { messageOf, type Refusal, refusalOfResult, refuse } from "../refusal";
 import { listCardTypes } from "../registry";
-import { selectDisplayNumber, selectInBin, selectNode, selectParent } from "../selectors";
+import { selectInBin, selectNode, selectParent } from "../selectors";
 import { createValue, type Value } from "../store";
 import { refusalResult } from "../toolResults";
 import type { WorkspaceStore } from "../workspace";
@@ -76,7 +63,7 @@ export interface ToolRow {
    * The card named by its arguments at call time (a done `workspace.card.create`: the new card);
    * views show the card's title as it is now, this one once the card is gone.
    */
-  readonly target?: { readonly id: CardId; readonly number: string; readonly title: string };
+  readonly target?: CardLabel;
   readonly status: CallStatus;
   /** The refusal of an error result. */
   readonly refusal?: Refusal;
@@ -389,13 +376,7 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
     running.set(true);
 
     /** A row's target: the first card of `ids` in the workspace now. */
-    const targetOf = (ids: readonly CardId[]): ToolRow["target"] => {
-      const tree = store.getState().tree;
-      const node = ids.map((id) => selectNode(tree, id)).find((found) => found !== undefined);
-      return node
-        ? { id: node.id, number: selectDisplayNumber(tree, node.id), title: node.title }
-        : undefined;
-    };
+    const targetOf = (ids: readonly CardId[]) => cardLabel(store.getState().tree, ids);
 
     const rowFor = (call: ProposedCall): ToolRow => {
       const name = fromModelName(call.name);
@@ -625,40 +606,18 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
     }
   };
 
-  /** The newest entry Undo reverses, per `workspace.history.list`. */
-  const readNewest = (): JsonValue | undefined => {
-    const listed = registry.callToolSync("workspace.history.list", { limit: 50 }, "ui");
-    const entries = isPlainObject(listed.structuredContent)
-      ? listed.structuredContent["entries"]
-      : undefined;
-    if (!Array.isArray(entries)) return undefined;
-    const newest = (entries as readonly JsonValue[]).find(
-      (e) =>
-        isPlainObject(e) &&
-        e["undoneBy"] === undefined &&
-        e["tool"] !== UNDO_TOOL &&
-        e["tool"] !== REDO_TOOL,
-    );
-    return isPlainObject(newest) ? newest["id"] : undefined;
-  };
-
-  let newest: { id: JsonValue | undefined } | null = null;
   const undoRevision = createValue(0);
-  const stale = () => {
-    newest = null;
-    undoRevision.set(undoRevision.get() + 1);
-  };
+  const stale = () => undoRevision.set(undoRevision.get() + 1);
   const offCalls = registry.onToolCalled(({ detail }) => {
     if (detail.auditId !== undefined) stale();
   });
   const offStore = store.subscribe(stale);
 
-  /** `newest` is `readNewest`'s, read again on first use after each audited call (undo too). */
-  const canUndo = (row: ToolRow) => {
-    if (row.auditId === undefined || row.undone === true) return false;
-    newest ??= { id: readNewest() };
-    return newest.id === row.auditId && registry.checkCall("workspace.undo", {}, "ui") === true;
-  };
+  /** Whether Undo would reverse exactly this row's change now. */
+  const canUndo = (row: ToolRow) =>
+    row.auditId !== undefined &&
+    row.undone !== true &&
+    registry.checkCall("workspace.undo", { entryId: row.auditId }, "ui") === true;
 
   const undo = async (row: ToolRow): Promise<ToolResult | null> => {
     if (!canUndo(row)) return null;

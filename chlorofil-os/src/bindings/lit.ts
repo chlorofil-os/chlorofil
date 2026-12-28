@@ -10,50 +10,10 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 import {
   type SnapshotSource,
   type StartableSource,
-  watch,
   watchSnapshot,
   type WorkspaceState,
   type WorkspaceStore,
 } from "@/core";
-
-/**
- * `sel` must be a memoised core selector (spec 01-model §2); `value` is current while connected.
- */
-export class WorkspaceController<T> implements ReactiveController {
-  value: T;
-  private readonly host: ReactiveControllerHost;
-  private readonly store: WorkspaceStore;
-  private readonly sel: (state: WorkspaceState) => T;
-  private off: (() => void) | undefined;
-
-  constructor(
-    host: ReactiveControllerHost,
-    store: WorkspaceStore,
-    sel: (state: WorkspaceState) => T,
-  ) {
-    this.host = host;
-    this.store = store;
-    this.sel = sel;
-    this.value = sel(store.getState());
-    host.addController(this);
-  }
-
-  hostConnected(): void {
-    this.refresh(this.sel(this.store.getState()));
-    this.off = watch(this.store, this.sel, (next) => this.refresh(next));
-  }
-
-  hostDisconnected(): void {
-    this.off?.();
-    this.off = undefined;
-  }
-
-  private refresh(next: T): void {
-    if (next === this.value) return;
-    this.value = next;
-    this.host.requestUpdate();
-  }
-}
 
 /**
  * A slice of a controller's snapshot as `value` (the whole snapshot without `select`): a host
@@ -94,6 +54,17 @@ export class ControllerState<S, U = S> implements ReactiveController {
     if (next === this.value) return;
     this.value = next;
     this.host.requestUpdate();
+  }
+}
+
+/** The same over the store: `sel` must be a memoised core selector (spec 01-model §2). */
+export class WorkspaceController<T> extends ControllerState<WorkspaceState, T> {
+  constructor(
+    host: ReactiveControllerHost,
+    { getState, subscribe }: WorkspaceStore,
+    sel: (state: WorkspaceState) => T,
+  ) {
+    super(host, { snapshot: getState, subscribe }, sel);
   }
 }
 

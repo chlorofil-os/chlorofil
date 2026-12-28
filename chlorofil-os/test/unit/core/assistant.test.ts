@@ -263,3 +263,19 @@ describe("edit and resend (decision 290)", () => {
     ]);
   });
 });
+
+describe("Undo of a tool row", () => {
+  it("is offered for the newest change only, and once", async () => {
+    const { assistant, store, transcript } = session(2, true);
+    await assistant.send("make cards");
+    const rows = () => transcript().filter((t) => t.kind === "tool");
+    const [first, last] = rows();
+    if (!first || !last) throw new Error("two rows expected");
+    expect([first, last].map((row) => assistant.canUndo(row))).toEqual([false, true]);
+    expect(await assistant.undo(first)).toBeNull();
+    expect((await assistant.undo(last))?.isError).toBeUndefined();
+    expect(childIds(store.getState(), "a")).toHaveLength(2);
+    expect(rows().map((row) => row.undone)).toEqual([undefined, true]);
+    expect(rows().map((row) => assistant.canUndo(row))).toEqual([true, false]);
+  });
+});

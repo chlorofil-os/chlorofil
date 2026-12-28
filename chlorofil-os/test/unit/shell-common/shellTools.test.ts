@@ -12,7 +12,6 @@ import { createPanelState } from "@/core/panel";
 import type { ShellContext } from "@/shell-common/controller";
 import {
   createShellToolsController,
-  type ShellToolDialogs,
   type ShellToolOffers,
 } from "@/shell-common/shellToolsController";
 import { shellConfigOf } from "@/shell-common/strings";
@@ -29,7 +28,7 @@ function toolsOf(
   const { store, registry } = harness(build(["a", ROOT_ID]));
   const layout = DEFAULT_LAYOUT_OPTIONS;
   const shell: ShellContext = { store, registry, layout, config: shellConfigOf() };
-  const dialogs: ShellToolDialogs = {
+  const dialogs = {
     settings: vi.fn(),
     picker: vi.fn(),
     confirmImport: vi.fn(),
@@ -48,7 +47,13 @@ function toolsOf(
     titles: { hasTitle: hooks.hasTitle, startRename: hooks.startRename },
     switcher: { open: hooks.open },
     cardMenu: { show: hooks.show },
-    dialogs,
+    dialogs: {
+      showSettings: dialogs.settings,
+      showPicker: dialogs.picker,
+      showImport: dialogs.confirmImport,
+      showImportError: dialogs.importFailed,
+      showShare: dialogs.share,
+    },
     files: { pickImport, download: vi.fn(), pick: () => Promise.resolve(null) },
     persistence: { flush: vi.fn(), replaced: vi.fn() },
     offers: () => current,

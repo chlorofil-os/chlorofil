@@ -8,10 +8,10 @@
  */
 
 /** The custom property the measured width goes on. */
-export const SCROLLBAR_PROPERTY = "--chlorofil-scrollbar";
+const SCROLLBAR_PROPERTY = "--chlorofil-scrollbar";
 
 /** The width in px of a thin scrollbar in `doc` (0 for overlay scrollbars or without a body). */
-export function thinScrollbarWidth(doc: Document): number {
+function thinScrollbarWidth(doc: Document): number {
   const body = doc.body;
   if (!(body instanceof HTMLElement)) return 0;
   const probe = doc.createElement("div");

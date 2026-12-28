@@ -5,11 +5,13 @@
 import type { DragEvent } from "react";
 import { type CardNode, selectSummary, type WorkspaceState } from "@/core";
 import { useIsDocked, useWorkspace } from "@/bindings/react";
-import { type CardActions, openReason } from "@/components/cardActions";
+import type { CardActions } from "@/components/cardActions";
 import { cn } from "@/lib/cn";
 import { childDangerRing, childNestRing, dragSourceFade } from "@/shell-common/classes";
+import { openRefusal } from "@/shell-common/controls";
 import type { DropAxis } from "@/shell-common/drop";
-import { shownNumber } from "@/shell-common/strings";
+import { useCardMenuTriggers } from "@/components/useLongPress";
+import { iconTooltip, shownNumber } from "@/shell-common/strings";
 import { useTileDrag } from "./useTileDrag";
 
 /**
@@ -22,9 +24,9 @@ function cancelDrag(e: DragEvent<HTMLElement>) {
 
 /**
  * What a child's Open control in a thumbnail needs (spec 05-shell §6.1, 03-views §4): the shown
- * number, its summary, "Open <number> <title> <badge>", why Open is refused (null when allowed),
- * the frame's drag wiring and state (the docked card's frame is a drop target only; its edge zones
- * split along `axis`: `x` for an icon cell, `y` for a preview row), and the click.
+ * number, its summary, why Open is refused (null when allowed), the frame's drag wiring and state
+ * (the docked card's frame is a drop target only) and the Open button's props, named "Open <number>
+ * <title> <badge>". `axis`: `x` for an icon cell, `y` for a preview row, whose tooltip is the title.
  */
 export function useChildOpener(
   node: CardNode,
@@ -37,20 +39,15 @@ export function useChildOpener(
   const summary = useWorkspace((state: WorkspaceState) => selectSummary(state.tree, node.id));
   const badgeText = summary.badge === undefined ? "" : String(summary.badge.value);
   const label = [open, shown, node.title, badgeText].filter(Boolean).join(" ");
-  const openWhy = openReason(actions, node);
-  const { movable, menuTriggers, dragging, nesting, trashing, source, target } = useTileDrag(
-    node,
-    actions,
-    axis,
-  );
+  const openWhy = openRefusal(node, actions.reason);
+  const menuTriggers = useCardMenuTriggers(node.id, actions);
+  const { movable, dragging, nesting, trashing, source, target } = useTileDrag(node, actions, axis);
   const docked = useIsDocked(node.id);
   const draggable = movable && !docked;
   return {
     shown,
     summary,
-    label,
     openWhy,
-    menuTriggers,
     trashing,
     frame: {
       draggable,
@@ -63,9 +60,18 @@ export function useChildOpener(
       nesting && childNestRing,
       trashing && cn("relative", childDangerRing),
     ),
-    onClick: (e: { stopPropagation: () => void }) => {
-      e.stopPropagation();
-      if (openWhy === null) actions.open(node.id);
+    button: {
+      type: "button",
+      "data-chlorofil-card": node.id,
+      "aria-label": label,
+      "aria-disabled": openWhy !== null ? "true" : undefined,
+      title: openWhy ?? (axis === "y" ? iconTooltip(shown, node.title) : undefined),
+      "aria-description": openWhy ?? undefined,
+      ...menuTriggers,
+      onClick: (e: { stopPropagation: () => void }) => {
+        e.stopPropagation();
+        if (openWhy === null) actions.open(node.id);
+      },
     },
-  };
+  } as const;
 }

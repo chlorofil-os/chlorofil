@@ -8,10 +8,10 @@ import type { ConfirmOptions, PickOptions } from "@/core";
 import type { ShellStrings } from "./strings";
 
 /** Shows a prompt with the function that answers it; returns the function that hides it. */
-export type ShowPrompt<T> = (answer: (value: T) => void) => () => void;
+type ShowPrompt<T> = (answer: (value: T) => void) => () => void;
 
 /** A view mount's slot for one kind of prompt. */
-export interface PromptSlot<T> {
+interface PromptSlot<T> {
   /**
    * Answers the open prompt with the fallback, then shows the new one; resolves with its answer,
    * or the fallback once `signal` aborts (the prompt is hidden then).
@@ -49,7 +49,7 @@ export function createPromptSlot<T>(fallback: T): PromptSlot<T> {
 }
 
 /** A `ctx.confirm` request in the shell's words: the defaults for its labels filled in. */
-export interface ConfirmShown {
+interface ConfirmShown {
   readonly title: string;
   readonly message: string;
   readonly confirmLabel: string;

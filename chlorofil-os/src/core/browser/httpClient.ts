@@ -7,7 +7,7 @@
  * `fetch` only. Browser module: nothing runs at import time.
  */
 import type { components } from "../contract/openapi";
-import { isPlainObject } from "../jsonSchema";
+import { isPlainObject, stringProp } from "../jsonSchema";
 import { listCardTypes } from "../registry";
 import type { CacheStore } from "../sync/cache";
 import {
@@ -21,6 +21,7 @@ import {
 } from "../sync/cacheKey";
 import type { BackendLink } from "../sync/connection";
 import { type Problem, ProblemError, retried } from "../sync/problem";
+import { createRetry } from "../sync/retry";
 import { actionInputSchema } from "../tools/cards";
 import { cacheScopes, createIdbCacheStore, deleteCacheScopes } from "./cacheDb";
 
@@ -105,7 +106,7 @@ export interface HttpClient {
  * the scheme the client uses (`bearer` with `getToken`, `cookie` with `credentials: "include"`),
  * else of the first scheme that has one.
  */
-export function loginUrlOf(
+function loginUrlOf(
   auth: readonly AuthScheme[],
   config: Pick<HttpStorageConfig, "credentials" | "getToken">,
 ): string | undefined {
@@ -122,6 +123,46 @@ export async function problemOf(res: Response): Promise<Problem> {
     return { ...body, type: body["type"], title, status: res.status };
   }
   return { type: "about:blank", title: res.statusText || `HTTP ${res.status}`, status: res.status };
+}
+
+/** `res` itself, or its Problem thrown when the backend refused. */
+export async function accepted(res: Response): Promise<Response> {
+  if (!res.ok) throw new ProblemError(await problemOf(res));
+  return res;
+}
+
+/** The JSON body of an accepted answer. */
+export async function jsonOf<T = unknown>(res: Response): Promise<T> {
+  return (await (await accepted(res)).json()) as T;
+}
+
+/** An accepted answer whose body nobody reads. */
+export async function done(res: Response): Promise<void> {
+  void (await accepted(res)).body?.cancel();
+}
+
+/**
+ * The `items` of `GET path` with `params`, over every page (at most `maxPages`); an answer without
+ * items ends the list.
+ */
+export async function itemsOf(
+  client: HttpClient,
+  path: string,
+  params: Record<string, string> = {},
+  maxPages = Infinity,
+): Promise<unknown[]> {
+  const items: unknown[] = [];
+  const query = new URLSearchParams(params);
+  for (let page = 0; page < maxPages; page += 1) {
+    const search = query.toString();
+    const body = await jsonOf(await client.request("GET", search ? `${path}?${search}` : path));
+    if (!isPlainObject(body) || !Array.isArray(body["items"])) break;
+    items.push(...(body["items"] as unknown[]));
+    const next = stringProp(body, "next");
+    if (!next) break;
+    query.set("cursor", next);
+  }
+  return items;
 }
 
 /**
@@ -187,8 +228,9 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
   let capsVersion = 0;
   const capsListeners = new Set<() => void>();
   let published: Capabilities | null = null;
-  let publishAttempt = 0;
-  let publishRetry: ReturnType<typeof setTimeout> | undefined;
+  const publishRetry = createRetry(() => {
+    if (published) void publish(published);
+  }, PUBLISH_BACKOFF_MAX_MS);
 
   /**
    * Echoes the CSRF cookie named by a cookie-auth backend on unsafe methods (spec
@@ -249,28 +291,19 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
   /** One publish of `target`'s types; a retried failure schedules the next try with backoff. */
   const publish = async (target: Capabilities): Promise<void> => {
     try {
-      const current = await request("GET", `${wsPath}/schemas`);
-      if (!current.ok) throw new ProblemError(await problemOf(current));
+      const current = await accepted(await request("GET", `${wsPath}/schemas`));
       const tag = current.headers.get("ETag");
       void current.body?.cancel();
       const res = await request("PUT", `${wsPath}/schemas`, {
         body: { types: schemaTypes() },
         headers: tag ? { "If-Match": tag } : {},
       });
-      if (!res.ok) throw new ProblemError(await problemOf(res));
-      void res.body?.cancel();
+      await done(res);
     } catch (error) {
       if (published !== target) return;
-      if (!publishRetried(error)) {
+      if (!publishRetried(error))
         console.warn("ChloroFilOS: card type schemas not published.", error);
-        return;
-      }
-      const delay =
-        Math.min(PUBLISH_BACKOFF_MAX_MS, 1000 * 2 ** publishAttempt) * (0.8 + Math.random() * 0.4);
-      publishAttempt += 1;
-      publishRetry = setTimeout(() => {
-        if (published === target) void publish(target);
-      }, delay);
+      else publishRetry.schedule();
     }
   };
 
@@ -280,9 +313,7 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
     wsPath,
     caps: () => caps,
     async fetchCapabilities() {
-      const res = await request("GET", "/capabilities");
-      if (!res.ok) throw new ProblemError(await problemOf(res));
-      const body = (await res.json()) as Capabilities;
+      const body = await jsonOf<Capabilities>(await request("GET", "/capabilities"));
       if (!Array.isArray(body.levels) || !body.levels.includes("L0")) {
         throw new ProblemError({
           type: "about:blank",
@@ -309,8 +340,8 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
     async publishSchemas() {
       if (!caps || published === caps) return;
       published = caps;
-      clearTimeout(publishRetry);
-      publishAttempt = 0;
+      publishRetry.stop();
+      publishRetry.reset();
       if (!caps.levels.includes("L1") || !caps.features?.schemasWrite) return;
       await publish(caps);
     },

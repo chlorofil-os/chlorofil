@@ -22,7 +22,6 @@ import {
   type LayoutOptions,
   type PanelSection,
   type PanelState,
-  type PanelView,
   PANEL_WIDTH,
   selectHomePath,
   selectInBin,
@@ -46,8 +45,6 @@ import {
   PANEL_WIDTH_VAR,
   panelResizeHandle,
   scrollArea,
-  summaryBadge,
-  summaryBadgeTone,
   TREE_CONTROL_ICON,
   treeChevron,
   treeChevronSpace,
@@ -73,8 +70,7 @@ import {
   treeKeyAction,
   treeRowIndent,
 } from "@/shell-common/tree";
-import type { CardActions } from "./actions";
-import { contextMenuTriggers } from "./menu";
+import { type CardActions, cardMenuTriggers } from "./actions";
 import {
   h,
   iconButton,
@@ -85,30 +81,27 @@ import {
   placed,
   reconcile,
   setAttrs,
+  summaryBadgeElement,
 } from "@/shell-common/dom";
 
 /** What the panel and its toggle work with. */
-export interface PanelSources {
+interface PanelSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly panel: PanelState;
-  /** The panel's controller (shell-common/panelController.ts): the navigation panel needs it. */
-  readonly panelController?: PanelController;
+  /** The panel's controller (shell-common/panelController.ts). */
+  readonly panelController: PanelController;
   readonly layout: LayoutOptions;
   readonly config: ShellConfig;
   readonly iconResolver: IconResolver | undefined;
   /** Keyboard focus to the stage card's H1. */
   readonly focusStage: () => void;
   /** The card menu of a row (spec 05-shell §3). */
-  readonly actions?: CardActions;
+  readonly actions: CardActions;
   /** A drag, menu or dialog is active: no hover peek starts (spec 05-shell §2.3). */
-  readonly peekBlocked?: () => boolean;
-  /** The workspace header (the root's title, a workspace menu button), before Hide. */
-  readonly header?: HTMLElement;
-  /**
-   * Focus a card as a zoom (the stage card's `zoomTo`); absent = `workspace.nav.focus` directly.
-   */
-  readonly navigate?: (id: CardId) => void;
+  readonly peekBlocked: () => boolean;
+  /** Focus a card as a zoom (the stage card's `zoomTo`). */
+  readonly navigate: (id: CardId) => void;
 }
 
 /** A piece of shell chrome and the function that stops its updates. */
@@ -119,18 +112,6 @@ export interface Part<E extends Element = HTMLElement> {
 
 const call = (registry: CommandRegistry, tool: string, args: JsonObject = {}) =>
   void registry.callTool(tool, args, "ui");
-
-/** Both subscriptions a panel view needs: the store's panel fields and the shell-local state. */
-function onPanel(panel: PanelState, listener: (view: PanelView) => void): () => void {
-  let last = panel.get();
-  return panel.subscribe(() => {
-    const view = panel.get();
-    if (view === last) return;
-    const previous = last;
-    last = view;
-    listener(previous);
-  });
-}
 
 /** The panel toggle (spec 05-shell §1.2, §2.3): `[≡]` in the stage title bar or the top bar. */
 export function panelToggle({ registry, panel, config, iconResolver }: PanelSources): Part {
@@ -158,7 +139,7 @@ export function panelToggle({ registry, panel, config, iconResolver }: PanelSour
     button.element.setAttribute("aria-expanded", String(open));
   };
   draw();
-  return { element: button.element, dispose: onPanel(panel, draw) };
+  return { element: button.element, dispose: panel.subscribe(draw) };
 }
 
 /** What can be pressed without closing a floating panel besides the panel: a row's menu too. */
@@ -287,24 +268,23 @@ function section(
       event.stopPropagation();
       if (toggles) call(registry, "ui.tree.setExpanded", { cardId: node.id, expanded: !expanded });
     });
-    const more = actions
-      ? h(
-          "button",
-          {
-            type: "button",
-            tabindex: -1,
-            "aria-hidden": "true",
-            "data-row-menu": "",
-            title: strings.cardActions,
-            class: treeRowMenu,
-          },
-          iconElement({ name: "ellipsis-vertical" }, iconResolver, TREE_CONTROL_ICON),
-        )
-      : null;
-    more?.addEventListener("click", (event) => {
+    const more = h(
+      "button",
+      {
+        type: "button",
+        tabindex: -1,
+        "aria-hidden": "true",
+        "data-row-menu": "",
+        title: strings.cardActions,
+        class: treeRowMenu,
+      },
+      iconElement({ name: "ellipsis-vertical" }, iconResolver, TREE_CONTROL_ICON),
+    );
+    more.addEventListener("click", (event) => {
       event.stopPropagation();
-      actions?.openMenu({ cardId: node.id, opener: row, trigger: "context", pinned });
+      actions.openMenu({ cardId: node.id, opener: row, trigger: "context", pinned });
     });
+    const badgeEl = summaryBadgeElement(badge);
     row.replaceChildren(
       chevron,
       iconElement(typeIconRef(node), iconResolver, 16, "text-muted-foreground"),
@@ -314,20 +294,8 @@ function section(
         node.title,
         inTrash ? h("span", { class: "ml-1.5 text-xs leading-4" }, `· ${inTrash}`) : null,
       ),
-      ...(badge
-        ? [
-            h(
-              "span",
-              {
-                "data-summary-badge": "",
-                title: badge.text,
-                class: cn(summaryBadge, summaryBadgeTone[badge.tone]),
-              },
-              badge.text,
-            ),
-          ]
-        : []),
-      ...(more ? [more] : []),
+      ...(badgeEl ? [badgeEl] : []),
+      more,
     );
   };
 
@@ -343,11 +311,7 @@ function section(
       }
       activate(id);
     });
-    if (actions) {
-      contextMenuTriggers(row, (opener, at) =>
-        actions.openMenu({ cardId: id, opener, trigger: "context", pinned, ...(at ? { at } : {}) }),
-      );
-    }
+    cardMenuTriggers(row, actions, () => id, pinned);
     row.addEventListener("focus", () => {
       activeId = id;
     });
@@ -458,7 +422,8 @@ function section(
  */
 export function navPanel(
   sources: PanelSources & {
-    panelController: PanelController;
+    /** The workspace header (the root's title, a workspace menu button), before Hide. */
+    header: HTMLElement;
     /** The card menu: one a row opened closes as the panel hides. */
     cardMenu: Pick<CardMenuController<HTMLElement>, "snapshot" | "close">;
   },
@@ -522,7 +487,7 @@ export function navPanel(
     h(
       "div",
       {
-        class: cn("flex shrink-0 items-center gap-1 px-2 pt-2", !sources.header && "justify-end"),
+        class: "flex shrink-0 items-center gap-1 px-2 pt-2",
       },
       sources.header,
       hide.element,
@@ -651,7 +616,7 @@ export function navPanel(
   const offPeek = createHoverPeek(panel, {
     isInside: (target) => container.contains(target),
     hasFocus: controller.hasFocus,
-    blocked: () => sources.peekBlocked?.() ?? false,
+    blocked: sources.peekBlocked,
   });
 
   drawFrame();

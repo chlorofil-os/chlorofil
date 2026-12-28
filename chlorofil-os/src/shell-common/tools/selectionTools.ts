@@ -13,10 +13,10 @@ import { CARD_IDS, IDEMPOTENT, NO_ARGS } from "@/core/tools/common";
 /**
  * How `ui.selection.set` combines `cardIds` with the selection: replace it, add to it, toggle each.
  */
-export type SelectionMode = "replace" | "add" | "toggle";
+type SelectionMode = "replace" | "add" | "toggle";
 
 /** The selection `mode` makes of `current` and `ids` (each once, in order). */
-export function nextSelection(
+function nextSelection(
   current: readonly CardId[],
   ids: readonly CardId[],
   mode: SelectionMode,

@@ -43,12 +43,13 @@ import {
   type SchemaError,
   validate,
 } from "./jsonSchema";
+import { cardLabel } from "./cardInfo";
 import { DEFAULT_FLAGS } from "./flags";
 import { tileConfigOf } from "./tiles";
 import { LOCAL_PRINCIPAL, newId, type WorkspaceId, type WorkspaceState } from "./model";
-import { outsideScope, type Refusal, refuse } from "./refusal";
+import { CANCELLED, invalidArguments, outsideScope, type Refusal, refuse } from "./refusal";
 import { listResources, readResource, type ResourceContents } from "./resources";
-import { selectDisplayNumber, selectNode } from "./selectors";
+import { selectNode } from "./selectors";
 import { createStore } from "./store";
 import { toolPermissionRows } from "./toolPermissions";
 import {
@@ -121,12 +122,6 @@ type Checked =
  * The workspace a confirmed call was bound to was unloaded or deleted while the dialog was open.
  */
 const WORKSPACE_GONE = refuse("notFound", "The workspace of this call is no longer open");
-/**
- * A call whose signal aborted before the handler ran, or while its confirmation was open (spec
- * 07-commands §2, decisions 264, 307).
- */
-const CANCELLED = refuse("declined", "cancelled by the caller");
-
 /**
  * The handler's answer, or false as soon as `signal` aborts (decision 307); a rejection is false.
  */
@@ -291,7 +286,7 @@ export function createCommandRegistry(
       const list = errors.map((e) => `${e.pointer || "(arguments)"} ${e.message}`).join("; ");
       return {
         ok: false,
-        refusal: refuse("invalidArguments", `Invalid arguments: ${list}`, { details: list }),
+        refusal: invalidArguments(list),
         structured: { errors: errors.map((e) => ({ pointer: e.pointer, message: e.message })) },
       };
     }
@@ -387,34 +382,22 @@ export function createCommandRegistry(
     bound: Bound,
     approval?: AuditApproval,
   ): ToolResult | Promise<ToolResult> => {
+    const end = (result: ToolResult) => finish(entry, call, result, bound.args, approval);
     let value: JsonValue | ToolFile | Promise<JsonValue | ToolFile>;
     try {
       value = bound.run();
     } catch (error) {
-      return finish(entry, call, errorResult(error), bound.args, approval);
+      return end(errorResult(error));
     }
-    if (value instanceof Promise) {
-      const cancelled = () => call.env.signal?.aborted === true && call.changes.length === 0;
-      return value.then(
-        (resolved) =>
-          finish(
-            entry,
-            call,
-            cancelled() ? refusalResult(CANCELLED) : succeed(entry, resolved),
-            bound.args,
-            approval,
-          ),
-        (error: unknown) =>
-          finish(
-            entry,
-            call,
-            cancelled() ? refusalResult(CANCELLED) : errorResult(error),
-            bound.args,
-            approval,
-          ),
-      );
-    }
-    return finish(entry, call, succeed(entry, value), bound.args, approval);
+    if (!(value instanceof Promise)) return end(succeed(entry, value));
+    const settled = (result: () => ToolResult) => {
+      const cancelled = call.env.signal?.aborted === true && call.changes.length === 0;
+      return end(cancelled ? refusalResult(CANCELLED) : result());
+    };
+    return value.then(
+      (resolved) => settled(() => succeed(entry, resolved)),
+      (error: unknown) => settled(() => errorResult(error)),
+    );
   };
 
   const confirmRequest = (
@@ -424,24 +407,14 @@ export function createCommandRegistry(
     remember = false,
   ): ConfirmRequest => {
     const { tree } = call.start;
-    const target = cardArgs(args)
-      .map((id) => selectNode(tree, id))
-      .find((node) => node !== undefined);
+    const card = cardLabel(tree, cardArgs(args));
     return {
       tool: entry.descriptor.name,
       title: entry.descriptor.title,
       caller: call.caller,
       args,
       ...(remember ? { remember: true as const } : {}),
-      ...(target
-        ? {
-            card: {
-              id: target.id,
-              number: selectDisplayNumber(tree, target.id),
-              title: target.title,
-            },
-          }
-        : {}),
+      ...(card ? { card } : {}),
     };
   };
 
@@ -466,28 +439,22 @@ export function createCommandRegistry(
         : rememberable && (first.start.ui.toolApprovals ?? []).includes(key)
           ? "always"
           : undefined;
-    if (approval === undefined) {
-      const handler = confirmHandler;
+    const handler = confirmHandler;
+    let answer: ConfirmAnswer = approval !== undefined;
+    if (approval === undefined && handler) {
       const request = confirmRequest(entry, first, bound.args, rememberable);
-      const answer = handler ? await untilAborted(handler, request, signal) : false;
-      if (signal?.aborted) return finish(entry, first, refusalResult(CANCELLED));
-      if (!answer) {
-        const text = handler ? "declined by user" : "declined: no confirmation dialog available";
-        return finish(entry, first, refusalResult(refuse("declined", text)));
-      }
-      if (tools.get(entry.name) !== entry) throw new ToolNotFoundError(entry.name);
-      if (rememberable && answer === "session") {
-        setSessionAllowed(key, true);
-      } else if (rememberable && answer === "always") {
-        if (tools.has("ui.toolApprovals.set")) {
-          await callTool("ui.toolApprovals.set", { key, scope: "always", allowed: true }, "ui");
-        } else {
-          setSessionAllowed(key, true);
-        }
-      }
-    } else {
-      if (signal?.aborted) return finish(entry, first, refusalResult(CANCELLED));
-      if (tools.get(entry.name) !== entry) throw new ToolNotFoundError(entry.name);
+      answer = await untilAborted(handler, request, signal);
+    }
+    if (signal?.aborted) return finish(entry, first, refusalResult(CANCELLED));
+    if (!answer) {
+      const text = handler ? "declined by user" : "declined: no confirmation dialog available";
+      return finish(entry, first, refusalResult(refuse("declined", text)));
+    }
+    if (tools.get(entry.name) !== entry) throw new ToolNotFoundError(entry.name);
+    if (rememberable && (answer === "session" || answer === "always")) {
+      if (answer === "always" && tools.has("ui.toolApprovals.set")) {
+        await callTool("ui.toolApprovals.set", { key, scope: "always", allowed: true }, "ui");
+      } else setSessionAllowed(key, true);
     }
     const call =
       first.workspaceId === undefined

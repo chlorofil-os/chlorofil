@@ -10,10 +10,11 @@
   import { cn } from "@/lib/cn";
   import { focusRing, hoverSurface, workspaceMenuWidth } from "@/shell-common/classes";
   import { fill } from "@/shell-common/strings";
+  import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
   import { workspaceCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
   import { useMenuButton } from "./menu.svelte";
-  import { useWorkspaceMenu, WORKSPACE_MENU_BUTTON_ATTR } from "./workspaceMenu.svelte";
+  import { useWorkspaceMenu } from "./workspaceMenu.svelte";
   import Icon from "./Icon.svelte";
   import IconButton from "./IconButton.svelte";
   import PopupMenu from "./PopupMenu.svelte";
@@ -66,11 +67,11 @@
   <PopupMenu
     id={button.id}
     label={strings.workspaceMenu}
-    entries={menu.entries}
+    entries={menu.current.entries}
     anchor={button.opener}
     align={header ? "start" : "end"}
     initialFocus={button.open}
-    describedBy={menu.describedBy}
+    describedBy={menu.current.describedBy}
     fitBelow
     menuClass={workspaceMenuWidth}
     opener={button.opener}

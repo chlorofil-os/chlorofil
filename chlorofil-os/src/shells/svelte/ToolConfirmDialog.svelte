@@ -6,12 +6,12 @@
    * arguments as formatted JSON, strings cut at 200 characters with a "Show all" toggle. Cancel is
    * the default button; closing in any other way declines. Mounted once per request (keyed), so
    * the disclosure starts closed for each. Every word is the shell's `strings`
-   * (shell-common/confirm.ts through dialogs.svelte.ts `toolConfirmText`).
+   * (shell-common/confirm.ts through dialogParts.ts).
    */
   import type { ConfirmAnswer, ConfirmRequest } from "@/core";
   import { cn } from "@/lib/cn";
   import { focusRing, scrollArea } from "@/shell-common/classes";
-  import { textButton, toolConfirmText } from "./dialogs.svelte";
+  import { textButton, toolConfirmText } from "@/shell-common/dialogParts";
   import type { SvelteShell } from "./shell";
   import ConfirmDialog from "./ConfirmDialog.svelte";
 
@@ -25,7 +25,7 @@
     onanswer?: (confirmed: ConfirmAnswer) => void;
   } = $props();
   const { strings } = shell.context.config;
-  const text = $derived(toolConfirmText(shell, request));
+  const text = $derived(toolConfirmText(shell.context, request));
   let showAll = $state(false);
   let detailsOpen = $state(false);
   const onToggle = (event: Event) => {

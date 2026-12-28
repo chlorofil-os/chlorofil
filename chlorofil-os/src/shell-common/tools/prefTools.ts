@@ -7,7 +7,8 @@ import type { CommandRegistry } from "@/core/commandTypes";
 import { DEBUG_MODES, type LayoutOptions } from "@/core/model";
 import { refuse } from "@/core/refusal";
 import { selectShellLayout } from "@/core/selectors";
-import { CARD_ID, cardExists, IDEMPOTENT } from "@/core/tools/common";
+import { cardExists, IDEMPOTENT } from "@/core/tools/common";
+import { CARD_ARG } from "./openTools";
 
 /** Registers the tools; returns their unregister functions. */
 export function registerPrefTools(
@@ -109,12 +110,7 @@ export function registerPrefTools(
       name: "ui.actions.dismiss",
       title: "Dismiss suggestions",
       description: "Hides the recommended-actions strip of a card's full view on this device.",
-      inputSchema: {
-        type: "object",
-        properties: { cardId: CARD_ID },
-        required: ["cardId"],
-        additionalProperties: false,
-      },
+      inputSchema: CARD_ARG,
       annotations: IDEMPOTENT,
       exposedTo: ["ui"],
       sync: true,

@@ -4,10 +4,19 @@
  * 60s with ±20% jitter) and the channel to the persistence loop (external states, status listeners,
  * one-shot notices, a `save` arriving while a state is delivered).
  */
-import { type CardId, SAVED_STATUS, type SyncStatus } from "../model";
+import { type CardId, SAVED_STATUS, type SyncConflict, type SyncStatus } from "../model";
 import { messageOf } from "../refusal";
+import { type CacheBatch, type CacheMirror, type CacheStore, createCacheMirror } from "./cache";
 import type { Persisted } from "./persisted";
-import { type Problem, ProblemError, retried } from "./problem";
+import {
+  CLEARED_CACHE,
+  GONE_MESSAGES,
+  goneOf,
+  type Problem,
+  ProblemError,
+  retried,
+} from "./problem";
+import { createRetry } from "./retry";
 
 const BACKOFF_MAX_MS = 60_000;
 const SIGN_IN_REQUIRED = "Sign in required";
@@ -44,7 +53,7 @@ interface Failure {
   readonly sticky: boolean;
 }
 
-export interface Connection {
+interface Connection {
   readonly failure: () => Failure | null;
   readonly offline: () => boolean;
   /**
@@ -72,7 +81,7 @@ export interface Connection {
  * in after a 401; `onSynced` runs whenever the backend answered (schema publishing); `onOffline`
  * runs when the backend becomes unreachable (the stream closes).
  */
-export function createConnection(options: {
+function createConnection(options: {
   readonly reconnect: () => Promise<void>;
   readonly loginUrl: () => string | undefined;
   readonly onSynced: () => void;
@@ -80,19 +89,9 @@ export function createConnection(options: {
 }): Connection {
   let failure: Failure | null = null;
   let offline = false;
-  let attempt = 0;
   let lastSyncedAt: string | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const scheduleRetry = () => {
-    if (timer !== undefined) return;
-    const delay = Math.min(BACKOFF_MAX_MS, 1000 * 2 ** attempt) * (0.8 + Math.random() * 0.4);
-    attempt++;
-    timer = setTimeout(() => {
-      timer = undefined;
-      void options.reconnect();
-    }, delay);
-  };
+  const retry = createRetry(() => void options.reconnect(), BACKOFF_MAX_MS);
   const fail = (problem: Problem, write = false) => {
     const url = problem.status === 401 ? options.loginUrl() : undefined;
     const again = retried(problem.status);
@@ -101,12 +100,12 @@ export function createConnection(options: {
       ...(url ? { loginUrl: url } : {}),
       sticky: write && !again,
     };
-    if (again) scheduleRetry();
+    if (again) retry.schedule();
   };
   const goOffline = () => {
     offline = true;
     options.onOffline?.();
-    scheduleRetry();
+    retry.schedule();
   };
 
   return {
@@ -126,7 +125,7 @@ export function createConnection(options: {
     synced() {
       offline = false;
       if (!failure?.sticky) failure = null;
-      attempt = 0;
+      retry.reset();
       lastSyncedAt = new Date().toISOString();
       options.onSynced();
     },
@@ -134,8 +133,7 @@ export function createConnection(options: {
       if (failure?.sticky) failure = null;
     },
     retryNow() {
-      clearTimeout(timer);
-      timer = undefined;
+      retry.stop();
       void options.reconnect();
     },
     status(busy) {
@@ -172,7 +170,7 @@ export interface Channel {
 }
 
 /** The channel; `status` gives the mode's status without the one-shot notices. */
-export function createChannel(status: () => SyncStatus): Channel {
+function createChannel(status: () => SyncStatus): Channel {
   const listeners = new Set<(state: Persisted) => void>();
   const statusListeners = new Set<(status: SyncStatus) => void>();
   let dropped: Dropped[] = [];
@@ -222,6 +220,89 @@ export function createChannel(status: () => SyncStatus): Channel {
       savedDuring = state;
       return true;
     },
+  };
+}
+
+interface Shell<T> {
+  readonly connection: Connection;
+  readonly channel: Channel;
+  readonly mirror: CacheMirror<T>;
+  /** The workspace was deleted, or the caller lost access (decisions 314, 320): for good. */
+  readonly gone: () => boolean;
+  /** A failure: a gone workspace, else the connection's status. */
+  readonly fail: (error: unknown) => void;
+  /** Asks for the capabilities when they are not known yet, then polls. */
+  readonly reconnect: () => Promise<void>;
+}
+
+/**
+ * The parts both modes wire the same way. `onGone` runs once, when the workspace is gone, before
+ * the status reports it: the mode stops and forgets what it held. A deleted workspace's device
+ * cache is cleared once its pending writes settled.
+ */
+export function createShell<T>(options: {
+  readonly transport: BackendLink;
+  readonly cache: CacheStore;
+  readonly batch: (prev: T | null, next: T) => CacheBatch;
+  readonly status: () => {
+    readonly state: SyncStatus["state"];
+    readonly pending: number;
+    readonly conflicts: readonly SyncConflict[];
+  };
+  readonly poll: () => Promise<void>;
+  readonly onGone: (kind: "deleted" | "lost") => void;
+  readonly onOffline?: () => void;
+}): Shell<T> {
+  const { transport, cache, onOffline } = options;
+  let gone: "deleted" | "lost" | null = null;
+  const reconnect = async () => {
+    if (gone) return;
+    try {
+      if (!transport.ready()) await transport.connect();
+    } catch (error) {
+      connection.failed(error);
+      channel.report();
+      return;
+    }
+    await options.poll();
+  };
+  const connection = createConnection({
+    reconnect,
+    loginUrl: transport.loginUrl,
+    onSynced: transport.publishSchemas,
+    ...(onOffline ? { onOffline } : {}),
+  });
+  const channel = createChannel(() => {
+    const { state, pending, conflicts } = options.status();
+    return {
+      ...connection.status(conflicts.length > 0 ? "conflict" : state),
+      pending,
+      conflicts,
+      ...(mirror.failed() ? { cacheFailed: true } : {}),
+      ...(gone ? { state: "error" as const, message: GONE_MESSAGES[gone], gone } : {}),
+    };
+  });
+  const mirror = createCacheMirror(cache, options.batch, () => channel.report());
+  return {
+    connection,
+    channel,
+    mirror,
+    gone: () => gone !== null,
+    fail(error) {
+      const kind = goneOf(error);
+      if (!kind) connection.failed(error);
+      if (!kind || gone) return;
+      gone = kind;
+      options.onGone(kind);
+      if (kind === "deleted") {
+        void mirror
+          .settled()
+          .then(() => cache.write(CLEARED_CACHE))
+          .catch(() => undefined);
+      }
+      channel.report();
+    },
+    reconnect,
   };
 }
 

@@ -146,6 +146,14 @@ export const NOT_MOVABLE = refuse("notMovable", "This card cannot be moved");
 export const NOT_DELETABLE = refuse("notDeletable", "This card cannot be deleted");
 export const NOT_COPYABLE = refuse("notCopyable", "The workspace root cannot be copied");
 
+/** The caller aborted the call. */
+export const CANCELLED = refuse("declined", "cancelled by the caller");
+
+/** Arguments a tool cannot take: `details` says why. */
+export function invalidArguments(details: string, params: RefusalParams = {}): Refusal {
+  return refuse("invalidArguments", `Invalid arguments: ${details}`, { details, ...params });
+}
+
 /** A create naming an id a card of the workspace, a binned one included, has (decision 283). */
 export function idTaken(cardId: string): Refusal {
   return refuse("idTaken", "A card with this id already exists", { cardId });
@@ -197,6 +205,11 @@ export function messageOf(error: unknown): string {
 /** Whether `value` is a refusal (by its brand; a card, a JSON result or an id never is one). */
 export function isRefusal(value: unknown): value is Refusal {
   return isPlainObject(value) && value["kind"] === "refusal";
+}
+
+/** What a `canCall` answers for a plan it made only to see whether it can be: the refusal or true. */
+export function allowed(plan: unknown): true | Refusal {
+  return isRefusal(plan) ? plan : true;
 }
 
 /** The `structuredContent` fields an error result carries for `refusal`. */

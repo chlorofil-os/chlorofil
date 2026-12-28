@@ -47,19 +47,7 @@ export function mountChlorofilLit(
       shell.remove();
     },
   });
-  const shellOptions: LitShellOptions = {
-    ...(options.layout ? { layout: options.layout } : {}),
-    ...(options.chrome ? { chrome: options.chrome } : {}),
-    ...(options.dock ? { dock: options.dock } : {}),
-    ...(options.strings ? { strings: options.strings } : {}),
-    ...(options.tiles ? { tiles: options.tiles } : {}),
-    ...(options.locale ? { locale: options.locale } : {}),
-    ...(options.sandboxOrigin ? { sandboxOrigin: options.sandboxOrigin } : {}),
-    ...(options.onError ? { onError: options.onError } : {}),
-    ...(options.iconResolver ? { iconResolver: options.iconResolver } : {}),
-    assistant,
-    holds,
-  };
+  const shellOptions: LitShellOptions = { ...options, assistant, holds };
   defineLitShellElements();
   const shell = createShellElement(boot, shellOptions);
   element.append(shell);

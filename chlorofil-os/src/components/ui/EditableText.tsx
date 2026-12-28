@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { capTitleDraft, MAX_TITLE_LENGTH } from "@/core";
+import { capTitleDraft } from "@/core";
 import { cn } from "@/lib/cn";
 import { activeFocusTarget, type FocusTarget } from "@/lib/dom";
 
@@ -17,14 +17,10 @@ interface EditableTextProps {
   className?: string;
   /** On the displayed text, so `aria-labelledby` can point at the title. */
   id?: string;
-  /**
-   * The longest draft after trimming (spec 05-shell §4.3); surrounding whitespace does not count.
-   */
-  maxLength?: number;
   /** The input's accessible name while editing. */
-  label?: string;
+  label: string;
   /** The displayed text's tooltip. */
-  hint?: string;
+  hint: string;
 }
 
 export interface EditableTextHandle {
@@ -39,16 +35,7 @@ export interface EditableTextHandle {
  * started (e.g. the Rename button), else to the title itself, never to <body>.
  */
 export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(function EditableText(
-  {
-    value,
-    onChange,
-    editable = true,
-    className,
-    id,
-    maxLength = MAX_TITLE_LENGTH,
-    label = "Card title",
-    hint = "Click to rename",
-  },
+  { value, onChange, editable = true, className, id, label, hint },
   ref,
 ) {
   const [editing, setEditing] = useState(false);
@@ -122,7 +109,7 @@ export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(fu
         id={id}
         aria-label={label}
         value={draft ?? value}
-        onChange={(e) => setDraft(capTitleDraft(e.target.value, maxLength))}
+        onChange={(e) => setDraft(capTitleDraft(e.target.value))}
         onBlur={commit}
         onKeyDown={handleKey}
         className={cn(baseClasses, "bg-transparent text-foreground outline-none", className)}

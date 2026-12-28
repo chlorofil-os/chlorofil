@@ -18,8 +18,8 @@ import {
   selectNode,
   type WorkspaceState,
 } from "@/core";
-import { deleteToolFor } from "./controls";
-import { fill, refusalText, type ShellStrings } from "./strings";
+import { deleteToolFor, toolReason } from "./controls";
+import { fill, type ShellStrings } from "./strings";
 import type { PickerRequest } from "./tools/ui";
 
 /** How a pointer press or key changes the selection (spec 03-views §3.3). */
@@ -51,12 +51,6 @@ export function selectionAfter(
   return [...own.filter((c) => !span.includes(c)), ...ordered2];
 }
 
-/** The selected cards of `ordered` (a layout's or parent's items), in selection order. */
-export function selectedIn(state: WorkspaceState, ordered: readonly CardId[]): readonly CardId[] {
-  const selection = state.ui.selection ?? [];
-  return selection.length > 0 && selection.every((id) => ordered.includes(id)) ? selection : [];
-}
-
 /**
  * One bulk item: `disabledReason` set = disabled for now (any card's refusal, spec 05-shell §4.10).
  */
@@ -71,7 +65,7 @@ export interface BulkItem {
 }
 
 /** What the bulk items do beyond a plain `ui` registry call: the shell's picker. */
-export interface BulkActions {
+interface BulkActions {
   readonly openPicker: (request: PickerRequest) => void;
 }
 
@@ -94,13 +88,12 @@ function batchItems(
     const args: JsonObject = { cardIds: [...ids] };
     const required = action.inputSchema.required ?? [];
     if (required.length > 0) return [];
-    const allowed = registry.checkCall(tool, args, "ui");
     return [
       {
         key: `batch:${name}`,
         label: action.title,
         icon: "zap",
-        disabledReason: allowed === true ? null : refusalText(strings, allowed),
+        disabledReason: toolReason(registry, strings, tool, args),
         onSelect: () => void registry.callTool(tool, args, "ui"),
       },
     ];
@@ -125,10 +118,7 @@ export function bulkItems(
   const [first] = nodes;
   if (!first) return [];
   const cardIds = nodes.map((n) => n.id);
-  const reason = (tool: string, args: JsonObject) => {
-    const allowed = registry.checkCall(tool, args, "ui");
-    return allowed === true ? null : refusalText(strings, allowed);
-  };
+  const reason = (tool: string, args: JsonObject) => toolReason(registry, strings, tool, args);
   const call = (tool: string, args: JsonObject) => void registry.callTool(tool, args, "ui");
   const parent = state.tree;
   const deleteTool = deleteToolFor(parent, first.id);

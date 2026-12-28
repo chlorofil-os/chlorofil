@@ -12,14 +12,14 @@ import {
   conforms,
   isRefusal,
   type Refusal,
-  refusalOfResult,
   refuse,
 } from "@/core";
+import { resultOutcome } from "@/core/refusal";
 import { actorOf } from "./activity";
 import { type ShellStrings } from "./strings";
 
 /** One row of the dialog, newest first. */
-export interface HistoryRow {
+interface HistoryRow {
   readonly id: string;
   /** ISO time. */
   readonly at: string;
@@ -91,10 +91,10 @@ export async function loadHistory(
     { cardId, subtree, limit: 50 },
     "ui",
   );
-  const refused = refusalOfResult(result);
-  if (refused) return refused;
+  const outcome = resultOutcome(result);
+  if (outcome !== true) return outcome;
   const content = result.structuredContent;
-  if (result.isError || !conforms(CARD_HISTORY_OUTPUT, content)) {
+  if (!conforms(CARD_HISTORY_OUTPUT, content)) {
     return refuse("failed", result.content[0]?.text ?? "", {});
   }
   return content.entries.map((e) => ({
@@ -109,13 +109,9 @@ export async function restoreVersion(
   cardId: CardId,
   entryId: string,
 ): Promise<true | Refusal> {
-  const result = await registry.callTool(
-    "workspace.card.history.restore",
-    { cardId, entryId },
-    "ui",
+  return resultOutcome(
+    await registry.callTool("workspace.card.history.restore", { cardId, entryId }, "ui"),
   );
-  const refused = refusalOfResult(result);
-  return refused ?? (result.isError ? refuse("failed", result.content[0]?.text ?? "", {}) : true);
 }
 
 /** Whether `value` is a refusal rather than a history (for the dialogs). */

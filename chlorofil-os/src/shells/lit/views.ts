@@ -10,7 +10,7 @@ import { loadedView, loadView, type MountSize, reportViewError } from "@/shell-c
 import type { LitShell } from "./shell";
 
 /** A lazy view's module: the view, "loading", the load's error, or undefined without a view. */
-export type LoadedView = CardView<never> | "loading" | Error | undefined;
+type LoadedView = CardView<never> | "loading" | Error | undefined;
 
 /** The view a host shows for the `Lazy` it follows; the host updates when a load settles. */
 export class LazyView {

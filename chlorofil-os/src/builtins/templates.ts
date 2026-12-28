@@ -6,7 +6,7 @@
  * templates leave every rollup; search, the switcher and the Markdown export skip its subtree.
  * Its data may scope templates to a subtree or to parent types (`scopes`, decision 303).
  */
-import { type CardTypeDef, isTemplateScopes, TEMPLATES_TYPE } from "@/core";
+import { type CardTypeDef, isPlainObject, isTemplateScopes, TEMPLATES_TYPE } from "@/core";
 import { containerType } from "./types";
 import type { ContainerData } from "@/shell-common/containerData";
 
@@ -16,10 +16,7 @@ export const templatesType: CardTypeDef<ContainerData> = {
   icon: { name: "layout-template" },
   defaultData: () => ({}),
   isValid: (data: unknown): data is ContainerData =>
-    typeof data === "object" &&
-    data !== null &&
-    !Array.isArray(data) &&
-    (!("scopes" in data) || isTemplateScopes(data.scopes)),
+    isPlainObject(data) && (!("scopes" in data) || isTemplateScopes(data["scopes"])),
   acceptsChildren: "any",
   defaultChildType: "container",
   singleton: true,

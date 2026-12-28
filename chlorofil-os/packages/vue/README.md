@@ -22,15 +22,13 @@ npm install @chlorofil-os/core @chlorofil-os/vue vue
 npm install -D tailwindcss@3 postcss autoprefixer vite @vitejs/plugin-vue
 ```
 
-The entry file: the host's storage keys, a first-run seed and the package's icons
+The entry file: a first-run seed and the package's icons
 (`@chlorofil-os/vue/icons`: `shellIconResolver` and the table `SHELL_ICONS`, the names the shell
 and the built-in card types draw).
 
 ```ts
 import { type CommandRegistry, ROOT_ID } from "@chlorofil-os/core";
 import {
-  createLocalAuditStorage,
-  createLocalStorageAdapter,
   mountChlorofilVue,
   NOTE_TYPE,
 } from "@chlorofil-os/vue";
@@ -47,10 +45,6 @@ function seed(registry: CommandRegistry): void {
 }
 
 const mount = mountChlorofilVue(document.getElementById("root")!, {
-  storage: {
-    workspace: createLocalStorageAdapter("my-app:workspace"),
-    audit: createLocalAuditStorage("my-app:audit"),
-  },
   seed,
   iconResolver: shellIconResolver,
 });

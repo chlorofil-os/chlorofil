@@ -4,6 +4,8 @@
  * them.
  */
 import type { AuditLog } from "./audit";
+import type { CardLabel } from "./cardInfo";
+import {} from "./cardInfo";
 import type { ToolCalledDetail } from "./events";
 import type { Flags } from "./flags";
 import type { FromSchema, JsonSchema, JsonValue, ObjectSchema } from "./jsonSchema";
@@ -157,7 +159,7 @@ export interface ConfirmRequest {
   readonly tool: string;
   readonly title: string;
   readonly caller: Caller;
-  readonly card?: { readonly id: CardId; readonly number: string; readonly title: string };
+  readonly card?: CardLabel;
   readonly args: JsonValue;
   /** True when the dialog may offer "Allow for this session" and "Always allow" (decision 265). */
   readonly remember?: true;

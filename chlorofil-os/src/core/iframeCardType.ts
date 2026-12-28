@@ -29,9 +29,9 @@ import { IDEMPOTENT, READ_ONLY } from "./tools/common";
 export const KEY_NOTIFICATION = "chlorofil/notifications/key";
 
 /** Persisted app state, serialised (spec 02-card-types §5.1). */
-export const MAX_APP_STATE = 64 * 1024;
+const MAX_APP_STATE = 64 * 1024;
 /** Inline HTML (spec 02-card-types §5.1). */
-export const MAX_APP_HTML = 256 * 1024;
+const MAX_APP_HTML = 256 * 1024;
 
 /**
  * What every app card persists for its app (spec 02-card-types §5.1): app-owned state and summary.
@@ -117,7 +117,7 @@ const TEXT = (max: number) => ({ type: "string", maxLength: max }) as const;
  * A `Summary` within the spec 02-card-types §2.1 limits, as the spec 07-commands §10 subset;
  * `facts` hold any JSON (decision 148).
  */
-export const SUMMARY_SCHEMA = {
+const SUMMARY_SCHEMA = {
   type: "object",
   properties: {
     text: TEXT(140),
@@ -146,12 +146,12 @@ export const SUMMARY_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-export function isSummary(value: unknown): value is Summary {
+function isSummary(value: unknown): value is Summary {
   return conforms(SUMMARY_SCHEMA, value) && isJsonValue(value);
 }
 
 /** JSON whose serialisation fits `max` characters. */
-export function fitsJson(value: unknown, max: number): value is JsonValue {
+function fitsJson(value: unknown, max: number): value is JsonValue {
   return isJsonValue(value) && JSON.stringify(value).length <= max;
 }
 

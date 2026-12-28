@@ -16,7 +16,8 @@
   import { controllerState } from "@/bindings/svelte";
   import { deleteConfirm } from "@/shell-common/dialogs";
   import { emptyTrashConfirm } from "@/shell-common/strings";
-  import { requestKeys, useTrashCounts } from "./dialogs.svelte";
+  import { requestKeys } from "@/shell-common/dialogParts";
+  import { useTrashCounts } from "./dialogs.svelte";
   import { valueCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
   import CardPicker from "./CardPicker.svelte";

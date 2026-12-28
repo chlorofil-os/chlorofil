@@ -6,29 +6,21 @@
  */
 import { jsonEqual } from "../jsonSchema";
 import { type CardId, type CardNode, ROOT_ID, type SyncConflict, TRASH_TYPE } from "../model";
-import { type CardRecordFlat, flatten, sameFields, unflatten } from "./flatten";
-
-/**
- * The card fields both merges (this one and sync mode's `mergeRecord`, outbox.ts) take per field
- * (spec 06-persistence-sync §7). The place is merged besides them, differently per mode: here the
- * parent is one field and the order among siblings follows `siblingOrder`; in sync mode `(parentId,
- * orderKey)` is one field.
- */
-export const MERGE_FIELDS = [
-  "title",
-  "autoTitle",
-  "data",
-  "capabilities",
-  "tile",
-  "binned",
-] as const;
-
-type Field = (typeof MERGE_FIELDS)[number];
+import {
+  type CardFields,
+  type CardRecordFlat,
+  flatten,
+  groupByParent,
+  MERGE_FIELDS,
+  reachableIn,
+  sameFields,
+  unflatten,
+} from "./flatten";
 
 /** A card's losing local values, by field (`parentId` for `place`). */
-export type HeldValues = Partial<Pick<CardRecordFlat, Field | "parentId">>;
+export type HeldValues = Partial<Pick<CardRecordFlat, (typeof MERGE_FIELDS)[number] | "parentId">>;
 
-export interface MergeResult {
+interface MergeResult {
   readonly tree: CardNode;
   readonly conflicts: readonly SyncConflict[];
   /** The local values that lost, per conflicting card, for "Keep mine". */
@@ -41,26 +33,38 @@ export interface MergeResult {
   readonly dropped: readonly { readonly id: CardId; readonly title: string }[];
 }
 
-/** Ids reachable from the root through `records`' parent links. */
-function reachableIn(records: ReadonlyMap<CardId, CardRecordFlat>): Set<CardId> {
-  const children = groupByParent(records);
-  const reachable = new Set<CardId>();
-  const visit = (id: CardId) => {
-    reachable.add(id);
-    for (const child of children.get(id) ?? []) if (!reachable.has(child)) visit(child);
-  };
-  if (records.has(ROOT_ID)) visit(ROOT_ID);
-  return reachable;
+/** `record` without a `tile` or `binned` that is set to undefined. */
+function withoutUnset<T extends object>(record: T): T {
+  const set = Object.entries(record).filter(
+    ([key, value]) => value !== undefined || !["tile", "binned"].includes(key),
+  );
+  return Object.fromEntries(set) as T;
 }
 
-/** Child ids per parent id (unordered). */
-function groupByParent(records: ReadonlyMap<CardId, CardRecordFlat>): Map<CardId, CardId[]> {
-  const groups = new Map<CardId, CardId[]>();
-  for (const r of records.values()) {
-    if (r.parentId === null) continue;
-    groups.set(r.parentId, [...(groups.get(r.parentId) ?? []), r.id]);
+/**
+ * Three-way merge of one card (spec 06-persistence-sync §7), per field of `MERGE_FIELDS` and with
+ * the fields of `place` as one. Changed on one side → that side; on both to different values → the
+ * server's, listed in `fields` with the local value `held` for "Keep mine". Without a `base` every
+ * difference is a conflict.
+ */
+export function mergeFields<T extends CardFields>(
+  base: T | null | undefined,
+  local: T,
+  current: T,
+  place: readonly (keyof T)[],
+): { record: T; fields: string[]; held: Partial<T> } {
+  const record = { ...current };
+  const held: Partial<T> = {};
+  const fields: string[] = [];
+  const units: [string, readonly (keyof T)[]][] = MERGE_FIELDS.map((field) => [field, [field]]);
+  for (const [name, keys] of [...units, ["place", place] as const]) {
+    const same = (a: T, b: T) => keys.every((key) => jsonEqual(a[key], b[key]));
+    if (same(local, current) || (base && same(local, base))) continue;
+    const wins = !!base && same(current, base);
+    if (!wins) fields.push(name);
+    for (const key of keys) (wins ? record : held)[key] = local[key];
   }
-  return groups;
+  return { record: withoutUnset(record), fields, held };
 }
 
 const byIndex = (records: Map<CardId, CardRecordFlat>, parentId: CardId): CardId[] =>
@@ -136,29 +140,10 @@ export function mergeTrees(
       }
       continue;
     }
-    const out: Record<string, unknown> = { ...c };
-    const fields: string[] = [];
-    const mine: Record<string, unknown> = {};
-    let local = false as boolean;
-    const pick = (name: string, lv: unknown, cv: unknown, bv: unknown, has: boolean) => {
-      if (jsonEqual(lv, cv) || (has && jsonEqual(lv, bv))) return;
-      if (has && jsonEqual(cv, bv)) {
-        out[name] = lv;
-        local = true;
-        return;
-      }
-      fields.push(name === "parentId" ? "place" : name);
-      mine[name] = lv;
-    };
-    for (const field of MERGE_FIELDS) pick(field, l[field], c[field], b?.[field], !!b);
-    pick("parentId", l.parentId, c.parentId, b?.parentId, !!b);
-    if (local) {
-      out["updatedAt"] = l.updatedAt;
-      out["updatedBy"] = l.updatedBy;
-    }
-    if (out["binned"] === undefined) delete out["binned"];
-    if (out["tile"] === undefined) delete out["tile"];
-    merged.set(id, out as unknown as CardRecordFlat);
+    const { record, fields, held: mine } = mergeFields(b, l, c, ["parentId"]);
+    const won = !sameFields(record, c) || record.parentId !== c.parentId;
+    const { updatedAt, updatedBy } = won ? l : c;
+    merged.set(id, { ...record, updatedAt, updatedBy });
     if (fields.length > 0) {
       conflicts.push({ id, title: c.title, fields });
       held.set(id, mine);
@@ -287,15 +272,7 @@ export function applyHeld(tree: CardNode, id: CardId, values: HeldValues): CardN
   const record = records.get(id);
   if (!record) return tree;
   const { parentId, ...fields } = values;
-  let next: CardRecordFlat = { ...record, ...fields };
-  if (fields.binned === undefined && "binned" in fields) {
-    const { binned: _binned, ...rest } = next;
-    next = rest;
-  }
-  if (fields.tile === undefined && "tile" in fields) {
-    const { tile: _tile, ...rest } = next;
-    next = rest;
-  }
+  let next: CardRecordFlat = withoutUnset({ ...record, ...fields });
   if (heldParentFits(id, record.parentId, parentId, (at) => records.get(at)?.parentId)) {
     next = { ...next, parentId, index: Number.MAX_SAFE_INTEGER };
   }

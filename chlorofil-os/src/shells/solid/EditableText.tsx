@@ -19,7 +19,7 @@ import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
 import { watch } from "./reactive";
 
 /** What an editable title offers its owner: the rename in place. */
-export interface TitleRef {
+interface TitleRef {
   /** Starts the rename in place (`ui.card.beginRename`); false when the title is not editable. */
   readonly startEditing: () => boolean;
 }

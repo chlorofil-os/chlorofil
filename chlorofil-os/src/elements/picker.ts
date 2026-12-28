@@ -34,7 +34,7 @@ import { dialogId, type Modal, openModal, textButton } from "@/shell-common/dial
 import { h, iconElement, type IconResolver, setAttrs } from "@/shell-common/dom";
 
 /** What the picker works with. */
-export interface PickerSources {
+interface PickerSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly strings: ShellStrings;

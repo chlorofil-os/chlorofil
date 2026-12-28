@@ -16,11 +16,6 @@ import { isContextMenuKey, keepsNativeContextMenu } from "@/lib/dom";
 import { createLongPress, type LongPress, type PressPoint } from "@/shell-common/menuController";
 import type { LitShell } from "./shell";
 
-/**
- * The id of the one card menu (spec 05-shell §3): `aria-controls` of every `⋮` while it is open.
- */
-export const CARD_MENU_ID = "chlorofil-card-menu";
-
 /** Native listeners of one element: event name, handler, capture. */
 type Listeners = readonly (readonly [string, (event: Event) => void, boolean])[];
 

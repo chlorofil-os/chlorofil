@@ -1,22 +1,23 @@
 <script lang="ts">
   /**
-   * The Notifications settings sheet (spec 05-shell §5, decision 126), opened by
-   * `ui.notifications.open` and `#/settings/channels`, as the React shell's: the user's channels;
-   * the workspace's channels for an owner of the root, or below L4 (no roles) while the backend
-   * lists them; the preferences matrix (`data-pref-kind` × `data-pref-channel`), the digest and
-   * quiet hours (`data-save-preferences`); the cards the user watches; push on this device
-   * (`data-push-enable`). Everything is read when it opens; the status line
-   * (`data-settings-status`) and failures show in it. State: notifications.svelte.ts.
+   * The Notifications settings sheet (spec 05-shell §5, decision 126;
+   * notificationSettingsController.ts): the user's channels; the workspace's for an owner of the
+   * root, or below L4 (no roles) while the backend lists them; the preferences; the watched cards;
+   * push on this device.
    */
+  import { onMount } from "svelte";
   import type { NotificationsApi } from "@/core/browser/services";
+  import { preferenceKinds, preferenceOf } from "@/core/notifications";
+  import { controllerStart, controllerState } from "@/bindings/svelte";
   import { cn } from "@/lib/cn";
   import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
-  import { inputChecked, inputValue, textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
+  import { inputChecked, inputValue } from "@/shell-common/inputEvents";
+  import { kindLabel } from "@/shell-common/notifications";
   import {
-    browserZone,
-    type QuietChange,
-    useNotificationSettings,
-  } from "./notifications.svelte";
+    createNotificationSettingsController,
+    DIGESTS,
+  } from "@/shell-common/notificationSettingsController";
   import type { SvelteShell } from "./shell";
   import ChannelSection from "./ChannelSection.svelte";
   import ModalDialog from "./ModalDialog.svelte";
@@ -34,22 +35,13 @@
     onclose?: () => void;
   } = $props();
   const { strings } = shell.context.config;
-  const settings = useNotificationSettings(shell, api, () => seenKinds);
+  const settings = createNotificationSettingsController(shell.context, api);
+  onMount(() => controllerStart(settings));
+  const snapshot = controllerState(settings);
+  const view = $derived(snapshot.current);
+  const kinds = $derived(preferenceKinds(view.prefs, seenKinds));
   const uid = $props.id();
   const titleId = `${uid}-title`;
-  const digests = ["instant", "hourly", "daily"] as const;
-  const zone = browserZone();
-  const setStatus = (text: string) => {
-    settings.status = text;
-  };
-  const check = (kind: string, channel: string, event: Event) =>
-    settings.setChecked(kind, channel, inputChecked(event));
-  const setDigest = (event: Event) => {
-    const digest = digests.find((d) => d === inputValue(event));
-    if (digest) settings.setDigest(digest);
-  };
-  const quiet = (key: keyof QuietChange, event: Event) =>
-    settings.setQuiet({ [key]: inputValue(event) });
 </script>
 
 <ModalDialog
@@ -61,11 +53,11 @@
     {strings.notificationSettingsTitle}
   </h2>
   <div data-sheet="notifications" class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto">
-    {#if settings.failure}
-      <p role="alert" class="text-sm text-destructive">{settings.failure}</p>
+    {#if view.failure}
+      <p role="alert" class="text-sm text-destructive">{view.failure}</p>
     {/if}
     <p aria-live="polite" data-settings-status="" class="text-sm text-muted-foreground">
-      {settings.status}
+      {view.status}
     </p>
     <ChannelSection
       {api}
@@ -75,10 +67,10 @@
       heading={strings.channelsHeading}
       empty={strings.channelsEmpty}
       onlist={settings.setChannels}
-      onstatus={setStatus}
+      onstatus={settings.setStatus}
       onfailure={settings.fail}
     />
-    {#if settings.rootRole === undefined || settings.rootRole === "owner"}
+    {#if view.rootRole === undefined || view.rootRole === "owner"}
       <ChannelSection
         {api}
         target="workspace"
@@ -87,8 +79,8 @@
         heading={strings.workspaceChannelsHeading}
         hint={strings.workspaceChannelsHint}
         empty={strings.workspaceChannelsEmpty}
-        optional={settings.rootRole === undefined}
-        onstatus={setStatus}
+        optional={view.rootRole === undefined}
+        onstatus={settings.setStatus}
         onfailure={settings.fail}
       />
     {/if}
@@ -99,7 +91,7 @@
           <thead>
             <tr>
               <th></th>
-              {#each settings.columns as column (column.id)}
+              {#each view.columns as column (column.id)}
                 <th scope="col" class="px-2 py-1 text-xs font-medium text-muted-foreground">
                   {column.title}
                 </th>
@@ -107,20 +99,21 @@
             </tr>
           </thead>
           <tbody>
-            {#each settings.kinds as kind (kind)}
+            {#each kinds as kind (kind)}
               <tr data-pref-kind={kind}>
                 <th scope="row" class="py-1 pr-2 text-left font-normal text-foreground">
-                  {settings.kindText(kind)}
+                  {kindLabel(strings, kind)}
                 </th>
-                {#each settings.columns as column (column.id)}
+                {#each view.columns as column (column.id)}
                   <td class="px-2 py-1 text-center">
                     <input
                       type="checkbox"
                       class={fieldCheckbox}
                       data-pref-channel={column.id}
-                      aria-label={`${settings.kindText(kind)} · ${column.title}`}
-                      checked={settings.checked(kind, column.id)}
-                      onchange={(event) => check(kind, column.id, event)}
+                      aria-label={`${kindLabel(strings, kind)} · ${column.title}`}
+                      checked={preferenceOf(view.prefs, kind, column.id) === "on"}
+                      onchange={(event) =>
+                        settings.setPreference(kind, column.id, inputChecked(event))}
                     />
                   </td>
                 {/each}
@@ -132,8 +125,12 @@
       <div class="mt-3 flex flex-wrap items-end gap-3">
         <label class="flex flex-col gap-1 text-xs text-muted-foreground">
           {strings.digestLabel}
-          <select class={fieldSelect} value={settings.prefs.digest} onchange={setDigest}>
-            {#each digests as digest (digest)}
+          <select
+            class={fieldSelect}
+            value={view.prefs.digest}
+            onchange={(event) => settings.setDigest(inputValue(event))}
+          >
+            {#each DIGESTS as digest (digest)}
               <option value={digest}>{strings.digestOptions[digest]}</option>
             {/each}
           </select>
@@ -145,8 +142,8 @@
             <input
               type="time"
               class={fieldInput}
-              value={settings.prefs.quietHours?.start ?? ""}
-              oninput={(event) => quiet("start", event)}
+              value={view.prefs.quietHours?.start ?? ""}
+              oninput={(event) => settings.setQuiet({ start: inputValue(event) })}
             />
           </label>
           <label class="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -154,17 +151,17 @@
             <input
               type="time"
               class={fieldInput}
-              value={settings.prefs.quietHours?.end ?? ""}
-              oninput={(event) => quiet("end", event)}
+              value={view.prefs.quietHours?.end ?? ""}
+              oninput={(event) => settings.setQuiet({ end: inputValue(event) })}
             />
           </label>
           <label class="flex flex-col gap-1 text-xs text-muted-foreground">
             {strings.quietZone}
             <input
               class={cn(fieldInput, "w-40")}
-              value={settings.prefs.quietHours?.tz ?? ""}
-              placeholder={zone}
-              oninput={(event) => quiet("tz", event)}
+              value={view.prefs.quietHours?.tz ?? ""}
+              placeholder={settings.zone}
+              oninput={(event) => settings.setQuiet({ tz: inputValue(event) })}
             />
           </label>
         </fieldset>
@@ -182,16 +179,16 @@
     <section aria-label={strings.pushHeading} data-section="push">
       <h3 class="text-sm font-semibold text-foreground">{strings.pushHeading}</h3>
       <div class="mt-2 flex items-center gap-3 text-sm">
-        {#if settings.push === "unavailable"}
+        {#if view.push === "unavailable"}
           <span class="text-muted-foreground">{strings.pushUnavailable}</span>
-        {:else if settings.push === "denied"}
+        {:else if view.push === "denied"}
           <span class="text-muted-foreground">{strings.pushDenied}</span>
-        {:else if settings.push === "on"}
+        {:else if view.push === "on"}
           <span class="text-foreground">{strings.pushOn}</span>
           <button type="button" class={textButton()} onclick={() => settings.disablePush()}>
             {strings.pushDisable}
           </button>
-        {:else if settings.push === "off"}
+        {:else if view.push === "off"}
           <button
             type="button"
             class={textButton("primary")}

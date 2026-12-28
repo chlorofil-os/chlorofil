@@ -2,10 +2,10 @@
  * Path context (spec 04-facts-query §2): what a card sees of its ancestors, root..parent, each with
  * the `provideContext` output of its type. Pure; no framework, no React context.
  */
-import { isJsonValue, jsonEqual, type JsonValue } from "./jsonSchema";
+import { isJsonValue, type JsonValue } from "./jsonSchema";
 import type { CardId, CardNode, WorkspaceState } from "./model";
-import { lastValueMap } from "./lastValues";
-import { cardTypesRevision, cardTypeStatus, getCardType, publicData, summaryNow } from "./registry";
+import { kept, lastOr, lastValueMap } from "./lastValues";
+import { callType, cardTypesRevision } from "./registry";
 import { selectDisplayNumber, selectNode, selectPath } from "./selectors";
 
 /**
@@ -40,21 +40,22 @@ const lastPath = lastValueMap<readonly PathEntry[]>();
  * or Invalid data. A throw, a non-JSON value or one over 2KB serialised is logged and left out.
  */
 function contextOf(node: CardNode): JsonValue | undefined {
-  const def = getCardType(node.type);
-  if (!def?.provideContext || cardTypeStatus(node) !== "ok") return undefined;
-  try {
-    const value = def.provideContext(publicData(def, node.data, summaryNow()));
-    if (
-      isJsonValue(value) &&
-      new TextEncoder().encode(JSON.stringify(value)).length <= MAX_CONTEXT_BYTES
-    ) {
-      return value;
-    }
-    console.error(`provideContext of ${node.type}: not JSON or over 2KB serialised`);
-  } catch (error) {
-    console.error(error);
-  }
-  return undefined;
+  return callType<JsonValue | undefined>(
+    node,
+    "provideContext",
+    (def, data) => {
+      const value: unknown = def.provideContext?.(data);
+      if (
+        isJsonValue(value) &&
+        new TextEncoder().encode(JSON.stringify(value)).length <= MAX_CONTEXT_BYTES
+      ) {
+        return value;
+      }
+      console.error(`provideContext of ${node.type}: not JSON or over 2KB serialised`);
+      return undefined;
+    },
+    undefined,
+  );
 }
 
 /**
@@ -73,7 +74,7 @@ function entryOf(node: CardNode, number: string): PathEntry {
     number,
     ...(context === undefined ? {} : { context }),
   };
-  const entry = prev && jsonEqual(prev.entry, fresh) ? prev.entry : fresh;
+  const entry = lastOr(prev?.entry, fresh);
   lastEntry.set(node.id, { revision, data: node.data, entry });
   return entry;
 }
@@ -90,12 +91,7 @@ export function selectPathEntries(state: WorkspaceState, id: CardId): readonly P
   const entries = nodes
     .slice(0, -1)
     .map((node) => entryOf(node, selectDisplayNumber(tree, node.id)));
-  const prev = lastPath.get(id);
-  if (prev?.length === entries.length && entries.every((entry, i) => entry === prev[i])) {
-    return prev;
-  }
-  lastPath.set(id, entries);
-  return entries;
+  return kept(lastPath, id, entries);
 }
 
 /** Root..`id` including the card itself: what a new child of `id` sees (spec 02-card-types §6). */

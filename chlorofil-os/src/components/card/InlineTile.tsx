@@ -3,7 +3,7 @@ import { useCommandRegistry, useWorkspace } from "@/bindings/react";
 import { typeIconFor } from "@/components/typeIcon";
 import { inlineTile, inlineTileState } from "@/shell-common/classes";
 import { inlineTileText } from "@/shell-common/inlineTile";
-import { DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings";
+import type { ShellStrings } from "@/shell-common/strings";
 
 /**
  * A reference token's inline tile (spec 03-views §1.6, decision 168), what `ctx.renderTile`
@@ -11,13 +11,7 @@ import { DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings
  * that focuses it (`workspace.nav.focus`, so a leaf reveals in its parent); a target in a bin, gone
  * or without a grant shows that state instead, not a button.
  */
-export function InlineTile({
-  id,
-  strings = DEFAULT_SHELL_STRINGS,
-}: {
-  id: string;
-  strings?: ShellStrings;
-}) {
+export function InlineTile({ id, strings }: { id: string; strings: ShellStrings }) {
   const registry = useCommandRegistry();
   const read = useWorkspace((state: WorkspaceState) => resolveRef(state, { ref: id }));
   const node = useWorkspace((state: WorkspaceState) => selectNode(state.tree, id));

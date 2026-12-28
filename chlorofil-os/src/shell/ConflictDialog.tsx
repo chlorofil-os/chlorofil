@@ -21,7 +21,6 @@ export function ConflictDialog({
 }) {
   const persistence = usePersistence();
   const { conflicts } = useSyncStatus();
-  const titleId = useId();
   const bodyId = useId();
   const shown = open && conflicts.length > 0;
 
@@ -35,10 +34,7 @@ export function ConflictDialog({
   };
 
   return (
-    <Modal open={shown} onDismiss={dismiss} labelledBy={titleId} describedBy={bodyId}>
-      <h2 id={titleId} className="text-lg font-semibold text-foreground">
-        {strings.conflictTitle}
-      </h2>
+    <Modal open={shown} onDismiss={dismiss} title={strings.conflictTitle} describedBy={bodyId}>
       <p id={bodyId} className="mt-2 text-sm text-muted-foreground">
         {strings.conflictBody}
       </p>

@@ -27,8 +27,9 @@ conversation. It is not a `leaf: true` type (it opens on the stage and docks).
   from template" of an assistant template (`offerAssistant`, `offersType` in shell-common; the Web
   Components shell takes the provider as `options.assistant`, decision 136). Existing assistant
   cards behave like any card and show "not available"; tools are not gated.
-- **Undo** shows only on the row whose audit entry `workspace.undo` would reverse next (checked
-  against `workspace.history.list`, also after reload), runs as caller `ui`, then reads "Undone".
+- **Undo** shows only on the row whose audit entry `workspace.undo` would reverse next
+  (`workspace.undo` with its `entryId` is allowed, also after reload), runs as caller `ui`, then
+  reads "Undone".
 - Streamed text goes to a polite live region in sentences; confirmations are focus-trapped
   `Modal`s; Enter sends, Shift+Enter new line. Wording `ShellStrings` `assistant*`, `dockToSide`,
   `undock`. Lazy chunks: full view (loop, providers) and thumbnail; the pure part is in main.

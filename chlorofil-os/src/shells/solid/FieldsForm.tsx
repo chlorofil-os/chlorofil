@@ -6,16 +6,18 @@
  *
  * @jsxImportSource solid-js
  */
-import { createUniqueId, type JSX, Show } from "solid-js";
+import { createMemo, createUniqueId, type JSX, Show } from "solid-js";
 import { type CardId, selectReadOnly } from "@/core";
 import { useWorkspace } from "@/bindings/solid";
 import { KeyedFor } from "./dom";
-import { useFieldsForm } from "./fields";
+import { useTree } from "./dialogs";
+import { fieldForm } from "@/shell-common/fields";
 import type { SolidShell } from "./shell";
 import { FieldRow } from "./FieldRow";
 
 export function FieldsForm(props: { shell: SolidShell; cardId: CardId }): JSX.Element {
-  const form = useFieldsForm(props.shell, props.cardId);
+  const tree = useTree(props.shell);
+  const form = createMemo(() => fieldForm(tree(), props.cardId) ?? []);
   const readOnly = useWorkspace(props.shell.context.store, (state) =>
     selectReadOnly(state, props.cardId),
   );

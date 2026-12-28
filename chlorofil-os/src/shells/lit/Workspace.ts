@@ -35,11 +35,12 @@ import type { Boot } from "@/shell-common/boot";
 import { shellRoot, shellStageRow } from "@/shell-common/classes";
 import type { CardMenuRequest } from "@/shell-common/menuController";
 import { dragStyleOf } from "@/shell-common/strings";
-import { flushShell, ShellElement, styleText } from "./element";
+import { styleText } from "@/shell-common/styleText";
+import { flushShell, ShellElement } from "./element";
 import { Listen, toolsListen } from "./reactive";
 import { createLitShell, type LitShell, type LitShellOptions } from "./shell";
 import { topBar } from "./TopBar";
-import { WORKSPACE_MENU_BUTTON_ATTR } from "./WorkspaceMenu";
+import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
 
 /** The divider between parts of a title bar. */
 const DIVIDER = html`<span aria-hidden="true" class="h-5 w-px shrink-0 bg-border"></span>`;

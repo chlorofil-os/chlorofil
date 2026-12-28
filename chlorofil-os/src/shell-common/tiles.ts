@@ -1,16 +1,7 @@
 /**
- * Tile spans in the shells (decisions 211, 212, DS §2.4.2), framework-free and shared by both: the
- * CSS custom properties the mount, a grid and a tile carry, the grid's packing, the span each tile
- * draws at (core `resolveTileSpan` fitted to the grid's measured columns, then the row fit
- * `fitTileRows` across the grid when its `fit` is `row`, decision 217) and the column count
- * measurement. Geometry is CSS: `--chlorofil-tile-column`, `-row` and `-gap` (px; fallbacks 288,
- * 148, 24) set by page CSS on any ancestor, by the mount option `tiles` on the mount's container or
- * host, or by a container's grid options on its grid; a tile carries `--chlorofil-tile-cols` and
- * `-rows`, from which the shared classes (`tileFrame`, `tileGridItem`) size and place it. A
- * thumbnail's `ctx.tile` (decision 215) comes from here too: the span cell a shell feeds the mount
- * loop, the estimate before the first measurement, the view box measurement and the fit counts.
- * Each tile also resolves its shape (decision 257) and the grid its active breakpoint from its
- * measured width (decision 259, `observeGridMeasure`), which the tiles' spans are read at.
+ * Tile spans in the shells (decisions 211, 212, DS §2.4.2): the CSS custom properties the mount, a grid
+ * and a tile carry, the span each tile draws at, the column measurement, and the view box a thumbnail's
+ * `ctx.tile` tells of. Geometry is CSS, so page CSS on any ancestor can set it.
  */
 import {
   BASE_BREAKPOINT,
@@ -26,6 +17,7 @@ import {
   resolveTileSpan,
   sameResolvedTile,
   spansHonoured,
+  TILE_GEOMETRY,
   tileBreakpointAt,
   type TileConfig,
   type TileFit,
@@ -34,14 +26,16 @@ import {
   type TileBox,
   type TileSpan,
 } from "@/core";
+import { closestAcross, contentWidth, pxOf, queryDeep } from "@/lib/dom";
+import { setStyle } from "./dom";
 
 /** The custom properties of the grid geometry. */
-export const TILE_COLUMN_PROPERTY = "--chlorofil-tile-column";
-export const TILE_ROW_PROPERTY = "--chlorofil-tile-row";
-export const TILE_GAP_PROPERTY = "--chlorofil-tile-gap";
+const TILE_COLUMN_PROPERTY = "--chlorofil-tile-column";
+const TILE_ROW_PROPERTY = "--chlorofil-tile-row";
+const TILE_GAP_PROPERTY = "--chlorofil-tile-gap";
 /** The custom properties a tile carries: its column and row span. */
-export const TILE_COLS_PROPERTY = "--chlorofil-tile-cols";
-export const TILE_ROWS_PROPERTY = "--chlorofil-tile-rows";
+const TILE_COLS_PROPERTY = "--chlorofil-tile-cols";
+const TILE_ROWS_PROPERTY = "--chlorofil-tile-rows";
 
 /** The geometry properties for the px values given; an unset value sets nothing (CSS inherits). */
 function geometryStyle(geometry: {
@@ -56,18 +50,13 @@ function geometryStyle(geometry: {
   return style;
 }
 
-/** The inline style a mount carries for the `tiles` option's geometry (decision 212). */
-export function tileMountStyleOf(config: TileConfig): Record<string, string> {
-  return geometryStyle(config);
-}
-
 /**
  * Puts the `tiles` option's geometry on `el` (the React mount's container, the element's host);
  * returns the function that removes what it put.
  */
 export function applyTileGeometry(el: HTMLElement, config: TileConfig): () => void {
-  const style = tileMountStyleOf(config);
-  for (const [name, value] of Object.entries(style)) el.style.setProperty(name, value);
+  const style = geometryStyle(config);
+  setStyle(el, style);
   return () => {
     for (const name of Object.keys(style)) el.style.removeProperty(name);
   };
@@ -157,10 +146,9 @@ export function tileSpansIn(
  */
 export function gridColumnsOf(grid: HTMLElement): number {
   const style = getComputedStyle(grid);
-  const gap = parseFloat(style.columnGap) || 0;
+  const gap = pxOf(style.columnGap);
   const track = parseFloat(style.gridTemplateColumns.split(" ")[0] ?? "");
-  const width =
-    grid.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+  const width = contentWidth(grid, style);
   if (!(track > 0) || !(width > 0)) return 1;
   return Math.max(1, Math.floor((width + gap) / (track + gap) + 0.01));
 }
@@ -174,14 +162,6 @@ export interface GridMeasure {
 /** The attribute a tile grid carries its active breakpoint in (decision 259), with breakpoints. */
 export const TILE_BREAKPOINT_ATTR = "data-tile-breakpoint";
 
-/** `grid`'s content width in px: its client width less its inline padding. */
-function gridWidthOf(grid: HTMLElement): number {
-  const style = getComputedStyle(grid);
-  return (
-    grid.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
-  );
-}
-
 /**
  * `grid`'s column count (`gridColumnsOf`) and active breakpoint: `tileBreakpointAt` its content
  * width (decision 259), `base` without `config.breakpoints`.
@@ -190,7 +170,9 @@ export function gridMeasureOf(grid: HTMLElement, config: TileConfig): GridMeasur
   return {
     columns: gridColumnsOf(grid),
     breakpoint:
-      config.breakpoints.length > 0 ? tileBreakpointAt(config, gridWidthOf(grid)) : BASE_BREAKPOINT,
+      config.breakpoints.length > 0
+        ? tileBreakpointAt(config, contentWidth(grid))
+        : BASE_BREAKPOINT,
   };
 }
 
@@ -224,37 +206,17 @@ export function observeGridMeasure(
 }
 
 /**
- * The active breakpoint of the grid card `cardId`'s tile is drawn in (decision 260), looked up
- * under `root` across open shadow roots: the tile frame's grid's `data-tile-breakpoint`; undefined
- * when the tile or the attribute is missing. `RegistryOptions.tileBreakpoint` in every shell.
- */
-export function tileBreakpointOf(root: ParentNode, cardId: CardId): string | undefined {
-  const selector = `[data-chlorofil-card="${CSS.escape(cardId)}"][data-tile-span]`;
-  const find = (node: ParentNode): Element | null => {
-    const hit = node.querySelector(selector);
-    if (hit) return hit;
-    for (const el of node.querySelectorAll("*")) {
-      const inner = el.shadowRoot && find(el.shadowRoot);
-      if (inner) return inner;
-    }
-    return null;
-  };
-  let el: Element | null = find(root);
-  while (el) {
-    const grid: Element | null = el.closest("[data-tile-grid]");
-    if (grid) return grid.getAttribute(TILE_BREAKPOINT_ATTR) ?? undefined;
-    const host: Node = el.getRootNode();
-    el = host instanceof ShadowRoot ? host.host : null;
-  }
-  return undefined;
-}
-
-/**
- * `RegistryOptions.tileBreakpoint` of every shell (decision 260): `tileBreakpointOf` the page's
- * document; undefined off the DOM.
+ * `RegistryOptions.tileBreakpoint` of every shell (decision 260): the active breakpoint of the grid
+ * the page draws card `cardId`'s tile in; undefined when there is none, or off the DOM.
  */
 export function domTileBreakpoint(cardId: CardId): string | undefined {
-  return typeof document === "undefined" ? undefined : tileBreakpointOf(document, cardId);
+  if (typeof document === "undefined") return undefined;
+  const [tile] = queryDeep(
+    document,
+    `[data-chlorofil-card="${CSS.escape(cardId)}"][data-tile-span]`,
+  );
+  const grid = tile && closestAcross(tile, "[data-tile-grid]");
+  return grid?.getAttribute(TILE_BREAKPOINT_ATTR) ?? undefined;
 }
 
 /** A value a shell feeds a mount and changes later (a tile's span, its latest `ctx.tile`). */
@@ -312,16 +274,13 @@ export function tileShapeAttrsOf(tile: ResolvedTile): Record<string, string> {
  */
 const FRAME = { border: 2, bar: 41, padX: 32, padY: 32, padYCompact: 12 } as const;
 
-/** The default geometry's px (decision 212): column, row unit, gap. */
-const GEOMETRY = { column: 288, row: 148, gap: 24 } as const;
-
 /**
  * The view box a tile of `span` has on the default geometry: `ctx.tile`'s width and height until
  * the shell has measured the box (a 1×2 tile: 254×245).
  */
 export function estimateTileBox(span: TileSpan): { width: number; height: number } {
-  const frameWidth = span.cols * GEOMETRY.column + (span.cols - 1) * GEOMETRY.gap;
-  const frameHeight = span.rows * GEOMETRY.row + (span.rows - 1) * GEOMETRY.gap;
+  const frameWidth = span.cols * TILE_GEOMETRY.column + (span.cols - 1) * TILE_GEOMETRY.gap;
+  const frameHeight = span.rows * TILE_GEOMETRY.row + (span.rows - 1) * TILE_GEOMETRY.gap;
   const padY = span.rows === 1 ? FRAME.padYCompact : FRAME.padY;
   return {
     width: frameWidth - FRAME.border - FRAME.padX,
@@ -332,7 +291,7 @@ export function estimateTileBox(span: TileSpan): { width: number; height: number
 /**
  * The view box height of a 1×2 tile (`estimateTileBox`): the height the fixed counts were made for.
  */
-export const REGULAR_VIEW_HEIGHT = estimateTileBox(DEFAULT_TILE_SPAN).height;
+const REGULAR_VIEW_HEIGHT = estimateTileBox(DEFAULT_TILE_SPAN).height;
 
 /**
  * Calls `onChange` with `el`'s content box in whole px whenever it changes (a ResizeObserver); a
@@ -377,7 +336,7 @@ export function slotsForHeight(height: number, regular: number, pitch: number): 
 }
 
 /** The custom property a thumbnail's clamped text reads its line count from (`tileLineClamp`). */
-export const TILE_LINES_PROPERTY = "--chlorofil-tile-lines";
+const TILE_LINES_PROPERTY = "--chlorofil-tile-lines";
 
 /** The inline style of text clamped to `lines` lines (`tileLineClamp`). */
 export function tileLinesStyleOf(lines: number): Record<string, string> {
@@ -388,7 +347,7 @@ export function tileLinesStyleOf(lines: number): Record<string, string> {
  * The view height below which a thumbnail is short (a 1×1 tile's 93px): only its main content
  * shows.
  */
-export const SHORT_VIEW_HEIGHT = 140;
+const SHORT_VIEW_HEIGHT = 140;
 
 /**
  * Whether a thumbnail has room beyond its main content (a summary line, an empty state's circle):

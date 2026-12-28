@@ -9,7 +9,8 @@
  */
 import { createUniqueId, type JSX, Show } from "solid-js";
 import type { CardId } from "@/core";
-import { textButton, useCardSettings } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { useCardSettings } from "./dialogs";
 import { KeyedFor } from "./dom";
 import type { SolidShell } from "./shell";
 import { FieldsForm } from "./FieldsForm";

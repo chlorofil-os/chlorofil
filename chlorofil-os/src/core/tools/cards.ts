@@ -9,7 +9,7 @@
  */
 import type { CommandRegistry, ToolEnv } from "../commandTypes";
 import { htmlAppProblem } from "../flags";
-import { ToolError } from "../toolResults";
+import { must } from "../toolResults";
 import {
   isJsonValue,
   isPlainObject,
@@ -31,13 +31,13 @@ import {
   onCardTypesChanged,
 } from "../registry";
 import { selectNode } from "../selectors";
-import { isRefusal, messageOf, outsideScope, type Refusal, refuse } from "../refusal";
+import { CANCELLED, isRefusal, messageOf, outsideScope, type Refusal, refuse } from "../refusal";
 import { addChildProblem, editProblem, linkDataProblem, runCardAction } from "../rules";
 import { reducer, type WorkspaceAction } from "../workspace";
 import { CARD_ID, CARD_IDS, cardOrReason, commit, titleProblem, withCard } from "./common";
 
 /** The action's schema with the required `cardId` the registry adds (spec 07-commands §3). */
-export function withCardId(schema: JsonSchema): ObjectSchema {
+function withCardId(schema: JsonSchema): ObjectSchema {
   if (schema.properties && Object.hasOwn(schema.properties, "cardId")) {
     throw new Error("an action's inputSchema must not declare cardId");
   }
@@ -52,7 +52,7 @@ export function withCardId(schema: JsonSchema): ObjectSchema {
 /**
  * A batch action's schema with the required `cardIds` the registry adds (spec 07-commands §6.2).
  */
-export function withCardIds(schema: JsonSchema): ObjectSchema {
+function withCardIds(schema: JsonSchema): ObjectSchema {
   if (schema.properties && Object.hasOwn(schema.properties, "cardIds")) {
     throw new Error("a batch action's inputSchema must not declare cardIds");
   }
@@ -187,9 +187,6 @@ function applies(
   return true;
 }
 
-/** An aborted async action (spec 07-commands §6.1, decision 304), as the registry words it. */
-const CANCELLED = refuse("declined", "cancelled by the caller");
-
 /**
  * An async action's `load` (decision 304): its JSON result, or the refusal of an abort
  * (`declined`), a throw or a non-JSON value (`actionFailed`).
@@ -227,13 +224,10 @@ async function runLoaded(
   args: Readonly<Record<string, unknown>>,
 ): Promise<JsonValue> {
   const [cardId = ""] = idsOfArgs(args);
-  const loaded = await loadFor(env, action, name, cardId, runArgs(args));
-  if (isRefusal(loaded)) throw new ToolError(loaded);
+  const loaded = must(await loadFor(env, action, name, cardId, runArgs(args)));
   const state = env.current();
-  const problem = cardProblem(state, def, cardId, action.whileLocked === true);
-  if (problem !== true) throw new ToolError(problem);
-  const planned = callActions(env, state, name, [cardId], runArgs(args), loaded);
-  if (isRefusal(planned)) throw new ToolError(planned);
+  must(cardProblem(state, def, cardId, action.whileLocked === true));
+  const planned = must(callActions(env, state, name, [cardId], runArgs(args), loaded));
   for (const next of planned.actions) commit(env, next, `${name} did not apply`, env.current());
   return planned.result;
 }
@@ -278,8 +272,7 @@ function registerAction(
     handler: (args, env) => {
       if (loads && !isBatchAction(action)) return runLoaded(env, def, name, action, args);
       const ids = idsOfArgs(args);
-      const planned = callActions(env, env.state, name, ids, runArgs(args));
-      if (isRefusal(planned)) throw new ToolError(planned);
+      const planned = must(callActions(env, env.state, name, ids, runArgs(args)));
       let state = env.state;
       for (const next of planned.actions) {
         state = commit(env, next, `${name} did not apply`, state);

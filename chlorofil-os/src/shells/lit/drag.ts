@@ -140,7 +140,7 @@ class CrumbDropDirective extends ListenDirective {
 export const crumbDrop = directive(CrumbDropDirective);
 
 /** How a tile takes part in a drag. */
-export interface TileDragOptions {
+interface TileDragOptions {
   /** Its edge zones split along `x` (tiles, icon cells) or `y` (rows). */
   readonly axis?: DropAxis;
   /** Whether it may be a drag source at all (the docked card's tile is a target only). */

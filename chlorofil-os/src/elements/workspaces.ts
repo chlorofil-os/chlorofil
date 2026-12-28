@@ -30,7 +30,7 @@ import {
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { newWorkspaceArgs, rootTypeChoices, workspaceRows } from "@/shell-common/workspaces";
 import { confirmDialog, dialogId, openModal, textButton } from "@/shell-common/dialog";
-import { h, iconElement, type IconResolver } from "@/shell-common/dom";
+import { h, iconElement, type IconResolver, selectOf } from "@/shell-common/dom";
 import { membersOffered } from "@/shell-common/tenancy";
 import { membersPanel, tenantPicker } from "./tenancy";
 
@@ -57,18 +57,17 @@ export function openManageWorkspaces(
   const cancel = textButton(strings.cancel, "ghost");
   const rootTypes = rootTypeChoices(handle, strings);
   const typeField = rootTypes
-    ? h(
-        "select",
+    ? selectOf(
         {
           name: "rootType",
           "data-new-workspace-root-type": "",
           class: rootTypeSelect,
           "aria-label": strings.newWorkspaceRootType,
         },
-        ...rootTypes.options.map((type) => h("option", { value: type.value }, type.label)),
+        rootTypes.options,
+        rootTypes.value,
       )
     : null;
-  if (typeField && rootTypes) typeField.value = rootTypes.value;
   const form = h("form", { class: "mt-4 gap-2" }, titleField, typeField, add, cancel);
   const newButton = textButton(
     strings.newWorkspace,

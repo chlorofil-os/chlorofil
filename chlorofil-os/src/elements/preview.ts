@@ -27,7 +27,7 @@ import { h } from "@/shell-common/dom";
 /**
  * A preview row's parts: its frame (drag source and drop target), the Open button, the tint's host.
  */
-export interface PreviewRow {
+interface PreviewRow {
   readonly frame: HTMLElement;
   readonly button: HTMLElement;
   readonly tint: HTMLElement;

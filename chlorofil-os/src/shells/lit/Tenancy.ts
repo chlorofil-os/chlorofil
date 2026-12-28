@@ -31,7 +31,8 @@ import {
   type RoleChoice,
   tenantChoices,
 } from "@/shell-common/tenancy";
-import { inputValue, textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
 import { ShellElement, uniqueId } from "./element";
 import { Listen } from "./reactive";
 import type { LitShell } from "./shell";
@@ -284,7 +285,6 @@ export class LitEmptyTenant extends ShellElement {
     </div>`;
     return html`<chlorofil-lit-modal
       .labelledBy=${this.titleId}
-      .dismissable=${false}
       .initialFocus=${() => this.querySelector<HTMLElement>("[data-empty-tenant] input")}
       .panelClass=${"flex w-full max-w-md flex-col gap-4 rounded-xl bg-card p-6 text-card-foreground shadow-2xl"}
       .content=${content}

@@ -13,7 +13,7 @@ export function hashFor(id: CardId, workspaceId?: WorkspaceId): string {
 }
 
 /** A card URL's parts: the card, and the workspace when the hash names one. */
-export interface CardTarget {
+interface CardTarget {
   readonly cardId: CardId;
   readonly workspaceId?: WorkspaceId;
 }
@@ -46,7 +46,7 @@ export function parseCardHash(hash: string): CardTarget | undefined {
  * (one workspace) a `#/w/` hash is invalid; with it, `#/` and `#/c/<id>` mean the active (the
  * last active) workspace and are rewritten to its form.
  */
-export type CardRoute =
+type CardRoute =
   | { readonly kind: "here"; readonly cardId: CardId; readonly hash: string }
   | { readonly kind: "open"; readonly workspaceId: WorkspaceId; readonly cardId: CardId }
   | { readonly kind: "unknownWorkspace" }

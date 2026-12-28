@@ -49,6 +49,7 @@ import {
   summaryBadgeTone,
   tileNumber,
 } from "@/shell-common/classes";
+import { ICON_VIEW_BOX } from "@/shell-common/cardViewParts";
 import { typeIconRef } from "@/shell-common/icons";
 import {
   iconTooltip,
@@ -60,7 +61,8 @@ import {
 import { tileSpanStyleOf } from "@/shell-common/tiles";
 import { badgeOf } from "@/shell-common/typeEntries";
 import { type DragMark, NO_MARK, tileDrag, trashOverlay } from "./drag";
-import { icon, styleText } from "./element";
+import { styleText } from "@/shell-common/styleText";
+import { icon } from "./element";
 import type { LitShell } from "./shell";
 import { cardMenuTriggers } from "./toolbar";
 
@@ -98,7 +100,7 @@ export function summaryBadgeOf(summary: Summary, extra?: string): TemplateResult
 }
 
 /** What `cardLeading` shows besides the card. */
-export interface LeadingOptions {
+interface LeadingOptions {
   readonly number: string;
   readonly numberId?: string | undefined;
   readonly uid?: string | undefined;
@@ -172,14 +174,12 @@ export function childIconOf(
 }
 
 /** A click on a child's Open control: zooms in from the clicked element unless Open is refused. */
-export function openChild(shell: LitShell, child: ChildIcon, event: MouseEvent): void {
+function openChild(shell: LitShell, child: ChildIcon, event: MouseEvent): void {
   event.stopPropagation();
   if (child.openWhy !== null) return;
   const from = event.currentTarget instanceof Element ? event.currentTarget : undefined;
   shell.stage.open(child.node.id, from);
 }
-
-const ICON_VIEW_BOX = "flex w-full flex-col items-center gap-1.5";
 
 /** The corner Open glyph (decision 208), with `chrome.openGlyph` only. */
 function openGlyph(shell: LitShell, title: string, cls: string): TemplateResult | typeof nothing {

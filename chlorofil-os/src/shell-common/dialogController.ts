@@ -1,14 +1,9 @@
 /**
- * The dialog queue's controller (spec 05-shell §4.4–§4.6, §5, 06-persistence-sync §3, §7, §9.3,
- * 07-commands §4, plan decisions 222, 229), for every shell: which of the shell's dialogs is open
- * and with what request, one slot each (the delete and Empty trash confirmations, the import's
- * confirmation and failure notice, the copy-link fallback, Share, Settings, History, the card
- * picker, the conflict dialog, the inbox or Notifications settings sheet and the registry's
- * confirmation). Opening a slot that is open replaces its request. The confirmations' answers run
- * here: Delete through the card actions' `remove`, Empty trash as `workspace.trash.empty`, the
- * import through the shell tools' `runImport`. While started, the controller is the command
- * registry's confirm handler: one request at a time, a newer one declines the open one, a stop
- * declines it, and the call's signal aborting closes it unanswered (decision 307). Each shell draws the open slots and reports a dialog it closed (`close`).
+ * Which of the shell's dialogs is open and with what request, one slot each; each shell draws the open
+ * slots and reports a dialog it closed (`close`). The confirmations' answers run here. While started,
+ * the controller is the command registry's confirm handler (spec 07-commands §4): one request at a time,
+ * a newer one declines the open one, a stop declines it, and the call's signal aborting closes it
+ * unanswered (decision 307).
  */
 import {
   type CallerKind,
@@ -19,9 +14,7 @@ import {
   type JsonValue,
 } from "@/core";
 import { callUi, type Controller, createController, type ShellContext } from "./controller";
-import type { CardActionDialogs } from "./cardActionsController";
 import type { PendingDelete, PendingImport } from "./dialogs";
-import type { ShellToolDialogs } from "./shellToolsController";
 import type { PickerRequest } from "./tools/ui";
 
 /** The card picker's request; `key` is new on every open, so a shell redraws it from scratch. */
@@ -99,7 +92,7 @@ export interface DialogController extends Controller<DialogSnapshot> {
 }
 
 /** Nothing open. */
-export const NO_DIALOGS: DialogSnapshot = {
+const NO_DIALOGS: DialogSnapshot = {
   delete: null,
   emptyTrash: false,
   import: null,
@@ -113,11 +106,6 @@ export const NO_DIALOGS: DialogSnapshot = {
   sheet: null,
   confirm: null,
 };
-
-/** The value of a closed `slot`. */
-function closedValue<K extends DialogSlot>(slot: K): DialogSnapshot[K] {
-  return NO_DIALOGS[slot];
-}
 
 export function createDialogController(
   shell: ShellContext,
@@ -169,7 +157,7 @@ export function createDialogController(
     const current = state.get()[slot];
     if (which !== undefined && current !== which) return;
     if (slot === "confirm") settleConfirm(false);
-    else set(slot, closedValue(slot));
+    else set(slot, NO_DIALOGS[slot]);
   };
 
   return {
@@ -203,29 +191,6 @@ export function createDialogController(
       const open = state.get().confirm;
       if (open && callerKind(open.caller) === kind) settleConfirm(false);
     },
-  };
-}
-
-/**
- * The dialogs the card actions open (shell-common/cardActionsController.ts), as `dialogs` slots.
- */
-export function cardActionDialogs(dialogs: DialogController): CardActionDialogs {
-  return {
-    confirmDelete: dialogs.showDelete,
-    emptyTrash: dialogs.showEmptyTrash,
-    shareFallback: dialogs.showShareFallback,
-    history: dialogs.showHistory,
-  };
-}
-
-/** The dialogs the shell tools open (shell-common/shellToolsController.ts), as `dialogs` slots. */
-export function shellToolDialogs(dialogs: DialogController): ShellToolDialogs {
-  return {
-    settings: dialogs.showSettings,
-    picker: dialogs.showPicker,
-    confirmImport: dialogs.showImport,
-    importFailed: dialogs.showImportError,
-    share: dialogs.showShare,
   };
 }
 

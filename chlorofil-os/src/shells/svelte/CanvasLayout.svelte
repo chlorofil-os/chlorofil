@@ -21,7 +21,7 @@
     canvasMovable,
   } from "@/shell-common/canvas";
   import { useDockSlots } from "./dock.svelte";
-  import { styleText } from "./dom";
+  import { styleText } from "@/shell-common/styleText";
   import type { SvelteShell } from "./shell";
   import CardThumbnail from "./CardThumbnail.svelte";
   import DockedTile from "./DockedTile.svelte";

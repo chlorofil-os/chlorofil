@@ -1,18 +1,17 @@
 <script setup lang="ts">
 /**
- * A channel's edit form (`data-edit-channel`), as the React shell's `EditChannel`: its title,
- * Deliver to this channel (`data-channel-enabled`) and, for a `form` connector, its config fields
- * filled from the listed config; a secret field shows empty (`secretKept`) and is sent only when
- * typed. Save (`data-channel-save`) sends the patch, validated first; Cancel closes. State:
- * notifications.ts `useEditChannel`.
+ * A channel's edit form (channelsController.ts): its title, Deliver to this channel and, for a
+ * `form` connector, its config fields; a secret field shows empty and is sent only when typed.
  */
 import type { PropType } from "vue";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import type { Channel, Connector } from "@/core/notifications";
 import { fieldCheckbox, fieldInput } from "@/shell-common/classes";
 import type { ShellStrings } from "@/shell-common/strings";
-import { inputChecked, inputValue, textButton } from "./dialogs";
-import { useEditChannel } from "./notifications";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputChecked, inputValue } from "@/shell-common/inputEvents";
+import { useControllerSnapshot } from "@/bindings/vue";
+import { createEditChannel } from "@/shell-common/channelsController";
 import ChannelFieldInput from "./ChannelFieldInput.vue";
 
 const props = defineProps({
@@ -23,21 +22,15 @@ const props = defineProps({
   strings: { type: Object as PropType<ShellStrings>, required: true },
 });
 const emit = defineEmits<{ done: [saved: Channel | null]; failure: [error: unknown] }>();
-const form = useEditChannel(
-  props.api,
-  props.target,
-  props.channel,
-  props.connector,
-  (saved) => emit("done", saved),
-  (error) => emit("failure", error),
-);
-const { fields, values, title, enabled, tried, errors, secrets } = form;
-const setTitle = (event: Event) => {
-  title.value = inputValue(event);
-};
-const setEnabled = (event: Event) => {
-  enabled.value = inputChecked(event);
-};
+const form = createEditChannel({
+  api: props.api,
+  target: props.target,
+  channel: props.channel,
+  connector: props.connector,
+  onDone: (saved) => emit("done", saved),
+  onFailure: (error) => emit("failure", error),
+});
+const view = useControllerSnapshot(form);
 </script>
 
 <template>
@@ -49,26 +42,31 @@ const setEnabled = (event: Event) => {
   >
     <label class="flex flex-col gap-1 text-xs text-muted-foreground">
       {{ strings.channelName }}
-      <input :class="fieldInput" :value="title" maxlength="100" @input="setTitle" />
+      <input
+        :class="fieldInput"
+        :value="view.title"
+        maxlength="100"
+        @input="form.setTitle(inputValue($event))"
+      />
     </label>
     <label class="flex items-center gap-2 text-sm text-foreground">
       <input
         type="checkbox"
         :class="fieldCheckbox"
         data-channel-enabled=""
-        :checked="enabled"
-        @change="setEnabled"
+        :checked="view.enabled"
+        @change="form.setEnabled(inputChecked($event))"
       />
       {{ strings.channelEnabled }}
     </label>
     <ChannelFieldInput
-      v-for="field in fields"
+      v-for="field in view.fields"
       :key="field.name"
       :field="field"
-      :value="values[field.name]"
-      :error="tried ? errors[field.name] : undefined"
+      :value="view.values[field.name]"
+      :error="view.errors[field.name]"
       :strings="strings"
-      :placeholder="secrets.has(field.name) ? strings.secretKept : undefined"
+      :placeholder="form.secrets.has(field.name) ? strings.secretKept : undefined"
       @change="form.setValue(field.name, $event)"
     />
     <div class="flex gap-2">

@@ -40,15 +40,11 @@ import {
   watch,
   workspaceCurrent,
 } from "./reactive.svelte";
+import { useFlash } from "./dialogs.svelte";
 import type { SvelteShell } from "./shell";
 
-/**
- * The id of the one card menu (spec 05-shell §3): `aria-controls` of every `⋮` while it is open.
- */
-export const CARD_MENU_ID = "chlorofil-card-menu";
-
 /** What a card's toolbar shows. */
-export interface ToolbarState {
+interface ToolbarState {
   readonly model: ReturnType<typeof toolbarModel>;
   readonly typed: ReturnType<typeof toolbarEntries>["shown"];
 }
@@ -103,7 +99,7 @@ export function useToolbar(
  * Plus's menu entries on `node` (spec 05-shell §4.2): the types `workspace.card.create` accepts
  * now, then "New from template ▸ <title>"; each adds through the card actions.
  */
-export function addMenuEntries(
+function addMenuEntries(
   shell: SvelteShell,
   node: CardNode,
   types: readonly CardTypeDef[],
@@ -122,7 +118,7 @@ export function addMenuEntries(
 }
 
 /** What Plus gives its template. */
-export interface AddButtonState {
+interface AddButtonState {
   readonly button: MenuButtonState;
   /** More than one entry may arrive: Plus is a menu button. */
   readonly many: boolean;
@@ -162,34 +158,27 @@ export function useAddButton(
 }
 
 /** Share's "copied" label for 2s after a copy, and its click. */
-export interface ShareButtonState {
+interface ShareButtonState {
   readonly copied: boolean;
   readonly share: () => void;
 }
 
 /** Share's label for 2s after a copy (spec 06-persistence-sync §9.3), and its click. */
 export function useShareButton(shell: SvelteShell, id: () => CardId): ShareButtonState {
-  let copied = $state(false);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  onDestroy(() => clearTimeout(timer));
+  const label = useFlash(2000);
   return {
     get copied() {
-      return copied;
+      return label.on;
     },
     share: () =>
       void shell.actions.shareButton(id()).then((ok) => {
-        if (!ok) return;
-        copied = true;
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          copied = false;
-        }, 2000);
+        if (ok) label.flash();
       }),
   };
 }
 
 /** What the open card menu draws. */
-export interface CardMenuState {
+interface CardMenuState {
   readonly model: CardMenuModel | null;
   readonly entries: MenuEntry[];
   /** Focus after a close without a choice: the opener, else the stage heading. */

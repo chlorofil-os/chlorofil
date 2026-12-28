@@ -11,7 +11,7 @@ import type { JsonValue } from "@/core";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
 import { type CellEditor, editorValue, textOf } from "@/shell-common/layouts";
-import { inputChecked, inputValue } from "./dialogs";
+import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 
 const props = defineProps({
   editor: { type: Object as PropType<CellEditor>, required: true },

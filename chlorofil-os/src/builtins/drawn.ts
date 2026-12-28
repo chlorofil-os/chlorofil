@@ -1,50 +1,57 @@
-/**
- * Small helpers the framework-free built-in views of src/builtins share (decision 220): a view
- * drawn again whenever a key of its context changes, the worded-views memo per strings object,
- * a summary-tone pill, and the DS §3.8 empty state.
- */
-import type { CardView, IconRef, SummaryTone } from "@/core";
+/** What the framework-free built-in views and types of src/builtins share. */
+import {
+  type CardTypeDef,
+  type CardView,
+  type IconRef,
+  isPlainObject,
+  type Summary,
+  type SummaryTone,
+} from "@/core";
 import { cn } from "@/lib/cn";
 import { h, iconElement } from "@/shell-common/dom";
-import type { ShellStrings } from "@/shell-common/strings";
+import { DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings";
+import { registerWordedViews, type WordedViews } from "@/shell-common/wordedViews";
 
 /** What a draw made: the element appended to the view's container and what to release with it. */
-export interface Drawn {
+interface Drawn {
   readonly el: Element;
   readonly unmount?: () => void;
 }
 
 /**
  * A view whose content `draw` makes again (a fresh element in the container, no wrapper) only
- * when `keyOf` of the context changes; `draw` returning null shows nothing.
+ * when `keyOf` of the context changes, once what the last one held is released; `refresh` brings it
+ * up to date otherwise. `draw` returning null shows nothing.
  */
 export function drawnView<C>(
   keyOf: (ctx: C) => string,
   draw: (ctx: C) => Drawn | null,
+  refresh?: (el: Element, ctx: C) => void,
 ): CardView<C> {
   return {
     mount(container, first) {
       let key = keyOf(first);
       let drawn = draw(first);
       if (drawn) container.append(drawn.el);
-      const clear = () => {
-        drawn?.unmount?.();
-        drawn?.el.remove();
-        drawn = null;
-      };
       return {
         update(next) {
           const nextKey = keyOf(next);
-          if (nextKey === key) return;
+          if (nextKey === key) {
+            if (drawn) refresh?.(drawn.el, next);
+            return;
+          }
           key = nextKey;
-          const fresh = draw(next);
-          if (fresh && drawn) drawn.el.replaceWith(fresh.el);
-          else if (fresh) container.append(fresh.el);
-          drawn?.unmount?.();
-          if (!fresh) drawn?.el.remove();
-          drawn = fresh;
+          const last = drawn;
+          last?.unmount?.();
+          drawn = draw(next);
+          if (drawn && last) last.el.replaceWith(drawn.el);
+          else if (drawn) container.append(drawn.el);
+          else last?.el.remove();
         },
-        unmount: clear,
+        unmount() {
+          drawn?.unmount?.();
+          drawn?.el.remove();
+        },
       };
     },
   };
@@ -83,21 +90,22 @@ export function statusPill(label: string, tone: SummaryTone): HTMLElement {
 }
 
 /**
- * DS §3.8: `icon` in a muted circle (not with `circle` false, a short tile) above the italic copy;
- * `compact` in a tile.
+ * DS §3.8: `icon` in a muted circle (not with `circle` false, a short tile) above the copy (italic
+ * for a text); `compact` in a tile, else padded by `padding`.
  */
 export function iconEmptyState(
   icon: IconRef,
-  text: string,
+  copy: string | HTMLElement,
   compact: boolean,
   circle = true,
+  padding = "py-6",
 ): HTMLElement {
   return h(
     "div",
     {
       class: cn(
         "flex flex-1 flex-col items-center justify-center text-center",
-        compact ? "h-full gap-2 p-2" : "gap-4 px-6 py-6",
+        compact ? "h-full gap-2 p-2" : `gap-4 px-6 ${padding}`,
       ),
     },
     circle
@@ -110,6 +118,36 @@ export function iconEmptyState(
           iconElement(icon, undefined, 24),
         )
       : null,
-    h("p", { class: "max-w-prose text-sm italic text-muted-foreground" }, text),
+    typeof copy === "string"
+      ? h("p", { class: "max-w-prose text-sm italic text-muted-foreground" }, copy)
+      : copy,
   );
+}
+
+/** The data of a system card: none. */
+export type NoData = Readonly<Record<string, never>>;
+
+/**
+ * A system card, its `views` registered as worded: one per workspace, without data or children, that
+ * stays where it is made and is not copied.
+ */
+export function systemCard(
+  card: Pick<CardTypeDef, "type" | "label" | "icon">,
+  views: WordedViews<NoData>,
+  summarize: () => Summary = () => ({}),
+): CardTypeDef<NoData> {
+  const def: CardTypeDef<NoData> = {
+    ...card,
+    defaultData: () => ({}),
+    isValid: (data: unknown): data is NoData =>
+      isPlainObject(data) && Object.keys(data).length === 0,
+    acceptsChildren: false,
+    singleton: true,
+    defaultCapabilities: { canMoveOut: false, canCopy: false },
+    suggestTitle: () => card.label,
+    summarize,
+    views: views(DEFAULT_SHELL_STRINGS),
+  };
+  registerWordedViews(def, views);
+  return def;
 }

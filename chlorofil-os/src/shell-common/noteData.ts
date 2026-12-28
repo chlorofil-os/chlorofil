@@ -60,13 +60,13 @@ export function richText(value: string): string | RichText {
 }
 
 /** The text for summaries and search: each reference token as `@card`. */
-export function readableText(text: string | RichText): string {
+function readableText(text: string | RichText): string {
   return typeof text === "string"
     ? text
     : text.map((part) => (typeof part === "string" ? part : "@card")).join("");
 }
 
-export function isNoteData(data: unknown): data is NoteData {
+function isNoteData(data: unknown): data is NoteData {
   if (!isPlainObject(data)) return false;
   const text = data["text"];
   if (typeof text === "string") return text.length <= NOTE_MAX_LENGTH;

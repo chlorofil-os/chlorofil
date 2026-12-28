@@ -11,10 +11,8 @@ import {
   type AgentCaller,
   APPROVALS_TYPE,
   type ApprovalsSwitch,
-  type CardTypeDef,
   type CardView,
   type FullContext,
-  isPlainObject,
   isRefusal,
   type ThumbnailContext,
   type ToolApprovalsList,
@@ -23,13 +21,10 @@ import {
 } from "@/core";
 import { rowListItem, rowListText } from "@/shell-common/classes";
 import { textButton } from "@/shell-common/dialog";
-import { h } from "@/shell-common/dom";
+import { h, selectOf } from "@/shell-common/dom";
 import { DEFAULT_SHELL_STRINGS, type ShellStrings, typeNameOf } from "@/shell-common/strings";
-import { registerWordedViews, type WordedViews } from "@/shell-common/wordedViews";
-import { drawnView, oncePerStrings } from "./drawn";
-
-/** The tool approvals card's data: none; entries come from `ui.toolApprovals.list`. */
-export type ApprovalsData = Readonly<Record<string, never>>;
+import type { WordedViews } from "@/shell-common/wordedViews";
+import { drawnView, type NoData, oncePerStrings, systemCard } from "./drawn";
 
 /** Tile body: names the tool approvals card. */
 const approvalsThumbnail = (strings: ShellStrings) =>
@@ -270,17 +265,14 @@ function permissionControls(
   filter: PermissionFilter,
   onFilter: (next: PermissionFilter) => void,
 ): HTMLElement {
-  const select = h("select", {
-    "data-permissions-caller": "",
-    class: "rounded-md border bg-background px-2 py-1 text-sm",
-  });
-  for (const value of ["all", ...AGENT_CALLERS] as const) {
-    const label = value === "all" ? strings.permissionsEveryone : strings.permissionsCallers[value];
-    select.append(h("option", { value }, label));
-  }
-  select.value = filter.caller;
-  select.addEventListener("change", () =>
-    onFilter({ ...filter, caller: select.value as PermissionFilter["caller"] }),
+  const select = selectOf(
+    { "data-permissions-caller": "", class: "rounded-md border bg-background px-2 py-1 text-sm" },
+    (["all", ...AGENT_CALLERS] as const).map((value) => ({
+      value,
+      label: value === "all" ? strings.permissionsEveryone : strings.permissionsCallers[value],
+    })),
+    filter.caller,
+    (caller) => onFilter({ ...filter, caller }),
   );
   const check = h("input", { type: "checkbox", "data-permissions-changes": "" });
   check.checked = filter.changesOnly;
@@ -329,7 +321,7 @@ function permissionControls(
  * mount, on `ctx` updates and after a grant or revoke; groups approvals into Host policy, This
  * session and Always, then the permission table with its view-local caller filter.
  */
-const approvalsFull = (strings: ShellStrings): CardView<FullContext<ApprovalsData>> => ({
+const approvalsFull = (strings: ShellStrings): CardView<FullContext<NoData>> => ({
   mount(container, first) {
     let ctx = first;
     let filter: PermissionFilter = { caller: "external", changesOnly: false };
@@ -400,28 +392,17 @@ const approvalsFull = (strings: ShellStrings): CardView<FullContext<ApprovalsDat
   },
 });
 
-/** The tool approvals views worded by `strings`, made once per strings object. */
-export const approvalsViews: WordedViews<ApprovalsData> = oncePerStrings((strings) => ({
+const approvalsViews: WordedViews<NoData> = oncePerStrings((strings) => ({
   thumbnail: approvalsThumbnail(strings),
   full: approvalsFull(strings),
 }));
 
-/**
- * A singleton without children that stays where it is made (`canMoveOut` off) and is not copied.
- */
-export const approvalsType: CardTypeDef<ApprovalsData> = {
-  type: APPROVALS_TYPE,
-  label: DEFAULT_SHELL_STRINGS.approvalsTitle,
-  icon: { name: "shield-check" },
-  defaultData: () => ({}),
-  isValid: (data: unknown): data is ApprovalsData =>
-    isPlainObject(data) && Object.keys(data).length === 0,
-  acceptsChildren: false,
-  singleton: true,
-  defaultCapabilities: { canMoveOut: false, canCopy: false },
-  suggestTitle: () => DEFAULT_SHELL_STRINGS.approvalsTitle,
-  summarize: () => ({}),
-  views: approvalsViews(DEFAULT_SHELL_STRINGS),
-};
-
-registerWordedViews(approvalsType, approvalsViews);
+/** The card of the tool calls approved on this device. */
+export const approvalsType = systemCard(
+  {
+    type: APPROVALS_TYPE,
+    label: DEFAULT_SHELL_STRINGS.approvalsTitle,
+    icon: { name: "shield-check" },
+  },
+  approvalsViews,
+);

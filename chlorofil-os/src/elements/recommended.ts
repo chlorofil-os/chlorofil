@@ -28,7 +28,7 @@ import { textButton } from "@/shell-common/dialog";
 import { h, iconButton, iconElement, type IconResolver } from "@/shell-common/dom";
 
 /** What the actions work with. */
-export interface RecommendedSources {
+interface RecommendedSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly strings: ShellStrings;
@@ -38,7 +38,7 @@ export interface RecommendedSources {
 }
 
 /** The two places of one full view's actions, and the function that redraws them. */
-export interface RecommendedSlots {
+interface RecommendedSlots {
   /** Above the view (the strip). */
   readonly before: HTMLElement;
   /** Under the view (the empty state's actions). */
@@ -47,8 +47,6 @@ export interface RecommendedSlots {
   readonly setContext: (ctx: FullContext) => void;
   /** Re-reads the dismissal (every store change). */
   readonly sync: () => void;
-  /** Whether the empty placement shows: the view box then sizes to its content. */
-  readonly empty: () => boolean;
 }
 
 /** The slots of card `id`'s actions; `onLayout` runs when the placement changes. */
@@ -156,6 +154,5 @@ export function recommendedSlots(
       sync();
     },
     sync,
-    empty: () => empty,
   };
 }

@@ -6,8 +6,8 @@
  * grant on the target (L4). Backlinks list the holders. Pure selectors, memoised; no framework.
  */
 import { selectRole } from "./access";
-import { isPlainObject } from "./jsonSchema";
-import { lastValueMap } from "./lastValues";
+import { isPlainObject, mapJson } from "./jsonSchema";
+import { kept, lastValueMap } from "./lastValues";
 import type { CardId, CardNode, CardRef, WorkspaceState } from "./model";
 import { cardRead, type CardRead } from "./query";
 import { selectBinItem, selectBinOf, selectCardMeta, selectNode, selectSummary } from "./selectors";
@@ -77,39 +77,22 @@ export function selectCardRefs(tree: CardNode, id: CardId): readonly CardId[] {
 const lastRef = lastValueMap<RefRead>();
 const lastMissing = new Map<CardId, RefRead>();
 
-/** `next`, or the card's previous resolution while it is equal (rule 3 of spec 03-views §1). */
-function stable(id: CardId, next: RefRead, known: ReadonlyMap<CardId, RefRead>): RefRead {
-  const prev = known.get(id);
-  if (
-    prev?.state === next.state &&
-    (prev.state !== "ok" || (next.state === "ok" && prev.card === next.card)) &&
-    (prev.state !== "inBin" || (next.state === "inBin" && prev.bin === next.bin))
-  ) {
-    return prev;
-  }
-  return next;
-}
-
 /**
  * Card `id` resolved in `tree` alone (no grants): what summaries see (`env.refs`, decision 152),
  * the same for every caller. A card absent from the tree is `missing`.
  */
 export function resolveRefIn(tree: CardNode, id: CardId): RefRead {
   const meta = selectCardMeta(tree, id);
-  if (!meta) {
-    const missing = stable(id, { state: "missing", cardId: id }, lastMissing);
-    lastMissing.set(id, missing);
-    return missing;
-  }
+  if (!meta) return kept(lastMissing, id, { state: "missing", cardId: id });
   const item = selectBinItem(tree, id);
   const bin = item && selectBinOf(tree, item.id)?.id;
-  const next: RefRead =
+  return kept(
+    lastRef,
+    id,
     bin === undefined
       ? { state: "ok", card: cardRead(tree, id, meta) }
-      : { state: "inBin", cardId: id, bin };
-  const read = stable(id, next, lastRef);
-  lastRef.set(id, read);
-  return read;
+      : { state: "inBin", cardId: id, bin },
+  );
 }
 
 const noAccess = new Map<CardId, RefRead>();
@@ -122,9 +105,7 @@ const noAccess = new Map<CardId, RefRead>();
 export function resolveRef(state: WorkspaceState, ref: CardRef): RefRead {
   const id = ref.ref;
   if (state.sync?.access && (!selectNode(state.tree, id) || selectRole(state, id) === null)) {
-    const read = noAccess.get(id) ?? { state: "noAccess", cardId: id };
-    noAccess.set(id, read);
-    return read;
+    return kept(noAccess, id, { state: "noAccess", cardId: id });
   }
   return resolveRefIn(state.tree, id);
 }
@@ -161,23 +142,9 @@ export function selectBacklinks(tree: CardNode, id: CardId): readonly CardId[] {
  * object when none is.
  */
 export function repointRefs(value: unknown, to: (id: CardId) => CardId | undefined): unknown {
-  if (isCardRef(value)) {
-    const next = to(value.ref);
-    return next === undefined || next === value.ref ? value : { ref: next };
-  }
-  if (Array.isArray(value)) {
-    let out: unknown[] | undefined;
-    value.forEach((item: unknown, i) => {
-      const next = repointRefs(item, to);
-      if (next !== item) (out ??= [...(value as unknown[])])[i] = next;
-    });
-    return out ?? value;
-  }
-  if (!isPlainObject(value)) return value;
-  let out: Record<string, unknown> | undefined;
-  for (const [key, item] of Object.entries(value)) {
-    const next = repointRefs(item, to);
-    if (next !== item) (out ??= { ...value })[key] = next;
-  }
-  return out ?? value;
+  return mapJson(value, (item) => {
+    if (!isCardRef(item)) return undefined;
+    const next = to(item.ref);
+    return next === undefined || next === item.ref ? item : { ref: next };
+  });
 }

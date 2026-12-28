@@ -13,13 +13,11 @@ import {
   type CardId,
   type CardLayoutOptions,
   type CardNode,
-  type CardQuery,
   type CardQueryResult,
   type CardRead,
   cardRead,
   type CommandRegistry,
   type FieldDef,
-  type FieldRef,
   fieldsOfSchema,
   fieldValue,
   getCardType,
@@ -81,7 +79,7 @@ export interface LayoutGroup {
 /**
  * What a layout spec selects in `state` for the card `ownerId`: its items, grouped, or why none.
  */
-export interface LayoutSource {
+interface LayoutSource {
   readonly items: readonly LayoutItem[];
   readonly groups: readonly LayoutGroup[];
   /** The matches before the cut at the query's limit. */
@@ -153,38 +151,28 @@ export function layoutSource(
   const owner = selectNode(tree, ownerId);
   if (!owner) return { items: NO_ITEMS, groups: [], total: 0 };
   const { sort, group } = spec.layout === "canvas" ? {} : (spec.options ?? {});
-  if (spec.source === "children") {
-    if (owner.type === TRASH_TYPE) return binSource(tree, ownerId);
-    if (!sort?.length && !group) {
-      const items = liveChildren(owner).flatMap((child): LayoutItem[] => {
-        const read = readCard(tree, ownerId, child.id);
-        return isRefusal(read)
-          ? []
-          : [{ id: child.id, node: child, read, leaf: isLeafType(child.type) }];
-      });
-      return { items, groups: [{ key: "", value: null, items }], total: items.length };
-    }
-    const ids = liveChildren(owner).map((c) => c.id);
-    const query: CardQuery = {
-      ids,
-      ...(sort?.length ? { sort } : {}),
-      ...(group ? { group } : {}),
-      limit: ids.length,
-    };
-    const result = queryCards(tree, ownerId, query);
-    return isRefusal(result)
+  const order = { ...(sort?.length ? { sort } : {}), ...(group ? { group } : {}) };
+  const found = (result: ReturnType<typeof queryCards>): LayoutSource =>
+    isRefusal(result)
       ? { items: NO_ITEMS, groups: [], total: 0, refusal: result }
       : sourceOf(state, result);
+  if (spec.source !== "children") {
+    const query = { ...spec.source, ...order };
+    return found(queryCards(tree, readScopeOf(tree, ownerId), query, ownerId));
   }
-  const query: CardQuery = {
-    ...spec.source,
-    ...(sort?.length ? { sort } : {}),
-    ...(group ? { group } : {}),
-  };
-  const result = queryCards(tree, readScopeOf(tree, ownerId), query, ownerId);
-  return isRefusal(result)
-    ? { items: NO_ITEMS, groups: [], total: 0, refusal: result }
-    : sourceOf(state, result);
+  if (owner.type === TRASH_TYPE) return binSource(tree, ownerId);
+  const children = liveChildren(owner);
+  if (sort?.length || group) {
+    const ids = children.map((c) => c.id);
+    return found(queryCards(tree, ownerId, { ids, ...order, limit: ids.length }));
+  }
+  const items = children.flatMap((child): LayoutItem[] => {
+    const read = readCard(tree, ownerId, child.id);
+    return isRefusal(read)
+      ? []
+      : [{ id: child.id, node: child, read, leaf: isLeafType(child.type) }];
+  });
+  return { items, groups: [{ key: "", value: null, items }], total: items.length };
 }
 
 /**
@@ -361,7 +349,7 @@ export function tableColumns(
 }
 
 /** The value `column` reads on `item`: a layout field's, or the item's bin fact. */
-export function columnValue(
+function columnValue(
   state: WorkspaceState,
   item: LayoutItem,
   column: TableColumn,
@@ -535,7 +523,7 @@ export function compareValues(a: JsonValue, b: JsonValue): number {
 }
 
 /** A board lane (spec 03-views §3.1): its value (`null` for "None"), label and items. */
-export interface BoardLane {
+interface BoardLane {
   readonly key: string;
   readonly value: JsonValue;
   readonly label: string;
@@ -605,10 +593,10 @@ export function shiftMonth(month: string, by: number): string {
 }
 
 /** The items a calendar day shows before "+N more" (spec 03-views §3.1). */
-export const CALENDAR_DAY_ITEMS = 3;
+const CALENDAR_DAY_ITEMS = 3;
 
 /** One calendar day cell. */
-export interface CalendarDay {
+interface CalendarDay {
   readonly day: string;
   /** The day of the month, 1–31. */
   readonly date: number;
@@ -623,7 +611,7 @@ export interface CalendarDay {
 }
 
 /** A calendar month (spec 03-views §3.1): weeks Monday to Sunday, and the items with no date. */
-export interface CalendarMonth {
+interface CalendarMonth {
   readonly month: string;
   /** "October 2026" in the page's locale. */
   readonly label: string;
@@ -699,7 +687,7 @@ export function calendarMonth(
 }
 
 /** A timeline bar (spec 03-views §3.1): its item, days and place in percent of the range. */
-export interface TimelineBar {
+interface TimelineBar {
   readonly item: LayoutItem;
   readonly start: string;
   readonly end: string;
@@ -708,7 +696,7 @@ export interface TimelineBar {
 }
 
 /** The timeline (spec 03-views §3.1): its first and last day and a bar per item with a start. */
-export interface Timeline {
+interface Timeline {
   readonly from: string;
   readonly to: string;
   readonly bars: readonly TimelineBar[];
@@ -871,16 +859,11 @@ export const QUERY_LAYOUT_CHOICES: readonly LayoutName[] = LAYOUT_CHOICES.filter
   (l) => l !== "tabs" && l !== "canvas",
 );
 
-/** A `FieldRef` (fact or meta) of a layout field, or undefined for a runtime field. */
-export function asFieldRef(ref: LayoutField): FieldRef | undefined {
-  return "field" in ref ? undefined : ref;
-}
-
 /**
  * `items` sorted by `column` (a table header's sort, spec 03-views §3.1): values of one JSON type
  * naturally, mixed types by type, missing values last in both directions, ties in their order.
  */
-export function sortItems(
+function sortItems(
   state: WorkspaceState,
   items: readonly LayoutItem[],
   column: TableColumn,

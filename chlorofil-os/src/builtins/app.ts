@@ -14,7 +14,8 @@ import {
   sourceProblem,
 } from "@/core";
 import type { WordedViews } from "@/shell-common/wordedViews";
-import { DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings";
+import { DEFAULT_SHELL_STRINGS } from "@/shell-common/strings";
+import { oncePerStrings } from "./drawn";
 import { type AppCardData, isAppCardData, sourceLabel } from "./appData";
 import { numberedTitle } from "@/shell-common/numberedTitle";
 
@@ -23,24 +24,12 @@ import { numberedTitle } from "@/shell-common/numberedTitle";
  */
 const appChunk = () => import("./appView");
 
-const viewsByStrings = new WeakMap<ShellStrings, ReturnType<WordedViews<AppCardData>>>();
-
-/**
- * The app views worded by `strings` (the host picks them), made once per strings object; all
- * three stay lazy; the full and Settings views are the chunk's views worded by `strings`.
- */
-export const appViews: WordedViews<AppCardData> = (strings) => {
-  let views = viewsByStrings.get(strings);
-  if (!views) {
-    views = {
-      thumbnail: () => import("@/core/browser/appHost").then((m) => m.appThumbnail),
-      full: () => appChunk().then(({ appFull }) => appFull(strings)),
-      settings: () => appChunk().then(({ appSettings }) => appSettings(strings)),
-    };
-    viewsByStrings.set(strings, views);
-  }
-  return views;
-};
+/** The app views worded by `strings` (the host picks them), all three lazy. */
+export const appViews: WordedViews<AppCardData> = oncePerStrings((strings) => ({
+  thumbnail: () => import("@/core/browser/appHost").then((m) => m.appThumbnail),
+  full: () => appChunk().then(({ appFull }) => appFull(strings)),
+  settings: () => appChunk().then(({ appSettings }) => appSettings(strings)),
+}));
 
 const DOMAINS = { type: "array", maxItems: 20, items: { type: "string", maxLength: 200 } } as const;
 

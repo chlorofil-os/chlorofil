@@ -10,14 +10,14 @@ import type { AssistantEvent, ModelProvider, TurnRequest } from "../../assistant
 import type { JsonValue } from "../../jsonSchema";
 
 /** What a stub request records. */
-export type StubRequest = Omit<TurnRequest, "signal">;
+type StubRequest = Omit<TurnRequest, "signal">;
 
-export interface StubCall {
+interface StubCall {
   readonly name: string;
   readonly args?: JsonValue | ((request: StubRequest) => JsonValue);
 }
 
-export interface StubStep {
+interface StubStep {
   readonly text?: string;
   readonly toolCalls?: readonly StubCall[];
   /** Waits this long before answering (a turn to Stop). */
@@ -29,7 +29,7 @@ export interface StubStep {
 
 export type StubScript = readonly (StubStep | ((request: StubRequest) => StubStep))[];
 
-export interface StubProvider extends ModelProvider {
+interface StubProvider extends ModelProvider {
   readonly requests: StubRequest[];
 }
 
