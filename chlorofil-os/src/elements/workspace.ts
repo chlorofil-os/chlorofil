@@ -406,8 +406,8 @@ export class ChlorofilWorkspace extends ElementBase {
 
   /**
    * The shell on a booted workspace. The hash sync starts before the first render, so a URL hash wins
-   * over the stored focus (spec 05-shell §2.5), and the inbox and the stage once the parts are in
-   * place. Focus after a zoom (spec 05-shell §2.1, `stageFocus`): the card just left, its tile or
+   * over the stored focus (spec 05-shell §2.5), and the inbox, the dialogs and the stage once
+   * the parts are in place. Focus after a zoom (spec 05-shell §2.1, `stageFocus`): the card just left, its tile or
    * its icon inside the tile on its path (the tile when the icon never shows), once the new stage
    * has mounted its grid; anything else the stage H1, unless the new view took focus itself (the
    * trash's highlighted row).
@@ -487,7 +487,6 @@ export class ChlorofilWorkspace extends ElementBase {
       () => stopTools(),
       shell.capsVersion.subscribe(startTools),
       announcer.start(),
-      drawShellDialogs(shell, frame, (id) => stage.viewHost(id)),
       shell.start(frame, { events: this, hash }),
       shell.keys.start(),
       followSystemTheme(store),
@@ -674,6 +673,7 @@ export class ChlorofilWorkspace extends ElementBase {
     };
     stops.push(inbox.subscribe(drawBell), inbox.start(), () => bell?.part.dispose());
     stops.push(
+      drawShellDialogs(shell, frame, (id) => stage.viewHost(id)),
       watch(store, (state) => selectShellLayout(state, layout), arrange),
       stageController.start(),
       stageController.subscribe(() => {

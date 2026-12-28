@@ -359,13 +359,8 @@ export function createShellModel(
               onLinkExpired: notFound(strings.linkExpired),
             }
           : {}),
-        ...(boot.storage.workspace.services
-          ? {
-              onSettings: () => {
-                if (inbox.snapshot().api) dialogs.showSheet("notifications");
-                else toasts.notify("warning", strings.notFound);
-              },
-            }
+        ...(activeServices()?.notifications.available()
+          ? { onSettings: () => dialogs.showSheet("notifications") }
           : {}),
         navigate: (id, focus) => stage.navigate(id, () => page.show(focus)),
         onReveal: stage.reveal,

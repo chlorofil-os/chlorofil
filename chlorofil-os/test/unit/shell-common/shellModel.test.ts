@@ -59,13 +59,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-/** A backend whose capabilities are not known until `arrive()`. */
+/** A backend whose capabilities (sharing, notifications) are not known until `arrive()`. */
 function lateBackend() {
   let on = false;
   const listeners = new Set<() => void>();
   const services = {
     workspaceId: "w",
-    notifications: { available: () => false },
+    notifications: { available: () => on },
     onCapabilities: (listener: () => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -123,5 +123,19 @@ describe("the shell model's start", () => {
     expect(redeem).toHaveBeenCalledWith("token");
     stop();
     expect(hashListeners.size).toBe(0);
+  });
+
+  it("opens Notification settings from its URL while the backend offers them", () => {
+    const { arrive, storage } = lateBackend();
+    const { shell, focusId } = startShell("#/c/a", storage);
+    go("#/settings/channels");
+    expect(focusId()).toBe(ROOT_ID);
+    expect(at).toBe("#/w/w");
+    expect(shell.dialogs.snapshot().sheet).toBeNull();
+    arrive();
+    go("#/w/w/c/a");
+    go("#/settings/channels");
+    expect(at).toBe("#/w/w/c/a");
+    expect(shell.dialogs.snapshot().sheet).toBe("notifications");
   });
 });
