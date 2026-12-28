@@ -117,7 +117,7 @@ export function drawShellDialogs(sources: DialogSources): () => void {
       const api = sources.notifications();
       if (!api) return null;
       const seen = model?.get().items.map((n) => n.kind) ?? [];
-      return openNotificationSettings(host, sheetSources, api, seen);
+      return openNotificationSettings(host, context, api, seen);
     },
     confirm: (request) => openToolConfirm(host, store, config, request, dialogs.answerConfirm),
   };
