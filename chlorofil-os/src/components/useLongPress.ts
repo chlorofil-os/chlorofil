@@ -71,7 +71,7 @@ function pointerOf(e: PointerEvent<HTMLElement>): PressPointer {
   return { pointerId: e.pointerId, pointerType: e.pointerType, x: e.clientX, y: e.clientY };
 }
 
-interface ContextMenuTriggers extends LongPressHandlers {
+export interface ContextMenuTriggers extends LongPressHandlers {
   readonly onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
 }
 
