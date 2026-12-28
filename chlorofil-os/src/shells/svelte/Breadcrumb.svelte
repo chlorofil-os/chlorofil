@@ -63,8 +63,8 @@
               aria-label={strings.showHiddenPath}
               title={strings.showHiddenPath}
               class={crumbMore}
-              onclick={more.onClick}
-              onkeydown={more.onKeydown}
+              onclick={more.click}
+              onkeydown={more.keydown}
             >
               …
             </button>

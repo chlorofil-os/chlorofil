@@ -15,17 +15,13 @@
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
-import { type CardNode, selectChildren, selectCurrentPath } from "@/core";
+import { type CardNode, selectCurrentPath } from "@/core";
 import { ControllerState, WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { NATIVE_MENU_ATTR } from "@/lib/dom";
 import {
   CRUMB_MENU_HEIGHT,
-  type CrumbItem,
   type CrumbTrail,
-  crumbBase,
-  crumbItems,
-  crumbsOverflow,
   forwardTrail,
   watchCrumbSpace,
 } from "@/shell-common/breadcrumb";
@@ -39,29 +35,24 @@ import {
   crumbSeparator,
   nestRing,
 } from "@/shell-common/classes";
+import {
+  type Crumb,
+  type CrumbFold,
+  crumbMenuEntries,
+  type CrumbOwner,
+  type CrumbRow,
+  crumbRow,
+  crumbsOf,
+  hiddenCrumbEntries,
+  NO_FOLD,
+} from "@/shell-common/crumbRow";
 import type { DragSnapshot } from "@/shell-common/dragController";
-import { typeIconRef } from "@/shell-common/icons";
-import type { MenuEntry } from "@/shell-common/menuEntries";
 import { fill } from "@/shell-common/strings";
 import { definedAttrs, iconSpan } from "./controls";
 import { crumbDrop } from "./drag";
 import { attrs, ShellElement, text } from "./element";
 import { MenuButton, popupMenu } from "./menu";
 import type { LitShell } from "./shell";
-
-/** A crumb: a card on the path or the trail. */
-interface Crumb {
-  readonly id: string;
-  readonly title: string;
-}
-
-/**
- * The crumb menu before the item at a path index: whose children it lists, which is on the path.
- */
-interface CrumbOwner {
-  readonly owner: Crumb;
-  readonly onPath: Crumb;
-}
 
 const NAV_ATTRS = { [NATIVE_MENU_ATTR]: "" };
 
@@ -74,7 +65,7 @@ export class LitBreadcrumb extends ShellElement {
 
   declare shell: LitShell;
   declare navClass: string | undefined;
-  declare fold: { readonly key: string; readonly count: number };
+  declare fold: CrumbFold;
   private path: WorkspaceController<readonly CardNode[]> | undefined;
   private tree: WorkspaceController<CardNode> | undefined;
   private focusId: WorkspaceController<string> | undefined;
@@ -84,16 +75,11 @@ export class LitBreadcrumb extends ShellElement {
   private readonly crumbButtons = new Map<string, MenuButton>();
   private watched: HTMLElement | undefined;
   private stopSpace: (() => void) | undefined;
-  private crumbsNow: readonly Crumb[] = [];
-  private full: readonly Crumb[] = [];
-  private pathKey = "";
-  private base = 0;
-  private folded = 0;
-  private hiddenPath: readonly Crumb[] = [];
+  private row: CrumbRow | undefined;
 
   constructor() {
     super();
-    this.fold = { key: "", count: 0 };
+    this.fold = NO_FOLD;
   }
 
   override connectedCallback(): void {
@@ -120,7 +106,7 @@ export class LitBreadcrumb extends ShellElement {
       this.stopSpace?.();
       this.watched = nav;
       this.stopSpace = watchCrumbSpace(nav, () => {
-        this.fold = { key: "", count: 0 };
+        this.fold = NO_FOLD;
         requestAnimationFrame(() => {
           this.refit();
         });
@@ -129,15 +115,16 @@ export class LitBreadcrumb extends ShellElement {
     this.refit();
   }
 
-  private refit(): void {
+  private nextFold(): CrumbFold | null {
     const ol = this.querySelector<HTMLElement>(":scope > nav > ol");
-    if (!ol) return;
-    if (this.folded >= this.base || !crumbsOverflow(ol)) return;
+    return ol && this.row?.foldable ? this.row.refit(ol) : null;
+  }
+
+  private refit(): void {
+    if (!this.nextFold()) return;
     queueMicrotask(() => {
-      if (!this.isConnected) return;
-      const now = this.querySelector<HTMLElement>(":scope > nav > ol");
-      if (!now || this.folded >= this.base || !crumbsOverflow(now)) return;
-      this.fold = { key: this.pathKey, count: this.folded + 1 };
+      const next = this.isConnected && this.nextFold();
+      if (next) this.fold = next;
     });
   }
 
@@ -149,12 +136,6 @@ export class LitBreadcrumb extends ShellElement {
   /** The nest ring while a drop would append into the crumb of `id`. */
   private ringed(id: string): string | undefined {
     return id === this.highlight?.value ? nestRing : undefined;
-  }
-
-  private owners(at: number): CrumbOwner | null {
-    const owner = this.full[at - 1];
-    const onPath = this.full[at];
-    return owner && onPath ? { owner, onPath } : null;
   }
 
   private navigate(to: string): void {
@@ -171,22 +152,8 @@ export class LitBreadcrumb extends ShellElement {
     return button;
   }
 
-  private crumbEntries(at: CrumbOwner): MenuEntry[] {
-    const { context, actions } = this.shell;
-    return selectChildren(context.store.getState().tree, at.owner.id).map((child) => ({
-      kind: "item",
-      key: child.id,
-      label: child.title,
-      icon: typeIconRef(child),
-      current: child.id === at.onPath.id,
-      onSelect: () => {
-        actions.navigate(child.id);
-      },
-    }));
-  }
-
   private crumbMenu(at: number): TemplateResult | typeof nothing {
-    const owners = this.owners(at);
+    const owners = this.row?.owners(at);
     if (!owners) return nothing;
     const shell = this.shell;
     const button = this.crumbButton(owners);
@@ -198,8 +165,8 @@ export class LitBreadcrumb extends ShellElement {
         aria-label=${label}
         title=${label}
         class=${crumbSeparator}
-        @click=${button.onClick}
-        @keydown=${button.onKeyDown}
+        @click=${button.click}
+        @keydown=${button.keydown}
       >
         ${iconSpan({ name: "chevron-right" }, 12, "", shell.iconResolver)}
       </button>
@@ -209,7 +176,7 @@ export class LitBreadcrumb extends ShellElement {
             popupMenu({
               id: button.id,
               label,
-              entries: this.crumbEntries(owners),
+              entries: crumbMenuEntries(shell, owners),
               anchor: opened.opener,
               initialFocus: opened.focus,
               heightClass: CRUMB_MENU_HEIGHT,
@@ -226,22 +193,14 @@ export class LitBreadcrumb extends ShellElement {
     const { strings } = shell.context.config;
     const more = this.more;
     const opened = more.opened();
-    const entries: MenuEntry[] = this.hiddenPath.map((c) => ({
-      kind: "item",
-      key: c.id,
-      label: c.title,
-      onSelect: () => {
-        this.navigate(c.id);
-      },
-    }));
     return html`<button
         type="button"
         ${attrs(definedAttrs(more.aria()))}
         aria-label=${strings.showHiddenPath}
         title=${strings.showHiddenPath}
         class=${crumbMore}
-        @click=${more.onClick}
-        @keydown=${more.onKeyDown}
+        @click=${more.click}
+        @keydown=${more.keydown}
       >
         …
       </button>
@@ -251,7 +210,7 @@ export class LitBreadcrumb extends ShellElement {
             popupMenu({
               id: more.id,
               label: strings.hiddenPath,
-              entries,
+              entries: hiddenCrumbEntries(shell, this.row?.items ?? []),
               anchor: opened.opener,
               initialFocus: opened.focus,
               heightClass: CRUMB_MENU_HEIGHT,
@@ -268,23 +227,15 @@ export class LitBreadcrumb extends ShellElement {
     const tree = this.tree?.value;
     if (!path || !tree) return nothing;
     const { config } = this.shell.context;
-    const crumbs: readonly Crumb[] = path.map((n) => ({ id: n.id, title: n.title }));
+    const crumbs = crumbsOf(path);
     const current = crumbs.at(-1);
     if (!current) return nothing;
     const forward: readonly Crumb[] = config.chrome.crumbTrail
-      ? forwardTrail(this.trail, tree, current.id).map((n) => ({ id: n.id, title: n.title }))
+      ? crumbsOf(forwardTrail(this.trail, tree, current.id))
       : [];
-    this.crumbsNow = crumbs;
-    this.full = [...crumbs, ...forward];
-    this.pathKey = `${this.full
-      .map((c) => `${c.id}\u0000${c.title}`)
-      .join("\u0001")}\u0002${String(crumbs.length)}`;
-    this.base = crumbBase(crumbs.length);
-    this.folded = this.fold.key !== this.pathKey ? 0 : Math.min(this.fold.count, this.base);
-    const items: CrumbItem<Crumb>[] = crumbItems(crumbs, this.base - this.folded);
-    const more = items.find((item) => item.kind === "more");
-    this.hiddenPath = more?.kind === "more" ? more.hidden : [];
-    const length = this.crumbsNow.length;
+    this.row = crumbRow(crumbs, forward, this.fold);
+    const { items } = this.row;
+    const { length } = crumbs;
     return html`<nav
       aria-label=${config.strings.cardPath}
       ${attrs(NAV_ATTRS)}

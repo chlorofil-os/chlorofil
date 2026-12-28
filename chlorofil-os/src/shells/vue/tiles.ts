@@ -20,12 +20,7 @@ import {
   type CardNode,
   type CardId,
   cardTypesRevision,
-  childNumber,
-  childPreviewOf,
-  type ChildPreview,
-  liveIndexOf,
   onCardTypesChanged,
-  selectRowChildren,
   selectSummary,
   type Summary,
   type ThumbnailSize,
@@ -36,14 +31,10 @@ import {
   tileSizeClass,
 } from "@/core";
 import { useWorkspace } from "@/bindings/vue";
-import {
-  type IconGridFold,
-  foldIconGrid,
-  iconGridFit,
-  iconGridStyleOf,
-} from "@/shell-common/icons";
+import { type ChildIconGrid, childIconGrid } from "@/shell-common/childIcons";
+import { keptGrid } from "@/shell-common/keptGrid";
 import { inSelection } from "@/shell-common/selection";
-import { counted, iconTooltip, shownNumber, showsCardId } from "@/shell-common/strings";
+import { counted, shownNumber, showsCardId } from "@/shell-common/strings";
 import { attachTileResize } from "@/shell-common/tileResize";
 import {
   gridFit,
@@ -51,12 +42,10 @@ import {
   gridStyleOf,
   type GridMeasure,
   observeGridMeasure,
-  tileGridFor,
   tileShapeAttrsOf,
   tileSpanStyleOf,
   tileSpansIn,
 } from "@/shell-common/tiles";
-import { badgeOf } from "@/shell-common/typeEntries";
 import type { VueShell } from "./shell";
 
 /** The registry's revision as a ref (card types registered or removed), for views and icons. */
@@ -142,20 +131,9 @@ export function useTileGrid(
     { immediate: true, flush: "post" },
   );
   onScopeDispose(() => stop?.());
-  const grid = computed((previous?: TileGrid) => {
-    const { layout, options, docked } = given();
-    const breakpoint = measure.value?.breakpoint;
-    const next = tileGridFor(layout, options, docked, breakpoint);
-    if (
-      previous?.layout === layout &&
-      previous.options === options &&
-      !!previous.docked === !!docked &&
-      previous.breakpoint === next.breakpoint
-    ) {
-      return previous;
-    }
-    return next;
-  });
+  const grid = computed((previous?: TileGrid) =>
+    keptGrid(previous, given(), measure.value?.breakpoint),
+  );
   return {
     grid,
     packing: computed(() => gridPacking(tiles, grid.value.options)),
@@ -253,84 +231,14 @@ export function useTileResizeHandle(
   return handle;
 }
 
-/** One child icon of a thumbnail: the card, its number, Open's name and refusal. */
-export interface ChildIcon {
-  readonly node: CardNode;
-  readonly number: string;
-  readonly label: string;
-  readonly tooltip: string;
-  readonly openWhy: string | null;
-  readonly summary: Summary;
-}
-
-/**
- * Card `node`'s icon, numbered `number` in the tree (shown by `chrome` and the type's `display`):
- * "Open <number> <title> <badge>", the tooltip, Open's refusal and the summary.
- */
-export function childIconOf(
-  shell: VueShell,
-  tree: CardNode,
-  node: CardNode,
-  number: string,
-): ChildIcon {
-  const { config } = shell.context;
-  const shown = shownNumber(config, node, number);
-  const summary = selectSummary(tree, node.id);
-  const badge = badgeOf(summary)?.text ?? "";
-  return {
-    node,
-    number: shown,
-    label: [config.strings.open, shown, node.title, badge].filter(Boolean).join(" "),
-    tooltip: iconTooltip(shown, node.title),
-    openWhy: shell.openWhy(node),
-    summary,
-  };
-}
-
-/**
- * A click on child `icon`'s Open control (an icon cell, a preview row): zooms in from the clicked
- * element through the stage controller, unless Open is refused; the click goes no further.
- */
-export function openChild(shell: VueShell, icon: ChildIcon, event: MouseEvent): void {
-  event.stopPropagation();
-  if (icon.openWhy !== null) return;
-  const from = event.currentTarget instanceof Element ? event.currentTarget : undefined;
-  shell.stage.open(icon.node.id, from);
-}
-
-/** A thumbnail's child preview (decision 189): which, the icons shown and the "+N more". */
-interface IconGridState {
-  readonly preview: ChildPreview;
-  readonly style: Record<string, string>;
-  readonly fold: IconGridFold<ChildIcon>;
-}
-
-/**
- * The icons of a thumbnail's children (spec 02-card-types §1): the cells that fit the tile
- * (`iconGridFit` of its `ctx.tile`; without one, two rows for its size class), "Open <number>
- * <title> <badge>" each, with Open's refusal.
- */
+/** A thumbnail's child icons or preview rows (shell-common/childIcons.ts `childIconGrid`). */
 export function useIconGrid(
   shell: VueShell,
   parent: () => CardNode,
   parentNumber: () => string,
   size: () => ThumbnailSize,
   tile: () => TileBox | undefined,
-): ComputedRef<IconGridState> {
-  const { store } = shell.context;
-  const tree = useWorkspace(store, (state) => state.tree);
-  return computed(() => {
-    const owner = parent();
-    const preview = childPreviewOf(owner);
-    const fit = iconGridFit(preview, tile(), size());
-    const { shown, more } = foldIconGrid(selectRowChildren(owner), fit.slots);
-    const icons = shown.map((node) =>
-      childIconOf(shell, tree.value, node, childNumber(parentNumber(), liveIndexOf(owner, node))),
-    );
-    return {
-      preview,
-      style: iconGridStyleOf(fit.columns),
-      fold: { shown: icons, more },
-    };
-  });
+): ComputedRef<ChildIconGrid> {
+  const tree = useWorkspace(shell.context.store, (state) => state.tree);
+  return computed(() => childIconGrid(shell, tree.value, parent(), parentNumber(), size(), tile()));
 }

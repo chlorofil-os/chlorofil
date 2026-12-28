@@ -41,7 +41,7 @@ const props = defineProps({
 const emit = defineEmits<{ close: [reason: MenuCloseReason] }>();
 const popup = ref<HTMLElement | null>(null);
 const host = menuHost(props.anchor);
-const { controller, submenu, open, popupClass, onKeydown, onPointermove, onClick } = useMenu(
+const { controller, submenu, open, popupClass, keydown, pointermove, click } = useMenu(
   () => ({
     id: props.id,
     entries: () => props.entries,
@@ -78,9 +78,9 @@ const backToItem = (item: HTMLElement) => () => item.focus({ preventScroll: true
       popover="manual"
       v-bind="attrs"
       :class="popupClass"
-      @keydown="onKeydown"
-      @pointermove="onPointermove"
-      @click="onClick"
+      @keydown="keydown"
+      @pointermove="pointermove"
+      @click="click"
     >
       <MenuEntries :entries="entries" :submenu="submenu" :resolver="resolver" />
     </div>

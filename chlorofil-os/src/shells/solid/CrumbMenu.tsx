@@ -2,7 +2,7 @@
  * A breadcrumb separator (spec 05-shell §2.2): `ChevronRight` (12) on a 28×28 target, a menu
  * button for "Cards in {title}", the owner's children in child order with their type icons; the
  * one on the current path is checked and `aria-current="true"` and takes focus when the menu
- * opens. Choosing one navigates there as a zoom (crumbs.ts `crumbMenuEntries`). Nothing without
+ * opens. Choosing one navigates there as a zoom (shell-common `crumbMenuEntries`). Nothing without
  * an owner (`at`).
  *
  * @jsxImportSource solid-js
@@ -12,7 +12,7 @@ import { CRUMB_MENU_HEIGHT } from "@/shell-common/breadcrumb";
 import { crumbSeparator } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
 import type { SolidShell } from "./shell";
-import { type CrumbOwner, crumbMenuEntries } from "./crumbs";
+import { type CrumbOwner, crumbMenuEntries } from "@/shell-common/crumbRow";
 import { useMenuButton } from "./menu";
 import { Icon } from "./Icon";
 import { PopupMenu } from "./PopupMenu";
@@ -37,8 +37,8 @@ export function CrumbMenu(props: { shell: SolidShell; at: CrumbOwner | null }): 
               aria-label={label()}
               title={label()}
               class={crumbSeparator}
-              on:click={button.onClick}
-              on:keydown={button.onKeyDown}
+              on:click={button.click}
+              on:keydown={button.keydown}
             >
               <Icon icon={{ name: "chevron-right" }} px={12} resolver={shell.iconResolver} />
             </button>
@@ -47,7 +47,7 @@ export function CrumbMenu(props: { shell: SolidShell; at: CrumbOwner | null }): 
                 <PopupMenu
                   id={button.id}
                   label={label()}
-                  entries={crumbMenuEntries(shell, at().owner.id, at().onPath.id)}
+                  entries={crumbMenuEntries(shell, at())}
                   anchor={menu.opener}
                   initialFocus={menu.focus}
                   heightClass={CRUMB_MENU_HEIGHT}

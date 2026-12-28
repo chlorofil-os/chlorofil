@@ -51,7 +51,7 @@ import {
   dockFrameWidth,
   type DockSnapshot,
 } from "@/shell-common/dockController";
-import { attachResizeHandle } from "@/shell-common/resizeHandle";
+import { attachDockResize } from "@/shell-common/dockResize";
 import { showsCardId, showsCardIdLine, shownNumber } from "@/shell-common/strings";
 import { iconButton } from "./controls";
 import { dragState, dropInto, markOf, trashOverlay } from "./drag";
@@ -123,14 +123,7 @@ export class LitDockedCard extends ShellElement {
 
   private readonly resize = (el: HTMLElement) => {
     const controller = this.dockController();
-    const below = controller.snapshot().position === "bottom";
-    return attachResizeHandle(el, {
-      range: below ? DOCK_HEIGHT : DOCK_WIDTH,
-      edge: below ? "top" : "left",
-      width: () => (below ? controller.snapshot().height : controller.snapshot().width),
-      draft: below ? controller.draftHeight : controller.draftWidth,
-      commit: below ? controller.commitHeight : controller.commitWidth,
-    });
+    return attachDockResize(controller, el, controller.snapshot().position);
   };
 
   protected override render(): TemplateResult | typeof nothing {

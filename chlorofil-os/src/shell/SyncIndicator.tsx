@@ -1,45 +1,40 @@
-import type { HTMLAttributes } from "react";
 import { useSyncStatus } from "@/bindings/react";
 import { resolveIcon } from "@/components/icons";
 import { focusRing, hoverSurface, syncStatusLine } from "@/shell-common/classes";
 import { cn } from "@/lib/cn";
-import { type ShellStrings, syncStatusText } from "@/shell-common/strings";
-import { SYNC_STATUS_ICONS } from "@/shell-common/workspaceMenu";
+import type { ShellStrings } from "@/shell-common/strings";
+import { syncStatusView } from "@/shell-common/workspaceMenuEntries";
 
 /**
  * Save and sync status (spec 06-persistence-sync §1.1) as text; "N conflicts" is a button that
- * opens the conflict dialog when `onConflicts` is given.
+ * opens the conflict dialog.
  */
 export function SyncIndicator({
   strings,
   className,
   onConflicts,
-  ...rest
-}: { strings: ShellStrings; onConflicts?: () => void } & HTMLAttributes<HTMLDivElement>) {
-  const status = useSyncStatus();
-  const Icon = resolveIcon({ name: SYNC_STATUS_ICONS[status.state] });
-  const alert = status.state === "error" || status.state === "conflict";
+}: {
+  strings: ShellStrings;
+  className: string;
+  onConflicts: () => void;
+}) {
+  const { status, text, icon, alert } = syncStatusView(strings, useSyncStatus());
+  const Icon = resolveIcon(icon);
   const content = (
     <>
       <Icon size={14} aria-hidden="true" className={cn("shrink-0", alert && "text-primary")} />
-      {syncStatusText(strings, status)}
+      {text}
     </>
   );
   const classes = cn(syncStatusLine, className);
-  if (status.state === "conflict" && onConflicts) {
-    return (
-      <button
-        type="button"
-        className={cn(classes, "rounded-sm px-1.5 py-1", hoverSurface, focusRing)}
-        onClick={onConflicts}
-      >
-        {content}
-      </button>
-    );
-  }
+  if (status.state !== "conflict") return <div className={classes}>{content}</div>;
   return (
-    <div {...rest} className={classes}>
+    <button
+      type="button"
+      className={cn(classes, "rounded-sm px-1.5 py-1", hoverSurface, focusRing)}
+      onClick={onConflicts}
+    >
       {content}
-    </div>
+    </button>
   );
 }

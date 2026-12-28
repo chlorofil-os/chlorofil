@@ -1,10 +1,18 @@
-import { useId, useState } from "react";
-import { selectNode, selectReadOnly } from "@/core";
-import { useCommandRegistry, useWorkspace, useWorkspaceTree } from "@/bindings/react";
-import { type FieldControl, fieldForm, fieldsCall, parseFieldInput } from "@/shell-common/fields";
+import { useId, useMemo } from "react";
+import { selectReadOnly } from "@/core";
+import {
+  useCommandRegistry,
+  useControllerSnapshot,
+  useWorkspace,
+  useWorkspaceStore,
+  useWorkspaceTree,
+} from "@/bindings/react";
+import { useLatest } from "@/components/hooks";
+import { type FieldControl, fieldForm } from "@/shell-common/fields";
+import { createFieldRowController } from "@/shell-common/fieldRowController";
 import { textOf } from "@/shell-common/layouts";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
-import { resultText, type ShellStrings } from "@/shell-common/strings";
+import type { ShellStrings } from "@/shell-common/strings";
 import { cn } from "@/lib/cn";
 
 /**
@@ -51,28 +59,22 @@ function FieldRow({
   readOnly: boolean;
   strings: ShellStrings;
 }) {
+  const store = useWorkspaceStore();
   const registry = useCommandRegistry();
-  const node = useWorkspace((state) => selectNode(state.tree, cardId));
+  const latest = useLatest(control);
+  const row = useMemo(
+    () =>
+      createFieldRowController(
+        { store, registry, config: { strings } },
+        cardId,
+        () => latest.current,
+      ),
+    [store, registry, strings, cardId, latest],
+  );
+  const { draft, message } = useControllerSnapshot(row);
   const id = useId();
-  const [draft, setDraft] = useState<string | boolean | null>(null);
-  const [message, setMessage] = useState("");
   const { field } = control;
   const value = draft ?? control.value;
-  const commit = (raw: string | boolean) => {
-    setDraft(null);
-    if (!node) return;
-    const parsed = parseFieldInput(control, raw, strings);
-    if ("message" in parsed) {
-      setDraft(raw);
-      setMessage(parsed.message);
-      return;
-    }
-    const call = fieldsCall(node, { [field.name]: parsed.value });
-    void registry.callTool(call.tool, call.args, "ui").then((result) => {
-      setMessage(result.isError ? (resultText(strings, result) ?? "") : "");
-      if (result.isError) setDraft(raw);
-    });
-  };
   const describedBy = message ? `${id}-message` : undefined;
   const common = {
     id,
@@ -89,7 +91,7 @@ function FieldRow({
             type="checkbox"
             className={fieldCheckbox}
             checked={value === true}
-            onChange={(e) => commit(e.currentTarget.checked)}
+            onChange={(e) => row.commit(e.currentTarget.checked)}
             {...common}
           />
           {field.label}
@@ -103,7 +105,7 @@ function FieldRow({
             <select
               className={cn(fieldSelect, "w-56")}
               value={typeof value === "string" ? value : ""}
-              onChange={(e) => commit(e.currentTarget.value)}
+              onChange={(e) => row.commit(e.currentTarget.value)}
               {...common}
             >
               {field.required ? null : <option value="">—</option>}
@@ -124,15 +126,10 @@ function FieldRow({
               }
               className={cn(fieldInput, "w-56")}
               value={typeof value === "string" ? value : ""}
-              onChange={(e) => {
-                setDraft(e.currentTarget.value);
-                if (control.control === "date") commit(e.currentTarget.value);
-              }}
-              onBlur={(e) => {
-                if (draft !== null) commit(e.currentTarget.value);
-              }}
+              onChange={(e) => row.input(e.currentTarget.value)}
+              onBlur={(e) => row.blur(e.currentTarget.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") commit(e.currentTarget.value);
+                if (e.key === "Enter") row.commit(e.currentTarget.value);
               }}
               {...common}
             />

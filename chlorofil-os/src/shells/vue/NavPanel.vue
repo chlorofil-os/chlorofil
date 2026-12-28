@@ -1,21 +1,17 @@
 <script setup lang="ts">
 /**
- * The navigation panel (spec 05-shell §2.3, 10-shell-conformance §3.4), as the React shell's
- * `NavPanel`, in both layouts: `#chlorofil-nav-panel`, kept while hidden as the toggles'
- * `aria-controls` target, docked (in the flow) at ≥ 1024px, a card left of the stage card in
- * `cards`, otherwise a non-modal overlay from the left edge (below 640px a sheet over a scrim
- * whose tap closes it and is swallowed). Its contents (`NavContent`) are mounted only while it
- * shows (open or peeking). It is as wide as the controller's width, resized by the `separator`
- * on its right edge (decision 206). The view, the width and the focus moves are the panel
- * controller's (panel.ts `usePanelFrame`).
+ * The navigation panel (spec 05-shell §2.3): docked in the flow, or a non-modal overlay from the
+ * left edge. Its frame stays while hidden as the toggles' `aria-controls` target; its contents are
+ * mounted only while it shows.
  */
 import { computed, type PropType, ref } from "vue";
 import { PANEL_WIDTH } from "@/core";
 import { cn } from "@/lib/cn";
 import { navPanelFrame, PANEL_WIDTH_VAR, panelResizeHandle } from "@/shell-common/classes";
+import { panelFocusOut } from "@/shell-common/panelPage";
 import { NAV_PANEL_ID } from "@/shell-common/tree";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
-import { focusLeft, usePanelFrame, usePanelResize } from "./panel";
+import { usePanelFrame, usePanelResize } from "./panel";
 import type { VueShell } from "./shell";
 import NavContent from "./NavContent.vue";
 
@@ -39,9 +35,6 @@ const frameAttrs = computed(() => ({
 }));
 const frameStyle = computed(() => ({ [PANEL_WIDTH_VAR]: `${String(snapshot.value.width)}px` }));
 const onScrim = () => panel.toggle(false);
-const onFocusOut = (event: FocusEvent) => {
-  if (focusLeft(event)) panel.focusOut();
-};
 </script>
 
 <template>
@@ -60,7 +53,7 @@ const onFocusOut = (event: FocusEvent) => {
     :class="cn(navPanelFrame(view.visible, docked, belowTopBar), panelClass)"
     :style="frameStyle"
     @focusin="panel.focusIn()"
-    @focusout="onFocusOut"
+    @focusout="panelFocusOut(panel, $event)"
   >
     <template v-if="view.visible">
       <NavContent :shell="shell" :view="view" />

@@ -1,8 +1,7 @@
 import { useId, useState } from "react";
 import { ChevronsUpDown, Ellipsis, Moon, Sun } from "lucide-react";
-import { ASSISTANT_TYPE, type ThemeMode } from "@/core";
-import { resolveIcon } from "@/components/icons";
-import { IconButton, type MenuEntry, MenuButton } from "@/components/ui";
+import type { ThemeMode } from "@/core";
+import { IconButton, MenuButton } from "@/components/ui";
 import {
   useCommandRegistry,
   usePanelView,
@@ -17,27 +16,16 @@ import {
 } from "@/bindings/react";
 import { focusRing, hoverSurface, workspaceMenuWidth } from "@/shell-common/classes";
 import { cn } from "@/lib/cn";
-import { modKeyHint, modKeyShortcut } from "@/lib/dom";
-import { SyncIndicator } from "./SyncIndicator";
 import { toolReason } from "@/shell-common/controls";
-import { fill, syncStatusText } from "@/shell-common/strings";
-import {
-  assistantDocked,
-  SYNC_STATUS_ICONS,
-  workspaceMenuColumns,
-  workspaceMenuGroups,
-} from "@/shell-common/workspaceMenu";
+import { fill } from "@/shell-common/strings";
+import { WORKSPACE_MENU_BUTTON_ATTR, workspaceMenuView } from "@/shell-common/workspaceMenuEntries";
 import { useShellModel } from "@/state/shellModel";
 import { ManageWorkspacesDialog } from "./ManageWorkspacesDialog";
 import { useWorkspacesHandle } from "./useWorkspacesHandle";
 
-/** Marks the `[⋯]` button so the shell can return keyboard focus to it after a layout switch. */
-export const WORKSPACE_MENU_BUTTON_ATTR = "data-workspace-menu-button";
-
 /**
- * The workspace menu (spec 05-shell §1.2): shell-common's groups in two columns over the save
- * status, which is an item that opens the conflict dialog while conflicts are listed. `header`: its
- * button is the root card's title at the top of the navigation panel (§2.3), else `[⋯]`.
+ * The workspace menu (spec 05-shell §1.2; workspaceMenuEntries.ts). `header`: its button is the root
+ * card's title at the top of the navigation panel (§2.3), else `[⋯]`.
  */
 export function WorkspaceMenu({ header = false }: { header?: boolean }) {
   const { actions, layout, panel, onConflicts } = useShellModel();
@@ -45,80 +33,25 @@ export function WorkspaceMenu({ header = false }: { header?: boolean }) {
   const [managing, setManaging] = useState<"list" | "create" | null>(null);
   const registry = useCommandRegistry();
   const store = useWorkspaceStore();
-  const { root } = useWorkspacesHandle();
+  const workspaces = useWorkspacesHandle();
   const rootTitle = useWorkspace((state) => state.tree.title);
-  const current = useShellLayout(layout);
-  const theme = useThemePreference();
-  const panelOpen = usePanelView(panel.state).open;
+  const conflicted = useSyncStatus().state === "conflict";
+  useShellLayout(layout);
+  useThemePreference();
+  usePanelView(panel.state);
   useToolList("ui");
   const statusId = useId();
-  const sync = useSyncStatus();
-  const conflicted = sync.state === "conflict";
-  const groups = (): MenuEntry[] => {
-    const { directory, active, tenants, activeTenant, me } = root.getState();
-    return workspaceMenuGroups({
-      registry,
-      strings,
-      theme,
-      layout: current,
-      layoutOptions: layout,
-      panelOpen,
-      assistantOpen: assistantDocked(store.getState(), ASSISTANT_TYPE),
-      tree: () => store.getState().tree,
-      workspaces: {
-        directory,
-        active,
-        manage: (create) => setManaging(create ? "create" : "list"),
-        tenants,
-        activeTenant,
-        me,
+  const entries = () =>
+    workspaceMenuView(
+      {
+        context: { store, registry, layout, config: actions.config },
+        panel,
+        dialogs: { showConflicts: onConflicts },
+        manageWorkspaces: { set: setManaging },
+        workspaces,
       },
-    }).map(
-      (group): MenuEntry => ({
-        kind: "group",
-        key: group.key,
-        label: group.label,
-        entries: group.items.map(
-          ({ icon, modKey, checked, checkbox, ...item }): MenuEntry => ({
-            kind: "item",
-            ...item,
-            ...(icon ? { icon: resolveIcon({ name: icon }) } : {}),
-            ...(checked === undefined
-              ? {}
-              : { role: checkbox ? "menuitemcheckbox" : "menuitemradio", checked }),
-            ...(modKey
-              ? { shortcut: { label: modKeyHint(modKey), aria: modKeyShortcut(modKey) } }
-              : {}),
-          }),
-        ),
-      }),
-    );
-  };
-  const entries = (): MenuEntry[] => [
-    {
-      kind: "columns",
-      key: "groups",
-      columns: workspaceMenuColumns(groups(), (group) => group.key).map((column) =>
-        column.flatMap((group, i): MenuEntry[] =>
-          i > 0 ? [{ kind: "separator", key: `before-${group.key}` }, group] : [group],
-        ),
-      ),
-    },
-    { kind: "separator", key: "s4" },
-    conflicted
-      ? {
-          kind: "item",
-          key: "status",
-          label: syncStatusText(strings, sync),
-          icon: resolveIcon({ name: SYNC_STATUS_ICONS.conflict }),
-          onSelect: onConflicts,
-        }
-      : {
-          kind: "note",
-          key: "status",
-          content: <SyncIndicator strings={strings} id={statusId} className="gap-2" />,
-        },
-  ];
+      statusId,
+    ).entries;
   return (
     <>
       <MenuButton
@@ -127,7 +60,7 @@ export function WorkspaceMenu({ header = false }: { header?: boolean }) {
         align={header ? "start" : "end"}
         fitBelow
         className={workspaceMenuWidth}
-        {...(conflicted ? {} : { describedBy: statusId })}
+        describedBy={conflicted ? undefined : statusId}
       >
         {(trigger) =>
           header ? (
@@ -164,8 +97,8 @@ export function WorkspaceMenu({ header = false }: { header?: boolean }) {
         <ManageWorkspacesDialog
           key={managing}
           create={managing === "create"}
+          config={actions.config}
           onClose={() => setManaging(null)}
-          strings={strings}
         />
       ) : null}
     </>

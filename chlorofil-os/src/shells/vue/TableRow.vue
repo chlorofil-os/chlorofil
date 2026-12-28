@@ -10,35 +10,20 @@
 import { computed, type PropType } from "vue";
 import { type JsonValue, selectReadOnly, type WorkspaceState } from "@/core";
 import { useWorkspace } from "@/bindings/vue";
-import { binFactText } from "@/shell-common/binFacts";
 import { layoutRowTitle, layoutTableRow, layoutTd } from "@/shell-common/classes";
 import {
   type CellEditor,
   cellCall,
-  cellEditor,
   type LayoutItem,
-  layoutValue,
   runLayoutCall,
   type TableColumn,
-  valueText,
 } from "@/shell-common/layouts";
-import { fill } from "@/shell-common/strings";
+import { tableCell } from "@/shell-common/tableCells";
 import { type LayoutSelection, useRowEvents } from "./layouts";
 import type { VueShell } from "./shell";
 import { useToolRevision } from "./toolbar";
 import CellInput from "./CellInput.vue";
 import SummaryBadge from "./SummaryBadge.vue";
-
-/** One cell as the template draws it. */
-interface Cell {
-  readonly key: string;
-  readonly kind: "bin" | "title" | "editor" | "text";
-  readonly bin?: string;
-  readonly text: string;
-  readonly value?: JsonValue | undefined;
-  readonly editor?: CellEditor;
-  readonly label: string;
-}
 
 const props = defineProps({
   shell: { type: Object as PropType<VueShell>, required: true },
@@ -58,36 +43,7 @@ const tabbable = computed(() => props.selection.active.value === props.item.id);
 const cells = computed(() => {
   void revision.value;
   const { state, item } = props;
-  return props.columns.map((c): Cell => {
-    if (c.bin) {
-      return {
-        key: c.key,
-        kind: "bin",
-        bin: c.bin,
-        text: item.bin ? binFactText(item.bin.item, c.bin) : "",
-        label: c.label,
-      };
-    }
-    const { ref } = c.column;
-    const value = layoutValue(state, item, ref);
-    if ("meta" in ref && ref.meta === "title") {
-      return { key: c.key, kind: "title", text: item.read.meta.title, label: c.label };
-    }
-    const editor = cellEditor(registry, state, item, c.column, readOnly.value);
-    return editor
-      ? {
-          key: c.key,
-          kind: "editor",
-          text: "",
-          value,
-          editor,
-          label: fill(config.strings.layoutEditCell, {
-            column: c.label,
-            title: item.read.meta.title,
-          }),
-        }
-      : { key: c.key, kind: "text", text: valueText(state, value), label: c.label };
-  });
+  return props.columns.map((c) => tableCell(props.shell.context, state, item, c, readOnly.value));
 });
 const onTitle = (event: MouseEvent) => {
   event.stopPropagation();
@@ -120,10 +76,10 @@ const commit = (editor: CellEditor, value: JsonValue | undefined) =>
         <SummaryBadge :summary="item.read.summary" />
       </span>
       <CellInput
-        v-else-if="cell.kind === 'editor' && cell.editor"
+        v-else-if="cell.editor"
         :editor="cell.editor"
         :value="cell.value"
-        :label="cell.label"
+        :label="cell.text"
         @commit="(next) => cell.editor && commit(cell.editor, next)"
       />
       <span v-else class="text-sm">{{ cell.text }}</span>

@@ -1,57 +1,35 @@
-import { useEffect, useState } from "react";
-import { type CardId, selectNode, type WorkspaceState } from "@/core";
-import { useCommandRegistry, useWorkspace } from "@/bindings/react";
+import { useMemo } from "react";
+import type { CardId } from "@/core";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/react";
 import { Button, Modal } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, sheetScroll, toastAction } from "@/shell-common/classes";
-import { historyRows, loadHistory, restoreVersion } from "@/shell-common/history";
-import { fill, localDateTime, refusalText, type ShellStrings } from "@/shell-common/strings";
-import { afterRead, type HistoryRead } from "./historyRead";
-
-const selectTree = (state: WorkspaceState) => state.tree;
+import type { ShellContext } from "@/shell-common/controller";
+import { createHistoryController } from "@/shell-common/historyController";
+import { localDateTime } from "@/shell-common/strings";
 
 /**
- * The History dialog of a card (spec 07-commands §7.3, decision 162): who changed it, when and
- * what, newest first, from `workspace.card.history` (the subtree's changes with the switch on),
- * read again after every change while open; Restore on an entry writes the version it left back
- * as a new, undoable version (`workspace.card.history.restore`).
+ * The History dialog of a card (spec 07-commands §7.3, decision 162; historyController.ts): who
+ * changed it, when and what, newest first, the subtree switch and Restore on an entry.
  */
 export function HistoryDialog({
+  shell,
   cardId,
-  strings,
   onClose,
 }: {
+  shell: ShellContext;
   cardId: CardId;
-  strings: ShellStrings;
   onClose: () => void;
 }) {
-  const registry = useCommandRegistry();
-  const tree = useWorkspace(selectTree);
-  const [subtree, setSubtree] = useState(false);
-  const [{ entries, error }, setRead] = useState<HistoryRead>({ entries: null, error: "" });
-  useEffect(() => {
-    let live = true;
-    void loadHistory(registry, cardId, subtree).then((list) => {
-      if (live) setRead((shown) => afterRead(shown, list, strings));
-    });
-    return () => {
-      live = false;
-    };
-  }, [registry, cardId, subtree, tree, strings]);
-  const node = selectNode(tree, cardId);
-  const rows = entries ? historyRows(registry, strings, cardId, entries) : [];
-  const restore = (entryId: string) =>
-    void restoreVersion(registry, cardId, entryId).then((outcome) =>
-      setRead((shown) => ({
-        ...shown,
-        error: outcome === true ? "" : refusalText(strings, outcome),
-      })),
-    );
+  const { strings } = shell.config;
+  const history = useMemo(() => createHistoryController(shell, cardId), [shell, cardId]);
+  useControllerStart(history);
+  const { title, subtree, rows, empty, error } = useControllerSnapshot(history);
   return (
     <Modal
       open
       onDismiss={onClose}
-      title={fill(strings.historyTitle, { title: node?.title ?? "" })}
+      title={title}
       className="flex max-h-[80vh] !max-w-lg flex-col gap-4 overflow-hidden"
     >
       <label className="flex items-center gap-2 text-sm text-foreground">
@@ -59,7 +37,7 @@ export function HistoryDialog({
           type="checkbox"
           data-history-subtree=""
           checked={subtree}
-          onChange={(e) => setSubtree(e.target.checked)}
+          onChange={(e) => history.setSubtree(e.target.checked)}
           className={fieldCheckbox}
         />
         {strings.historySubtree}
@@ -68,7 +46,7 @@ export function HistoryDialog({
         {error}
       </p>
       <ol data-sheet="history" tabIndex={0} className={cn("flex flex-col gap-2", sheetScroll)}>
-        {entries?.length === 0 ? (
+        {empty ? (
           <li className="text-sm italic text-muted-foreground">{strings.historyEmpty}</li>
         ) : null}
         {rows.map((row) => (
@@ -88,7 +66,7 @@ export function HistoryDialog({
               <button
                 type="button"
                 data-history-restore=""
-                onClick={() => restore(row.id)}
+                onClick={() => history.restore(row.id)}
                 className={toastAction}
               >
                 {strings.historyRestore}

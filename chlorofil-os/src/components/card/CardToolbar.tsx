@@ -14,13 +14,14 @@ import {
   useWorkspace,
   useWorkspaceStore,
 } from "@/bindings/react";
-import { CARD_MENU_ID, type CardActions } from "@/components/cardActions";
+import type { CardActions } from "@/components/cardActions";
 import { useFlash } from "@/components/hooks";
 import { resolveIcon } from "@/components/icons";
-import { IconButton, type MenuEntry, MenuButton } from "@/components/ui";
+import { IconButton, MenuButton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { type AddEntry, addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
 import { cardToolbar } from "@/shell-common/classes";
+import { CARD_MENU_ID, type MenuEntry } from "@/shell-common/menuEntries";
 import { entrySources, toolbarEntries } from "@/shell-common/typeEntries";
 
 interface CardToolbarProps {
@@ -34,20 +35,9 @@ interface CardToolbarProps {
 }
 
 /**
- * Groups per spec 05-shell §4.1 — thumbnail: [Add] | [⋮] | [Open]; full: [Add] | [Share, ⋮] | [Zoom
- * out]; dock: [Add] | [Share, ⋮] (the dock adds Undock after it). The type's toolbar entries (spec
- * 05-shell §4.11, decision 161) follow Add as their own group: at most 3 on a full frame, the first
- * on a tile. The other card actions are in the card menu (spec 05-shell §3). A button the card
- * cannot use now is disabled with its tool's `canCall` reason as tooltip and `aria-description`
- * (decision 67a); one its type can never use (Add on a note) is left out, with its divider (67b),
- * unless the type says otherwise (67c, `isHidden`); so is Add refused with a permanent placement
- * code (`childrenClosed`, decision 95); the rules are shell-common's `toolbarModel`, shared with
- * the Web Components shell. Add lists the types the shell offers and `checkCall` accepts now
- * (`addChoices`; the toolbar follows the tool list, so the assistant type comes and goes with its
- * offer, decision 116) and is disabled with the reason when there is none (a full `maxChildren`,
- * spec 05-shell §4.2). The panel toggle and the workspace menu are shell controls, not card actions
- * (spec 05-shell §4.1). Thumbnail size uses xs buttons and tight dividers to fit the 254px header
- * box.
+ * A card's toolbar (spec 05-shell §4.1): Add, the type's own entries (§4.11), Share and ⋮, then
+ * Open or Zoom out. `toolbarModel` decides what shows and why a button is disabled. Thumbnail size
+ * uses xs buttons and tight dividers to fit the 254px header box.
  */
 export function CardToolbar({ size, node, actions }: CardToolbarProps) {
   const cardId = node.id;
@@ -190,7 +180,7 @@ export function AddButton({
       kind: "item",
       key: entry.type,
       label: entry.label,
-      icon: resolveIcon(entry.icon),
+      icon: entry.icon,
       onSelect: () => add(entry),
     }));
   return (

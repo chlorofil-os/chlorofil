@@ -19,6 +19,7 @@ import {
   selectNode,
   type WorkspaceState,
 } from "@/core";
+import { childIconOf } from "@/shell-common/childIcons";
 import { binDetails } from "@/shell-common/binFacts";
 import { canvasOptions } from "@/shell-common/canvas";
 import { binTileGrid, dockGrid, layoutIconGrid, tileGrid } from "@/shell-common/classes";
@@ -27,7 +28,6 @@ import { inSelection } from "@/shell-common/selection";
 import { tileGridFor } from "@/shell-common/tiles";
 import type { LayoutSelection } from "./layouts";
 import type { VueShell } from "./shell";
-import { childIconOf } from "./tiles";
 import CanvasLayout from "./CanvasLayout.vue";
 import CardIconCell from "./CardIconCell.vue";
 import CardThumbnail from "./CardThumbnail.vue";

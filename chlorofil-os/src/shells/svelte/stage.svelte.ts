@@ -11,13 +11,8 @@ import { onDestroy } from "svelte";
 import { type CardNode, selectDisplayNumber, selectNode } from "@/core";
 import { controllerState } from "@/bindings/svelte";
 import { zoomMotion } from "@/shell-common/classes";
-import {
-  firstPaintTiles,
-  firstRenderTiles,
-  focusStageHeading,
-  focusWhenShown,
-  tileSelector,
-} from "@/shell-common/stageHeading";
+import { firstPaintTiles, firstRenderTiles } from "@/shell-common/stageHeading";
+import { stageMoves } from "@/shell-common/stageMoves";
 import { watch, watchPre, workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
@@ -50,6 +45,7 @@ export function useStage(
   });
   let tileLimit = $state(Number.POSITIVE_INFINITY);
   let lift = 0;
+  const moves = stageMoves(main, body);
   watchPre(
     () => snapshot.current.focusId,
     () => {
@@ -71,22 +67,7 @@ export function useStage(
           tileLimit = Number.POSITIVE_INFINITY;
         });
       });
-      stage.settle({
-        toTop: () => body()?.scrollTo({ top: 0 }),
-        toHeading: () => focusStageHeading(),
-        toTile: (target, current) => {
-          const frame = main();
-          if (!frame) {
-            focusStageHeading();
-            return;
-          }
-          const find = (id: string) => frame.querySelector<HTMLElement>(tileSelector(id, "any"));
-          focusWhenShown(frame, () => find(target.left) ?? find(target.thumbnail), {
-            current,
-            fallback: () => focusStageHeading(),
-          });
-        },
-      });
+      stage.settle(moves);
     },
   );
   return {

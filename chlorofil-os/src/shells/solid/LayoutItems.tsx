@@ -20,6 +20,7 @@ import {
   selectNode,
   type WorkspaceState,
 } from "@/core";
+import { childIconOf } from "@/shell-common/childIcons";
 import { binDetails } from "@/shell-common/binFacts";
 import { canvasOptions } from "@/shell-common/canvas";
 import { binTileGrid, dockGrid, layoutIconGrid, tileGrid } from "@/shell-common/classes";
@@ -35,7 +36,6 @@ import { LayoutRows } from "./LayoutRows";
 import { LayoutTable } from "./LayoutTable";
 import type { SolidShell } from "./shell";
 import { TileGrid } from "./TileGrid";
-import { childIconOf } from "./tiles";
 
 export function LayoutItems(props: {
   shell: SolidShell;

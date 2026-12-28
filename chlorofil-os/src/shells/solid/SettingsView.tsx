@@ -51,7 +51,7 @@ export function SettingsView(props: {
           </p>
         )}
       </Show>
-      <For each={mounted.forms}>
+      <For each={mounted.forms()}>
         {(entry) => (
           <MovedInto target={entry.el}>
             <FieldsForm shell={props.shell} cardId={props.cardId} />

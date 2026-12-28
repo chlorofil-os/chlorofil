@@ -46,8 +46,8 @@ const headerClass = cn(
     :aria-label="fill(strings.workspaceMenuOf, { title: rootTitle })"
     :title="rootTitle"
     :class="headerClass"
-    @click="button.onClick"
-    @keydown="button.onKeydown"
+    @click="button.click"
+    @keydown="button.keydown"
   >
     <span class="min-w-0 truncate">{{ rootTitle }}</span>
     <Icon
@@ -64,8 +64,8 @@ const headerClass = cn(
     :label="strings.workspaceMenu"
     button-class="shrink-0"
     :resolver="shell.iconResolver"
-    @click="button.onClick"
-    @keydown="button.onKeydown"
+    @click="button.click"
+    @keydown="button.keydown"
   />
   <PopupMenu
     v-if="open && opener"

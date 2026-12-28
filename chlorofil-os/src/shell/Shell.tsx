@@ -101,8 +101,8 @@ import { LayoutBody } from "./layouts";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { ShareDialog } from "./ShareDialog";
 import { ToolConfirmDialog } from "./ToolConfirmDialog";
-import { WORKSPACE_MENU_BUTTON_ATTR } from "./WorkspaceMenu";
 import { revealItem } from "@/shell-common/reveal";
+import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
 import { installTooltips } from "@/shell-common/tooltips";
 
 const selectTrashItemsOf = (state: WorkspaceState) => selectTrashItems(state.tree);
@@ -527,16 +527,16 @@ export function Shell({
       ) : null}
       {open.history ? (
         <HistoryDialog
+          shell={shellContext}
           cardId={open.history}
-          strings={strings}
           onClose={() => dialogs.close("history")}
         />
       ) : null}
       {open.picker ? (
         <MovePicker
           key={open.picker.key}
+          shell={shellContext}
           request={open.picker}
-          actions={actions}
           onClose={() => dialogs.close("picker")}
         />
       ) : null}
@@ -556,12 +556,11 @@ export function Shell({
           onClose={() => dialogs.close("sheet", "inbox")}
         />
       ) : null}
-      {notifications ? (
+      {notifications && open.sheet === "notifications" ? (
         <NotificationSettings
-          open={open.sheet === "notifications"}
+          shell={shellContext}
           api={notifications}
           seenKinds={inbox?.get().items.map((n) => n.kind) ?? []}
-          strings={strings}
           onClose={() => dialogs.close("sheet", "notifications")}
         />
       ) : null}
@@ -599,7 +598,15 @@ export function Shell({
         strings={strings}
         onClose={() => dialogs.close("shareFallback")}
       />
-      <ShareDialog cardId={open.share} strings={strings} onClose={() => dialogs.close("share")} />
+      {open.share && shareApi ? (
+        <ShareDialog
+          key={open.share}
+          shell={shellContext}
+          share={shareApi}
+          cardId={open.share}
+          onClose={() => dialogs.close("share")}
+        />
+      ) : null}
       <ConflictDialog
         open={open.conflicts}
         strings={strings}

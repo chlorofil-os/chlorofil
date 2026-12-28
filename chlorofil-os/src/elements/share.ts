@@ -1,39 +1,14 @@
 /**
- * The Share dialog of the Web Components shell for an L4 backend (spec 06-persistence-sync §9.3),
- * in vanilla DOM on shell-common/share.ts, as the React shell's `ShareDialog`: the card's title,
- * home path and the caller's role; People (its grants, inherited ones read-only with "from
- * <ancestor>"; role select, Remove, Add by email); Link access (active links with Revoke; Create
- * link, whose `#/s/<token>` URL is copied and shown once); Copy link (`workspace.share.copyLink`).
- * Without `actions.share` it only lists access and copies the link. Changes are the registry's
- * share tools (caller `ui`); reads and link revocation go to the adapter's `share` API; the dialog
- * dispatches nothing to the store. A refusal shows inline and the lists are read again; a failed
- * read says so.
+ * The Share dialog of the Web Components shell for an L4 backend (spec 06-persistence-sync §9.3;
+ * shareController.ts): People, Link access and Copy link. Focus stays on its control over a redraw,
+ * and goes to Close when the control is gone.
  */
-import {
-  type CardId,
-  type CommandRegistry,
-  type JsonObject,
-  type Role,
-  selectHomePath,
-  selectNode,
-  type ToolResult,
-  type WorkspaceStore,
-} from "@/core";
+import type { CardId, Role } from "@/core";
 import { copyText } from "@/core/browser/history";
-import type { EffectivePermissions, Grant, LinkToken, ShareApi } from "@/core/browser/shareClient";
+import type { ShareApi } from "@/core/browser/shareClient";
 import { cn } from "@/lib/cn";
 import { fieldInput, fieldSelect } from "@/shell-common/classes";
-import {
-  createdLinkUrl,
-  createLinkArgs,
-  LINK_ROLES,
-  principalArgs,
-  principalName,
-  roleLabel,
-  SHARE_ROLES,
-  shareRefusedText,
-} from "@/shell-common/share";
-import { fill, localDate, resultText, type ShellStrings } from "@/shell-common/strings";
+import type { ShellContext } from "@/shell-common/controller";
 import {
   deepActiveElement,
   dialogId,
@@ -42,14 +17,14 @@ import {
   textButton,
 } from "@/shell-common/dialog";
 import { FOCUS_KEY_ATTR, h, keepFocus, selectOf } from "@/shell-common/dom";
-
-/** What the Share dialog works with. */
-interface ShareSources {
-  readonly store: WorkspaceStore;
-  readonly registry: CommandRegistry;
-  readonly strings: ShellStrings;
-  readonly share: ShareApi;
-}
+import { LINK_ROLES, roleLabel, SHARE_ROLES } from "@/shell-common/share";
+import {
+  createShareController,
+  type ShareController,
+  type ShareSnapshot,
+} from "@/shell-common/shareController";
+import { fill, type ShellStrings } from "@/shell-common/strings";
+import { drawController, showText } from "./drawController";
 
 /** A native role `<select>` of `roles`, `value` chosen. */
 function roleSelect<R extends Role>(
@@ -69,25 +44,103 @@ function roleSelect<R extends Role>(
   );
 }
 
+/** The grants of the card, inherited ones read-only. */
+function grantList(controller: ShareController, view: ShareSnapshot, strings: ShellStrings) {
+  if (view.grants.length === 0) {
+    return h("p", { class: "mt-2 text-sm text-muted-foreground" }, strings.shareNobody);
+  }
+  return h(
+    "ul",
+    { class: "mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto" },
+    ...view.grants.map((row) => {
+      const remove = textButton(strings.shareRemove, "secondary", {
+        [FOCUS_KEY_ATTR]: `remove:${row.id}`,
+      });
+      remove.disabled = !row.editable;
+      remove.addEventListener("click", () => controller.removeGrant(row));
+      return h(
+        "li",
+        { "aria-label": row.name, class: "flex items-center gap-2 py-1" },
+        h(
+          "div",
+          { class: "min-w-0 flex-1" },
+          h("div", { class: "truncate text-sm text-foreground" }, row.name),
+          row.inherited === null
+            ? null
+            : h("div", { class: "truncate text-xs text-muted-foreground" }, row.inherited),
+        ),
+        roleSelect(
+          strings,
+          SHARE_ROLES,
+          row.role,
+          fill(strings.shareRoleOf, { name: row.name }),
+          !row.editable || !row.who,
+          `role:${row.id}`,
+          (next) => controller.setRole(row, next),
+        ),
+        remove,
+      );
+    }),
+  );
+}
+
+/** The active links, each with Revoke. */
+function linkList(controller: ShareController, view: ShareSnapshot, strings: ShellStrings) {
+  if (view.links.length === 0) {
+    return h("p", { class: "mt-2 text-sm text-muted-foreground" }, strings.shareNoLinks);
+  }
+  return h(
+    "ul",
+    { class: "mt-2 flex flex-col gap-1" },
+    ...view.links.map(({ id, text }) => {
+      const revoke = textButton(strings.shareRevoke, "secondary", {
+        [FOCUS_KEY_ATTR]: `revoke:${id}`,
+      });
+      revoke.disabled = !view.canShare;
+      revoke.addEventListener("click", () => controller.revokeLink(id));
+      return h(
+        "li",
+        { class: "flex items-center gap-2 py-1" },
+        h("span", { class: "flex-1 truncate text-sm text-foreground" }, text),
+        revoke,
+      );
+    }),
+  );
+}
+
+/** The link just made, to copy by hand. */
+function createdLink(created: NonNullable<ShareSnapshot["created"]>, strings: ShellStrings) {
+  const shown = h("input", {
+    readonly: true,
+    "aria-label": strings.shareNewLink,
+    class: cn(fieldInput, "w-full font-mono text-xs"),
+  });
+  shown.value = created.url;
+  shown.addEventListener("focus", () => shown.select());
+  return h(
+    "div",
+    { class: "mt-3" },
+    shown,
+    h(
+      "p",
+      { "aria-live": "polite", class: "mt-1 text-xs text-muted-foreground" },
+      created.copied ? strings.shareLinkCopied : strings.shareLinkShown,
+    ),
+  );
+}
+
 /** Opens the Share dialog of card `cardId` in `host`. */
 export function openShareDialog(
   host: Element,
-  { store, registry, strings, share }: ShareSources,
+  context: ShellContext,
+  share: ShareApi,
   cardId: CardId,
 ): Modal {
-  let permissions: EffectivePermissions | null = null;
-  let grants: readonly Grant[] = [];
-  let links: readonly LinkToken[] = [];
-  let error: string | null = null;
-  let created: { readonly url: string; readonly copied: boolean } | null = null;
-  let newRole: Role = "viewer";
-  let linkRole: LinkToken["role"] = "viewer";
-  let open = true;
+  const { strings } = context.config;
+  const controller = createShareController(context, { share, cardId, copy: copyText });
   const titleId = dialogId("share-title");
   const peopleId = dialogId("share-people");
   const linksId = dialogId("share-links");
-  const tree = () => store.getState().tree;
-  const titleOf = (id: CardId) => selectNode(tree(), id)?.title ?? id;
 
   const heading = h("h2", { id: titleId, class: "truncate text-lg font-semibold text-foreground" });
   const path = h("p", { class: "mt-1 truncate text-sm text-muted-foreground" });
@@ -101,274 +154,108 @@ export function openShareDialog(
     placeholder: strings.shareEmail,
     class: cn(fieldInput, "min-w-0 flex-1"),
   });
+  email.addEventListener("input", () => controller.setEmail(email.value));
+  const add = textButton(strings.shareAdd, "primary", { type: "submit" });
   const expiry = h("input", {
     type: "date",
     "aria-label": strings.shareExpires,
     class: fieldInput,
   });
+  expiry.addEventListener("input", () => controller.setExpiry(expiry.value));
+  const createButton = textButton(strings.shareCreateLink);
+  createButton.addEventListener("click", controller.createLink);
   const copyButton = textButton(strings.copyLinkTitle);
+  copyButton.addEventListener("click", controller.copyLink);
   const closeButton = textButton(strings.close, "primary");
 
-  const reload = async () => {
-    try {
-      const [p, g, l] = await Promise.all([
-        share.permissions(cardId),
-        share.grants(cardId),
-        share.links(cardId),
-      ]);
-      permissions = p;
-      grants = g;
-      links = l;
-    } catch (e) {
-      error = fill(strings.shareLoadFailed, { reason: e instanceof Error ? e.message : String(e) });
-    }
-    draw();
-  };
-
-  /** One share tool call; resolves to its result when it succeeded, else shows the refusal. */
-  const run = async (tool: string, args: JsonObject): Promise<ToolResult | null> => {
-    error = null;
-    draw();
-    const result = await registry.callTool(tool, { cardId, ...args }, "ui");
-    if (result.isError) error = shareRefusedText(strings, result);
-    await reload();
-    return result.isError ? null : result;
-  };
-
-  const revokeLink = async (linkId: string) => {
-    error = null;
-    try {
-      await share.revokeLink(cardId, linkId);
-    } catch (e) {
-      error = fill(strings.shareFailed, { reason: e instanceof Error ? e.message : String(e) });
-    }
-    await reload();
-  };
-
-  const addPerson = (event: SubmitEvent) => {
-    event.preventDefault();
-    const address = email.value.trim();
-    if (!address) return;
-    void run("workspace.share.grant", { email: address, role: newRole }).then((done) => {
-      if (done) {
-        email.value = "";
-        draw();
-      }
-    });
-  };
-
-  const createLink = async () => {
-    const url = createdLinkUrl(
-      await run("workspace.share.createLink", createLinkArgs(linkRole, expiry.value)),
+  const addForm = (view: ShareSnapshot) => {
+    const form = h(
+      "form",
+      { class: "mt-3 flex items-center gap-2" },
+      email,
+      roleSelect(
+        strings,
+        SHARE_ROLES,
+        view.newRole,
+        strings.shareNewRole,
+        false,
+        "newRole",
+        controller.setNewRole,
+      ),
+      add,
     );
-    if (url) {
-      created = { url, copied: await copyText(url) };
-      draw();
-    }
-  };
-
-  const drawPeople = (canShare: boolean) => {
-    const list =
-      grants.length === 0
-        ? h("p", { class: "mt-2 text-sm text-muted-foreground" }, strings.shareNobody)
-        : h(
-            "ul",
-            { class: "mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto" },
-            ...grants.map((grant) => {
-              const name = principalName(grant.principal);
-              const from = grant.inheritedFrom;
-              const who = principalArgs(grant.principal);
-              const editable = canShare && from === undefined;
-              const remove = textButton(strings.shareRemove, "secondary", {
-                [FOCUS_KEY_ATTR]: `remove:${grant.id}`,
-              });
-              remove.disabled = !editable;
-              remove.addEventListener(
-                "click",
-                () => void run("workspace.share.revoke", { grantId: grant.id }),
-              );
-              return h(
-                "li",
-                { "aria-label": name, class: "flex items-center gap-2 py-1" },
-                h(
-                  "div",
-                  { class: "min-w-0 flex-1" },
-                  h("div", { class: "truncate text-sm text-foreground" }, name),
-                  from === undefined
-                    ? null
-                    : h(
-                        "div",
-                        { class: "truncate text-xs text-muted-foreground" },
-                        fill(strings.shareInherited, { title: titleOf(from) }),
-                      ),
-                ),
-                roleSelect(
-                  strings,
-                  SHARE_ROLES,
-                  grant.role,
-                  fill(strings.shareRoleOf, { name }),
-                  !editable || !who,
-                  `role:${grant.id}`,
-                  (next) => {
-                    if (who) void run("workspace.share.grant", { ...who, role: next });
-                  },
-                ),
-                remove,
-              );
-            }),
-          );
-    let add: HTMLElement | null = null;
-    if (canShare) {
-      const submit = textButton(strings.shareAdd, "primary", { [FOCUS_KEY_ATTR]: "add" });
-      submit.type = "submit";
-      submit.disabled = !email.value.trim();
-      email.oninput = () => {
-        submit.disabled = !email.value.trim();
-      };
-      const form = h(
-        "form",
-        { class: "mt-3 flex items-center gap-2" },
-        email,
-        roleSelect(
-          strings,
-          SHARE_ROLES,
-          newRole,
-          strings.shareNewRole,
-          false,
-          "newRole",
-          (next) => {
-            newRole = next;
-          },
-        ),
-        submit,
-      );
-      form.addEventListener("submit", addPerson);
-      add = form;
-    } else if (permissions) {
-      add = h("p", { class: "mt-3 text-sm text-muted-foreground" }, strings.shareOwnersOnly);
-    }
-    people.replaceChildren(list, ...(add ? [add] : []));
-  };
-
-  const drawLinks = (canShare: boolean) => {
-    const list =
-      links.length === 0
-        ? h("p", { class: "mt-2 text-sm text-muted-foreground" }, strings.shareNoLinks)
-        : h(
-            "ul",
-            { class: "mt-2 flex flex-col gap-1" },
-            ...links.map((link) => {
-              const revoke = textButton(strings.shareRevoke, "secondary", {
-                [FOCUS_KEY_ATTR]: `revoke:${link.id}`,
-              });
-              revoke.disabled = !canShare;
-              revoke.addEventListener("click", () => void revokeLink(link.id));
-              return h(
-                "li",
-                { class: "flex items-center gap-2 py-1" },
-                h(
-                  "span",
-                  { class: "flex-1 truncate text-sm text-foreground" },
-                  `${roleLabel(strings, link.role)} · ${
-                    link.expiresAt
-                      ? fill(strings.shareExpiresOn, { date: localDate(link.expiresAt) })
-                      : strings.shareNoExpiry
-                  }`,
-                ),
-                revoke,
-              );
-            }),
-          );
-    const parts: HTMLElement[] = [list];
-    if (canShare) {
-      const createButton = textButton(strings.shareCreateLink, "secondary", {
-        [FOCUS_KEY_ATTR]: "createLink",
-      });
-      createButton.addEventListener("click", () => void createLink());
-      parts.push(
-        h(
-          "div",
-          { class: "mt-3 flex flex-wrap items-center gap-2" },
-          roleSelect(
-            strings,
-            LINK_ROLES,
-            linkRole,
-            strings.shareLinkRole,
-            false,
-            "linkRole",
-            (next) => {
-              linkRole = next;
-            },
-          ),
-          expiry,
-          createButton,
-        ),
-      );
-    }
-    if (created) {
-      const shown = h("input", {
-        readonly: true,
-        "aria-label": strings.shareNewLink,
-        class: cn(fieldInput, "w-full font-mono text-xs"),
-      });
-      shown.value = created.url;
-      shown.addEventListener("focus", () => shown.select());
-      parts.push(
-        h(
-          "div",
-          { class: "mt-3" },
-          shown,
-          h(
-            "p",
-            { "aria-live": "polite", class: "mt-1 text-xs text-muted-foreground" },
-            created.copied ? strings.shareLinkCopied : strings.shareLinkShown,
-          ),
-        ),
-      );
-    }
-    linkAccess.replaceChildren(...parts);
-  };
-
-  const draw = () => {
-    if (!open) return;
-    const canShare = permissions?.actions.share === true;
-    heading.textContent = fill(strings.shareTitle, {
-      title: selectNode(tree(), cardId)?.title ?? "",
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      controller.addPerson();
     });
-    path.textContent = selectHomePath(tree(), cardId);
-    role.hidden = !permissions;
-    role.textContent = permissions
-      ? permissions.role
-        ? fill(strings.shareYourRole, { role: roleLabel(strings, permissions.role) })
-        : strings.shareNoRole
-      : "";
-    errorLine.hidden = !error;
-    errorLine.textContent = error ?? "";
-    const inLists = () => {
-      const active = deepActiveElement();
-      return !!active && (people.contains(active) || linkAccess.contains(active));
-    };
-    const redrawn = inLists();
-    keepFocus(people, () => drawPeople(canShare));
-    keepFocus(linkAccess, () => drawLinks(canShare));
-    if (redrawn && !inLists()) closeButton.focus();
+    return form;
+  };
+  const linkForm = (view: ShareSnapshot) =>
+    h(
+      "div",
+      { class: "mt-3 flex flex-wrap items-center gap-2" },
+      roleSelect(
+        strings,
+        LINK_ROLES,
+        view.linkRole,
+        strings.shareLinkRole,
+        false,
+        "linkRole",
+        controller.setLinkRole,
+      ),
+      expiry,
+      createButton,
+    );
+
+  const inLists = () => {
+    const active = deepActiveElement();
+    return (
+      !!active &&
+      !active.matches(":disabled") &&
+      (people.contains(active) || linkAccess.contains(active))
+    );
+  };
+  let drawn: ShareSnapshot | undefined;
+  const draw = (view: ShareSnapshot) => {
+    const was = drawn;
+    drawn = view;
+    const focused = inLists();
+    heading.textContent = view.title;
+    path.textContent = view.homePath;
+    role.hidden = view.roleLine === null;
+    role.textContent = view.roleLine;
+    errorLine.hidden = !view.error;
+    showText(errorLine, view.error ?? "");
+    copyButton.textContent = view.copied ? strings.linkCopied : strings.copyLinkTitle;
+    if (email.value !== view.email) email.value = view.email;
+    add.disabled = !view.email.trim();
+    if (view.grants !== was?.grants || view.canShare !== was.canShare) {
+      const below = view.canShare
+        ? addForm(view)
+        : view.canShare === false
+          ? h("p", { class: "mt-3 text-sm text-muted-foreground" }, strings.shareOwnersOnly)
+          : null;
+      keepFocus(people, () =>
+        people.replaceChildren(grantList(controller, view, strings), ...(below ? [below] : [])),
+      );
+    }
+    if (
+      view.links !== was?.links ||
+      view.created !== was.created ||
+      view.canShare !== was.canShare
+    ) {
+      keepFocus(linkAccess, () =>
+        linkAccess.replaceChildren(
+          linkList(controller, view, strings),
+          ...(view.canShare ? [linkForm(view)] : []),
+          ...(view.created ? [createdLink(view.created, strings)] : []),
+        ),
+      );
+    }
+    if (focused && !inLists()) closeButton.focus();
   };
 
-  copyButton.addEventListener("click", () => {
-    void registry.callTool("workspace.share.copyLink", { cardId }, "ui").then((result) => {
-      if (result.isError) {
-        error = resultText(strings, result) ?? null;
-        draw();
-        return;
-      }
-      copyButton.textContent = strings.linkCopied;
-      setTimeout(() => {
-        copyButton.textContent = strings.copyLinkTitle;
-      }, 2000);
-    });
-  });
-
-  draw();
+  const stop = drawController(controller, draw);
   const modal = openModal(host, {
     name: "share",
     labelledBy: titleId,
@@ -400,11 +287,8 @@ export function openShareDialog(
       ),
       h("div", { class: "mt-6 flex justify-end gap-2" }, copyButton, closeButton),
     ],
-    onClose: () => {
-      open = false;
-    },
+    onClose: stop,
   });
   closeButton.addEventListener("click", modal.close);
-  void reload();
   return modal;
 }

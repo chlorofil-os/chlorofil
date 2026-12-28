@@ -18,14 +18,12 @@ import {
 } from "@/core";
 import { EMPTY_WATCHES } from "@/core/notifications";
 import { useControllerSelect, useWorkspace } from "@/bindings/solid";
-import { isContextMenuKey, keepsNativeContextMenu } from "@/lib/dom";
+import { cardMenuEvents } from "@/shell-common/contextMenu";
 import { addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
 import {
   type CardMenuModel,
   cardMenuModel,
   type CardMenuRequest,
-  createLongPress,
-  type PressPoint,
 } from "@/shell-common/menuController";
 import { cardMenuEntry, type MenuEntry } from "@/shell-common/menuEntries";
 import { focusStageHeading } from "@/shell-common/stageHeading";
@@ -239,77 +237,16 @@ export function useTitleBinding(
   onCleanup(() => unbind?.());
 }
 
-/** The native event handlers of one element's card-menu entry points, spread onto it. */
-export interface ContextMenuHandlers {
-  readonly "on:contextmenu": (event: MouseEvent) => void;
-  readonly "on:keydown": (event: KeyboardEvent) => void;
-  readonly "on:pointerdown": (event: PointerEvent) => void;
-  readonly "on:pointermove": (event: PointerEvent) => void;
-  readonly "on:pointerup": () => void;
-  readonly "on:pointercancel": () => void;
-  readonly "oncapture:click": (event: MouseEvent) => void;
-}
-
-/**
- * Every card-menu entry point of one element (spec 05-shell §3): right-click (at the pointer),
- * Shift+F10 or the ContextMenu key while it or a descendant has focus, and long-press (the click
- * after it is swallowed, its native `contextmenu` ignored). Text fields and the breadcrumb keep
- * the browser's menu. The element is the opener, where focus returns.
- */
-export function contextMenuHandlers(shell: SolidShell, id: () => CardId): ContextMenuHandlers {
-  let element: HTMLElement | null = null;
-  const open = (opener: HTMLElement, at?: PressPoint) => {
-    shell.actions.openMenu({ cardId: id(), opener, trigger: "context", ...(at ? { at } : {}) });
-  };
-  const press = createLongPress({
-    onLongPress: (at) => {
-      if (element) open(element, at);
-    },
-  });
+/** Every card-menu entry point of one element (shell-common/contextMenu.ts), to spread onto it. */
+export function contextMenuHandlers(shell: SolidShell, id: () => CardId) {
+  const on = cardMenuEvents(shell.actions, id);
   return {
-    "on:contextmenu": (event) => {
-      if (press.contextMenu()) {
-        event.preventDefault();
-        event.stopPropagation();
-        return;
-      }
-      if (keepsNativeContextMenu(event.target)) return;
-      if (!(event.currentTarget instanceof HTMLElement)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      open(
-        event.currentTarget,
-        event.button === 2 ? { x: event.clientX, y: event.clientY } : undefined,
-      );
-    },
-    "on:keydown": (event) => {
-      if (!isContextMenuKey(event) || keepsNativeContextMenu(event.target)) return;
-      if (!(event.currentTarget instanceof HTMLElement)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      open(event.currentTarget);
-    },
-    "on:pointerdown": (event) => {
-      if (event.currentTarget instanceof HTMLElement) element = event.currentTarget;
-      press.down(
-        {
-          pointerId: event.pointerId,
-          pointerType: event.pointerType,
-          x: event.clientX,
-          y: event.clientY,
-        },
-        event,
-      );
-    },
-    "on:pointermove": (event) => {
-      press.move({ pointerId: event.pointerId, x: event.clientX, y: event.clientY });
-    },
-    "on:pointerup": press.end,
-    "on:pointercancel": press.end,
-    "oncapture:click": (event) => {
-      if (!press.click()) return;
-      event.preventDefault();
-      event.stopPropagation();
-    },
+    "on:contextmenu": on.contextmenu,
+    "on:keydown": on.keydown,
+    "on:pointerdown": on.pointerdown,
+    "on:pointermove": on.pointermove,
+    "on:pointerup": on.pointerup,
+    "on:pointercancel": on.pointercancel,
+    "oncapture:click": on.clickCapture,
   };
 }

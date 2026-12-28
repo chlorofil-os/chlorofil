@@ -5,7 +5,7 @@
 import { type CardId, selectNode } from "@/core";
 import { callUi, type Controller, createController, type ShellContext } from "./controller";
 import { type FieldControl, fieldsCall, parseFieldInput } from "./fields";
-import { resultText } from "./strings";
+import { resultText, type ShellConfig } from "./strings";
 
 export interface FieldRowSnapshot {
   /** What the control shows in place of its value: typed and not committed, or refused. */
@@ -24,7 +24,9 @@ export interface FieldRowController extends Controller<FieldRowSnapshot> {
 
 /** The row of `control()`, the field's control now, on card `cardId`. */
 export function createFieldRowController(
-  shell: Pick<ShellContext, "store" | "registry" | "config">,
+  shell: Pick<ShellContext, "store" | "registry"> & {
+    readonly config: Pick<ShellConfig, "strings">;
+  },
   cardId: CardId,
   control: () => FieldControl,
 ): FieldRowController {

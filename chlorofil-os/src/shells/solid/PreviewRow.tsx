@@ -12,6 +12,7 @@
  */
 import { type JSX, Show } from "solid-js";
 import { cn } from "@/lib/cn";
+import { type ChildIcon, openChild } from "@/shell-common/childIcons";
 import {
   cardPreviewButton,
   cardPreviewCell,
@@ -31,7 +32,6 @@ import { typeIconRef } from "@/shell-common/icons";
 import { localDateTime, shortWhen, typeNameOf } from "@/shell-common/strings";
 import { useTileDrag } from "./drag";
 import type { SolidShell } from "./shell";
-import { type ChildIcon, openChild } from "./tiles";
 import { contextMenuHandlers } from "./toolbar";
 import { Icon } from "./Icon";
 import { SummaryBadge } from "./SummaryBadge";

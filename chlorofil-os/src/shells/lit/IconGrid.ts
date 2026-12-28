@@ -8,15 +8,7 @@
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import {
-  type CardNode,
-  childNumber,
-  childPreviewOf,
-  liveIndexOf,
-  selectRowChildren,
-  type ThumbnailSize,
-  type TileBox,
-} from "@/core";
+import { type CardNode, type ThumbnailSize, type TileBox } from "@/core";
 import { WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import {
@@ -28,14 +20,14 @@ import {
   cardPreviewMore,
   cardPreviewTable,
 } from "@/shell-common/classes";
-import { foldIconGrid, iconGridFit, iconGridStyleOf } from "@/shell-common/icons";
+import { type ChildIcon, childIconGrid } from "@/shell-common/childIcons";
 import { fill } from "@/shell-common/strings";
 import { dragState, markOf } from "./drag";
 import { styleText } from "@/shell-common/styleText";
 import { ShellElement } from "./element";
 import { CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
-import { type ChildIcon, childIconOf, iconCell, previewRow } from "./tiles";
+import { iconCell, previewRow } from "./tiles";
 
 export class LitIconGrid extends ShellElement {
   static override properties: PropertyDeclarations = {
@@ -70,13 +62,15 @@ export class LitIconGrid extends ShellElement {
     if (!tree) return nothing;
     const shell = this.shell;
     const { strings } = shell.context.config;
-    const owner = this.parent;
-    const preview = childPreviewOf(owner);
-    const fit = iconGridFit(preview, this.tile, this.size);
-    const { shown, more } = foldIconGrid(selectRowChildren(owner), fit.slots);
-    const icons = shown.map((node) =>
-      childIconOf(shell, tree, node, childNumber(this.parentNumber, liveIndexOf(owner, node))),
+    const { preview, style, fold } = childIconGrid(
+      shell,
+      tree,
+      this.parent,
+      this.parentNumber,
+      this.size,
+      this.tile,
     );
+    const { shown: icons, more } = fold;
     const moreLine = (line: string) =>
       more > 0 ? html`<p class=${line}>${fill(strings.moreCards, { n: more })}</p>` : nothing;
     const byId = (child: ChildIcon) => child.node.id;
@@ -115,7 +109,7 @@ export class LitIconGrid extends ShellElement {
       </div>`;
     }
     return html`<div class="flex h-full flex-col">
-      <div class=${cardIconGrid} style=${styleText(iconGridStyleOf(fit.columns))}>
+      <div class=${cardIconGrid} style=${styleText(style)}>
         ${repeat(icons, byId, (child) => iconCell(shell, child, false, false, mark(child)))}
         ${moreLine(cardIconMore)}
       </div>

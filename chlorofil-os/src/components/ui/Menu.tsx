@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronRight } from "lucide-react";
 import { useControllerSnapshot } from "@/bindings/react";
 import { useLatest, usePointerDownOutside } from "@/components/hooks";
+import { resolveIcon } from "@/components/icons";
 import { cn } from "@/lib/cn";
 import {
   menuAnchored,
@@ -28,6 +29,7 @@ import {
   menuPopup,
   menuSeparator,
   menuSubmenu,
+  menuSyncStatus,
   workspaceMenuGrid,
   workspaceMenuNextColumn,
 } from "@/shell-common/classes";
@@ -36,117 +38,24 @@ import {
   captureExit,
   finishExits,
   focusMenuItemAt,
-  modalOf,
   placeAtPoint,
 } from "@/shell-common/overlays";
 import {
   createMenuController,
   initialMenuIndex,
   type MenuCloseReason,
-  type MenuItemModel,
 } from "@/shell-common/menuController";
-import type { IconComponent } from "./IconButton";
-
-/** A key hint: shown right-aligned, and the item's `aria-keyshortcuts`. */
-export interface MenuShortcut {
-  /** "Ctrl K" / "⌘K". */
-  readonly label: string;
-  /** "Control+K" / "Meta+K". */
-  readonly aria: string;
-}
-
-/**
- * An item, separator, group, `note`: a non-focusable line (the save status), or `columns`: entry
- * lists side by side from the `sm` breakpoint, stacked below it (the workspace menu, spec 05-shell
- * §1.2); keyboard order runs down the first column, then the next.
- */
-export type MenuEntry =
-  | {
-      readonly kind: "item";
-      readonly key: string;
-      readonly label: string;
-      readonly icon?: IconComponent;
-      /** A second line under the label (`ctx.pick` descriptions). */
-      readonly description?: string;
-      readonly role?: "menuitem" | "menuitemradio" | "menuitemcheckbox";
-      /** Radio / checkbox items. */
-      readonly checked?: boolean;
-      /** `aria-current="true"` and a check (crumb menus). */
-      readonly current?: boolean;
-      /** `aria-disabled`, still focusable (DS §2.4.7). */
-      readonly disabled?: boolean;
-      /** Set: disabled for now, and why (tooltip and `aria-description`, decision 67). */
-      readonly disabledReason?: string | null;
-      readonly shortcut?: MenuShortcut;
-      /**
-       * A submenu, named `label`: choosing the item, or Right on it, opens it beside the item
-       * instead of running `onSelect`; Left or Escape closes it back to the item, and choosing one
-       * of its items closes both menus.
-       */
-      readonly submenu?: { readonly label: string; readonly entries: readonly MenuEntry[] };
-      readonly onSelect: () => void;
-    }
-  | { readonly kind: "separator"; readonly key: string }
-  | {
-      readonly kind: "group";
-      readonly key: string;
-      readonly label: string;
-      readonly entries: readonly MenuEntry[];
-    }
-  | { readonly kind: "note"; readonly key: string; readonly content: ReactNode }
-  | {
-      readonly kind: "columns";
-      readonly key: string;
-      readonly columns: readonly (readonly MenuEntry[])[];
-    };
-
-/** Under (or above) an element, or at a pointer position (right-click, long-press). */
-type MenuAnchor = HTMLElement | { readonly x: number; readonly y: number };
-
-export type { MenuCloseReason };
-
-type ItemEntry = Extract<MenuEntry, { kind: "item" }>;
-
-const isDisabled = (entry: ItemEntry) => !!entry.disabled || !!entry.disabledReason;
-
-/** The items of `entries` in keyboard order (down a group, down each column in turn). */
-function itemsOf(entries: readonly MenuEntry[]): ItemEntry[] {
-  return entries.flatMap((entry) => {
-    switch (entry.kind) {
-      case "item":
-        return [entry];
-      case "group":
-        return itemsOf(entry.entries);
-      case "columns":
-        return entry.columns.flatMap(itemsOf);
-      default:
-        return [];
-    }
-  });
-}
-
-/** The items of `entries` as the menu's controller reads them (shell-common/menuController.ts). */
-function itemModels(entries: readonly MenuEntry[]): MenuItemModel[] {
-  return itemsOf(entries).map((entry) => ({
-    key: entry.key,
-    label: entry.label,
-    disabled: isDisabled(entry),
-    submenu: entry.submenu !== undefined,
-    ...(entry.current ? { current: true } : {}),
-    select: entry.onSelect,
-  }));
-}
-
-/** The item keyed `key` in `entries`. */
-function findItem(entries: readonly MenuEntry[], key: string): ItemEntry | undefined {
-  return itemsOf(entries).find((entry) => entry.key === key);
-}
-
-/** Marks a submenu with its parent menu's id: the parent's pointer-down check counts it inside. */
-const SUBMENU_ATTR = "data-submenu-of";
-
-/** Marks every open menu, so other "outside" checks (the panel, the peek) can skip it. */
-export const MENU_POPUP_ATTR = "data-menu-popup";
+import {
+  isDisabled,
+  itemModels,
+  itemsOf,
+  MENU_POPUP_ATTR,
+  type MenuAnchor,
+  type MenuEntry,
+  menuHost,
+  type MenuItemEntry,
+  SUBMENU_ATTR,
+} from "@/shell-common/menuEntries";
 
 /** `popover="manual"`, an attribute React's types do not list yet. */
 const MANUAL_POPOVER: Readonly<Record<string, string>> = { popover: "manual" };
@@ -242,7 +151,8 @@ export function Menu({
     }),
   );
   const { submenu } = useControllerSnapshot(controller);
-  const subEntry = submenu === null ? undefined : findItem(entries, submenu);
+  const subEntry =
+    submenu === null ? undefined : itemsOf(entries).find(({ key }) => key === submenu);
   const subItem =
     submenu === null
       ? null
@@ -305,12 +215,21 @@ export function Menu({
       switch (entry.kind) {
         case "separator":
           return <div key={entry.key} role="separator" className={menuSeparator} />;
-        case "note":
+        case "status": {
+          const Icon = resolveIcon(entry.icon);
           return (
             <div key={entry.key} role="presentation" className={menuNote}>
-              {entry.content}
+              <div id={entry.id} className={menuSyncStatus}>
+                <Icon
+                  size={14}
+                  aria-hidden="true"
+                  className={cn("shrink-0", entry.alert && "text-primary")}
+                />
+                {entry.text}
+              </div>
             </div>
           );
+        }
         case "group":
           return (
             <div key={entry.key} role="group" aria-label={entry.label}>
@@ -387,22 +306,7 @@ export function Menu({
         />
       ) : null}
     </div>,
-    portalHost(anchor),
-  );
-}
-
-/**
- * Where a menu mounts: the open modal dialog that holds its anchor (so the dialog's top layer
- * keeps it above), else the shell root, which carries the shell's CSS custom properties (the
- * motion scale, decision 207; the drag opacities); the menu is a top-layer popover, so no
- * ancestor clips it. The page body only without a shell root.
- */
-function portalHost(anchor: unknown): Element {
-  const own = anchor instanceof HTMLElement ? anchor : null;
-  return (
-    (own ? (modalOf(own) ?? own.closest("[data-shell-layout]")) : null) ??
-    document.querySelector("[data-shell-layout]") ??
-    document.body
+    menuHost(anchor),
   );
 }
 
@@ -411,11 +315,12 @@ function MenuItem({
   expanded,
   onChoose,
 }: {
-  entry: ItemEntry;
+  entry: MenuItemEntry;
   expanded: boolean;
   onChoose: (item: HTMLElement) => void;
 }) {
-  const { role = "menuitem", icon: Icon, label, description, checked, current, shortcut } = entry;
+  const { role = "menuitem", icon, label, description, checked, current, shortcut } = entry;
+  const Icon = icon && resolveIcon(icon);
   const disabled = isDisabled(entry);
   const why = entry.disabledReason ?? undefined;
   const checkable = role !== "menuitem";
@@ -476,7 +381,7 @@ interface MenuButtonProps {
   /** Built only while the menu is open. */
   readonly entries: () => readonly MenuEntry[];
   readonly align?: "start" | "end";
-  readonly describedBy?: string;
+  readonly describedBy?: string | undefined;
   readonly heightClass?: string;
   /** The popup's `fitBelow`. */
   readonly fitBelow?: boolean;

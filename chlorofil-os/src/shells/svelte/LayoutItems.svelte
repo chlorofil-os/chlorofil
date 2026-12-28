@@ -18,6 +18,7 @@
     selectNode,
     type WorkspaceState,
   } from "@/core";
+  import { childIconOf } from "@/shell-common/childIcons";
   import { binDetails } from "@/shell-common/binFacts";
   import { canvasOptions } from "@/shell-common/canvas";
   import { binTileGrid, dockGrid, layoutIconGrid, tileGrid } from "@/shell-common/classes";
@@ -26,7 +27,6 @@
   import { tileGridFor } from "@/shell-common/tiles";
   import type { LayoutSelection } from "./layouts.svelte";
   import type { SvelteShell } from "./shell";
-  import { childIconOf } from "./tiles.svelte";
   import CanvasLayout from "./CanvasLayout.svelte";
   import CardIconCell from "./CardIconCell.svelte";
   import CardThumbnail from "./CardThumbnail.svelte";

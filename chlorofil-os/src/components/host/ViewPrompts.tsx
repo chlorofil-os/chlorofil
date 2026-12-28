@@ -5,11 +5,11 @@
  */
 import { type ReactNode, useCallback, useId, useMemo, useState } from "react";
 import type { ConfirmOptions, PickOptions, PickValue } from "@/core";
-import { ConfirmDialog, Menu, type MenuEntry } from "@/components/ui";
+import { ConfirmDialog, Menu } from "@/components/ui";
+import { pickEntries } from "@/shell-common/cardViewParts";
 import {
   confirmShown,
   createPromptSlot,
-  pickKey,
   pickLabelOf,
   selectedPickKey,
 } from "@/shell-common/viewPrompts";
@@ -87,18 +87,7 @@ export function useViewPrompts(strings: ShellStrings): ViewPrompts {
         <Menu
           id={menuId}
           label={pickLabelOf(strings, pickAsk.options)}
-          entries={pickAsk.options.items.map(
-            (item, i): MenuEntry => ({
-              kind: "item",
-              key: pickKey(i),
-              label: item.label,
-              role: "menuitemradio",
-              checked: item.value === pickAsk.options.selected,
-              ...(item.description ? { description: item.description } : {}),
-              ...(item.disabled ? { disabled: true } : {}),
-              onSelect: () => pickAsk.answer(item.value),
-            }),
-          )}
+          entries={pickEntries(pickAsk)}
           anchor={pickAsk.anchor}
           initialKey={selectedPickKey(pickAsk.options)}
           opener={pickAsk.anchor}

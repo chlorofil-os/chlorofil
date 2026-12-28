@@ -29,6 +29,7 @@ import {
 import { WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { tileGrid, tileGridPacking, tileResizeHandle } from "@/shell-common/classes";
+import { keptGrid } from "@/shell-common/keptGrid";
 import { attachTileResize, TILE_RESIZE_ATTR } from "@/shell-common/tileResize";
 import {
   gridFit,
@@ -36,7 +37,6 @@ import {
   gridStyleOf,
   type GridMeasure,
   observeGridMeasure,
-  tileGridFor,
   tileSpansIn,
 } from "@/shell-common/tiles";
 import { dragState, markOf } from "./drag";
@@ -98,18 +98,7 @@ export class LitTileGrid extends ShellElement {
 
   /** The grid as its tiles' handles see it: the same object while layout, options and dock keep. */
   protected gridNow(): Grid {
-    const { layout, options, docked } = this.grid;
-    const was = this.shownGrid;
-    const next = tileGridFor(layout, options, docked, this.measure?.breakpoint);
-    if (
-      was?.layout === layout &&
-      was.options === options &&
-      !!was.docked === !!docked &&
-      was.breakpoint === next.breakpoint
-    ) {
-      return was;
-    }
-    this.shownGrid = next;
+    this.shownGrid = keptGrid(this.shownGrid, this.grid, this.measure?.breakpoint);
     return this.shownGrid;
   }
 

@@ -4,8 +4,7 @@
  * view): Pinned, Recent (flat) or Cards (the hierarchy, multi-selectable). 32px rows (44px on
  * coarse pointers) with the chevron (pointer-only, hidden from the accessibility tree), the type
  * icon, the title (the home path as tooltip, never a number), the summary badge and the hover `⋮`
- * (pointer-only too). The tab stop, the keys, the clicks, the card menu's entry points and the
- * selection are panel.ts `useNavTree`'s.
+ * (pointer-only too).
  */
 import { type PropType, ref } from "vue";
 import type { CardId, PanelSection, TreeRow } from "@/core";
@@ -32,17 +31,15 @@ const props = defineProps({
   activate: { type: Function as PropType<(id: CardId) => void>, required: true },
 });
 const list = ref<HTMLElement | null>(null);
-const tree = useNavTree(
+const { rows, multiselect, click, keydown, contextmenu, focusRow, chevron, dots } = useNavTree(
   props.shell,
   props.section,
   list,
   () => props.rows,
   (id) => props.activate(id),
 );
-const { rows, multiselect, onClick, onKeydown, onContextmenu, onFocusRow, onChevron, onDots } =
-  tree;
-const chevron = { name: "chevron-right" };
-const dots = { name: "ellipsis-vertical" };
+const CHEVRON = { name: "chevron-right" };
+const DOTS = { name: "ellipsis-vertical" };
 </script>
 
 <template>
@@ -69,20 +66,20 @@ const dots = { name: "ellipsis-vertical" };
       :tabindex="r.tabindex"
       :style="{ paddingLeft: r.indent }"
       :class="r.className"
-      @click="onClick($event, r.id)"
-      @keydown="onKeydown($event, r.id)"
-      @contextmenu="onContextmenu($event, r.id)"
-      @focus="onFocusRow(r.id)"
+      @click="click($event, r.id)"
+      @keydown="keydown($event, r.id)"
+      @contextmenu="contextmenu($event, r.id)"
+      @focus="focusRow(r.id)"
     >
       <span
         v-if="r.toggles"
         aria-hidden="true"
         data-tree-chevron=""
         :class="treeChevron"
-        @click.stop="onChevron(r.id)"
+        @click="chevron($event, r.id)"
       >
         <Icon
-          :icon="chevron"
+          :icon="CHEVRON"
           :px="TREE_CONTROL_ICON"
           :icon-class="cn('transition-transform', r.open && 'rotate-90')"
           :resolver="shell.iconResolver"
@@ -111,9 +108,9 @@ const dots = { name: "ellipsis-vertical" };
         tabindex="-1"
         data-row-menu=""
         :class="treeRowMenu"
-        @click="onDots($event, r.id)"
+        @click="dots($event, r.id)"
       >
-        <Icon :icon="dots" :px="TREE_CONTROL_ICON" :resolver="shell.iconResolver" />
+        <Icon :icon="DOTS" :px="TREE_CONTROL_ICON" :resolver="shell.iconResolver" />
       </span>
     </div>
   </div>

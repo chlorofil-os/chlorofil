@@ -11,13 +11,8 @@ import { computed, type ComputedRef, onScopeDispose, type Ref, ref, watch } from
 import { type CardNode, selectDisplayNumber, selectNode } from "@/core";
 import { useControllerSnapshot, useWorkspace } from "@/bindings/vue";
 import { zoomMotion } from "@/shell-common/classes";
-import {
-  firstPaintTiles,
-  firstRenderTiles,
-  focusStageHeading,
-  focusWhenShown,
-  tileSelector,
-} from "@/shell-common/stageHeading";
+import { firstPaintTiles, firstRenderTiles } from "@/shell-common/stageHeading";
+import { stageMoves } from "@/shell-common/stageMoves";
 import type { VueShell } from "./shell";
 
 /** What the stage renders. */
@@ -47,6 +42,10 @@ export function useStage(
     const { zoom } = snapshot.value;
     return zoom ? zoomMotion[zoom] : "";
   });
+  const moves = stageMoves(
+    () => main.value,
+    () => body.value,
+  );
   const tileLimit = ref(Number.POSITIVE_INFINITY);
   let lift = 0;
   watch(
@@ -71,22 +70,7 @@ export function useStage(
           tileLimit.value = Number.POSITIVE_INFINITY;
         });
       });
-      stage.settle({
-        toTop: () => body.value?.scrollTo({ top: 0 }),
-        toHeading: () => focusStageHeading(),
-        toTile: (target, current) => {
-          const frame = main.value;
-          if (!frame) {
-            focusStageHeading();
-            return;
-          }
-          const find = (id: string) => frame.querySelector<HTMLElement>(tileSelector(id, "any"));
-          focusWhenShown(frame, () => find(target.left) ?? find(target.thumbnail), {
-            current,
-            fallback: () => focusStageHeading(),
-          });
-        },
-      });
+      stage.settle(moves);
     },
     { flush: "post" },
   );

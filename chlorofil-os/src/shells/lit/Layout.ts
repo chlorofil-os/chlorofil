@@ -43,6 +43,7 @@ import { WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { binDetails } from "@/shell-common/binFacts";
 import { canvasOptions } from "@/shell-common/canvas";
+import { childIconOf } from "@/shell-common/childIcons";
 import {
   binTileGrid,
   boardLane,
@@ -63,6 +64,7 @@ import {
   timelineTrack,
 } from "@/shell-common/classes";
 import { typeIconRef } from "@/shell-common/icons";
+import { selectableRow } from "@/shell-common/layoutEvents";
 import {
   boardLanes as lanesOf,
   type LayoutItem,
@@ -80,10 +82,10 @@ import { iconSpan } from "./controls";
 import { dragState, markOf } from "./drag";
 import { styleText } from "@/shell-common/styleText";
 import { ShellElement } from "./element";
-import { LayoutDrop, LayoutSelection, rowHandlers } from "./layoutState";
+import { LayoutDrop, LayoutSelection } from "./layoutState";
 import { CardTypesRevision, toolsListen } from "./reactive";
 import type { LitShell } from "./shell";
-import { childIconOf, iconCell, summaryBadgeOf } from "./tiles";
+import { iconCell, summaryBadgeOf } from "./tiles";
 import { cardMenuTriggers } from "./toolbar";
 
 export class LitLayout extends ShellElement {
@@ -139,7 +141,7 @@ export class LitLayout extends ShellElement {
       const selection = this.selection;
       if (!(root instanceof Element) || !selection) return;
       const id = layoutItemAt(event.composedPath(), root, selection.ordered);
-      if (id !== undefined) selection.onItemClick(event, id);
+      if (id !== undefined) selection.events.onItemClick(event, id);
     },
   };
 
@@ -191,7 +193,7 @@ export class LitLayout extends ShellElement {
     const open = () => {
       shell.actions.focus(id);
     };
-    const handlers = selection ? rowHandlers(selection, id, open) : undefined;
+    const handlers = selection ? selectableRow(selection.events, () => id, open) : undefined;
     const line = item.read.summary.text ?? item.read.summary.status?.label ?? "";
     const facts = item.bin ? binDetails(strings, item.bin.item, item.bin.archive) : "";
     return html`<div

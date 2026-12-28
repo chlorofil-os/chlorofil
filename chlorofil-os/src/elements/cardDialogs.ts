@@ -132,7 +132,7 @@ export function openSettingsDialog(
   const close = textButton(strings.close);
   let stopView = (): void => undefined;
   const fieldsBox = h("div", { class: "mt-4 empty:hidden" });
-  const fields = fieldsFormInto(fieldsBox, node.id, store, sources.registry, config);
+  const fields = fieldsFormInto(fieldsBox, node.id, sources);
   const modal = openModal(host, {
     name: "settings",
     labelledBy: titleId,

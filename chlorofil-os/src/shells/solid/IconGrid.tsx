@@ -20,6 +20,7 @@ import {
 } from "@/shell-common/classes";
 import { cn } from "@/lib/cn";
 import { fill } from "@/shell-common/strings";
+import { styleText } from "@/shell-common/styleText";
 import { KeyedFor } from "./dom";
 import type { SolidShell } from "./shell";
 import { useIconGrid } from "./tiles";
@@ -45,7 +46,7 @@ export function IconGrid(props: {
   );
   const preview = createMemo(() => grid().preview);
   const shown = createMemo(() => grid().fold.shown);
-  const style = createMemo(() => grid().style);
+  const style = createMemo(() => styleText(grid().style));
   const moreCount = createMemo(() => grid().fold.more);
   const moreLine = (line: string) => (
     <Show when={moreCount() > 0}>

@@ -41,12 +41,11 @@ import {
   activateAddedCall,
   activateTabCall,
   closeTab,
-  nextTabId,
   partitionTabs,
   type TabItem,
   tabsModelOf,
-  tabsThatFit,
 } from "@/shell-common/tabsLayout";
+import { fitTabs, tabStripKey } from "@/shell-common/tabStrip";
 import { iconButton, iconSpan } from "./controls";
 import { dragState, markOf, tileDrag } from "./drag";
 import { ShellElement, uniqueId } from "./element";
@@ -134,21 +133,7 @@ export class LitTabsLayout extends ShellElement {
     const strip = this.querySelector<HTMLElement>("[data-tab-strip]");
     const row = this.querySelector<HTMLElement>("[data-tab-measure]");
     if (!strip || !row) return;
-    const cells = Array.from(row.children) as HTMLElement[];
-    const more = cells.pop();
-    const style = getComputedStyle(strip);
-    const gap = parseFloat(style.columnGap) || 0;
-    const add = strip.querySelector<HTMLElement>("[data-tab-add]");
-    const plus = add ? add.offsetWidth + gap : 0;
-    const available =
-      strip.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - plus;
-    const next = tabsThatFit(
-      cells.map((cell) => cell.offsetWidth),
-      available,
-      (more?.offsetWidth ?? 0) + gap,
-      gap,
-    );
-    if (this.maxVisible !== next) this.maxVisible = next;
+    this.maxVisible = fitTabs(strip, row, strip.querySelector<HTMLElement>("[data-tab-add]"));
   }
 
   private onActivate(tab: TabItem): void {
@@ -163,43 +148,6 @@ export class LitTabsLayout extends ShellElement {
   private onClose(tab: TabItem): void {
     const { context, actions } = this.shell;
     void closeTab(context, this.ownerId, tab, actions.requestDelete);
-  }
-
-  private onKeyDown(visible: readonly TabItem[], event: KeyboardEvent): void {
-    const target =
-      event.target instanceof HTMLElement
-        ? event.target.closest<HTMLElement>('[role="tab"]')
-        : null;
-    if (!target) return;
-    const currentId = target.getAttribute("data-layout-item");
-    if (!currentId) return;
-    const strip = this.querySelector<HTMLElement>("[data-tab-strip]");
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      const prevId = nextTabId(visible, currentId, "prev");
-      if (prevId) strip?.querySelector<HTMLElement>(`[data-layout-item="${prevId}"]`)?.focus();
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      const nextId = nextTabId(visible, currentId, "next");
-      if (nextId) strip?.querySelector<HTMLElement>(`[data-layout-item="${nextId}"]`)?.focus();
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      const homeId = nextTabId(visible, currentId, "home");
-      if (homeId) strip?.querySelector<HTMLElement>(`[data-layout-item="${homeId}"]`)?.focus();
-    } else if (event.key === "End") {
-      event.preventDefault();
-      const endId = nextTabId(visible, currentId, "end");
-      if (endId) strip?.querySelector<HTMLElement>(`[data-layout-item="${endId}"]`)?.focus();
-    } else if (event.key === "Enter" || event.key === " ") {
-      if (event.target instanceof HTMLElement && event.target.closest("[data-tab-close]")) return;
-      event.preventDefault();
-      const tab = visible.find((item) => item.id === currentId);
-      if (tab) this.onActivate(tab);
-    } else if (event.key === "Delete" || event.key === "Backspace") {
-      event.preventDefault();
-      const tab = visible.find((item) => item.id === currentId);
-      if (tab) this.onClose(tab);
-    }
   }
 
   private renderTab(state: WorkspaceState, tab: TabItem): TemplateResult {
@@ -295,7 +243,13 @@ export class LitTabsLayout extends ShellElement {
             data-tab-strip=""
             aria-orientation="horizontal"
             class=${tabListStrip}
-            @keydown=${(event: KeyboardEvent) => this.onKeyDown(visible, event)}
+            @keydown=${(event: KeyboardEvent) =>
+              tabStripKey(
+                event,
+                visible,
+                (tab) => this.onActivate(tab),
+                (tab) => this.onClose(tab),
+              )}
           >
             ${repeat(
               visible,
@@ -324,8 +278,8 @@ export class LitTabsLayout extends ShellElement {
                     aria-label=${fill(strings.tabsMore, { n: overflow.length })}
                     data-tab-more=${overflow.length}
                     class=${tabMoreButton}
-                    @click=${this.more.onClick}
-                    @keydown=${this.more.onKeyDown}
+                    @click=${this.more.click}
+                    @keydown=${this.more.keydown}
                   >
                     +${overflow.length}
                   </button>

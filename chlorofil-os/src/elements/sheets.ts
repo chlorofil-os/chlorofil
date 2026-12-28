@@ -1,17 +1,8 @@
 /**
- * The Web Components shell's notices and sheets (spec 05-shell §5), in vanilla DOM on
- * shell-common's rules: the toast stack and a card's History dialog. The sheets are native modal
- * `<dialog>`s in the shell's shadow root; keys inside them stop there, so the shell's key
- * controller never acts behind one.
+ * The Web Components shell's toast stack, the frame of its sheets and the History dialog (spec
+ * 05-shell §5).
  */
-import {
-  type CardId,
-  type CommandRegistry,
-  type Notice,
-  selectNode,
-  watch,
-  type WorkspaceStore,
-} from "@/core";
+import type { CardId, Notice } from "@/core";
 import { cn } from "@/lib/cn";
 import {
   dialogBackdrop,
@@ -23,8 +14,9 @@ import {
   toastLevel,
   toastStack as stackClass,
 } from "@/shell-common/classes";
-import { historyFailed, historyRows, loadHistory, restoreVersion } from "@/shell-common/history";
-import { fill, localDateTime, refusalText, type ShellStrings } from "@/shell-common/strings";
+import type { ShellContext } from "@/shell-common/controller";
+import { createHistoryController, type HistorySnapshot } from "@/shell-common/historyController";
+import { localDateTime, type ShellStrings } from "@/shell-common/strings";
 import { toastRole } from "@/shell-common/toasts";
 import type { ToastController } from "@/shell-common/toastController";
 import { type Modal, showDialog, textButton } from "@/shell-common/dialog";
@@ -37,22 +29,13 @@ import {
   reconcile,
   setAttrs,
 } from "@/shell-common/dom";
+import { drawController, showText } from "./drawController";
 import type { Part } from "./panel";
 
-/** What the toasts and sheets work with. */
-export interface SheetSources {
-  readonly store: WorkspaceStore;
-  readonly registry: CommandRegistry;
-  readonly strings: ShellStrings;
-  readonly iconResolver: IconResolver | undefined;
-}
-
 /**
- * The toast stack (spec 05-shell §5), drawn from the toasts' controller
- * (shell-common/toastController.ts): the store's notices, newest last, in a polite live region (an
- * error toast is `role="alert"`); each with its text, its action (disabled while its tool refuses)
- * and Dismiss; hover and focus pause its clear timer. A manual popover; the workspace has it join
- * the open modal dialog (`joinModals`, decision 196).
+ * The toast stack (spec 05-shell §5; toastController.ts): a polite live region, an error toast
+ * `role="alert"`; hover and focus pause a toast's clear timer. A manual popover; the workspace has
+ * it join the open modal dialog (`joinModals`, decision 196).
  */
 export function toastStack(
   controller: ToastController,
@@ -169,20 +152,56 @@ export function openSheet(
 }
 
 /**
- * The History dialog of card `cardId` (spec 07-commands §7.3, decision 162): who changed it, when
- * and what, newest first, from `workspace.card.history` (with the switch on, its subtree's
- * changes), drawn again after every change while open; Restore on an entry writes the version it
- * left back as a new, undoable version.
+ * The History dialog of card `cardId` (spec 07-commands §7.3, decision 162; historyController.ts):
+ * who changed it, when and what, newest first, the subtree switch and Restore on an entry.
  */
-export function openHistoryDialog(
-  host: Element,
-  { store, registry, strings }: SheetSources,
-  cardId: CardId,
-): Modal {
-  const title = selectNode(store.getState().tree, cardId)?.title ?? "";
+export function openHistoryDialog(host: Element, context: ShellContext, cardId: CardId): Modal {
+  const { strings } = context.config;
+  const history = createHistoryController(context, cardId);
   const box = h("input", { type: "checkbox", "data-history-subtree": "", class: fieldCheckbox });
+  box.addEventListener("change", () => history.setSubtree(box.checked));
   const error = h("p", { "aria-live": "polite", class: "text-sm text-destructive empty:hidden" });
   const list = h("ol", { class: "flex flex-col gap-2" });
+  const entry = (row: HistorySnapshot["rows"][number]) => {
+    const restore = row.restorable
+      ? h(
+          "button",
+          {
+            type: "button",
+            "data-history-restore": "",
+            [FOCUS_KEY_ATTR]: row.id,
+            class: toastAction,
+          },
+          strings.historyRestore,
+        )
+      : null;
+    restore?.addEventListener("click", () => history.restore(row.id));
+    return h(
+      "li",
+      {
+        "data-history-entry": row.id,
+        class: "flex items-start gap-3 rounded-md border border-border px-3 py-2 text-sm",
+      },
+      h(
+        "div",
+        { class: "min-w-0 flex-1" },
+        h("p", { class: "text-xs text-muted-foreground" }, `${localDateTime(row.at)} · ${row.who}`),
+        h("p", { class: "font-medium" }, row.what),
+        row.fields ? h("p", { class: "text-xs text-muted-foreground" }, row.fields) : null,
+      ),
+      restore,
+    );
+  };
+  let shown: HistorySnapshot["rows"] | undefined;
+  const draw = (view: HistorySnapshot) => {
+    showText(error, view.error);
+    if (view.rows === shown) return;
+    shown = view.rows;
+    const none = h("li", { class: "text-sm italic text-muted-foreground" }, strings.historyEmpty);
+    keepFocus(list, () =>
+      list.replaceChildren(...(view.empty ? [none] : view.rows.map((row) => entry(row)))),
+    );
+  };
   const body = h(
     "div",
     { class: "flex flex-col gap-4" },
@@ -195,76 +214,7 @@ export function openHistoryDialog(
     error,
     list,
   );
-  const sheet = openSheet(
-    host,
-    fill(strings.historyTitle, { title }),
-    strings.close,
-    body,
-    "history",
-  );
-  let run = 0;
-  const draw = () => {
-    const mine = ++run;
-    void loadHistory(registry, cardId, box.checked).then((entries) => {
-      if (mine !== run || !sheet.dialog.isConnected) return;
-      if (historyFailed(entries)) {
-        error.textContent = refusalText(strings, entries);
-        return;
-      }
-      error.textContent = "";
-      if (entries.length === 0) {
-        list.replaceChildren(
-          h("li", { class: "text-sm italic text-muted-foreground" }, strings.historyEmpty),
-        );
-        return;
-      }
-      keepFocus(list, () =>
-        list.replaceChildren(
-          ...historyRows(registry, strings, cardId, entries).map((row) => {
-            const restore = row.restorable
-              ? h(
-                  "button",
-                  {
-                    type: "button",
-                    "data-history-restore": "",
-                    [FOCUS_KEY_ATTR]: row.id,
-                    class: toastAction,
-                  },
-                  strings.historyRestore,
-                )
-              : null;
-            restore?.addEventListener("click", () => {
-              void restoreVersion(registry, cardId, row.id).then((outcome) => {
-                error.textContent = outcome === true ? "" : refusalText(strings, outcome);
-              });
-            });
-            return h(
-              "li",
-              {
-                "data-history-entry": row.id,
-                class: "flex items-start gap-3 rounded-md border border-border px-3 py-2 text-sm",
-              },
-              h(
-                "div",
-                { class: "min-w-0 flex-1" },
-                h(
-                  "p",
-                  { class: "text-xs text-muted-foreground" },
-                  `${localDateTime(row.at)} · ${row.who}`,
-                ),
-                h("p", { class: "font-medium" }, row.what),
-                row.fields ? h("p", { class: "text-xs text-muted-foreground" }, row.fields) : null,
-              ),
-              restore,
-            );
-          }),
-        ),
-      );
-    });
-  };
-  draw();
-  box.addEventListener("change", draw);
-  const offStore = watch(store, (state) => state.tree, draw);
-  sheet.dialog.addEventListener("close", offStore, { once: true });
+  const sheet = openSheet(host, history.snapshot().title, strings.close, body, "history");
+  sheet.whenClosed(drawController(history, draw));
   return sheet;
 }

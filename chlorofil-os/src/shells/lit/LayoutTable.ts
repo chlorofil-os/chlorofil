@@ -17,7 +17,6 @@ import { repeat } from "lit/directives/repeat.js";
 import { type CardId, type JsonValue, selectReadOnly, type WorkspaceState } from "@/core";
 import { WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
-import { binFactText } from "@/shell-common/binFacts";
 import {
   fieldCheckbox,
   fieldInput,
@@ -32,22 +31,20 @@ import {
 import {
   type CellEditor,
   cellCall,
-  cellEditor,
   editorValue,
   type LayoutItem,
-  layoutValue,
   runLayoutCall,
   type TableColumn,
   tableRows,
   type TableSort,
   textOf,
-  valueText,
 } from "@/shell-common/layouts";
-import { fill } from "@/shell-common/strings";
+import { tableCell } from "@/shell-common/tableCells";
 import { iconSpan } from "./controls";
+import { selectableRow } from "@/shell-common/layoutEvents";
 import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 import { ShellElement } from "./element";
-import { type LayoutSelection, rowHandlers } from "./layoutState";
+import type { LayoutSelection } from "./layoutState";
 import { toolsListen } from "./reactive";
 import type { LitShell } from "./shell";
 import { summaryBadgeOf } from "./tiles";
@@ -81,18 +78,12 @@ export class LitLayoutTable extends ShellElement {
     super.connectedCallback();
   }
 
-  private cell(state: WorkspaceState, item: LayoutItem, c: TableColumn): TemplateResult {
-    const shell = this.shell;
-    const { registry, config } = shell.context;
-    if (c.bin) {
-      return html`<td data-cell=${c.key} data-bin-fact=${c.bin} class=${layoutTd}>
-        <span class="text-sm">${item.bin ? binFactText(item.bin.item, c.bin) : ""}</span>
-      </td>`;
-    }
-    const { ref } = c.column;
-    const value = layoutValue(state, item, ref);
-    let body: TemplateResult;
-    if ("meta" in ref && ref.meta === "title") {
+  private cell(state: WorkspaceState, item: LayoutItem, column: TableColumn): TemplateResult {
+    const { actions, context } = this.shell;
+    const cell = tableCell(context, state, item, column, selectReadOnly(state, item.id));
+    const { editor } = cell;
+    let body = html`<span class="text-sm">${cell.text}</span>`;
+    if (cell.kind === "title") {
       body = html`<span class="flex min-w-0 items-center gap-2">
         <button
           type="button"
@@ -100,38 +91,42 @@ export class LitLayoutTable extends ShellElement {
           class=${layoutRowTitle}
           @click=${(event: MouseEvent) => {
             event.stopPropagation();
-            shell.actions.focus(item.id);
+            actions.focus(item.id);
           }}
         >
-          ${item.read.meta.title}
+          ${cell.text}
         </button>
         ${summaryBadgeOf(item.read.summary)}
       </span>`;
-    } else {
-      const editor = cellEditor(registry, state, item, c.column, selectReadOnly(state, item.id));
-      body = editor
-        ? html`<chlorofil-lit-cell-input
-            .editor=${editor}
-            .value=${value}
-            .label=${fill(config.strings.layoutEditCell, {
-              column: c.label,
-              title: item.read.meta.title,
-            })}
-            .onCommit=${(next: JsonValue | undefined) =>
-              void runLayoutCall(registry, config.strings, cellCall(editor, item, next))}
-          ></chlorofil-lit-cell-input>`
-        : html`<span class="text-sm">${valueText(state, value)}</span>`;
+    } else if (editor) {
+      body = html`<chlorofil-lit-cell-input
+        .editor=${editor}
+        .value=${cell.value}
+        .label=${cell.text}
+        .onCommit=${(next: JsonValue | undefined) =>
+          void runLayoutCall(
+            context.registry,
+            context.config.strings,
+            cellCall(editor, item, next),
+          )}
+      ></chlorofil-lit-cell-input>`;
     }
-    return html`<td data-cell=${c.key} class=${layoutTd}>${body}</td>`;
+    return html`<td data-cell=${cell.key} data-bin-fact=${cell.bin ?? nothing} class=${layoutTd}>
+      ${body}
+    </td>`;
   }
 
   private row(state: WorkspaceState, item: LayoutItem): TemplateResult {
     const shell = this.shell;
     const id = item.id;
     const selected = this.view.selected.includes(id);
-    const handlers = rowHandlers(this.selection, id, () => {
-      shell.actions.focus(id);
-    });
+    const handlers = selectableRow(
+      this.selection.events,
+      () => id,
+      () => {
+        shell.actions.focus(id);
+      },
+    );
     return html`<tr
       aria-selected=${selected ? "true" : "false"}
       data-layout-item=${id}

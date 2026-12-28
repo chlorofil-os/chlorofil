@@ -12,29 +12,18 @@ import { X } from "lucide-react";
 import {
   type CardId,
   type CardNode,
-  type CardTypeDef,
   type FullContext,
   type CardView,
   type IconContext,
-  cardTypeStatus,
   type ContextBySize,
   type Disposable,
-  getCardType,
   type Lazy,
   type LayoutSpec,
   messageOf,
   type RecommendedAction,
-  type ThumbnailContext,
   type TileBox,
   type ResolvedTile,
 } from "@/core";
-import { fromReact } from "@/adapters/react";
-import {
-  InvalidDataFull,
-  InvalidDataThumbnail,
-  UnknownTypeFull,
-  UnknownTypeThumbnail,
-} from "./fallbacks";
 import { Button, IconButton } from "@/components/ui";
 import {
   useAppBridges,
@@ -54,7 +43,11 @@ import { nothingFocused } from "@/lib/dom";
 import { resolveIcon } from "@/components/icons";
 import { InlineTile } from "@/components/card/InlineTile";
 import { FieldsForm } from "@/components/FieldsForm";
+import { ViewNotice } from "./ViewNotice";
 import { useViewPrompts } from "./ViewPrompts";
+import { VIEW_BOX } from "@/shell-common/cardViewParts";
+import { invalidDataView } from "@/shell-common/invalidData";
+import { settingsViewOf } from "@/shell-common/settingsView";
 import {
   type HostSize,
   iconViewOf,
@@ -65,7 +58,6 @@ import {
   type SizedView,
   viewSourceOf,
 } from "@/shell-common/viewMount";
-import { wordedViewsOf } from "@/shell-common/wordedViews";
 import {
   recommendedIntent,
   recommendedOf,
@@ -73,67 +65,8 @@ import {
   runRecommended,
 } from "@/shell-common/recommended";
 import { focusStageHeading } from "@/shell-common/stageHeading";
-import { type ShellStrings, typeLabel } from "@/shell-common/strings";
+import type { ShellStrings } from "@/shell-common/strings";
 import { tileSpanCell } from "@/shell-common/tiles";
-
-type Views = { readonly [S in HostSize]: SizedView<S> };
-
-/** Fallback views per shell wording: the Unknown type pair and the Invalid data thumbnail. */
-interface Fallbacks {
-  readonly unknown: Views;
-  readonly invalidThumbnail: SizedView<"thumbnail">;
-  readonly invalidFull: WeakMap<CardTypeDef, SizedView<"full">>;
-}
-
-const fallbacks = new WeakMap<ShellStrings, Fallbacks>();
-
-/** The fallback views worded by `strings`, made once per strings object. */
-function fallbacksFor(strings: ShellStrings): Fallbacks {
-  let made = fallbacks.get(strings);
-  if (!made) {
-    made = {
-      unknown: {
-        thumbnail: fromReact(({ ctx }: { ctx: ThumbnailContext }) => (
-          <UnknownTypeThumbnail ctx={ctx} strings={strings} />
-        )),
-        full: fromReact(({ ctx }: { ctx: FullContext }) => (
-          <UnknownTypeFull ctx={ctx} strings={strings} />
-        )),
-      },
-      invalidThumbnail: fromReact(() => <InvalidDataThumbnail strings={strings} />),
-      invalidFull: new WeakMap(),
-    };
-    fallbacks.set(strings, made);
-  }
-  return made;
-}
-
-/** The Invalid data views of `def`'s cards; the full one gets the type's label and default data. */
-function invalidViews(def: CardTypeDef, strings: ShellStrings): Views {
-  const made = fallbacksFor(strings);
-  let full = made.invalidFull.get(def);
-  if (!full) {
-    const props = { label: typeLabel(strings, def), defaultData: () => def.defaultData(), strings };
-    full = fromReact(({ ctx }: { ctx: FullContext }) => <InvalidDataFull ctx={ctx} {...props} />);
-    made.invalidFull.set(def, full);
-  }
-  return { thumbnail: made.invalidThumbnail, full };
-}
-
-/**
- * The view a card shows at `size` (spec 02-card-types §2.1): its type's, or the Unknown type or
- * Invalid data one, worded by `strings`; a type with worded views (`registerWordedViews`) shows
- * those.
- */
-function viewOf<S extends HostSize>(node: CardNode, size: S, strings: ShellStrings): SizedView<S> {
-  const source = viewSourceOf(node, size, strings);
-  if (source.kind === "unknown") return fallbacksFor(strings).unknown[size];
-  if (source.kind === "invalid") return invalidViews(source.def, strings)[size];
-  return source.lazy;
-}
-
-/** The view box: fills the frame's body; the container a DOM view gets has the same classes. */
-const VIEW_BOX = "flex min-h-0 flex-1 flex-col";
 
 /**
  * A lazy view's module, awaited once per loader and shared by every card of the type; a failed load
@@ -209,31 +142,38 @@ interface CardViewHostProps {
 }
 
 /**
- * The one component that owns a card view's container (spec 03-views §1): resolves the view, runs
- * the shared mount loop (`mountCardView`) from a layout effect and shows "This card failed to
- * render" with Reload card when it throws (rule 5). The loop mounts, updates and unmounts in
- * microtasks after React's commits, never during one, so a view's own framework (a `fromReact`
- * root) can render synchronously. What the view asks the shell to draw is portalled into the
- * element it hands over.
+ * The one component that owns a card view's container (spec 03-views §1): resolves the view (or
+ * shows why there is none, `ViewNotice`), runs the shared mount loop (`mountCardView`) from a
+ * layout effect and shows "This card failed to render" with Reload card when it throws (rule 5).
+ * The loop mounts, updates and unmounts in microtasks after React's commits, never during one, so
+ * a view's own framework (a `fromReact` root) can render synchronously. What the view asks the
+ * shell to draw is portalled into the element it hands over.
  */
 export function CardViewHost({ node, size, recommended, ...rest }: CardViewHostProps) {
   const { strings } = rest;
   if (size === "settings") {
-    const def = cardTypeStatus(node) === "ok" ? getCardType(node.type) : undefined;
-    const worded = def && wordedViewsOf(def);
-    const settings = (worded ? worded(strings).settings : undefined) ?? def?.views.settings;
+    const settings = settingsViewOf(node, strings);
     return settings ? <ViewSlot node={node} size="full" lazy={settings} {...rest} /> : null;
   }
-  return size === "full" ? (
-    <ViewSlot
-      node={node}
-      size="full"
-      lazy={viewOf(node, "full", strings)}
-      recommended={!!recommended && cardTypeStatus(node) === "ok"}
-      {...rest}
-    />
+  if (size === "full") {
+    const source = viewSourceOf(node, size, strings);
+    return source.kind === "unknown" ? (
+      <ViewNotice node={node} size={size} source={source} strings={strings} />
+    ) : (
+      <ViewSlot
+        node={node}
+        size={size}
+        lazy={source.kind === "invalid" ? invalidDataView(source.def, strings) : source.lazy}
+        recommended={!!recommended && source.kind === "view"}
+        {...rest}
+      />
+    );
+  }
+  const source = viewSourceOf(node, size, strings);
+  return source.kind === "view" ? (
+    <ViewSlot node={node} size={size} lazy={source.lazy} {...rest} />
   ) : (
-    <ViewSlot node={node} size="thumbnail" lazy={viewOf(node, "thumbnail", strings)} {...rest} />
+    <ViewNotice node={node} size={size} source={source} strings={strings} />
   );
 }
 

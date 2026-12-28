@@ -2,8 +2,7 @@ import { type ReactNode, useId, useRef } from "react";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 
-/** The props of `ConfirmDialog` and `ViewConfirmDialog`. */
-export interface ConfirmDialogProps {
+interface ConfirmDialogProps {
   open: boolean;
   title: string;
   message: ReactNode;

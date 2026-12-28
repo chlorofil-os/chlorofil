@@ -1,25 +1,18 @@
 /**
  * The bar controls of the Web Components shell (spec 05-shell §1.2, §2.2): the breadcrumb, the
- * workspace menu `[⋯]`, the `classic` top bar's workspace actions and the storage banner (save
- * failure, size warning), in vanilla DOM on core. Placed by the workspace in the stage card's title
- * bar (layout `cards`) or the top bar (`classic`).
+ * workspace menu, the `classic` top bar's actions and the storage banner.
  */
 import {
-  ASSISTANT_TYPE,
   type CardNode,
   type CommandRegistry,
   type JsonObject,
-  type LayoutOptions,
   type PageHolds,
-  type PanelState,
   selectChildren,
   selectCurrentPath,
   selectOversize,
-  selectShellLayout,
   selectSyncStatus,
   selectThemeMode,
   watch,
-  type WorkspacesStore,
   type WorkspaceStore,
 } from "@/core";
 import { cn } from "@/lib/cn";
@@ -36,19 +29,11 @@ import {
   crumbSeparator,
   focusRing,
   hoverSurface,
-  menuAnchored,
   menuFitBelow,
-  menuGroupLabel,
-  menuNote,
-  menuPopup,
-  menuSeparator,
-  menuSyncStatus,
   pageHoldBanner,
   saveFailureBanner,
   sizeWarningBanner,
   syncStatusLine,
-  workspaceMenuGrid,
-  workspaceMenuNextColumn,
   workspaceMenuWidth,
 } from "@/shell-common/classes";
 import {
@@ -60,23 +45,14 @@ import {
   watchCrumbSpace,
 } from "@/shell-common/breadcrumb";
 import { typeIconRef } from "@/shell-common/icons";
-import {
-  fill,
-  jumpLabel,
-  type ShellConfig,
-  storageBanner,
-  syncStatusText,
-} from "@/shell-common/strings";
+import { fill, jumpLabel, type ShellConfig, storageBanner } from "@/shell-common/strings";
 import { ASSISTANT_OPEN, toolReason } from "@/shell-common/controls";
 import { pageHoldText } from "@/shell-common/pageHold";
-import { anchorMenu, captureExit, finishExits, focusMenuItemAt } from "@/shell-common/overlays";
 import {
-  SYNC_STATUS_ICONS,
-  type WorkspaceMenuGroup,
-  assistantDocked,
-  workspaceMenuColumns,
-  workspaceMenuGroups,
-} from "@/shell-common/workspaceMenu";
+  syncStatusView,
+  WORKSPACE_MENU_BUTTON_ATTR,
+  workspaceMenuView,
+} from "@/shell-common/workspaceMenuEntries";
 import { dialogId } from "@/shell-common/dialog";
 import {
   type Attrs,
@@ -89,62 +65,33 @@ import {
   placed,
   setAttrs,
 } from "@/shell-common/dom";
-import { itemElement, openListMenu, openOnArrows } from "./menu";
+import { openListMenu, openOnArrows, openPopupMenu, type PopupMenu } from "./menu";
 import { dropOnCrumb } from "./drag";
-import type { Part } from "./panel";
+import type { MenuPart, Part } from "./panel";
 
 /** What the bar controls work with. */
 interface BarSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
-  readonly panel: PanelState;
-  readonly layout: LayoutOptions;
   readonly config: ShellConfig;
   readonly iconResolver: IconResolver | undefined;
   /** The workspace's drag state: crumbs are drop targets (spec 03-views §4). */
   readonly drag: DragController;
   /** A crumb focuses its card as a zoom (`update`: dragReturn.ts `ZoomTo`). */
   readonly navigate: ZoomTo;
-  /**
-   * The root store, and "Manage workspaces…" (`create`: with the new workspace's title field, "New
-   * workspace…").
-   */
-  readonly workspaces: {
-    readonly root: WorkspacesStore;
-    readonly manage: (create: boolean) => void;
-  };
+  /** What the workspace menu lists and opens. */
+  readonly shell: Parameters<typeof workspaceMenuView>[0];
 }
 
 const call = (registry: CommandRegistry, tool: string, args: JsonObject = {}) =>
   void registry.callTool(tool, args, "ui");
 
-/** The save and sync status (spec 06-persistence-sync §1.1): its icon and text. */
-function syncStatusParts({
-  store,
-  config,
-  iconResolver,
-}: Pick<BarSources, "store" | "config" | "iconResolver">): [Element, string] {
-  const sync = selectSyncStatus(store.getState());
-  const alert = sync.state === "error" || sync.state === "conflict";
-  const icon = { name: SYNC_STATUS_ICONS[sync.state] };
-  return [
-    iconElement(icon, iconResolver, 14, alert ? "text-primary" : ""),
-    syncStatusText(config.strings, sync),
-  ];
-}
-
 /**
- * The card path (spec 05-shell §2.2): ancestors as buttons, the current card as plain text
- * (`aria-current="page"`). Every separator is a crumb menu of the preceding card's children (a
- * sibling switcher for the level after it, the one on the path checked); above 5 items the middle
- * folds into "…" (shell-common/breadcrumb.ts), a menu of the hidden ancestors. Never wraps: crumbs
- * truncate to min(text, 3rem), then fold one more ancestor into the "…" at a time, re-fitted from
- * the 5-item collapse when the space around the path changes. Every crumb, the current one
- * included, is a drop target that appends the dropped card to that card, ringed while it would
- * (spec 03-views §4); every crumb but the current one is spring-loaded: a card drag resting on it
- * zooms there (decision 192). With `chrome.crumbTrail`, the forward trail (decision 186) after the
- * current card as dimmed crumbs, this part's own. The browser's own context menu stays (spec
- * 05-shell §3).
+ * The card path (spec 05-shell §2.2). Every separator is a menu of the preceding card's children;
+ * above 5 items the middle folds into "…". It never wraps: one more ancestor folds at a time while
+ * the row overflows, fitted again from the 5-item collapse when the space around it changes. Every
+ * crumb is a drop target, and a card drag resting on one but the current zooms there (decision
+ * 192). With `chrome.crumbTrail` the forward trail (decision 186) follows as dimmed crumbs.
  */
 export function breadcrumb({ store, config, iconResolver, drag, navigate }: BarSources): Part {
   const { strings } = config;
@@ -328,44 +275,48 @@ export function breadcrumb({ store, config, iconResolver, drag, navigate }: BarS
 
 /**
  * The workspace menu `[⋯]` (spec 05-shell §1.2), or with `header` the navigation panel's workspace
- * header that opens the same menu under it (spec 05-shell §2.3): a menu button and its popup
- * (`role="menu"`) drawn from shell-common's model (`workspaceMenuGroups`) as the React shell's:
- * icons, Ctrl/Cmd hints, radio items (`menuitemradio`) checked at the right end, groups in
- * shell-common's two columns with a rule between groups, and the save status as a non-focusable
- * line under both columns (the popup's `aria-describedby`, following the status while open). A
- * manual popover anchored under the button (decision 184), as tall as the room below it allows
- * (`menuFitBelow`), scrolling only beyond that; it fades in and leaves an exit copy that fades out.
- * ↑/↓, Home and End move between items, and a pointer move focuses the item under it (focus is the
- * one highlight); Escape and Tab close it (Escape is consumed, so the shell does not also zoom out,
- * spec 05-shell §2.4); a press outside closes it.
+ * header that opens the same menu under it (§2.3): a menu button and its menu, as tall as the room
+ * below the button allows. The menu's status line follows the save status while it is open.
  */
-export function workspaceMenu(sources: BarSources, { header = false } = {}): Part {
-  const { store, registry, panel, layout, workspaces, iconResolver } = sources;
-  const { strings } = sources.config;
+export function workspaceMenu(
+  { store, config, iconResolver, shell }: BarSources,
+  { header = false } = {},
+): MenuPart {
+  const { strings } = config;
   const statusId = dialogId("workspace-status");
-  const popupId = dialogId("workspace-menu");
-  const popup = h("div", {
-    id: popupId,
-    role: "menu",
-    "aria-label": strings.workspaceMenu,
-    "aria-describedby": statusId,
-    popover: "manual",
-    "data-menu-popup": "",
-    class: cn(
-      menuPopup,
-      menuAnchored(header ? "start" : "end"),
-      menuFitBelow,
-      "w-max",
-      workspaceMenuWidth,
-    ),
-  });
-  let release = (): void => undefined;
-  const onToggle = () => {
-    if (popup.isConnected) closeMenu(true);
-    else openMenu(false);
+  const id = dialogId("workspace-menu");
+  let menu: PopupMenu | null = null;
+  const openMenu = (focusLast: boolean) => {
+    button.setAttribute("aria-expanded", "true");
+    button.setAttribute("aria-controls", id);
+    menu = openPopupMenu({
+      id,
+      label: strings.workspaceMenu,
+      ...workspaceMenuView(shell, statusId),
+      anchor: button,
+      opener: button,
+      initialFocus: focusLast ? "last" : "first",
+      host: wrapper,
+      resolver: iconResolver,
+      align: header ? "start" : "end",
+      heightClass: cn(menuFitBelow, "w-max", workspaceMenuWidth),
+      onClose: () => {
+        menu = null;
+        button.setAttribute("aria-expanded", "false");
+        button.removeAttribute("aria-controls");
+      },
+    });
   };
-  const toggle = header
-    ? headerTrigger(sources, onToggle)
+  const onToggle = () => {
+    if (!menu) {
+      openMenu(false);
+      return;
+    }
+    menu.close();
+    button.focus();
+  };
+  const trigger = header
+    ? headerTrigger({ store, config, iconResolver }, onToggle)
     : {
         element: iconButton(
           {
@@ -374,7 +325,7 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
             attrs: {
               "aria-haspopup": "menu",
               "aria-expanded": "false",
-              "data-workspace-menu-button": "",
+              [WORKSPACE_MENU_BUTTON_ATTR]: "",
             },
             onClick: onToggle,
           },
@@ -382,141 +333,22 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
         ).element,
         dispose: () => undefined,
       };
-  const items = () => [...popup.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
-  const closeMenu = (refocus: boolean) => {
-    if (!popup.isConnected) return;
-    const play = captureExit(popup, true);
-    if (popup.matches(":popover-open")) popup.hidePopover();
-    popup.remove();
-    release();
-    play?.();
-    toggle.element.setAttribute("aria-expanded", "false");
-    toggle.element.removeAttribute("aria-controls");
-    if (refocus) toggle.element.focus();
-  };
-  const status = h("div", { id: statusId, class: menuSyncStatus });
-  const drawStatus = () => {
-    status.replaceChildren(...syncStatusParts(sources));
-  };
-  const groups = () => {
-    const state = store.getState();
-    const root = workspaces.root.getState();
-    return workspaceMenuGroups({
-      registry,
-      strings,
-      theme: state.ui.theme,
-      layout: selectShellLayout(state, layout),
-      layoutOptions: layout,
-      panelOpen: panel.get().open,
-      assistantOpen: assistantDocked(state, ASSISTANT_TYPE),
-      tree: () => store.getState().tree,
-      workspaces: {
-        directory: root.directory,
-        active: root.active,
-        manage: workspaces.manage,
-        tenants: root.tenants,
-        activeTenant: root.activeTenant,
-        me: root.me,
-      },
-    });
-  };
-  const openMenu = (focusLast: boolean) => {
-    const columns = workspaceMenuColumns(groups(), (group) => group.key).map((column, i) =>
-      h(
-        "div",
-        { role: "none", class: cn("min-w-0", i > 0 && workspaceMenuNextColumn) },
-        ...column.flatMap((group, at) => [
-          at > 0 ? h("div", { role: "separator", class: menuSeparator }) : null,
-          groupBox(group),
-        ]),
-      ),
-    );
-    drawStatus();
-    popup.replaceChildren(
-      h("div", { role: "none", class: workspaceMenuGrid }, ...columns),
-      h("div", { role: "separator", class: menuSeparator }),
-      h("div", { role: "presentation", class: menuNote }, status),
-    );
-    finishExits();
-    wrapper.append(popup);
-    release = anchorMenu(popup, toggle.element);
-    popup.showPopover();
-    toggle.element.setAttribute("aria-expanded", "true");
-    toggle.element.setAttribute("aria-controls", popupId);
-    items()
-      .at(focusLast ? -1 : 0)
-      ?.focus();
-  };
-  openOnArrows(toggle.element, openMenu);
-  const groupBox = (group: WorkspaceMenuGroup) => {
-    const box = h(
-      "div",
-      { role: "group", "aria-label": group.label },
-      h("div", { role: "presentation", class: menuGroupLabel }, group.label),
-    );
-    for (const item of group.items) {
-      const button = itemElement(
-        {
-          kind: "item",
-          key: item.key,
-          label: item.label,
-          ...(item.icon ? { icon: item.icon } : {}),
-          ...(item.checked === undefined
-            ? {}
-            : {
-                role: item.checkbox ? "menuitemcheckbox" : "menuitemradio",
-                checked: item.checked,
-              }),
-          ...(item.modKey ? { modKey: item.modKey } : {}),
-          disabledReason: item.disabledReason,
-          onSelect: item.onSelect,
-        },
-        iconResolver,
-      );
-      button.addEventListener("click", () => {
-        if (item.disabledReason !== null) return;
-        closeMenu(true);
-        item.onSelect();
-      });
-      box.append(button);
-    }
-    return box;
-  };
-  popup.addEventListener("pointermove", (event) => focusMenuItemAt(event.target));
-  popup.addEventListener("keydown", (event) => {
-    const all = items();
-    const at = all.findIndex((item) => item === event.target);
-    const move = (index: number) => all[(index + all.length) % all.length]?.focus();
-    if (event.key === "ArrowDown") move(at + 1);
-    else if (event.key === "ArrowUp") move(at - 1);
-    else if (event.key === "Home") move(0);
-    else if (event.key === "End") move(all.length - 1);
-    else if (event.key === "Escape") closeMenu(true);
-    else if (event.key === "Tab") {
-      closeMenu(false);
-      return;
-    } else return;
-    event.preventDefault();
-    event.stopPropagation();
-  });
-  const wrapper = h(
-    "div",
-    { class: header ? "flex min-w-0 flex-1" : "relative shrink-0" },
-    toggle.element,
-  );
-  const onPointerDown = (event: PointerEvent) => {
-    if (popup.isConnected && !event.composedPath().includes(wrapper)) closeMenu(false);
-  };
-  document.addEventListener("pointerdown", onPointerDown, true);
+  const button = trigger.element;
+  openOnArrows(button, openMenu);
+  const wrapper = h("div", { class: header ? "flex min-w-0 flex-1" : "relative shrink-0" }, button);
   const offStatus = watch(store, selectSyncStatus, () => {
-    if (popup.isConnected) drawStatus();
+    if (!menu) return;
+    const { entries, describedBy } = workspaceMenuView(shell, statusId);
+    menu.update(entries, describedBy);
   });
   return {
     element: wrapper,
+    menuOpen: () => menu !== null,
+    closeMenu: () => menu?.close(),
     dispose: () => {
       offStatus();
-      toggle.dispose();
-      document.removeEventListener("pointerdown", onPointerDown, true);
+      trigger.dispose();
+      menu?.close();
     },
   };
 }
@@ -527,7 +359,7 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
  * title.
  */
 function headerTrigger(
-  { store, config, iconResolver }: BarSources,
+  { store, config, iconResolver }: Pick<BarSources, "store" | "config" | "iconResolver">,
   onClick: () => void,
 ): { readonly element: HTMLButtonElement; readonly dispose: () => void } {
   const title = h("span", { class: "min-w-0 truncate" });
@@ -560,13 +392,11 @@ function headerTrigger(
 }
 
 /**
- * The workspace actions of the `classic` top bar (spec 05-shell §1.2), as the React shell's: Jump
- * to card (`Search`), Theme (names and shows the theme it switches to), Export, Import, the save
- * and sync status (spec 06-persistence-sync §1.1, text only) and Assistant while
- * `ui.assistant.open` is offered; each action disabled with its tool's reason while it is refused.
- * A `display: contents` box, so the items sit in the bar's own row.
+ * The workspace actions of the `classic` top bar (spec 05-shell §1.2), each disabled with its
+ * tool's reason while it is refused; the save status is a button that opens the conflicts while
+ * there are any. A `display: contents` box, so the items sit in the bar's own row.
  */
-export function topBarActions({ store, registry, config, iconResolver }: BarSources): Part {
+export function topBarActions({ store, registry, config, iconResolver, shell }: BarSources): Part {
   const { strings } = config;
   const reason = (tool: string, args: JsonObject = {}) => toolReason(registry, strings, tool, args);
   const action = (icon: string, label: string, tool: string, attrs = {}) =>
@@ -604,10 +434,18 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
   const assistant = action("sparkles", strings.assistant, ASSISTANT_OPEN, {
     "data-top-bar-action": "assistant",
   });
-  const status = h("div", {
+  const statusLine = h("div", {
     "data-sync-indicator": "",
     class: cn(syncStatusLine, "shrink-0 gap-1.5"),
   });
+  const statusButton = h("button", {
+    type: "button",
+    "data-sync-indicator": "",
+    class: cn(syncStatusLine, "shrink-0 gap-1.5 rounded-sm px-1.5 py-1", hoverSurface, focusRing),
+  });
+  statusButton.addEventListener("click", shell.dialogs.showConflicts);
+  const conflicts = placed(statusButton);
+  const saved = placed(statusLine);
   let shownTheme = "";
   let shownStatus: unknown;
   const draw = () => {
@@ -629,7 +467,14 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
     const sync = selectSyncStatus(state);
     if (sync === shownStatus) return;
     shownStatus = sync;
-    status.replaceChildren(...syncStatusParts({ store, config, iconResolver }));
+    const { text, icon, alert } = syncStatusView(strings, sync);
+    const conflicted = sync.state === "conflict";
+    (conflicted ? statusButton : statusLine).replaceChildren(
+      iconElement(icon, iconResolver, 14, alert ? "text-primary" : ""),
+      text,
+    );
+    conflicts.show(conflicted);
+    saved.show(!conflicted);
   };
   draw();
   const offStore = store.subscribe(draw);
@@ -642,7 +487,8 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
       theme.element,
       exporter.element,
       importer.element,
-      status,
+      saved.node(),
+      conflicts.node(),
       assistant.element,
     ),
     dispose: () => {

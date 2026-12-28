@@ -74,10 +74,10 @@ export class LitAddButton extends ShellElement {
       resolver: shell.iconResolver,
       attrs: many ? this.button.aria() : undefined,
       onPress: (event) => {
-        if (!this.reason) this.button.onClick(event);
+        if (!this.reason) this.button.click(event);
       },
       onKeyDown: (event) => {
-        if (many && !this.reason) this.button.onKeyDown(event);
+        if (many && !this.reason) this.button.keydown(event);
       },
     })}
     ${opened

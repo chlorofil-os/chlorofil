@@ -47,7 +47,7 @@
   {:else}
     <div bind:this={box} class="flex flex-col"></div>
   {/if}
-  {#each mounted.forms as entry (entry.key)}
+  {#each mounted.forms.current as entry (entry.key)}
     <div class="contents">
       <div class="contents" {@attach portal(entry.el)}><FieldsForm {shell} {cardId} /></div>
     </div>

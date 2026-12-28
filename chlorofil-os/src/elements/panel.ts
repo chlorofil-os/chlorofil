@@ -110,6 +110,12 @@ export interface Part<E extends Element = HTMLElement> {
   readonly dispose: () => void;
 }
 
+/** A menu button and whether its menu is open; `closeMenu` moves no focus. */
+export interface MenuPart extends Part {
+  readonly menuOpen: () => boolean;
+  readonly closeMenu: () => void;
+}
+
 const call = (registry: CommandRegistry, tool: string, args: JsonObject = {}) =>
   void registry.callTool(tool, args, "ui");
 
@@ -423,7 +429,7 @@ function section(
 export function navPanel(
   sources: PanelSources & {
     /** The workspace header (the root's title, a workspace menu button), before Hide. */
-    header: HTMLElement;
+    header: MenuPart;
     /** The card menu: one a row opened closes as the panel hides. */
     cardMenu: Pick<CardMenuController<HTMLElement>, "snapshot" | "close">;
   },
@@ -489,7 +495,7 @@ export function navPanel(
       {
         class: "flex shrink-0 items-center gap-1 px-2 pt-2",
       },
-      sources.header,
+      sources.header.element,
       hide.element,
     ),
     h("div", { class: "shrink-0 px-2 py-2" }, jump),
@@ -582,6 +588,10 @@ export function navPanel(
     },
     lost: () => nothingFocused() || container.contains(deepActiveElement()),
     closeOrphanMenu: () => {
+      if (sources.header.menuOpen()) {
+        sources.header.closeMenu();
+        return true;
+      }
       const { request } = sources.cardMenu.snapshot();
       if (!request) return false;
       if (request.opener.isConnected && !container.contains(request.opener)) return false;
@@ -615,7 +625,7 @@ export function navPanel(
   document.addEventListener("pointerdown", onPointerDown, true);
   const offPeek = createHoverPeek(panel, {
     isInside: (target) => container.contains(target),
-    hasFocus: controller.hasFocus,
+    hasFocus: () => controller.hasFocus() || sources.header.menuOpen(),
     blocked: sources.peekBlocked,
   });
 

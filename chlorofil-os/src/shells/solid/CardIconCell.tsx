@@ -16,6 +16,7 @@
  */
 import { type JSX, Show } from "solid-js";
 import { cn } from "@/lib/cn";
+import { type ChildIcon, openChild } from "@/shell-common/childIcons";
 import {
   cardIconBox,
   cardIconButton,
@@ -33,7 +34,6 @@ import { ICON_VIEW_BOX } from "@/shell-common/cardViewParts";
 import { typeIconRef } from "@/shell-common/icons";
 import { useTileDrag } from "./drag";
 import type { SolidShell } from "./shell";
-import { type ChildIcon, openChild } from "./tiles";
 import { contextMenuHandlers } from "./toolbar";
 import { Icon } from "./Icon";
 import { IconViewHost } from "./IconViewHost";

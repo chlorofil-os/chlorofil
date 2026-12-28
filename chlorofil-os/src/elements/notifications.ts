@@ -1,25 +1,14 @@
 /**
- * The Web Components shell's notification UI, in vanilla DOM on shell-common's
- * rules, as the React shell's: the bell with the unread count, the inbox sheet (mark read,
- * remove, open the card, mark all read, older pages) and the Notifications settings sheet
- * (the user's channels and, for an owner of the root or below L4 while the backend lists them,
- * the workspace's (plan decision 126), from the backend's connectors with generated forms, OAuth
- * connect, edit, test, remove; the preferences matrix, digest and quiet hours; push on this
- * device on a button press only; the watched cards with Stop watching).
+ * The Web Components shell's notification UI (spec 05-shell §5): the bell with the unread count, the
+ * inbox sheet and the Notifications settings sheet with its channel lists.
  */
-import { type CommandRegistry, messageOf, ROOT_ID, selectRole } from "@/core";
-import { channelsReturnUrl } from "@/core/browser/history";
-import { subscribePush, unsubscribePush } from "@/core/browser/push";
-import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
+import type { CommandRegistry } from "@/core";
+import type { NotificationsApi } from "@/core/browser/services";
 import {
   type Channel,
-  type Connector,
-  DEFAULT_PREFERENCES,
-  type NotificationPreferences,
   preferenceKinds,
   preferenceOf,
   type ServerNotification,
-  withPreference,
 } from "@/core/notifications";
 import { cn } from "@/lib/cn";
 import {
@@ -35,24 +24,23 @@ import {
   unreadMark,
 } from "@/shell-common/classes";
 import {
-  channelConfig,
-  addableConnectors,
-  channelEditErrors,
-  channelEditFields,
-  channelErrors,
-  channelsRefused,
-  type ChannelField,
-  channelFields,
-  type ChannelFormValues,
-  channelValues,
-  type InboxModel,
-  kindLabel,
-  preferenceChannels,
-  preferencesToSave,
-  readPushState,
-} from "@/shell-common/notifications";
+  type ChannelFormController,
+  type ChannelSectionSnapshot,
+  createAddChannel,
+  createChannelSection,
+  createEditChannel,
+} from "@/shell-common/channelsController";
+import type { ShellContext, Stop } from "@/shell-common/controller";
+import { type ChannelField, type InboxModel, kindLabel } from "@/shell-common/notifications";
+import {
+  createNotificationSettingsController,
+  createWatchingController,
+  DIGESTS,
+  type NotificationSettingsController,
+  type NotificationSettingsSnapshot,
+} from "@/shell-common/notificationSettingsController";
 import { fill, localDateTime, type ShellStrings } from "@/shell-common/strings";
-import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
+import type { WatchRow } from "@/shell-common/watches";
 import {
   FOCUS_KEY_ATTR,
   h,
@@ -62,8 +50,9 @@ import {
   selectOf,
 } from "@/shell-common/dom";
 import type { Modal } from "@/shell-common/dialog";
+import { drawController, showText } from "./drawController";
 import type { Part } from "./panel";
-import { openSheet, type SheetSources } from "./sheets";
+import { openSheet } from "./sheets";
 import type { InboxController } from "@/shell-common/inboxController";
 
 const call = (registry: CommandRegistry, tool: string) => {
@@ -217,24 +206,24 @@ function primaryButton(
 let fieldIds = 0;
 
 /**
- * One generated field: its input element (filled from `values`, which it keeps current), label,
- * help and error line; `placeholder` for a kept secret.
+ * One generated field: its input element (holding `value`), label, help and error line;
+ * `placeholder` for a kept secret.
  */
 function fieldRow(
   field: ChannelField,
   strings: ShellStrings,
-  values: Record<string, string | boolean>,
+  value: string | boolean | undefined,
+  onChange: (value: string | boolean) => void,
   placeholder?: string,
 ): { readonly element: HTMLElement; readonly showError: (error?: "required" | "invalid") => void } {
   fieldIds += 1;
   const id = `chlorofil-field-${fieldIds}`;
   const label = `${field.label}${field.required ? " *" : ""}`;
   const error = h("p", { id: `${id}-error`, class: "text-xs text-destructive", hidden: true });
-  const value = values[field.name];
   if (field.input === "checkbox") {
     const box = h("input", { type: "checkbox", class: fieldCheckbox });
     box.checked = value === true;
-    box.addEventListener("change", () => (values[field.name] = box.checked));
+    box.addEventListener("change", () => onChange(box.checked));
     return {
       element: h(
         "label",
@@ -261,8 +250,7 @@ function fieldRow(
           ...(field.integer ? { step: 1 } : {}),
         });
   input.value = typeof value === "string" ? value : "";
-  input.addEventListener("input", () => (values[field.name] = input.value));
-  input.addEventListener("change", () => (values[field.name] = input.value));
+  input.addEventListener("input", () => onChange(input.value));
   const help = field.description
     ? h("p", { class: "text-xs text-muted-foreground" }, field.description)
     : null;
@@ -288,38 +276,62 @@ function fieldRow(
   };
 }
 
+/**
+ * The name and the generated fields of a channel form. `submit` sends the form, or shows what it
+ * refused; the errors stay until the next submit.
+ */
+function formFields(
+  form: ChannelFormController,
+  strings: ShellStrings,
+  { placeholder, secrets }: { placeholder?: string; secrets?: ReadonlySet<string> },
+) {
+  const { fields, values, title } = form.snapshot();
+  const name = h("input", { class: fieldInput, maxlength: 100, placeholder });
+  name.value = title;
+  name.addEventListener("input", () => form.setTitle(name.value));
+  const rows = fields.map((field) => ({
+    field,
+    row: fieldRow(
+      field,
+      strings,
+      values[field.name],
+      (value) => form.setValue(field.name, value),
+      secrets?.has(field.name) ? strings.secretKept : undefined,
+    ),
+  }));
+  return {
+    name: h(
+      "label",
+      { class: "flex flex-col gap-1 text-xs text-muted-foreground" },
+      strings.channelName,
+      name,
+    ),
+    rows: rows.map(({ row }) => row.element),
+    submit: () => {
+      form.submit();
+      const { errors } = form.snapshot();
+      for (const { field, row } of rows) row.showError(errors[field.name]);
+    },
+  };
+}
+
 /** What one channel section works with. */
-interface ChannelSectionOptions {
-  readonly api: NotificationsApi;
-  readonly target: ChannelTarget;
-  readonly connectors: readonly Connector[];
-  readonly strings: ShellStrings;
+type ChannelSectionOptions = Parameters<typeof createChannelSection>[0] & {
   readonly heading: string;
   readonly hint?: string;
   readonly empty: string;
-  /** A list refused for access (403, 404, 501) hides the section instead of reporting it. */
-  readonly optional?: boolean;
-  /** Each list read (the user's channels are the preference matrix's columns). */
-  readonly onList?: (channels: readonly Channel[]) => void;
-  readonly say: (status: string) => void;
-  readonly fail: (error: unknown) => void;
-}
+};
 
 /**
- * One list of channels of `target`, as the React shell's `ChannelSection`: each row with Edit
- * (title, on / off and a form connector's config, secrets left empty kept), Send test and Remove,
- * then Add (a generated form validated before it is sent, or Connect for an OAuth connector,
- * which leaves for the backend's flow and returns to `#/settings/channels`). `reload` reads the
- * list again.
+ * One list of channels of `target` (channelsController.ts): each row with Edit, Send test and
+ * Remove, then Add. The open edit form keeps its draft while the list is drawn again.
  */
 function channelSection(options: ChannelSectionOptions): {
   readonly element: HTMLElement;
-  readonly reload: () => Promise<void>;
+  readonly start: () => Stop;
 } {
-  const { api, target, connectors, strings, say, fail } = options;
-  let channels: readonly Channel[] = [];
-  let editing: string | null = null;
-  let form: { readonly id: string; readonly element: HTMLElement } | null = null;
+  const { api, target, strings, onFailure } = options;
+  const section = createChannelSection(options);
   const list = h("ul", { class: "mt-2 flex flex-col gap-1" });
   const element = h(
     "section",
@@ -330,42 +342,34 @@ function channelSection(options: ChannelSectionOptions): {
     h("h3", { class: "text-sm font-semibold" }, options.heading),
     options.hint ? h("p", { class: "mt-1 text-xs text-muted-foreground" }, options.hint) : null,
     list,
+    section.choices.length > 0
+      ? addChannel({
+          api,
+          target,
+          strings,
+          choices: section.choices,
+          onAdded: section.reload,
+          onFailure,
+        })
+      : null,
   );
-  const reload = () =>
-    api.channels(target).then(
-      (next) => {
-        channels = next;
-        options.onList?.(next);
-        draw();
-      },
-      (error: unknown) => {
-        if (options.optional && channelsRefused(error)) element.remove();
-        else fail(error);
-      },
-    );
   const editForm = (channel: Channel) => {
-    const connector = connectors.find((c) => c.kind === channel.kind);
-    const form = connector?.connect === "form" ? connector : undefined;
-    const fields = form ? channelEditFields(form) : [];
-    const values: Record<string, string | boolean> = { ...channelValues(fields, channel.config) };
-    const secrets = new Set(form?.secretFields ?? []);
-    const name = h("input", { class: fieldInput, maxlength: 100 });
-    name.value = channel.title;
+    const form = createEditChannel({
+      api,
+      target,
+      channel,
+      connector: section.connectorOf(channel),
+      onDone: section.edited,
+      onFailure,
+    });
     const enabled = h("input", {
       type: "checkbox",
       class: fieldCheckbox,
       "data-channel-enabled": "",
     });
     enabled.checked = channel.enabled;
-    const rows = fields.map((field) => ({
-      field,
-      row: fieldRow(
-        field,
-        strings,
-        values,
-        secrets.has(field.name) ? strings.secretKept : undefined,
-      ),
-    }));
+    enabled.addEventListener("change", () => form.setEnabled(enabled.checked));
+    const { name, rows, submit } = formFields(form, strings, { secrets: form.secrets });
     const cancel = h(
       "button",
       {
@@ -379,10 +383,7 @@ function channelSection(options: ChannelSectionOptions): {
       },
       strings.cancelEdit,
     );
-    cancel.addEventListener("click", () => {
-      editing = null;
-      draw();
-    });
+    cancel.addEventListener("click", () => section.edited(null));
     const edit = h(
       "form",
       {
@@ -390,19 +391,14 @@ function channelSection(options: ChannelSectionOptions): {
         "data-edit-channel": channel.id,
         class: "flex flex-col gap-2 rounded-md border border-border p-3",
       },
-      h(
-        "label",
-        { class: "flex flex-col gap-1 text-xs text-muted-foreground" },
-        strings.channelName,
-        name,
-      ),
+      name,
       h(
         "label",
         { class: "flex items-center gap-2 text-sm text-foreground" },
         enabled,
         strings.channelEnabled,
       ),
-      ...rows.map((r) => r.row.element),
+      ...rows,
       h(
         "div",
         { class: "flex gap-2" },
@@ -416,43 +412,15 @@ function channelSection(options: ChannelSectionOptions): {
     );
     edit.addEventListener("submit", (event) => {
       event.preventDefault();
-      const errors = form ? channelEditErrors(form, fields, { ...values }) : {};
-      for (const { field, row } of rows) row.showError(errors[field.name]);
-      if (Object.keys(errors).length > 0) return;
-      const title = name.value.trim();
-      api
-        .updateChannel(target, channel.id, {
-          ...(title ? { title } : {}),
-          enabled: enabled.checked,
-          ...(form ? { config: channelConfig(fields, { ...values }) } : {}),
-        })
-        .then((saved) => {
-          editing = null;
-          say(fill(strings.channelSaved, { title: saved.title }));
-          return reload();
-        }, fail);
+      submit();
     });
     return edit;
   };
-  /** The open edit form of `channel`, kept with its draft while the list is drawn again. */
-  const formOf = (channel: Channel) => {
-    if (form?.id !== channel.id) form = { id: channel.id, element: editForm(channel) };
-    return form.element;
-  };
-  const row = (channel: Channel) => {
-    const open = editing === channel.id;
-    const edit = actionButton(
-      strings.editChannel,
-      () => {
-        editing = open ? null : channel.id;
-        draw();
-      },
-      {
-        "data-channel-edit": "",
-        "aria-expanded": String(open),
-        [FOCUS_KEY_ATTR]: `edit:${channel.id}`,
-      },
-    );
+  let edited: { readonly id: string; readonly element: HTMLElement } | null = null;
+  const row = (channel: Channel, open: boolean) => {
+    if (open && edited?.id !== channel.id) edited = { id: channel.id, element: editForm(channel) };
+    const button = (name: string, label: string, onClick: () => void, attrs = {}) =>
+      actionButton(label, onClick, { ...attrs, [FOCUS_KEY_ATTR]: `${name}:${channel.id}` });
     return h(
       "li",
       {
@@ -474,109 +442,75 @@ function channelSection(options: ChannelSectionOptions): {
             ? null
             : h("span", { class: "ml-2 text-xs text-muted-foreground" }, strings.channelOff),
         ),
-        edit,
-        actionButton(
-          strings.testChannel,
-          () => {
-            api
-              .testChannel(target, channel.id)
-              .then(() => say(fill(strings.testSent, { title: channel.title })), fail);
-          },
-          { [FOCUS_KEY_ATTR]: `test:${channel.id}` },
-        ),
-        actionButton(
-          strings.removeChannel,
-          () => {
-            api.removeChannel(target, channel.id).then(reload, fail);
-          },
-          { [FOCUS_KEY_ATTR]: `remove:${channel.id}` },
-        ),
+        button("edit", strings.editChannel, () => section.toggleEdit(channel), {
+          "data-channel-edit": "",
+          "aria-expanded": String(open),
+        }),
+        button("test", strings.testChannel, () => section.test(channel)),
+        button("remove", strings.removeChannel, () => section.remove(channel)),
       ),
-      open ? formOf(channel) : null,
+      open ? edited?.element : null,
     );
   };
-  const draw = () => {
-    if (editing !== form?.id) form = null;
+  const draw = ({ channels, hidden, editing }: ChannelSectionSnapshot) => {
+    if (hidden) {
+      element.remove();
+      return;
+    }
+    if (editing !== edited?.id) edited = null;
     keepFocus(list, () =>
       list.replaceChildren(
         ...(channels.length === 0
           ? [h("li", { class: "text-sm text-muted-foreground" }, options.empty)]
-          : channels.map(row)),
+          : channels.map((channel) => row(channel, channel.id === editing))),
       ),
     );
   };
-  const choices = addableConnectors(connectors, target);
-  if (choices.length > 0) element.append(addChannel(options, choices, () => void reload()));
-  draw();
-  return { element, reload };
+  return { element, start: () => drawController(section, draw) };
 }
 
 /**
- * Add a channel: the connector, then its generated form (validated against its `configSchema`
- * before it is sent) or Connect (an OAuth connector: the browser goes to the backend's
- * `redirectUrl`).
+ * Add a channel: the connector, then its generated form or Connect (an OAuth connector). The form
+ * is made again when the connector changes and once a channel was added.
  */
 function addChannel(
-  { api, target, strings, fail }: ChannelSectionOptions,
-  choices: readonly Connector[],
-  added: () => void,
+  options: Parameters<typeof createAddChannel>[0] & { readonly strings: ShellStrings },
 ): HTMLElement {
+  const { target, choices, strings } = options;
+  const add = createAddChannel({
+    ...options,
+    onAdded: () => {
+      drawForm();
+      options.onAdded();
+    },
+  });
   const kindId = target === "user" ? "chlorofil-channel-kind" : "chlorofil-channel-kind-workspace";
-  const kindSelect = selectOf(
-    { id: kindId, class: fieldSelect },
-    choices.map((c) => ({ value: c.kind, label: c.title })),
-    choices[0]?.kind ?? "",
-  );
   const form = h("form", { novalidate: true, class: "flex flex-col gap-2" });
+  let submit = (): void => undefined;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submit();
+  });
   const drawForm = () => {
-    const connector = choices.find((c) => c.kind === kindSelect.value) ?? choices[0];
+    const { connector } = add.snapshot();
     if (!connector) return;
     if (connector.connect === "oauth") {
       const connect = primaryButton(fill(strings.connectChannel, { title: connector.title }), {
         "data-connect": connector.kind,
       });
-      connect.addEventListener("click", () => {
-        api
-          .connect(target, connector.kind, channelsReturnUrl())
-          .then((url) => location.assign(url), fail);
-      });
+      connect.addEventListener("click", add.connect);
       form.replaceChildren(h("div", {}, connect));
-      form.onsubmit = (event) => event.preventDefault();
+      submit = () => undefined;
       return;
     }
-    const fields = channelFields(connector);
-    const values: Record<string, string | boolean> = {};
-    const name = h("input", { class: fieldInput, maxlength: 100, placeholder: connector.title });
-    const rows = fields.map((field) => ({ field, row: fieldRow(field, strings, values) }));
+    const fields = formFields(add, strings, { placeholder: connector.title });
+    submit = fields.submit;
     form.replaceChildren(
-      h(
-        "label",
-        { class: "flex flex-col gap-1 text-xs text-muted-foreground" },
-        strings.channelName,
-        name,
-      ),
-      ...rows.map((r) => r.row.element),
+      fields.name,
+      ...fields.rows,
       primaryButton(strings.addChannel, {}, "submit"),
     );
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      const formValues: ChannelFormValues = { ...values };
-      const errors = channelErrors(connector, fields, formValues);
-      for (const { field, row } of rows) row.showError(errors[field.name]);
-      if (Object.keys(errors).length > 0) return;
-      api
-        .addChannel(target, {
-          kind: connector.kind,
-          ...(name.value.trim() ? { title: name.value.trim() } : {}),
-          config: channelConfig(fields, formValues),
-        })
-        .then(() => {
-          drawForm();
-          added();
-        }, fail);
-    };
   };
-  kindSelect.addEventListener("change", drawForm);
   drawForm();
   return h(
     "div",
@@ -585,243 +519,251 @@ function addChannel(
       class: "mt-3 flex flex-col gap-2 rounded-md border border-border p-3",
     },
     h("label", { for: kindId, class: "text-xs text-muted-foreground" }, strings.channelKind),
-    kindSelect,
+    selectOf(
+      { id: kindId, class: fieldSelect },
+      choices.map((c) => ({ value: c.kind, label: c.title })),
+      choices[0]?.kind ?? "",
+      (kind) => {
+        add.chooseKind(kind);
+        add.setTitle("");
+        drawForm();
+      },
+    ),
     form,
   );
 }
 
+/** The preferences matrix; its boxes stay while its rows and columns do. */
+function preferenceMatrix(
+  settings: NotificationSettingsController,
+  strings: ShellStrings,
+  seenKinds: readonly string[],
+) {
+  const element = h("div", { class: "mt-2 overflow-x-auto" });
+  let boxes: { readonly box: HTMLInputElement; readonly kind: string; readonly id: string }[] = [];
+  let drawn = "";
+  const draw = ({ prefs, columns }: NotificationSettingsSnapshot) => {
+    const kinds = preferenceKinds(prefs, seenKinds);
+    const key = JSON.stringify([columns, kinds]);
+    if (key !== drawn) {
+      drawn = key;
+      boxes = [];
+      element.replaceChildren(
+        h(
+          "table",
+          { class: "w-full border-collapse text-sm" },
+          h(
+            "thead",
+            {},
+            h(
+              "tr",
+              {},
+              h("th"),
+              ...columns.map((c) =>
+                h(
+                  "th",
+                  { scope: "col", class: "px-2 py-1 text-xs font-medium text-muted-foreground" },
+                  c.title,
+                ),
+              ),
+            ),
+          ),
+          h(
+            "tbody",
+            {},
+            ...kinds.map((kind) =>
+              h(
+                "tr",
+                { "data-pref-kind": kind },
+                h(
+                  "th",
+                  { scope: "row", class: "py-1 pr-2 text-left font-normal" },
+                  kindLabel(strings, kind),
+                ),
+                ...columns.map(({ id, title }) => {
+                  const box = h("input", {
+                    type: "checkbox",
+                    class: fieldCheckbox,
+                    "data-pref-channel": id,
+                    "aria-label": `${kindLabel(strings, kind)} · ${title}`,
+                  });
+                  box.addEventListener("change", () =>
+                    settings.setPreference(kind, id, box.checked),
+                  );
+                  boxes.push({ box, kind, id });
+                  return h("td", { class: "px-2 py-1 text-center" }, box);
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    for (const { box, kind, id } of boxes) box.checked = preferenceOf(prefs, kind, id) === "on";
+  };
+  return { element, draw };
+}
+
+/** What the push section shows in `state`. */
+function pushControls(
+  settings: NotificationSettingsController,
+  strings: ShellStrings,
+  state: NotificationSettingsSnapshot["push"],
+): HTMLElement[] {
+  switch (state) {
+    case "unavailable":
+      return [h("span", { class: "text-muted-foreground" }, strings.pushUnavailable)];
+    case "denied":
+      return [h("span", { class: "text-muted-foreground" }, strings.pushDenied)];
+    case "on":
+      return [
+        h("span", {}, strings.pushOn),
+        actionButton(strings.pushDisable, settings.disablePush),
+      ];
+    case "off": {
+      const enable = primaryButton(strings.pushEnable, { "data-push-enable": "" }, "button", "");
+      enable.addEventListener("click", settings.enablePush);
+      return [enable];
+    }
+    default:
+      return [];
+  }
+}
+
+/** One watched card with Stop watching. */
+function watchRow(row: WatchRow, strings: ShellStrings, stopWatching: () => void): HTMLElement {
+  const note = (shown: boolean, tone: string, text: string) =>
+    shown ? h("span", { class: `ml-2 text-xs ${tone}` }, text) : null;
+  return h(
+    "li",
+    {
+      "aria-label": row.title,
+      "data-watch": row.cardId,
+      "data-watch-subtree": row.subtree ? "" : null,
+      "data-watch-inaccessible": row.inaccessible ? "" : null,
+      class: "flex items-center gap-2 py-1",
+    },
+    h(
+      "span",
+      { class: "min-w-0 flex-1 truncate text-sm" },
+      row.title,
+      note(row.subtree, "text-muted-foreground", strings.watchingSubtree),
+      note(row.inaccessible, "text-destructive", strings.watchingInaccessible),
+    ),
+    actionButton(strings.unwatch, stopWatching, {
+      "data-watch-stop": "",
+      [FOCUS_KEY_ATTR]: row.cardId,
+    }),
+  );
+}
+
 /**
- * The Notifications settings sheet: the user's channels, the workspace's (for an owner of the
- * root, or below L4 while the backend lists them), preferences, push, the watched cards (read again
- * on open, redrawn on every change; Stop watching through `workspace.watch`). Every request goes to
- * `api`; failures show in the sheet.
+ * The Notifications settings sheet (notificationSettingsController.ts): the user's channels, the
+ * workspace's (for an owner of the root, or below L4 while the backend lists them), preferences,
+ * the watched cards and push.
  */
 export function openNotificationSettings(
   host: Element,
-  { strings, store, registry }: SheetSources,
+  context: ShellContext,
   api: NotificationsApi,
   seenKinds: readonly string[],
 ): Modal {
-  const connectors = api.connectors();
-  const vapid = api.vapidPublicKey();
-  let channels: readonly Channel[] = [];
-  let prefs: NotificationPreferences = DEFAULT_PREFERENCES;
+  const { strings } = context.config;
+  const settings = createNotificationSettingsController(context, api);
+  const watching = createWatchingController(context, api);
   const failure = h("p", { role: "alert", class: "text-sm text-destructive", hidden: true });
   const status = h("p", {
     "aria-live": "polite",
     "data-settings-status": "",
     class: "text-sm text-muted-foreground",
   });
-  const fail = (error: unknown) => {
-    failure.hidden = false;
-    failure.textContent = fill(strings.settingsFailed, { message: messageOf(error) });
-  };
-  const say = (text: string) => (status.textContent = text);
-
-  const user = channelSection({
+  const channels = {
     api,
-    target: "user",
-    connectors,
+    connectors: settings.connectors,
     strings,
+    onStatus: settings.setStatus,
+    onFailure: settings.fail,
+  };
+  const user = channelSection({
+    ...channels,
+    target: "user",
     heading: strings.channelsHeading,
     empty: strings.channelsEmpty,
-    onList: (list) => {
-      channels = list;
-      drawMatrix();
-    },
-    say,
-    fail,
+    optional: false,
+    onList: settings.setChannels,
   });
-  const rootRole = selectRole(store.getState(), ROOT_ID);
+  const { rootRole } = settings.snapshot();
   const team =
     rootRole === undefined || rootRole === "owner"
       ? channelSection({
-          api,
+          ...channels,
           target: "workspace",
-          connectors,
-          strings,
           heading: strings.workspaceChannelsHeading,
           hint: strings.workspaceChannelsHint,
           empty: strings.workspaceChannelsEmpty,
           optional: rootRole === undefined,
-          say,
-          fail,
         })
       : null;
 
-  const matrix = h("div", { class: "mt-2 overflow-x-auto" });
-  function drawMatrix(): void {
-    const columns = preferenceChannels(strings, connectors, channels);
-    const head = h(
-      "tr",
-      {},
-      h("th"),
-      ...columns.map((c) =>
-        h(
-          "th",
-          { scope: "col", class: "px-2 py-1 text-xs font-medium text-muted-foreground" },
-          c.title,
-        ),
-      ),
-    );
-    const rows = preferenceKinds(prefs, seenKinds).map((kind) =>
-      h(
-        "tr",
-        { "data-pref-kind": kind },
-        h(
-          "th",
-          { scope: "row", class: "py-1 pr-2 text-left font-normal" },
-          kindLabel(strings, kind),
-        ),
-        ...columns.map((c) => {
-          const box = h("input", {
-            type: "checkbox",
-            class: fieldCheckbox,
-            "data-pref-channel": c.id,
-            "aria-label": `${kindLabel(strings, kind)} · ${c.title}`,
-          });
-          box.checked = preferenceOf(prefs, kind, c.id) === "on";
-          box.addEventListener("change", () => {
-            prefs = withPreference(prefs, kind, c.id, box.checked ? "on" : "off");
-          });
-          return h("td", { class: "px-2 py-1 text-center" }, box);
-        }),
-      ),
-    );
-    matrix.replaceChildren(
-      h(
-        "table",
-        { class: "w-full border-collapse text-sm" },
-        h("thead", {}, head),
-        h("tbody", {}, ...rows),
-      ),
-    );
-  }
+  const matrix = preferenceMatrix(settings, strings, seenKinds);
   const digest = selectOf(
     { class: fieldSelect },
-    (["instant", "hourly", "daily"] as const).map((value) => ({
-      value,
-      label: strings.digestOptions[value],
-    })),
+    DIGESTS.map((value) => ({ value, label: strings.digestOptions[value] })),
     "instant",
-    (next) => {
-      prefs = { ...prefs, digest: next };
-    },
+    settings.setDigest,
   );
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const from = h("input", { type: "time", class: fieldInput });
-  const to = h("input", { type: "time", class: fieldInput });
-  const tz = h("input", { class: cn(fieldInput, "w-40"), placeholder: zone });
+  const quiet = {
+    start: h("input", { type: "time", class: fieldInput }),
+    end: h("input", { type: "time", class: fieldInput }),
+    tz: h("input", { class: cn(fieldInput, "w-40"), placeholder: settings.zone }),
+  };
+  const quietInputs = Object.entries(quiet) as [keyof typeof quiet, HTMLInputElement][];
+  for (const [, input] of quietInputs) {
+    input.addEventListener("input", () =>
+      settings.setQuiet({
+        start: quiet.start.value,
+        end: quiet.end.value,
+        tz: quiet.tz.value,
+      }),
+    );
+  }
   const save = primaryButton(
     strings.savePreferences,
     { "data-save-preferences": "" },
     "button",
     "",
   );
-  save.addEventListener("click", () => {
-    const quietHours = { start: from.value, end: to.value, tz: tz.value };
-    api.setPreferences(preferencesToSave({ ...prefs, quietHours }, zone)).then((saved) => {
-      prefs = saved;
-      say(strings.preferencesSaved);
-    }, fail);
-  });
+  save.addEventListener("click", settings.savePrefs);
   const label = (text: string, input: HTMLElement) =>
     h("label", { class: "flex flex-col gap-1 text-xs text-muted-foreground" }, text, input);
-
   const push = h("div", { class: "mt-2 flex items-center gap-3 text-sm" });
-  const drawPush = (state: "on" | "off" | "denied" | "unavailable") => {
-    if (state === "unavailable" || state === "denied") {
-      push.replaceChildren(
-        h(
-          "span",
-          { class: "text-muted-foreground" },
-          state === "denied" ? strings.pushDenied : strings.pushUnavailable,
-        ),
-      );
-      return;
+  let shownPush: NotificationSettingsSnapshot["push"] | undefined;
+  const draw = (view: NotificationSettingsSnapshot) => {
+    failure.hidden = view.failure === null;
+    showText(failure, view.failure ?? "");
+    showText(status, view.status);
+    matrix.draw(view);
+    digest.value = view.prefs.digest;
+    for (const [part, input] of quietInputs) {
+      const value = view.prefs.quietHours?.[part] ?? "";
+      if (input.value !== value) input.value = value;
     }
-    if (state === "on") {
-      push.replaceChildren(
-        h("span", {}, strings.pushOn),
-        actionButton(strings.pushDisable, () => {
-          unsubscribePush()
-            .then((endpoint) => (endpoint ? api.removePushSubscription(endpoint) : undefined))
-            .then(() => drawPush("off"), fail);
-        }),
-      );
-      return;
-    }
-    const enable = primaryButton(strings.pushEnable, { "data-push-enable": "" }, "button", "");
-    enable.addEventListener("click", () => {
-      if (!vapid) return;
-      subscribePush(vapid)
-        .then(async (outcome) => {
-          if (outcome.state !== "subscribed") {
-            drawPush(outcome.state);
-            return;
-          }
-          await api.addPushSubscription(outcome.subscription);
-          drawPush("on");
-          say(strings.pushOn);
-        })
-        .catch(fail);
-    });
-    push.replaceChildren(enable);
+    if (view.push === shownPush) return;
+    shownPush = view.push;
+    push.replaceChildren(...pushControls(settings, strings, view.push));
   };
-  void readPushState(vapid, drawPush, fail);
 
   const watchList = h("ul", { class: "mt-2 flex flex-col gap-1" });
-  const drawWatches = () => {
-    const rows = watchRows(api.watches.get(), store.getState().tree, strings);
-    watchList.replaceChildren(
-      ...(rows.length === 0
-        ? [h("li", { class: "text-sm text-muted-foreground" }, strings.watchingEmpty)]
-        : rows.map((row) =>
-            h(
-              "li",
-              {
-                "aria-label": row.title,
-                "data-watch": row.cardId,
-                "data-watch-subtree": row.subtree ? "" : null,
-                "data-watch-inaccessible": row.inaccessible ? "" : null,
-                class: "flex items-center gap-2 py-1",
-              },
-              h(
-                "span",
-                { class: "min-w-0 flex-1 truncate text-sm" },
-                row.title,
-                ...(row.subtree
-                  ? [
-                      h(
-                        "span",
-                        { class: "ml-2 text-xs text-muted-foreground" },
-                        strings.watchingSubtree,
-                      ),
-                    ]
-                  : []),
-                ...(row.inaccessible
-                  ? [
-                      h(
-                        "span",
-                        { class: "ml-2 text-xs text-destructive" },
-                        strings.watchingInaccessible,
-                      ),
-                    ]
-                  : []),
-              ),
-              actionButton(
-                strings.unwatch,
-                () => {
-                  void registry.callTool(WATCH_TOOL, { cardId: row.cardId, watching: false }, "ui");
-                },
-                { "data-watch-stop": "" },
-              ),
-            ),
-          )),
+  const drawWatches = (rows: readonly WatchRow[]) =>
+    keepFocus(watchList, () =>
+      watchList.replaceChildren(
+        ...(rows.length === 0
+          ? [h("li", { class: "text-sm text-muted-foreground" }, strings.watchingEmpty)]
+          : rows.map((row) =>
+              watchRow(row, strings, () => void watching.stopWatching(row.cardId)),
+            )),
+      ),
     );
-  };
-  const offWatches = api.watches.subscribe(drawWatches);
-  drawWatches();
 
   const section = (name: string, title: string, ...children: HTMLElement[]) =>
     h(
@@ -836,11 +778,11 @@ export function openNotificationSettings(
     failure,
     status,
     user.element,
-    team?.element ?? null,
+    team?.element,
     section(
       "preferences",
       strings.preferencesHeading,
-      matrix,
+      matrix.element,
       h(
         "div",
         { class: "mt-3 flex flex-wrap items-end gap-3" },
@@ -849,9 +791,9 @@ export function openNotificationSettings(
           "fieldset",
           { class: "flex items-end gap-2" },
           h("legend", { class: "text-xs text-muted-foreground" }, strings.quietHours),
-          label(strings.quietFrom, from),
-          label(strings.quietTo, to),
-          label(strings.quietZone, tz),
+          label(strings.quietFrom, quiet.start),
+          label(strings.quietTo, quiet.end),
+          label(strings.quietZone, quiet.tz),
         ),
         save,
       ),
@@ -859,7 +801,6 @@ export function openNotificationSettings(
     section("watching", strings.watchingHeading, watchList),
     section("push", strings.pushHeading, push),
   );
-  drawMatrix();
   const sheet = openSheet(
     host,
     strings.notificationSettingsTitle,
@@ -867,17 +808,13 @@ export function openNotificationSettings(
     body,
     "notifications",
   );
-  sheet.dialog.addEventListener("close", offWatches, { once: true });
-  void api.watches.refresh();
-  void user.reload();
-  void team?.reload();
-  api.preferences().then((loaded) => {
-    prefs = loaded;
-    digest.value = loaded.digest;
-    from.value = loaded.quietHours?.start ?? "";
-    to.value = loaded.quietHours?.end ?? "";
-    tz.value = loaded.quietHours?.tz ?? "";
-    drawMatrix();
-  }, fail);
+  for (const stop of [
+    drawController(settings, draw),
+    drawController(watching, drawWatches),
+    user.start(),
+    team?.start(),
+  ]) {
+    if (stop) sheet.whenClosed(stop);
+  }
   return sheet;
 }

@@ -28,6 +28,7 @@ import {
   pickTenant,
   tenantChoices,
 } from "@/shell-common/tenancy";
+import { drawController } from "./drawController";
 
 /**
  * The tenant picker (decision 317): a labelled `select` following the tenants, a choice a
@@ -202,16 +203,7 @@ export function membersPanel(
     element.replaceChildren(...parts);
     if (focused) email.focus();
   };
-  draw(controller.snapshot());
-  const offView = controller.subscribe(() => draw(controller.snapshot()));
-  const stopController = controller.start();
-  return {
-    element,
-    stop: () => {
-      offView();
-      stopController();
-    },
-  };
+  return { element, stop: drawController(controller, draw) };
 }
 
 /**

@@ -11,13 +11,8 @@ import { createMemo, createSignal, onCleanup } from "solid-js";
 import { type CardNode, selectDisplayNumber, selectNode } from "@/core";
 import { useControllerSnapshot, useWorkspace } from "@/bindings/solid";
 import { zoomMotion } from "@/shell-common/classes";
-import {
-  firstPaintTiles,
-  firstRenderTiles,
-  focusStageHeading,
-  focusWhenShown,
-  tileSelector,
-} from "@/shell-common/stageHeading";
+import { firstPaintTiles, firstRenderTiles } from "@/shell-common/stageHeading";
+import { stageMoves } from "@/shell-common/stageMoves";
 import { watch, watchPre } from "./reactive";
 import type { SolidShell } from "./shell";
 
@@ -50,6 +45,7 @@ export function useStage(
   });
   const [tileLimit, setTileLimit] = createSignal(Number.POSITIVE_INFINITY);
   let lift = 0;
+  const moves = stageMoves(main, body);
   watchPre(
     () => snapshot().focusId,
     () => {
@@ -75,26 +71,7 @@ export function useStage(
           setTileLimit(Number.POSITIVE_INFINITY);
         });
       });
-      stage.settle({
-        toTop: () => body()?.scrollTo({ top: 0 }),
-        toHeading: () => {
-          focusStageHeading();
-        },
-        toTile: (target, current) => {
-          const frame = main();
-          if (!frame) {
-            focusStageHeading();
-            return;
-          }
-          const find = (id: string) => frame.querySelector<HTMLElement>(tileSelector(id, "any"));
-          focusWhenShown(frame, () => find(target.left) ?? find(target.thumbnail), {
-            current,
-            fallback: () => {
-              focusStageHeading();
-            },
-          });
-        },
-      });
+      stage.settle(moves);
     },
   );
   return {

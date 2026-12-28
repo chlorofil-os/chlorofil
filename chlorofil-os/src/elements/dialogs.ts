@@ -1,13 +1,6 @@
 /**
- * The Web Components shell's dialogs, drawn from the dialog queue's controller
- * (shell-common/dialogController.ts `drawDialogs`): the delete and Empty trash confirmations
- * (spec 05-shell §4.6), the import's confirmation (with more than one workspace, "Import as new
- * workspace" or "Replace current workspace", decision 108) and failure notice (spec
- * 06-persistence-sync §3), the copy-link fallback and the Share dialog (spec 06-persistence-sync
- * §9.3), Settings (spec 05-shell §4.4), History, the card picker (spec 05-shell §4.5,
- * 04-facts-query §6), the inbox and Notifications settings sheets (spec 05-shell §5) and the
- * registry's confirmation (spec 07-commands §4). Each is a native modal `<dialog>` in the shell's
- * frame; the answers go back to the controller.
+ * The Web Components shell's dialogs: one drawer per slot of the dialog queue
+ * (dialogController.ts `drawDialogs`), each a native modal `<dialog>` in the shell's frame.
  */
 import { type CardId, type ContextHost, selectTrashItems } from "@/core";
 import type { NotificationsApi } from "@/core/browser/services";
@@ -31,6 +24,7 @@ import type { InboxController } from "@/shell-common/inboxController";
 import { type ConfirmWording, emptyTrashConfirm, type ShellStrings } from "@/shell-common/strings";
 import { h, type IconResolver } from "@/shell-common/dom";
 import { openSettingsDialog, openShareFallback } from "./cardDialogs";
+import { openConflictDialog } from "./conflicts";
 import { openToolConfirm } from "./confirm";
 import { openInboxSheet, openNotificationSettings } from "./notifications";
 import { openPicker } from "./picker";
@@ -50,6 +44,8 @@ interface DialogSources {
   readonly viewHost: (id: CardId) => ContextHost | undefined;
   /** The adapter's share API at L4 (spec 06-persistence-sync §9.3); null below. */
   readonly share: ShareApi | null;
+  /** Settles a listed conflict (spec 06-persistence-sync §7). */
+  readonly resolveConflict: (id: CardId, keep: "mine" | "theirs") => void;
   /** The inbox (its model and rules) behind the bell. */
   readonly inbox: InboxController;
   /** The notifications API the settings sheet talks to, while the backend offers one. */
@@ -59,9 +55,8 @@ interface DialogSources {
 /** Draws `sources.dialogs`' open slots until the returned stop. */
 export function drawShellDialogs(sources: DialogSources): () => void {
   const { context, host, dialogs, iconResolver } = sources;
-  const { store, registry, config } = context;
+  const { store, config } = context;
   const { strings } = config;
-  const sheetSources = { store, registry, strings, iconResolver };
 
   const confirmImport = (pending: PendingImport): Modal => {
     if (sources.importAsNew) {
@@ -100,16 +95,13 @@ export function drawShellDialogs(sources: DialogSources): () => void {
     shareFallback: (url) => openShareFallback(host, strings, url),
     share: (cardId) => {
       const { share } = sources;
-      return share ? openShareDialog(host, { store, registry, strings, share }, cardId) : null;
+      return share ? openShareDialog(host, context, share, cardId) : null;
     },
     settings: (id) =>
-      openSettingsDialog(
-        host,
-        { store, registry, config, viewHost: sources.viewHost, iconResolver },
-        id,
-      ),
-    history: (id) => openHistoryDialog(host, sheetSources, id),
-    picker: (request) => openPicker(host, sheetSources, request),
+      openSettingsDialog(host, { ...context, viewHost: sources.viewHost, iconResolver }, id),
+    history: (id) => openHistoryDialog(host, context, id),
+    picker: (request) => openPicker(host, context, iconResolver, request),
+    conflicts: () => openConflictDialog(host, store, strings, sources.resolveConflict),
     sheet: (name) => {
       const { model } = sources.inbox.snapshot();
       if (name === "inbox")
@@ -117,7 +109,7 @@ export function drawShellDialogs(sources: DialogSources): () => void {
       const api = sources.notifications();
       if (!api) return null;
       const seen = model?.get().items.map((n) => n.kind) ?? [];
-      return openNotificationSettings(host, sheetSources, api, seen);
+      return openNotificationSettings(host, context, api, seen);
     },
     confirm: (request) => openToolConfirm(host, store, config, request, dialogs.answerConfirm),
   };

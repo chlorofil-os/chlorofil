@@ -1,118 +1,38 @@
-import { type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
-import { type CardId, selectLocation } from "@/core";
-import type { PickerRequest } from "@/shell-common/tools/ui";
-import type { CardActions } from "@/components/cardActions";
-import { typeIconFor } from "@/components/typeIcon";
+import { useId, useRef, useState } from "react";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/react";
+import { resolveIcon } from "@/components/icons";
 import { Button, Modal } from "@/components/ui";
-import { fieldInput, focusRing, scrollArea } from "@/shell-common/classes";
-import {
-  filterPickerRows,
-  nextEnabled,
-  pickerCall,
-  pickerKeyTarget,
-  pickerLit,
-  pickerReasons,
-  pickerRows,
-  pickerTitle,
-  PICKER_MODES,
-  type PickerMode,
-} from "@/shell-common/picker";
-import { useCommandRegistry, useUiCall, useWorkspaceTree } from "@/bindings/react";
 import { cn } from "@/lib/cn";
-import { resultText } from "@/shell-common/strings";
+import { fieldInput, focusRing, scrollArea } from "@/shell-common/classes";
+import type { ShellContext } from "@/shell-common/controller";
+import { PICKER_MODES } from "@/shell-common/picker";
+import { createPickerController } from "@/shell-common/pickerController";
+import type { PickerRequest } from "@/shell-common/tools/ui";
 
 /**
- * The Move picker (spec 05-shell §4.5), the touch and keyboard path for moving: a dialog listing
- * every card as an indented tree, each disabled with its reason where the card cannot go (itself
- * and cards inside it, types that do not accept it, links, and in Move mode its current parent,
- * `alreadyThere`). Choosing one appends the card there as its last child (`workspace.card.move`);
- * focus does not move. The Move / Copy toggle (a radio group, arrow keys switch) copies instead
- * (`workspace.card.copy`; the card itself and cards inside it are then allowed). In link mode (spec
- * 04-facts-query §6, no toggle) the chosen card becomes the target of a new link under `parentId`;
- * choosing a link card links to its target. A filter field (APG combobox) narrows the list to
- * titles containing its text, shown flat with their location; Up/Down, Home/End move over enabled
- * rows only, Enter chooses. One row is lit (`pickerLit`): the hovered one, else the active one; a
- * pointer move over an enabled row makes it active. A lit disabled row shows its reason inline, and
- * choosing it puts the reason in the dialog's live line. Worded by the shell's `strings`.
+ * The Move picker (spec 05-shell §4.5; pickerController.ts), the touch and keyboard path for
+ * moving, copying and linking a card: the Move / Copy toggle (a radio group; none in link mode), a
+ * filter field (APG combobox, which keeps the focus) and every card as an indented tree. A lit
+ * disabled row shows its reason inline, and choosing it puts the reason in the dialog's live line.
  */
 export function MovePicker({
+  shell,
   request,
-  actions,
   onClose,
 }: {
+  shell: ShellContext;
   request: PickerRequest;
-  actions: CardActions;
   onClose: () => void;
 }) {
-  const tree = useWorkspaceTree();
-  const registry = useCommandRegistry();
-  const call = useUiCall();
-  const { strings } = actions.config;
-  const [mode, setMode] = useState<PickerMode>(request.mode);
-  const [query, setQuery] = useState("");
-  const [error, setError] = useState("");
-  const [hover, setHover] = useState<number | null>(null);
+  const { strings } = shell.config;
+  const [picker] = useState(() => createPickerController(shell, request, onClose));
+  useControllerStart(picker);
+  const { mode, query, error, title, rows, active, lit } = useControllerSnapshot(picker);
   const titleId = useId();
   const listId = useId();
   const optionId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const modeRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const all = useMemo(() => pickerRows(tree), [tree]);
-  const needle = query.trim().toLowerCase();
-  const rows = filterPickerRows(all, needle);
-  const reasons = pickerReasons(registry, strings, tree, request, mode, rows);
-  const first = nextEnabled(reasons, 0, 1, 0);
-  const [picked, setPicked] = useState<CardId | null>(null);
-  const pickedAt = rows.findIndex((r) => r.node.id === picked);
-  const activeIndex = pickedAt >= 0 && reasons[pickedAt] === null ? pickedAt : first;
-  const activeRow = rows[activeIndex];
-  const title = pickerTitle(strings, tree, request, mode);
-
-  const choose = (index: number) => {
-    const row = rows[index];
-    const reason = reasons[index];
-    if (!row) return;
-    if (reason) {
-      setError(reason);
-      return;
-    }
-    const { tool, args } = pickerCall(request, mode, row.node.id);
-    void call(tool, args).then((result) => {
-      if (result.isError) setError(resultText(strings, result) ?? "");
-      else onClose();
-    });
-  };
-
-  const show = (index: number) => {
-    const row = rows[index];
-    if (!row) return;
-    setPicked(row.node.id);
-    setHover(null);
-    setError("");
-    document.getElementById(`${optionId}-${index}`)?.scrollIntoView({ block: "nearest" });
-  };
-
-  const onInputKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    const target = pickerKeyTarget(reasons, activeIndex, e.key);
-    if (target !== undefined) {
-      e.preventDefault();
-      show(target);
-      return;
-    }
-    if (e.key === "Enter") {
-      e.preventDefault();
-      choose(activeIndex);
-    }
-  };
-
-  const onModeKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
-    e.preventDefault();
-    const next = mode === "move" ? "copy" : "move";
-    setMode(next);
-    setError("");
-    modeRefs.current[PICKER_MODES.indexOf(next)]?.focus();
-  };
 
   return (
     <Modal
@@ -143,11 +63,13 @@ export function MovePicker({
                 role="radio"
                 aria-checked={mode === value}
                 tabIndex={mode === value ? 0 : -1}
-                onClick={() => {
-                  setMode(value);
-                  setError("");
+                onClick={() => picker.setMode(value)}
+                onKeyDown={(e) => {
+                  const next = picker.modeKey(e.key);
+                  if (!next) return;
+                  e.preventDefault();
+                  modeRefs.current[PICKER_MODES.findIndex((m) => m === next)]?.focus();
                 }}
-                onKeyDown={onModeKey}
                 className={cn(
                   "rounded-sm px-3 py-1 text-sm font-medium transition-colors",
                   focusRing,
@@ -169,72 +91,61 @@ export function MovePicker({
           aria-expanded="true"
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={activeRow ? `${optionId}-${activeIndex}` : undefined}
+          aria-activedescendant={rows[active] ? `${optionId}-${active}` : undefined}
           placeholder={strings.pickerFilter}
           spellCheck={false}
           value={query}
-          onChange={(e) => {
-            setQuery(e.currentTarget.value);
-            setPicked(null);
-            setError("");
+          onChange={(e) => picker.setQuery(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            const { handled, shown } = picker.key(e.key);
+            if (handled) e.preventDefault();
+            if (shown === undefined) return;
+            document.getElementById(`${optionId}-${shown}`)?.scrollIntoView({ block: "nearest" });
           }}
-          onKeyDown={onInputKey}
           className={cn(fieldInput, "w-full shrink-0")}
         />
         <div
           id={listId}
           role="listbox"
           aria-label={strings.pickerList}
-          onMouseLeave={() => setHover(null)}
+          onMouseLeave={() => picker.hover(null)}
           className={cn(
             "min-h-0 flex-1 overflow-y-auto rounded-sm border border-border py-1",
             scrollArea,
           )}
         >
-          {rows.map(({ node, depth }, i) => {
-            const Icon = typeIconFor(node);
-            const reason = reasons[i] ?? null;
-            const location = selectLocation(tree, node.id);
-            const lit = i === pickerLit(activeIndex, hover);
-            const shown = reason !== null && lit;
+          {rows.map((row, i) => {
+            const Icon = resolveIcon(row.icon);
+            const { reason, location } = row;
             return (
               <div
-                key={node.id}
+                key={row.id}
                 id={`${optionId}-${i}`}
                 role="option"
-                aria-selected={i === activeIndex}
+                aria-selected={i === active}
                 aria-disabled={reason !== null ? "true" : undefined}
-                aria-label={
-                  location ? `${node.title} ${strings.pickerRowIn} ${location}` : node.title
-                }
+                aria-label={row.label}
                 aria-description={reason ?? undefined}
                 title={reason ?? undefined}
-                data-picker-id={node.id}
-                onPointerMove={() => {
-                  if (hover === i) return;
-                  setHover(i);
-                  if (reason === null) setPicked(node.id);
-                }}
+                data-picker-id={row.id}
+                onPointerMove={() => picker.hover(i)}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  if (reason === null) setPicked(node.id);
-                  choose(i);
-                }}
-                style={{ paddingLeft: 12 + (needle ? 0 : depth * 16) }}
+                onClick={() => picker.click(i)}
+                style={{ paddingLeft: row.indent }}
                 className={cn(
                   "flex min-h-8 cursor-default items-center gap-2 py-1 pr-3 text-sm [@media(pointer:coarse)]:min-h-11",
-                  lit && "bg-accent",
+                  i === lit && "bg-accent",
                   reason !== null ? "text-muted-foreground" : "text-foreground",
                 )}
               >
                 <Icon size={16} aria-hidden="true" className="shrink-0 text-muted-foreground" />
-                <span className="min-w-0 truncate">{node.title}</span>
-                {needle && location ? (
+                <span className="min-w-0 truncate">{row.title}</span>
+                {location ? (
                   <span className="min-w-0 shrink truncate text-xs text-muted-foreground">
                     {location}
                   </span>
                 ) : null}
-                {shown ? (
+                {reason !== null && i === lit ? (
                   <span data-picker-reason="" className="ml-auto shrink-0 text-xs italic">
                     {reason}
                   </span>

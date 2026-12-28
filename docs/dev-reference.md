@@ -289,7 +289,10 @@ job once the others pass.
   (`switcherView.ts`), and the controllers of the card picker, Share, Manage workspaces, History,
   field rows and Notification settings (`pickerController.ts`, `shareController.ts`,
   `manageWorkspacesController.ts`, `historyController.ts`, `fieldRowController.ts`,
-  `notificationSettingsController.ts`, `channelsController.ts`).
+  `notificationSettingsController.ts`, `channelsController.ts`), and the DOM wiring: the view host
+  (`viewHost.ts`), the panel and its tree (`panelPage.ts`, `navTree.ts`), menus (`menuSession.ts`,
+  `contextMenu.ts`), the tab strip (`tabStrip.ts`), layouts (`layoutEvents.ts`, `tableCells.ts`,
+  `childIcons.ts`, `keptGrid.ts`) and stage parts (`stageMoves.ts`, `crumbRow.ts`, `dockResize.ts`).
 - `shells/svelte/` — the native Svelte shell: the Vue
   shell's parts as Svelte 5 runes components on the shell-common controllers through
   `bindings/svelte.ts`, their logic in typed `.svelte.ts` modules of the same names

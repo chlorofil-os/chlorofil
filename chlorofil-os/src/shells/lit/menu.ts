@@ -1,24 +1,13 @@
 /**
- * The Lit shell's menus (spec 05-shell §3.2, 10-shell-conformance §3.5), as the Solid shell's
- * menu.ts, `PopupMenu` and `MenuEntries`: `<chlorofil-lit-menu>`, one open menu (WAI-ARIA APG
- * menu pattern) on the menus' controller (shell-common/menuController.ts: keys, choosing, the
- * submenu, where focus goes), a `role="menu"` manual popover in the top layer (decision 184)
- * under its anchor by CSS anchor positioning or at the pointer, at most 60vh tall unless
- * `fitBelow`, its entries (items with their role, `aria-checked`, `aria-current`, a refused
- * item's `aria-disabled` with the reason as `aria-description` and tooltip, `aria-keyshortcuts`, a
- * submenu's `aria-haspopup` and `aria-expanded`; separators, labelled groups, the workspace menu's
- * columns and save status line) kept by key. A menu takes its props once, when it connects
- * (closing clears the state an owner draws it from before focus returns); only
- * `entries` is read live. `popupMenu` renders one moved into the shell root or the modal holding
- * its anchor (`menuHost`, element.ts `movedInto`), whose clearing leaves an exit copy that fades
- * out. A press outside it (not on its opener or its submenu) closes it. `MenuButton` is a menu
- * button's state (APG), a reactive controller of its owner.
+ * The Lit shell's menus: `popupMenu` renders one open menu (`<chlorofil-lit-menu>`) moved into the
+ * shell root or the modal holding its anchor, and `MenuButton` is a menu button's state. The rules
+ * are shell-common/menuSession.ts. A menu takes its props once, when it connects (closing clears the
+ * state an owner draws it from before focus returns); only `entries` is read live.
  */
 import {
   html,
   nothing,
   type PropertyDeclarations,
-  type ReactiveController,
   type ReactiveControllerHost,
   type TemplateResult,
 } from "lit";
@@ -27,8 +16,6 @@ import { repeat } from "lit/directives/repeat.js";
 import { ControllerState } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import {
-  menuAnchored,
-  menuFitBelow,
   menuGroupLabel,
   menuItem,
   menuItemCheck,
@@ -39,39 +26,31 @@ import {
   menuItemLabel,
   menuItemTone,
   menuNote,
-  menuPopup,
   menuSeparator,
-  menuSubmenu,
   menuSyncStatus,
   workspaceMenuGrid,
   workspaceMenuNextColumn,
 } from "@/shell-common/classes";
+import type { Stop } from "@/shell-common/controller";
 import type { IconResolver } from "@/shell-common/dom";
-import {
-  createMenuController,
-  initialMenuIndex,
-  type MenuCloseReason,
-  type MenuController,
-} from "@/shell-common/menuController";
+import type { MenuCloseReason } from "@/shell-common/menuController";
 import {
   isDisabled,
-  itemModels,
-  itemsOf,
   MENU_POPUP_ATTR,
   type MenuAnchor,
   type MenuEntry,
   menuHost,
-  menuId,
   type MenuItemEntry,
   SUBMENU_ATTR,
 } from "@/shell-common/menuEntries";
 import {
-  anchorMenu,
-  captureExit,
-  finishExits,
-  focusMenuItemAt,
-  placeAtPoint,
-} from "@/shell-common/overlays";
+  createMenuButton,
+  createMenuSession,
+  type MenuButtonController,
+  type MenuSession,
+  type MenuSource,
+} from "@/shell-common/menuSession";
+import { captureExit } from "@/shell-common/overlays";
 import { iconSpan } from "./controls";
 import { attrs, movedInto, ShellElement } from "./element";
 
@@ -98,14 +77,6 @@ interface PopupMenuProps {
   readonly returnFocus?: (() => void) | undefined;
   readonly resolver?: IconResolver | undefined;
   readonly onClose: (reason: MenuCloseReason) => void;
-}
-
-/** The open submenu as the menu draws it. */
-interface OpenSubmenu {
-  readonly id: string;
-  readonly label: string;
-  readonly entries: readonly MenuEntry[];
-  readonly item: HTMLElement;
 }
 
 const checkable = (entry: MenuItemEntry) => (entry.role ?? "menuitem") !== "menuitem";
@@ -212,55 +183,44 @@ export class LitPopupMenu extends ShellElement {
 
   declare props: PopupMenuProps;
   private source: PopupMenuProps | undefined;
-  private controller: MenuController | undefined;
+  private session: MenuSession | undefined;
   private submenu: ControllerState<{ readonly submenu: string | null }, string | null> | undefined;
-  private unanchor: (() => void) | undefined;
-  private shown = false;
+  private stop: Stop | undefined;
 
   override connectedCallback(): void {
-    if (!this.source) {
-      const source = { ...this.props };
-      this.source = source;
-      const controller = createMenuController({
-        items: () => itemModels(this.props.entries),
-        side: source.submenuOf !== undefined,
-        page: {
-          focused: () => this.items().findIndex((el) => el === document.activeElement),
-          focus: (index) => this.items()[index]?.focus(),
-          focusSubmenu: () =>
-            document
-              .querySelector<HTMLElement>(`[${SUBMENU_ATTR}="${source.id}"] [data-menu-item]`)
-              ?.focus({ preventScroll: true }),
-          returnFocus: () => {
-            if (source.returnFocus) source.returnFocus();
-            else source.opener?.focus();
-          },
-          tabOut: () => source.opener?.focus(),
-        },
-        onClose: (reason) => {
-          source.onClose(reason);
-        },
-      });
-      this.controller = controller;
-      this.submenu = new ControllerState(this, controller, (now) => now.submenu);
+    if (!this.session) {
+      const props = { ...this.props };
+      const source: MenuSource = {
+        ...props,
+        entries: () => this.props.entries,
+        align: props.align ?? "start",
+        initialFocus: props.initialFocus ?? "first",
+        initialKey: props.initialKey,
+        heightClass: props.heightClass ?? "max-h-[60vh]",
+        fitBelow: props.fitBelow ?? false,
+        extraClass: props.menuClass,
+        submenuOf: props.submenuOf,
+        opener: props.opener ?? null,
+        returnFocus: props.returnFocus,
+      };
+      this.source = props;
+      this.session = createMenuSession(
+        () => source,
+        () => this.popup(),
+      );
+      this.submenu = new ControllerState(this, this.session.controller, (now) => now.submenu);
     }
     super.connectedCallback();
-    document.addEventListener("pointerdown", this.onPointerDown, true);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    document.removeEventListener("pointerdown", this.onPointerDown, true);
-    this.unanchor?.();
-    this.unanchor = undefined;
+    this.stop?.();
+    this.stop = undefined;
   }
 
   private popup(): HTMLElement | null {
     return this.querySelector<HTMLElement>(":scope > [role=menu]");
-  }
-
-  private items(): HTMLElement[] {
-    return [...(this.popup()?.querySelectorAll<HTMLElement>("[data-menu-item]") ?? [])];
   }
 
   /**
@@ -275,102 +235,18 @@ export class LitPopupMenu extends ShellElement {
   }
 
   protected override firstUpdated(): void {
-    const menu = this.popup();
-    const source = this.source;
-    if (!menu || !source || this.shown) return;
-    this.shown = true;
-    finishExits();
-    if (!menu.matches(":popover-open")) menu.showPopover();
-    const { anchor } = source;
-    if (anchor instanceof HTMLElement) this.unanchor = anchorMenu(menu, anchor);
-    else placeAtPoint(menu, anchor);
-    const at = initialMenuIndex(itemModels(this.props.entries), {
-      initialKey: source.initialKey,
-      initialFocus: source.initialFocus ?? "first",
-    });
-    (this.items()[at] ?? menu).focus({ preventScroll: true });
-  }
-
-  private readonly onPointerDown = (event: PointerEvent) => {
-    const target = event.target;
-    const source = this.source;
-    if (!(target instanceof Node) || !source) return;
-    if (this.popup()?.contains(target) || source.opener?.contains(target)) return;
-    if (target instanceof Element && target.closest(`[${SUBMENU_ATTR}="${source.id}"]`)) return;
-    this.controller?.close("outside");
-  };
-
-  private readonly onKeyDown = (event: KeyboardEvent) => {
-    const controller = this.controller;
-    if (!controller) return;
-    if (!(event.target instanceof Node) || !this.popup()?.contains(event.target)) {
-      if (event.key === "Tab") controller.close("tab");
-      return;
-    }
-    if (!controller.key(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
-
-  private readonly onPointerMove = (event: PointerEvent) => {
-    const target = event.target;
-    focusMenuItemAt(target);
-    if (!(target instanceof Element) || !this.popup()?.contains(target)) return;
-    const item = target.closest<HTMLElement>("[data-menu-item]");
-    if (item) this.controller?.hover(this.items().indexOf(item));
-  };
-
-  private readonly onClick = (event: MouseEvent) => {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    const item = target.closest<HTMLElement>("[data-menu-item]");
-    if (item && this.popup()?.contains(item)) {
-      this.controller?.choose(this.items().indexOf(item));
-    }
-  };
-
-  /** The open submenu: its item's entries, each choice running through this menu's controller. */
-  private openSubmenu(key: string | null, source: PopupMenuProps): OpenSubmenu | null {
-    const controller = this.controller;
-    if (key === null || !controller) return null;
-    const entry = itemsOf(this.props.entries).find((item) => item.key === key);
-    const item = this.popup()?.querySelector<HTMLElement>(`[data-menu-key="${CSS.escape(key)}"]`);
-    if (!entry?.submenu || !item) return null;
-    return {
-      id: `${source.id}-${key}`,
-      label: entry.submenu.label,
-      entries: entry.submenu.entries.map((sub) =>
-        sub.kind === "item" && !sub.submenu
-          ? {
-              ...sub,
-              onSelect: () => {
-                controller.select(sub.onSelect);
-              },
-            }
-          : sub,
-      ),
-      item,
-    };
+    this.stop = this.session?.show();
   }
 
   protected override render(): TemplateResult | typeof nothing {
-    const source = this.source;
-    const controller = this.controller;
-    if (!source || !controller) return nothing;
+    const { source, session } = this;
+    if (!source || !session) return nothing;
     const submenu = this.submenu?.value ?? null;
-    const anchored = source.anchor instanceof HTMLElement;
-    const heightClass = source.heightClass ?? "max-h-[60vh]";
-    const popupClass = cn(
-      menuPopup,
-      anchored && (source.submenuOf ? menuSubmenu : menuAnchored(source.align ?? "start")),
-      source.fitBelow && anchored ? menuFitBelow : heightClass,
-      source.menuClass,
-    );
     const marks = {
       [MENU_POPUP_ATTR]: "",
       ...(source.submenuOf ? { [SUBMENU_ATTR]: source.submenuOf } : {}),
     };
-    const open = this.openSubmenu(submenu, source);
+    const open = session.submenuOf(submenu);
     return html`<div
         id=${source.id}
         role="menu"
@@ -379,10 +255,10 @@ export class LitPopupMenu extends ShellElement {
         tabindex="-1"
         popover="manual"
         ${attrs(marks)}
-        class=${popupClass}
-        @keydown=${this.onKeyDown}
-        @pointermove=${this.onPointerMove}
-        @click=${this.onClick}
+        class=${session.popupClass}
+        @keydown=${session.keydown}
+        @pointermove=${session.pointermove}
+        @click=${session.click}
       >
         ${menuEntries(this.props.entries, submenu, source.resolver)}
       </div>
@@ -395,14 +271,14 @@ export class LitPopupMenu extends ShellElement {
               entries: open.entries,
               anchor: open.item,
               submenuOf: source.id,
-              heightClass,
+              heightClass: source.heightClass,
               opener: open.item,
               returnFocus: () => {
                 open.item.focus({ preventScroll: true });
               },
               resolver: source.resolver,
               onClose: () => {
-                controller.closeSubmenu();
+                session.controller.closeSubmenu();
               },
             }),
           )
@@ -411,69 +287,38 @@ export class LitPopupMenu extends ShellElement {
 }
 
 /**
- * A menu button (APG) as a reactive controller of its owner: Enter, Space or Down open its menu
- * on the first item, Up on the last; a click toggles it, unless `activate` acts instead (true:
- * Plus with one addable type adds it, spec 05-shell §4.2). Each opening is a new `session` (the
- * owner keys its menu by it). Closing without choosing returns focus to the button.
+ * A menu button (shell-common/menuSession.ts `createMenuButton`) of a Lit host. Each opening is a
+ * new `session`: the owner keys its menu by it.
  */
-export class MenuButton implements ReactiveController {
-  /** The opened menu's initial focus, or null while it is closed. */
-  open: "first" | "last" | null = null;
-  /** The button the open menu hangs from. */
-  opener: HTMLElement | null = null;
-  session = 0;
-  readonly id = menuId();
-  private readonly host: ReactiveControllerHost;
-  private readonly activate: (() => boolean) | undefined;
+export class MenuButton {
+  readonly id: string;
+  readonly click: (event: MouseEvent) => void;
+  readonly keydown: (event: KeyboardEvent) => void;
+  readonly close: () => void;
+  private readonly button: MenuButtonController;
 
   constructor(host: ReactiveControllerHost, activate?: () => boolean) {
-    this.host = host;
-    this.activate = activate;
-    host.addController(this);
+    this.button = createMenuButton(activate);
+    ({ id: this.id, click: this.click, keydown: this.keydown, close: this.close } = this.button);
+    new ControllerState(host, this.button);
   }
 
-  hostConnected(): void {
-    return;
+  get open(): "first" | "last" | null {
+    return this.button.snapshot().open;
   }
 
-  /** The trigger's ARIA (APG menu button). */
+  get session(): number {
+    return this.button.snapshot().session;
+  }
+
+  /** The trigger's ARIA. */
   aria(): Record<string, string | undefined> {
-    return {
-      "aria-haspopup": "menu",
-      "aria-expanded": this.open ? "true" : "false",
-      "aria-controls": this.open ? this.id : undefined,
-    };
+    return this.button.snapshot().aria;
   }
 
   /** The open menu's focus and opener, or null. */
   opened(): { readonly focus: "first" | "last"; readonly opener: HTMLElement } | null {
-    return this.open && this.opener ? { focus: this.open, opener: this.opener } : null;
+    const { open, opener } = this.button.snapshot();
+    return open && opener ? { focus: open, opener } : null;
   }
-
-  private show(event: Event, focus: "first" | "last"): void {
-    const target = event.currentTarget;
-    if (target instanceof HTMLElement) this.opener = target;
-    if (this.activate?.()) return;
-    this.open = focus;
-    this.session += 1;
-    this.host.requestUpdate();
-  }
-
-  readonly onClick = (event: MouseEvent): void => {
-    event.stopPropagation();
-    if (this.open) this.close();
-    else this.show(event, "first");
-  };
-
-  readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    event.preventDefault();
-    event.stopPropagation();
-    this.show(event, event.key === "ArrowDown" ? "first" : "last");
-  };
-
-  readonly close = (): void => {
-    this.open = null;
-    this.host.requestUpdate();
-  };
 }
