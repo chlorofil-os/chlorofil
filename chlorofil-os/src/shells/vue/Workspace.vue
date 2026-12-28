@@ -31,7 +31,7 @@ import type { CardMenuRequest } from "@/shell-common/menuController";
 import { dragStyleOf } from "@/shell-common/strings";
 import { useValueRef } from "./dialogs";
 import { createVueShell, type VueShellOptions } from "./shell";
-import { WORKSPACE_MENU_BUTTON_ATTR } from "./workspaceMenu";
+import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
 import Banners from "./Banners.vue";
 import Breadcrumb from "./Breadcrumb.vue";
 import CardMenu from "./CardMenu.vue";

@@ -1,16 +1,13 @@
 /**
- * The save and sync status in the `classic` top bar (spec 05-shell §1.2, 06-persistence-sync
- * §1.1), `<chlorofil-lit-sync-indicator>`, as the Solid shell's `SyncIndicator`: "Saved",
- * "Syncing…", "Offline — N changes pending", "N conflicts" or "Not saved", text with its icon;
- * "N conflicts" is a button that opens the conflict dialog.
+ * The save and sync status in the `classic` top bar (spec 05-shell §1.2),
+ * `<chlorofil-lit-sync-indicator>`; with conflicts it is a button that opens their dialog.
  */
 import { html, type PropertyDeclarations, type TemplateResult, nothing } from "lit";
 import { selectSyncStatus, type SyncStatus } from "@/core";
 import { WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { focusRing, hoverSurface, syncStatusLine } from "@/shell-common/classes";
-import { syncStatusText } from "@/shell-common/strings";
-import { SYNC_STATUS_ICONS } from "@/shell-common/workspaceMenu";
+import { syncStatusView } from "@/shell-common/workspaceMenuEntries";
 import { iconSpan } from "./controls";
 import { ShellElement } from "./element";
 import type { LitShell } from "./shell";
@@ -34,8 +31,7 @@ export class LitSyncIndicator extends ShellElement {
     const status = this.status?.value;
     if (!status) return nothing;
     const shell = this.shell;
-    const text = syncStatusText(shell.context.config.strings, status);
-    const ref = { name: SYNC_STATUS_ICONS[status.state] };
+    const { text, icon, alert } = syncStatusView(shell.context.config.strings, status);
     if (status.state === "conflict") {
       return html`<button
         type="button"
@@ -44,12 +40,11 @@ export class LitSyncIndicator extends ShellElement {
           shell.dialogs.showConflicts();
         }}
       >
-        ${iconSpan(ref, 14, "shrink-0 text-primary", shell.iconResolver)} ${text}
+        ${iconSpan(icon, 14, "shrink-0 text-primary", shell.iconResolver)} ${text}
       </button>`;
     }
-    const alert = status.state === "error";
     return html`<div class=${LINE}>
-      ${iconSpan(ref, 14, cn("shrink-0", alert && "text-primary"), shell.iconResolver)} ${text}
+      ${iconSpan(icon, 14, cn("shrink-0", alert && "text-primary"), shell.iconResolver)} ${text}
     </div>`;
   }
 }

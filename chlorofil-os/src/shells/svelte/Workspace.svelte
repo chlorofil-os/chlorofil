@@ -32,7 +32,7 @@
   import { styleText } from "./dom";
   import { watch, workspaceCurrent } from "./reactive.svelte";
   import { createSvelteShell, type SvelteShellOptions } from "./shell";
-  import { WORKSPACE_MENU_BUTTON_ATTR } from "./workspaceMenu.svelte";
+  import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
   import Banners from "./Banners.svelte";
   import Breadcrumb from "./Breadcrumb.svelte";
   import CardMenu from "./CardMenu.svelte";

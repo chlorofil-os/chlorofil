@@ -12,9 +12,10 @@ import { useWorkspace } from "@/bindings/vue";
 import { cn } from "@/lib/cn";
 import { focusRing, hoverSurface, workspaceMenuWidth } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
+import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
 import type { VueShell } from "./shell";
 import { useMenuButton } from "./menu";
-import { useWorkspaceMenu, WORKSPACE_MENU_BUTTON_ATTR } from "./workspaceMenu";
+import { useWorkspaceMenu } from "./workspaceMenu";
 import Icon from "./Icon.vue";
 import IconButton from "./IconButton.vue";
 import PopupMenu from "./PopupMenu.vue";
@@ -25,7 +26,7 @@ const props = defineProps({
 });
 const { strings } = props.shell.context.config;
 const rootTitle = useWorkspace(props.shell.context.store, (state) => state.tree.title);
-const { entries, describedBy } = useWorkspaceMenu(props.shell);
+const menu = useWorkspaceMenu(props.shell);
 const button = useMenuButton();
 const { open, opener, id, aria } = button;
 const chevrons = { name: "chevrons-up-down" };
@@ -70,11 +71,11 @@ const headerClass = cn(
     v-if="open && opener"
     :id="id"
     :label="strings.workspaceMenu"
-    :entries="entries"
+    :entries="menu.entries"
     :anchor="opener"
     :align="header ? 'start' : 'end'"
     :initial-focus="open"
-    :described-by="describedBy"
+    :described-by="menu.describedBy"
     fit-below
     :menu-class="workspaceMenuWidth"
     :opener="opener"
