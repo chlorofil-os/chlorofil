@@ -41,9 +41,9 @@ files and names, not line numbers. Paths are relative to `chlorofil-os/src/`.
   never persisted.
 - **Observable value:** `createValue` (`core/store.ts`) is the store with "replace the
   value" as its only action: `{ get, set, subscribe }`. Uses: the panel's local state
-  (`core/panel.ts`) and the open card menu (`shell/Shell.tsx`, read by every `⋮` through
-  `useValueSelect`, `bindings/react.ts`). React state would not do: the panel state is read
-  synchronously by the key controller and the `ui.panel.toggle` handler (core, no React), and the
+  (`core/panel.ts`) and the open card menu (`shell-common/menuController.ts`, read by every `⋮`
+  through `useControllerSelect`, `bindings/react.ts`). React state would not do: the panel state is
+  read synchronously by the key controller and the `ui.panel.toggle` handler (core, no React), and the
   card-menu state by up to 100 memoised tiles, which a prop or context change would all re-render.
 - **Further uses:** the audit log (`createAuditLog`, `core/audit.ts`) is a store whose
   reducer appends, coalesces, limits and marks entries undone; the registry keeps a revision
@@ -645,10 +645,9 @@ react-refresh rules and the core-boundary block ([09-architecture §2](../specs/
 Rules turned off by file: `no-restricted-globals` in `core/browser/` (its DOM home) and
 `react-refresh/only-export-components` in `mount.tsx`, `react-hooks/rules-of-hooks` in the
 non-React binding tests (`test/unit/bindings/` but `react.test.ts`: Vue composables share the `use`
-prefix). Inline disables: eight
-`react-hooks/exhaustive-deps`, each with a reason (four in `shell/Shell.tsx`, two in
-`shell/NotificationSettings.tsx`, one each in `shell/ManageWorkspacesDialog.tsx` and
-`state/WorkspaceProvider.tsx`), and one in the generated `core/contract/openapi.ts`. Three rules
+prefix). Inline disables: three
+`react-hooks/exhaustive-deps`, each with a reason (`shell/Shell.tsx`, `state/WorkspaceProvider.tsx`,
+`components/ui/Modal.tsx`), and one in the generated `core/contract/openapi.ts`. Three rules
 run with a non-default option:
 
 | Rule | Option | Reason |

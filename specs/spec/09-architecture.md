@@ -92,6 +92,20 @@ feature's logic is written once as a controller:
 | `dragController.ts` | the drag session, its drop rules as DOM drag handlers, and the snapshot a shell highlights: the dragged card, the nest or trash target, the reorder line |
 | `tileResizeController.ts` | where a tile shows its resize handle and with which attributes, the session's limits and its `workspace.card.setTile` |
 
+**Shell model** (`shellModel.ts`; decisions 222, 240). `createShellModel(boot, options, page)` makes the
+controllers and what card views and dialogs get (app, assistant, activity, blobs, share,
+notifications), once per boot and with no side effect. A shell renders from it, starts its
+controllers in its own lifecycle, the shell tools again on each `capsVersion`, and calls
+`start(root)`, which attaches the save-failure mark, hash sync, inbound and outbound events and the
+assistant offer, and follows the backend's capabilities until the returned stop. `ShellPage` is what
+differs per shell: where the stage, tiles and docks are, how a focus change gets rendered, where
+keyboard focus goes.
+
+| Page | Shells |
+| --- | --- |
+| `documentPage.ts` | React (`state/WorkspaceProvider.tsx`, `flushSync`), native shells (`nativeShell.ts`, the framework's render flush); it also attaches the theme sync and the tooltips |
+| `elements/shellPage.ts` | Web Components, through the shadow roots; `routing="none"` starts without the hash sync |
+
 **Bindings** (decisions 222, 231; unit tests `test/unit/bindings/`). A framework binds any controller
 through one generic binding over core's `SnapshotSource` / `StartableSource` (`core/snapshot.ts`),
 which `Controller` extends, so `bindings/<fw>.ts` imports core alone.

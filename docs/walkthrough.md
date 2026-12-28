@@ -62,6 +62,7 @@ card the URL hash names.
    [07-commands §7](../specs/spec/07-commands.md))
 8. Shell starts theme sync and hash sync before first paint (URL hash wins over stored `focusId`),
    registers `ui.*` tools, key controller, inbound/outbound events — `shell/Shell.tsx` `Shell`,
+   `shell-common/shellModel.ts` `createShellModel`,
    `shell-common/shellToolsController.ts` `createShellToolsController`
    ([05-shell §2.5](../specs/spec/05-shell.md),
    [09-architecture §5](../specs/spec/09-architecture.md))
@@ -334,7 +335,7 @@ device is reversed or refused with a warning toast.
    focuses the `activity` card, creating it under the root first → its views read `ctx.activity`,
    the shell's `activityFeed` (this device's log, or the backend's feed) —
    `shell-common/tools/systemCardTools.ts`, `shell-common/activity.ts`, `builtins/activity.ts`,
-   `state/WorkspaceProvider.tsx` ([05-shell §5.2](../specs/spec/05-shell.md))
+   `shell-common/shellModel.ts` ([05-shell §5.2](../specs/spec/05-shell.md))
 8. `localActivity.list` calls `workspace.history.list` (≤ 50, newest first, cards with titles,
    `undoable` true only on the entry undo would reverse now) and maps callers to actors; `subscribe`
    refreshes on any call that recorded an `auditId` — `shell-common/activity.ts` `ActivitySource`,
@@ -419,7 +420,7 @@ shortcut.
 1. Ctrl/Cmd+K (global), the top bar, the panel's "Jump to…" and the workspace menu call
    `ui.switcher.open { query? }`, which sets the shell's `switcher` state and mounts `QuickSwitcher`
    — `core/browser/keys.ts` `KEYMAP` `switcher`, `shell-common/tools/openTools.ts`
-   `ui.switcher.open`, `shell/Shell.tsx` `openSwitcher` ([05-shell §2.7](../specs/spec/05-shell.md))
+   `ui.switcher.open`, `shell-common/switcherController.ts` `open` ([05-shell §2.7](../specs/spec/05-shell.md))
 2. Empty query: Recent (`ui.recent`), then Pinned minus Recent, else `strings.searchHint` —
    `shell-common/switcher.ts` `switcherGroups` ([05-shell §2.7](../specs/spec/05-shell.md))
 3. Typed query: `workspace.search { content: true, limit: 20 }` as `ui`; titles ranked by match
@@ -640,8 +641,8 @@ show a toast, and sends messages or model context to a docked assistant.
    `contentWindow`, whose `event.origin` doesn't match in proxy mode, or that isn't JSON-RPC 2.0.
    Ids in params never pick the card — `core/browser/appHost.ts` `appFullView` (`message` listener),
    `answer` ([02-card-types §5.3](../specs/spec/02-card-types.md))
-4. One bridge per mount, bound to caller `` `iframe:${id}` ``, is created in `WorkspaceProvider` —
-   `core/browser/appBridge.ts` `createAppBridges`; `state/WorkspaceProvider.tsx` `WorkspaceProvider`
+4. One bridge per mount, bound to caller `` `iframe:${id}` ``, is created with the shell model —
+   `core/browser/appBridge.ts` `createAppBridges`; `shell-common/shellModel.ts` `createShellModel`
    ([02-card-types §5.4](../specs/spec/02-card-types.md))
 5. `tools/list` lists only tools exposed to `iframe` whose names start with `card.<own type>.` —
    `core/browser/appBridge.ts` `listTools`; `core/callerPolicy.ts` `visibleTo`;
