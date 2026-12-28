@@ -1,8 +1,6 @@
 /**
- * The Web Components shell's notices and sheets (spec 05-shell §5), in vanilla DOM on
- * shell-common's rules: the toast stack and a card's History dialog. The sheets are native modal
- * `<dialog>`s in the shell's shadow root; keys inside them stop there, so the shell's key
- * controller never acts behind one.
+ * The Web Components shell's toast stack, the frame of its sheets and the History dialog (spec
+ * 05-shell §5).
  */
 import type { CardId, Notice } from "@/core";
 import { cn } from "@/lib/cn";
@@ -35,11 +33,9 @@ import { drawController, showText } from "./drawController";
 import type { Part } from "./panel";
 
 /**
- * The toast stack (spec 05-shell §5), drawn from the toasts' controller
- * (shell-common/toastController.ts): the store's notices, newest last, in a polite live region (an
- * error toast is `role="alert"`); each with its text, its action (disabled while its tool refuses)
- * and Dismiss; hover and focus pause its clear timer. A manual popover; the workspace has it join
- * the open modal dialog (`joinModals`, decision 196).
+ * The toast stack (spec 05-shell §5; toastController.ts): a polite live region, an error toast
+ * `role="alert"`; hover and focus pause a toast's clear timer. A manual popover; the workspace has
+ * it join the open modal dialog (`joinModals`, decision 196).
  */
 export function toastStack(
   controller: ToastController,

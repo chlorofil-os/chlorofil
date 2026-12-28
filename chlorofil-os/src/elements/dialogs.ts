@@ -1,13 +1,6 @@
 /**
- * The Web Components shell's dialogs, drawn from the dialog queue's controller
- * (shell-common/dialogController.ts `drawDialogs`): the delete and Empty trash confirmations
- * (spec 05-shell §4.6), the import's confirmation (with more than one workspace, "Import as new
- * workspace" or "Replace current workspace", decision 108) and failure notice (spec
- * 06-persistence-sync §3), the copy-link fallback and the Share dialog (spec 06-persistence-sync
- * §9.3), Settings (spec 05-shell §4.4), History, the card picker (spec 05-shell §4.5,
- * 04-facts-query §6), the inbox and Notifications settings sheets (spec 05-shell §5) and the
- * registry's confirmation (spec 07-commands §4). Each is a native modal `<dialog>` in the shell's
- * frame; the answers go back to the controller.
+ * The Web Components shell's dialogs: one drawer per slot of the dialog queue
+ * (dialogController.ts `drawDialogs`), each a native modal `<dialog>` in the shell's frame.
  */
 import { type CardId, type ContextHost, selectTrashItems } from "@/core";
 import type { NotificationsApi } from "@/core/browser/services";

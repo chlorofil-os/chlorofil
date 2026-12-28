@@ -1,9 +1,7 @@
 /**
- * The runtime-field form of the Web Components shell (spec 03-views §3.4, decision 166), as the
- * React shell's `FieldsForm`: one control per field of the parent's `fieldsFor` schema
- * (shell-common `fieldForm`), each change checked against the schema (`aria-invalid` with the
- * message) and then one `workspace.card.setData` writing `data.fields`; a refusal shows under the
- * field.
+ * The runtime-field form of the Web Components shell (spec 03-views §3.4, decision 166;
+ * fieldRowController.ts): one control per field of the parent's `fieldsFor` schema, its refusal
+ * under it.
  */
 import { type CardId, type Disposable, selectReadOnly } from "@/core";
 import { cn } from "@/lib/cn";

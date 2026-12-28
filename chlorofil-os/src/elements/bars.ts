@@ -1,8 +1,6 @@
 /**
  * The bar controls of the Web Components shell (spec 05-shell §1.2, §2.2): the breadcrumb, the
- * workspace menu `[⋯]`, the `classic` top bar's workspace actions and the storage banner (save
- * failure, size warning), in vanilla DOM on core. Placed by the workspace in the stage card's title
- * bar (layout `cards`) or the top bar (`classic`).
+ * workspace menu, the `classic` top bar's actions and the storage banner.
  */
 import {
   type CardNode,
@@ -89,17 +87,11 @@ const call = (registry: CommandRegistry, tool: string, args: JsonObject = {}) =>
   void registry.callTool(tool, args, "ui");
 
 /**
- * The card path (spec 05-shell §2.2): ancestors as buttons, the current card as plain text
- * (`aria-current="page"`). Every separator is a crumb menu of the preceding card's children (a
- * sibling switcher for the level after it, the one on the path checked); above 5 items the middle
- * folds into "…" (shell-common/breadcrumb.ts), a menu of the hidden ancestors. Never wraps: crumbs
- * truncate to min(text, 3rem), then fold one more ancestor into the "…" at a time, re-fitted from
- * the 5-item collapse when the space around the path changes. Every crumb, the current one
- * included, is a drop target that appends the dropped card to that card, ringed while it would
- * (spec 03-views §4); every crumb but the current one is spring-loaded: a card drag resting on it
- * zooms there (decision 192). With `chrome.crumbTrail`, the forward trail (decision 186) after the
- * current card as dimmed crumbs, this part's own. The browser's own context menu stays (spec
- * 05-shell §3).
+ * The card path (spec 05-shell §2.2). Every separator is a menu of the preceding card's children;
+ * above 5 items the middle folds into "…". It never wraps: one more ancestor folds at a time while
+ * the row overflows, fitted again from the 5-item collapse when the space around it changes. Every
+ * crumb is a drop target, and a card drag resting on one but the current zooms there (decision
+ * 192). With `chrome.crumbTrail` the forward trail (decision 186) follows as dimmed crumbs.
  */
 export function breadcrumb({ store, config, iconResolver, drag, navigate }: BarSources): Part {
   const { strings } = config;
@@ -400,11 +392,9 @@ function headerTrigger(
 }
 
 /**
- * The workspace actions of the `classic` top bar (spec 05-shell §1.2), as the React shell's: Jump
- * to card (`Search`), Theme (names and shows the theme it switches to), Export, Import, the save
- * and sync status (spec 06-persistence-sync §1.1, text only) and Assistant while
- * `ui.assistant.open` is offered; each action disabled with its tool's reason while it is refused.
- * A `display: contents` box, so the items sit in the bar's own row.
+ * The workspace actions of the `classic` top bar (spec 05-shell §1.2), each disabled with its
+ * tool's reason while it is refused; the save status is a button that opens the conflicts while
+ * there are any. A `display: contents` box, so the items sit in the bar's own row.
  */
 export function topBarActions({ store, registry, config, iconResolver, shell }: BarSources): Part {
   const { strings } = config;
