@@ -1,6 +1,4 @@
 import {
-  type KeyboardEvent,
-  type MouseEvent,
   type ReactNode,
   type RefObject,
   useId,
@@ -9,6 +7,7 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 import { dialogPanel, dialogPlacement } from "@/shell-common/classes";
+import { focusInitial, modalKeydown, onBackdrop } from "@/shell-common/modalKeys";
 import { captureExit, finishExits } from "@/shell-common/overlays";
 import { activeFocusTarget } from "@/lib/dom";
 
@@ -49,9 +48,6 @@ type ModalProps = ModalName & {
   placement?: Placement;
   children: ReactNode;
 };
-
-const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened with `showModal()`. Escape
@@ -96,10 +92,7 @@ function ModalDialog({
     finishExits();
     if (!dialog.open) dialog.showModal();
     dialog.addEventListener("close", closed);
-    const first =
-      (initialFocusRef?.current?.isConnected ? initialFocusRef.current : null) ??
-      dialog.querySelector<HTMLElement>(FOCUSABLE);
-    (first ?? dialog).focus();
+    focusInitial(dialog, initialFocusRef?.current);
     return () => {
       dialog.removeEventListener("cancel", cancel);
       dialog.removeEventListener("close", closed);
@@ -113,45 +106,6 @@ function ModalDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening: the initial focus is read when it opens
   }, []);
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDialogElement>) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.stopPropagation();
-      return;
-    }
-    if (e.key === "Escape") {
-      if (e.isDefaultPrevented()) return;
-      e.preventDefault();
-      onDismiss();
-      return;
-    }
-    const dialog = dialogRef.current;
-    if (e.key !== "Tab" || !dialog) return;
-    const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    const first = items[0];
-    const last = items.at(-1);
-    if (!first || !last) {
-      e.preventDefault();
-      return;
-    }
-    const active = document.activeElement;
-    if (e.shiftKey && (active === first || !dialog.contains(active))) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && (active === last || !dialog.contains(active))) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-
-  const onClick = (e: MouseEvent<HTMLDialogElement>) => {
-    const dialog = dialogRef.current;
-    if (!dialog || e.target !== dialog) return;
-    const r = dialog.getBoundingClientRect();
-    const inside =
-      e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (!inside) onDismiss();
-  };
-
   return (
     <dialog
       ref={dialogRef}
@@ -160,8 +114,10 @@ function ModalDialog({
       aria-labelledby={title === undefined ? labelledBy : titleId}
       aria-label={label}
       aria-describedby={describedBy}
-      onKeyDown={onKeyDown}
-      onClick={onClick}
+      onKeyDown={(e) => modalKeydown(dialogRef.current, e, onDismiss)}
+      onClick={(e) => {
+        if (onBackdrop(dialogRef.current, e)) onDismiss();
+      }}
       className={cn(dialogPanel, dialogPlacement[placement], className)}
     >
       {title === undefined ? null : (
