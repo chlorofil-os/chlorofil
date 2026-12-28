@@ -43,11 +43,9 @@ import type { DragSnapshot } from "@/shell-common/dragController";
 import {
   firstPaintTiles,
   firstRenderTiles,
-  focusStageHeading,
-  focusWhenShown,
-  tileSelector,
   STAGE_HEADING_ID,
 } from "@/shell-common/stageHeading";
+import { stageMoves } from "@/shell-common/stageMoves";
 import type { StageSnapshot } from "@/shell-common/stageController";
 import { showsCardId, showsCardIdLine, shownNumber } from "@/shell-common/strings";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
@@ -112,6 +110,11 @@ export class LitStage extends ShellElement {
     this.motionOn = undefined;
   }
 
+  private readonly moves = stageMoves(
+    () => this.querySelector<HTMLElement>(":scope > main"),
+    () => this.querySelector("[data-stage-body]"),
+  );
+
   private nodeOf(tree: CardNode, focusId: string): CardNode {
     return selectNode(tree, focusId) ?? tree;
   }
@@ -150,30 +153,7 @@ export class LitStage extends ShellElement {
         this.tileLimit = Number.POSITIVE_INFINITY;
       });
     });
-    this.settle();
-  }
-
-  private settle(): void {
-    this.shell.stage.settle({
-      toTop: () => this.querySelector("[data-stage-body]")?.scrollTo({ top: 0 }),
-      toHeading: () => {
-        focusStageHeading();
-      },
-      toTile: (target, current) => {
-        const frame = this.querySelector<HTMLElement>(":scope > main");
-        if (!frame) {
-          focusStageHeading();
-          return;
-        }
-        const find = (id: string) => frame.querySelector<HTMLElement>(tileSelector(id, "any"));
-        focusWhenShown(frame, () => find(target.left) ?? find(target.thumbnail), {
-          current,
-          fallback: () => {
-            focusStageHeading();
-          },
-        });
-      },
-    });
+    this.shell.stage.settle(this.moves);
   }
 
   protected override render(): TemplateResult | typeof nothing {

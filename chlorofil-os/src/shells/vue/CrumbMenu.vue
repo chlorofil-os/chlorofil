@@ -3,14 +3,14 @@
  * A breadcrumb separator (spec 05-shell §2.2): `ChevronRight` (12) on a 28×28 target, a menu button
  * for "Cards in {title}", the owner's children in child order with their type icons; the one on the
  * current path is checked and `aria-current="true"` and takes focus when the menu opens. Choosing
- * one navigates there as a zoom (crumbs.ts `crumbMenuEntries`). Nothing without an owner (`at`).
+ * one navigates there as a zoom (shell-common `crumbMenuEntries`). Nothing without an owner (`at`).
  */
 import { computed, type PropType } from "vue";
 import { CRUMB_MENU_HEIGHT } from "@/shell-common/breadcrumb";
 import { crumbSeparator } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
 import type { VueShell } from "./shell";
-import { type CrumbOwner, crumbMenuEntries } from "./crumbs";
+import { type CrumbOwner, crumbMenuEntries } from "@/shell-common/crumbRow";
 import { useMenuButton } from "./menu";
 import Icon from "./Icon.vue";
 import PopupMenu from "./PopupMenu.vue";
@@ -23,7 +23,7 @@ const label = computed(() =>
   props.at ? fill(props.shell.context.config.strings.cardsIn, { title: props.at.owner.title }) : "",
 );
 const entries = () =>
-  props.at ? crumbMenuEntries(props.shell, props.at.owner.id, props.at.onPath.id) : [];
+  props.at ? crumbMenuEntries(props.shell, props.at) : [];
 const button = useMenuButton();
 const { open, opener, id, aria } = button;
 const chevron = { name: "chevron-right" };

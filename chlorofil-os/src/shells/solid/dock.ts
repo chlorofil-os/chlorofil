@@ -2,14 +2,12 @@
  * The Solid shell's dock (spec 05-shell §1.4), for `DockedCard.tsx`, `DockedTile.tsx` and the
  * layout bodies: a dock controller's snapshot (which card, slot, size, beside or over the stage)
  * through the Solid binding (decision 234) with the docked card's node and number, and the resize
- * handle on shell-common's `attachResizeHandle`. Which card, the size, the save and Undock are
+ * handle on shell-common's `attachDockResize`. Which card, the size, the save and Undock are
  * the controller's (shell-common/dockController.ts).
  */
 import { createEffect, createMemo, onCleanup, untrack } from "solid-js";
 import {
   type CardNode,
-  DOCK_HEIGHT,
-  DOCK_WIDTH,
   type DockPosition,
   liveChildren,
   selectDisplayNumber,
@@ -25,7 +23,7 @@ import {
   dockFrameWidth,
   type DockSnapshot,
 } from "@/shell-common/dockController";
-import { attachResizeHandle } from "@/shell-common/resizeHandle";
+import { attachDockResize } from "@/shell-common/dockResize";
 import type { SolidShell } from "./shell";
 
 /** What a dock's frame renders. */
@@ -101,30 +99,14 @@ export function useDockSlots(shell: SolidShell): (id: string) => DockPosition | 
   };
 }
 
-/**
- * The dock's size handle on `el`: shell-common's `attachResizeHandle` while it is rendered (drag
- * preview through the controller's draft, one `ui.dock.setWidth` or `ui.dock.setHeight` on
- * release, arrows, Home / End, double click resets).
- */
+/** The dock's size handle on `el` while it is rendered. */
 export function useDockResize(
   controller: DockController,
   el: () => HTMLElement | undefined,
   position: DockPosition,
 ): void {
-  const below = position === "bottom";
   createEffect(() => {
     const handle = el();
-    if (!handle) return;
-    onCleanup(
-      untrack(() =>
-        attachResizeHandle(handle, {
-          range: below ? DOCK_HEIGHT : DOCK_WIDTH,
-          edge: below ? "top" : "left",
-          width: () => (below ? controller.snapshot().height : controller.snapshot().width),
-          draft: below ? controller.draftHeight : controller.draftWidth,
-          commit: below ? controller.commitHeight : controller.commitWidth,
-        }),
-      ),
-    );
+    if (handle) onCleanup(untrack(() => attachDockResize(controller, handle, position)));
   });
 }

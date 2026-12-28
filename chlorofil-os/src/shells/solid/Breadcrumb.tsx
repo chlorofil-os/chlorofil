@@ -25,7 +25,8 @@ import {
   crumbNav,
   nestRing,
 } from "@/shell-common/classes";
-import { type Crumb, useBreadcrumb } from "./crumbs";
+import type { Crumb } from "@/shell-common/crumbRow";
+import { useBreadcrumb } from "./crumbs";
 import { KeyedFor } from "./dom";
 import { crumbListeners } from "./drag";
 import { useMenuButton } from "./menu";
