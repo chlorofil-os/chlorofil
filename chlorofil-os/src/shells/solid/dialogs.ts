@@ -1,5 +1,5 @@
 /** What the Solid shell's dialogs read, kept current by Solid; the rules are shell-common's. */
-import { type Accessor, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { type Accessor, createMemo, createSignal, onCleanup } from "solid-js";
 import {
   type CardId,
   type CardNode,

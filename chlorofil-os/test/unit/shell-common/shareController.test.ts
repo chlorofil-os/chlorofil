@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type CommandRegistry, createStore, type ToolResult } from "@/core";
 import type { ShareApi } from "@/core/browser/shareClient";
-import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID } from "@/core/model";
+import { ROOT_ID } from "@/core/model";
 import { reducer } from "@/core/workspace";
 import { createShareController } from "@/shell-common/shareController";
 import { DEFAULT_SHELL_STRINGS as S, fill, shellConfigOf } from "@/shell-common/strings";
@@ -42,7 +42,7 @@ function shareOf({ canShare = true, answer = OK } = {}) {
   };
   const store = createStore(reducer, build(["a", ROOT_ID], ["b", "a"]));
   const controller = createShareController(
-    { store, registry, layout: DEFAULT_LAYOUT_OPTIONS, config: shellConfigOf() },
+    { store, registry, config: shellConfigOf() },
     { share: share as unknown as ShareApi, cardId: "b", copy: () => Promise.resolve(true) },
   );
   return { controller, calls, share, stop: controller.start() };

@@ -4,7 +4,7 @@
  *
  * @jsxImportSource solid-js
  */
-import { createUniqueId, For, type JSX, Match, Show, Switch } from "solid-js";
+import { createUniqueId, For, type JSX, Match, Show, Switch, untrack } from "solid-js";
 import type { CardId } from "@/core";
 import { useControllerSnapshot } from "@/bindings/solid";
 import { cn } from "@/lib/cn";

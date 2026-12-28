@@ -94,7 +94,7 @@ export function createShareController(
   let grants: readonly Grant[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const canShare = () => (permissions ? permissions.actions.share === true : null);
+  const canShare = () => permissions?.actions.share === true;
   const rowOf = ({ id, role, principal, inheritedFrom }: Grant): GrantRow => {
     const { tree } = store.getState();
     return {
@@ -108,7 +108,7 @@ export function createShareController(
               title: selectNode(tree, inheritedFrom)?.title ?? inheritedFrom,
             }),
       who: principalArgs(principal),
-      editable: canShare() === true && inheritedFrom === undefined,
+      editable: canShare() && inheritedFrom === undefined,
     };
   };
   const linkText = ({ role, expiresAt }: LinkToken) =>

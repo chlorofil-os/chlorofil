@@ -3,7 +3,7 @@
  * the keys, and the call a chosen row makes.
  */
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID } from "@/core/model";
+import { ROOT_ID } from "@/core/model";
 import { selectParent } from "@/core/selectors";
 import { createPickerController } from "@/shell-common/pickerController";
 import { shellConfigOf } from "@/shell-common/strings";
@@ -18,7 +18,7 @@ function pickerOf(request: PickerRequest = { mode: "move", cardId: "a" }) {
   const { store, registry } = harness(build(["a", ROOT_ID], ["b", ROOT_ID], ["c", "b"]));
   const close = vi.fn();
   const picker = createPickerController(
-    { store, registry, layout: DEFAULT_LAYOUT_OPTIONS, config: shellConfigOf() },
+    { store, registry, config: shellConfigOf() },
     request,
     close,
   );
@@ -83,7 +83,7 @@ describe("the card picker's controller (spec 05-shell §4.5)", () => {
   });
 
   it("follows the workspace while started", async () => {
-    const { registry, picker, at, stop } = pickerOf();
+    const { registry, at, stop } = pickerOf();
     await registry.callTool("workspace.card.delete", { cardId: "c" }, "ui");
     expect(at("c")).toBe(-1);
     stop();
