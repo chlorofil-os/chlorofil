@@ -14,13 +14,15 @@ import {
   conforms,
   isJsonValue,
   isPlainObject,
+  jsonEqual,
   type JsonObject,
   type JsonValue,
+  stringProp,
 } from "./jsonSchema";
 import { selectReadOnly, selectRole } from "./access";
 import { withOwnCard } from "./callerPolicy";
 import { evaluate } from "./functions";
-import { type LinkTarget, selectLinkTarget } from "./links";
+import { selectLinkTarget } from "./links";
 import {
   ACTIVITY_TYPE,
   APPROVALS_TYPE,
@@ -28,8 +30,8 @@ import {
   DEBUG_TYPE,
   type DebugMode,
   type CardId,
+  type CardNode,
   type CardRef,
-  type ThemeMode,
   TRASH_TYPE,
   type WorkspaceState,
 } from "./model";
@@ -61,7 +63,7 @@ import {
   selectSummary,
   selectThemeMode,
 } from "./selectors";
-import { type BinItem, selectBinView } from "./trash";
+import { selectBinView } from "./trash";
 import {
   type ActivityFeed,
   type AddChildOptions,
@@ -81,14 +83,12 @@ import {
   type PickOptions,
   pickProblem,
   type PickValue,
-  type SingleKeysSwitch,
   type DebugSwitch,
   type TileBox,
   type ToolApprovalsList,
 } from "./view";
 import { NO_HOLD, type PageHold } from "./pageHold";
 import { cardFieldSchema } from "./rules";
-import type { ToolPermissionRow } from "./toolPermissions";
 import { CREATE_OUTPUT, createArgs } from "./tools/cardTools";
 import type { WorkspaceStore } from "./workspace";
 
@@ -170,6 +170,8 @@ export interface ContextBuilder<C> {
 }
 
 const NO_PATH: readonly PathEntry[] = [];
+const NO_SUMMARY: Summary = {};
+const NO_CHILDREN: readonly ChildSummary[] = [];
 
 /** A debug card's modes while none is on. */
 const NO_DEBUG: readonly DebugMode[] = [];
@@ -191,31 +193,27 @@ function isUpdater(value: unknown): value is DataUpdater<unknown> {
 
 /** `next` as a frozen tile box: `previous` itself when every value is the same. */
 function keptTile(previous: TileBox | undefined, next: TileBox | undefined): TileBox | undefined {
-  if (!next) return undefined;
-  const { safe } = next;
-  if (
-    previous?.cols === next.cols &&
-    previous.rows === next.rows &&
-    previous.width === next.width &&
-    previous.height === next.height &&
-    previous.shape === next.shape &&
-    previous.breakpoint === next.breakpoint &&
-    previous.safe.top === safe.top &&
-    previous.safe.right === safe.right &&
-    previous.safe.bottom === safe.bottom &&
-    previous.safe.left === safe.left
-  ) {
-    return previous;
-  }
-  return Object.freeze({
-    cols: next.cols,
-    rows: next.rows,
-    width: next.width,
-    height: next.height,
-    shape: next.shape,
-    safe: Object.freeze({ top: safe.top, right: safe.right, bottom: safe.bottom, left: safe.left }),
-    breakpoint: next.breakpoint,
-  });
+  if (!next || jsonEqual(previous, next)) return next && previous;
+  return Object.freeze({ ...next, safe: Object.freeze({ ...next.safe }) });
+}
+
+/** Whether `a` and `b`, of the same shape, hold the same values by identity. */
+function sameValues<T extends object>(a: T, b: T): boolean {
+  return (Object.keys(a) as (keyof T)[]).every((key) => a[key] === b[key]);
+}
+
+const unknownTool = (tool: string) => refuse("unknownTool", `Unknown tool ${tool}`, { tool });
+
+/** `missing` when `error` says the registry has no such tool; any other error is thrown on. */
+function unregistered(error: unknown, missing: Refusal): Refusal {
+  if (!(error instanceof ToolNotFoundError)) throw error;
+  return missing;
+}
+
+/** What a tool returned: its structured content (null without any), else its refusal. */
+function contentOf(result: ToolResult): JsonValue | Refusal {
+  const outcome = resultOutcome(result);
+  return outcome === true ? (result.structuredContent ?? null) : outcome;
 }
 
 /**
@@ -247,23 +245,45 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
     if (host.dev) console.warn(`ctx.${name} after unmount (${id})`);
     return false;
   };
-  const callSync = (tool: string, args: JsonObject): ToolResult | Refusal => {
+  const callSync = (
+    tool: string,
+    args: JsonObject,
+    missing = unknownTool(tool),
+  ): JsonValue | Refusal => {
     try {
-      return registry.callToolSync(tool, args, "ui");
+      return contentOf(registry.callToolSync(tool, args, "ui"));
     } catch (error) {
-      if (!(error instanceof ToolNotFoundError)) throw error;
-      return refuse("unknownTool", `Unknown tool ${tool}`, { tool });
+      return unregistered(error, missing);
+    }
+  };
+  const callAs = async (
+    caller: "ui" | `card:${CardId}`,
+    tool: string,
+    args: JsonObject,
+  ): Promise<ToolResult | Refusal> => {
+    try {
+      return await registry.callTool(tool, args, caller);
+    } catch (error) {
+      return unregistered(error, unknownTool(tool));
     }
   };
   const call = (tool: string, args: JsonObject): true | Refusal => {
     const result = callSync(tool, args);
-    return isRefusal(result) ? result : resultOutcome(result);
+    return isRefusal(result) ? result : true;
   };
+  /** `ctx.<name>` as a call of `tool` with the arguments `args` makes of its own. */
+  const bound =
+    <A extends unknown[] = []>(
+      name: string,
+      tool: string,
+      args: (...given: A) => JsonObject = () => ({}),
+    ) =>
+    (...given: A): true | Refusal =>
+      alive(name) ? call(tool, args(...given)) : UNMOUNTED;
+  const onItem = (cardId: CardId) => ({ cardId });
 
-  const navigate = (target: CardId): true | Refusal =>
-    alive("navigate") ? call("workspace.nav.focus", { cardId: target }) : UNMOUNTED;
-  const zoomOut = (): true | Refusal =>
-    alive("zoomOut") ? call("workspace.nav.zoomOut", {}) : UNMOUNTED;
+  const navigate = bound("navigate", "workspace.nav.focus", onItem);
+  const zoomOut = bound("zoomOut", "workspace.nav.zoomOut");
   const setData = (next: unknown): true | Refusal => {
     if (!alive("setData")) return UNMOUNTED;
     const current = selectNode(store.getState().tree, id)?.data;
@@ -283,107 +303,65 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
       const reason = "Action arguments must be an object";
       return refuse("invalidArguments", reason, { details: reason });
     }
-    let result: ToolResult;
-    try {
-      result = registry.callToolSync(
-        actionToolName(node.type, name),
-        { ...args, cardId: id },
-        "ui",
-      );
-    } catch (error) {
-      if (!(error instanceof ToolNotFoundError)) throw error;
-      return refuse("noAction", `${node.type} cards have no action ${name}`, { name });
-    }
-    const outcome = resultOutcome(result);
-    return outcome === true ? (result.structuredContent ?? null) : outcome;
+    const missing = refuse("noAction", `${node.type} cards have no action ${name}`, { name });
+    return callSync(actionToolName(node.type, name), { ...args, cardId: id }, missing);
   };
   const addChild = (type?: string, data?: unknown, options?: AddChildOptions): CardId | Refusal => {
     if (!alive("addChild")) return UNMOUNTED;
     if (data !== undefined && !isJsonValue(data)) return NOT_JSON;
-    const args = createArgs(id, type, data, options?.title);
-    const result = registry.callToolSync("workspace.card.create", args, "ui");
-    const outcome = resultOutcome(result);
-    if (outcome !== true) return outcome;
-    const created = result.structuredContent;
+    const created = callSync("workspace.card.create", createArgs(id, type, data, options?.title));
+    if (isRefusal(created)) return created;
     if (!conforms(CREATE_OUTPUT, created)) return refuse("failed", "No card id returned");
     if (options?.rename) call("ui.card.beginRename", { cardId: created.id });
     return created.id;
   };
-  const onItem =
-    (tool: string, name: string) =>
-    (item: CardId): true | Refusal =>
-      alive(name) ? call(tool, { cardId: item }) : UNMOUNTED;
-  const restore = onItem("workspace.card.restore", "bin.restore");
-  const remove = onItem("workspace.card.delete", "bin.remove");
-  const empty = (): true | Refusal =>
-    alive("bin.empty") ? call("workspace.trash.empty", {}) : UNMOUNTED;
-  const setSingleKeys = (on: boolean): true | Refusal =>
-    alive("singleKeys.set") ? call("ui.singleKeys.set", { on }) : UNMOUNTED;
-  const singleKeysSwitch = (on: boolean): SingleKeysSwitch =>
-    Object.freeze({ on, set: setSingleKeys });
-  const setDebug = (mode: DebugMode, on: boolean): true | Refusal =>
-    alive("debug.set") ? call("ui.debug.set", { mode, on }) : UNMOUNTED;
+  const restore = bound("bin.restore", "workspace.card.restore", onItem);
+  const remove = bound("bin.remove", "workspace.card.delete", onItem);
+  const empty = bound("bin.empty", "workspace.trash.empty");
+  const setSingleKeys = bound("singleKeys.set", "ui.singleKeys.set", (on: boolean) => ({ on }));
+  const setDebug = bound("debug.set", "ui.debug.set", (mode: DebugMode, on: boolean) => ({
+    mode,
+    on,
+  }));
   const debugTools = (): readonly ToolDescriptor[] =>
     alive("debug.tools") ? registry.listTools("ui") : [];
   const runDebug = async (tool: string, args: unknown): Promise<ToolResult | Refusal> => {
     if (!alive("debug.run")) return UNMOUNTED;
     if (!isPlainObject(args) || !isJsonValue(args)) return NOT_JSON;
-    try {
-      return await registry.callTool(tool, args, "ui");
-    } catch (error) {
-      if (!(error instanceof ToolNotFoundError)) throw error;
-      return refuse("unknownTool", `Unknown tool ${tool}`, { tool });
-    }
+    return callAs("ui", tool, args);
   };
   const debugSwitch = (modes: readonly DebugMode[]): DebugSwitch =>
     Object.freeze({ modes, set: setDebug, tools: debugTools, run: runDebug });
-  const listApprovals = (): ToolApprovalsList | Refusal => {
-    if (!alive("approvals.list")) return UNMOUNTED;
-    const result = callSync("ui.toolApprovals.list", {});
-    if (isRefusal(result)) return result;
-    const outcome = resultOutcome(result);
-    if (outcome !== true) return outcome;
-    return isPlainObject(result.structuredContent)
-      ? (result.structuredContent as unknown as ToolApprovalsList)
-      : refuse("failed", "No tool approvals list returned");
-  };
-  const revokeApproval = (key: string, scope: "session" | "always"): true | Refusal =>
-    alive("approvals.revoke")
-      ? call("ui.toolApprovals.set", { key, scope, allowed: false })
-      : UNMOUNTED;
-  const grantApproval = (key: string, scope: "session" | "always"): true | Refusal =>
-    alive("approvals.grant")
-      ? call("ui.toolApprovals.set", { key, scope, allowed: true })
-      : UNMOUNTED;
-  const listPermissions = (): readonly ToolPermissionRow[] | Refusal => {
-    if (!alive("approvals.permissions")) return UNMOUNTED;
-    const result = callSync("ui.toolPermissions.list", {});
-    if (isRefusal(result)) return result;
-    const outcome = resultOutcome(result);
-    if (outcome !== true) return outcome;
-    const rows = isPlainObject(result.structuredContent)
-      ? result.structuredContent["rows"]
-      : undefined;
-    return Array.isArray(rows) ? rows : refuse("failed", "No tool permissions returned");
-  };
-  const approvalsSwitch = (): ApprovalsSwitch =>
-    Object.freeze({
-      list: listApprovals,
-      revoke: revokeApproval,
-      grant: grantApproval,
-      permissions: listPermissions,
-    });
+  const setApproval = (name: string, allowed: boolean) =>
+    bound(name, "ui.toolApprovals.set", (key: string, scope: "session" | "always") => ({
+      key,
+      scope,
+      allowed,
+    }));
+  const approvalsSwitch: ApprovalsSwitch = Object.freeze({
+    list: () => {
+      if (!alive("approvals.list")) return UNMOUNTED;
+      const list = callSync("ui.toolApprovals.list", {});
+      return isPlainObject(list)
+        ? (list as unknown as ToolApprovalsList | Refusal)
+        : refuse("failed", "No tool approvals list returned");
+    },
+    revoke: setApproval("approvals.revoke", false),
+    grant: setApproval("approvals.grant", true),
+    permissions: () => {
+      if (!alive("approvals.permissions")) return UNMOUNTED;
+      const result = callSync("ui.toolPermissions.list", {});
+      if (isRefusal(result)) return result;
+      const rows = isPlainObject(result) ? result["rows"] : undefined;
+      return Array.isArray(rows) ? rows : refuse("failed", "No tool permissions returned");
+    },
+  });
   const notify = (notice: NoticeInput): string | Refusal => {
     if (!alive("notify")) return UNMOUNTED;
     if (!isJsonValue(notice)) return NOT_JSON;
-    const result = callSync("ui.notify", { ...(notice as JsonObject), cardId: id });
-    if (isRefusal(result)) return result;
-    const outcome = resultOutcome(result);
-    const made = result.structuredContent;
-    if (outcome !== true) return outcome;
-    return isPlainObject(made) && typeof made["id"] === "string"
-      ? made["id"]
-      : refuse("failed", "No notice id returned");
+    const made = callSync("ui.notify", { ...(notice as JsonObject), cardId: id });
+    if (isRefusal(made)) return made;
+    return stringProp(made, "id") ?? refuse("failed", "No notice id returned");
   };
   const callProvision = async (
     tool: string,
@@ -393,16 +371,8 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
     if (!isPlainObject(args) || !isJsonValue(args)) return NOT_JSON;
     const caller = `card:${id}` as const;
     const descriptor = registry.listTools(caller).find((t) => t.name === tool);
-    const filled = withOwnCard(descriptor, args, id) as JsonObject;
-    let result: ToolResult;
-    try {
-      result = await registry.callTool(tool, filled, caller);
-    } catch (error) {
-      if (!(error instanceof ToolNotFoundError)) throw error;
-      return refuse("unknownTool", `Unknown tool ${tool}`, { tool });
-    }
-    const outcome = resultOutcome(result);
-    return outcome === true ? (result.structuredContent ?? null) : outcome;
+    const result = await callAs(caller, tool, withOwnCard(descriptor, args, id) as JsonObject);
+    return isRefusal(result) ? result : contentOf(result);
   };
   const policy = () => {
     const node = selectNode(store.getState().tree, id);
@@ -457,8 +427,7 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
     signal.addEventListener("abort", stop);
     return stop;
   };
-  const beginRename = (): true | Refusal =>
-    alive("beginRename") ? call("ui.card.beginRename", { cardId: id }) : UNMOUNTED;
+  const beginRename = bound("beginRename", "ui.card.beginRename", () => ({ cardId: id }));
   const mountLayout = (el: HTMLElement, spec: LayoutSpec): Disposable => {
     if (!alive("mountLayout")) return NOOP_DISPOSABLE;
     const problem = layoutSpecProblem(spec);
@@ -540,91 +509,53 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
       ? (bridge ??= host.app(id, signal))
       : undefined;
 
-  let last:
-    | {
-        meta: CardMeta;
-        mode: ThemeMode;
-        summary: Summary;
-        children: readonly ChildSummary[];
-        path: readonly PathEntry[];
-        data: unknown;
-        link: LinkTarget | undefined;
-        items: readonly BinItem[] | undefined;
-        highlight: CardId | undefined;
-        app: AppBridge | undefined;
-        assistant: AssistantBridge | undefined;
-        activity: ActivityFeed | undefined;
-        tile: TileBox | undefined;
-        singleKeys: boolean | undefined;
-        debug: readonly DebugMode[] | undefined;
-        approvals: readonly string[] | undefined;
-        sessionApprovalsRev: number | undefined;
-        readOnly: boolean;
-        fields: boolean;
-        ctx: ContextBySize[S];
-      }
-    | undefined;
+  let tile: TileBox | undefined;
+  /** Everything the context shows of `state`; the same values give the same context. */
+  const look = (state: WorkspaceState, node: CardNode, meta: CardMeta) => {
+    const { tree, ui } = state;
+    const { type } = node;
+    const full = size === "full";
+    const icon = size === "icon";
+    const isBin = type === TRASH_TYPE || isArchiveType(type);
+    const isApprovals = full && type === APPROVALS_TYPE;
+    tile = size === "thumbnail" ? keptTile(tile, host.tile?.()) : undefined;
+    return {
+      meta,
+      mode: selectThemeMode(state),
+      summary: icon ? NO_SUMMARY : selectSummary(tree, id),
+      children: icon ? NO_CHILDREN : selectChildSummaries(tree, id),
+      path: full ? selectPathEntries(state, id) : NO_PATH,
+      data: full ? node.data : undefined,
+      link: icon ? undefined : selectLinkTarget(tree, id),
+      items: !icon && isBin ? selectBinView(tree, id) : undefined,
+      highlight: full && ui.focusId === id ? ui.binItem : undefined,
+      app: appOf(type),
+      assistant: full && getCardType(type)?.assistant ? host.assistant : undefined,
+      activity: !icon && type === ACTIVITY_TYPE ? host.activity : undefined,
+      tile,
+      singleKeys: full && type === SHORTCUTS_TYPE ? ui.singleKeys !== false : undefined,
+      debug: full && type === DEBUG_TYPE ? (ui.debugModes ?? NO_DEBUG) : undefined,
+      approvals: isApprovals ? (ui.toolApprovals ?? NO_APPROVALS) : undefined,
+      sessionApprovalsRev: isApprovals ? registry.sessionApprovalsRevision() : undefined,
+      readOnly: full && selectReadOnly(state, id),
+      fields: full && !!host.mountFields && !!cardFieldSchema(tree, id),
+    };
+  };
+
+  let last: { seen: ReturnType<typeof look>; ctx: ContextBySize[S] } | undefined;
 
   const build = (state: WorkspaceState): ContextBySize[S] | undefined => {
-    const { tree } = state;
-    const meta = selectCardMeta(tree, id);
-    const node = selectNode(tree, id);
+    const meta = selectCardMeta(state.tree, id);
+    const node = selectNode(state.tree, id);
     if (!meta || !node) return undefined;
-    const mode = selectThemeMode(state);
-    const summary = size === "icon" ? {} : selectSummary(tree, id);
-    const children = size === "icon" ? [] : selectChildSummaries(tree, id);
-    const path = size === "full" ? selectPathEntries(state, id) : NO_PATH;
-    const data = size === "full" ? node.data : undefined;
-    const link = size === "icon" ? undefined : selectLinkTarget(tree, id);
-    const isBin = node.type === TRASH_TYPE || isArchiveType(node.type);
-    const items = size !== "icon" && isBin ? selectBinView(tree, id) : undefined;
-    const highlight = size === "full" && state.ui.focusId === id ? state.ui.binItem : undefined;
-    const app = appOf(node.type);
-    const assistant =
-      size === "full" && getCardType(node.type)?.assistant ? host.assistant : undefined;
-    const activity = size !== "icon" && node.type === ACTIVITY_TYPE ? host.activity : undefined;
-    const tile = size === "thumbnail" ? keptTile(last?.tile, host.tile?.()) : undefined;
-    const singleKeys =
-      size === "full" && node.type === SHORTCUTS_TYPE ? state.ui.singleKeys !== false : undefined;
-    const debug =
-      size === "full" && node.type === DEBUG_TYPE ? (state.ui.debugModes ?? NO_DEBUG) : undefined;
-    const approvals =
-      size === "full" && node.type === APPROVALS_TYPE
-        ? (state.ui.toolApprovals ?? NO_APPROVALS)
-        : undefined;
-    const sessionApprovalsRev =
-      size === "full" && node.type === APPROVALS_TYPE
-        ? registry.sessionApprovalsRevision()
-        : undefined;
-    const readOnly = size === "full" && selectReadOnly(state, id);
-    const fields = size === "full" && !!host.mountFields && !!cardFieldSchema(tree, id);
-    if (
-      last?.meta === meta &&
-      last.mode === mode &&
-      (size === "icon" || (last.summary === summary && last.children === children)) &&
-      last.path === path &&
-      last.data === data &&
-      last.link === link &&
-      last.items === items &&
-      last.highlight === highlight &&
-      last.app === app &&
-      last.assistant === assistant &&
-      last.activity === activity &&
-      last.tile === tile &&
-      last.singleKeys === singleKeys &&
-      last.debug === debug &&
-      last.approvals === approvals &&
-      last.sessionApprovalsRev === sessionApprovalsRev &&
-      last.readOnly === readOnly &&
-      last.fields === fields
-    ) {
-      return last.ctx;
-    }
+    const seen = look(state, node, meta);
+    if (last && sameValues(last.seen, seen)) return last.ctx;
+    const { summary, children, items, highlight, singleKeys, debug } = seen;
     const base = {
       id,
       workspaceId,
       meta,
-      theme: Object.freeze({ mode }),
+      theme: Object.freeze({ mode: seen.mode }),
       signal,
       navigate,
       zoomOut,
@@ -632,72 +563,58 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
       notify,
       call: callProvision,
     };
-    const linked = link ? { link } : {};
-    const fed = activity ? { activity } : {};
-    const binThumb = items ? { bin: { items } } : {};
-    const binFull = items
-      ? {
-          bin: {
-            items,
-            ...(highlight === undefined ? {} : { highlight }),
-            restore,
-            remove,
-            ...(node.type === TRASH_TYPE ? { empty } : {}),
-          },
-        }
-      : {};
+    const shown = {
+      ...base,
+      summary,
+      children,
+      callAction,
+      read,
+      query,
+      watch,
+      resolve,
+      evaluate: evaluateValue,
+      renderTile,
+      mountIcon,
+      ...(seen.link ? { link: seen.link } : {}),
+      ...(seen.activity ? { activity: seen.activity } : {}),
+    };
+    const binFull = items && {
+      items,
+      ...(highlight === undefined ? {} : { highlight }),
+      restore,
+      remove,
+      ...(node.type === TRASH_TYPE ? { empty } : {}),
+    };
     const bySize: ContextBySize = {
       icon: { ...base, size: "icon" },
       thumbnail: {
-        ...base,
+        ...shown,
         size: "thumbnail",
-        summary,
-        children,
         mountChildIcons,
-        callAction,
-        read,
-        query,
-        watch,
-        resolve,
-        evaluate: evaluateValue,
-        renderTile,
-        mountIcon,
-        ...(tile ? { tile } : {}),
-        ...linked,
-        ...binThumb,
-        ...fed,
+        ...(seen.tile ? { tile: seen.tile } : {}),
+        ...(items ? { bin: { items } } : {}),
       },
       full: {
-        ...base,
-        ...linked,
-        ...binFull,
-        ...fed,
-        ...(app ? { app } : {}),
-        ...(assistant ? { assistant } : {}),
-        ...(blobs ? { blobs } : {}),
-        ...(singleKeys === undefined ? {} : { singleKeys: singleKeysSwitch(singleKeys) }),
-        ...(debug === undefined ? {} : { debug: debugSwitch(debug) }),
-        ...(approvals === undefined ? {} : { approvals: approvalsSwitch() }),
+        ...shown,
         size: "full",
-        readOnly,
-        summary,
-        children,
-        path,
-        data,
+        ...(binFull ? { bin: binFull } : {}),
+        ...(seen.app ? { app: seen.app } : {}),
+        ...(seen.assistant ? { assistant: seen.assistant } : {}),
+        ...(blobs ? { blobs } : {}),
+        ...(singleKeys === undefined
+          ? {}
+          : { singleKeys: Object.freeze({ on: singleKeys, set: setSingleKeys }) }),
+        ...(debug === undefined ? {} : { debug: debugSwitch(debug) }),
+        ...(seen.approvals === undefined ? {} : { approvals: approvalsSwitch }),
+        readOnly: seen.readOnly,
+        path: seen.path,
+        data: seen.data,
         setData,
-        callAction,
-        read,
-        query,
-        watch,
-        resolve,
-        evaluate: evaluateValue,
-        renderTile,
-        mountIcon,
         addChild,
         beginRename,
         mountChildGrid,
         mountLayout,
-        ...(fields ? { mountFields } : {}),
+        ...(seen.fields ? { mountFields } : {}),
         confirm,
         pick,
         holdPage,
@@ -705,28 +622,7 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
     };
     const ctx = bySize[size];
     Object.freeze(ctx);
-    last = {
-      meta,
-      mode,
-      summary,
-      children,
-      path,
-      data,
-      link,
-      items,
-      highlight,
-      app,
-      assistant,
-      activity,
-      tile,
-      singleKeys,
-      debug,
-      approvals,
-      sessionApprovalsRev,
-      readOnly,
-      fields,
-      ctx,
-    };
+    last = { seen, ctx };
     return ctx;
   };
 
