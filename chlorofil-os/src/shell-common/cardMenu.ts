@@ -212,9 +212,9 @@ function sizeItem(input: CardMenuInput, binned: boolean, item: ItemMaker): CardM
   if (presets.length === 0) return [];
   const cardId = node.id;
   const breakpoint = gridBreakpoint(tiles, grid);
-  const at: JsonObject = { cardId, ...(responsive ? { breakpoint } : {}) };
+  const at: JsonObject = responsive ? { breakpoint } : {};
   const setTile = (key: string, label: string, args: JsonObject, extras?: ItemExtras) =>
-    item(key, label, "workspace.card.setTile", { ...at, ...args }, extras);
+    item(key, label, "workspace.card.setTile", { cardId, ...args, ...at }, extras);
   const current = resolveTileSpan(node, def, tiles, grid);
   const layer = tiles.storage === "card" ? node.tile : grid.options?.childSpans?.[cardId];
   const overridden =
