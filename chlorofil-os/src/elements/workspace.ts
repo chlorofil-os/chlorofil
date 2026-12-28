@@ -49,6 +49,7 @@ import { createDialogController } from "@/shell-common/dialogController";
 import { createInboxController } from "@/shell-common/inboxController";
 import { createToastController } from "@/shell-common/toastController";
 import { createDockController } from "@/shell-common/dockController";
+import type { ManageWorkspaces } from "@/shell-common/nativeShell";
 import { createPanelController } from "@/shell-common/panelController";
 import { focusDock, focusStageTile } from "@/shell-common/dockFocus";
 import { followWatches } from "@/shell-common/watches";
@@ -719,11 +720,15 @@ export class ChlorofilWorkspace extends ElementBase {
       actions: shell.actions,
       watches,
       drag,
-      shell: { dialogs },
-      workspaces: {
-        root: handle.root,
-        manage: (create: boolean) =>
-          openManageWorkspaces(frame, handle, context, create, this.#iconResolver),
+      shell: {
+        context,
+        panel: panelController,
+        dialogs,
+        workspaces: handle,
+        manageWorkspaces: {
+          set: (shown: ManageWorkspaces) =>
+            openManageWorkspaces(frame, handle, context, shown === "create", this.#iconResolver),
+        },
       },
       peekBlocked: () =>
         drag.snapshot().source !== null ||
@@ -765,7 +770,7 @@ export class ChlorofilWorkspace extends ElementBase {
       actions: topBarActions(sources),
       menu: workspaceMenu(sources),
       header,
-      nav: navPanel({ ...sources, header: header.element, cardMenu: shell.cardMenu }),
+      nav: navPanel({ ...sources, header, cardMenu: shell.cardMenu }),
       toasts: toastStack(toasts, strings, this.#iconResolver),
     };
     const banner = saveBanner(sources, this.#holds);

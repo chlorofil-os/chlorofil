@@ -27,16 +27,12 @@ import {
   cardMenuModel,
   createCardMenuController,
 } from "@/shell-common/menuController";
+import { CARD_MENU_ID, cardMenuEntry } from "@/shell-common/menuEntries";
 import type { ShellToolFiles } from "@/shell-common/shellToolsController";
 import type { StageController } from "@/shell-common/stageController";
 import type { IconResolver } from "@/shell-common/dom";
 import { contextMenuTriggers, openPopupMenu, type PopupMenu } from "./menu";
 import type { TitleTargets } from "./title";
-
-/**
- * The one card menu's element id (spec 05-shell §3): `aria-controls` of the `⋮` while it is open.
- */
-const CARD_MENU_ID = "chlorofil-card-menu";
 
 /** An entry point asking for the card menu (spec 05-shell §3). */
 export type MenuRequest = CardMenuRequest<HTMLElement>;
@@ -192,9 +188,6 @@ export function createShellActions(sources: ShellActionSources): ShellActions {
       cardMenu.close();
       return;
     }
-    const entries = model.entries.map((entry) =>
-      entry.kind === "item" && entry.iconRef ? { ...entry, icon: entry.iconRef } : entry,
-    );
     const { opener } = request;
     const button = request.trigger === "button";
     if (button) {
@@ -204,7 +197,7 @@ export function createShellActions(sources: ShellActionSources): ShellActions {
     const menu = openPopupMenu({
       id: CARD_MENU_ID,
       label: model.label,
-      entries,
+      entries: model.entries.map(cardMenuEntry),
       anchor: request.at ?? opener,
       opener,
       initialFocus: request.focusLast ? "last" : "first",

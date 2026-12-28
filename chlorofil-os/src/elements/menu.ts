@@ -5,9 +5,10 @@
  */
 import type { IconRef } from "@/core";
 import { cn } from "@/lib/cn";
-import { isContextMenuKey, listen, modKeyHint, modKeyShortcut } from "@/lib/dom";
+import { isContextMenuKey, listen } from "@/lib/dom";
 import {
   menuAnchored,
+  menuGroupLabel,
   menuItem,
   menuItemCheck,
   menuItemChevron,
@@ -16,9 +17,13 @@ import {
   menuItemIcon,
   menuItemLabel,
   menuItemTone,
+  menuNote,
   menuPopup,
   menuSeparator,
   menuSubmenu,
+  menuSyncStatus,
+  workspaceMenuGrid,
+  workspaceMenuNextColumn,
 } from "@/shell-common/classes";
 import { CRUMB_MENU_HEIGHT } from "@/shell-common/breadcrumb";
 import {
@@ -30,50 +35,27 @@ import {
   placeAtPoint,
 } from "@/shell-common/overlays";
 import { dialogId } from "@/shell-common/dialog";
-import { h, iconElement, type IconResolver } from "@/shell-common/dom";
+import { focusedIn, h, iconElement, type IconResolver, place, setAttrs } from "@/shell-common/dom";
 import {
   createLongPress,
   createMenuController,
   initialMenuIndex,
-  type MenuItemModel,
 } from "@/shell-common/menuController";
-
-/** One menu entry; `disabledReason` set = disabled for now, with that reason. */
-type PopupEntry =
-  | {
-      readonly kind: "item";
-      readonly key: string;
-      readonly label: string;
-      /** A lucide icon name the host's resolver draws, or an icon reference (a card type's). */
-      readonly icon?: string | IconRef;
-      readonly role?: "menuitem" | "menuitemcheckbox" | "menuitemradio";
-      readonly checked?: boolean;
-      /**
-       * The item on the current path (a crumb menu, spec 05-shell §2.2): `aria-current`, a check,
-       * focused.
-       */
-      readonly current?: boolean;
-      /** The key of a Ctrl/Cmd chord shown as the item's hint. */
-      readonly modKey?: string;
-      /** A second line under the label (`ctx.pick` descriptions). */
-      readonly description?: string;
-      /** Disabled without a reason (a `ctx.pick` item). */
-      readonly disabled?: boolean;
-      readonly disabledReason?: string | null;
-      /** A submenu, named `label`, opened beside the item instead of running `onSelect`. */
-      readonly submenu?: { readonly label: string; readonly entries: readonly PopupEntry[] };
-      readonly onSelect: () => void;
-    }
-  | { readonly kind: "separator"; readonly key: string };
-
-/** Under an element (end-aligned), or at a pointer position. */
-type PopupAnchor = HTMLElement | { readonly x: number; readonly y: number };
+import {
+  isDisabled,
+  itemModels,
+  itemsOf,
+  type MenuAnchor,
+  type MenuEntry,
+  type MenuItemEntry,
+} from "@/shell-common/menuEntries";
 
 interface PopupMenuOptions {
   readonly id?: string;
   readonly label: string;
-  readonly entries: readonly PopupEntry[];
-  readonly anchor: PopupAnchor;
+  readonly describedBy?: string | undefined;
+  readonly entries: readonly MenuEntry[];
+  readonly anchor: MenuAnchor;
   /** Never "outside": its own click toggles the menu. Focus returns here. */
   readonly opener: HTMLElement;
   /** Focused on open (default the `current` item, else the first). */
@@ -99,9 +81,11 @@ interface PopupMenuOptions {
   readonly onSubmenuTab?: () => void;
 }
 
-/** An open menu: closes it without moving focus; `element` its popup. */
+/** An open menu: `close` moves no focus; `element` is its popup. */
 export interface PopupMenu {
   readonly close: () => void;
+  /** Draws other entries in the open menu; what stays the same is left alone. */
+  readonly update: (entries: readonly MenuEntry[], describedBy?: string) => void;
   readonly element: HTMLElement;
 }
 
@@ -117,17 +101,11 @@ function anchorHost(anchor: HTMLElement): ParentNode {
   return root instanceof ShadowRoot ? root : document.body;
 }
 
-/**
- * The item element of `entry` (shell-common's menu classes, as the React shell's `MenuItem`):
- * icon, label, Ctrl/Cmd hint, and the check at the right end of a checked or current item.
- */
-export function itemElement(
-  entry: Extract<PopupEntry, { kind: "item" }>,
-  resolver: IconResolver | undefined,
-): HTMLButtonElement {
+/** The element of a menu item: icon, label, key hint, and the check of a checked or current one. */
+function itemElement(entry: MenuItemEntry, resolver: IconResolver | undefined): HTMLButtonElement {
   const role = entry.role ?? "menuitem";
   const why = entry.disabledReason ?? null;
-  const disabled = why !== null || entry.disabled === true;
+  const disabled = isDisabled(entry);
   return h(
     "button",
     {
@@ -144,35 +122,66 @@ export function itemElement(
       "aria-disabled": disabled ? "true" : null,
       "aria-description": why,
       title: why,
-      "aria-keyshortcuts": entry.modKey ? modKeyShortcut(entry.modKey) : null,
+      "aria-keyshortcuts": entry.shortcut?.aria,
       class: cn(menuItem, menuItemTone(disabled)),
     },
-    entry.icon
-      ? iconElement(
-          typeof entry.icon === "string" ? { name: entry.icon } : entry.icon,
-          resolver,
-          16,
-          menuItemIcon,
-        )
-      : null,
+    entry.icon ? iconElement(entry.icon, resolver, 16, menuItemIcon) : null,
     h(
       "span",
       { class: menuItemLabel },
       entry.label,
       entry.description ? h("span", { class: menuItemDescription }, entry.description) : null,
     ),
-    entry.modKey
-      ? h(
-          "span",
-          { "aria-hidden": "true", class: menuItemHint(disabled) },
-          modKeyHint(entry.modKey),
-        )
+    entry.shortcut
+      ? h("span", { "aria-hidden": "true", class: menuItemHint(disabled) }, entry.shortcut.label)
       : null,
     entry.checked || entry.current
       ? iconElement({ name: "check" }, resolver, 14, menuItemCheck)
       : null,
     entry.submenu ? iconElement({ name: "chevron-right" }, resolver, 14, menuItemChevron) : null,
   );
+}
+
+/** A menu entry's element, its items in keyboard order. */
+function entryElement(entry: MenuEntry, resolver: IconResolver | undefined): HTMLElement {
+  const inner = (entries: readonly MenuEntry[]) =>
+    entries.map((nested) => entryElement(nested, resolver));
+  switch (entry.kind) {
+    case "item":
+      return itemElement(entry, resolver);
+    case "separator":
+      return h("div", { role: "separator", class: menuSeparator });
+    case "group":
+      return h(
+        "div",
+        { role: "group", "aria-label": entry.label },
+        h("div", { role: "presentation", class: menuGroupLabel }, entry.label),
+        ...inner(entry.entries),
+      );
+    case "status":
+      return h(
+        "div",
+        { role: "presentation", class: menuNote },
+        h(
+          "div",
+          { id: entry.id, class: menuSyncStatus },
+          iconElement(entry.icon, resolver, 14, entry.alert ? "text-primary" : ""),
+          entry.text,
+        ),
+      );
+    case "columns":
+      return h(
+        "div",
+        { role: "none", class: workspaceMenuGrid },
+        ...entry.columns.map((column, i) =>
+          h(
+            "div",
+            { role: "none", class: cn("min-w-0", i > 0 && workspaceMenuNextColumn) },
+            ...inner(column),
+          ),
+        ),
+      );
+  }
 }
 
 /** The menus `openPopupMenu` has open, wherever they were appended. */
@@ -185,12 +194,14 @@ export function popupMenuOpen(): boolean {
 
 /** Opens a menu; it removes itself when it closes. */
 export function openPopupMenu(options: PopupMenuOptions): PopupMenu {
-  const { entries, anchor, opener, host, resolver } = options;
+  const { anchor, opener, host, resolver } = options;
+  let { entries } = options;
   const side = options.onSubmenuTab !== undefined;
   const popup = h("div", {
     id: options.id,
     role: "menu",
     "aria-label": options.label,
+    "aria-describedby": options.describedBy,
     tabindex: -1,
     popover: "manual",
     "data-menu-popup": "",
@@ -200,30 +211,10 @@ export function openPopupMenu(options: PopupMenuOptions): PopupMenu {
       options.heightClass ?? "max-h-[60vh]",
     ),
   });
-  const buttons: HTMLElement[] = [];
-  const models: MenuItemModel[] = [];
-  for (const entry of entries) {
-    if (entry.kind === "separator") {
-      popup.append(h("div", { role: "separator", class: menuSeparator }));
-      continue;
-    }
-    const button = itemElement(entry, resolver);
-    const index = buttons.length;
-    buttons.push(button);
-    models.push({
-      key: entry.key,
-      label: entry.label,
-      disabled: !!entry.disabledReason || entry.disabled === true,
-      submenu: entry.submenu !== undefined,
-      ...(entry.current ? { current: true } : {}),
-      select: entry.onSelect,
-    });
-    button.addEventListener("click", (event) => {
-      event.stopPropagation();
-      controller.choose(index);
-    });
-    popup.append(button);
-  }
+  popup.append(...entries.map((entry) => entryElement(entry, resolver)));
+  const items = () => [...popup.querySelectorAll<HTMLElement>("[data-menu-item]")];
+  const itemAt = (target: EventTarget | null) =>
+    target instanceof Element ? target.closest<HTMLElement>("[data-menu-item]") : null;
   let open = true;
   let release = (): void => undefined;
   let sub: { readonly key: string; readonly menu: PopupMenu } | null = null;
@@ -233,11 +224,11 @@ export function openPopupMenu(options: PopupMenuOptions): PopupMenu {
     else opener.focus();
   };
   const controller = createMenuController({
-    items: () => models,
+    items: () => itemModels(entries),
     side,
     page: {
-      focused: () => buttons.findIndex((el) => el === keyTarget),
-      focus: (index) => buttons[index]?.focus(),
+      focused: () => items().findIndex((el) => el === keyTarget),
+      focus: (index) => items()[index]?.focus(),
       focusSubmenu: () => sub?.menu.element.querySelector<HTMLElement>("[data-menu-item]")?.focus(),
       returnFocus: focusBack,
       tabOut: () => {
@@ -268,10 +259,9 @@ export function openPopupMenu(options: PopupMenuOptions): PopupMenu {
     const was = sub;
     sub = null;
     was?.menu.close();
-    const index = models.findIndex((model) => model.key === key);
-    const button = buttons[index];
-    const entry = entries.find((one) => one.kind === "item" && one.key === key);
-    if (!button || entry?.kind !== "item" || !entry.submenu) return;
+    const entry = itemsOf(entries).find((one) => one.key === key);
+    const button = items().find((el) => el.dataset["menuKey"] === key);
+    if (!button || !entry?.submenu) return;
     button.setAttribute("aria-expanded", "true");
     const menu = openPopupMenu({
       label: entry.submenu.label,
@@ -301,8 +291,14 @@ export function openPopupMenu(options: PopupMenuOptions): PopupMenu {
   const stopSub = controller.subscribe(drawSub);
   popup.addEventListener("pointermove", (event) => {
     focusMenuItemAt(event.target);
-    const item = event.target instanceof Element ? event.target.closest("[data-menu-item]") : null;
-    if (item instanceof HTMLElement) controller.hover(buttons.indexOf(item));
+    const item = itemAt(event.target);
+    if (item) controller.hover(items().indexOf(item));
+  });
+  popup.addEventListener("click", (event) => {
+    const item = itemAt(event.target);
+    if (!item) return;
+    event.stopPropagation();
+    controller.choose(items().indexOf(item));
   });
   popup.addEventListener("keydown", (event) => {
     keyTarget = event.composedPath()[0];
@@ -328,9 +324,23 @@ export function openPopupMenu(options: PopupMenuOptions): PopupMenu {
     popup.showPopover();
     placeAtPoint(popup, anchor);
   }
-  const first = buttons[initialMenuIndex(models, options)];
+  const first = items()[initialMenuIndex(itemModels(entries), options)];
   (first ?? popup).focus({ preventScroll: true });
-  return { close, element: popup };
+  const update: PopupMenu["update"] = (next, describedBy) => {
+    const was = entries.map((entry) => JSON.stringify(entry));
+    entries = next;
+    const focused = focusedIn(popup) !== null;
+    setAttrs(popup, { "aria-describedby": describedBy });
+    place(
+      popup,
+      next.map((entry, i) => {
+        const same = popup.children[i];
+        return same && JSON.stringify(entry) === was[i] ? same : entryElement(entry, resolver);
+      }),
+    );
+    if (focused && !focusedIn(popup)) popup.focus({ preventScroll: true });
+  };
+  return { close, update, element: popup };
 }
 
 /** A menu item of `openListMenu`. */
