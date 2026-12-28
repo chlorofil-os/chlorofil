@@ -1,18 +1,16 @@
 <script lang="ts">
   /**
-   * One control of the runtime field form (spec 03-views §3.4), as the React shell's `FieldRow`:
-   * a checkbox, select (an enum), number, date or text input labelled by the field. A select,
-   * checkbox or date commits at once, text and number on Enter or blur (fields.svelte.ts
-   * `useFieldRow`); a refusal shows under it (`aria-invalid`, `aria-describedby`). Read-only cards
-   * disable it.
+   * One control of the runtime field form (spec 03-views §3.4) labelled by its field: a select,
+   * checkbox or date commits at once, text and number on Enter or blur; a refusal shows under it.
    */
   import type { CardId } from "@/core";
+  import { controllerState } from "@/bindings/svelte";
   import { cn } from "@/lib/cn";
   import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
   import type { FieldControl } from "@/shell-common/fields";
   import { textOf } from "@/shell-common/layouts";
   import { inputChecked, inputValue } from "@/shell-common/inputEvents";
-  import { useFieldRow } from "./fields.svelte";
+  import { createFieldRowController } from "@/shell-common/fieldRowController";
   import type { SvelteShell } from "./shell";
 
   let {
@@ -23,25 +21,21 @@
   }: { shell: SvelteShell; cardId: CardId; control: FieldControl; readOnly?: boolean } =
     $props();
   const id = $props.id();
-  const row = useFieldRow(shell, cardId, () => control);
+  const row = createFieldRowController(shell.context, cardId, () => control);
+  const snapshot = controllerState(row);
+  const view = $derived(snapshot.current);
+  const value = $derived(view.draft ?? control.value);
   const common = $derived({
     id,
     disabled: readOnly,
     "data-field": control.field.name,
-    "aria-invalid": row.message ? "true" : undefined,
-    "aria-describedby": row.message ? `${id}-message` : undefined,
+    "aria-invalid": view.message ? "true" : undefined,
+    "aria-describedby": view.message ? `${id}-message` : undefined,
   });
   const inputType = $derived(
     control.control === "number" ? "number" : control.control === "date" ? "date" : "text",
   );
-  const text = $derived(typeof row.value === "string" ? row.value : "");
-  const onInput = (event: Event) => {
-    row.draft = inputValue(event);
-    if (control.control === "date") row.commit(inputValue(event));
-  };
-  const onBlur = (event: Event) => {
-    if (row.draft !== null) row.commit(inputValue(event));
-  };
+  const text = $derived(typeof value === "string" ? value : "");
   const onKeydown = (event: KeyboardEvent) => {
     if (event.key === "Enter") row.commit(inputValue(event));
   };
@@ -53,7 +47,7 @@
       <input
         type="checkbox"
         class={fieldCheckbox}
-        checked={row.value === true}
+        checked={value === true}
         {...common}
         onchange={(event) => row.commit(inputChecked(event))}
       />
@@ -81,13 +75,13 @@
         class={cn(fieldInput, "w-56")}
         value={text}
         {...common}
-        oninput={onInput}
-        onblur={onBlur}
+        oninput={(event) => row.input(inputValue(event))}
+        onblur={(event) => row.blur(inputValue(event))}
         onkeydown={onKeydown}
       />
     {/if}
   {/if}
-  {#if row.message}
-    <p id={`${id}-message`} role="alert" class="text-xs text-destructive">{row.message}</p>
+  {#if view.message}
+    <p id={`${id}-message`} role="alert" class="text-xs text-destructive">{view.message}</p>
   {/if}
 </div>

@@ -1,19 +1,18 @@
 /**
- * One control of the runtime field form (spec 03-views §3.4), as the React shell's `FieldRow`: a
- * checkbox, select (an enum), number, date or text input labelled by the field. A select,
- * checkbox or date commits at once, text and number on Enter or blur (fields.ts `useFieldRow`); a
- * refusal shows under it (`aria-invalid`, `aria-describedby`). Read-only cards disable it.
+ * One control of the runtime field form (spec 03-views §3.4) labelled by its field: a select,
+ * checkbox or date commits at once, text and number on Enter or blur; a refusal shows under it.
  *
  * @jsxImportSource solid-js
  */
 import { createUniqueId, For, type JSX, Match, Show, Switch } from "solid-js";
 import type { CardId } from "@/core";
+import { useControllerSnapshot } from "@/bindings/solid";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
 import type { FieldControl } from "@/shell-common/fields";
 import { textOf } from "@/shell-common/layouts";
 import { inputChecked, inputValue } from "@/shell-common/inputEvents";
-import { useFieldRow } from "./fields";
+import { createFieldRowController } from "@/shell-common/fieldRowController";
 import type { SolidShell } from "./shell";
 
 export function FieldRow(props: {
@@ -23,13 +22,18 @@ export function FieldRow(props: {
   readOnly?: boolean | undefined;
 }): JSX.Element {
   const id = createUniqueId();
-  const row = useFieldRow(props.shell, props.cardId, () => props.control);
+  const row = untrack(() =>
+    createFieldRowController(props.shell.context, props.cardId, () => props.control),
+  );
+  const view = useControllerSnapshot(row);
+  const message = () => view().message;
+  const value = () => view().draft ?? props.control.value;
   const common = () => ({
     id,
     disabled: props.readOnly ?? false,
     "data-field": props.control.field.name,
-    "aria-invalid": row.message() ? ("true" as const) : undefined,
-    "aria-describedby": row.message() ? `${id}-message` : undefined,
+    "aria-invalid": message() ? ("true" as const) : undefined,
+    "aria-describedby": message() ? `${id}-message` : undefined,
   });
   const inputType = () =>
     props.control.control === "number"
@@ -38,15 +42,14 @@ export function FieldRow(props: {
         ? "date"
         : "text";
   const text = () => {
-    const value = row.value();
-    return typeof value === "string" ? value : "";
+    const shown = value();
+    return typeof shown === "string" ? shown : "";
   };
   const onInput = (event: Event) => {
-    row.setDraft(inputValue(event));
-    if (props.control.control === "date") row.commit(inputValue(event));
+    row.input(inputValue(event));
   };
   const onBlur = (event: Event) => {
-    if (row.draft() !== null) row.commit(inputValue(event));
+    row.blur(inputValue(event));
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Enter") row.commit(inputValue(event));
@@ -103,7 +106,7 @@ export function FieldRow(props: {
             <input
               type="checkbox"
               class={fieldCheckbox}
-              checked={row.value() === true}
+              checked={value() === true}
               {...common()}
               on:change={(event) => {
                 row.commit(inputChecked(event));
@@ -113,9 +116,9 @@ export function FieldRow(props: {
           </label>
         </Match>
       </Switch>
-      <Show when={row.message()}>
+      <Show when={message()}>
         <p id={`${id}-message`} role="alert" class="text-xs text-destructive">
-          {row.message()}
+          {message()}
         </p>
       </Show>
     </div>

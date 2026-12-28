@@ -1,25 +1,20 @@
 <script lang="ts">
   /**
-   * "Manage workspaces…" (spec 05-shell §1.2, decision 108), as the React shell's
-   * `ManageWorkspacesDialog`: one row per workspace (`data-workspace-row`) to open, rename and
-   * delete it, and "New workspace…". Delete asks first and is disabled with the tool's reason on
-   * the last workspace. The dialog stays open on a rename or delete; opening or creating a
-   * workspace closes it. The title form replaces "New workspace…" while open and takes focus (also
-   * when opened with `create`); Cancel brings the button back with focus. State and calls:
-   * dialogs.svelte.ts `useManageWorkspaces`. With more than one tenant the tenant picker heads it
-   * (decision 317); while member writes are offered the tabs Workspaces and Members split it,
-   * Members drawing `MembersPanel` (decision 318).
+   * "Manage workspaces…" (spec 05-shell §1.2, decisions 108, 317, 318;
+   * manageWorkspacesController.ts): the tenant picker, the tabs Workspaces and Members, and one row
+   * per workspace. The title form replaces "New workspace…" while open and takes focus; Cancel
+   * brings the button back with focus.
    */
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { controllerStart, controllerState } from "@/bindings/svelte";
   import { cn } from "@/lib/cn";
   import { dialogTab, dialogTabActive, dialogTabList, fieldInput, rootTypeSelect, workspaceActiveBadge, workspaceRow, workspaceRowDelete, workspaceRowName, workspaceRowRename } from "@/shell-common/classes";
   import { fill } from "@/shell-common/strings";
-  import { membersOffered } from "@/shell-common/tenancy";
-  import { rootTypeChoices, type WorkspaceRow } from "@/shell-common/workspaces";
+  import { createManageWorkspacesController, MANAGE_TABS } from "@/shell-common/manageWorkspacesController";
+  import { newWorkspaceArgs, rootTypeChoices } from "@/shell-common/workspaces";
   import { textButton } from "@/shell-common/dialogParts";
   import { inputValue } from "@/shell-common/inputEvents";
-  import { useManageWorkspaces } from "./dialogs.svelte";
-  import { currentOf, watch } from "./reactive.svelte";
+  import { watch } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import Icon from "./Icon.svelte";
@@ -34,33 +29,24 @@
   }: { shell: SvelteShell; create?: boolean; onclose?: () => void } = $props();
   const { strings } = shell.context.config;
   const close = () => onclose?.();
-  const manage = useManageWorkspaces(shell, create, close);
+  const manage = createManageWorkspacesController(shell.context, {
+    workspaces: shell.workspaces,
+    create,
+    close,
+  });
+  onMount(() => controllerStart(manage));
+  const snapshot = controllerState(manage);
+  const view = $derived(snapshot.current);
   const rootTypes = rootTypeChoices(shell.workspaces, strings);
   const uid = $props.id();
   const titleId = `${uid}-title`;
-  const TABS = ["workspaces", "members"] as const;
-  let tab: (typeof TABS)[number] = $state("workspaces");
-  const { registry } = shell.context;
-  const offered = currentOf(
-    () => membersOffered(registry),
-    (changed) => {
-      const offTools = registry.onListChanged(changed);
-      const offRoot = shell.workspaces?.root.subscribe(changed);
-      return () => {
-        offTools();
-        offRoot?.();
-      };
-    },
-  );
-  const withMembers = $derived(offered.current);
-  const members = $derived(withMembers && tab === "members");
   let titleInput: HTMLInputElement | undefined = $state();
   let newButton: HTMLButtonElement | undefined = $state();
   let renameInput: HTMLInputElement | undefined = $state();
   const focusTitle = () => (create ? titleInput : null);
   let refocusNew = false;
   watch(
-    () => manage.creating,
+    () => view.creating,
     async (now) => {
       await tick();
       if (now) titleInput?.focus();
@@ -69,7 +55,7 @@
     },
   );
   watch(
-    () => manage.editing?.id,
+    () => view.editing?.id,
     async (id) => {
       if (id === undefined) return;
       await tick();
@@ -78,14 +64,7 @@
   );
   const cancelCreate = () => {
     refocusNew = true;
-    manage.newTitle = "";
-    manage.creating = false;
-  };
-  const setRenameTitle = (row: WorkspaceRow, event: Event) => {
-    manage.editing = { id: row.id, title: inputValue(event) };
-  };
-  const setNewTitle = (event: Event) => {
-    manage.newTitle = inputValue(event);
+    manage.cancelCreate();
   };
   const onRenameKey = (event: KeyboardEvent) => {
     if (event.key === "Enter") {
@@ -99,7 +78,7 @@
   };
   const submitCreate = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     event.preventDefault();
-    manage.submitCreate(event.currentTarget);
+    manage.submitCreate(newWorkspaceArgs(view.newTitle, event.currentTarget));
   };
 </script>
 
@@ -113,14 +92,12 @@
     <h2 id={titleId} class="text-lg font-semibold text-foreground">
       {strings.manageWorkspacesTitle}
     </h2>
-    {#if !manage.creating && !members}
+    {#if !view.creating && !view.onMembers}
       <button
         bind:this={newButton}
         type="button"
         class={textButton("secondary", "inline-flex shrink-0 items-center gap-1.5")}
-        onclick={() => {
-          manage.creating = true;
-        }}
+        onclick={manage.startCreate}
       >
         <Icon icon={{ name: "plus" }} resolver={shell.iconResolver} iconClass="h-4 w-4" />
         {strings.newWorkspace}
@@ -128,32 +105,30 @@
     {/if}
   </div>
   <TenantPicker {shell} />
-  {#if withMembers}
+  {#if view.tabs}
     <div role="tablist" class={dialogTabList}>
-      {#each TABS as key (key)}
+      {#each MANAGE_TABS as key (key)}
         <button
           type="button"
           role="tab"
           id={`${uid}-${key}`}
           data-workspaces-tab={key}
-          aria-selected={tab === key ? "true" : "false"}
+          aria-selected={view.tab === key ? "true" : "false"}
           aria-controls={`${uid}-panel`}
-          class={cn(dialogTab, tab === key && dialogTabActive)}
-          onclick={() => {
-            tab = key;
-          }}
+          class={cn(dialogTab, view.tab === key && dialogTabActive)}
+          onclick={() => manage.selectTab(key)}
         >
           {key === "workspaces" ? strings.workspacesTab : strings.membersTab}
         </button>
       {/each}
     </div>
   {/if}
-  {#if members && shell.workspaces}
+  {#if view.onMembers && shell.workspaces}
     <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-members`}>
       <MembersPanel {shell} root={shell.workspaces.root} />
     </div>
   {/if}
-  {#if manage.creating && !members}
+  {#if view.creating && !view.onMembers}
     <form class="flex gap-2" onsubmit={submitCreate}>
       <input
         bind:this={titleInput}
@@ -161,8 +136,8 @@
         class={fieldInput}
         aria-label={strings.newWorkspacePlaceholder}
         placeholder={strings.newWorkspacePlaceholder}
-        value={manage.newTitle}
-        oninput={setNewTitle}
+        value={view.newTitle}
+        oninput={(event) => manage.setNewTitle(inputValue(event))}
       />
       {#if rootTypes}
         <select
@@ -184,18 +159,18 @@
       </button>
     </form>
   {/if}
-  <ul class={cn("flex max-h-80 flex-col gap-2 overflow-y-auto", members && "hidden")}>
-    {#each manage.rows as row (row.id)}
+  <ul class={cn("flex max-h-80 flex-col gap-2 overflow-y-auto", view.onMembers && "hidden")}>
+    {#each view.rows as row (row.id)}
       <li data-workspace-row={row.id} class={workspaceRow}>
         <div class="flex min-w-0 flex-1 items-center gap-2">
-          {#if manage.editing?.id === row.id}
+          {#if view.editing?.id === row.id}
             <input
               bind:this={renameInput}
               type="text"
               class={fieldInput}
               aria-label={strings.rename}
-              value={manage.editing.title}
-              oninput={(event) => setRenameTitle(row, event)}
+              value={view.editing.title}
+              oninput={(event) => manage.setRename(inputValue(event))}
               onblur={() => manage.saveRename()}
               onkeydown={onRenameKey}
             />
@@ -212,7 +187,7 @@
           {/if}
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          {#if manage.editing?.id !== row.id}
+          {#if view.editing?.id !== row.id}
             <button
               type="button"
               class={textButton("ghost", workspaceRowRename)}
@@ -228,9 +203,7 @@
             title={row.deleteReason ?? strings.deleteWorkspace}
             aria-description={row.deleteReason ?? undefined}
             class={textButton("ghost", workspaceRowDelete)}
-            onclick={() => {
-              manage.pendingDelete = { id: row.id, title: row.title };
-            }}
+            onclick={() => manage.askDelete(row)}
           >
             <Icon icon={{ name: "trash-2" }} resolver={shell.iconResolver} iconClass="h-4 w-4" />
           </button>
@@ -241,16 +214,14 @@
   <div class="flex justify-end pt-2">
     <button type="button" class={textButton()} onclick={close}>{strings.close}</button>
   </div>
-  {#if manage.pendingDelete}
+  {#if view.pendingDelete}
     <ConfirmDialog
       destructive
       title={strings.deleteWorkspace}
-      message={fill(strings.deleteWorkspaceConfirm, { title: manage.pendingDelete.title })}
+      message={fill(strings.deleteWorkspaceConfirm, { title: view.pendingDelete.title })}
       confirmLabel={strings.deleteWorkspace}
       cancelLabel={strings.cancel}
-      oncancel={() => {
-        manage.pendingDelete = null;
-      }}
+      oncancel={manage.cancelDelete}
       onconfirm={() => manage.confirmDelete()}
     />
   {/if}

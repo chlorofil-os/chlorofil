@@ -1,18 +1,17 @@
 <script setup lang="ts">
 /**
- * One control of the runtime field form (spec 03-views §3.4), as the React shell's `FieldRow`: a
- * checkbox, select (an enum), number, date or text input labelled by the field. A select,
- * checkbox or date commits at once, text and number on Enter or blur (fields.ts `useFieldRow`);
- * a refusal shows under it (`aria-invalid`, `aria-describedby`). Read-only cards disable it.
+ * One control of the runtime field form (spec 03-views §3.4) labelled by its field: a select,
+ * checkbox or date commits at once, text and number on Enter or blur; a refusal shows under it.
  */
 import { computed, type PropType, useId } from "vue";
 import type { CardId } from "@/core";
+import { useControllerSnapshot } from "@/bindings/vue";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
 import type { FieldControl } from "@/shell-common/fields";
 import { textOf } from "@/shell-common/layouts";
 import { inputChecked, inputValue } from "@/shell-common/inputEvents";
-import { useFieldRow } from "./fields";
+import { createFieldRowController } from "@/shell-common/fieldRowController";
 import type { VueShell } from "./shell";
 
 const props = defineProps({
@@ -22,8 +21,10 @@ const props = defineProps({
   readOnly: { type: Boolean, default: false },
 });
 const id = useId();
-const row = useFieldRow(props.shell, props.cardId, () => props.control);
-const { value, draft, message, commit } = row;
+const row = createFieldRowController(props.shell.context, props.cardId, () => props.control);
+const view = useControllerSnapshot(row);
+const message = computed(() => view.value.message);
+const value = computed(() => view.value.draft ?? props.control.value);
 const common = computed(() => ({
   id,
   disabled: props.readOnly,
@@ -39,13 +40,6 @@ const inputType = computed(() =>
       : "text",
 );
 const text = computed(() => (typeof value.value === "string" ? value.value : ""));
-const onInput = (event: Event) => {
-  draft.value = inputValue(event);
-  if (props.control.control === "date") commit(inputValue(event));
-};
-const onBlur = (event: Event) => {
-  if (draft.value !== null) commit(inputValue(event));
-};
 </script>
 
 <template>
@@ -60,7 +54,7 @@ const onBlur = (event: Event) => {
         :class="fieldCheckbox"
         :checked="value === true"
         v-bind="common"
-        @change="commit(inputChecked($event))"
+        @change="row.commit(inputChecked($event))"
       />
       {{ control.field.label }}
     </label>
@@ -73,7 +67,7 @@ const onBlur = (event: Event) => {
         :class="cn(fieldSelect, 'w-56')"
         :value="text"
         v-bind="common"
-        @change="commit(inputValue($event))"
+        @change="row.commit(inputValue($event))"
       >
         <option v-if="!control.field.required" value="">—</option>
         <option
@@ -90,9 +84,9 @@ const onBlur = (event: Event) => {
         :class="cn(fieldInput, 'w-56')"
         :value="text"
         v-bind="common"
-        @input="onInput"
-        @blur="onBlur"
-        @keydown.enter="commit(inputValue($event))"
+        @input="row.input(inputValue($event))"
+        @blur="row.blur(inputValue($event))"
+        @keydown.enter="row.commit(inputValue($event))"
       />
     </template>
     <p v-if="message" :id="`${id}-message`" role="alert" class="text-xs text-destructive">

@@ -1,19 +1,18 @@
 /**
- * The History dialog of a card (spec 07-commands §7.3, decision 162), as the React shell's: who
- * changed it, when and what, newest first (`data-history-entry`), the subtree switch
- * (`data-history-subtree`), read again after every change while open (dialogs.ts `useHistory`);
- * Restore (`data-history-restore`) on an entry writes the version it left back.
+ * The History dialog of a card (spec 07-commands §7.3, decision 162; historyController.ts): who
+ * changed it, when and what, newest first, the subtree switch and Restore on an entry.
  *
  * @jsxImportSource solid-js
  */
-import { createUniqueId, type JSX, Show } from "solid-js";
+import { createUniqueId, type JSX, Show, untrack } from "solid-js";
 import type { CardId } from "@/core";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/solid";
+import { createHistoryController } from "@/shell-common/historyController";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, sheetScroll, toastAction } from "@/shell-common/classes";
 import { localDateTime } from "@/shell-common/strings";
 import { textButton } from "@/shell-common/dialogParts";
 import { inputChecked } from "@/shell-common/inputEvents";
-import { useHistory } from "./dialogs";
 import { KeyedFor } from "./dom";
 import type { SolidShell } from "./shell";
 import { ModalDialog } from "./ModalDialog";
@@ -24,7 +23,9 @@ export function HistoryDialog(props: {
   onClose: () => void;
 }): JSX.Element {
   const { strings } = props.shell.context.config;
-  const history = useHistory(props.shell, props.cardId);
+  const history = untrack(() => createHistoryController(props.shell.context, props.cardId));
+  useControllerStart(history);
+  const view = useControllerSnapshot(history);
   const titleId = createUniqueId();
   const close = () => {
     props.onClose();
@@ -36,13 +37,13 @@ export function HistoryDialog(props: {
       onDismiss={close}
     >
       <h2 id={titleId} class="text-lg font-semibold text-foreground">
-        {history.title()}
+        {view().title}
       </h2>
       <label class="flex items-center gap-2 text-sm text-foreground">
         <input
           type="checkbox"
           data-history-subtree=""
-          checked={history.subtree()}
+          checked={view().subtree}
           class={fieldCheckbox}
           on:change={(event) => {
             history.setSubtree(inputChecked(event));
@@ -51,13 +52,13 @@ export function HistoryDialog(props: {
         {strings.historySubtree}
       </label>
       <p aria-live="polite" class="text-sm text-destructive empty:hidden">
-        {history.error()}
+        {view().error}
       </p>
       <ol data-sheet="history" tabindex="0" class={cn("flex flex-col gap-2", sheetScroll)}>
-        <Show when={history.entries()?.length === 0}>
+        <Show when={view().empty}>
           <li class="text-sm italic text-muted-foreground">{strings.historyEmpty}</li>
         </Show>
-        <KeyedFor each={history.rows()} by={(row) => row.id}>
+        <KeyedFor each={view().rows} by={(row) => row.id}>
           {(row) => (
             <li
               data-history-entry={row().id}

@@ -5,10 +5,11 @@
  * headed "Fields" with one row per field of the parent's `fieldsFor` schema (`data-fields-form`),
  * disabled on a read-only card; nothing while no schema applies.
  */
-import { type PropType, useId } from "vue";
+import { computed, type PropType, useId } from "vue";
 import { type CardId, selectReadOnly } from "@/core";
 import { useWorkspace } from "@/bindings/vue";
-import { useFieldsForm } from "./fields";
+import { fieldForm } from "@/shell-common/fields";
+import { useTree } from "./dialogs";
 import type { VueShell } from "./shell";
 import FieldRow from "./FieldRow.vue";
 
@@ -16,7 +17,8 @@ const props = defineProps({
   shell: { type: Object as PropType<VueShell>, required: true },
   cardId: { type: String as PropType<CardId>, required: true },
 });
-const form = useFieldsForm(props.shell, props.cardId);
+const tree = useTree(props.shell);
+const form = computed(() => fieldForm(tree.value, props.cardId) ?? []);
 const readOnly = useWorkspace(props.shell.context.store, (state) =>
   selectReadOnly(state, props.cardId),
 );
