@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import {
+  type CardId,
   type CardNode,
   type CardTypeDef,
   type FullContext,
@@ -18,7 +19,6 @@ import {
   cardTypeStatus,
   type ContextBySize,
   type Disposable,
-  type IconRef,
   getCardType,
   type Lazy,
   type LayoutSpec,
@@ -137,10 +137,13 @@ const VIEW_BOX = "flex min-h-0 flex-1 flex-col";
 
 /**
  * A lazy view's module, awaited once per loader and shared by every card of the type; a failed load
- * starts again when `attempt` changes (Reload card, rule 5).
+ * is reported as card `id`'s at `size`, and starts again when `attempt` changes (Reload card,
+ * rule 5).
  */
 function useView<C>(
   lazy: Lazy<CardView<C>> | undefined,
+  id: CardId,
+  size: HostSize | "icon",
   attempt = 0,
 ): CardView<C> | "loading" | Error | undefined {
   const [, setTick] = useState(0);
@@ -168,7 +171,14 @@ function useView<C>(
       live = false;
     };
   }, [lazy, pending, attempt]);
-  if (failed && failed.lazy === lazy && failed.attempt === attempt) return failed.error;
+  const store = useWorkspaceStore();
+  const onViewError = useErrorHook();
+  const loadFailed =
+    failed && failed.lazy === lazy && failed.attempt === attempt ? failed.error : null;
+  useEffect(() => {
+    if (loadFailed) reportViewError({ store, onViewError }, loadFailed, id, size);
+  }, [loadFailed, store, onViewError, id, size]);
+  if (loadFailed) return loadFailed;
   if (lazy === undefined) return undefined;
   return loadedView(lazy) ?? "loading";
 }
@@ -199,20 +209,12 @@ interface CardViewHostProps {
 }
 
 /**
- * The one component that owns a card view's container (spec 03-views §1): resolves the view (a lazy
- * one shows the DS skeleton meanwhile), runs the shared mount loop (shell-common/viewMount.ts
- * `mountCardView`: a fresh container per mount, the context from core, updates, unmount and closing
- * the context) from a layout effect, and shows "This card failed to render" with Reload card when
- * it throws (rule 5). `mount` and `update` land in a microtask after the commit that created the
- * container, and `unmount` in one after the commit that removed it; never during a React render or
- * commit, so a view's own framework (a `fromReact` root) can render and unmount synchronously.
- * Mounts and updates land before paint. `ctx.mountLayout` (`ctx.mountChildGrid` too),
- * `ctx.mountChildIcons`, `ctx.renderTile` and `ctx.mountFields` portal the shell's layout, icons,
- * inline tile or field form into the element the view hands over. `ctx.confirm` and `ctx.pick` show
- * the shell's confirmation and picker (`useViewPrompts`), and `ctx.holdPage` holds on the mount's
- * page holds (spec 03-views §1.7, 05-shell §1.5). With `recommended`, the type's recommended
- * actions (DS §3.9), built from the same context the view gets: centred under the view when the
- * card is empty (no children, but it may hold some), else a dismissable strip above it.
+ * The one component that owns a card view's container (spec 03-views §1): resolves the view, runs
+ * the shared mount loop (`mountCardView`) from a layout effect and shows "This card failed to
+ * render" with Reload card when it throws (rule 5). The loop mounts, updates and unmounts in
+ * microtasks after React's commits, never during one, so a view's own framework (a `fromReact`
+ * root) can render synchronously. What the view asks the shell to draw is portalled into the
+ * element it hands over.
  */
 export function CardViewHost({ node, size, recommended, ...rest }: CardViewHostProps) {
   const { strings } = rest;
@@ -255,14 +257,7 @@ export function IconViewHost({
   className: string;
   fallback: ReactNode;
 }) {
-  const lazy = iconViewOf(node);
-  const view = useView(lazy);
-  const store = useWorkspaceStore();
-  const onViewError = useErrorHook();
-  const loadFailed = view instanceof Error ? view : null;
-  useEffect(() => {
-    if (loadFailed) reportViewError({ store, onViewError }, loadFailed, node.id, "icon");
-  }, [loadFailed, store, onViewError, node.id]);
+  const view = useView(iconViewOf(node), node.id, "icon");
   const [failed, setFailed] = useState(false);
   const onError = useCallback(() => setFailed(true), []);
   if (!view || view === "loading" || view instanceof Error || failed) return fallback;
@@ -315,13 +310,7 @@ interface SlotProps<S extends HostSize> extends Omit<CardViewHostProps, "size"> 
 
 function ViewSlot<S extends HostSize>({ lazy, strings, ...rest }: SlotProps<S>) {
   const [attempt, setAttempt] = useState(0);
-  const view = useView(lazy, attempt);
-  const store = useWorkspaceStore();
-  const onViewError = useErrorHook();
-  const loadFailed = view instanceof Error ? view : null;
-  useEffect(() => {
-    if (loadFailed) reportViewError({ store, onViewError }, loadFailed, rest.node.id, rest.size);
-  }, [loadFailed, store, onViewError, rest.node.id, rest.size]);
+  const view = useView(lazy, rest.node.id, rest.size, attempt);
   const [failure, setFailure] = useState<unknown>(null);
   const onError = useCallback((error: unknown) => setFailure(() => error), []);
   const problem = view instanceof Error ? view : failure;
@@ -349,17 +338,11 @@ interface MountedProps<S extends HostSize> extends Omit<SlotProps<S>, "lazy"> {
   readonly onError: (error: unknown) => void;
 }
 
-/** A shell element portalled into an element a view handed over. */
+/** What the shell draws into an element a view handed over. */
 interface Portal<T> {
   readonly key: number;
   readonly el: HTMLElement;
   readonly what: T;
-}
-
-/** An icon `ctx.mountIcon` asked for (decision 220): which, at what size. */
-interface DrawnIcon {
-  readonly icon: IconRef;
-  readonly px: number;
 }
 
 let portalKeys = 0;
@@ -387,9 +370,7 @@ function MountedView<S extends HostSize>({
   const onViewError = useErrorHook();
   const boxRef = useRef<HTMLDivElement>(null);
   const [layouts, setLayouts] = useState<readonly Portal<LayoutSpec>[]>([]);
-  const [tiles, setTiles] = useState<readonly Portal<string>[]>([]);
-  const [forms, setForms] = useState<readonly Portal<null>[]>([]);
-  const [drawnIcons, setDrawnIcons] = useState<readonly Portal<DrawnIcon>[]>([]);
+  const [drawn, setDrawn] = useState<readonly Portal<ReactNode>[]>([]);
   const [icons, setIcons] = useState<HTMLElement | null>(null);
   const [shownCtx, setShownCtx] = useState<FullContext | null>(null);
   const [tileBox, setTileBox] = useState<TileBox | undefined>(undefined);
@@ -426,6 +407,7 @@ function MountedView<S extends HostSize>({
         set((list) => [...list, { key, el, what }]);
         return { unmount: () => set((list) => list.filter((p) => p.key !== key)) };
       };
+    const draw = many(setDrawn);
     return mountCardView({
       host: {
         store,
@@ -438,10 +420,12 @@ function MountedView<S extends HostSize>({
         ...(onViewError ? { onViewError } : {}),
         mountLayout: many(setLayouts),
         mountChildIcons: slot(setIcons),
-        renderTile: many(setTiles),
-        mountIcon: (el: HTMLElement, icon: IconRef, px: number) =>
-          many(setDrawnIcons)(el, { icon, px }),
-        mountFields: (el: HTMLElement) => many(setForms)(el, null),
+        renderTile: (el, target) => draw(el, <InlineTile id={target} strings={strings} />),
+        mountIcon: (el, icon, px) => {
+          const Icon = resolveIcon(icon);
+          return draw(el, <Icon size={px} aria-hidden="true" className="shrink-0" />);
+        },
+        mountFields: (el) => draw(el, <FieldsForm cardId={id} strings={strings} />),
         confirm: prompts.confirm,
         pick: prompts.pick,
         hold: holds.hold,
@@ -468,6 +452,7 @@ function MountedView<S extends HostSize>({
     holds,
     prompts.confirm,
     prompts.pick,
+    strings,
     onViewError,
     id,
     size,
@@ -489,20 +474,7 @@ function MountedView<S extends HostSize>({
         ? layouts.map((p) => createPortal(renderLayout(p.what), p.el, String(p.key)))
         : null}
       {icons && renderChildIcons ? createPortal(renderChildIcons(tileBox), icons) : null}
-      {tiles.map((p) =>
-        createPortal(<InlineTile id={p.what} strings={strings} />, p.el, String(p.key)),
-      )}
-      {forms.map((p) =>
-        createPortal(<FieldsForm cardId={id} strings={strings} />, p.el, String(p.key)),
-      )}
-      {drawnIcons.map((p) => {
-        const Icon = resolveIcon(p.what.icon);
-        return createPortal(
-          <Icon size={p.what.px} aria-hidden="true" className="shrink-0" />,
-          p.el,
-          String(p.key),
-        );
-      })}
+      {drawn.map((p) => createPortal(p.what, p.el, String(p.key)))}
     </div>
   );
   const content = !recommended ? (
