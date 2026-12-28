@@ -1,35 +1,13 @@
 import { type ReactNode, useId, useState } from "react";
-import {
-  AlertTriangle,
-  BellRing,
-  Bug,
-  ChevronsUpDown,
-  Download,
-  Ellipsis,
-  FileText,
-  History,
-  Keyboard,
-  LayoutTemplate,
-  Monitor,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  Upload,
-} from "lucide-react";
+import { ChevronsUpDown, Ellipsis, Moon, Sun } from "lucide-react";
 import {
   ASSISTANT_TYPE,
   type LayoutOptions,
   type PanelState,
   type ThemeMode,
-  type ThemePreference,
 } from "@/core";
-import { IconButton, type IconComponent, type MenuEntry, MenuButton } from "@/components/ui";
+import { resolveIcon } from "@/components/icons";
+import { IconButton, type MenuEntry, MenuButton } from "@/components/ui";
 import {
   useCommandRegistry,
   usePanelView,
@@ -51,6 +29,7 @@ import { toolReason } from "@/shell-common/controls";
 import { fill, type ShellStrings, syncStatusText } from "@/shell-common/strings";
 import {
   assistantDocked,
+  SYNC_STATUS_ICONS,
   workspaceMenuColumns,
   workspaceMenuGroups,
 } from "@/shell-common/workspaceMenu";
@@ -58,38 +37,6 @@ import { ManageWorkspacesDialog } from "./ManageWorkspacesDialog";
 
 /** Marks the `[⋯]` button so the shell can return keyboard focus to it after a layout switch. */
 export const WORKSPACE_MENU_BUTTON_ATTR = "data-workspace-menu-button";
-
-/**
- * Theme icons (spec 05-shell §1.2, §6.3): `Moon` for dark, `Sun` for light, `Monitor` for system.
- * Layouts have none.
- */
-const CHOICE_ICONS: Readonly<Record<ThemePreference, IconComponent>> = {
-  dark: Moon,
-  light: Sun,
-  system: Monitor,
-};
-
-/** The lucide icon of each icon name of the shared model (shell-common/workspaceMenu.ts). */
-const ICONS: Readonly<Record<string, IconComponent>> = {
-  bug: Bug,
-  "bell-ring": BellRing,
-  download: Download,
-  "file-text": FileText,
-  history: History,
-  keyboard: Keyboard,
-  "layout-template": LayoutTemplate,
-  monitor: Monitor,
-  moon: Moon,
-  "panel-left-close": PanelLeftClose,
-  "panel-left-open": PanelLeftOpen,
-  plus: Plus,
-  search: Search,
-  settings: Settings,
-  "shield-check": ShieldCheck,
-  sparkles: Sparkles,
-  sun: Sun,
-  upload: Upload,
-};
 
 interface WorkspaceMenuProps {
   layout: LayoutOptions;
@@ -151,20 +98,17 @@ function useWorkspaceMenu({
         kind: "group",
         key: group.key,
         label: group.label,
-        entries: group.items.map(({ icon, modKey, checked, checkbox, ...item }): MenuEntry => {
-          const Icon = icon ? ICONS[icon] : undefined;
-          return {
+        entries: group.items.map(({ icon, modKey, checked, checkbox, ...item }): MenuEntry => ({
             kind: "item",
             ...item,
-            ...(Icon ? { icon: Icon } : {}),
+            ...(icon ? { icon: resolveIcon({ name: icon }) } : {}),
             ...(checked === undefined
               ? {}
               : { role: checkbox ? "menuitemcheckbox" : "menuitemradio", checked }),
             ...(modKey
               ? { shortcut: { label: modKeyHint(modKey), aria: modKeyShortcut(modKey) } }
               : {}),
-          };
-        }),
+        })),
       }),
     );
   const entries = (): MenuEntry[] => [
@@ -183,7 +127,7 @@ function useWorkspaceMenu({
           kind: "item",
           key: "status",
           label: syncStatusText(strings, sync),
-          icon: AlertTriangle,
+          icon: resolveIcon({ name: SYNC_STATUS_ICONS.conflict }),
           onSelect: onConflicts,
         }
       : {
@@ -255,7 +199,7 @@ export function ThemeToggleButton({ strings }: { strings: ShellStrings }) {
   const next: ThemeMode = theme === "dark" ? "light" : "dark";
   return (
     <IconButton
-      icon={CHOICE_ICONS[next]}
+      icon={next === "light" ? Sun : Moon}
       label={next === "light" ? strings.switchToLight : strings.switchToDark}
       disabledReason={toolReason(registry, strings, "ui.theme.set", { mode: next })}
       className="shrink-0"

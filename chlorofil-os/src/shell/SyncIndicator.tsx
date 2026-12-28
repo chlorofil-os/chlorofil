@@ -1,22 +1,10 @@
 import type { HTMLAttributes } from "react";
-import { AlertTriangle, Check, CloudOff, RefreshCw } from "lucide-react";
 import { useSyncStatus } from "@/bindings/react";
-import type { IconComponent } from "@/components/ui";
+import { resolveIcon } from "@/components/icons";
 import { focusRing, hoverSurface, syncStatusLine } from "@/shell-common/classes";
 import { cn } from "@/lib/cn";
 import { type ShellStrings, syncStatusText } from "@/shell-common/strings";
 import { SYNC_STATUS_ICONS } from "@/shell-common/workspaceMenu";
-
-/**
- * The lucide icon of each name of shell-common's `SYNC_STATUS_ICONS` (spec 06-persistence-sync
- * §1.1).
- */
-const ICONS: Readonly<Record<string, IconComponent>> = {
-  check: Check,
-  "refresh-cw": RefreshCw,
-  "cloud-off": CloudOff,
-  "triangle-alert": AlertTriangle,
-};
 
 /**
  * Save and sync status (spec 05-shell §1.2, 06-persistence-sync §1.1): "Saved", "Syncing…",
@@ -31,7 +19,7 @@ export function SyncIndicator({
   ...rest
 }: { strings: ShellStrings; onConflicts?: () => void } & HTMLAttributes<HTMLDivElement>) {
   const status = useSyncStatus();
-  const Icon = ICONS[SYNC_STATUS_ICONS[status.state]] ?? Check;
+  const Icon = resolveIcon({ name: SYNC_STATUS_ICONS[status.state] });
   const alert = status.state === "error" || status.state === "conflict";
   const content = (
     <>
