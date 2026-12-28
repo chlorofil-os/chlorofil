@@ -721,7 +721,7 @@ export class ChlorofilWorkspace extends ElementBase {
       workspaces: {
         root: handle.root,
         manage: (create: boolean) =>
-          openManageWorkspaces(frame, handle, registry, strings, create, this.#iconResolver),
+          openManageWorkspaces(frame, handle, context, create, this.#iconResolver),
       },
       peekBlocked: () =>
         drag.snapshot().source !== null ||
