@@ -81,7 +81,7 @@ export function drawShellDialogs(
     importError: (message) =>
       noticeDialog(host, strings.importFailed, message, strings.close, "import-failed"),
     shareFallback: (url) => openShareFallback(host, strings, url),
-    share: (cardId) => (share ? openShareDialog(host, context, share, cardId) : null),
+    share: (cardId) => openShareDialog(host, context, share, cardId),
     settings: (id) =>
       openSettingsDialog(
         host,

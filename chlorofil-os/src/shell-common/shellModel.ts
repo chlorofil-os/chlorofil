@@ -114,11 +114,8 @@ export interface ShellModel {
   readonly inbox: InboxController;
   /** The notifications API the settings sheet talks to (the active workspace's); null without. */
   readonly notifications: () => NotificationsApi | null;
-  /**
-   * The adapter's share API at L4 (spec 06-persistence-sync §9.3), the active workspace's; null
-   * below.
-   */
-  readonly share: ShareApi | null;
+  /** The active workspace's share API (spec 06-persistence-sync §9.3), not available below L4. */
+  readonly share: ShareApi;
   /** Drag and drop of cards (spec 03-views §4). */
   readonly drag: DragController;
   /** The open card menu (spec 05-shell §3). */
@@ -134,8 +131,8 @@ export interface ShellModel {
    * active: the shell tools start again on it, re-reading their offers (share, blobs).
    */
   readonly capsVersion: Value<number>;
-  /** The backend's card watches (the card menu's Watch items); absent without a backend. */
-  readonly watches: WatchesApi | undefined;
+  /** The active workspace's card watches (the card menu's Watch items); empty without a backend. */
+  readonly watches: WatchesApi;
   /** More than one workspace (decision 108): the directory's root store, else null. */
   readonly workspaces: Boot["workspaces"] | null;
   /** The Manage workspaces dialog the workspace menu asks for. */
@@ -231,9 +228,7 @@ export function createShellModel(
   const tileResize = createTileResizeController(context);
   const handle = boot.workspaces;
   const activeServices = () => handle.storage.get().workspace.services;
-  const blobs = boot.storage.workspace.services
-    ? blobAccessFor(() => activeServices()?.blobs)
-    : undefined;
+  const blobs = blobAccessFor(() => activeServices()?.blobs);
   const { persistence } = boot;
   let shellTools: ShellToolsController | null = null;
   const dialogs = createDialogController(context, {
@@ -272,12 +267,10 @@ export function createShellModel(
     links: { copy: copyText, deepLink: (id) => deepLinkFor(id) },
   });
   actions = ownActions;
-  const watches = boot.storage.workspace.services
-    ? followWatches(
-        () => activeServices()?.notifications.watches,
-        (listener) => handle.storage.subscribe(() => listener()),
-      )
-    : undefined;
+  const watches = followWatches(
+    () => activeServices()?.notifications.watches,
+    (listener) => handle.storage.subscribe(() => listener()),
+  );
   const switcher = createSwitcherController(context, {
     page: {
       frame: page.actions.frame,
@@ -311,8 +304,8 @@ export function createShellModel(
     offers: () => ({
       importAsNew: handle.importAsNew,
       rootTypes: handle.rootTypes,
-      blobs,
-      share: share?.available() ? { api: share, link: shareLinkFor } : null,
+      blobs: activeServices() ? blobs : undefined,
+      share: share.available() ? { api: share, link: shareLinkFor } : null,
     }),
   });
   shellTools = ownTools;
@@ -335,7 +328,7 @@ export function createShellModel(
       apps: appInbox,
     },
     activity: activityFeed(registry, store, activeServices, strings.activityCardGone),
-    ...(blobs ? { blobs } : {}),
+    ...(boot.storage.workspace.services ? { blobs } : {}),
     hold: options.holds.hold,
     mountIcon: (el, icon, px) => {
       const drawn = iconElement(icon, options.iconResolver, px);
@@ -351,33 +344,38 @@ export function createShellModel(
     { events = root, hash = true }: ShellStartOptions = {},
   ): Stop => {
     const notFound = (text: string) => () => toasts.notify("warning", text);
-    const syncHash = () =>
-      createHashSync(store, {
+    const settingsOffered = () => activeServices()?.notifications.available() ?? false;
+    let handles = { links: false, settings: false };
+    const syncHash = () => {
+      handles = { links: share.available(), settings: settingsOffered() };
+      return createHashSync(store, {
         onNotFound: notFound(strings.notFound),
         workspaces: hashWorkspaces(handle, registry, notFound(strings.workspaceNotFound)),
-        ...(share?.available()
+        ...(handles.links
           ? {
               redeemLink: handle.redeem,
               onLinkExpired: notFound(strings.linkExpired),
             }
           : {}),
-        ...(activeServices()?.notifications.available()
-          ? { onSettings: () => dialogs.showSheet("notifications") }
-          : {}),
+        ...(handles.settings ? { onSettings: () => dialogs.showSheet("notifications") } : {}),
         navigate: (id, focus) => stage.navigate(id, () => page.show(focus)),
         onReveal: page.reveal ?? stage.reveal,
       });
-    let stopHash = hash ? syncHash() : null;
-    const offersChanged = () => {
-      inbox.recheck();
-      capsVersion.set(capsVersion.get() + 1);
     };
-    const capsChanged = () => {
-      if (stopHash) {
+    let stopHash = hash ? syncHash() : null;
+    /**
+     * The hash sync starts again only for URLs it does not handle yet: started again while a share
+     * link opens its workspace, it would drop the link.
+     */
+    const offersChanged = () => {
+      const gained =
+        (share.available() && !handles.links) || (settingsOffered() && !handles.settings);
+      if (stopHash && gained) {
         stopHash();
         stopHash = syncHash();
       }
-      offersChanged();
+      inbox.recheck();
+      capsVersion.set(capsVersion.get() + 1);
     };
     const stops: Stop[] = [
       markSaveFailed(store),
@@ -389,7 +387,7 @@ export function createShellModel(
       }),
       createInboundEvents(root, registry),
       offerAssistant(registry, options.assistant, ASSISTANT_TYPE),
-      followCapabilities(handle, capsChanged, offersChanged),
+      followCapabilities(handle, offersChanged),
     ];
     return () => {
       for (const stop of stops.reverse()) stop();

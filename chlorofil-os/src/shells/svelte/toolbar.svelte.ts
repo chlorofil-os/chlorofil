@@ -17,7 +17,6 @@ import {
   selectReadOnly,
   selectSummary,
 } from "@/core";
-import { EMPTY_WATCHES } from "@/core/notifications";
 import { controllerState } from "@/bindings/svelte";
 import { cardMenuEvents } from "@/shell-common/contextMenu";
 import { addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
@@ -195,9 +194,7 @@ export function useCardMenu(
   const { context, actions, watches } = shell;
   const state = workspaceCurrent(context.store, (now) => now);
   const revision = toolsCurrent(context.registry);
-  const watchState = watches
-    ? currentOf(watches.get, (changed) => watches.subscribe(() => changed()))
-    : { current: EMPTY_WATCHES };
+  const watchState = currentOf(watches.get, (changed) => watches.subscribe(() => changed()));
   const model = $derived.by(() => {
     void state.current;
     void revision.current;

@@ -1,7 +1,8 @@
 /** The shell model's `start` (shell-common/shellModel.ts): the hash sync and late capabilities. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createPageHolds } from "@/core";
+import { createPageHolds, type Value } from "@/core";
 import { ROOT_ID } from "@/core/model";
+import { EMPTY_WATCHES } from "@/core/notifications";
 import { createShellModel, type ShellPage } from "@/shell-common/shellModel";
 import { build, harness, registerTestTypes } from "../core/fixtures";
 import { bootOf, flush } from "./fixtures";
@@ -137,5 +138,52 @@ describe("the shell model's start", () => {
     go("#/settings/channels");
     expect(at).toBe("#/w/w/c/a");
     expect(shell.dialogs.snapshot().sheet).toBe("notifications");
+  });
+
+  it("offers what each workspace's backend has after a switch", async () => {
+    const { arrive, storage } = lateBackend();
+    arrive();
+    const { shell, stop } = startShell("#/c/a");
+    const redeem = vi.fn(() => Promise.resolve("expired" as const));
+    Object.assign(shell.workspaces ?? {}, { redeem });
+    const show = (workspace: object) =>
+      (shell.workspaces?.storage as unknown as Value<object>).set({ workspace });
+    expect(shell.share.available()).toBe(false);
+    expect(shell.watches.get()).toBe(EMPTY_WATCHES);
+    const watches = { loaded: true, items: [] };
+    show({
+      ...storage,
+      services: {
+        ...storage.services,
+        notifications: { available: () => true, watches: { get: () => watches } },
+      },
+    });
+    expect(shell.share.available()).toBe(true);
+    expect(shell.watches.get()).toBe(watches);
+    go("#/s/token");
+    await flush();
+    expect(redeem).toHaveBeenCalledTimes(1);
+    show({});
+    expect(shell.share.available()).toBe(false);
+    await expect(shell.share.grants("a")).rejects.toThrow("No sharing");
+    stop();
+  });
+
+  it("keeps a share link's redemption when it opens another workspace", async () => {
+    const { arrive, storage } = lateBackend();
+    const { shell, stop, focusId } = startShell("#/c/a", storage);
+    const next = lateBackend();
+    const redeem = vi.fn(() => {
+      (shell.workspaces?.storage as unknown as Value<object>).set({ workspace: next.storage });
+      next.arrive();
+      return Promise.resolve({ cardId: "b" });
+    });
+    Object.assign(shell.workspaces ?? {}, { redeem });
+    arrive();
+    go("#/s/token");
+    await flush();
+    expect(redeem).toHaveBeenCalledTimes(1);
+    expect(focusId()).toBe("b");
+    stop();
   });
 });

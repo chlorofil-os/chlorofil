@@ -26,7 +26,6 @@ import {
   selectReadOnly,
   selectSummary,
 } from "@/core";
-import { EMPTY_WATCHES } from "@/core/notifications";
 import { useControllerSelect, useWorkspace } from "@/bindings/vue";
 import { cardMenuEvents } from "@/shell-common/contextMenu";
 import { addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
@@ -189,14 +188,12 @@ export function useCardMenu(
   const { context, actions, watches } = shell;
   const state = useWorkspace(context.store, (now) => now);
   const revision = useToolRevision(shell);
-  const watchState = shallowRef(watches?.get() ?? EMPTY_WATCHES);
-  if (watches) {
-    onScopeDispose(
-      watches.subscribe(() => {
-        watchState.value = watches.get();
-      }),
-    );
-  }
+  const watchState = shallowRef(watches.get());
+  onScopeDispose(
+    watches.subscribe(() => {
+      watchState.value = watches.get();
+    }),
+  );
   const model = computed(() => {
     void state.value;
     void revision.value;

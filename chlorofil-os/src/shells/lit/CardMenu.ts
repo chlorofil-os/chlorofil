@@ -10,7 +10,6 @@
  */
 import { nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import type { WorkspaceState } from "@/core";
-import { EMPTY_WATCHES } from "@/core/notifications";
 import { WorkspaceController } from "@/bindings/lit";
 import { cardMenuModel, type CardMenuRequest } from "@/shell-common/menuController";
 import { cardMenuEntry, CARD_MENU_ID } from "@/shell-common/menuEntries";
@@ -38,7 +37,7 @@ export class LitCardMenu extends ShellElement {
       this.state = new WorkspaceController(this, shell.context.store, (now) => now);
       toolsListen(this, shell.context.registry);
       const { watches } = shell;
-      if (watches) new Listen(this, (changed) => watches.subscribe(() => changed()));
+      new Listen(this, (changed) => watches.subscribe(() => changed()));
     }
     super.connectedCallback();
   }
@@ -57,7 +56,7 @@ export class LitCardMenu extends ShellElement {
       context,
       request,
       {
-        watches: watches ? watches.get() : EMPTY_WATCHES,
+        watches: watches.get(),
         shareOpens: actions.shareTool() === "ui.share.open",
       },
       actions,

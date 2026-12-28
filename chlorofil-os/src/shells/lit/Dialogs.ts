@@ -349,7 +349,7 @@ ${this.showAll ? text.full : text.short}</pre
         view: () => this.shareFallback(fallback, strings),
       });
     }
-    const shareId = share ? open.share : null;
+    const shareId = open.share;
     if (shareId) {
       out.push({
         key: `share:${shareId}`,

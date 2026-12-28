@@ -214,7 +214,7 @@ export function Shell({ shell, chrome }: { shell: ShellModel; chrome: ShellOptio
         strings={strings}
         onClose={() => dialogs.close("shareFallback")}
       />
-      {open.share && share ? (
+      {open.share ? (
         <ShareDialog
           key={open.share}
           shell={context}

@@ -97,7 +97,7 @@
     />
   {/key}
 {/if}
-{#if open.share && share}
+{#if open.share}
   {#key open.share}
     <ShareDialog {shell} {share} cardId={open.share} onclose={() => dialogs.close("share")} />
   {/key}

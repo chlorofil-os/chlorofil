@@ -125,21 +125,19 @@ export function Dialogs(props: { shell: SolidShell }): JSX.Element {
           </Keyed>
         )}
       </Show>
-      <Show when={share ? open().share : null}>
+      <Show when={open().share}>
         {(cardId) => (
           <Keyed key={cardId()}>
-            {(id) =>
-              share ? (
-                <ShareDialog
-                  shell={shell}
-                  share={share}
-                  cardId={id}
-                  onClose={() => {
-                    dialogs.close("share");
-                  }}
-                />
-              ) : null
-            }
+            {(id) => (
+              <ShareDialog
+                shell={shell}
+                share={share}
+                cardId={id}
+                onClose={() => {
+                  dialogs.close("share");
+                }}
+              />
+            )}
           </Keyed>
         )}
       </Show>

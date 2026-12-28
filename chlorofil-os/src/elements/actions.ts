@@ -3,7 +3,6 @@
  * 05-shell §3).
  */
 import type { CardId } from "@/core";
-import { EMPTY_WATCHES } from "@/core/notifications";
 import { nothingFocused } from "@/lib/dom";
 import type { CardActionsController } from "@/shell-common/cardActionsController";
 import type { CardMenuActions } from "@/shell-common/cardMenu";
@@ -107,7 +106,7 @@ export function drawCardMenu(
       context,
       request,
       {
-        watches: shell.watches?.get() ?? EMPTY_WATCHES,
+        watches: shell.watches.get(),
         shareOpens: actions.shareTool() === "ui.share.open",
       },
       menuActions,
