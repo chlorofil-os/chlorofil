@@ -356,6 +356,7 @@ ${this.showAll ? text.full : text.short}</pre
         view: () =>
           html`<chlorofil-lit-share-dialog
             .shell=${shell}
+            .share=${share}
             .cardId=${shareId}
             .onClose=${() => {
               dialogs.close("share");
