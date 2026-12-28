@@ -19,14 +19,12 @@ import {
 } from "@/core";
 import { EMPTY_WATCHES } from "@/core/notifications";
 import { controllerState } from "@/bindings/svelte";
-import { isContextMenuKey, keepsNativeContextMenu } from "@/lib/dom";
+import { cardMenuEvents } from "@/shell-common/contextMenu";
 import { addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
 import {
   type CardMenuModel,
   cardMenuModel,
   type CardMenuRequest,
-  createLongPress,
-  type PressPoint,
 } from "@/shell-common/menuController";
 import { cardMenuEntry, type MenuEntry } from "@/shell-common/menuEntries";
 import { focusStageHeading } from "@/shell-common/stageHeading";
@@ -272,75 +270,16 @@ export function useTitleBinding(
   onDestroy(() => unbind?.());
 }
 
-/** The event attributes of one element's card-menu entry points. */
-export interface ContextMenuHandlers {
-  readonly oncontextmenu: (event: MouseEvent) => void;
-  readonly onkeydown: (event: KeyboardEvent) => void;
-  readonly onpointerdown: (event: PointerEvent) => void;
-  readonly onpointermove: (event: PointerEvent) => void;
-  readonly onpointerup: () => void;
-  readonly onpointercancel: () => void;
-  readonly onclickcapture: (event: MouseEvent) => void;
-}
-
-/**
- * Every card-menu entry point of one element (spec 05-shell §3): right-click (at the pointer),
- * Shift+F10 or the ContextMenu key while it or a descendant has focus, and long-press (the click
- * after it is swallowed, its native `contextmenu` ignored). Text fields and the breadcrumb keep
- * the browser's menu. The element is the opener, where focus returns.
- */
-export function contextMenuHandlers(shell: SvelteShell, id: () => CardId): ContextMenuHandlers {
-  let element: HTMLElement | null = null;
-  const open = (opener: HTMLElement, at?: PressPoint) =>
-    shell.actions.openMenu({ cardId: id(), opener, trigger: "context", ...(at ? { at } : {}) });
-  const press = createLongPress({
-    onLongPress: (at) => {
-      if (element) open(element, at);
-    },
-  });
+/** Every card-menu entry point of one element (shell-common/contextMenu.ts), to spread onto it. */
+export function contextMenuHandlers(shell: SvelteShell, id: () => CardId) {
+  const on = cardMenuEvents(shell.actions, id);
   return {
-    oncontextmenu: (event) => {
-      if (press.contextMenu()) {
-        event.preventDefault();
-        event.stopPropagation();
-        return;
-      }
-      if (keepsNativeContextMenu(event.target)) return;
-      if (!(event.currentTarget instanceof HTMLElement)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      open(
-        event.currentTarget,
-        event.button === 2 ? { x: event.clientX, y: event.clientY } : undefined,
-      );
-    },
-    onkeydown: (event) => {
-      if (!isContextMenuKey(event) || keepsNativeContextMenu(event.target)) return;
-      if (!(event.currentTarget instanceof HTMLElement)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      open(event.currentTarget);
-    },
-    onpointerdown: (event) => {
-      if (event.currentTarget instanceof HTMLElement) element = event.currentTarget;
-      press.down(
-        {
-          pointerId: event.pointerId,
-          pointerType: event.pointerType,
-          x: event.clientX,
-          y: event.clientY,
-        },
-        event,
-      );
-    },
-    onpointermove: (event) =>
-      press.move({ pointerId: event.pointerId, x: event.clientX, y: event.clientY }),
-    onpointerup: press.end,
-    onpointercancel: press.end,
-    onclickcapture: (event) => {
-      if (!press.click()) return;
-      event.preventDefault();
-      event.stopPropagation();
-    },
+    oncontextmenu: on.contextmenu,
+    onkeydown: on.keydown,
+    onpointerdown: on.pointerdown,
+    onpointermove: on.pointermove,
+    onpointerup: on.pointerup,
+    onpointercancel: on.pointercancel,
+    onclickcapture: on.clickCapture,
   };
 }

@@ -26,7 +26,7 @@ import {
 } from "@/shell-common/layouts";
 import { createSelectionController, selectionView } from "@/shell-common/selectionController";
 import type { SolidShell } from "./shell";
-import { type ContextMenuHandlers, contextMenuHandlers } from "./toolbar";
+import { contextMenuHandlers } from "./toolbar";
 
 /** What a layout's items share for selection and keyboard moves (spec 03-views §3.3). */
 export interface LayoutSelection {
@@ -92,11 +92,6 @@ export function useLayoutSelection(
   };
 }
 
-/** A selectable row's event attributes. */
-interface RowEvents extends ContextMenuHandlers {
-  readonly "on:focus": (event: FocusEvent) => void;
-}
-
 /**
  * The events of a selectable row (a `list` row, a leaf row, a table row): the card menu's entry
  * points, the selection's keys after them (Enter opens with `open`), and its tab stop on focus.
@@ -106,7 +101,7 @@ export function rowEvents(
   selection: LayoutSelection,
   id: () => CardId,
   open: () => void,
-): RowEvents {
+) {
   const menu = contextMenuHandlers(shell, id);
   return {
     ...menu,
