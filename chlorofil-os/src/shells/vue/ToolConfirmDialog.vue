@@ -6,7 +6,7 @@
  * arguments as formatted JSON, strings cut at 200 characters with a "Show all" toggle. Cancel is
  * the default button; closing in any other way declines. Mounted once per request (keyed), so
  * the disclosure starts closed for each. Every word is the shell's `strings`
- * (shell-common/confirm.ts through dialogs.ts `toolConfirmText`).
+ * (shell-common/confirm.ts through dialogParts.ts).
  */
 import { computed, type PropType, ref } from "vue";
 import type { ConfirmAnswer, ConfirmRequest } from "@/core";
