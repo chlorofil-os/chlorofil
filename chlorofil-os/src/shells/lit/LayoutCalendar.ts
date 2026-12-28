@@ -134,7 +134,7 @@ export class LitLayoutCalendar extends ShellElement {
                         data-selected=${this.selected.includes(item.id) ? "true" : nothing}
                         class=${calendarItem}
                         @dragstart=${(event: DragEvent) => {
-                          drop.start(event, item.id);
+                          drop.dragstart(event, item.id);
                         }}
                         @dragend=${drop.end}
                         @click=${() => {

@@ -115,7 +115,7 @@ export function LayoutCalendar(props: {
                           data-chlorofil-card={item().id}
                           data-selected={props.selected.includes(item().id) ? "true" : undefined}
                           class={calendarItem}
-                          on:dragstart={(event) => drop.start(event, item().id)}
+                          on:dragstart={(event) => drop.dragstart(event, item().id)}
                           on:dragend={drop.end}
                           on:click={() => shell.actions.focus(item().id)}
                         >

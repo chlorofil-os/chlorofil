@@ -104,7 +104,7 @@
                 data-chlorofil-card={item.id}
                 data-selected={selected.includes(item.id) ? "true" : undefined}
                 class={calendarItem}
-                ondragstart={(event) => drop.start(event, item.id)}
+                ondragstart={(event) => drop.dragstart(event, item.id)}
                 ondragend={drop.end}
                 onclick={() => shell.actions.focus(item.id)}
               >

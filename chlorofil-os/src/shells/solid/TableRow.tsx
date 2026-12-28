@@ -11,35 +11,21 @@
 import { createMemo, type JSX, Show } from "solid-js";
 import { type JsonValue, selectReadOnly, type WorkspaceState } from "@/core";
 import { useWorkspace } from "@/bindings/solid";
-import { binFactText } from "@/shell-common/binFacts";
 import { layoutRowTitle, layoutTableRow, layoutTd } from "@/shell-common/classes";
 import {
   type CellEditor,
   cellCall,
-  cellEditor,
   type LayoutItem,
-  layoutValue,
   runLayoutCall,
   type TableColumn,
-  valueText,
 } from "@/shell-common/layouts";
-import { fill } from "@/shell-common/strings";
+import { tableCell } from "@/shell-common/tableCells";
 import { CellInput } from "./CellInput";
 import { KeyedFor } from "./dom";
 import { type LayoutSelection, rowEvents } from "./layouts";
 import { toolsAccessor } from "./reactive";
 import type { SolidShell } from "./shell";
 import { SummaryBadge } from "./SummaryBadge";
-
-interface Cell {
-  readonly key: string;
-  readonly kind: "bin" | "title" | "editor" | "text";
-  readonly bin?: string | undefined;
-  readonly text: string;
-  readonly value?: JsonValue | undefined;
-  readonly editor?: CellEditor | undefined;
-  readonly label: string;
-}
 
 export function TableRow(props: {
   shell: SolidShell;
@@ -59,36 +45,9 @@ export function TableRow(props: {
   const tabbable = createMemo(() => props.selection.active === id());
   const cells = createMemo(() => {
     revision();
-    return props.columns.map((c): Cell => {
-      if (c.bin) {
-        return {
-          key: c.key,
-          kind: "bin",
-          bin: c.bin,
-          text: props.item.bin ? binFactText(props.item.bin.item, c.bin) : "",
-          label: c.label,
-        };
-      }
-      const { ref } = c.column;
-      const value = layoutValue(props.state, props.item, ref);
-      if ("meta" in ref && ref.meta === "title") {
-        return { key: c.key, kind: "title", text: props.item.read.meta.title, label: c.label };
-      }
-      const editor = cellEditor(registry, props.state, props.item, c.column, readOnly());
-      return editor
-        ? {
-            key: c.key,
-            kind: "editor",
-            text: "",
-            value,
-            editor,
-            label: fill(config.strings.layoutEditCell, {
-              column: c.label,
-              title: props.item.read.meta.title,
-            }),
-          }
-        : { key: c.key, kind: "text", text: valueText(props.state, value), label: c.label };
-    });
+    return props.columns.map((c) =>
+      tableCell(shell.context, props.state, props.item, c, readOnly()),
+    );
   });
   const onTitle = (event: MouseEvent) => {
     event.stopPropagation();
@@ -112,14 +71,14 @@ export function TableRow(props: {
               when={cell().kind === "title"}
               fallback={
                 <Show
-                  when={cell().kind === "editor" ? cell().editor : undefined}
+                  when={cell().editor}
                   fallback={<span class="text-sm">{cell().text}</span>}
                 >
                   {(editor) => (
                     <CellInput
                       editor={editor()}
                       value={cell().value}
-                      label={cell().label}
+                      label={cell().text}
                       onCommit={(next) => commit(editor(), next)}
                     />
                   )}

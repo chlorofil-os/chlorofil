@@ -18,6 +18,7 @@
   } from "@/shell-common/classes";
   import { cn } from "@/lib/cn";
   import { fill } from "@/shell-common/strings";
+  import { styleText } from "@/shell-common/styleText";
   import type { SvelteShell } from "./shell";
   import { useIconGrid } from "./tiles.svelte";
   import CardIconCell from "./CardIconCell.svelte";
@@ -85,7 +86,7 @@
   </div>
 {:else}
   <div class="flex h-full flex-col">
-    <div class={cardIconGrid} style={grid.style}>
+    <div class={cardIconGrid} style={styleText(grid.style)}>
       {#each grid.fold.shown as icon (icon.node.id)}
         <CardIconCell {shell} {icon} />
       {/each}

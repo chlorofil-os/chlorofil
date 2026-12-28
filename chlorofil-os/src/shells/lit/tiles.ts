@@ -50,12 +50,11 @@ import {
   tileNumber,
 } from "@/shell-common/classes";
 import { ICON_VIEW_BOX } from "@/shell-common/cardViewParts";
+import { type ChildIcon, openChild } from "@/shell-common/childIcons";
 import { typeIconRef } from "@/shell-common/icons";
 import {
-  iconTooltip,
   localDateTime,
   shortWhen,
-  shownNumber,
   typeNameOf,
 } from "@/shell-common/strings";
 import { tileSpanStyleOf } from "@/shell-common/tiles";
@@ -138,47 +137,6 @@ export function cardLeading(
       : nothing}
     ${summaryBadgeOf(selectSummary(tree, node.id))}
   </div>`;
-}
-
-/** One child icon of a thumbnail: the card, its number, Open's name and refusal. */
-export interface ChildIcon {
-  readonly node: CardNode;
-  readonly number: string;
-  readonly label: string;
-  readonly tooltip: string;
-  readonly openWhy: string | null;
-  readonly summary: Summary;
-}
-
-/**
- * Card `node`'s icon, numbered `number` in the tree (shown by `chrome` and the type's `display`).
- */
-export function childIconOf(
-  shell: LitShell,
-  tree: CardNode,
-  node: CardNode,
-  number: string,
-): ChildIcon {
-  const { config } = shell.context;
-  const shown = shownNumber(config, node, number);
-  const summary = selectSummary(tree, node.id);
-  const text = badgeOf(summary)?.text ?? "";
-  return {
-    node,
-    number: shown,
-    label: [config.strings.open, shown, node.title, text].filter(Boolean).join(" "),
-    tooltip: iconTooltip(shown, node.title),
-    openWhy: shell.openWhy(node),
-    summary,
-  };
-}
-
-/** A click on a child's Open control: zooms in from the clicked element unless Open is refused. */
-function openChild(shell: LitShell, child: ChildIcon, event: MouseEvent): void {
-  event.stopPropagation();
-  if (child.openWhy !== null) return;
-  const from = event.currentTarget instanceof Element ? event.currentTarget : undefined;
-  shell.stage.open(child.node.id, from);
 }
 
 /** The corner Open glyph (decision 208), with `chrome.openGlyph` only. */

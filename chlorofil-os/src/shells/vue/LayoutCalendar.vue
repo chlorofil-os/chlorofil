@@ -108,7 +108,7 @@ const shift = (by: number) => {
             :data-chlorofil-card="item.id"
             :data-selected="selected.includes(item.id) ? 'true' : undefined"
             :class="calendarItem"
-            @dragstart="drop.start($event, item.id)"
+            @dragstart="drop.dragstart($event, item.id)"
             @dragend="drop.end"
             @click="shell.actions.focus(item.id)"
           >

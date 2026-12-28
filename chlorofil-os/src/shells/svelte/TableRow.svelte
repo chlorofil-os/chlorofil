@@ -8,35 +8,20 @@
    * card menu opens from right-click, Shift+F10 and long-press.
    */
   import { type JsonValue, selectReadOnly, type WorkspaceState } from "@/core";
-  import { binFactText } from "@/shell-common/binFacts";
   import { layoutRowTitle, layoutTableRow, layoutTd } from "@/shell-common/classes";
   import {
     type CellEditor,
     cellCall,
-    cellEditor,
     type LayoutItem,
-    layoutValue,
     runLayoutCall,
     type TableColumn,
-    valueText,
   } from "@/shell-common/layouts";
-  import { fill } from "@/shell-common/strings";
+  import { tableCell } from "@/shell-common/tableCells";
   import { type LayoutSelection, rowEvents } from "./layouts.svelte";
   import { toolsCurrent, workspaceCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
   import CellInput from "./CellInput.svelte";
   import SummaryBadge from "./SummaryBadge.svelte";
-
-  /** One cell as the template draws it. */
-  interface Cell {
-    readonly key: string;
-    readonly kind: "bin" | "title" | "editor" | "text";
-    readonly bin?: string;
-    readonly text: string;
-    readonly value?: JsonValue | undefined;
-    readonly editor?: CellEditor;
-    readonly label: string;
-  }
 
   let {
     shell,
@@ -61,36 +46,7 @@
   const tabbable = $derived(selection.active === item.id);
   const cells = $derived.by(() => {
     void revision.current;
-    return columns.map((c): Cell => {
-      if (c.bin) {
-        return {
-          key: c.key,
-          kind: "bin",
-          bin: c.bin,
-          text: item.bin ? binFactText(item.bin.item, c.bin) : "",
-          label: c.label,
-        };
-      }
-      const { ref } = c.column;
-      const value = layoutValue(state, item, ref);
-      if ("meta" in ref && ref.meta === "title") {
-        return { key: c.key, kind: "title", text: item.read.meta.title, label: c.label };
-      }
-      const editor = cellEditor(registry, state, item, c.column, readOnly.current);
-      return editor
-        ? {
-            key: c.key,
-            kind: "editor",
-            text: "",
-            value,
-            editor,
-            label: fill(config.strings.layoutEditCell, {
-              column: c.label,
-              title: item.read.meta.title,
-            }),
-          }
-        : { key: c.key, kind: "text", text: valueText(state, value), label: c.label };
-    });
+    return columns.map((c) => tableCell(shell.context, state, item, c, readOnly.current));
   });
   const onTitle = (event: MouseEvent) => {
     event.stopPropagation();
@@ -117,11 +73,11 @@
           </button>
           <SummaryBadge summary={item.read.summary} />
         </span>
-      {:else if cell.kind === "editor" && cell.editor}
+      {:else if cell.editor}
         <CellInput
           editor={cell.editor}
           value={cell.value}
-          label={cell.label}
+          label={cell.text}
           oncommit={(next) => cell.editor && commit(cell.editor, next)}
         />
       {:else}

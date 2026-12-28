@@ -15,6 +15,7 @@
    * is a drop target only.
    */
   import { cn } from "@/lib/cn";
+  import { type ChildIcon, openChild } from "@/shell-common/childIcons";
   import {
     cardIconBox,
     cardIconButton,
@@ -35,7 +36,6 @@
   import { useTileDrag } from "./drag.svelte";
   import type { SvelteShell } from "./shell";
   import { badgeOf } from "@/shell-common/typeEntries";
-  import { type ChildIcon, openChild } from "./tiles.svelte";
   import { contextMenuHandlers } from "./toolbar.svelte";
   import Icon from "./Icon.svelte";
   import IconViewHost from "./IconViewHost.svelte";

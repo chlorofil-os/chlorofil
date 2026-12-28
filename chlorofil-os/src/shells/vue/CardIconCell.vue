@@ -16,6 +16,7 @@
  */
 import { computed, type PropType } from "vue";
 import { cn } from "@/lib/cn";
+import { type ChildIcon, openChild } from "@/shell-common/childIcons";
 import {
   cardIconBox,
   cardIconButton,
@@ -36,7 +37,6 @@ import { typeIconRef } from "@/shell-common/icons";
 import { useTileDrag } from "./drag";
 import type { VueShell } from "./shell";
 import { badgeOf } from "@/shell-common/typeEntries";
-import { type ChildIcon, openChild } from "./tiles";
 import { contextMenuHandlers } from "./toolbar";
 import Icon from "./Icon.vue";
 import IconViewHost from "./IconViewHost.vue";
