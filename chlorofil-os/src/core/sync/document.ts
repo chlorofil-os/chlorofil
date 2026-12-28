@@ -1,11 +1,7 @@
 /**
- * Document mode of `HttpStorageAdapter` (spec 06-persistence-sync §1.1; L0/L1): `load` = `GET
- * …/document`, `save` = `PUT …/document` with `If-Match` (`If-None-Match: *` when the server has no
- * document), a 412 or a changed poll result merged per card and field (merge.ts). Polls `GET
- * …/document` with `If-None-Match` on each `tick`. No I/O of its own and no browser globals: the
- * network goes through a `DocumentTransport` (core/browser/documentTransport.ts) and the cache
- * through a `CacheStore`, as the sync engine's do: records `etag`, `server` and `pending`, each
- * written when it changed (decision 268).
+ * Document mode of `HttpStorageAdapter` (spec 06-persistence-sync §1.1; L0/L1): the whole workspace
+ * by `GET` and `PUT …/document` with ETags, a 412 or a changed poll result merged per card and field
+ * (merge.ts). No I/O of its own and no browser globals.
  */
 import type { CardId, SyncConflict } from "../model";
 import { parseWorkspace } from "../validate";
@@ -117,14 +113,9 @@ function documentBatch(prev: Cache | null, next: Cache): CacheBatch {
 }
 
 /**
- * Document mode over `transport` and `cache`. A `save` that arrives while a merged state is
- * delivered (the persistence loop flushing its window, spec 06-persistence-sync §1.1) is merged
- * onto it and delivered again. An import (`replace`) with `features.import` is sent as `POST
- * …/import`, replacing whatever the server holds (a 412 only refreshes the ETag), then the document
- * is put as usual so the server has this device's `ui` too; an import that finds no server document
- * creates it with the `PUT`. A `GET` or `PUT` refused 410 `workspace-gone` or 403 `not-member`
- * (decision 320) stops it for good: no poll or push again, saves ignored, the status reporting
- * `gone`, and a deleted workspace's device cache cleared.
+ * Document mode over `transport` and `cache`. An import with `features.import` goes as `POST
+ * …/import`, replacing whatever the server holds; then the document is put as usual, so the server
+ * has this device's `ui` too.
  */
 export function createDocumentMode(transport: DocumentTransport, cache: CacheStore): SyncMode {
   let etag: string | null = null;

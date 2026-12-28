@@ -1,22 +1,9 @@
 /**
- * The assistant's turn loop (spec 08-assistant §2), one session per assistant card. The
- * conversation is the card's data (spec 08-assistant §1): the provider history and the transcript
- * the view shows, read at the start of a user turn and written back (through the host, an unaudited
- * card action) after each tool call and at the end, trimmed to `MAX_CONVERSATION_BYTES`. A user
- * turn builds the context (spec 08-assistant §3) for the card's parent subtree, asks the provider,
- * runs each proposed call through the command registry as caller `assistant` with that subtree as
- * the registry's scope (spec 07-commands §4), appends the results as untrusted data (spec
- * 08-assistant §6), and asks again until the provider stops proposing calls. What app cards
- * forwarded to the card (spec 02-card-types §5.2) rides in the context of the turn's requests: the
- * model contexts held now, and the messages queued before the turn, which that turn consumes.
- * Limits: 25 tool calls per user turn, the bulk confirmation at the 6th mutating call, one turn on
- * the page at a time (the registry has one assistant scope), and Stop, which aborts the provider
- * and any confirmation waiting. A declined confirmation (the registry's or the bulk one) ends the
- * turn: the rest of that response is answered as declined, unrun, and the model gets no further
- * step. The bulk confirmation's answer is a transcript item of its own. Each tool row knows the
- * audit entry it wrote, for its Undo, offered while that entry is the newest one Undo reverses, the
- * same before and after a reload. Pure apart from the
- * injected provider, registry and store; no DOM.
+ * The assistant's turn loop (spec 08-assistant §2), one session per assistant card; the conversation
+ * is the card's data. Tool calls run as caller `assistant` with the card's parent subtree as the
+ * registry's scope, so only one turn runs on the page at a time; results go back as untrusted data
+ * (spec 08-assistant §6). A declined confirmation ends the turn: the rest of that response is
+ * answered as declined, unrun, and the model gets no further step. No DOM.
  */
 import { cardArgs } from "../callerPolicy";
 import { type CardLabel, cardLabel } from "../cardInfo";

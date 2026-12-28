@@ -1,13 +1,6 @@
 /**
- * The workspace directories and the device prefs' storage (spec 06-persistence-sync §1.4, §5.5,
- * decisions 105–108, 248, 250). Local: one tenant `local` (`<prefix>:tenant:active`), its listing
- * on `<prefix>:tenant:local:workspaces`, each workspace on `<prefix>:workspace:<id>` with its audit
- * log on `<prefix>:audit:<id>`, the last active one on `<prefix>:tenant:local:workspaces:active`.
- * Backend: the tenants of `GET /me` (decision 313), L1 `listWorkspaces` / `createWorkspace` of the
- * active tenant, a rename as `PATCH …/cards/root`, `DELETE /workspaces/{ws}` (decision 107), each
- * workspace on its own `HttpStorageAdapter`, the user stream's directory events; an L0 backend
- * keeps its configured workspace. Fixed: exactly one workspace on given storage. The device prefs
- * live on `chlorofil:device`. Browser module: nothing runs at import time.
+ * The workspace directories (local, backend, fixed) and the device prefs' storage (spec
+ * 06-persistence-sync §1.4, §5.5). Browser module: nothing runs at import time.
  */
 import { isApprovalKey } from "../callerPolicy";
 import { isPlainObject, parseJson } from "../jsonSchema";
@@ -273,29 +266,12 @@ function tenantOf(item: unknown): TenantEntry | null {
 }
 
 /**
- * The backend directory over `config`'s backend (decisions 107, 313): the user and its tenants
- * from `GET /me` (`principalOfMe`; without a signed-in user or a tenant row tenant `local`,
- * unscoped), the active tenant kept on `chlorofil:tenant:active`, the listing from `GET
- * /workspaces?tenant=<t>` (every page), a create posting `tenantId`, each workspace's `openedAt`
- * kept on this device per tenant (`chlorofil:tenant:<t>:workspaces:opened`, the backend does not
- * know it), each on its own `HttpStorageAdapter` with the audit log under
- * `chlorofil:audit:<ws>[:<principal>]` (spec 07-commands §7). The configured workspace
- * (`config.workspaceId`) is the one a device opens first. More than one workspace needs L1: at L0
- * the directory lists the configured workspace only, refuses create and delete, and says so once
- * on the console. While the backend cannot be reached (no capabilities yet) it lists one
- * workspace: this device's last active one (of the tenant chosen last on it), else the configured
- * one, which the boot opens from its adapter's cache (the adapter retries); with neither, the
- * listing rejects. The user, the tenants and the scoping are decided by the first `/me` read
- * after the backend answered; until then the directory stays on tenant `local`. With a listener
- * it asks for the capabilities again meanwhile (1 s → 30 s, at once on `online`); when they come
- * (its own fetch or the shared adapter's), it reads `/me` for the principal listeners, follows the
- * user stream and lists again. A first `/me` that fails is asked again the same way. With
- * `features.directoryEvents` and a listener it follows the user stream: `directory.changed` and a
- * root `membership.changed` of the active tenant re-list it, a tenant `membership.changed` or a
- * `directory.changed` reads `/me` again for the principal listeners, `user.reset` does both, the
- * first connect re-lists. `tenants` holds the tenant and member operations (decisions 315,
- * 316). The first adapter of the configured workspace shares the directory's client, so a boot asks
- * for the capabilities once.
+ * The backend directory over `config`'s backend (decisions 107, 313). More than one workspace needs
+ * L1; an L0 backend keeps its configured one. The first `/me` answer decides the user, the tenants
+ * and whether the listing is scoped to one; until then the directory stays on tenant `local`. While
+ * the backend cannot be reached it lists the one workspace the boot can open from its cache, and
+ * asks again as long as someone listens. The first adapter of the configured workspace shares the
+ * directory's client, so a boot asks for the capabilities once.
  */
 export function createBackendWorkspaceDirectory(config: HttpStorageConfig): WorkspaceDirectory {
   const client = createHttpClient(config);

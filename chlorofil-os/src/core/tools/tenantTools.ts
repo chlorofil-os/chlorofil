@@ -1,12 +1,7 @@
 /**
- * The tenant and member tools (spec 07-commands §5.1, decisions 253, 315, 316):
- * `workspace.tenant.list`, `.get`, `.open` (the tenant switch) and `.create` (feature
- * `tenantCreate`), and `workspace.members.list`, `.invite`, `.setRole`, `.remove` on a workspace's
- * root grants or a tenant's members. They work through the boot's `TenantLifecycle`, need no shell,
- * change no tree (so they write no local audit entry) and are not undoable. A backend refusal maps
- * by its problem type: `last-owner` `lastOwner`, `last-admin` `lastAdmin`, `not-member`
- * `notMember`, `forbidden` `notAllowed`, any other `refused` `{ problem }`; a network failure is
- * `failed`.
+ * The tenant and member tools (spec 07-commands §5.1). They work through the boot's
+ * `TenantLifecycle` and need no shell; they change no tree, so they write no audit entry and are not
+ * undoable.
  */
 import type { CommandRegistry } from "../commandTypes";
 import type { JsonObject } from "../jsonSchema";

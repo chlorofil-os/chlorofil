@@ -219,13 +219,9 @@ function contentOf(result: ToolResult): JsonValue | Refusal {
 /**
  * A context builder for card `id` at `size`; `onError` gets what the view reports through
  * `ctx.reportError` while the mount is open (default: logged). The returned functions keep their
- * identity for the life of the mount; `setData` with an updater reads the card's data at call time.
- * Each returns its outcome as a value (spec 03-views §1): `true` or what it made, else the refusal
- * (`unknownTool` for a shell tool no shell registered, e.g. `ui.card.beginRename` headless: a card
- * `addChild` made with `rename` stays added); after `close` the refusal `unmounted` (and a dev
- * warning). The shell prompts are the exception (spec 03-views §1.7): `confirm` resolves false and
- * `pick` null when the host has none, for an invalid request, and after `close` (an open one too);
- * the holds `holdPage` took are released at `close`.
+ * identity for the life of the mount and give their outcome as a value (spec 03-views §1): a tool no
+ * shell registered is the refusal `unknownTool`, a call after `close` is `unmounted`. The shell
+ * prompts answer false or null instead (spec 03-views §1.7).
  */
 export function contextBuilderFor<S extends keyof ContextBySize>(
   host: ContextHost,

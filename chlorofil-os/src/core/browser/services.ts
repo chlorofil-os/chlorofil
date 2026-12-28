@@ -1,13 +1,7 @@
 /**
- * The backend's services beyond storage (spec 06-persistence-sync §5.2, decisions 101, 110): the
- * signed-in principal (`GET /me`), the people directory (L4), the activity feed (feature
- * `activity`), card history (feature `history`) and notifications (feature `notifications`: inbox,
- * `/me/stream` resumed from its last event id, scheduled notifications, card watches kept current
- * by the stream's watch events, channels, preferences, Web Push subscriptions), over the HTTP
- * client. Capabilities that arrive after load (the backend was unreachable) are announced through
- * `onCapabilities` and open the user's stream for a listener already waiting. `HttpStorageAdapter`
- * exposes them as `services`. Refusals reject with a `ProblemError` (clients branch on `type`),
- * network failures with fetch's TypeError. Browser module: nothing runs at import time.
+ * The backend's services beyond storage (spec 06-persistence-sync §5.2, decisions 101, 110), which
+ * `HttpStorageAdapter` exposes as `services`. Refusals reject with a `ProblemError` (clients branch
+ * on `type`), network failures with fetch's TypeError. Browser module: nothing runs at import time.
  */
 import type { UserStreamEvent } from "../contract/events";
 import { isPlainObject, parseJson } from "../jsonSchema";

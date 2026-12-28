@@ -1,14 +1,7 @@
 /**
- * The sync engine's network (core/sync/engine.ts `SyncTransport`) over the HTTP client: pull,
- * push, document creation, import (`features.import`), and the SSE stream (`EventSource`, with
- * `lastEventId` and, for bearer auth with feature `streamTicket`, a single-use `ticket`; spec
- * 06-persistence-sync §5.2), and the workspace title for a synthetic root (L4). Pull and push
- * bodies are returned unparsed (the engine parses them); the title is read from `GET
- * /workspaces/{ws}`. A pull's 410 is read by its problem type (decision 314): `workspace-gone`
- * rejects with its `ProblemError`, any other (`checkpoint-expired`) is "expired". With `hooks`:
- * each pushed mutation carries the `meta` of the tool call that last wrote its card, and the
- * stream's `activity.appended` events go to `hooks.activity`. Browser module: nothing runs at
- * import time.
+ * The sync engine's network (core/sync/engine.ts `SyncTransport`) over the HTTP client (spec
+ * 06-persistence-sync §5.2). Pull and push bodies go to the engine unparsed. Browser module:
+ * nothing runs at import time.
  */
 import { goneOfProblem, ProblemError } from "../sync/problem";
 import type { SyncTransport } from "../sync/engine";

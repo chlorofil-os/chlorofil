@@ -592,42 +592,39 @@ export interface TenantClient {
 }
 
 /**
- * Where the workspaces are listed (decisions 105, 107, 248, 250): local (one tenant `local`, keys
- * `chlorofil:tenant:<t>:workspaces`) or a backend's L1 operations (per tenant, decision 313), a fixed one-workspace
- * directory, or the application's. `principal` is the user and its tenants (absent = `LOCAL_USER`
- * in `LOCAL_TENANT`); `tenant` the tenant `list`, `create` and `lastActive` work on (absent =
- * `local`), `activateTenant` switches it and keeps it as this device's last one. `create` makes an
- * empty workspace (`rootType` absent = the mount's); `rename` renames one this page has
- * not loaded (its stored root and its entry: a loaded one is renamed through its slice, whose
- * save carries the root, and `retitled` records the title in a local listing); `remove` deletes
- * one for good (local: its keys). `adapterFor` is a workspace's storage; `lastActive` /
- * `setLastActive` the last active one on this device (`setLastActive` also stamps its
- * `openedAt`); `subscribe` reports another tab's listing or, on a backend, a re-listing after a
- * user-stream event; `subscribePrincipal` a changed user or tenant list (a tenant role changed).
- * `list(tenantId)` lists another tenant than the active one without switching; `create` takes the
- * tenant to create in (default the active one). `tenants` holds a backend's tenant and member
- * operations (decisions 315, 316). `manages` false (an L0 backend, a fixed directory, decision
- * 107): only the configured workspace, no create or delete.
+ * Where the workspaces are listed (decisions 105, 107, 248, 250): on this device, on a backend, one
+ * fixed workspace, or the application's own.
  */
 export interface WorkspaceDirectory {
+  /** Absent: `LOCAL_USER` in `LOCAL_TENANT`. */
   readonly principal?: () => Promise<WorkspacePrincipal>;
+  /** The tenant `list`, `create` and `lastActive` work on; absent: `local`. */
   readonly tenant?: () => TenantId;
+  /** Switches `tenant` and keeps it as this device's last one. */
   readonly activateTenant?: (id: TenantId) => void;
+  /** Another tenant's listing does not switch to it. */
   readonly list: (tenantId?: TenantId) => Promise<readonly WorkspaceEntry[]>;
+  /** An empty workspace, in the active tenant unless `tenantId` names another. */
   readonly create: (options?: {
     readonly title?: string;
     readonly rootType?: string;
     readonly tenantId?: TenantId;
   }) => Promise<WorkspaceEntry>;
+  /** For a workspace this page has not loaded: a loaded one is renamed through its slice. */
   readonly rename: (id: WorkspaceId, title: string) => Promise<void>;
+  /** Records a loaded one's new title in a local listing. */
   readonly retitled?: (id: WorkspaceId, title: string) => void;
+  /** Deletes it for good. */
   readonly remove: (id: WorkspaceId) => Promise<void>;
   readonly adapterFor: (id: WorkspaceId) => WorkspaceStorage;
   readonly lastActive: () => WorkspaceId | undefined;
+  /** Also stamps its `openedAt`. */
   readonly setLastActive: (id: WorkspaceId, at: string) => void;
+  /** Another tab's listing, or a new one after a user-stream event. */
   readonly subscribe?: (listener: (entries: readonly WorkspaceEntry[]) => void) => () => void;
   readonly subscribePrincipal?: (listener: (principal: WorkspacePrincipal) => void) => () => void;
   readonly tenants?: TenantClient;
+  /** False: only the configured workspace, no create or delete (decision 107). */
   readonly manages?: () => boolean;
 }
 

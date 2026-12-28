@@ -1,12 +1,7 @@
 /**
  * The sync engine (spec 06-persistence-sync §7; L2/L3): `save` diffs the tree into card mutations
  * (diff.ts) queued in an outbox (outbox.ts) and pushed one batch at a time; server changes come by
- * checkpoint pull (each `tick` at L2) or the stream (L3); conflicts merge per field, rejections
- * restore the card with a notice, an expired checkpoint resets, a deleted workspace (410
- * `workspace-gone`) or lost access (403 `not-member`) stops it for good (decision 314). No I/O of
- * its own and no browser globals: the network goes through a `SyncTransport`
- * (core/browser/syncTransport.ts) and the device cache (shadow, checkpoint, outbox, this device's
- * `ui`) through a `CacheStore`, one record each (core/sync/syncCache.ts, decision 268).
+ * checkpoint pull (each `tick` at L2) or the stream (L3). No I/O of its own and no browser globals.
  */
 import { isPlainObject, parseJson } from "../jsonSchema";
 import { type CardId, newId, ROOT_ID, type SyncConflict } from "../model";
@@ -183,13 +178,8 @@ export const hasSyncCache = (cache: CacheStore): Promise<boolean> =>
   cache.exists().catch(() => false);
 
 /**
- * The engine. Status (spec 06-persistence-sync §1.3): `error`, `offline` (a network failure or a
- * stream error; retried with backoff), `conflict`, `syncing` while mutations are queued, else
- * `saved`; `cacheFailed` while the last cache write failed (decision 268). A `save` that arrives
- * while a state is delivered is diffed against the records it was made from, so the remote changes
- * in between are kept. `load` reads the cache before it asks the backend (an unreadable cache is
- * none). Once gone (decision 314) it pulls, pushes and streams no more, ignores saves and reports
- * `gone`; a deleted workspace's cache is cleared.
+ * The engine. A `save` that arrives while a state is delivered is diffed against the records it was
+ * made from, so the remote changes in between are kept.
  */
 export function createSyncEngine(transport: SyncTransport, cache: CacheStore): SyncMode {
   let sync: SyncState = EMPTY_SYNC;

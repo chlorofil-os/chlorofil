@@ -90,45 +90,21 @@ import {
 } from "./dock";
 
 /**
- * `delete` removes the subtree (spec 05-shell §4.6). `move` puts the card at `index` among
- * `newParentId`'s children (its final position, clamped); into a new parent an auto-titled card is
- * renamed by its type's naming rule (spec 02-card-types §6). `copy` inserts a deep copy at `index`
- * (spec 05-shell §4.9): `ids` maps every card of the source subtree to its copy's id. The reducer
- * is pure: new ids come in the action (the tool makes them), and an id already in the tree rejects
- * the action. `togglePanel` sets `ui.panelVisible` to `open` (the tool resolves a toggle against
- * the effective layout, spec 05-shell §1.2). `dock` adds a dockable card (`selectDockable`) as the
- * active tab of its slot, first moving the focus to its parent when it is the focused card or holds
- * it; `undock` drops the tab of `id`, else the slot's active tab (the slot closes with its last),
- * and focuses the card's parent. A `focus` on the docked card is no change: it is never the stage
- * card (spec 05-shell §1.2 "Dock"). `setShellLayout` clears panelVisible, so the panel starts at
- * the new layout's default. `pin` appends by default (spec 05-shell §2.3); `movePin` clamps the
- * index to the list. `applyRecords` writes snapshots and removes subtrees, all or nothing (spec
- * 01-model §3), dispatched only by undo (spec 07-commands §7). `replaceWorkspace` comes from
- * storage subscribe and import; it keeps `sync`. `setSyncStatus` is dispatched only by the
- * persistence loop (spec 06-persistence-sync §1.1); an equal status is no change. `setOversize`
- * likewise (spec 05-shell §10 persisted size warning); an unchanged flag is no change. `notify`
- * appends a notice (at most `MAX_NOTICES`, the oldest dropped) and `dismissNotice` removes one
- * (spec 05-shell §5). `addChild` creates card `id` of `cardType` (default "container") with `data`
- * or its default data, titled by the type's `suggestTitle` (spec 02-card-types §6), with the type's
- * `defaultCapabilities`, at `index` among the parent's children (clamped; default last): one
- * insert, an arrival only (spec 01-model §3). `setData` and `runCardAction` change only the named
- * card's data (spec 01-model §3, spec 07-commands §6); both are dispatched only by the registry.
- * `dismissActions` hides a card's recommended-actions strip (DS §3.9). `trash` moves a card to the
- * end of the trash and `archive` to the end of its nearest archive owner's children, each with
- * `binned` set (`at` comes from the tool's clock); `restore` puts a bin item back (spec 01-model
- * §4). Cards in a bin are read-only, and so are locked cards (spec 01-model §5): `rename`,
- * `setData` and `runCardAction` (but a `whileLocked` action) reject them. With more than one
- * workspace, `workspaceId` names the slice an action applies to (absent = the active one,
- * core/workspaces.ts); this reducer ignores it. Every action that changes a card's own record
- * carries the tool's `stamp` (decision 150): `addChild` and `copy` stamp the new cards' `created*`
- * and `updated*`, the others the changed card's `updated*` (`trash` and `archive` also take
- * `binned.at` from it); `applyRecords` with a stamp stamps every card it writes. `tick` (store
- * only) records the time a summary `wakeAt` passed (spec 04-facts-query §7), so subscribers read
- * the summaries again. `select` sets the multi-selection (spec 03-views §3.3, decision 157): live
- * siblings of one parent, each once; `[]` clears it. `runCardAction` runs a type's action on `ids`
- * (one card, or for a `batch` action several of one type) and applies every changed card's data
- * all-or-nothing as one step (decision 157). `dock` carries the id (`linkId`) and stamp of the tab
- * it may add; without them the id is derived from the card's and the tab is `UNSTAMPED`.
+ * What the reducer takes (spec 01-model §3). It is pure: ids and times come in the action, made by
+ * the tool, and an action whose id is taken is rejected. `stamp` goes on every card the action
+ * writes (decision 150). `workspaceId` names the slice an action is for (core/workspaces.ts); the
+ * reducer ignores it. Rules a type does not show:
+ * - `move`: `index` is the card's final position. An auto-titled card is renamed in a new parent.
+ * - `copy`: `ids` maps every card of the source subtree to its copy's id.
+ * - `addChild`: `data` and `title` default to the type's; it is an arrival only.
+ * - `applyRecords`: all or nothing, for undo, restores and purges.
+ * - `runCardAction`: applies every changed card's data as one step (decision 157).
+ * - `dock` first moves the focus out of the card it docks; `undock` without `id` closes the active
+ *   tab. The docked card is never the stage card (spec 05-shell §1.4).
+ * - `setShellLayout` clears `panelVisible`, so the panel starts at the new layout's default.
+ * - `replaceWorkspace` keeps `sync`; `setSyncStatus` and `setOversize` come from the persistence
+ *   loop only.
+ * - `tick`: a summary's `wakeAt` passed, so subscribers read the summaries again.
  */
 export type WorkspaceAction = (
   | { type: "focus"; id: CardId }
