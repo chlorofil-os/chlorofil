@@ -675,7 +675,7 @@ export class ChlorofilWorkspace extends ElementBase {
     };
     stops.push(inbox.subscribe(drawBell), inbox.start(), () => bell?.part.dispose());
     stops.push(
-      drawShellDialogs(shell, frame, (id) => stage.viewHost(id)),
+      drawShellDialogs(shell, frame, stage),
       watch(
         store,
         (state) => selectShellLayout(state, layout),

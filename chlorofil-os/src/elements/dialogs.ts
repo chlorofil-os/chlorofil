@@ -2,7 +2,8 @@
  * The Web Components shell's dialogs: one drawer per slot of the dialog queue
  * (dialogController.ts `drawDialogs`), each a native modal `<dialog>` in the shell's frame.
  */
-import { type CardId, type ContextHost, selectTrashItems } from "@/core";
+import { selectTrashItems } from "@/core";
+import { nothingFocused } from "@/lib/dom";
 import { type DialogDrawers, drawDialogs } from "@/shell-common/dialogController";
 import { deleteConfirm, importConfirm } from "@/shell-common/dialogs";
 import {
@@ -17,6 +18,7 @@ import type { ShellModel } from "@/shell-common/shellModel";
 import { type ConfirmWording, emptyTrashConfirm, type ShellStrings } from "@/shell-common/strings";
 import { h } from "@/shell-common/dom";
 import { openSettingsDialog, openShareFallback } from "./cardDialogs";
+import type { ChlorofilCard } from "./card";
 import { openConflictDialog } from "./conflicts";
 import { openToolConfirm } from "./confirm";
 import { openInboxSheet, openNotificationSettings } from "./notifications";
@@ -31,17 +33,28 @@ type DialogShell = Pick<
 >;
 
 /**
- * Draws the open slots of `shell.dialogs` in `host` until the returned stop; `viewHost` is where the
- * context functions of a Settings view go (the stage card's).
+ * Draws the open slots of `shell.dialogs` in `host` until the returned stop; the context functions of
+ * a Settings view go to `stage`.
  */
 export function drawShellDialogs(
   shell: DialogShell,
   host: Element,
-  viewHost: (id: CardId) => ContextHost | undefined,
+  stage: Pick<ChlorofilCard, "viewHost" | "focusHeading">,
 ): () => void {
   const { context, dialogs, iconResolver, inbox, share } = shell;
   const { store, config } = context;
   const { strings } = config;
+
+  /** The top bar's "N conflicts" button is gone with the last conflict: focus goes to the stage. */
+  const openConflicts = () => {
+    const modal = openConflictDialog(host, store, strings, shell.resolveConflict);
+    modal?.whenClosed(() =>
+      requestAnimationFrame(() => {
+        if (nothingFocused()) stage.focusHeading();
+      }),
+    );
+    return modal;
+  };
 
   const drawers: DialogDrawers = {
     delete: (request) =>
@@ -69,10 +82,15 @@ export function drawShellDialogs(
       noticeDialog(host, strings.importFailed, message, strings.close, "import-failed"),
     shareFallback: (url) => openShareFallback(host, strings, url),
     share: (cardId) => (share ? openShareDialog(host, context, share, cardId) : null),
-    settings: (id) => openSettingsDialog(host, { ...context, viewHost, iconResolver }, id),
+    settings: (id) =>
+      openSettingsDialog(
+        host,
+        { ...context, viewHost: (card) => stage.viewHost(card), iconResolver },
+        id,
+      ),
     history: (id) => openHistoryDialog(host, context, id),
     picker: (request) => openPicker(host, context, iconResolver, request),
-    conflicts: () => openConflictDialog(host, store, strings, shell.resolveConflict),
+    conflicts: openConflicts,
     sheet: (name) => {
       const { model } = inbox.snapshot();
       if (name === "inbox") return model ? openInboxSheet(host, strings, model, inbox) : null;
