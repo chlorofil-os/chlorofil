@@ -1,11 +1,10 @@
 /**
- * The Invalid data full view of the Web Components and Vue shells (spec 02-card-types §2.1 data
- * lifecycle), as the React shell's `InvalidDataFull`: the notice, the stored data as read-only
- * JSON and "Reset to default" after a confirmation (spec 03-views §1 rule 8: the dialog is inside
- * the view). A framework-free card view mounted through the shared mount loop, so the reset is the
- * card's own `ctx.setData`.
+ * The Invalid data full view of every shell (spec 02-card-types §2.1 data lifecycle): the notice,
+ * the stored data as read-only JSON and "Reset to default" after a confirmation (spec 03-views §1
+ * rule 8: the dialog is inside the view). A framework-free card view mounted through the shared
+ * mount loop, so the reset is the card's own `ctx.setData`.
  */
-import type { CardTypeDef, CardView, FullContext } from "@/core";
+import type { CardTypeDef, CardView, FullContext, IconRef } from "@/core";
 import { cn } from "@/lib/cn";
 import { scrollArea } from "./classes";
 import { fill, type ShellStrings, typeLabel } from "./strings";
@@ -13,15 +12,23 @@ import { confirmDialog, textButton } from "./dialog";
 import { h, iconElement, type IconResolver } from "./dom";
 import { oncePerPair } from "./wordedViews";
 
-/** The Invalid data full view of `def`'s cards in `strings`' wording, made once per pair. */
+const ICON: IconRef = { name: "file-warning" };
+
+/**
+ * The Invalid data full view of `def`'s cards in `strings`' wording, made once per pair. Without a
+ * `resolver` the shell draws the icon (`ctx.mountIcon`).
+ */
 export const invalidDataView = oncePerPair(
   (
     def: CardTypeDef,
     strings: ShellStrings,
-    resolver: IconResolver | undefined,
+    resolver?: IconResolver,
   ): CardView<FullContext> => ({
     mount(container, ctx) {
       let current = ctx;
+      const icon = resolver
+        ? iconElement(ICON, resolver, 32, "text-destructive")
+        : h("span", { class: "flex text-destructive" });
       const json = h("pre", {
         "aria-label": strings.storedData,
         "data-invalid-data": "",
@@ -56,7 +63,7 @@ export const invalidDataView = oncePerPair(
           h(
             "div",
             { class: "flex flex-col items-center justify-center gap-3 p-6 text-center" },
-            iconElement({ name: "file-warning" }, resolver, 32, "text-destructive"),
+            icon,
             h("p", { class: "font-medium text-destructive" }, strings.invalidDataTitle),
             h(
               "p",
@@ -68,6 +75,7 @@ export const invalidDataView = oncePerPair(
           h("div", {}, reset),
         ),
       );
+      const drawn = resolver ? undefined : ctx.mountIcon(icon, ICON, 32);
       draw();
       return {
         update(next) {
@@ -75,6 +83,7 @@ export const invalidDataView = oncePerPair(
           draw();
         },
         unmount() {
+          drawn?.unmount();
           container.replaceChildren();
         },
       };
