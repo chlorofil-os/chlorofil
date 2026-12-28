@@ -35,7 +35,8 @@ import {
 import { resultText } from "@/shell-common/strings";
 import type { PickerRequest } from "@/shell-common/tools/ui";
 import { iconSpan } from "./controls";
-import { inputValue, textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
 import { flushShell, ShellElement, uniqueId } from "./element";
 import type { LitShell } from "./shell";
 

@@ -139,17 +139,6 @@ class MovedIntoDirective extends AsyncDirective {
 /** `movedInto(target, leave?)` on the inner of two `contents` wrappers. */
 export const movedInto = directive(MovedIntoDirective);
 
-/** `style` as an attribute value (`name: value; …`), custom properties included. */
-export function styleText(style: Readonly<Record<string, string>> | undefined): string {
-  if (!style) return "";
-  return Object.entries(style)
-    .map(
-      ([name, value]) =>
-        `${name.startsWith("--") ? name : name.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)}: ${value}`,
-    )
-    .join("; ");
-}
-
 /** The attribute names an element got from `attrs` last. */
 const given = new WeakMap<Element, readonly string[]>();
 

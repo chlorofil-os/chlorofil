@@ -37,7 +37,8 @@ import {
   type RoleChoice,
   tenantChoices,
 } from "@/shell-common/tenancy";
-import { inputValue, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
 import { KeyedFor } from "./dom";
 import type { SolidShell } from "./shell";
 import { useWorkspacesState } from "./workspaceMenu";

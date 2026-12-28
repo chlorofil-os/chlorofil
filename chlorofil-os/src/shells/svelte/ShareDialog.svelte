@@ -12,7 +12,8 @@
   import { fieldInput } from "@/shell-common/classes";
   import { LINK_ROLES, SHARE_ROLES } from "@/shell-common/share";
   import { fill } from "@/shell-common/strings";
-  import { inputValue, selectInput, textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
+  import { inputValue, selectInput } from "@/shell-common/inputEvents";
   import { useShareDialog } from "./share.svelte";
   import type { SvelteShell } from "./shell";
   import ModalDialog from "./ModalDialog.svelte";

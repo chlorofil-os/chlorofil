@@ -39,7 +39,9 @@ import {
   shareRefusedText,
 } from "@/shell-common/share";
 import { fill, localDate, resultText, type ShellStrings } from "@/shell-common/strings";
-import { Flash, inputValue, selectInput, textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue, selectInput } from "@/shell-common/inputEvents";
+import { Flash } from "./dialogState";
 import { ShellElement, uniqueId } from "./element";
 import type { LitShell } from "./shell";
 

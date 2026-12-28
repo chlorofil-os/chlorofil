@@ -40,12 +40,8 @@ import {
   watch,
   workspaceCurrent,
 } from "./reactive.svelte";
+import { useFlash } from "./dialogs.svelte";
 import type { SvelteShell } from "./shell";
-
-/**
- * The id of the one card menu (spec 05-shell §3): `aria-controls` of every `⋮` while it is open.
- */
-export const CARD_MENU_ID = "chlorofil-card-menu";
 
 /** What a card's toolbar shows. */
 interface ToolbarState {
@@ -169,21 +165,14 @@ interface ShareButtonState {
 
 /** Share's label for 2s after a copy (spec 06-persistence-sync §9.3), and its click. */
 export function useShareButton(shell: SvelteShell, id: () => CardId): ShareButtonState {
-  let copied = $state(false);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  onDestroy(() => clearTimeout(timer));
+  const label = useFlash(2000);
   return {
     get copied() {
-      return copied;
+      return label.on;
     },
     share: () =>
       void shell.actions.shareButton(id()).then((ok) => {
-        if (!ok) return;
-        copied = true;
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          copied = false;
-        }, 2000);
+        if (ok) label.flash();
       }),
   };
 }

@@ -10,7 +10,9 @@ import type { CardId } from "@/core";
 import { cn } from "@/lib/cn";
 import { fieldCheckbox, sheetScroll, toastAction } from "@/shell-common/classes";
 import { localDateTime } from "@/shell-common/strings";
-import { inputChecked, textButton, useHistory } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputChecked } from "@/shell-common/inputEvents";
+import { useHistory } from "./dialogs";
 import type { VueShell } from "./shell";
 import ModalDialog from "./ModalDialog.vue";
 

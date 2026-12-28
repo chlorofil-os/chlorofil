@@ -49,7 +49,8 @@ import { focusStageHeading } from "@/shell-common/stageHeading";
 import { NAV_PANEL_ID, NAV_TREE_IDS, PANEL_TOGGLE_ATTR, PEEK_BLOCKERS } from "@/shell-common/tree";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { iconButton, iconSpan } from "./controls";
-import { attrs, flushShell, ShellElement, styleText } from "./element";
+import { styleText } from "@/shell-common/styleText";
+import { attrs, flushShell, ShellElement } from "./element";
 import { Attachments, CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
 

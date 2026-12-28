@@ -10,7 +10,7 @@
   import { focusRing, inboxItem, readMark, toastAction, unreadMark } from "@/shell-common/classes";
   import { type InboxModel, kindLabel } from "@/shell-common/notifications";
   import { localDateTime } from "@/shell-common/strings";
-  import { textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
   import { useInbox } from "./notices.svelte";
   import type { SvelteShell } from "./shell";
   import ModalDialog from "./ModalDialog.svelte";

@@ -40,13 +40,9 @@ import {
 import { focusStageHeading } from "@/shell-common/stageHeading";
 import { toolbarEntries } from "@/shell-common/typeEntries";
 import { cardMenuEntry, type MenuButtonState, type MenuEntry, useMenuButton } from "./menu";
+import { useFlash } from "./dialogs";
 import type { VueShell } from "./shell";
 import { useCardTypesRevision } from "./tiles";
-
-/**
- * The id of the one card menu (spec 05-shell §3): `aria-controls` of every `⋮` while it is open.
- */
-export const CARD_MENU_ID = "chlorofil-card-menu";
 
 /** Changes whenever a tool is registered or removed, for anything that reads the tool list. */
 export function useToolRevision(shell: VueShell): Readonly<ShallowRef<number>> {
@@ -165,19 +161,12 @@ export function useShareButton(
   shell: VueShell,
   id: () => CardId,
 ): { readonly copied: Readonly<Ref<boolean>>; readonly share: () => void } {
-  const copied = shallowRef(false);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  onScopeDispose(() => clearTimeout(timer));
+  const { on: copied, flash } = useFlash(2000);
   return {
     copied,
     share: () =>
       void shell.actions.shareButton(id()).then((ok) => {
-        if (!ok) return;
-        copied.value = true;
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          copied.value = false;
-        }, 2000);
+        if (ok) flash();
       }),
   };
 }

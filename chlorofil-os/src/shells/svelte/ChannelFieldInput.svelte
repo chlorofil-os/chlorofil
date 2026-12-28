@@ -8,7 +8,7 @@
   import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
   import type { ChannelField } from "@/shell-common/notifications";
   import type { ShellStrings } from "@/shell-common/strings";
-  import { inputChecked, inputValue } from "./dialogs.svelte";
+  import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 
   let {
     field,

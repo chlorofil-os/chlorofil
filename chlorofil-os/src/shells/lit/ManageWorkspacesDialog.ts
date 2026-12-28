@@ -44,7 +44,9 @@ import {
   workspaceRows,
 } from "@/shell-common/workspaces";
 import { iconSpan } from "./controls";
-import { confirmDialog, inputValue, textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
+import { confirmDialog } from "./dialogState";
 import { flushShell, ShellElement, uniqueId } from "./element";
 import type { LitModalDialog } from "./ModalDialog";
 import { Listen, toolsListen } from "./reactive";

@@ -9,7 +9,7 @@
    */
   import { fill } from "@/shell-common/strings";
   import { useConflicts } from "./banners.svelte";
-  import { textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
   import type { SvelteShell } from "./shell";
   import ModalDialog from "./ModalDialog.svelte";
 

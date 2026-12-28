@@ -12,22 +12,13 @@
  */
 import { computed, nextTick, type PropType, ref, useId, watch } from "vue";
 import { cn } from "@/lib/cn";
-import {
-  dialogTab,
-  dialogTabActive,
-  dialogTabList,
-  fieldInput,
-  rootTypeSelect,
-  workspaceActiveBadge,
-  workspaceRow,
-  workspaceRowDelete,
-  workspaceRowName,
-  workspaceRowRename,
-} from "@/shell-common/classes";
+import { dialogTab, dialogTabActive, dialogTabList, fieldInput, rootTypeSelect, workspaceActiveBadge, workspaceRow, workspaceRowDelete, workspaceRowName, workspaceRowRename } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
 import { membersOffered } from "@/shell-common/tenancy";
 import { rootTypeChoices, type WorkspaceRow } from "@/shell-common/workspaces";
-import { inputValue, textButton, useManageWorkspaces } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
+import { useManageWorkspaces } from "./dialogs";
 import type { VueShell } from "./shell";
 import { useWorkspacesState } from "./tenancy";
 import ConfirmDialog from "./ConfirmDialog.vue";

@@ -29,7 +29,7 @@ import type { Boot } from "@/shell-common/boot";
 import { cn } from "@/lib/cn";
 import { shellRoot, shellStageRow } from "@/shell-common/classes";
 import { dragStyleOf } from "@/shell-common/strings";
-import { styleText } from "./dom";
+import { styleText } from "@/shell-common/styleText";
 import { valueAccessor, watch } from "./reactive";
 import { createSolidShell, type SolidShellOptions } from "./shell";
 import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";

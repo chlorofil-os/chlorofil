@@ -16,7 +16,7 @@ import { cn } from "@/lib/cn";
 import { navPanelFrame, PANEL_WIDTH_VAR, panelResizeHandle } from "@/shell-common/classes";
 import { NAV_PANEL_ID } from "@/shell-common/tree";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
-import { styleText } from "./dom";
+import { styleText } from "@/shell-common/styleText";
 import { focusLeft, usePanelFrame, usePanelResize } from "./panel";
 import type { SolidShell } from "./shell";
 import { NavContent } from "./NavContent";

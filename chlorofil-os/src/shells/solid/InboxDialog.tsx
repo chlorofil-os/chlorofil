@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { focusRing, inboxItem, readMark, toastAction, unreadMark } from "@/shell-common/classes";
 import { type InboxModel, kindLabel } from "@/shell-common/notifications";
 import { localDateTime } from "@/shell-common/strings";
-import { textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
 import { KeyedFor } from "./dom";
 import { useInbox } from "./notices";
 import type { SolidShell } from "./shell";

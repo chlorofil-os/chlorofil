@@ -11,12 +11,9 @@
   import type { NotificationsApi } from "@/core/browser/services";
   import { cn } from "@/lib/cn";
   import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
-  import { inputChecked, inputValue, textButton } from "./dialogs.svelte";
-  import {
-    browserZone,
-    type QuietChange,
-    useNotificationSettings,
-  } from "./notifications.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
+  import { inputChecked, inputValue } from "@/shell-common/inputEvents";
+  import { browserZone, type QuietChange, useNotificationSettings } from "./notifications.svelte";
   import type { SvelteShell } from "./shell";
   import ChannelSection from "./ChannelSection.svelte";
   import ModalDialog from "./ModalDialog.svelte";

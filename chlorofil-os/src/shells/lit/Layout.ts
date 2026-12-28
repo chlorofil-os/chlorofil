@@ -78,7 +78,8 @@ import { bulkItems, inSelection, layoutItemAt, selectedText } from "@/shell-comm
 import { tileGridFor, tileSpanIn } from "@/shell-common/tiles";
 import { iconSpan } from "./controls";
 import { dragState, markOf } from "./drag";
-import { ShellElement, styleText } from "./element";
+import { styleText } from "@/shell-common/styleText";
+import { ShellElement } from "./element";
 import { LayoutDrop, LayoutSelection, rowHandlers } from "./layoutState";
 import { CardTypesRevision, toolsListen } from "./reactive";
 import type { LitShell } from "./shell";

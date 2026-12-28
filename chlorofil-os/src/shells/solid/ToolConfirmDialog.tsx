@@ -13,7 +13,7 @@ import { createMemo, createSignal, type JSX, Show } from "solid-js";
 import type { ConfirmAnswer, ConfirmRequest } from "@/core";
 import { cn } from "@/lib/cn";
 import { focusRing, scrollArea } from "@/shell-common/classes";
-import { textButton, toolConfirmText } from "./dialogs";
+import { textButton, toolConfirmText } from "@/shell-common/dialogParts";
 import type { SolidShell } from "./shell";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -23,7 +23,7 @@ export function ToolConfirmDialog(props: {
   onAnswer: (confirmed: ConfirmAnswer) => void;
 }): JSX.Element {
   const { strings } = props.shell.context.config;
-  const text = createMemo(() => toolConfirmText(props.shell, props.request));
+  const text = createMemo(() => toolConfirmText(props.shell.context, props.request));
   const [showAll, setShowAll] = createSignal(false);
   const [detailsOpen, setDetailsOpen] = createSignal(false);
   return (

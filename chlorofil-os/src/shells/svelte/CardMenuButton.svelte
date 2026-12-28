@@ -9,7 +9,7 @@
   import { controllerState } from "@/bindings/svelte";
   import { toolsCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
-  import { CARD_MENU_ID } from "./toolbar.svelte";
+  import { CARD_MENU_ID } from "@/shell-common/menuEntries";
   import IconButton from "./IconButton.svelte";
 
   let {

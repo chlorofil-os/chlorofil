@@ -11,7 +11,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { selectSyncStatus, type SyncStatus } from "@/core";
 import { WorkspaceController } from "@/bindings/lit";
 import { fill } from "@/shell-common/strings";
-import { textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
 import { ShellElement, uniqueId } from "./element";
 import type { LitShell } from "./shell";
 

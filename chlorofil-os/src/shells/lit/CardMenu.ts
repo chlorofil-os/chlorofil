@@ -13,13 +13,12 @@ import type { WorkspaceState } from "@/core";
 import { EMPTY_WATCHES } from "@/core/notifications";
 import { WorkspaceController } from "@/bindings/lit";
 import { cardMenuModel, type CardMenuRequest } from "@/shell-common/menuController";
-import { cardMenuEntry } from "@/shell-common/menuEntries";
+import { cardMenuEntry, CARD_MENU_ID } from "@/shell-common/menuEntries";
 import { focusStageHeading } from "@/shell-common/stageHeading";
 import { ShellElement } from "./element";
 import { popupMenu } from "./menu";
 import { Listen, toolsListen } from "./reactive";
 import type { LitShell } from "./shell";
-import { CARD_MENU_ID } from "./toolbar";
 
 export class LitCardMenu extends ShellElement {
   static override properties: PropertyDeclarations = {

@@ -10,7 +10,6 @@ import {
   type NativeShell,
   type NativeShellOptions,
 } from "@/shell-common/nativeShell";
-import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
 
 /** The shell options the Svelte shell renders with, besides the boot's. */
 export type SvelteShellOptions = NativeShellOptions;
@@ -22,6 +21,3 @@ export type SvelteShell = NativeShell;
 export function createSvelteShell(boot: Boot, options: SvelteShellOptions): SvelteShell {
   return createNativeShell(boot, options, { flush: () => tick() });
 }
-
-/** The id of the stage heading (spec 10-shell-conformance §3.2), for the templates. */
-export const STAGE_HEADING = STAGE_HEADING_ID;

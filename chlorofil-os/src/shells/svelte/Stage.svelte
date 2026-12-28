@@ -24,14 +24,10 @@
   import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
   import { intoListeners, useDropMark } from "./drag.svelte";
   import { useCardMotion } from "./motion.svelte";
-  import { STAGE_HEADING, type SvelteShell } from "./shell";
+  import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
+  import type { SvelteShell } from "./shell";
   import { useStage } from "./stage.svelte";
-  import {
-    contextMenuHandlers,
-    type TitleRef,
-    useCapabilities,
-    useTitleBinding,
-  } from "./toolbar.svelte";
+  import { contextMenuHandlers, type TitleRef, useCapabilities, useTitleBinding } from "./toolbar.svelte";
   import CardLayout from "./CardLayout.svelte";
   import CardLeading from "./CardLeading.svelte";
   import CardToolbar from "./CardToolbar.svelte";
@@ -80,7 +76,7 @@
 
 <main
   bind:this={main}
-  aria-labelledby={STAGE_HEADING}
+  aria-labelledby={STAGE_HEADING_ID}
   data-chlorofil-card={node.id}
   class={cn(stageFrame, frameClass)}
 >
@@ -103,7 +99,7 @@
       />
     {/key}
     <div data-title-column="" class="min-w-32 flex-[1_1_8rem]">
-      <h1 id={STAGE_HEADING} tabindex="-1" class="min-w-0 focus:outline-none">
+      <h1 id={STAGE_HEADING_ID} tabindex="-1" class="min-w-0 focus:outline-none">
         {#key node.id}
           <EditableText
             bind:this={title}

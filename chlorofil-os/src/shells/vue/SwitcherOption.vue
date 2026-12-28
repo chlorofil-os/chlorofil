@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { summaryBadge, summaryBadgeTone } from "@/shell-common/classes";
 import type { Option } from "@/shell-common/switcher";
 import type { VueShell } from "./shell";
-import { optionView } from "./switcher";
+import { optionView } from "@/shell-common/switcherView";
 import Icon from "./Icon.vue";
 
 const props = defineProps({

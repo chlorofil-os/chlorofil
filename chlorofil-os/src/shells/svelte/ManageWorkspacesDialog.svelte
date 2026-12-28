@@ -12,22 +12,13 @@
    */
   import { tick } from "svelte";
   import { cn } from "@/lib/cn";
-  import {
-    dialogTab,
-    dialogTabActive,
-    dialogTabList,
-    fieldInput,
-    rootTypeSelect,
-    workspaceActiveBadge,
-    workspaceRow,
-    workspaceRowDelete,
-    workspaceRowName,
-    workspaceRowRename,
-  } from "@/shell-common/classes";
+  import { dialogTab, dialogTabActive, dialogTabList, fieldInput, rootTypeSelect, workspaceActiveBadge, workspaceRow, workspaceRowDelete, workspaceRowName, workspaceRowRename } from "@/shell-common/classes";
   import { fill } from "@/shell-common/strings";
   import { membersOffered } from "@/shell-common/tenancy";
   import { rootTypeChoices, type WorkspaceRow } from "@/shell-common/workspaces";
-  import { inputValue, textButton, useManageWorkspaces } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
+  import { inputValue } from "@/shell-common/inputEvents";
+  import { useManageWorkspaces } from "./dialogs.svelte";
   import { currentOf, watch } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
   import ConfirmDialog from "./ConfirmDialog.svelte";

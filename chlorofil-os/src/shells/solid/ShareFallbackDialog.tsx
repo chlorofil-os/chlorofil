@@ -9,7 +9,8 @@ import { createUniqueId, type JSX } from "solid-js";
 import { cn } from "@/lib/cn";
 import { fieldInput } from "@/shell-common/classes";
 import type { ShellStrings } from "@/shell-common/strings";
-import { selectInput, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { selectInput } from "@/shell-common/inputEvents";
 import { ModalDialog } from "./ModalDialog";
 
 export function ShareFallbackDialog(props: {

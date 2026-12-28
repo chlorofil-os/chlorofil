@@ -26,7 +26,8 @@ import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { intoListeners, useDropMark } from "./drag";
 import { Keyed } from "./dom";
 import { useCardMotion } from "./motion";
-import { STAGE_HEADING, type SolidShell } from "./shell";
+import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
+import type { SolidShell } from "./shell";
 import { useStage } from "./stage";
 import { contextMenuHandlers, type TitleRef, useCapabilities, useTitleBinding } from "./toolbar";
 import { CardLayout } from "./CardLayout";
@@ -68,7 +69,7 @@ export function Stage(props: {
   return (
     <main
       ref={setMain}
-      aria-labelledby={STAGE_HEADING}
+      aria-labelledby={STAGE_HEADING_ID}
       data-chlorofil-card={node().id}
       class={cn(stageFrame, props.frameClass)}
     >
@@ -91,7 +92,7 @@ export function Stage(props: {
           )}
         </Keyed>
         <div data-title-column="" class="min-w-32 flex-[1_1_8rem]">
-          <h1 id={STAGE_HEADING} tabindex="-1" class="min-w-0 focus:outline-none">
+          <h1 id={STAGE_HEADING_ID} tabindex="-1" class="min-w-0 focus:outline-none">
             <Keyed key={node().id}>
               {() => (
                 <EditableText

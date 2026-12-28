@@ -44,7 +44,7 @@ import {
 } from "@/shell-common/icons";
 import { inSelection } from "@/shell-common/selection";
 import { counted, iconTooltip, shownNumber, showsCardId } from "@/shell-common/strings";
-import { attachTileResize, TILE_RESIZE_ATTR } from "@/shell-common/tileResize";
+import { attachTileResize } from "@/shell-common/tileResize";
 import {
   gridFit,
   gridPacking,
@@ -252,9 +252,6 @@ export function useTileResizeHandle(
   onScopeDispose(() => stop?.());
   return handle;
 }
-
-/** The attribute that marks a tile's resize handle. */
-export const TILE_RESIZE = TILE_RESIZE_ATTR;
 
 /** One child icon of a thumbnail: the card, its number, Open's name and refusal. */
 export interface ChildIcon {

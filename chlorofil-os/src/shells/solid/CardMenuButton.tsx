@@ -10,7 +10,7 @@ import { createMemo, type JSX } from "solid-js";
 import { useControllerSelect } from "@/bindings/solid";
 import { toolsAccessor } from "./reactive";
 import type { SolidShell } from "./shell";
-import { CARD_MENU_ID } from "./toolbar";
+import { CARD_MENU_ID } from "@/shell-common/menuEntries";
 import { IconButton } from "./IconButton";
 
 export function CardMenuButton(props: {

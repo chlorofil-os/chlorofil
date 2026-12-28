@@ -15,7 +15,8 @@
   import { fieldInput, focusRing, scrollArea } from "@/shell-common/classes";
   import { PICKER_MODES, type PickerMode } from "@/shell-common/picker";
   import type { PickerRequest } from "@/shell-common/tools/ui";
-  import { inputValue, textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
+  import { inputValue } from "@/shell-common/inputEvents";
   import { usePicker } from "./picker.svelte";
   import type { SvelteShell } from "./shell";
   import Icon from "./Icon.svelte";

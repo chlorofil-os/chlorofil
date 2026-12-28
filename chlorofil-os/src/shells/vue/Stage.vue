@@ -24,7 +24,8 @@ import { showsCardId, showsCardIdLine, shownNumber } from "@/shell-common/string
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { intoListeners, useDropMark } from "./drag";
 import { useCardMotion } from "./motion";
-import { STAGE_HEADING, type VueShell } from "./shell";
+import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
+import type { VueShell } from "./shell";
 import { useStage } from "./stage";
 import { contextMenuHandlers, type TitleRef, useCapabilities, useTitleBinding } from "./toolbar";
 import CardLayout from "./CardLayout.vue";
@@ -56,7 +57,7 @@ useCardMotion(main);
 <template>
   <main
     ref="main"
-    :aria-labelledby="STAGE_HEADING"
+    :aria-labelledby="STAGE_HEADING_ID"
     :data-chlorofil-card="node.id"
     :class="cn(stageFrame, frameClass)"
   >
@@ -76,7 +77,7 @@ useCardMotion(main);
         :uid="showsCardId(config, node) ? node.id : undefined"
       />
       <div data-title-column="" class="min-w-32 flex-[1_1_8rem]">
-        <h1 :id="STAGE_HEADING" tabindex="-1" class="min-w-0 focus:outline-none">
+        <h1 :id="STAGE_HEADING_ID" tabindex="-1" class="min-w-0 focus:outline-none">
           <EditableText
             :key="node.id"
             ref="title"

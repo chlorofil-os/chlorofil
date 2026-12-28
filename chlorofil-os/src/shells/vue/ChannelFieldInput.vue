@@ -9,7 +9,7 @@ import { computed, type PropType, useId } from "vue";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
 import type { ChannelField } from "@/shell-common/notifications";
 import type { ShellStrings } from "@/shell-common/strings";
-import { inputChecked, inputValue } from "./dialogs";
+import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 
 const props = defineProps({
   field: { type: Object as PropType<ChannelField>, required: true },

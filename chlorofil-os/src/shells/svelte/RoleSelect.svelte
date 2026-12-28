@@ -8,7 +8,7 @@
   import { fieldSelect } from "@/shell-common/classes";
   import { roleLabel } from "@/shell-common/share";
   import type { ShellStrings } from "@/shell-common/strings";
-  import { inputValue } from "./dialogs.svelte";
+  import { inputValue } from "@/shell-common/inputEvents";
 
   let {
     value,

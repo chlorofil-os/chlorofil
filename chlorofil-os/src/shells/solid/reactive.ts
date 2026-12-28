@@ -9,6 +9,7 @@
  * Solid owner (a component's setup).
  */
 import { type Accessor, createComputed, createEffect, from, untrack } from "solid-js";
+import { changeGate } from "@/shell-common/changeGate";
 import { cardTypesRevision, type CommandRegistry, onCardTypesChanged, type Value } from "@/core";
 
 /** `get()` as an accessor, read again whenever `listen`'s callback runs. */
@@ -40,21 +41,6 @@ export function toolsAccessor(registry: CommandRegistry): Accessor<number> {
         changed();
       }),
   );
-}
-
-/** The change test of `watch` and `watchPre`: true when `run` is due for `next`. */
-function changeGate<T>(immediate: boolean) {
-  let seen = false;
-  let previous: T | undefined;
-  return (next: T, run: (next: T, previous: T | undefined) => void) => {
-    if (seen && next === previous) return;
-    const first = !seen;
-    const was = previous;
-    seen = true;
-    previous = next;
-    if (first && !immediate) return;
-    run(next, was);
-  };
 }
 
 /** Whether a watch runs for the value at the call too. */

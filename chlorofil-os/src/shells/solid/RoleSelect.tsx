@@ -9,7 +9,7 @@ import type { Role } from "@/core";
 import { fieldSelect } from "@/shell-common/classes";
 import { roleLabel } from "@/shell-common/share";
 import type { ShellStrings } from "@/shell-common/strings";
-import { inputValue } from "./dialogs";
+import { inputValue } from "@/shell-common/inputEvents";
 
 export function RoleSelect(props: {
   value: Role;

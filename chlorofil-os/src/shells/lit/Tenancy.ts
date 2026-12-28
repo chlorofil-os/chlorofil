@@ -31,7 +31,8 @@ import {
   type RoleChoice,
   tenantChoices,
 } from "@/shell-common/tenancy";
-import { inputValue, textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
 import { ShellElement, uniqueId } from "./element";
 import { Listen } from "./reactive";
 import type { LitShell } from "./shell";

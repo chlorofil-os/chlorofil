@@ -9,18 +9,11 @@
   import { controllerStart, controllerState } from "@/bindings/svelte";
   import type { WorkspacesStore } from "@/core";
   import { cn } from "@/lib/cn";
-  import {
-    fieldInput,
-    memberEmail,
-    memberError,
-    memberRoleSelect,
-    tenantPickerSelect,
-    workspaceActiveBadge,
-    workspaceRow,
-  } from "@/shell-common/classes";
+  import { fieldInput, memberEmail, memberError, memberRoleSelect, tenantPickerSelect, workspaceActiveBadge, workspaceRow } from "@/shell-common/classes";
   import { fill } from "@/shell-common/strings";
   import { createMembersController, type MembersScope, pickRole } from "@/shell-common/tenancy";
-  import { inputValue, textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
+  import { inputValue } from "@/shell-common/inputEvents";
   import type { SvelteShell } from "./shell";
 
   let { shell, root }: { shell: SvelteShell; root: WorkspacesStore } = $props();

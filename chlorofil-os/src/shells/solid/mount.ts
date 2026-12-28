@@ -48,19 +48,7 @@ export function mountChlorofilSolid(
       dispose();
     },
   });
-  const shellOptions: SolidShellOptions = {
-    ...(options.layout ? { layout: options.layout } : {}),
-    ...(options.chrome ? { chrome: options.chrome } : {}),
-    ...(options.strings ? { strings: options.strings } : {}),
-    ...(options.tiles ? { tiles: options.tiles } : {}),
-    ...(options.locale ? { locale: options.locale } : {}),
-    ...(options.dock ? { dock: options.dock } : {}),
-    ...(options.sandboxOrigin ? { sandboxOrigin: options.sandboxOrigin } : {}),
-    ...(options.onError ? { onError: options.onError } : {}),
-    ...(options.iconResolver ? { iconResolver: options.iconResolver } : {}),
-    assistant,
-    holds,
-  };
+  const shellOptions: SolidShellOptions = { ...options, assistant, holds };
   const dispose = render(() => createComponent(Shell, { boot, options: shellOptions }), element);
   return handle;
 }

@@ -1,12 +1,4 @@
-/**
- * The Vue shell's dialogs (spec 05-shell §1.2, §4.4, §4.6, 06-persistence-sync §3, §9.3,
- * 07-commands §4, §7.3), for `Dialogs.vue` and the dialog components: the text buttons' classes, a
- * flag that flashes ("Copied"), and the state of Settings (its fixed rows, the type's settings
- * view, Copy card ID), History (the entries, the subtree switch, Restore), the Empty trash count,
- * Manage workspaces (rename, create, delete, open) and the registry confirmation's wording. Which
- * dialog is open is the dialog queue's controller's; the rules are shell-common's (settings.ts,
- * history.ts, workspaces.ts).
- */
+/** What the Vue shell's dialogs read, kept current by Vue; the rules are shell-common's. */
 import { computed, type ComputedRef, onScopeDispose, type Ref, ref, shallowRef, watch } from "vue";
 import {
   type CardHistoryEntry,
@@ -14,32 +6,23 @@ import {
   type CardNode,
   cardTypeStatus,
   type CardView,
-  type ConfirmRequest,
   type FullContext,
   getCardType,
   type Lazy,
   selectNode,
-  selectTrashItems,
   type Value,
   type WorkspaceId,
 } from "@/core";
 import { copyText } from "@/core/browser/history";
 import { useWorkspace } from "@/bindings/vue";
-import { cn } from "@/lib/cn";
-import { buttonBase, buttonVariant } from "@/shell-common/classes";
-import { type ConfirmText, confirmText } from "@/shell-common/confirm";
+import { trashCounts } from "@/shell-common/dialogParts";
 import { callUi } from "@/shell-common/controller";
 import { historyFailed, historyRows, loadHistory, restoreVersion } from "@/shell-common/history";
 import { type SettingsRowModel, settingsRows, settingsTitle } from "@/shell-common/settings";
-import { fill, numberShown, refusalText } from "@/shell-common/strings";
+import { fill, refusalText } from "@/shell-common/strings";
 import { wordedViewsOf } from "@/shell-common/wordedViews";
 import { newWorkspaceArgs, type WorkspaceRow, workspaceRows } from "@/shell-common/workspaces";
 import type { VueShell } from "./shell";
-
-/** A text button's classes (DS §2.9), as the React shell's `Button`. */
-export function textButton(variant: keyof typeof buttonVariant = "secondary", extra?: string) {
-  return cn(buttonBase, buttonVariant[variant], extra);
-}
 
 /** A flag set by `flash` and cleared `ms` later (a "Copied" label). */
 export function useFlash(ms: number): { readonly on: Readonly<Ref<boolean>>; flash: () => void } {
@@ -64,24 +47,9 @@ export function useTree(shell: VueShell): Readonly<Ref<CardNode>> {
 }
 
 /** What the Empty trash confirmation counts: the bin items and the links they leave broken. */
-export function useTrashCounts(shell: VueShell): ComputedRef<{ n: number; links: number }> {
+export function useTrashCounts(shell: VueShell): ComputedRef<ReturnType<typeof trashCounts>> {
   const tree = useTree(shell);
-  return computed(() => {
-    const items = selectTrashItems(tree.value);
-    return { n: items.length, links: items.reduce((sum, item) => sum + item.refs, 0) };
-  });
-}
-
-/**
- * The registry confirmation's wording (spec 07-commands §4, shell-common/confirm.ts): the target
- * card's number only where the shell shows it.
- */
-export function toolConfirmText(shell: VueShell, request: ConfirmRequest): ConfirmText {
-  const { store, config } = shell.context;
-  return confirmText(config.strings, request, (id) => {
-    const node = selectNode(store.getState().tree, id);
-    return !!node && numberShown(config, node);
-  });
+  return computed(() => trashCounts(tree.value));
 }
 
 /** The Settings dialog of a card (spec 05-shell §4.4). */
@@ -261,41 +229,6 @@ export function useManageWorkspaces(
       if (pending) void callUi(context, "workspace.directory.delete", { workspaceId: pending.id });
       pendingDelete.value = null;
     },
-  };
-}
-
-/** The value of the input or select an event came from ("" otherwise). */
-export function inputValue(event: Event): string {
-  const { target } = event;
-  return target instanceof HTMLInputElement || target instanceof HTMLSelectElement
-    ? target.value
-    : "";
-}
-
-/** Whether the checkbox an event came from is checked. */
-export function inputChecked(event: Event): boolean {
-  return event.target instanceof HTMLInputElement && event.target.checked;
-}
-
-/** Selects the text of the input an event came from (a link to copy by hand). */
-export function selectInput(event: Event): void {
-  if (event.target instanceof HTMLInputElement) event.target.select();
-}
-
-/**
- * A key per request object (a new number for each new one), so a dialog mounts afresh per request.
- */
-export function requestKeys(): (request: object) => number {
-  const keys = new WeakMap<object, number>();
-  let last = 0;
-  return (request) => {
-    let key = keys.get(request);
-    if (key === undefined) {
-      last += 1;
-      key = last;
-      keys.set(request, key);
-    }
-    return key;
   };
 }
 

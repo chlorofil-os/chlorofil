@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { focusRing, inboxItem, readMark, toastAction, unreadMark } from "@/shell-common/classes";
 import { type InboxModel, kindLabel } from "@/shell-common/notifications";
 import { localDateTime } from "@/shell-common/strings";
-import { textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
 import { ShellElement, uniqueId } from "./element";
 import { Listen } from "./reactive";
 import type { LitShell } from "./shell";

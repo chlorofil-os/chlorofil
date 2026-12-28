@@ -10,7 +10,7 @@
 import { createUniqueId, type JSX, Show } from "solid-js";
 import { fill } from "@/shell-common/strings";
 import { useConflicts } from "./banners";
-import { textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
 import { KeyedFor } from "./dom";
 import type { SolidShell } from "./shell";
 import { ModalDialog } from "./ModalDialog";

@@ -5,7 +5,7 @@
  * @jsxImportSource solid-js
  */
 import { createUniqueId, type JSX } from "solid-js";
-import { textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
 import { ModalDialog } from "./ModalDialog";
 
 export function NoticeDialog(props: {

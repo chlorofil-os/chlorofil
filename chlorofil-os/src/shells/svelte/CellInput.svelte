@@ -10,7 +10,7 @@
   import { cn } from "@/lib/cn";
   import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
   import { type CellEditor, editorValue, textOf } from "@/shell-common/layouts";
-  import { inputChecked, inputValue } from "./dialogs.svelte";
+  import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 
   let {
     editor,

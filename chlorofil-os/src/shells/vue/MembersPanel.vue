@@ -9,18 +9,11 @@ import { computed, type PropType, ref } from "vue";
 import { useControllerSnapshot, useControllerStart } from "@/bindings/vue";
 import type { WorkspacesStore } from "@/core";
 import { cn } from "@/lib/cn";
-import {
-  fieldInput,
-  memberEmail,
-  memberError,
-  memberRoleSelect,
-  tenantPickerSelect,
-  workspaceActiveBadge,
-  workspaceRow,
-} from "@/shell-common/classes";
+import { fieldInput, memberEmail, memberError, memberRoleSelect, tenantPickerSelect, workspaceActiveBadge, workspaceRow } from "@/shell-common/classes";
 import { fill } from "@/shell-common/strings";
 import { createMembersController, type MemberRow } from "@/shell-common/tenancy";
-import { inputValue, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
 import type { VueShell } from "./shell";
 
 const props = defineProps({

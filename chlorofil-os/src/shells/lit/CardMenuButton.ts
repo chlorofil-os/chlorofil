@@ -5,14 +5,14 @@
  * Down on its first item, Up on the last; pressed again it closes. `aria-expanded` follows the card
  * menu's controller; disabled with `ui.cardMenu.open`'s reason, re-read on every tool list change.
  */
-import { type PropertyDeclarations, type TemplateResult } from "lit";
+import type { PropertyDeclarations, TemplateResult } from "lit";
 import { ControllerState } from "@/bindings/lit";
 import type { CardMenuRequest } from "@/shell-common/menuController";
 import { iconButton } from "./controls";
 import { ShellElement } from "./element";
 import { toolsListen } from "./reactive";
 import type { LitShell } from "./shell";
-import { CARD_MENU_ID } from "./toolbar";
+import { CARD_MENU_ID } from "@/shell-common/menuEntries";
 
 export class LitCardMenuButton extends ShellElement {
   static override properties: PropertyDeclarations = {

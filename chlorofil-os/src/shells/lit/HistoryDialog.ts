@@ -16,7 +16,8 @@ import { cn } from "@/lib/cn";
 import { fieldCheckbox, sheetScroll, toastAction } from "@/shell-common/classes";
 import { historyFailed, historyRows, loadHistory, restoreVersion } from "@/shell-common/history";
 import { fill, localDateTime, refusalText } from "@/shell-common/strings";
-import { inputChecked, textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputChecked } from "@/shell-common/inputEvents";
 import { ShellElement, uniqueId } from "./element";
 import type { LitShell } from "./shell";
 

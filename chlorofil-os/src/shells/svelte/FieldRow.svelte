@@ -11,7 +11,7 @@
   import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
   import type { FieldControl } from "@/shell-common/fields";
   import { textOf } from "@/shell-common/layouts";
-  import { inputChecked, inputValue } from "./dialogs.svelte";
+  import { inputChecked, inputValue } from "@/shell-common/inputEvents";
   import { useFieldRow } from "./fields.svelte";
   import type { SvelteShell } from "./shell";
 

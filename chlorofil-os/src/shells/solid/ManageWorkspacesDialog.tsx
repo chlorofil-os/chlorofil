@@ -27,7 +27,9 @@ import {
 import { fill } from "@/shell-common/strings";
 import { membersOffered } from "@/shell-common/tenancy";
 import { rootTypeChoices, type WorkspaceRow } from "@/shell-common/workspaces";
-import { inputValue, textButton, useManageWorkspaces } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputValue } from "@/shell-common/inputEvents";
+import { useManageWorkspaces } from "./dialogs";
 import { KeyedFor } from "./dom";
 import { toolsAccessor, watch } from "./reactive";
 import type { SolidShell } from "./shell";

@@ -6,7 +6,7 @@
    */
   import { importConfirm, type PendingImport } from "@/shell-common/dialogs";
   import type { ShellStrings } from "@/shell-common/strings";
-  import { textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
   import ConfirmDialog from "./ConfirmDialog.svelte";
   import ModalDialog from "./ModalDialog.svelte";
 

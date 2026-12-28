@@ -12,7 +12,7 @@ import { computed, type PropType, ref } from "vue";
 import type { ConfirmAnswer, ConfirmRequest } from "@/core";
 import { cn } from "@/lib/cn";
 import { focusRing, scrollArea } from "@/shell-common/classes";
-import { textButton, toolConfirmText } from "./dialogs";
+import { textButton, toolConfirmText } from "@/shell-common/dialogParts";
 import type { VueShell } from "./shell";
 import ConfirmDialog from "./ConfirmDialog.vue";
 
@@ -22,7 +22,7 @@ const props = defineProps({
 });
 const emit = defineEmits<{ answer: [confirmed: ConfirmAnswer] }>();
 const { strings } = props.shell.context.config;
-const text = computed(() => toolConfirmText(props.shell, props.request));
+const text = computed(() => toolConfirmText(props.shell.context, props.request));
 const showAll = ref(false);
 const detailsOpen = ref(false);
 const onToggle = (event: Event) => {

@@ -37,7 +37,8 @@ import {
 } from "@/shell-common/classes";
 import { focusStageHeading } from "@/shell-common/stageHeading";
 import { jumpLabel, type ShellStrings } from "@/shell-common/strings";
-import type { FormState } from "@/shell-common/switcher";
+import { inputChecked, inputValue } from "@/shell-common/inputEvents";
+import type { FormState, Option } from "@/shell-common/switcher";
 import type { SwitcherSnapshot } from "@/shell-common/switcherController";
 import {
   type Marked,
@@ -47,7 +48,6 @@ import {
   SWITCHER_LIST_ID as listId,
   switcherOptionId as optionId,
 } from "@/shell-common/switcherView";
-import type { Option } from "@/shell-common/switcher";
 import { iconSpan } from "./controls";
 import { ShellElement, text as textContent } from "./element";
 import type { LitModalDialog } from "./ModalDialog";
@@ -57,12 +57,6 @@ const FORM_ID = "chlorofil-switcher-form";
 const BUTTON = cn(buttonBase, buttonVariant.secondary);
 const PRIMARY = cn(buttonBase, buttonVariant.primary);
 
-const valueOf = (event: Event) =>
-  event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement
-    ? event.target.value
-    : "";
-const checkedOf = (event: Event) =>
-  event.target instanceof HTMLInputElement ? event.target.checked : false;
 const text = (raw: string | boolean | undefined) => (typeof raw === "string" ? raw : "");
 
 /** A marked text: before, the match in `font-semibold`, after. */
@@ -316,7 +310,7 @@ export class LitQuickSwitcher extends ShellElement {
                 .checked=${live(form.values[field.name] === true)}
                 class=${fieldCheckbox}
                 @change=${(event: Event) => {
-                  switcher.setField(field.name, checkedOf(event));
+                  switcher.setField(field.name, inputChecked(event));
                 }}
               />
               ${field.label}
@@ -328,7 +322,7 @@ export class LitQuickSwitcher extends ShellElement {
                 .value=${live(text(form.values[field.name]) || "0")}
                 class=${cn(fieldSelect, "mt-1 w-full")}
                 @change=${(event: Event) => {
-                  switcher.setField(field.name, valueOf(event));
+                  switcher.setField(field.name, inputValue(event));
                 }}
               >
                 ${field.options.map(
@@ -343,7 +337,7 @@ export class LitQuickSwitcher extends ShellElement {
                   aria-describedby=${invalid ? `${id}-message` : nothing}
                   class=${cn(fieldInput, "mt-1 w-full")}
                   @input=${(event: Event) => {
-                    switcher.setField(field.name, valueOf(event));
+                    switcher.setField(field.name, inputValue(event));
                   }}
                 />
                 ${invalid

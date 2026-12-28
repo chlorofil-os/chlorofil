@@ -9,7 +9,8 @@
   import type { Connector } from "@/core/notifications";
   import { fieldInput, fieldSelect } from "@/shell-common/classes";
   import { fill, type ShellStrings } from "@/shell-common/strings";
-  import { inputValue, textButton } from "./dialogs.svelte";
+  import { textButton } from "@/shell-common/dialogParts";
+  import { inputValue } from "@/shell-common/inputEvents";
   import { useAddChannel } from "./notifications.svelte";
   import ChannelFieldInput from "./ChannelFieldInput.svelte";
 

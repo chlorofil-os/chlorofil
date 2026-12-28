@@ -75,6 +75,9 @@ export type MenuAnchor = HTMLElement | { readonly x: number; readonly y: number 
 /** Marks a submenu with its parent menu's id: the parent's press-outside check counts it inside. */
 export const SUBMENU_ATTR = "data-submenu-of";
 
+/** The open card menu's element id, for its button's `aria-controls`. */
+export const CARD_MENU_ID = "chlorofil-card-menu";
+
 /** Marks every open menu, so other "outside" checks (the panel, the peek) can skip it. */
 export const MENU_POPUP_ATTR = "data-menu-popup";
 

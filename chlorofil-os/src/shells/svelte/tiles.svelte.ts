@@ -32,7 +32,7 @@ import {
 } from "@/shell-common/icons";
 import { inSelection } from "@/shell-common/selection";
 import { counted, iconTooltip, shownNumber, showsCardId } from "@/shell-common/strings";
-import { attachTileResize, TILE_RESIZE_ATTR } from "@/shell-common/tileResize";
+import { attachTileResize } from "@/shell-common/tileResize";
 import {
   gridFit,
   gridPacking,
@@ -45,7 +45,7 @@ import {
   tileSpansIn,
 } from "@/shell-common/tiles";
 import { badgeOf } from "@/shell-common/typeEntries";
-import { styleText } from "./dom";
+import { styleText } from "@/shell-common/styleText";
 import { cardTypesCurrent, type Current, workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
@@ -263,9 +263,6 @@ export function useTileResizeHandle(
     },
   };
 }
-
-/** The attribute that marks a tile's resize handle. */
-export const TILE_RESIZE = TILE_RESIZE_ATTR;
 
 /** One child icon of a thumbnail: the card, its number, Open's name and refusal. */
 export interface ChildIcon {

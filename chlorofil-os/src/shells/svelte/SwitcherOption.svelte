@@ -10,7 +10,7 @@
   import type { Option } from "@/shell-common/switcher";
   import { workspaceCurrent } from "./reactive.svelte";
   import type { SvelteShell } from "./shell";
-  import { optionView } from "./switcher";
+  import { optionView } from "@/shell-common/switcherView";
   import Icon from "./Icon.svelte";
 
   let {

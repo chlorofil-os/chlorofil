@@ -18,7 +18,8 @@ import {
   canvasMovable,
 } from "@/shell-common/canvas";
 import { markOf } from "./drag";
-import { attrs, styleText } from "./element";
+import { styleText } from "@/shell-common/styleText";
+import { attrs } from "./element";
 import { dockedTile, thumbnail } from "./Thumbnail";
 import { LitTileGrid } from "./TileGrid";
 

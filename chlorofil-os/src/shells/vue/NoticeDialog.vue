@@ -4,7 +4,7 @@
  * shell's `NoticeDialog`; Escape, the backdrop and Close emit `close`.
  */
 import { useId } from "vue";
-import { textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
 import ModalDialog from "./ModalDialog.vue";
 
 defineProps({

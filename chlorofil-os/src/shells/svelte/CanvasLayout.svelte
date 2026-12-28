@@ -5,23 +5,11 @@
    * handle where it can be moved; the docked card's is its placeholder, `DockedTile` (§1.4). Model
    * and behaviour are shell-common's (`canvas.ts`).
    */
-  import {
-    type CardLayoutOptions,
-    type CardNode,
-    selectDisplayNumber,
-    type WorkspaceState,
-  } from "@/core";
+  import { type CardLayoutOptions, type CardNode, selectDisplayNumber, type WorkspaceState } from "@/core";
   import { canvasFrame, canvasItem, canvasMoveHandle } from "@/shell-common/classes";
-  import {
-    attachCanvas,
-    canvasHandleAttrs,
-    canvasItemAttrs,
-    canvasItemStyle,
-    canvasModel,
-    canvasMovable,
-  } from "@/shell-common/canvas";
+  import { attachCanvas, canvasHandleAttrs, canvasItemAttrs, canvasItemStyle, canvasModel, canvasMovable } from "@/shell-common/canvas";
   import { useDockSlots } from "./dock.svelte";
-  import { styleText } from "./dom";
+  import { styleText } from "@/shell-common/styleText";
   import type { SvelteShell } from "./shell";
   import CardThumbnail from "./CardThumbnail.svelte";
   import DockedTile from "./DockedTile.svelte";

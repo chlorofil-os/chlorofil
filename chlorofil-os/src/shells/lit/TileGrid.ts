@@ -40,7 +40,8 @@ import {
   tileSpansIn,
 } from "@/shell-common/tiles";
 import { dragState, markOf } from "./drag";
-import { attrs, ShellElement, styleText } from "./element";
+import { styleText } from "@/shell-common/styleText";
+import { attrs, ShellElement } from "./element";
 import { Attachments, CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
 import { dockedTile, thumbnail } from "./Thumbnail";

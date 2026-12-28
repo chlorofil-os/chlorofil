@@ -12,7 +12,8 @@ import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
 import type { Channel, Connector } from "@/core/notifications";
 import { fieldCheckbox, fieldInput } from "@/shell-common/classes";
 import type { ShellStrings } from "@/shell-common/strings";
-import { inputChecked, inputValue, textButton } from "./dialogs";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 import { useEditChannel } from "./notifications";
 import { ChannelFieldInput } from "./ChannelFieldInput";
 

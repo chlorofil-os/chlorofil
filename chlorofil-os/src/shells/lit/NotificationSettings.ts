@@ -56,7 +56,8 @@ import {
 } from "@/shell-common/notifications";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
-import { inputChecked, inputValue, textButton } from "./dialogState";
+import { textButton } from "@/shell-common/dialogParts";
+import { inputChecked, inputValue } from "@/shell-common/inputEvents";
 import { ShellElement, uniqueId } from "./element";
 import { Listen } from "./reactive";
 import type { LitShell } from "./shell";

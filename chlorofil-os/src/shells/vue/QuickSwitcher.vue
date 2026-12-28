@@ -16,11 +16,7 @@ import { menuGroupLabel, scrollArea } from "@/shell-common/classes";
 import { focusStageHeading } from "@/shell-common/stageHeading";
 import { jumpLabel } from "@/shell-common/strings";
 import type { VueShell } from "./shell";
-import {
-  numberedGroups,
-  SWITCHER_LIST_ID as listId,
-  switcherOptionId as optionId,
-} from "./switcher";
+import { numberedGroups, SWITCHER_LIST_ID as listId, switcherOptionId as optionId } from "@/shell-common/switcherView";
 import CommandForm from "./CommandForm.vue";
 import ModalDialog from "./ModalDialog.vue";
 import SwitcherOption from "./SwitcherOption.vue";

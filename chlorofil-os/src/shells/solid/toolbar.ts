@@ -6,7 +6,7 @@
  * the context-menu triggers of a tile or bar (right-click, Shift+F10 / ContextMenu, long-press),
  * as the Vue shell's. The rules are shell-common's and the card actions' controller's.
  */
-import { type Accessor, createMemo, createSignal, onCleanup } from "solid-js";
+import { type Accessor, createMemo, onCleanup } from "solid-js";
 import {
   type CardCapabilities,
   type CardId,
@@ -32,12 +32,8 @@ import { focusStageHeading } from "@/shell-common/stageHeading";
 import { toolbarEntries } from "@/shell-common/typeEntries";
 import { type MenuButtonState, useMenuButton } from "./menu";
 import { accessorOf, cardTypesAccessor, toolsAccessor, watch } from "./reactive";
+import { useFlash } from "./dialogs";
 import type { SolidShell } from "./shell";
-
-/**
- * The id of the one card menu (spec 05-shell §3): `aria-controls` of every `⋮` while it is open.
- */
-export const CARD_MENU_ID = "chlorofil-card-menu";
 
 /** What a card's toolbar shows. */
 interface ToolbarState {
@@ -145,21 +141,12 @@ export function useShareButton(
   shell: SolidShell,
   id: () => CardId,
 ): { readonly copied: Accessor<boolean>; readonly share: () => void } {
-  const [copied, setCopied] = createSignal(false);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => {
-    clearTimeout(timer);
-  });
+  const { on: copied, flash } = useFlash(2000);
   return {
     copied,
     share: () =>
       void shell.actions.shareButton(id()).then((ok) => {
-        if (!ok) return;
-        setCopied(true);
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          setCopied(false);
-        }, 2000);
+        if (ok) flash();
       }),
   };
 }
