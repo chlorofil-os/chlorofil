@@ -23,12 +23,11 @@ import {
   toastLevel,
   toastStack as stackClass,
 } from "@/shell-common/classes";
-import { captureExit, finishExits } from "@/shell-common/overlays";
 import { historyFailed, historyRows, loadHistory, restoreVersion } from "@/shell-common/history";
 import { fill, localDateTime, refusalText, type ShellStrings } from "@/shell-common/strings";
 import { toastRole } from "@/shell-common/toasts";
 import type { ToastController } from "@/shell-common/toastController";
-import { deepActiveElement, textButton } from "@/shell-common/dialog";
+import { type Modal, showDialog, textButton } from "@/shell-common/dialog";
 import {
   FOCUS_KEY_ATTR,
   h,
@@ -130,13 +129,6 @@ export function toastStack(
   return { element: stack, dispose: controller.subscribe(draw) };
 }
 
-/** An open sheet: `whenClosed` listeners run once, as soon as it closes. */
-export interface Sheet {
-  readonly dialog: HTMLDialogElement;
-  readonly close: () => void;
-  readonly whenClosed: (listener: () => void) => void;
-}
-
 /**
  * A modal sheet: a native `<dialog>` titled `title` with a Close button (`footer` before it, at
  * the start of the row), appended to `host` and removed when it closes; Escape closes it. Keys
@@ -150,7 +142,7 @@ export function openSheet(
   body: HTMLElement,
   name: string,
   footer?: HTMLElement,
-): Sheet {
+): Modal {
   const heading = h("h2", { id: `chlorofil-${name}-title`, class: "text-lg font-semibold" }, title);
   const closeButton = textButton(closeLabel);
   const dialog = h(
@@ -170,42 +162,10 @@ export function openSheet(
       closeButton,
     ),
   );
-  const restore = deepActiveElement();
-  const listeners: (() => void)[] = [];
-  let closed = false;
-  const ended = () => {
-    if (closed) return;
-    closed = true;
-    for (const listener of listeners) listener();
-  };
-  const close = () => {
-    if (!dialog.open) return;
-    const play = captureExit(dialog, true);
-    dialog.close();
-    play?.();
-    ended();
-  };
-  closeButton.addEventListener("click", close);
-  dialog.addEventListener("keydown", (event) => {
-    event.stopPropagation();
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    event.preventDefault();
-    close();
-  });
-  dialog.addEventListener("cancel", (event) => {
-    event.preventDefault();
-    close();
-  });
-  dialog.addEventListener("close", () => {
-    dialog.remove();
-    if (restore instanceof HTMLElement && restore.isConnected) restore.focus();
-    ended();
-  });
-  finishExits();
-  host.append(dialog);
-  dialog.showModal();
-  closeButton.focus();
-  return { dialog, close, whenClosed: (listener) => void listeners.push(listener) };
+  const sheet = showDialog(host, dialog, closeButton, () => sheet.close());
+  closeButton.addEventListener("click", sheet.close);
+  dialog.addEventListener("cancel", sheet.close);
+  return sheet;
 }
 
 /**
@@ -218,7 +178,7 @@ export function openHistoryDialog(
   host: Element,
   { store, registry, strings }: SheetSources,
   cardId: CardId,
-): Sheet {
+): Modal {
   const title = selectNode(store.getState().tree, cardId)?.title ?? "";
   const box = h("input", { type: "checkbox", "data-history-subtree": "", class: fieldCheckbox });
   const error = h("p", { "aria-live": "polite", class: "text-sm text-destructive empty:hidden" });

@@ -11,11 +11,10 @@
 import { type ConfirmAnswer, type ConfirmRequest, selectNode, type WorkspaceStore } from "@/core";
 import { cn } from "@/lib/cn";
 import { dialogPanel, dialogPlacement, focusRing, scrollArea } from "@/shell-common/classes";
-import { captureExit, finishExits } from "@/shell-common/overlays";
 import { confirmText } from "@/shell-common/confirm";
 import type { DrawnDialog } from "@/shell-common/dialogController";
 import { numberShown, type ShellConfig } from "@/shell-common/strings";
-import { deepActiveElement, textButton } from "@/shell-common/dialog";
+import { showDialog, textButton } from "@/shell-common/dialog";
 import { h } from "@/shell-common/dom";
 
 /**
@@ -36,7 +35,6 @@ export function openToolConfirm(
   };
   const { strings } = config;
   const text = confirmText(strings, request, showNumber);
-  const restore = deepActiveElement();
   const cancel = textButton(strings.cancel);
   const allow = textButton(strings.allow, "primary", { "data-confirm-answer": "once" });
   const allowSession = textButton(strings.allowSession, "secondary", {
@@ -109,35 +107,10 @@ export function openToolConfirm(
       ...(request.remember ? [allowSession, allowAlways] : []),
     ),
   );
-  const listeners: (() => void)[] = [];
-  let done = false;
-  const close = () => {
-    if (done) return;
-    done = true;
-    const play = captureExit(dialog, true);
-    if (dialog.open) dialog.close();
-    dialog.remove();
-    play?.();
-    if (restore instanceof HTMLElement && restore.isConnected) restore.focus();
-    for (const listener of listeners) listener();
-  };
   cancel.addEventListener("click", () => answer(false));
   allow.addEventListener("click", () => answer(true));
   allowSession.addEventListener("click", () => answer("session"));
   allowAlways.addEventListener("click", () => answer("always"));
-  dialog.addEventListener("keydown", (event) => {
-    event.stopPropagation();
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    event.preventDefault();
-    answer(false);
-  });
-  dialog.addEventListener("cancel", (event) => {
-    event.preventDefault();
-    answer(false);
-  });
-  finishExits();
-  host.append(dialog);
-  dialog.showModal();
-  cancel.focus();
-  return { close, whenClosed: (listener) => void listeners.push(listener) };
+  dialog.addEventListener("cancel", () => answer(false));
+  return showDialog(host, dialog, cancel, () => answer(false));
 }

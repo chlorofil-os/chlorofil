@@ -81,6 +81,45 @@ export interface Modal {
   readonly whenClosed: (listener: () => void) => void;
 }
 
+/**
+ * Shows `dialog` modal in `host`, focused on `initialFocus`: its keys stop at it, Escape runs
+ * `dismiss`, and once it closed focus goes back to what had it.
+ */
+export function showDialog(
+  host: Element,
+  dialog: HTMLDialogElement,
+  initialFocus: HTMLElement,
+  dismiss: () => void,
+  onClose?: () => void,
+): Modal {
+  const restore = deepActiveElement();
+  const closed = onClose ? [onClose] : [];
+  let open = true;
+  const close = () => {
+    if (!open) return;
+    open = false;
+    const play = captureExit(dialog, true);
+    if (dialog.open) dialog.close();
+    dialog.remove();
+    play?.();
+    for (const listener of closed) listener();
+    if (restore?.isConnected) restore.focus();
+  };
+  dialog.addEventListener("cancel", (event) => event.preventDefault());
+  dialog.addEventListener("close", close);
+  dialog.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key !== "Escape" || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+    event.preventDefault();
+    dismiss();
+  });
+  finishExits();
+  host.append(dialog);
+  dialog.showModal();
+  initialFocus.focus();
+  return { dialog, close, whenClosed: (listener) => void closed.push(listener) };
+}
+
 /** Opens a modal dialog in `host` (a shadow root's frame, so the shell's styles apply). */
 export function openModal(host: Element, options: ModalOptions): Modal {
   const placement = options.placement ?? "center";
@@ -97,32 +136,11 @@ export function openModal(host: Element, options: ModalOptions): Modal {
     },
     ...options.content,
   );
-  const restore = deepActiveElement();
-  const closed: (() => void)[] = [];
-  let open = true;
-  const close = () => {
-    if (!open) return;
-    open = false;
-    const play = captureExit(dialog, true);
-    if (dialog.open) dialog.close();
-    dialog.remove();
-    play?.();
-    options.onClose?.();
-    for (const listener of closed) listener();
-    if (restore?.isConnected) restore.focus();
+  const dismiss = () => {
+    if (options.dismissable !== false) modal.close();
   };
-  dialog.addEventListener("cancel", (event) => event.preventDefault());
-  dialog.addEventListener("close", close);
   dialog.addEventListener("keydown", (event) => {
-    event.stopPropagation();
-    if (event.ctrlKey || event.metaKey) return;
-    if (event.key === "Escape") {
-      if (event.defaultPrevented) return;
-      event.preventDefault();
-      if (options.dismissable !== false) close();
-      return;
-    }
-    if (event.key !== "Tab") return;
+    if (event.ctrlKey || event.metaKey || event.key !== "Tab") return;
     const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
       (el) => !el.closest("[hidden]"),
     );
@@ -150,14 +168,11 @@ export function openModal(host: Element, options: ModalOptions): Modal {
       event.clientX <= r.right &&
       event.clientY >= r.top &&
       event.clientY <= r.bottom;
-    if (!inside && options.dismissable !== false) close();
+    if (!inside) dismiss();
   });
-  finishExits();
-  host.append(dialog);
-  dialog.showModal();
-  const target = options.initialFocus ?? dialog.querySelector<HTMLElement>(FOCUSABLE) ?? dialog;
-  target.focus();
-  return { dialog, close, whenClosed: (listener) => void closed.push(listener) };
+  const initialFocus = options.initialFocus ?? dialog.querySelector<HTMLElement>(FOCUSABLE);
+  const modal = showDialog(host, dialog, initialFocus ?? dialog, dismiss, options.onClose);
+  return modal;
 }
 
 /**

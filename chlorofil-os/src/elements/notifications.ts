@@ -48,13 +48,22 @@ import {
   type InboxModel,
   kindLabel,
   preferenceChannels,
+  preferencesToSave,
   readPushState,
 } from "@/shell-common/notifications";
 import { fill, localDateTime, type ShellStrings } from "@/shell-common/strings";
 import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
-import { FOCUS_KEY_ATTR, h, iconButton, type IconResolver, keepFocus } from "@/shell-common/dom";
+import {
+  FOCUS_KEY_ATTR,
+  h,
+  iconButton,
+  type IconResolver,
+  keepFocus,
+  selectOf,
+} from "@/shell-common/dom";
+import type { Modal } from "@/shell-common/dialog";
 import type { Part } from "./panel";
-import { openSheet, type Sheet, type SheetSources } from "./sheets";
+import { openSheet, type SheetSources } from "./sheets";
 import type { InboxController } from "@/shell-common/inboxController";
 
 const call = (registry: CommandRegistry, tool: string) => {
@@ -62,7 +71,7 @@ const call = (registry: CommandRegistry, tool: string) => {
 };
 
 /** A text button styled as a toast action. */
-function textButton(label: string, onClick: () => void, attrs: Record<string, string> = {}) {
+function actionButton(label: string, onClick: () => void, attrs: Record<string, string> = {}) {
   const button = h("button", { type: "button", class: toastAction, ...attrs }, label);
   button.addEventListener("click", onClick);
   return button;
@@ -107,9 +116,9 @@ export function openInboxSheet(
   strings: ShellStrings,
   inbox: InboxModel,
   controller: Pick<InboxController, "opens" | "openCard">,
-): Sheet {
+): Modal {
   const list = h("ol", { "data-sheet-list": "inbox", class: "flex flex-col gap-2" });
-  const readAll = textButton(strings.markAllRead, () => void inbox.markAllRead(), {
+  const readAll = actionButton(strings.markAllRead, () => void inbox.markAllRead(), {
     "data-inbox-read-all": "",
   });
   const more = h("button", { type: "button", class: toastAction, hidden: true }, strings.inboxMore);
@@ -158,11 +167,11 @@ export function openInboxSheet(
         text,
       ),
       unread
-        ? textButton(strings.markRead, () => void inbox.markRead([n.id]), {
+        ? actionButton(strings.markRead, () => void inbox.markRead([n.id]), {
             "data-notification-read": "",
           })
         : null,
-      textButton(strings.removeNotification, () => void inbox.remove(n.id), {
+      actionButton(strings.removeNotification, () => void inbox.remove(n.id), {
         "data-notification-remove": "",
       }),
     );
@@ -183,15 +192,21 @@ export function openInboxSheet(
   return sheet;
 }
 
-/** A primary text button (Add, Save, Connect, Enable). */
-function primaryButton(label: string, attrs: Record<string, string> = {}, type = "button") {
+/** A primary text button, `self-start` in a form. */
+function primaryButton(
+  label: string,
+  attrs: Record<string, string> = {},
+  type = "button",
+  className = "self-start",
+) {
   return h(
     "button",
     {
       type,
       ...attrs,
       class: cn(
-        "self-start rounded-sm bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground",
+        className,
+        "rounded-sm bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground",
         focusRing,
       ),
     },
@@ -426,7 +441,7 @@ function channelSection(options: ChannelSectionOptions): {
   };
   const row = (channel: Channel) => {
     const open = editing === channel.id;
-    const edit = textButton(
+    const edit = actionButton(
       strings.editChannel,
       () => {
         editing = open ? null : channel.id;
@@ -460,7 +475,7 @@ function channelSection(options: ChannelSectionOptions): {
             : h("span", { class: "ml-2 text-xs text-muted-foreground" }, strings.channelOff),
         ),
         edit,
-        textButton(
+        actionButton(
           strings.testChannel,
           () => {
             api
@@ -469,7 +484,7 @@ function channelSection(options: ChannelSectionOptions): {
           },
           { [FOCUS_KEY_ATTR]: `test:${channel.id}` },
         ),
-        textButton(
+        actionButton(
           strings.removeChannel,
           () => {
             api.removeChannel(target, channel.id).then(reload, fail);
@@ -507,10 +522,10 @@ function addChannel(
   added: () => void,
 ): HTMLElement {
   const kindId = target === "user" ? "chlorofil-channel-kind" : "chlorofil-channel-kind-workspace";
-  const kindSelect = h(
-    "select",
+  const kindSelect = selectOf(
     { id: kindId, class: fieldSelect },
-    ...choices.map((c) => h("option", { value: c.kind }, c.title)),
+    choices.map((c) => ({ value: c.kind, label: c.title })),
+    choices[0]?.kind ?? "",
   );
   const form = h("form", { novalidate: true, class: "flex flex-col gap-2" });
   const drawForm = () => {
@@ -586,7 +601,7 @@ export function openNotificationSettings(
   { strings, store, registry }: SheetSources,
   api: NotificationsApi,
   seenKinds: readonly string[],
-): Sheet {
+): Modal {
   const connectors = api.connectors();
   const vapid = api.vapidPublicKey();
   let channels: readonly Channel[] = [];
@@ -682,37 +697,30 @@ export function openNotificationSettings(
       ),
     );
   }
-  const digest = h(
-    "select",
+  const digest = selectOf(
     { class: fieldSelect },
-    ...(["instant", "hourly", "daily"] as const).map((d) =>
-      h("option", { value: d }, strings.digestOptions[d]),
-    ),
+    (["instant", "hourly", "daily"] as const).map((value) => ({
+      value,
+      label: strings.digestOptions[value],
+    })),
+    "instant",
+    (next) => {
+      prefs = { ...prefs, digest: next };
+    },
   );
-  digest.addEventListener("change", () => {
-    prefs = { ...prefs, digest: digest.value as NotificationPreferences["digest"] };
-  });
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const from = h("input", { type: "time", class: fieldInput });
   const to = h("input", { type: "time", class: fieldInput });
   const tz = h("input", { class: cn(fieldInput, "w-40"), placeholder: zone });
-  const save = h(
-    "button",
-    {
-      type: "button",
-      "data-save-preferences": "",
-      class: cn(
-        "rounded-sm bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground",
-        focusRing,
-      ),
-    },
+  const save = primaryButton(
     strings.savePreferences,
+    { "data-save-preferences": "" },
+    "button",
+    "",
   );
   save.addEventListener("click", () => {
-    const { quietHours: _old, ...rest } = prefs;
-    const quiet =
-      from.value && to.value ? { start: from.value, end: to.value, tz: tz.value || zone } : null;
-    api.setPreferences(quiet ? { ...rest, quietHours: quiet } : rest).then((saved) => {
+    const quietHours = { start: from.value, end: to.value, tz: tz.value };
+    api.setPreferences(preferencesToSave({ ...prefs, quietHours }, zone)).then((saved) => {
       prefs = saved;
       say(strings.preferencesSaved);
     }, fail);
@@ -735,7 +743,7 @@ export function openNotificationSettings(
     if (state === "on") {
       push.replaceChildren(
         h("span", {}, strings.pushOn),
-        textButton(strings.pushDisable, () => {
+        actionButton(strings.pushDisable, () => {
           unsubscribePush()
             .then((endpoint) => (endpoint ? api.removePushSubscription(endpoint) : undefined))
             .then(() => drawPush("off"), fail);
@@ -743,18 +751,7 @@ export function openNotificationSettings(
       );
       return;
     }
-    const enable = h(
-      "button",
-      {
-        type: "button",
-        "data-push-enable": "",
-        class: cn(
-          "rounded-sm bg-primary px-3.5 py-2 text-sm font-medium text-primary-foreground",
-          focusRing,
-        ),
-      },
-      strings.pushEnable,
-    );
+    const enable = primaryButton(strings.pushEnable, { "data-push-enable": "" }, "button", "");
     enable.addEventListener("click", () => {
       if (!vapid) return;
       subscribePush(vapid)
@@ -812,7 +809,7 @@ export function openNotificationSettings(
                     ]
                   : []),
               ),
-              textButton(
+              actionButton(
                 strings.unwatch,
                 () => {
                   void registry.callTool(WATCH_TOOL, { cardId: row.cardId, watching: false }, "ui");

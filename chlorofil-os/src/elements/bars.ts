@@ -67,7 +67,7 @@ import {
   storageBanner,
   syncStatusText,
 } from "@/shell-common/strings";
-import { toolReason } from "@/shell-common/controls";
+import { ASSISTANT_OPEN, toolReason } from "@/shell-common/controls";
 import { pageHoldText } from "@/shell-common/pageHold";
 import { anchorMenu, captureExit, finishExits, focusMenuItemAt } from "@/shell-common/overlays";
 import {
@@ -101,24 +101,37 @@ interface BarSources {
   readonly layout: LayoutOptions;
   readonly config: ShellConfig;
   readonly iconResolver: IconResolver | undefined;
-  /** The workspace's drag state: crumbs are drop targets (spec 03-views §4); absent = none. */
-  readonly drag?: DragController | undefined;
+  /** The workspace's drag state: crumbs are drop targets (spec 03-views §4). */
+  readonly drag: DragController;
+  /** A crumb focuses its card as a zoom (`update`: dragReturn.ts `ZoomTo`). */
+  readonly navigate: ZoomTo;
   /**
-   * A crumb focuses its card as a zoom (the stage card's `zoomTo`; `update`: dragReturn.ts
-   * `ZoomTo`); absent = `workspace.nav.focus`.
+   * The root store, and "Manage workspaces…" (`create`: with the new workspace's title field, "New
+   * workspace…").
    */
-  readonly navigate?: ZoomTo | undefined;
-  /**
-   * More than one workspace: the root store, and "Manage workspaces…" (`create`:
-   * with the new workspace's title field, "New workspace…").
-   */
-  readonly workspaces?:
-    | { readonly root: WorkspacesStore; readonly manage: (create: boolean) => void }
-    | undefined;
+  readonly workspaces: {
+    readonly root: WorkspacesStore;
+    readonly manage: (create: boolean) => void;
+  };
 }
 
 const call = (registry: CommandRegistry, tool: string, args: JsonObject = {}) =>
   void registry.callTool(tool, args, "ui");
+
+/** The save and sync status (spec 06-persistence-sync §1.1): its icon and text. */
+function syncStatusParts({
+  store,
+  config,
+  iconResolver,
+}: Pick<BarSources, "store" | "config" | "iconResolver">): [Element, string] {
+  const sync = selectSyncStatus(store.getState());
+  const alert = sync.state === "error" || sync.state === "conflict";
+  const icon = { name: SYNC_STATUS_ICONS[sync.state] };
+  return [
+    iconElement(icon, iconResolver, 14, alert ? "text-primary" : ""),
+    syncStatusText(config.strings, sync),
+  ];
+}
 
 /**
  * The card path (spec 05-shell §2.2): ancestors as buttons, the current card as plain text
@@ -133,14 +146,7 @@ const call = (registry: CommandRegistry, tool: string, args: JsonObject = {}) =>
  * current card as dimmed crumbs, this part's own. The browser's own context menu stays (spec
  * 05-shell §3).
  */
-export function breadcrumb({
-  store,
-  registry,
-  config,
-  iconResolver,
-  drag,
-  navigate,
-}: BarSources): Part {
+export function breadcrumb({ store, config, iconResolver, drag, navigate }: BarSources): Part {
   const { strings } = config;
   const list = h("ol", { class: crumbList });
   const nav = h(
@@ -148,16 +154,11 @@ export function breadcrumb({
     { "aria-label": strings.cardPath, "data-native-menu": "", class: crumbNav },
     list,
   );
-  const focus: ZoomTo = (id, update) => {
-    if (navigate) navigate(id, update);
-    else if (update) void update();
-    else call(registry, "workspace.nav.focus", { cardId: id });
-  };
   let folded = 0;
   const trail: CrumbTrail = { end: null };
   const drops: (() => void)[] = [];
   const target = (el: HTMLElement, id: string, focusId: string) => {
-    if (drag) drops.push(dropOnCrumb(drag, el, id, focusId, focus));
+    drops.push(dropOnCrumb(drag, el, id, focusId, navigate));
   };
   /** The separator before the item whose first path index is `at`: the menu of path[at - 1]. */
   const separator = (path: readonly CardNode[], at: number) => {
@@ -184,7 +185,7 @@ export function breadcrumb({
         label: child.title,
         icon: typeIconRef(child),
         current: child.id === onPath.id,
-        onSelect: () => focus(child.id),
+        onSelect: () => navigate(child.id),
       }));
       openListMenu(button, label, items, iconResolver, { align: "start", focusLast });
     };
@@ -227,7 +228,10 @@ export function breadcrumb({
           openListMenu(
             more,
             strings.hiddenPath,
-            item.hidden.map((crumb) => ({ label: crumb.title, onSelect: () => focus(crumb.id) })),
+            item.hidden.map((crumb) => ({
+              label: crumb.title,
+              onSelect: () => navigate(crumb.id),
+            })),
             iconResolver,
             { align: "start", focusLast },
           );
@@ -248,7 +252,7 @@ export function breadcrumb({
         item.crumb.title,
       );
       const id = item.crumb.id;
-      crumb.addEventListener("click", () => focus(id));
+      crumb.addEventListener("click", () => navigate(id));
       target(crumb, id, current.id);
       li.append(crumb);
       return li;
@@ -273,7 +277,7 @@ export function breadcrumb({
         { type: "button", title: node.title, [FOCUS_KEY_ATTR]: node.id, class: crumbForward },
         node.title,
       );
-      crumb.addEventListener("click", () => focus(node.id));
+      crumb.addEventListener("click", () => navigate(node.id));
       target(crumb, node.id, current.id);
       li.append(separator(full, path.length + i) ?? "", crumb);
       return li;
@@ -392,21 +396,11 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
   };
   const status = h("div", { id: statusId, class: menuSyncStatus });
   const drawStatus = () => {
-    const sync = selectSyncStatus(store.getState());
-    const alert = sync.state === "error" || sync.state === "conflict";
-    status.replaceChildren(
-      iconElement(
-        { name: SYNC_STATUS_ICONS[sync.state] },
-        iconResolver,
-        14,
-        alert ? "text-primary" : "",
-      ),
-      syncStatusText(strings, sync),
-    );
+    status.replaceChildren(...syncStatusParts(sources));
   };
   const groups = () => {
     const state = store.getState();
-    const root = workspaces?.root.getState();
+    const root = workspaces.root.getState();
     return workspaceMenuGroups({
       registry,
       strings,
@@ -416,17 +410,14 @@ export function workspaceMenu(sources: BarSources, { header = false } = {}): Par
       panelOpen: panel.get().open,
       assistantOpen: assistantDocked(state, ASSISTANT_TYPE),
       tree: () => store.getState().tree,
-      workspaces:
-        root && workspaces
-          ? {
-              directory: root.directory,
-              active: root.active,
-              manage: workspaces.manage,
-              tenants: root.tenants,
-              activeTenant: root.activeTenant,
-              me: root.me,
-            }
-          : null,
+      workspaces: {
+        directory: root.directory,
+        active: root.active,
+        manage: workspaces.manage,
+        tenants: root.tenants,
+        activeTenant: root.activeTenant,
+        me: root.me,
+      },
     });
   };
   const openMenu = (focusLast: boolean) => {
@@ -568,9 +559,6 @@ function headerTrigger(
   return { element, dispose: watch(store, (state) => state.tree.title, draw) };
 }
 
-/** The tool behind the Assistant action (spec 08-assistant §1): offered while it is registered. */
-const ASSISTANT_TOOL = "ui.assistant.open";
-
 /**
  * The workspace actions of the `classic` top bar (spec 05-shell §1.2), as the React shell's: Jump
  * to card (`Search`), Theme (names and shows the theme it switches to), Export, Import, the save
@@ -613,7 +601,7 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
   const importer = action("upload", strings.importLabelShort, "workspace.import", {
     "data-top-bar-action": "import",
   });
-  const assistant = action("sparkles", strings.assistant, ASSISTANT_TOOL, {
+  const assistant = action("sparkles", strings.assistant, ASSISTANT_OPEN, {
     "data-top-bar-action": "assistant",
   });
   const status = h("div", {
@@ -635,22 +623,13 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
     theme.setReason(reason("ui.theme.set", { mode: next }));
     exporter.setReason(reason("workspace.export"));
     importer.setReason(reason("workspace.import"));
-    const offered = registry.listTools("ui").some((t) => t.name === ASSISTANT_TOOL);
+    const offered = registry.listTools("ui").some((t) => t.name === ASSISTANT_OPEN);
     assistant.element.hidden = !offered;
-    if (offered) assistant.setReason(reason(ASSISTANT_TOOL));
+    if (offered) assistant.setReason(reason(ASSISTANT_OPEN));
     const sync = selectSyncStatus(state);
     if (sync === shownStatus) return;
     shownStatus = sync;
-    const alert = sync.state === "error" || sync.state === "conflict";
-    status.replaceChildren(
-      iconElement(
-        { name: SYNC_STATUS_ICONS[sync.state] },
-        iconResolver,
-        14,
-        alert ? "text-primary" : "",
-      ),
-      syncStatusText(strings, sync),
-    );
+    status.replaceChildren(...syncStatusParts({ store, config, iconResolver }));
   };
   draw();
   const offStore = store.subscribe(draw);

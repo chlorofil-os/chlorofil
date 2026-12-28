@@ -252,3 +252,42 @@ export function mountCardView<S extends MountSize>({
     });
   };
 }
+
+/** One mount of a card view that may still have to load. */
+interface LazyMount<S extends MountSize> extends Omit<ViewMount<S>, "view"> {
+  readonly lazy: Lazy<CardView<ContextBySize[S]>>;
+  /** The view has to load first. */
+  readonly onPending?: () => void;
+  /** The view is there: runs just before it mounts. */
+  readonly onReady?: () => void;
+}
+
+/** `mountCardView` once `lazy` has loaded; a failed load is reported and goes to `onError`. */
+export function mountLazyView<S extends MountSize>(mount: LazyMount<S>): () => void {
+  const { lazy, onPending, onReady, ...rest } = mount;
+  let live = true;
+  let stop = (): void => undefined;
+  const run = (view: CardView<ContextBySize[S]>) => {
+    onReady?.();
+    stop = mountCardView({ ...rest, view });
+  };
+  const ready = loadedView(lazy);
+  if (ready) run(ready);
+  else {
+    onPending?.();
+    loadView(lazy).then(
+      (view) => {
+        if (live) run(view);
+      },
+      (error: unknown) => {
+        if (!live) return;
+        reportViewError(rest.host, error, rest.id, rest.size);
+        rest.onError(error);
+      },
+    );
+  }
+  return () => {
+    live = false;
+    stop();
+  };
+}

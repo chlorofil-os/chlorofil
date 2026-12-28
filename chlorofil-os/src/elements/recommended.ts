@@ -47,8 +47,6 @@ interface RecommendedSlots {
   readonly setContext: (ctx: FullContext) => void;
   /** Re-reads the dismissal (every store change). */
   readonly sync: () => void;
-  /** Whether the empty placement shows: the view box then sizes to its content. */
-  readonly empty: () => boolean;
 }
 
 /** The slots of card `id`'s actions; `onLayout` runs when the placement changes. */
@@ -156,6 +154,5 @@ export function recommendedSlots(
       sync();
     },
     sync,
-    empty: () => empty,
   };
 }

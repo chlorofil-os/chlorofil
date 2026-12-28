@@ -1,42 +1,8 @@
 /**
- * `<chlorofil-card card-id="…">` (spec 09-architecture §5): one card of a given store in its own
- * shadow root, in vanilla DOM on core: frame, header with the toolbar, the view container and the
- * mounted view (spec 03-views §1, shell-common/viewMount.ts). `size="full"` (default) is the
- * full-size frame: title bar (type icon, number, editable H1, the UUID line under it with
- * `chrome.cardIdLine`, toolbar [Add] | [Share, ⋮] | [Zoom out], spec 05-shell §4.1) over the full
- * view; a view that asks for the grid of child thumbnails (`ctx.mountChildGrid`) gets one
- * `<chlorofil-card size="thumbnail">` per child. With `stage` the frame is the page's `<main>`
- * (spec 05-shell §6.1) and the type's recommended actions show with the view
- * (elements/recommended.ts); when its `card-id` changes the body plays the zoom animation (spec
- * 02-card-types §1 "Motion") and the grid's first render mounts the tiles that fit plus one row,
- * the rest after the paint (spec 05-shell §10). `size="thumbnail"` is the tile (spec 02-card-types
- * §1, decision 181): one bar (icon, number, editable title, rollup count, [Add] | [⋮] | [Open])
- * over the thumbnail view with the shell's child icons (`ctx.mountChildIcons`, at most 6, spec
- * 05-shell §10); no footer. Open and Zoom out run as a zoom view transition
- * (shell-common/zoomTransition.ts). The full title bar has the slots `leading` and `trailing`, and
- * the frame `banner` under it, for a shell's controls. Every change is a registry call with caller
- * `ui` (spec 07-commands §4). Properties: `store` and `commands` (required when used on its own),
- * `iconResolver` (spec 09-architecture §5), `config` (wording and chrome, spec 05-shell §1.2),
- * `titles` (the rename targets, shared within a workspace), `inbound` (default true: the card
- * handles inbound card events, spec 09-architecture §6; `<chlorofil-workspace>` turns it off, as
- * its root handles them), `actions` (what the card asks of its workspace's shell,
- * elements/actions.ts: the card menu `⋮` and its context-menu entry points — right-click,
- * Shift+F10, long-press on a tile, an icon tile or the stage or dock title bar, spec 05-shell §3 —
- * and Plus's reveal, spec 05-shell §4.2; a card used on its own has none, so no `⋮`, and Plus and
- * Share call their tools directly), `drag` (the workspace's drag state: tiles become drag sources
- * and drop targets, the body a drop target, spec 03-views §4; absent = no drag and drop) and
- * `bridges` (`ctx.app` for iframe types and `ctx.assistant` for assistant types, spec 02-card-types
- * §5, 08-assistant §1). A tile draws at its `span` (decision 211; its grid sets it, the host
- * carrying `--chlorofil-tile-cols` and `-rows`) and, in a grid that lets it be resized (`tileGrid`,
- * set by its grid), shows the corner resize handle (shell-common/tileResize.ts, spec 05-shell
- * §1.6). The attribute `dock` makes the full frame the dock's (spec 05-shell §1.4): an `<aside>`
- * titled by an H2, Undock in place of Zoom out, its children in the dock's grid, placed and sized
- * by `dockPlace`, with the slot `resize` for its resize handle. The tile of the
- * docked card is a placeholder (dimmed, "Docked", activating it switches to the dock), never a
- * second live view or a drag source. The full frame's body has the slot `overlay` (the dock below
- * 1024px). A full view's `ctx.confirm` and `ctx.pick` show the shell's confirmation dialog and menu
- * in this card's frame (spec 03-views §1.7); `ctx.holdPage` holds through `bridges.hold` (the
- * workspace's page holds, spec 05-shell §1.5), a no-op without.
+ * `<chlorofil-card>`: one card in its own shadow root, as the full frame, the stage (`stage`), the
+ * dock's frame (`dock`) or a tile (`size="thumbnail"`). Properties and slots: spec 09-architecture
+ * §5.3. Without `actions` (a card used on its own) it has no `⋮`, and Plus and Share call their tools
+ * directly.
  */
 import {
   CARD_ATTR,
@@ -89,8 +55,8 @@ import { cn } from "@/lib/cn";
 import { cardMotion, holdExit } from "@/shell-common/cardMotion";
 import type { DragController } from "@/shell-common/dragController";
 import type { DropAxis } from "@/shell-common/drop";
-import type { CardActions } from "./actions";
-import { contextMenuTriggers, openListMenu, openOnArrows, openPopupMenu } from "./menu";
+import { type CardActions, cardMenuTriggers } from "./actions";
+import { openOnArrows, openPopupMenu } from "./menu";
 import { confirmDialog, dialogId, textButton } from "@/shell-common/dialog";
 import { recommendedSlots } from "./recommended";
 import {
@@ -116,8 +82,6 @@ import {
   focusRing,
   stageBody,
   stageFrame,
-  summaryBadge,
-  summaryBadgeTone,
   tile,
   tileBody,
   tileCount,
@@ -135,18 +99,8 @@ import {
   trashRing,
   zoomMotion,
 } from "@/shell-common/classes";
-import {
-  type AddEntry,
-  addChoices,
-  addEntries,
-  openArgs,
-  openRefusal,
-  templateChoices,
-  toolbarModel,
-  toolReason,
-} from "@/shell-common/controls";
+import { openArgs, openRefusal, toolbarModel, toolReason } from "@/shell-common/controls";
 import { dockedKey } from "@/shell-common/dockController";
-import { addFromFile } from "@/shell-common/files";
 import {
   foldIconGrid,
   iconGridFit,
@@ -207,10 +161,7 @@ import {
 import {
   type HostSize,
   iconViewOf,
-  loadedView,
-  loadView,
-  mountCardView,
-  reportViewError,
+  mountLazyView,
   type SizedView,
   type ViewSource,
   viewSourceOf,
@@ -229,10 +180,14 @@ import {
   reconcile,
   setAttrs,
   refill,
+  setStyle,
+  showIcon,
+  summaryBadgeElement,
   toolbarDivider,
   type Child,
 } from "@/shell-common/dom";
 import { type DropHighlight, dropInto, tileDrag } from "./drag";
+import { plusButton, type PlusHandle } from "./plus";
 import { previewBody, previewRow } from "./preview";
 import { fieldsFormInto } from "./fields";
 import { ElementBase } from "./elementBase";
@@ -291,7 +246,7 @@ interface Chrome {
   readonly entries: HTMLElement;
   readonly entriesGroup: readonly Placed[];
   readonly title: EditableTitle;
-  readonly add: IconButtonHandle;
+  readonly add: PlusHandle;
   readonly addGroup: readonly Placed[];
   /** Share (full only) and `⋮` (with `actions`); their group is left out when both are. */
   readonly share?: IconButtonHandle & { readonly place: Placed };
@@ -521,9 +476,7 @@ export class ChlorofilCard extends ElementBase {
    * events, so only the shape is hit (decision 258).
    */
   #applySpan(): void {
-    for (const [name, value] of Object.entries(tileSpanStyleOf(this.#span))) {
-      this.style.setProperty(name, value);
-    }
+    setStyle(this, tileSpanStyleOf(this.#span));
     this.classList.toggle("pointer-events-none", (this.#span.shape ?? "rect") !== "rect");
     this.#spanCell.set(this.#span);
   }
@@ -788,7 +741,11 @@ export class ChlorofilCard extends ElementBase {
       this.#placeholder(id);
       return;
     }
-    const parts = size === "full" ? this.#fullFrame(id) : this.#thumbnailFrame(id);
+    const { strings } = this.#config;
+    const plusSources = { store, registry, strings, actions: this.#actions };
+    const full = size === "full";
+    const add = plusButton(plusSources, this.#iconResolver, id, full ? "sm" : "xs");
+    const parts = full ? this.#fullFrame(id, add) : this.#thumbnailFrame(id, add);
     const { frame, chrome, box } = parts;
     const { recommended } = parts;
     this.#frame = frame;
@@ -842,7 +799,7 @@ export class ChlorofilCard extends ElementBase {
    * trash's soft-deletes); the dock's (attribute `dock`) appends too, with the frame's ring (spec
    * 03-views §4).
    */
-  #fullFrame(id: string) {
+  #fullFrame(id: string, add: PlusHandle) {
     const { strings } = this.#config;
     const resolver = this.#iconResolver;
     const stage = this.hasAttribute("stage");
@@ -885,7 +842,6 @@ export class ChlorofilCard extends ElementBase {
       },
       resolver,
     );
-    const add = this.#addButton(id, "sm");
     const typed = h("div", { class: "flex items-center gap-0.5" });
     const entriesGroup = [placed(typed), placed(toolbarDivider(false))];
     const leadBadge = h("span", { class: "contents" });
@@ -941,14 +897,7 @@ export class ChlorofilCard extends ElementBase {
       this.#toolbar(false, ...addGroup, ...entriesGroup, ...middleGroup, ...lastGroup),
       h("slot", { name: "trailing" }),
     );
-    const actions = this.#actions;
-    if (actions && (stage || docked)) {
-      this.#stops.push(
-        contextMenuTriggers(header, (opener, at) =>
-          actions.openMenu({ cardId: id, opener, trigger: "context", ...(at ? { at } : {}) }),
-        ),
-      );
-    }
+    if (stage || docked) this.#stops.push(cardMenuTriggers(header, this.#actions, () => id));
     const box = h("div", { class: VIEW_BOX });
     const wrap = h("div", { class: "flex min-h-0 flex-1 flex-col" });
     const recommended =
@@ -1040,7 +989,7 @@ export class ChlorofilCard extends ElementBase {
    * rollup count, toolbar) over the view body, sized by its span. A drop target and, while the card
    * may move or copy, a drag source (spec 03-views §4).
    */
-  #thumbnailFrame(id: string) {
+  #thumbnailFrame(id: string, add: PlusHandle) {
     const { strings } = this.#config;
     const tileSize = this.#tileSize();
     const titleId = dialogId("tile-title");
@@ -1066,7 +1015,6 @@ export class ChlorofilCard extends ElementBase {
       class: tileNumber,
     });
     const count = h("span", { "data-tile-count": "", class: tileCount });
-    const add = this.#addButton(id, "xs");
     const typed = h("div", { class: "flex items-center" });
     const entriesGroup = [placed(typed), placed(toolbarDivider(true))];
     const leadBadge = h("span", { class: "contents" });
@@ -1097,14 +1045,7 @@ export class ChlorofilCard extends ElementBase {
     );
     const resize = this.#tileResize(id, frame);
     frame.append(resize.handle);
-    const actions = this.#actions;
-    if (actions) {
-      this.#stops.push(
-        contextMenuTriggers(frame, (opener, at) =>
-          actions.openMenu({ cardId: id, opener, trigger: "context", ...(at ? { at } : {}) }),
-        ),
-      );
-    }
+    this.#stops.push(cardMenuTriggers(frame, this.#actions, () => id));
     const chrome: Chrome = {
       icon,
       badge: number,
@@ -1281,14 +1222,7 @@ export class ChlorofilCard extends ElementBase {
       installTooltips({ host: frame, styled: shellStyled }),
     );
     this.#root.append(frame);
-    const actions = this.#actions;
-    if (actions) {
-      this.#stops.push(
-        contextMenuTriggers(frame, (opener, at) =>
-          actions.openMenu({ cardId: id, opener, trigger: "context", ...(at ? { at } : {}) }),
-        ),
-      );
-    }
+    this.#stops.push(cardMenuTriggers(frame, this.#actions, () => id));
     const dragging = this.#tileDrop(id, frame, icon, true)?.();
     if (dragging) this.#stops.push(dragging.dispose);
     const draw = () => {
@@ -1299,12 +1233,7 @@ export class ChlorofilCard extends ElementBase {
         current,
         selectDisplayNumber(store.getState().tree, current.id),
       );
-      const ref = typeIconRef(current);
-      const iconKey = JSON.stringify(ref);
-      if (icon.dataset["icon"] !== iconKey) {
-        icon.dataset["icon"] = iconKey;
-        icon.replaceChildren(iconElement(ref, this.#iconResolver, 20, "text-muted-foreground"));
-      }
+      showIcon(icon, typeIconRef(current), this.#iconResolver, 20, "text-muted-foreground");
       const slot = selectDockSlot(store.getState(), id) ?? "side";
       if (slotIcon.dataset["slot"] !== slot) {
         slotIcon.dataset["slot"] = slot;
@@ -1339,53 +1268,6 @@ export class ChlorofilCard extends ElementBase {
       },
       ...items.map((item) => (item instanceof Element ? item : item.node())),
     );
-  }
-
-  /**
-   * Plus (spec 05-shell §4.2), by the React shell's rules (shell-common `addEntries`, templates
-   * included): with at most one entry `checkCall` accepts under the card now, it adds that (the
-   * link type opens the link picker instead); with more it is a menu of them, by label.
-   */
-  #addButton(id: string, size: "xs" | "sm"): IconButtonHandle {
-    const open = (focusLast: boolean) => {
-      const node = this.#store && selectNode(this.#store.getState().tree, id);
-      const registry = this.#commands;
-      if (!node || !registry) return;
-      const { strings } = this.#config;
-      const tree = this.#store?.getState().tree;
-      const types = addChoices(registry, node).types;
-      const entries = addEntries(registry, strings, node, types, tree);
-      const run = (entry: AddEntry) =>
-        this.#actions
-          ? this.#actions.add(id, entry)
-          : entry.upload
-            ? addFromFile(registry, strings, id, entry.type)
-            : entry.templateId !== undefined
-              ? this.#call("workspace.template.use", {
-                  templateId: entry.templateId,
-                  parentId: id,
-                })
-              : entry.picker
-                ? this.#call("ui.linkPicker.open", { parentId: id })
-                : this.#call("workspace.card.create", { parentId: id, type: entry.type });
-      if (entries.length > 1) {
-        const label = button.element.getAttribute("aria-label") ?? strings.addCard;
-        const items = entries.map((entry) => ({ ...entry, onSelect: () => run(entry) }));
-        openListMenu(button.element, label, items, this.#iconResolver, { focusLast });
-      } else if (entries[0]) run(entries[0]);
-    };
-    const button: IconButtonHandle = iconButton(
-      {
-        icon: "plus",
-        label: this.#config.strings.addCard,
-        size,
-        attrs: { "aria-haspopup": "menu", "aria-expanded": "false" },
-        onClick: () => open(false),
-      },
-      this.#iconResolver,
-    );
-    openOnArrows(button.element, open);
-    return button;
   }
 
   /**
@@ -1441,14 +1323,7 @@ export class ChlorofilCard extends ElementBase {
     const { strings } = config;
     const number = shownNumber(config, node, selectDisplayNumber(store.getState().tree, node.id));
     const uid = showsCardId(config, node) ? node.id : null;
-    const ref = typeIconRef(node);
-    const iconKey = JSON.stringify(ref);
-    if (chrome.icon.dataset["icon"] !== iconKey) {
-      chrome.icon.dataset["icon"] = iconKey;
-      chrome.icon.replaceChildren(
-        iconElement(ref, this.#iconResolver, 20, "text-muted-foreground"),
-      );
-    }
+    showIcon(chrome.icon, typeIconRef(node), this.#iconResolver, 20, "text-muted-foreground");
     chrome.badge.textContent = number;
     setAttrs(chrome.badge, { hidden: !number, title: uid });
     const tree = store.getState().tree;
@@ -1457,21 +1332,7 @@ export class ChlorofilCard extends ElementBase {
     const badgeKey = JSON.stringify(shownBadge ?? null);
     if (chrome.summaryBadge.dataset["badge"] !== badgeKey) {
       chrome.summaryBadge.dataset["badge"] = badgeKey;
-      chrome.summaryBadge.replaceChildren(
-        ...(shownBadge
-          ? [
-              h(
-                "span",
-                {
-                  "data-summary-badge": "",
-                  title: shownBadge.text,
-                  class: cn(summaryBadge, summaryBadgeTone[shownBadge.tone]),
-                },
-                shownBadge.text,
-              ),
-            ]
-          : []),
-      );
+      refill(chrome.summaryBadge, summaryBadgeElement(shownBadge));
     }
     const typed = toolbarEntries(
       registry,
@@ -1536,15 +1397,7 @@ export class ChlorofilCard extends ElementBase {
       chrome.tile ? "thumbnail" : "full",
       shareTool,
     );
-    chrome.add.setLabel(add.label);
-    chrome.add.setReason(add.reason);
-    const many = add.shown && add.types.length + templateChoices(registry, node, tree).length > 1;
-    if (many !== chrome.add.element.hasAttribute("aria-haspopup")) {
-      setAttrs(chrome.add.element, {
-        "aria-haspopup": many ? "menu" : null,
-        "aria-expanded": many ? "false" : null,
-      });
-    }
+    chrome.add.draw(add, node, tree);
     for (const part of chrome.addGroup) part.show(add.shown);
     if (chrome.share) {
       chrome.share.setReason(share.reason);
@@ -1559,6 +1412,13 @@ export class ChlorofilCard extends ElementBase {
     lastDivider?.show(lastShown && middle);
     lastButton?.show(lastShown);
   }
+
+  readonly #onViewError = (error: unknown, info: ErrorInfo): void => {
+    const detail = { error, ...info };
+    this.dispatchEvent(
+      new CustomEvent(VIEW_ERROR_EVENT, { bubbles: true, composed: true, detail }),
+    );
+  };
 
   /**
    * Where the context functions of a view of card `id` go (spec 03-views §1), or undefined before
@@ -1583,14 +1443,7 @@ export class ChlorofilCard extends ElementBase {
       ...(assistant ? { assistant } : {}),
       ...(activity ? { activity } : {}),
       ...(blobs ? { blobs } : {}),
-      onViewError: (error: unknown, info: ErrorInfo) =>
-        this.dispatchEvent(
-          new CustomEvent(VIEW_ERROR_EVENT, {
-            bubbles: true,
-            composed: true,
-            detail: { error, ...info },
-          }),
-        ),
+      onViewError: this.#onViewError,
       mountLayout: (el: HTMLElement, spec: LayoutSpec) => this.#mountLayout(id, el, spec),
       mountChildIcons: (el: HTMLElement) => this.#mountIcons(id, el, tileBox),
       mountIcon: (el: HTMLElement, icon: IconRef, px: number) => {
@@ -1644,11 +1497,9 @@ export class ChlorofilCard extends ElementBase {
       box.replaceChildren(this.#fallback(node, size, source));
       return () => box.replaceChildren();
     }
-    let live = true;
     let stop = (): void => undefined;
     const fail = (error: unknown) => {
       stop();
-      if (!live) return;
       const reload = textButton(strings.reload);
       reload.addEventListener("click", () => {
         box.replaceChildren();
@@ -1668,14 +1519,20 @@ export class ChlorofilCard extends ElementBase {
         ),
       );
     };
-    const run = (view: CardView<ContextBySize[HostSize]>) => {
-      stop = mountCardView({
+    const skeleton = h("div", {
+      "aria-hidden": "true",
+      class: "min-h-16 flex-1 animate-pulse rounded-md bg-muted",
+    });
+    const start = () => {
+      stop = mountLazyView({
         host,
         id,
         size,
-        view,
+        lazy,
         box,
         className: VIEW_BOX,
+        onPending: () => box.replaceChildren(skeleton),
+        onReady: () => skeleton.remove(),
         onError: fail,
         ...(tile ? { tile } : {}),
         onContext: (ctx: ContextBySize[HostSize]) => {
@@ -1684,34 +1541,8 @@ export class ChlorofilCard extends ElementBase {
         },
       });
     };
-    const start = () => {
-      const ready = loadedView(lazy);
-      if (ready) {
-        run(ready);
-        return;
-      }
-      const skeleton = h("div", {
-        "aria-hidden": "true",
-        class: "min-h-16 flex-1 animate-pulse rounded-md bg-muted",
-      });
-      box.replaceChildren(skeleton);
-      loadView(lazy).then(
-        (view) => {
-          if (!live) return;
-          skeleton.remove();
-          run(view);
-        },
-        (error: unknown) => {
-          if (live) reportViewError(host, error, id, size);
-          fail(error);
-        },
-      );
-    };
     start();
-    return () => {
-      live = false;
-      stop();
-    };
+    return () => stop();
   }
 
   /**
@@ -1817,12 +1648,6 @@ export class ChlorofilCard extends ElementBase {
       drag: this.#drag,
       tile: (child) => this.#tile(child, DEFAULT_TILE_SPAN, undefined),
       grid: (box) => this.#mountGrid(id, box, spec),
-      thumbnail: (box, child) => {
-        const node = selectNode(store.getState().tree, child);
-        if (!node) return () => undefined;
-        const source = viewSourceOf(node, "thumbnail", this.#config.strings);
-        return this.#mountView(child, node, "thumbnail", source, box);
-      },
       view: (box, child, childSize) => {
         const node = selectNode(store.getState().tree, child);
         if (!node) return () => undefined;
@@ -1876,9 +1701,7 @@ export class ChlorofilCard extends ElementBase {
       "data-fit": gridFit(this.#config.tiles, spec.options),
       class: cn(docked ? dockGrid : tileGrid, tileGridPacking[packing]),
     });
-    for (const [name, value] of Object.entries(gridStyleOf(spec.options))) {
-      grid.style.setProperty(name, value);
-    }
+    setStyle(grid, gridStyleOf(spec.options));
     el.append(grid);
     const tiles = new Map<string, ChlorofilCard>();
     this.#grids.add(tiles);
@@ -2128,12 +1951,7 @@ export class ChlorofilCard extends ElementBase {
       event.stopPropagation();
       if (why === null) this.#open(node.id, this.hasAttribute("stage") ? frame : this);
     });
-    const actions = this.#actions;
-    if (actions) {
-      contextMenuTriggers(button, (opener, at) =>
-        actions.openMenu({ cardId: node.id, opener, trigger: "context", ...(at ? { at } : {}) }),
-      );
-    }
+    cardMenuTriggers(button, this.#actions, () => node.id);
     const drag = this.#drag;
     if (drag) {
       const docked = () =>
@@ -2162,25 +1980,13 @@ export class ChlorofilCard extends ElementBase {
   ): HTMLElement {
     const shown = shownNumber(this.#config, node, number);
     const why = this.#openWhy(node);
-    const badge = this.#badgeOf(node);
+    const badge = summaryBadgeElement(this.#badgeOf(node));
     const row = previewRow(kind, node, this.#config.strings, {
       icon: iconElement(typeIconRef(node), this.#iconResolver, 16),
       ...(this.#config.chrome.openGlyph
         ? { open: iconElement({ name: "maximize-2" }, this.#iconResolver, 12) }
         : {}),
-      ...(badge
-        ? {
-            badge: h(
-              "span",
-              {
-                "data-summary-badge": "",
-                title: badge.text,
-                class: cn(summaryBadge, summaryBadgeTone[badge.tone]),
-              },
-              badge.text,
-            ),
-          }
-        : {}),
+      ...(badge ? { badge } : {}),
     });
     setAttrs(row.button, { title: why ?? iconTooltip(shown, node.title) });
     row.frame.classList.add(dragSourceFaded);
@@ -2218,7 +2024,6 @@ export class ChlorofilCard extends ElementBase {
         h("span", { class: cardIconClamp }, node.title),
       ),
     );
-    const iconBadge = this.#badgeOf(node);
     const button = h(
       "button",
       {
@@ -2241,19 +2046,7 @@ export class ChlorofilCard extends ElementBase {
             iconElement({ name: "maximize-2" }, this.#iconResolver, 12),
           )
         : null,
-      ...(iconBadge
-        ? [
-            h(
-              "span",
-              {
-                "data-summary-badge": "",
-                title: iconBadge.text,
-                class: cn(summaryBadge, summaryBadgeTone[iconBadge.tone], "absolute left-0 top-0"),
-              },
-              iconBadge.text,
-            ),
-          ]
-        : []),
+      summaryBadgeElement(this.#badgeOf(node), "absolute left-0 top-0"),
     );
     const stopIcon = this.#mountIconView(node.id, iconViewOf(node), fallback);
     wired({ refresh: () => undefined, dispose: stopIcon });
@@ -2282,55 +2075,28 @@ export class ChlorofilCard extends ElementBase {
     const store = this.#store;
     const registry = this.#commands;
     if (!lazy || !store || !registry) return () => undefined;
-    let live = true;
-    let stop = (): void => undefined;
-    const host = {
-      store,
-      registry,
-      dev: import.meta.env.DEV,
-      onViewError: (error: unknown, info: ErrorInfo) =>
-        this.dispatchEvent(
-          new CustomEvent(VIEW_ERROR_EVENT, {
-            bubbles: true,
-            composed: true,
-            detail: { error, ...info },
-          }),
-        ),
-      mountLayout: () => NO_CHILDREN,
-      mountChildIcons: () => NO_CHILDREN,
-    };
-    const run = (view: CardView<IconContext>) => {
-      const box = h("span", { class: "contents" });
-      fallback.replaceWith(box);
-      stop = mountCardView({
-        host,
-        id,
-        size: "icon",
-        view,
-        box,
-        className: ICON_VIEW_BOX,
-        onError: () => {
-          stop();
-          if (box.isConnected) box.replaceWith(fallback);
-        },
-      });
-    };
-    const ready = loadedView(lazy);
-    if (ready) run(ready);
-    else {
-      loadView(lazy).then(
-        (view) => {
-          if (live) run(view);
-        },
-        (error: unknown) => {
-          if (live) reportViewError(host, error, id, "icon");
-        },
-      );
-    }
-    return () => {
-      live = false;
-      stop();
-    };
+    const box = h("span", { class: "contents" });
+    const stop = mountLazyView({
+      host: {
+        store,
+        registry,
+        dev: import.meta.env.DEV,
+        onViewError: this.#onViewError,
+        mountLayout: () => NO_CHILDREN,
+        mountChildIcons: () => NO_CHILDREN,
+      },
+      id,
+      size: "icon",
+      lazy,
+      box,
+      className: ICON_VIEW_BOX,
+      onReady: () => fallback.replaceWith(box),
+      onError: () => {
+        stop();
+        if (box.isConnected) box.replaceWith(fallback);
+      },
+    });
+    return stop;
   }
 
   /**

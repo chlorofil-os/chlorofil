@@ -18,33 +18,16 @@ import {
   workspaceRow,
 } from "@/shell-common/classes";
 import { dialogId, type Modal, openModal, textButton } from "@/shell-common/dialog";
-import { h } from "@/shell-common/dom";
+import { focusedIn, h, selectOf } from "@/shell-common/dom";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import {
   createMembersController,
   createWorkspace,
   emptyTenantView,
-  type MembersScope,
   type MembersSnapshot,
   pickTenant,
   tenantChoices,
 } from "@/shell-common/tenancy";
-
-/** A `select` of `options`, `value` chosen. */
-function selectOf(
-  attrs: Readonly<Record<string, string>>,
-  options: readonly { readonly value: string; readonly label: string }[],
-  value: string,
-  className: string,
-): HTMLSelectElement {
-  const select = h(
-    "select",
-    { ...attrs, class: className },
-    ...options.map((o) => h("option", { value: o.value }, o.label)),
-  );
-  select.value = value;
-  return select;
-}
 
 /**
  * The tenant picker (decision 317): a labelled `select` following the tenants, a choice a
@@ -65,12 +48,11 @@ export function tenantPicker(
       return;
     }
     const select = selectOf(
-      { "data-tenant-picker": "" },
+      { "data-tenant-picker": "", class: tenantPickerSelect },
       tenants.map((t) => ({ value: t.id, label: t.label })),
       tenants.find((t) => t.checked)?.id ?? "",
-      tenantPickerSelect,
+      () => void pickTenant(registry, handle.root, select),
     );
-    select.addEventListener("change", () => void pickTenant(registry, handle.root, select));
     element.replaceChildren(strings.tenantPicker, select);
   };
   draw();
@@ -106,12 +88,11 @@ export function membersPanel(
     const parts: Node[] = [];
     if (view.scopes.length > 0) {
       const scope = selectOf(
-        { "data-member-scope": "" },
+        { "data-member-scope": "", class: tenantPickerSelect },
         view.scopes,
         view.scope,
-        tenantPickerSelect,
+        controller.setScope,
       );
-      scope.addEventListener("change", () => controller.setScope(scope.value as MembersScope));
       parts.push(
         h(
           "label",
@@ -144,14 +125,14 @@ export function membersPanel(
         {
           "data-member-role": "",
           "aria-label": fill(strings.memberRoleOf, { name: row.name }),
-          ...(row.lockedReason === null ? {} : { title: row.lockedReason }),
+          title: row.lockedReason,
+          disabled: row.lockedReason !== null,
+          class: memberRoleSelect,
         },
         view.roles,
         row.role,
-        memberRoleSelect,
+        (next) => void controller.setRole(row.id, next),
       );
-      role.disabled = row.lockedReason !== null;
-      role.addEventListener("change", () => void controller.setRole(row.id, role.value));
       const remove = h(
         "button",
         {
@@ -194,14 +175,13 @@ export function membersPanel(
           ? inviteRole
           : (view.roles[0]?.value ?? "");
       const roleSelect = selectOf(
-        { "aria-label": strings.memberInviteRole },
+        { "aria-label": strings.memberInviteRole, class: memberRoleSelect },
         view.roles,
         current,
-        memberRoleSelect,
+        (next) => {
+          inviteRole = next;
+        },
       );
-      roleSelect.addEventListener("change", () => {
-        inviteRole = roleSelect.value;
-      });
       const form = h(
         "form",
         { "data-member-invite": "", class: "flex gap-2" },
@@ -218,7 +198,7 @@ export function membersPanel(
       });
       parts.push(form);
     }
-    const focused = (email.getRootNode() as Document | ShadowRoot).activeElement === email;
+    const focused = focusedIn(email) === email;
     element.replaceChildren(...parts);
     if (focused) email.focus();
   };

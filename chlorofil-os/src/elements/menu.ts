@@ -1,23 +1,11 @@
 /**
- * The Web Components shell's one menu (spec 05-shell §3.2, WAI-ARIA APG menu pattern), as the
- * React shell's `Menu`, for the card menu, Plus and the crumb menus (`openListMenu`): items
- * (`menuitem`, `menuitemcheckbox`), separators, disabled items that stay focusable with their
- * reason as tooltip and `aria-description` (decision 67), right-aligned shortcut hints with
- * `aria-keyshortcuts`. In the top layer (a manual `popover`, decision 184), so a tile's clipping
- * and containment do not cut it; under the opener by CSS anchor positioning (`menuAnchored`,
- * end-aligned by default; flipped above near the viewport's bottom and to the other side near its
- * edge), or at the pointer by coordinates clamped 8px inside the viewport; at most 60vh tall, then
- * scrolls. It fades in, and on close leaves an exit copy that fades out (shell-common/overlays.ts).
- * Up/Down wrap, Home/End, type-ahead, Enter/Space choose and close, Escape closes and is consumed
- * (spec 05-shell §2.4 rule 3), Tab closes and moves on, a pointer-down outside closes it and is not
- * swallowed. Also the context-menu entry points of an element (right-click, Shift+F10 /
- * ContextMenu, long-press). An item with a `submenu` opens it beside the item (Enter, Space, Right,
- * a click): Left or Escape closes it back to the item, Tab closes both, choosing one of its items
- * closes both, and a pointer move onto another item or a keyboard move in the parent closes it.
+ * The Web Components shell's one menu (spec 05-shell §3.2, WAI-ARIA APG menu pattern) and the
+ * context-menu entry points of an element. A manual `popover` in the top layer, so a tile's clipping
+ * does not cut it; its keys and submenus are shell-common/menuController.ts's.
  */
 import type { IconRef } from "@/core";
 import { cn } from "@/lib/cn";
-import { isContextMenuKey, modKeyHint, modKeyShortcut } from "@/lib/dom";
+import { isContextMenuKey, listen, modKeyHint, modKeyShortcut } from "@/lib/dom";
 import {
   menuAnchored,
   menuItem,
@@ -479,21 +467,19 @@ export function contextMenuTriggers(
     event.preventDefault();
     event.stopPropagation();
   };
-  element.addEventListener("contextmenu", onContextMenu);
-  element.addEventListener("keydown", onKeyDown);
-  element.addEventListener("pointerdown", onPointerDown);
-  element.addEventListener("pointermove", onPointerMove);
-  element.addEventListener("pointerup", cancel);
-  element.addEventListener("pointercancel", cancel);
-  element.addEventListener("click", onClick, true);
+  const offs = [
+    listen(element, {
+      contextmenu: onContextMenu,
+      keydown: onKeyDown,
+      pointerdown: onPointerDown,
+      pointermove: onPointerMove,
+      pointerup: cancel,
+      pointercancel: cancel,
+    }),
+    listen(element, { click: onClick }, { capture: true }),
+  ];
   return () => {
     cancel();
-    element.removeEventListener("contextmenu", onContextMenu);
-    element.removeEventListener("keydown", onKeyDown);
-    element.removeEventListener("pointerdown", onPointerDown);
-    element.removeEventListener("pointermove", onPointerMove);
-    element.removeEventListener("pointerup", cancel);
-    element.removeEventListener("pointercancel", cancel);
-    element.removeEventListener("click", onClick, true);
+    for (const off of offs) off();
   };
 }

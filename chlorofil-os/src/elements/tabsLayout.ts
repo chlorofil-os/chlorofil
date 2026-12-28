@@ -7,7 +7,6 @@ import {
   type CardId,
   DOCK_TYPE,
   isLeafType,
-  type JsonObject,
   type LayoutSpec,
   selectDisplayNumber,
   selectDockSlot,
@@ -15,7 +14,7 @@ import {
   type WorkspaceState,
 } from "@/core";
 import { cn } from "@/lib/cn";
-import { createdId } from "@/shell-common/announce";
+import { contentWidth, pxOf } from "@/lib/dom";
 import {
   badge,
   badgeTone,
@@ -30,15 +29,8 @@ import {
   tabsCard,
   TABS_LAYOUT_HOST,
 } from "@/shell-common/classes";
-import {
-  type AddEntry,
-  addChoices,
-  addEntries,
-  templateChoices,
-  toolbarModel,
-} from "@/shell-common/controls";
-import { h, iconButton, iconElement, setAttrs } from "@/shell-common/dom";
-import { addFromFile } from "@/shell-common/files";
+import { toolbarModel } from "@/shell-common/controls";
+import { h, iconButton, iconElement, place, setAttrs, showIcon } from "@/shell-common/dom";
 import { typeIconRef } from "@/shell-common/icons";
 import { runLayoutCall } from "@/shell-common/layouts";
 import { fill } from "@/shell-common/strings";
@@ -48,14 +40,17 @@ import {
   closeTab,
   nextTabId,
   partitionTabs,
+  TAB_KEYS,
   type TabItem,
   tabsModelOf,
   tabsThatFit,
 } from "@/shell-common/tabsLayout";
 import { viewSourceOf } from "@/shell-common/viewMount";
+import { cardMenuTriggers } from "./actions";
 import { tileDrag } from "./drag";
 import type { LayoutHost } from "./layout";
-import { contextMenuTriggers, openListMenu, openOnArrows } from "./menu";
+import { openListMenu, openOnArrows } from "./menu";
+import { plusButton } from "./plus";
 
 let tabsUid = 0;
 
@@ -131,52 +126,8 @@ export function createTabsLayout(options: {
     if (activate) void runLayoutCall(registry, strings, activate);
   };
 
-  const runAdd = (entry: AddEntry) => {
-    if (actions) {
-      actions.add(ownerId, entry, onAdded);
-      return;
-    }
-    const callAdd = (tool: string, args: JsonObject) =>
-      void registry.callTool(tool, args, "ui").then((result) => {
-        const id = result.isError ? undefined : createdId(result.structuredContent);
-        if (id !== undefined) onAdded(id);
-      });
-    if (entry.upload) {
-      addFromFile(registry, strings, ownerId, entry.type, onAdded);
-    } else if (entry.templateId !== undefined) {
-      callAdd("workspace.template.use", { templateId: entry.templateId, parentId: ownerId });
-    } else if (entry.picker) {
-      void registry.callTool("ui.linkPicker.open", { parentId: ownerId }, "ui");
-    } else {
-      callAdd("workspace.card.create", { parentId: ownerId, type: entry.type });
-    }
-  };
-
-  const openAdd = (focusLast: boolean) => {
-    const tree = store.getState().tree;
-    const owner = selectNode(tree, ownerId);
-    if (!owner) return;
-    const types = addChoices(registry, owner).types;
-    const entries = addEntries(registry, strings, owner, types, tree);
-    if (entries.length > 1) {
-      const label = addBtn.element.getAttribute("aria-label") ?? strings.addCard;
-      const items = entries.map((entry) => ({ ...entry, onSelect: () => runAdd(entry) }));
-      openListMenu(addBtn.element, label, items, iconResolver, { focusLast });
-    } else if (entries[0]) {
-      runAdd(entries[0]);
-    }
-  };
-  const addBtn = iconButton(
-    {
-      icon: "plus",
-      label: strings.addCard,
-      size: "xs",
-      attrs: { "aria-haspopup": "menu", "aria-expanded": "false" },
-      onClick: () => openAdd(false),
-    },
-    iconResolver,
-  );
-  openOnArrows(addBtn.element, openAdd);
+  const addSources = { store, registry, strings, actions };
+  const addBtn = plusButton(addSources, iconResolver, ownerId, "xs", onAdded);
   addWrap.append(addBtn.element);
 
   const openMore = (focusLast: boolean) => {
@@ -203,22 +154,11 @@ export function createTabsLayout(options: {
     if (!target) return;
     const currentId = target.getAttribute("data-layout-item");
     if (!currentId) return;
-    if (event.key === "ArrowLeft") {
+    const step = TAB_KEYS[event.key];
+    if (step) {
       event.preventDefault();
-      const prevId = nextTabId(lastVisible, currentId, "prev");
-      if (prevId) strip.querySelector<HTMLElement>(`[data-layout-item="${prevId}"]`)?.focus();
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      const nextId = nextTabId(lastVisible, currentId, "next");
-      if (nextId) strip.querySelector<HTMLElement>(`[data-layout-item="${nextId}"]`)?.focus();
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      const homeId = nextTabId(lastVisible, currentId, "home");
-      if (homeId) strip.querySelector<HTMLElement>(`[data-layout-item="${homeId}"]`)?.focus();
-    } else if (event.key === "End") {
-      event.preventDefault();
-      const endId = nextTabId(lastVisible, currentId, "end");
-      if (endId) strip.querySelector<HTMLElement>(`[data-layout-item="${endId}"]`)?.focus();
+      const id = nextTabId(lastVisible, currentId, step);
+      if (id) strip.querySelector<HTMLElement>(`[data-layout-item="${id}"]`)?.focus();
     } else if (event.key === "Enter" || event.key === " ") {
       if (event.target instanceof HTMLElement && event.target.closest("[data-tab-close]")) return;
       event.preventDefault();
@@ -260,16 +200,7 @@ export function createTabsLayout(options: {
     el.append(iconBox, numberBox, titleEl, closeBtn.element);
     el.addEventListener("click", () => activateTab(current));
 
-    const offMenu = actions
-      ? contextMenuTriggers(el, (opener, at) =>
-          actions.openMenu({
-            cardId: current.targetId,
-            opener,
-            trigger: "context",
-            ...(at ? { at } : {}),
-          }),
-        )
-      : undefined;
+    const offMenu = cardMenuTriggers(el, actions, () => current.targetId);
     const dragWire = drag
       ? tileDrag(drag, el, initial.id, {
           where: {
@@ -292,12 +223,7 @@ export function createTabsLayout(options: {
         tabindex: tab.active ? "0" : "-1",
       });
       el.className = cn(tabItem, tab.active && tabItemActive);
-      const ref = typeIconRef(tab.targetNode);
-      const iconKey = JSON.stringify(ref);
-      if (iconBox.dataset["icon"] !== iconKey) {
-        iconBox.dataset["icon"] = iconKey;
-        iconBox.replaceChildren(iconElement(ref, iconResolver, 16, "shrink-0"));
-      }
+      showIcon(iconBox, typeIconRef(tab.targetNode), iconResolver, 16, "shrink-0");
       numberBox.textContent = number;
       numberBox.hidden = !number;
       titleEl.textContent = tab.title;
@@ -305,7 +231,7 @@ export function createTabsLayout(options: {
     };
 
     const dispose = () => {
-      offMenu?.();
+      offMenu();
       dragWire?.dispose();
       el.remove();
     };
@@ -313,28 +239,14 @@ export function createTabsLayout(options: {
     return { element: el, update, dispose };
   };
 
-  const placeStrip = (elements: readonly Element[]) => {
-    let at: ChildNode | null = strip.firstChild;
-    for (const element of elements) {
-      if (element === at) at = at.nextSibling;
-      else strip.insertBefore(element, at);
-    }
-    while (at) {
-      const next: ChildNode | null = at.nextSibling;
-      at.remove();
-      at = next;
-    }
-  };
-
   const measure = () => {
     if (lastBare || !strip.isConnected || strip.clientWidth <= 0) return;
     const cells = Array.from(measureRow.children) as HTMLElement[];
     const more = cells.pop();
     const style = getComputedStyle(strip);
-    const gap = parseFloat(style.columnGap) || 0;
+    const gap = pxOf(style.columnGap);
     const plus = addWrap.isConnected ? addWrap.offsetWidth + gap : 0;
-    const available =
-      strip.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - plus;
+    const available = contentWidth(strip, style) - plus;
     const next = tabsThatFit(
       cells.map((cell) => cell.offsetWidth),
       available,
@@ -365,17 +277,7 @@ export function createTabsLayout(options: {
         ? toolbarModel(registry, strings, owner, "full", actions?.shareTool()).add
         : null;
     const addShown = addModel?.shown ?? false;
-    if (owner && addModel && addShown) {
-      addBtn.setLabel(addModel.label);
-      addBtn.setReason(addModel.reason);
-      const many = addModel.types.length + templateChoices(registry, owner, state.tree).length > 1;
-      if (many !== addBtn.element.hasAttribute("aria-haspopup")) {
-        setAttrs(addBtn.element, {
-          "aria-haspopup": many ? "menu" : null,
-          "aria-expanded": many ? "false" : null,
-        });
-      }
-    }
+    if (owner && addModel && addShown) addBtn.draw(addModel, owner, state.tree);
 
     const partitioned = partitionTabs(items, maxVisible);
     const visible = partitioned.visible;
@@ -440,7 +342,7 @@ export function createTabsLayout(options: {
         }
       }
       stripChildren.push(measureRow);
-      placeStrip(stripChildren);
+      place(strip, stripChildren);
     }
 
     const activeTabElId = model?.activeItem ? `${baseId}-tab-${model.activeItem.id}` : null;
