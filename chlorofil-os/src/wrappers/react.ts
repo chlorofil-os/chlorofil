@@ -31,41 +31,25 @@ import {
   applyWorkspaceInputs,
   createWorkspaceElement,
   listenWorkspaceEvents,
-  type WorkspaceEventDetails,
+  type ChlorofilWorkspaceCallbacks,
+  WORKSPACE_CALLBACKS,
   type WorkspaceEventKey,
   type WorkspaceInputs,
 } from "./workspace";
 
 export type {
+  ChlorofilWorkspaceCallbacks,
   WorkspaceErrorDetail,
   WorkspaceEventDetails,
   WorkspaceInputs,
   WorkspaceRouting,
 } from "./workspace";
 
-/** One callback prop per event, `on` + its capitalised name, called with its `detail`. */
-export type ChlorofilWorkspaceCallbacks = {
-  readonly [K in WorkspaceEventKey as `on${Capitalize<K>}`]?:
-    | ((detail: WorkspaceEventDetails[K]) => void)
-    | undefined;
-};
-
 /** The props of `<ChlorofilWorkspace>`. */
 export interface ChlorofilWorkspaceProps extends WorkspaceInputs, ChlorofilWorkspaceCallbacks {
   /** Classes on the `<chlorofil-workspace>` element (it needs a size, e.g. `block h-full`). */
   readonly className?: string | undefined;
 }
-
-/** Each event's callback prop. */
-const CALLBACKS: Readonly<Record<WorkspaceEventKey, keyof ChlorofilWorkspaceCallbacks>> = {
-  focusChange: "onFocusChange",
-  themeChange: "onThemeChange",
-  saveError: "onSaveError",
-  syncStatus: "onSyncStatus",
-  toolCalled: "onToolCalled",
-  workspaceChange: "onWorkspaceChange",
-  error: "onError",
-};
 
 const CONTENTS = { display: "contents" } as const;
 
@@ -85,7 +69,7 @@ function Workspace(props: ChlorofilWorkspaceProps, ref: Ref<WorkspaceElement>): 
   useLayoutEffect(() => {
     leaving.current = false;
     const off = listenWorkspaceEvents(el, (key: WorkspaceEventKey, detail: unknown) => {
-      const callback = latest.current[CALLBACKS[key]] as ((detail: unknown) => void) | undefined;
+      const callback = latest.current[WORKSPACE_CALLBACKS[key]] as ((detail: unknown) => void) | undefined;
       callback?.(detail);
     });
     if (host.current && el.parentNode !== host.current) host.current.append(el);

@@ -105,6 +105,24 @@ export interface WorkspaceEventDetails {
 
 export type WorkspaceEventKey = keyof WorkspaceEventDetails;
 
+/** React's and Solid's callback props: one per event, `on` + its capitalised name, called with its `detail`. */
+export type ChlorofilWorkspaceCallbacks = {
+  readonly [K in WorkspaceEventKey as `on${Capitalize<K>}`]?:
+    | ((detail: WorkspaceEventDetails[K]) => void)
+    | undefined;
+};
+
+/** Each event's callback prop. */
+export const WORKSPACE_CALLBACKS: Readonly<Record<WorkspaceEventKey, keyof ChlorofilWorkspaceCallbacks>> = {
+  focusChange: "onFocusChange",
+  themeChange: "onThemeChange",
+  saveError: "onSaveError",
+  syncStatus: "onSyncStatus",
+  toolCalled: "onToolCalled",
+  workspaceChange: "onWorkspaceChange",
+  error: "onError",
+};
+
 /** Each forwarded event's DOM name: the outbound events (spec 09-architecture §6) and `error`. */
 export const WORKSPACE_EVENT_NAMES = {
   focusChange: FOCUS_CHANGE_EVENT,

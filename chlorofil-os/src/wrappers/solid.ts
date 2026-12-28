@@ -21,24 +21,19 @@ import {
   setWorkspaceProperty,
   WORKSPACE_ATTRIBUTE_KEYS,
   WORKSPACE_PROPERTY_KEYS,
-  type WorkspaceEventDetails,
+  type ChlorofilWorkspaceCallbacks,
+  WORKSPACE_CALLBACKS,
   type WorkspaceEventKey,
   type WorkspaceInputs,
 } from "./workspace";
 
 export type {
+  ChlorofilWorkspaceCallbacks,
   WorkspaceErrorDetail,
   WorkspaceEventDetails,
   WorkspaceInputs,
   WorkspaceRouting,
 } from "./workspace";
-
-/** One callback prop per event, `on` + its capitalised name, called with its `detail`. */
-export type ChlorofilWorkspaceCallbacks = {
-  readonly [K in WorkspaceEventKey as `on${Capitalize<K>}`]?:
-    | ((detail: WorkspaceEventDetails[K]) => void)
-    | undefined;
-};
 
 /** The props of `<ChlorofilWorkspace>`. */
 export interface ChlorofilWorkspaceProps extends WorkspaceInputs, ChlorofilWorkspaceCallbacks {
@@ -47,17 +42,6 @@ export interface ChlorofilWorkspaceProps extends WorkspaceInputs, ChlorofilWorks
   /** The `<chlorofil-workspace>` element, once created. */
   readonly ref?: WorkspaceElement | ((el: WorkspaceElement) => void) | undefined;
 }
-
-/** Each event's callback prop. */
-const CALLBACKS: Readonly<Record<WorkspaceEventKey, keyof ChlorofilWorkspaceCallbacks>> = {
-  focusChange: "onFocusChange",
-  themeChange: "onThemeChange",
-  saveError: "onSaveError",
-  syncStatus: "onSyncStatus",
-  toolCalled: "onToolCalled",
-  workspaceChange: "onWorkspaceChange",
-  error: "onError",
-};
 
 export function ChlorofilWorkspace(props: ChlorofilWorkspaceProps): JSX.Element {
   const el = createWorkspaceElement();
@@ -73,7 +57,7 @@ export function ChlorofilWorkspace(props: ChlorofilWorkspaceProps): JSX.Element 
   });
   onCleanup(
     listenWorkspaceEvents(el, (key: WorkspaceEventKey, detail: unknown) => {
-      const callback = props[CALLBACKS[key]] as ((detail: unknown) => void) | undefined;
+      const callback = props[WORKSPACE_CALLBACKS[key]] as ((detail: unknown) => void) | undefined;
       callback?.(detail);
     }),
   );
