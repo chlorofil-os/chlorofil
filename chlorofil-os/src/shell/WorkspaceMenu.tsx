@@ -1,11 +1,6 @@
 import { type ReactNode, useId, useState } from "react";
 import { ChevronsUpDown, Ellipsis, Moon, Sun } from "lucide-react";
-import {
-  ASSISTANT_TYPE,
-  type LayoutOptions,
-  type PanelState,
-  type ThemeMode,
-} from "@/core";
+import { ASSISTANT_TYPE, type LayoutOptions, type PanelState, type ThemeMode } from "@/core";
 import { resolveIcon } from "@/components/icons";
 import { IconButton, type MenuEntry, MenuButton } from "@/components/ui";
 import {
@@ -98,7 +93,8 @@ function useWorkspaceMenu({
         kind: "group",
         key: group.key,
         label: group.label,
-        entries: group.items.map(({ icon, modKey, checked, checkbox, ...item }): MenuEntry => ({
+        entries: group.items.map(
+          ({ icon, modKey, checked, checkbox, ...item }): MenuEntry => ({
             kind: "item",
             ...item,
             ...(icon ? { icon: resolveIcon({ name: icon }) } : {}),
@@ -108,7 +104,8 @@ function useWorkspaceMenu({
             ...(modKey
               ? { shortcut: { label: modKeyHint(modKey), aria: modKeyShortcut(modKey) } }
               : {}),
-        })),
+          }),
+        ),
       }),
     );
   const entries = (): MenuEntry[] => [
