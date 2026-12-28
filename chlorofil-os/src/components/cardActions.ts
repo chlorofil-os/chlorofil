@@ -7,11 +7,6 @@ import type { CardMenuRequest as SharedCardMenuRequest } from "@/shell-common/me
  * `.ts` module, so components/card/*.tsx export components only (fast refresh).
  */
 
-/**
- * The one card menu's element id (spec 05-shell §3): `aria-controls` of every `⋮` while it is open.
- */
-export const CARD_MENU_ID = "chlorofil-card-menu";
-
 /** An open card menu (spec 05-shell §3) whose opener is an element of the page. */
 export type CardMenuRequest = SharedCardMenuRequest<HTMLElement>;
 

@@ -1,8 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type CardId, type CardNode, selectChildren, selectCurrentPath } from "@/core";
-import { typeIconFor } from "@/components/typeIcon";
-import { type MenuEntry, MenuButton } from "@/components/ui";
+import { MenuButton } from "@/components/ui";
 import {
   useControllerSelect,
   useWorkspace,
@@ -29,6 +28,8 @@ import {
   crumbNav,
   crumbSeparator,
 } from "@/shell-common/classes";
+import { typeIconRef } from "@/shell-common/icons";
+import type { MenuEntry } from "@/shell-common/menuEntries";
 import { fill } from "@/shell-common/strings";
 import { useShellModel } from "@/state/shellModel";
 
@@ -192,7 +193,7 @@ function CrumbMenu({ owner, onPathId }: { owner: CardNode; onPathId: CardId }) {
             kind: "item",
             key: child.id,
             label: child.title,
-            icon: typeIconFor(child),
+            icon: typeIconRef(child),
             current: child.id === onPathId,
             onSelect: () => navigate(child.id),
           }),

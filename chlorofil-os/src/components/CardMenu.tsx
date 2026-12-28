@@ -1,9 +1,8 @@
 import type { WorkspaceState } from "@/core";
-import { CARD_MENU_ID, type CardActions, type CardMenuRequest } from "@/components/cardActions";
-import type { CardMenuEntry } from "@/shell-common/cardMenu";
+import type { CardActions, CardMenuRequest } from "@/components/cardActions";
 import { cardMenuModel } from "@/shell-common/menuController";
-import { resolveIcon } from "@/components/icons";
-import { Menu, type MenuEntry } from "@/components/ui";
+import { CARD_MENU_ID, cardMenuEntry } from "@/shell-common/menuEntries";
+import { Menu } from "@/components/ui";
 import {
   useCommandRegistry,
   useFocusId,
@@ -12,7 +11,6 @@ import {
   useWorkspaceStore,
   useWorkspaceTree,
 } from "@/bindings/react";
-import { modKeyHint, modKeyShortcut } from "@/lib/dom";
 
 interface CardMenuProps {
   readonly request: CardMenuRequest;
@@ -26,21 +24,6 @@ const selectPinned = (state: WorkspaceState) => state.ui.pinned;
 const selectDocked = (state: WorkspaceState) => state.ui.dockedCardId ?? null;
 const selectBottomDocked = (state: WorkspaceState) => state.ui.bottomDockedCardId ?? null;
 const selectSelection = (state: WorkspaceState) => state.ui.selection;
-
-/** A shared-model entry as the `Menu` draws it: its icon resolved, its submenu too. */
-function menuEntryOf(entry: CardMenuEntry): MenuEntry {
-  if (entry.kind === "separator") return entry;
-  const { icon, iconRef, modKey, destructive: _destructive, submenu, ...item } = entry;
-  const ref = iconRef ?? (icon ? { name: icon } : undefined);
-  return {
-    ...item,
-    ...(ref ? { icon: resolveIcon(ref) } : {}),
-    ...(modKey ? { shortcut: { label: modKeyHint(modKey), aria: modKeyShortcut(modKey) } } : {}),
-    ...(submenu
-      ? { submenu: { label: submenu.label, entries: submenu.entries.map(menuEntryOf) } }
-      : {}),
-  };
-}
 
 /**
  * The card menu (spec 05-shell §3): its model from the menus' controller
@@ -64,14 +47,12 @@ export function CardMenu({ request, actions, onClose, fallbackFocus }: CardMenuP
     actions,
   );
   if (!model) return null;
-  const entries = model.entries.map(menuEntryOf);
-
   const { opener } = request;
   return (
     <Menu
       id={CARD_MENU_ID}
       label={model.label}
-      entries={entries}
+      entries={model.entries.map(cardMenuEntry)}
       anchor={request.at ?? opener}
       align="end"
       initialFocus={request.focusLast ? "last" : "first"}

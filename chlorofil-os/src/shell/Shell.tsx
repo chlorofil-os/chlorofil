@@ -101,8 +101,8 @@ import { LayoutBody } from "./layouts";
 import { QuickSwitcher } from "./QuickSwitcher";
 import { ShareDialog } from "./ShareDialog";
 import { ToolConfirmDialog } from "./ToolConfirmDialog";
-import { WORKSPACE_MENU_BUTTON_ATTR } from "./WorkspaceMenu";
 import { revealItem } from "@/shell-common/reveal";
+import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
 import { installTooltips } from "@/shell-common/tooltips";
 
 const selectTrashItemsOf = (state: WorkspaceState) => selectTrashItems(state.tree);

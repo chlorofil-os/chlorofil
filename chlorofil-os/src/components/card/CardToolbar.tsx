@@ -14,13 +14,14 @@ import {
   useWorkspace,
   useWorkspaceStore,
 } from "@/bindings/react";
-import { CARD_MENU_ID, type CardActions } from "@/components/cardActions";
+import type { CardActions } from "@/components/cardActions";
 import { useFlash } from "@/components/hooks";
 import { resolveIcon } from "@/components/icons";
-import { IconButton, type MenuEntry, MenuButton } from "@/components/ui";
+import { IconButton, MenuButton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { type AddEntry, addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
 import { cardToolbar } from "@/shell-common/classes";
+import { CARD_MENU_ID, type MenuEntry } from "@/shell-common/menuEntries";
 import { entrySources, toolbarEntries } from "@/shell-common/typeEntries";
 
 interface CardToolbarProps {
@@ -190,7 +191,7 @@ export function AddButton({
       kind: "item",
       key: entry.type,
       label: entry.label,
-      icon: resolveIcon(entry.icon),
+      icon: entry.icon,
       onSelect: () => add(entry),
     }));
   return (

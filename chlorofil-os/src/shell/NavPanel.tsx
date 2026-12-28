@@ -22,7 +22,8 @@ import {
 import { createHoverPeek } from "@/core/browser/panel";
 import { usePointerDownOutside } from "@/components/hooks";
 import { NavTree, type RowMenuHandler } from "@/components/TreePanel";
-import { IconButton, MENU_POPUP_ATTR } from "@/components/ui";
+import { IconButton } from "@/components/ui";
+import { MENU_POPUP_ATTR } from "@/shell-common/menuEntries";
 import {
   useCommandRegistry,
   useControllerSnapshot,
