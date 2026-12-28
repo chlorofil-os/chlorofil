@@ -28,7 +28,7 @@ import { accessorOf, toolsAccessor } from "./reactive";
 import type { SolidShell } from "./shell";
 
 /** The save status as the shell draws it: its words, icon and whether it is a problem. */
-export interface SyncStatusView {
+interface SyncStatusView {
   readonly status: SyncStatus;
   readonly text: string;
   readonly icon: IconRef;
@@ -64,7 +64,7 @@ export const WORKSPACE_MENU_BUTTON_ATTR = "data-workspace-menu-button";
 let statusIds = 0;
 
 /** What the workspace menu's popup takes. */
-export interface WorkspaceMenuState {
+interface WorkspaceMenuState {
   readonly entries: Accessor<MenuEntry[]>;
   /** The status line's id while it is a line (the menu's `aria-describedby`). */
   readonly describedBy: Accessor<string | undefined>;

@@ -58,7 +58,7 @@ import { BUILTIN_ICONS } from "./icons";
 const LABEL = "flex flex-col gap-1 text-xs font-medium text-foreground";
 
 /** Data with a layout of the card's children, its options and the children's runtime fields. */
-export type LayoutData = Readonly<{
+type LayoutData = Readonly<{
   layout?: LayoutName;
   layoutOptions?: CardLayoutOptions;
   fieldsFor?: Readonly<Record<string, ObjectSchema>>;
@@ -68,7 +68,7 @@ export type LayoutData = Readonly<{
  * `ownView`: the card has its own view of its children, chosen while `layout` is unset (else an
  * unset `layout` is `grid`); the grid's fit and packing are then not offered.
  */
-export interface LayoutSettingsOptions {
+interface LayoutSettingsOptions {
   readonly ownView?: boolean;
 }
 

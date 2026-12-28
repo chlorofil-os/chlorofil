@@ -200,9 +200,9 @@ export function iconElement(
 }
 
 /** Icon button sizes, as the React shell's `IconButton`. */
-export type ButtonSize = "xs" | "sm";
+type ButtonSize = "xs" | "sm";
 
-export interface IconButtonSpec {
+interface IconButtonSpec {
   /**
    * A name the host's `iconResolver` draws, or an icon (`{ svg }` drawn inline, framework-free
    * built-ins).

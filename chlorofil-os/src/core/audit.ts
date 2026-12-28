@@ -47,7 +47,7 @@ export const MAX_AUDIT_ENTRIES = 200;
 /**
  * Serialised size limit, counted as `JSON.stringify(entries).length` (spec 07-commands §7: 1MB).
  */
-export const MAX_AUDIT_LENGTH = 1_048_576;
+const MAX_AUDIT_LENGTH = 1_048_576;
 const COALESCE_MS = 1000;
 /**
  * Calls of these tools on the same card by the same caller within 1s are one entry (spec
@@ -141,7 +141,7 @@ export function newestUndoable(entries: readonly AuditEntry[]): AuditEntry | und
 }
 
 /** What `workspace.redo` reverses: an undo of this device and the entry it undid. */
-export interface Redoable {
+interface Redoable {
   readonly undo: AuditEntry;
   readonly entry: AuditEntry;
 }

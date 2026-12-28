@@ -40,7 +40,7 @@ import type { WorkspaceAction } from "../workspace";
 import { cardOrReason } from "./common";
 
 /** What a `setTile` call asks for: either axis, a shape, the breakpoint it writes. */
-export interface TileAsk {
+interface TileAsk {
   readonly cols?: number | undefined;
   readonly rows?: number | undefined;
   readonly shape?: TileShape | undefined;
@@ -51,7 +51,7 @@ export interface TileAsk {
  * A worked-out `setTile`: the actions, in order (none when nothing changes), and what the tile then
  * resolves to at the breakpoint written.
  */
-export interface TilePlan {
+interface TilePlan {
   readonly actions: readonly WorkspaceAction[];
   readonly span: TileSpan;
   readonly shape: TileShape;

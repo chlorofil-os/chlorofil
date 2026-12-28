@@ -20,7 +20,7 @@ import { ToolError } from "@/core/toolResults";
 import { CREATE_OUTPUT } from "@/core/tools/cardTools";
 
 /** The first live card of `type` in `node`'s subtree in tree order, bins left out. */
-export function findLiveOfType(node: CardNode, type: string): CardNode | undefined {
+function findLiveOfType(node: CardNode, type: string): CardNode | undefined {
   if (node.type === type) return node;
   for (const child of liveChildren(node)) {
     const found = findLiveOfType(child, type);
@@ -34,11 +34,7 @@ export function findLiveOfType(node: CardNode, type: string): CardNode | undefin
  * Both are synchronous calls of their own, audited as such. Returns true, or the refusal of the
  * call that failed.
  */
-export function openSystemCard(
-  registry: CommandRegistry,
-  tree: CardNode,
-  type: string,
-): true | Refusal {
+function openSystemCard(registry: CommandRegistry, tree: CardNode, type: string): true | Refusal {
   let id = findLiveOfType(tree, type)?.id;
   if (id === undefined) {
     const made = registry.callToolSync("workspace.card.create", { parentId: tree.id, type }, "ui");

@@ -27,7 +27,7 @@ import { workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
 /** One row as the picker draws it. */
-export interface PickerRowView {
+interface PickerRowView {
   readonly id: CardId;
   readonly title: string;
   readonly icon: IconRef;
@@ -42,7 +42,7 @@ export interface PickerRowView {
 }
 
 /** The picker's state. */
-export interface PickerState {
+interface PickerState {
   readonly mode: PickerMode;
   readonly query: string;
   readonly error: string;

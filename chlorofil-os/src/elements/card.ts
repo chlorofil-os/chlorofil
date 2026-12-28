@@ -276,7 +276,7 @@ export interface ViewBridges {
 }
 
 /** Where the dock's frame sits (`dockPlacement`) and its CSS size: the height `below`, else the width. */
-export interface DockPlace {
+interface DockPlace {
   readonly at: keyof typeof dockPlacement;
   readonly size: string;
 }

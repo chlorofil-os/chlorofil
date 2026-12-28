@@ -49,7 +49,7 @@ import { currentOf, workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
 /** Whether this browser has a push subscription: unknown until asked. */
-export type PushState = "unknown" | "on" | "off" | "denied" | "unavailable";
+type PushState = "unknown" | "on" | "off" | "denied" | "unavailable";
 
 /** Quiet hours as the inputs change them. */
 export type QuietChange = Partial<NonNullable<NotificationPreferences["quietHours"]>>;
@@ -58,7 +58,7 @@ export type QuietChange = Partial<NonNullable<NotificationPreferences["quietHour
 export const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** The sheet's own state: status, failure, preferences and push. */
-export interface NotificationSettingsState {
+interface NotificationSettingsState {
   /** The caller's role on root: undefined below L4 (no roles), null for none. */
   readonly rootRole: Role | null | undefined;
   status: string;
@@ -199,7 +199,7 @@ export function useNotificationSettings(
 }
 
 /** What a channel section is given. */
-export interface ChannelSectionOptions {
+interface ChannelSectionOptions {
   readonly api: NotificationsApi;
   readonly strings: ShellStrings;
   readonly target: ChannelTarget;
@@ -212,7 +212,7 @@ export interface ChannelSectionOptions {
 }
 
 /** One list of channels of a target. */
-export interface ChannelSectionState {
+interface ChannelSectionState {
   readonly channels: readonly Channel[];
   readonly hidden: boolean;
   editing: string | null;
@@ -282,7 +282,7 @@ export function useChannelSection(options: ChannelSectionOptions): ChannelSectio
 }
 
 /** A generated channel form: its values, errors (shown once tried) and field updates. */
-export interface ChannelFormState {
+interface ChannelFormState {
   readonly fields: ChannelField[];
   readonly values: ChannelFormValues;
   title: string;
@@ -292,7 +292,7 @@ export interface ChannelFormState {
 }
 
 /** A listed channel's edit form. */
-export interface EditChannelState extends ChannelFormState {
+interface EditChannelState extends ChannelFormState {
   enabled: boolean;
   /** The secret fields, shown empty (`secretKept`), sent only when typed. */
   readonly secrets: ReadonlySet<string>;
@@ -362,7 +362,7 @@ export function useEditChannel(
 }
 
 /** The Add channel form. */
-export interface AddChannelState extends ChannelFormState {
+interface AddChannelState extends ChannelFormState {
   readonly connector: Connector | undefined;
   readonly chooseKind: (kind: string) => void;
   readonly submit: () => void;
@@ -444,7 +444,7 @@ export function useAddChannel(
 }
 
 /** The "Watching" list: its rows and Stop watching. */
-export interface WatchingState {
+interface WatchingState {
   readonly rows: WatchRow[];
   /** Stops watching `cardId`, then focuses `heading` (the row is gone). */
   readonly stop: (cardId: string, heading: HTMLElement | null | undefined) => void;

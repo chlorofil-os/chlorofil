@@ -37,7 +37,7 @@ import { reducer, type WorkspaceAction } from "../workspace";
 import { CARD_ID, CARD_IDS, cardOrReason, commit, titleProblem, withCard } from "./common";
 
 /** The action's schema with the required `cardId` the registry adds (spec 07-commands §3). */
-export function withCardId(schema: JsonSchema): ObjectSchema {
+function withCardId(schema: JsonSchema): ObjectSchema {
   if (schema.properties && Object.hasOwn(schema.properties, "cardId")) {
     throw new Error("an action's inputSchema must not declare cardId");
   }
@@ -52,7 +52,7 @@ export function withCardId(schema: JsonSchema): ObjectSchema {
 /**
  * A batch action's schema with the required `cardIds` the registry adds (spec 07-commands §6.2).
  */
-export function withCardIds(schema: JsonSchema): ObjectSchema {
+function withCardIds(schema: JsonSchema): ObjectSchema {
   if (schema.properties && Object.hasOwn(schema.properties, "cardIds")) {
     throw new Error("a batch action's inputSchema must not declare cardIds");
   }

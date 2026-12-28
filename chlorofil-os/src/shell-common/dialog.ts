@@ -18,7 +18,7 @@ import { h } from "./dom";
  * `center`: the default dialog; `top`: anchored at 12vh, 560px wide (the picker, spec 05-shell
  * §2.7).
  */
-export type DialogPlacement = keyof typeof dialogPlacement;
+type DialogPlacement = keyof typeof dialogPlacement;
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -55,7 +55,7 @@ export function textButton(
   );
 }
 
-export interface ModalOptions {
+interface ModalOptions {
   /** `aria-labelledby` (a heading inside `content`) or `aria-label`. */
   readonly labelledBy?: string;
   readonly label?: string;

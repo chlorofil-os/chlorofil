@@ -21,7 +21,7 @@ export function useFieldsForm(shell: SolidShell, id: CardId): Accessor<readonly 
 }
 
 /** One row of the form: its shown value, the message under it and the commit. */
-export interface FieldRowState {
+interface FieldRowState {
   /** The draft while one is kept (typed, or refused), else the control's value. */
   readonly value: Accessor<string | boolean>;
   readonly draft: Accessor<string | boolean | null>;

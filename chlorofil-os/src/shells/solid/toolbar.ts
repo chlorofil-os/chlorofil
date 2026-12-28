@@ -40,7 +40,7 @@ import type { SolidShell } from "./shell";
 export const CARD_MENU_ID = "chlorofil-card-menu";
 
 /** What a card's toolbar shows. */
-export interface ToolbarState {
+interface ToolbarState {
   readonly model: Accessor<ReturnType<typeof toolbarModel>>;
   readonly typed: Accessor<ReturnType<typeof toolbarEntries>["shown"]>;
 }
@@ -88,7 +88,7 @@ export function useToolbar(
  * Plus's menu entries on `node` (spec 05-shell §4.2): the types `workspace.card.create` accepts
  * now, then "New from template ▸ <title>"; each adds through the card actions.
  */
-export function addMenuEntries(
+function addMenuEntries(
   shell: SolidShell,
   node: CardNode,
   types: readonly CardTypeDef[],
@@ -107,7 +107,7 @@ export function addMenuEntries(
 }
 
 /** What Plus gives its component. */
-export interface AddButtonState {
+interface AddButtonState {
   readonly button: MenuButtonState;
   /** More than one entry may arrive: Plus is a menu button. */
   readonly many: Accessor<boolean>;
@@ -165,7 +165,7 @@ export function useShareButton(
 }
 
 /** What the open card menu draws. */
-export interface CardMenuState {
+interface CardMenuState {
   readonly model: Accessor<CardMenuModel | null>;
   readonly entries: Accessor<MenuEntry[]>;
   /** Focus after a close without a choice: the opener, else the stage heading. */

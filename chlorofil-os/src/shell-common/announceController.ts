@@ -31,7 +31,7 @@ export interface AnnounceSnapshot {
   readonly text: string;
 }
 
-export interface AnnounceOptions {
+interface AnnounceOptions {
   /** How many cards the boot purged from the trash (spec 05-shell §4.6). */
   readonly purged: number;
   /** A call the card actions handled (shell-common/cardActionsController.ts `toolCalled`). */

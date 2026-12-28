@@ -41,7 +41,7 @@ export function textButton(variant: keyof typeof buttonVariant = "secondary", ex
 }
 
 /** A flag set by `flash` and cleared `ms` later (a "Copied" label). */
-export interface Flash {
+interface Flash {
   readonly on: boolean;
   readonly flash: () => void;
 }
@@ -97,7 +97,7 @@ export function toolConfirmText(shell: SvelteShell, request: ConfirmRequest): Co
 }
 
 /** The Settings dialog of a card (spec 05-shell §4.4). */
-export interface CardSettingsState {
+interface CardSettingsState {
   readonly node: CardNode | undefined;
   readonly title: string;
   readonly rows: SettingsRowModel[];
@@ -143,7 +143,7 @@ export function useCardSettings(shell: SvelteShell, id: CardId): CardSettingsSta
 }
 
 /** The History dialog of a card (spec 07-commands §7.3, decision 162). */
-export interface HistoryState {
+interface HistoryState {
   readonly title: string;
   subtree: boolean;
   readonly entries: readonly CardHistoryEntry[] | null;
@@ -210,13 +210,13 @@ export function useHistory(shell: SvelteShell, id: CardId): HistoryState {
 }
 
 /** A workspace being renamed or asked about: its id and title. */
-export interface WorkspaceRef {
+interface WorkspaceRef {
   readonly id: WorkspaceId;
   title: string;
 }
 
 /** The Manage workspaces dialog (decision 108). */
-export interface ManageWorkspacesState {
+interface ManageWorkspacesState {
   readonly rows: readonly WorkspaceRow[];
   editing: WorkspaceRef | null;
   creating: boolean;

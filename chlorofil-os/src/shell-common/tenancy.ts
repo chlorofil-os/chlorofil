@@ -90,7 +90,7 @@ export function membersOffered(registry: CommandRegistry): boolean {
 }
 
 /** The empty state of a tenant without workspaces (decision 319). */
-export interface EmptyTenantView {
+interface EmptyTenantView {
   readonly tenantId: TenantId;
   readonly title: string;
   readonly body: string;
@@ -179,14 +179,14 @@ const WORKSPACE_ROLES = ["viewer", "editor", "owner"] as const;
 const TENANT_ROLES = ["member", "admin"] as const;
 
 /** The label of a workspace or tenant role. */
-export function memberRoleLabel(strings: ShellStrings, role: string): string {
+function memberRoleLabel(strings: ShellStrings, role: string): string {
   if (role === "admin") return strings.roleAdmin;
   if (role === "member") return strings.roleMember;
   return roleLabel(strings, role === "owner" ? "owner" : role === "editor" ? "editor" : "viewer");
 }
 
 /** A refused member call in the app's words (decision 318). */
-export function memberRefusalText(strings: ShellStrings, result: ToolResult): string {
+function memberRefusalText(strings: ShellStrings, result: ToolResult): string {
   const code = refusalOfResult(result)?.code;
   if (code === "lastOwner") return strings.membersLastOwner;
   if (code === "lastAdmin") return strings.membersLastAdmin;

@@ -167,7 +167,7 @@ export function usePanelResize(shell: SvelteShell, el: () => HTMLElement | undef
 }
 
 /** One tree row as the template draws it. */
-export interface NavRowView {
+interface NavRowView {
   readonly row: TreeRow;
   readonly id: CardId;
   readonly title: string;
@@ -189,7 +189,7 @@ export interface NavRowView {
 }
 
 /** What `useNavTree` gives the template. */
-export interface NavTreeState {
+interface NavTreeState {
   readonly rows: readonly NavRowView[];
   readonly multiselect: boolean;
   readonly onClick: (event: MouseEvent, id: CardId) => void;

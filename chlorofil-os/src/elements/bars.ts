@@ -94,7 +94,7 @@ import { dropOnCrumb } from "./drag";
 import type { Part } from "./panel";
 
 /** What the bar controls work with. */
-export interface BarSources {
+interface BarSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly panel: PanelState;
@@ -677,7 +677,7 @@ export function topBarActions({ store, registry, config, iconResolver }: BarSour
  * The storage banner's lines, each in the tree only while it shows, directly under the bar above
  * them (the stage card's `banner` slot, or the top bar).
  */
-export interface BannerPart extends Pick<Part, "dispose"> {
+interface BannerPart extends Pick<Part, "dispose"> {
   readonly nodes: () => Node[];
 }
 

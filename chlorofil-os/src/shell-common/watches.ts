@@ -24,7 +24,7 @@ export const WATCH_TOOL = "workspace.watch";
  * One Watch control: `watch` = "Watch" or "Stop watching", `subtree` = the "Watch subtree"
  * checkbox (checked while the watch covers the subtree; choosing it toggles that).
  */
-export interface WatchItem {
+interface WatchItem {
   readonly key: "watch" | "subtree";
   readonly label: string;
   readonly role: "menuitem" | "menuitemcheckbox";

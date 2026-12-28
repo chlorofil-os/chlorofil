@@ -11,7 +11,7 @@ import { refuse } from "@/core/refusal";
 import { CARD_ID, commit, MUTATING } from "@/core/tools/common";
 
 /** `structuredContent` of `ui.notify`: the new notice's id. */
-export const NOTIFY_OUTPUT = {
+const NOTIFY_OUTPUT = {
   type: "object",
   properties: { id: { type: "string" } },
   required: ["id"],

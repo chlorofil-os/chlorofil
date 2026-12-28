@@ -10,7 +10,7 @@ import { useLatest } from "@/components/hooks";
 import { isContextMenuKey, keepsNativeContextMenu } from "@/lib/dom";
 import { createLongPress, type PressPoint, type PressPointer } from "@/shell-common/menuController";
 
-export interface LongPressHandlers {
+interface LongPressHandlers {
   readonly onPointerDown: (e: PointerEvent<HTMLElement>) => void;
   readonly onPointerMove: (e: PointerEvent<HTMLElement>) => void;
   readonly onPointerUp: () => void;
@@ -25,7 +25,7 @@ export interface LongPressHandlers {
  * native `contextmenu` from the same press is ignored. Mouse right-click goes to `onContextMenu`
  * unchanged. Spread the handlers onto the pressed element.
  */
-export function useLongPress(
+function useLongPress(
   onLongPress: (at: PressPoint, element: HTMLElement) => void,
   onContextMenu: (e: MouseEvent<HTMLElement>) => void,
 ): LongPressHandlers {
@@ -71,7 +71,7 @@ function pointerOf(e: PointerEvent<HTMLElement>): PressPointer {
   return { pointerId: e.pointerId, pointerType: e.pointerType, x: e.clientX, y: e.clientY };
 }
 
-export interface ContextMenuTriggers extends LongPressHandlers {
+interface ContextMenuTriggers extends LongPressHandlers {
   readonly onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
 }
 

@@ -461,7 +461,7 @@ export function mountArchiveList(
 const viewsByStrings = new WeakMap<ShellStrings, ReturnType<WordedViews<TrashData>>>();
 
 /** The trash views worded by `strings`, made once per strings object (the host picks them). */
-export const trashViews: WordedViews<TrashData> = (strings) => {
+const trashViews: WordedViews<TrashData> = (strings) => {
   let views = viewsByStrings.get(strings);
   if (!views) {
     views = {

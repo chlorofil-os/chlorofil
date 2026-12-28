@@ -35,7 +35,7 @@ export function usePageHoldText(shell: SvelteShell): Current<string> {
 }
 
 /** The conflict dialog's state. */
-export interface ConflictsState {
+interface ConflictsState {
   readonly conflicts: readonly SyncConflict[];
   readonly keep: (id: CardId, which: "mine" | "theirs") => void;
   /** Keeps theirs for every card still listed, then `close`. */

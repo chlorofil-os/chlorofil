@@ -22,7 +22,7 @@ import { watch, watchPre, workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
 /** What the stage renders. */
-export interface StageState {
+interface StageState {
   /** The focused card, the root when it is gone. */
   readonly node: CardNode;
   /** Its hierarchical number. */

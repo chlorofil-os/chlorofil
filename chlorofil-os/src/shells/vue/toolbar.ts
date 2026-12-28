@@ -60,7 +60,7 @@ export function useToolRevision(shell: VueShell): Readonly<ShallowRef<number>> {
 }
 
 /** What a card's toolbar shows. */
-export interface ToolbarState {
+interface ToolbarState {
   readonly model: ComputedRef<ReturnType<typeof toolbarModel>>;
   readonly typed: ComputedRef<ReturnType<typeof toolbarEntries>["shown"]>;
 }
@@ -108,7 +108,7 @@ export function useToolbar(
  * Plus's menu entries on `node` (spec 05-shell §4.2): the types `workspace.card.create` accepts
  * now, then "New from template ▸ <title>"; each adds through the card actions.
  */
-export function addMenuEntries(
+function addMenuEntries(
   shell: VueShell,
   node: CardNode,
   types: readonly CardTypeDef[],
@@ -127,7 +127,7 @@ export function addMenuEntries(
 }
 
 /** What Plus gives its template. */
-export interface AddButtonState {
+interface AddButtonState {
   readonly button: MenuButtonState;
   /** More than one entry may arrive: Plus is a menu button. */
   readonly many: ComputedRef<boolean>;
@@ -183,7 +183,7 @@ export function useShareButton(
 }
 
 /** What the open card menu draws. */
-export interface CardMenuState {
+interface CardMenuState {
   readonly model: ComputedRef<CardMenuModel | null>;
   readonly entries: ComputedRef<MenuEntry[]>;
   /** Focus after a close without a choice: the opener, else the stage heading. */

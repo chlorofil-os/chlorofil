@@ -119,7 +119,7 @@ export function reportViewError(
 }
 
 /** One mount of a card view. */
-export interface ViewMount<S extends MountSize> {
+interface ViewMount<S extends MountSize> {
   /** Where the context's functions go (spec 03-views §1 rule 10). */
   readonly host: ContextHost;
   readonly id: CardId;

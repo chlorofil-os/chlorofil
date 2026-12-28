@@ -26,7 +26,7 @@ import { h, iconButton, type IconResolver } from "@/shell-common/dom";
 import { fieldsFormInto } from "./fields";
 
 /** What the card dialogs work with. */
-export interface CardDialogSources {
+interface CardDialogSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly config: ShellConfig;

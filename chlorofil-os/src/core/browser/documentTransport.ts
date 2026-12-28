@@ -77,7 +77,7 @@ export async function importTree(
  * The tool calls behind the next save (core/browser/services.ts `takeSaveMeta`): `meta` when
  * exactly one; `restore` when the save did not land.
  */
-export type TakeMeta = () => { readonly meta?: WriteMeta; readonly restore: () => void };
+type TakeMeta = () => { readonly meta?: WriteMeta; readonly restore: () => void };
 
 /** The transport of `client`. */
 export function createDocumentTransport(

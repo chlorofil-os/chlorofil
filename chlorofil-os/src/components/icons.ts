@@ -105,7 +105,7 @@ const NAMED: Readonly<Record<string, LucideIcon>> = {
   upload: Upload,
 };
 
-export const UNKNOWN_ICON: LucideIcon = FileQuestion;
+const UNKNOWN_ICON: LucideIcon = FileQuestion;
 
 const svgIcons = new Map<string, LucideIcon>();
 

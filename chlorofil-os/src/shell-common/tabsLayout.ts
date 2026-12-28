@@ -46,7 +46,7 @@ export interface TabItem {
 }
 
 /** The model for a tabs layout: items, active tab and active target (spec 03-views §3.1). */
-export interface TabsModel {
+interface TabsModel {
   readonly containerId: CardId;
   readonly items: readonly TabItem[];
   readonly activeId: CardId | null;

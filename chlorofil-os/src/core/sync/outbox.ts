@@ -38,7 +38,7 @@ export interface SyncState {
 export const EMPTY_SYNC: SyncState = { shadow: new Map(), checkpoint: null, outbox: [] };
 
 /** A local change the server's state overrode, for the notice (spec 06-persistence-sync §7). */
-export interface SyncNotice {
+interface SyncNotice {
   readonly id: CardId;
   readonly title: string;
 }
@@ -47,7 +47,7 @@ export interface SyncNotice {
  * A mutation the server refused (spec 06-persistence-sync §7 `rejected`): the Problem's slug and
  * title.
  */
-export interface SyncRejection extends SyncNotice {
+interface SyncRejection extends SyncNotice {
   readonly code: string;
   readonly message: string;
 }
@@ -72,7 +72,7 @@ export interface PushOutcome {
   }[];
 }
 
-export interface Settled {
+interface Settled {
   readonly state: SyncState;
   readonly conflicts: readonly SyncConflict[];
   readonly held: ReadonlyMap<CardId, HeldRecord>;

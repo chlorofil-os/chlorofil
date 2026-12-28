@@ -16,14 +16,14 @@ import { CARD_ID, cardExists, IDEMPOTENT } from "@/core/tools/common";
 import { viaBackend } from "./backend";
 
 /** What the tool needs from the backend (core/browser/services.ts). */
-export interface WatchToolHooks {
+interface WatchToolHooks {
   /** Feature `notifications` is on. */
   readonly available: () => boolean;
   readonly watches: WatchesApi;
 }
 
 /** `structuredContent` of `workspace.watch`. */
-export const WATCH_OUTPUT = {
+const WATCH_OUTPUT = {
   type: "object",
   properties: {
     watching: { type: "boolean" },
@@ -34,11 +34,9 @@ export const WATCH_OUTPUT = {
 } as const;
 
 /** The refusal without a backend that offers notifications. */
-export const WATCH_UNAVAILABLE = refuse(
-  "refused",
-  "Watching needs a backend with feature notifications",
-  { problem: "urn:chlorofil:problem:not-implemented" },
-);
+const WATCH_UNAVAILABLE = refuse("refused", "Watching needs a backend with feature notifications", {
+  problem: "urn:chlorofil:problem:not-implemented",
+});
 
 /** Registers the tool with `hooks` (null = no backend); returns the unregister. */
 export function registerWatchTools(

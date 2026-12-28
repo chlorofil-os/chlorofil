@@ -32,7 +32,7 @@ export interface FunctionPolicy {
 }
 
 /** How a value is evaluated: when, and under which type policy (the workspace's is added). */
-export interface EvaluateOptions {
+interface EvaluateOptions {
   readonly now: string;
   readonly policy?: FunctionPolicy;
 }
@@ -186,11 +186,4 @@ export function evaluate<T>(value: T, options: EvaluateOptions): T | JsonValue {
     if (next !== item) (out ??= { ...value })[key] = next;
   }
   return (out ?? value) as T;
-}
-
-/** Whether `value` holds a function reference anywhere. */
-export function holdsFnRef(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(holdsFnRef);
-  if (!isPlainObject(value)) return false;
-  return isFnRef(value) || Object.values(value).some(holdsFnRef);
 }

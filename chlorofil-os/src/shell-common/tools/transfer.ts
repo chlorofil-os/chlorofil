@@ -23,7 +23,7 @@ import { commit, DESTRUCTIVE, NO_ARGS, READ_ONLY } from "@/core/tools/common";
 import { workspaceMarkdown } from "./markdown";
 
 /** What the export and import tools need from the shell (spec 06-persistence-sync §3). */
-export interface TransferToolHooks {
+interface TransferToolHooks {
   /** Starts the shell's import (file picker, checks, confirmation); false when it has none. */
   readonly openImport: () => boolean;
   /**

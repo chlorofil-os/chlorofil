@@ -105,7 +105,7 @@ export interface HttpClient {
  * the scheme the client uses (`bearer` with `getToken`, `cookie` with `credentials: "include"`),
  * else of the first scheme that has one.
  */
-export function loginUrlOf(
+function loginUrlOf(
   auth: readonly AuthScheme[],
   config: Pick<HttpStorageConfig, "credentials" | "getToken">,
 ): string | undefined {

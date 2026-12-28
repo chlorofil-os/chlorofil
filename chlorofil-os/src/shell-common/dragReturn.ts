@@ -27,7 +27,7 @@ import { DRAG_OPACITY } from "./strings";
 import { ZOOM_EASE, ZOOM_MS, zoomSettled } from "./zoomTransition";
 
 /** Marks the snap-back layer, so checks for tiles and overlays can tell it apart. */
-export const DRAG_RETURN_ATTR = "data-drag-return";
+const DRAG_RETURN_ATTR = "data-drag-return";
 
 /**
  * The snap-back plus a margin, before the motion scale, for an animation whose `finish` never
@@ -127,7 +127,7 @@ export function snapBack(
  * visible), searched through the document and its open shadow roots; null when none. After a
  * return from a spring zoom (decision 194) the source tile is a new element on the origin stage.
  */
-export function findTile(like: Element, id: string): HTMLElement | null {
+function findTile(like: Element, id: string): HTMLElement | null {
   const selector = `${like.localName}[${CARD_ATTR}="${CSS.escape(id)}"]`;
   const roots: (Document | ShadowRoot)[] = [like.ownerDocument];
   for (const root of roots) {
@@ -169,7 +169,7 @@ export interface SpringHop {
  * `now` that of the last hop and `focusId` its card. Otherwise 0: the history moved meanwhile, or
  * focus changes push no entries (no hash routing).
  */
-export function springEntries(
+function springEntries(
   start: HistoryPosition,
   hops: readonly SpringHop[],
   now: HistoryPosition,
@@ -211,7 +211,7 @@ function focused(store: WorkspaceStore, id: CardId, ms: number): Promise<boolean
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 /** A cancelled drag that spring-zoomed, on its way back (decision 194). */
-export interface SpringReturn {
+interface SpringReturn {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   /** The card on the stage when the drag started, and the history position then. */

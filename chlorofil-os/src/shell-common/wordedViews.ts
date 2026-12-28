@@ -63,9 +63,7 @@ export function wordedViewsOf(def: CardTypeDef): WordedViews | undefined {
 /**
  * A type's recommended actions (DS §3.9) worded by `strings`, as `recommendedActions` takes them.
  */
-export type WordedActions = (
-  strings: ShellStrings,
-) => (ctx: FullContext) => readonly RecommendedAction[];
+type WordedActions = (strings: ShellStrings) => (ctx: FullContext) => readonly RecommendedAction[];
 
 const byActions = new WeakMap<object, WordedActions>();
 

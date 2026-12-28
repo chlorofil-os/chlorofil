@@ -125,7 +125,7 @@ function lastText({ transcript }: Conversation): string {
 }
 
 /** The summary status of a conversation whose last turn was stopped (the thumbnail words it). */
-export const STOPPED_STATUS = { label: "Stopped", tone: "neutral" } as const;
+const STOPPED_STATUS = { label: "Stopped", tone: "neutral" } as const;
 
 export const assistantType: CardTypeDef<Conversation> = {
   type: ASSISTANT_TYPE,

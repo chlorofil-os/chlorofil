@@ -27,7 +27,7 @@ interface PickAsk {
 }
 
 /** What a view mount hands `ContextHost`, and the prompts to render beside its box. */
-export interface ViewPrompts {
+interface ViewPrompts {
   readonly confirm: (request: ConfirmOptions, signal: AbortSignal) => Promise<boolean>;
   readonly pick: (
     anchor: HTMLElement,

@@ -48,7 +48,7 @@ import type { SvelteShell } from "./shell";
 export const CARD_MENU_ID = "chlorofil-card-menu";
 
 /** What a card's toolbar shows. */
-export interface ToolbarState {
+interface ToolbarState {
   readonly model: ReturnType<typeof toolbarModel>;
   readonly typed: ReturnType<typeof toolbarEntries>["shown"];
 }
@@ -103,7 +103,7 @@ export function useToolbar(
  * Plus's menu entries on `node` (spec 05-shell §4.2): the types `workspace.card.create` accepts
  * now, then "New from template ▸ <title>"; each adds through the card actions.
  */
-export function addMenuEntries(
+function addMenuEntries(
   shell: SvelteShell,
   node: CardNode,
   types: readonly CardTypeDef[],
@@ -122,7 +122,7 @@ export function addMenuEntries(
 }
 
 /** What Plus gives its template. */
-export interface AddButtonState {
+interface AddButtonState {
   readonly button: MenuButtonState;
   /** More than one entry may arrive: Plus is a menu button. */
   readonly many: boolean;
@@ -162,7 +162,7 @@ export function useAddButton(
 }
 
 /** Share's "copied" label for 2s after a copy, and its click. */
-export interface ShareButtonState {
+interface ShareButtonState {
   readonly copied: boolean;
   readonly share: () => void;
 }
@@ -189,7 +189,7 @@ export function useShareButton(shell: SvelteShell, id: () => CardId): ShareButto
 }
 
 /** What the open card menu draws. */
-export interface CardMenuState {
+interface CardMenuState {
   readonly model: CardMenuModel | null;
   readonly entries: MenuEntry[];
   /** Focus after a close without a choice: the opener, else the stage heading. */

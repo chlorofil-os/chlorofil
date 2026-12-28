@@ -92,7 +92,7 @@ class IconDirective extends AsyncDirective {
 export const icon = directive(IconDirective);
 
 /** What `movedInto` runs as its part is cleared, before the move back out: an exit copy's play. */
-export type MovedLeave = (el: Element) => (() => void) | null | undefined;
+type MovedLeave = (el: Element) => (() => void) | null | undefined;
 
 /**
  * Moves its element into `target` (read once) and removes it there when its part is cleared;

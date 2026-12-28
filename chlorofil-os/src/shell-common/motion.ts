@@ -10,7 +10,7 @@
  */
 
 /** The custom property carrying the motion scale. */
-export const MOTION_SCALE_PROPERTY = "--chlorofil-motion-scale";
+const MOTION_SCALE_PROPERTY = "--chlorofil-motion-scale";
 
 /** `value` as a motion scale: finite and at least 0, else undefined. */
 function scaleOf(value: number | undefined): number | undefined {
@@ -50,7 +50,7 @@ export function motionAllowed(el?: Element | null): boolean {
  * option: `--chlorofil-motion-scale`, at least 0; an unset or non-finite option sets nothing, so
  * the property inherits from the page's CSS, else 1 applies.
  */
-export function motionStyleOf(scale: number | undefined): Record<string, string> {
+function motionStyleOf(scale: number | undefined): Record<string, string> {
   const value = scaleOf(scale);
   return value === undefined ? {} : { [MOTION_SCALE_PROPERTY]: String(value) };
 }

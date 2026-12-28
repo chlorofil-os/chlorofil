@@ -63,7 +63,7 @@ export interface SourceGroup {
 }
 
 /** What the picker reads: the card's children and the runtime field schemas it gives them. */
-export interface PickerInput {
+interface PickerInput {
   readonly children: readonly ChildSummary[];
   readonly fieldsFor?: Readonly<Record<string, ObjectSchema>> | undefined;
 }
@@ -225,7 +225,7 @@ export function withSource(
 }
 
 /** A drop action the picker offers: the action's name and its title. */
-export interface DropChoice {
+interface DropChoice {
   readonly name: string;
   readonly label: string;
 }

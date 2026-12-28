@@ -32,7 +32,7 @@ export function usePageHoldText(shell: SolidShell): Accessor<string> {
 }
 
 /** The conflict dialog's state. */
-export interface ConflictsState {
+interface ConflictsState {
   readonly conflicts: Accessor<readonly SyncConflict[]>;
   readonly keep: (id: CardId, which: "mine" | "theirs") => void;
   /** Keeps theirs for every card still listed, then `close`. */

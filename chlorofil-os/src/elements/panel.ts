@@ -88,7 +88,7 @@ import {
 } from "@/shell-common/dom";
 
 /** What the panel and its toggle work with. */
-export interface PanelSources {
+interface PanelSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly panel: PanelState;

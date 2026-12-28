@@ -14,7 +14,7 @@ import type { IconResolver } from "@/shell-common/dom";
 import { attrs as attrsOf, icon as iconOf } from "./element";
 
 /** `iconButton`'s options. */
-export interface IconButtonOptions {
+interface IconButtonOptions {
   readonly icon: string | IconRef;
   readonly label: string;
   readonly size?: keyof typeof iconButtonPad | undefined;

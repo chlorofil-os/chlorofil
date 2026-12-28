@@ -23,10 +23,10 @@ const SHOW_MS = 500;
 const WARM_MS = 300;
 
 /** The tooltip element's id, for `aria-describedby`. */
-export const TOOLTIP_ID = "chlorofil-tooltip";
+const TOOLTIP_ID = "chlorofil-tooltip";
 
 /** Where the layer draws its tooltip. */
-export interface TooltipHost {
+interface TooltipHost {
   /** For an element in no styled tree of its own: inside the shell's styles. */
   readonly host: Element;
   /** Whether a shadow root carries the shell's styles, so a tooltip can join it (anchored). */

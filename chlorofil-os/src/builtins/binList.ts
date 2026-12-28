@@ -64,7 +64,7 @@ function inView(el: Element, scroller: HTMLElement | null): boolean {
 }
 
 /** The first row ending below `y`, given the `n + 1` row offsets; `n` when none does. */
-export function rowAt(offsets: readonly number[], y: number): number {
+function rowAt(offsets: readonly number[], y: number): number {
   let lo = 0;
   let hi = offsets.length - 1;
   while (lo < hi) {
@@ -76,7 +76,7 @@ export function rowAt(offsets: readonly number[], y: number): number {
 }
 
 /** Rows `start`..`end` widened to `WINDOW_STEP` multiples and clamped to `n`. */
-export function snapped(start: number, end: number, n: number): Range {
+function snapped(start: number, end: number, n: number): Range {
   return {
     start: Math.min(n, Math.floor(start / WINDOW_STEP) * WINDOW_STEP),
     end: Math.min(n, Math.ceil(end / WINDOW_STEP) * WINDOW_STEP),

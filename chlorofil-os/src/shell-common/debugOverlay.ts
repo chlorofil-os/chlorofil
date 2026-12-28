@@ -372,7 +372,7 @@ function drawBox(b: BoxGeometry): HTMLDivElement[] {
  * Starts the spacing overlay over the stage, grids and tiles under `root`, its layer appended to
  * `parent`; returns the function that removes it.
  */
-export function startSpacingOverlay(root: ParentNode, parent: ParentNode): () => void {
+function startSpacingOverlay(root: ParentNode, parent: ParentNode): () => void {
   const layer = document.createElement("div");
   layer.className = CLASSES.layer;
   layer.setAttribute("aria-hidden", "true");
@@ -406,7 +406,7 @@ export function startSpacingOverlay(root: ParentNode, parent: ParentNode): () =>
  * Starts the grid overlay over the grids under `root`, its layer appended to `parent`; returns the
  * function that removes it.
  */
-export function startGridOverlay(root: ParentNode, parent: ParentNode): () => void {
+function startGridOverlay(root: ParentNode, parent: ParentNode): () => void {
   const layer = document.createElement("div");
   layer.className = CLASSES.layer;
   layer.setAttribute("aria-hidden", "true");

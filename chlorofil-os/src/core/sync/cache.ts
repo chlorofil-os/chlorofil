@@ -41,7 +41,7 @@ export function createMemoryCacheStore(records = new Map<string, unknown>()): Ca
   };
 }
 
-export interface CacheMirror<T> {
+interface CacheMirror<T> {
   /** What the cache holds now (as read on load); null = unknown, the next image is written whole. */
   readonly seed: (image: T | null) => void;
   /** Writes what changed from the last image to `next`. */

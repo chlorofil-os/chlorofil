@@ -29,25 +29,25 @@ import { gridGeometryOf } from "./tileResize";
 import { gridStyleOf, tileGridFor, tileSpanIn, tileSpanStyleOf } from "./tiles";
 
 /** The tool a move calls. */
-export const CANVAS_MOVE_TOOL = "workspace.card.setPosition";
+const CANVAS_MOVE_TOOL = "workspace.card.setPosition";
 
 /** The attribute on a canvas tile's frame (its card id); `data-moving="true"` while it moves. */
-export const CANVAS_ITEM_ATTR = "data-canvas-item";
+const CANVAS_ITEM_ATTR = "data-canvas-item";
 
 /** The attribute on a canvas tile's move handle (its card id). */
-export const CANVAS_MOVE_ATTR = "data-canvas-move";
+const CANVAS_MOVE_ATTR = "data-canvas-move";
 
 /** How many cells Shift+arrow steps. */
-export const CANVAS_BIG_STEP = 4;
+const CANVAS_BIG_STEP = 4;
 
 /** A canvas tile as drawn: its card and its placement. */
-export interface CanvasTile {
+interface CanvasTile {
   readonly node: CardNode;
   readonly placement: CanvasPlacement;
 }
 
 /** A canvas as drawn: its tiles in tree order, the grid they are in, the frame's properties. */
-export interface CanvasModel {
+interface CanvasModel {
   readonly tiles: readonly CanvasTile[];
   readonly grid: TileGrid;
   readonly style: Record<string, string>;
@@ -152,7 +152,7 @@ export function canvasHandleAttrs(
 }
 
 /** The cell the arrow `key` steps to from `x`, `y` (`big` with Shift), held at 0–999; or none. */
-export function stepCanvasCell(
+function stepCanvasCell(
   x: number,
   y: number,
   key: string,
@@ -173,7 +173,7 @@ export function stepCanvasCell(
 const clampCell = (value: number) => Math.min(CANVAS_MAX, Math.max(0, Math.round(value)));
 
 /** What a canvas needs: the registry its moves call and the strings of the handle's position. */
-export interface CanvasDeps {
+interface CanvasDeps {
   readonly registry: CommandRegistry;
   readonly strings: ShellStrings;
 }

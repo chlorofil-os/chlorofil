@@ -41,7 +41,7 @@ const KEYS = new Set(["types", "where", "sort", "group", "layout", "columns"]);
 export const QUERY_TYPE = "query";
 
 /** Results a query view lists. */
-export const QUERY_VIEW_LIMIT = 100;
+const QUERY_VIEW_LIMIT = 100;
 
 /** The sign or word a filter shows, by operator. */
 export const OP_SIGNS: Readonly<Record<FilterOp, string>> = {

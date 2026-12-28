@@ -106,11 +106,7 @@ export function insertAt(children: readonly CardNode[], index: number, node: Car
 }
 
 /** `children` with `node` inserted at raw position `index` (clamped to the end). */
-export function insertRaw(
-  children: readonly CardNode[],
-  index: number,
-  node: CardNode,
-): CardNode[] {
+function insertRaw(children: readonly CardNode[], index: number, node: CardNode): CardNode[] {
   const next = [...children];
   next.splice(Math.min(index, next.length), 0, node);
   return next;

@@ -37,7 +37,7 @@ import { useFlash, useTree } from "./dialogs";
 import type { VueShell } from "./shell";
 
 /** A grant row: who, from which ancestor, whether it can be changed here. */
-export interface GrantRow {
+interface GrantRow {
   readonly grant: Grant;
   readonly name: string;
   /** "from <ancestor>" for an inherited grant, else null. */
@@ -48,7 +48,7 @@ export interface GrantRow {
 }
 
 /** The Share dialog's state and actions. */
-export interface ShareDialogState {
+interface ShareDialogState {
   readonly title: ComputedRef<string>;
   readonly homePath: ComputedRef<string>;
   readonly permissions: Readonly<Ref<EffectivePermissions | null>>;

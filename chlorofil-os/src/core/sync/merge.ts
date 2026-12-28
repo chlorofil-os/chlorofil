@@ -28,7 +28,7 @@ type Field = (typeof MERGE_FIELDS)[number];
 /** A card's losing local values, by field (`parentId` for `place`). */
 export type HeldValues = Partial<Pick<CardRecordFlat, Field | "parentId">>;
 
-export interface MergeResult {
+interface MergeResult {
   readonly tree: CardNode;
   readonly conflicts: readonly SyncConflict[];
   /** The local values that lost, per conflicting card, for "Keep mine". */

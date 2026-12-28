@@ -44,7 +44,7 @@ import {
 import { FOCUS_KEY_ATTR, h, keepFocus } from "@/shell-common/dom";
 
 /** What the Share dialog works with. */
-export interface ShareSources {
+interface ShareSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly strings: ShellStrings;

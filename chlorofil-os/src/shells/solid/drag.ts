@@ -16,7 +16,7 @@ import { cardTypesAccessor } from "./reactive";
 import type { SolidShell } from "./shell";
 
 /** Event attributes to spread on an element (`on:dragenter`, `oncapture:pointerdown`, …). */
-export type Listeners = Record<string, (event: never) => void>;
+type Listeners = Record<string, (event: never) => void>;
 
 /** The Solid event attribute of each drag handler. */
 const LISTENER_KEYS = {
@@ -29,7 +29,7 @@ const LISTENER_KEYS = {
 } as const;
 
 /** Drag or source handlers (`DragProps`, `SourceProps`) as event attributes. */
-export function dragListeners(props: Partial<DragProps & SourceProps>): Listeners {
+function dragListeners(props: Partial<DragProps & SourceProps>): Listeners {
   const out: Record<string, (event: DragEvent) => void> = {};
   for (const [key, name] of Object.entries(LISTENER_KEYS)) {
     const handler = props[key as keyof typeof LISTENER_KEYS];
@@ -72,7 +72,7 @@ export function crumbListeners(
 }
 
 /** A tile's drag wiring and state. */
-export interface TileDrag {
+interface TileDrag {
   /** Whether it is a drag source now (`draggable`). */
   readonly movable: boolean;
   /** Whether it is the card being dragged (`data-dragging`). */

@@ -44,7 +44,7 @@ interface Failure {
   readonly sticky: boolean;
 }
 
-export interface Connection {
+interface Connection {
   readonly failure: () => Failure | null;
   readonly offline: () => boolean;
   /**

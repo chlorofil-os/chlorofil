@@ -26,19 +26,19 @@ export interface ResourceContents {
   }[];
 }
 
-export class ResourceNotFoundError extends Error {
+class ResourceNotFoundError extends Error {
   override readonly name = "ResourceNotFound";
   constructor(uri: string) {
     super(`Unknown resource ${uri}`);
   }
 }
 
-export class ResourceAccessError extends Error {
+class ResourceAccessError extends Error {
   override readonly name = "ResourceNotAllowed";
 }
 
 /** Who reads: an app frame (no focus resource), and the cards its scope covers (none = all). */
-export interface ResourceReader {
+interface ResourceReader {
   readonly caller: Caller;
   readonly iframe: boolean;
   readonly covers?: (id: CardId) => boolean;

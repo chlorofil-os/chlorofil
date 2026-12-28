@@ -53,13 +53,13 @@ const MAX_MOVED = 150;
  * calendar and timeline items; not view containers, `data-size`, nor inline reference tiles), the
  * tree rows, and the Web Components shell's tile elements (`<chlorofil-card size="thumbnail">`).
  */
-export const MOTION_SELECTOR = `[${CARD_ATTR}]:not([${SIZE_ATTR}]):not([data-inline-tile]), [data-tree-id], [card-id][size="thumbnail"]`;
+const MOTION_SELECTOR = `[${CARD_ATTR}]:not([${SIZE_ATTR}]):not([data-inline-tile]), [data-tree-id], [card-id][size="thumbnail"]`;
 
 /** Marks a scope's root element: tracked elements inside a nested scope are that scope's. */
-export const MOTION_SCOPE_ATTR = "data-motion-scope";
+const MOTION_SCOPE_ATTR = "data-motion-scope";
 
 /** Marks a leaving tile's exit copy (decision 197); its value is the tile's card id. */
-export const CARD_EXIT_ATTR = "data-card-exit";
+const CARD_EXIT_ATTR = "data-card-exit";
 
 /**
  * Leaving tiles and their inert copies, until the scope that owned the tile plays one or the task
@@ -129,7 +129,7 @@ interface Measured {
   readonly twice: boolean;
 }
 
-export interface CardMotionOptions {
+interface CardMotionOptions {
   /**
    * The element whose size change re-measures the scope and the reference of top-level positions;
    * default `root` itself (an element) or a shadow root's host.

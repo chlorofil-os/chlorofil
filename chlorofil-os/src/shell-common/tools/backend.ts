@@ -9,7 +9,7 @@ import { ProblemError } from "@/core/sync/problem";
 import { ToolError } from "@/core/toolResults";
 
 /** A rejected backend request as a refusal. */
-export function backendRefusal(error: unknown): Refusal {
+function backendRefusal(error: unknown): Refusal {
   if (error instanceof ProblemError) {
     return refuse("refused", error.problem.title, { problem: error.problem.type });
   }

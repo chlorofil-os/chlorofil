@@ -9,7 +9,7 @@ import { h, iconElement } from "@/shell-common/dom";
 import type { ShellStrings } from "@/shell-common/strings";
 
 /** What a draw made: the element appended to the view's container and what to release with it. */
-export interface Drawn {
+interface Drawn {
   readonly el: Element;
   readonly unmount?: () => void;
 }

@@ -19,7 +19,7 @@ import { actorOf } from "./activity";
 import { type ShellStrings } from "./strings";
 
 /** One row of the dialog, newest first. */
-export interface HistoryRow {
+interface HistoryRow {
   readonly id: string;
   /** ISO time. */
   readonly at: string;

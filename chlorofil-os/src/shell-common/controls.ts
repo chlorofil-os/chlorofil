@@ -84,7 +84,7 @@ export function isHidden(
  * Plus considers (spec 05-shell §4.2). Never the `templates`, `activity`, `shortcuts`, `debug` or
  * `dock` type: the workspace menu or core creates them. Empty for an unknown type.
  */
-export function addableTypes(node: CardNode): readonly CardTypeDef[] {
+function addableTypes(node: CardNode): readonly CardTypeDef[] {
   const def = getCardType(node.type);
   if (!def) return [];
   const first = childTypeOf(def);
@@ -102,10 +102,10 @@ export function addableTypes(node: CardNode): readonly CardTypeDef[] {
 }
 
 /** The tool a shell registers while it offers the assistant (shell-common/assistantOffer.ts). */
-export const ASSISTANT_OPEN = "ui.assistant.open";
+const ASSISTANT_OPEN = "ui.assistant.open";
 
 /** The tool Plus calls for a type made from an uploaded file (shell-common/tools/fileTools.ts). */
-export const FILE_ADD = "ui.file.add";
+const FILE_ADD = "ui.file.add";
 
 /**
  * Whether the shell offers new cards of `def` (plan decision 116): a type with `assistant` (spec
@@ -113,17 +113,16 @@ export const FILE_ADD = "ui.file.add";
  * type made from a file (`fromFile`, decision 164) only while `ui.file.add` is (a backend); any
  * other type always. Existing cards of the type are not affected.
  */
-export function offersType(registry: CommandRegistry, def: CardTypeDef | undefined): boolean {
+function offersType(registry: CommandRegistry, def: CardTypeDef | undefined): boolean {
   const needs = def?.assistant ? ASSISTANT_OPEN : def?.fromFile ? FILE_ADD : undefined;
   return !needs || registry.listTools("ui").some((tool) => tool.name === needs);
 }
 
 /** The tool Plus calls to add a `def` card: `ui.file.add` for a type made from a file. */
-export const addTool = (def: CardTypeDef): string =>
-  def.fromFile ? FILE_ADD : "workspace.card.create";
+const addTool = (def: CardTypeDef): string => (def.fromFile ? FILE_ADD : "workspace.card.create");
 
 /** What Plus offers on a card (spec 05-shell §4.2). */
-export interface AddChoices {
+interface AddChoices {
   /** The types `addTool` accepts under the card now, in `addableTypes` order. */
   readonly types: readonly CardTypeDef[];
   /** Why Plus is unavailable when no type is accepted; null while one is. */
@@ -233,7 +232,7 @@ export function openRefusal(
  * What Open on card `id` shows (spec 05-shell §4.8, 04-facts-query §6): a link card's target, else
  * the card itself; undefined when neither is in the tree.
  */
-export function openTarget(tree: CardNode, id: CardId): CardNode | undefined {
+function openTarget(tree: CardNode, id: CardId): CardNode | undefined {
   return resolveLink(tree, id) ?? selectNode(tree, id);
 }
 
@@ -251,14 +250,14 @@ export function openArgs(tree: CardNode, id: CardId): JsonObject | undefined {
 /**
  * One toolbar control (spec 05-shell §4.1): left out (`shown` false, with its divider) or shown.
  */
-export interface ToolbarControl {
+interface ToolbarControl {
   readonly shown: boolean;
   /** Why it is disabled now (the `canCall` reason in `strings`), or null. */
   readonly reason: string | null;
 }
 
 /** A card's toolbar (spec 05-shell §4.1) as every shell draws it. */
-export interface ToolbarModel {
+interface ToolbarModel {
   /** Plus (spec 05-shell §4.2): its label and the types `checkCall` accepts under the card now. */
   readonly add: ToolbarControl & {
     readonly label: string;

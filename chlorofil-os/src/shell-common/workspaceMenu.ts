@@ -33,7 +33,7 @@ import { tenantChoices } from "./tenancy";
 import { openTemplates, templatesCall } from "./tools/templateTools";
 
 /** One radio item of a choice group: `tool` with `args` selects it. */
-export interface MenuChoice<V extends string> {
+interface MenuChoice<V extends string> {
   readonly value: V;
   readonly label: string;
   readonly checked: boolean;
@@ -42,14 +42,14 @@ export interface MenuChoice<V extends string> {
 }
 
 /** A group of radio items under its label. */
-export interface MenuChoiceGroup<V extends string> {
+interface MenuChoiceGroup<V extends string> {
   readonly key: "theme" | "layout";
   readonly label: string;
   readonly items: readonly MenuChoice<V>[];
 }
 
 /** The Theme group: Dark, Light and System, the chosen one checked. */
-export function themeChoices(
+function themeChoices(
   strings: ShellStrings,
   theme: ThemePreference,
 ): MenuChoiceGroup<ThemePreference> {
@@ -72,7 +72,7 @@ export function themeChoices(
 }
 
 /** The Layout group: Cards and Classic, the current layout checked; `null` while locked. */
-export function layoutChoices(
+function layoutChoices(
   strings: ShellStrings,
   current: ShellLayout,
   options: LayoutOptions,
@@ -95,7 +95,7 @@ export function layoutChoices(
   };
 }
 
-export interface WorkspaceChoiceItem {
+interface WorkspaceChoiceItem {
   readonly id: WorkspaceId;
   readonly label: string;
   readonly checked: boolean;
@@ -103,7 +103,7 @@ export interface WorkspaceChoiceItem {
   readonly args: JsonObject;
 }
 
-export interface WorkspacesMenuGroup {
+interface WorkspacesMenuGroup {
   readonly key: "workspaces";
   readonly label: string;
   readonly items: readonly WorkspaceChoiceItem[];
@@ -112,7 +112,7 @@ export interface WorkspacesMenuGroup {
 }
 
 /** The Workspaces group: listed workspaces as radio items, plus New and Manage. */
-export function workspacesChoices(
+function workspacesChoices(
   strings: ShellStrings,
   directory: readonly WorkspaceEntry[],
   activeId: WorkspaceId,
@@ -147,7 +147,7 @@ export type WorkspaceMenuGroupKey =
  * stacked below it: Tenants, Workspaces and Navigate, then Theme, Layout, Data and Assistant. The
  * save status spans both, under them.
  */
-export const WORKSPACE_MENU_COLUMNS: readonly (readonly WorkspaceMenuGroupKey[])[] = [
+const WORKSPACE_MENU_COLUMNS: readonly (readonly WorkspaceMenuGroupKey[])[] = [
   ["tenants", "workspaces", "navigate"],
   ["theme", "layout", "data", "assistant"],
 ];
@@ -160,7 +160,7 @@ export function workspaceMenuColumns<G>(groups: readonly G[], keyOf: (group: G) 
 }
 
 /** The lucide icon name of each theme choice (spec 05-shell §6.3); layouts have none. */
-export const THEME_ICONS: Readonly<Record<ThemePreference, string>> = {
+const THEME_ICONS: Readonly<Record<ThemePreference, string>> = {
   dark: "moon",
   light: "sun",
   system: "monitor",
@@ -202,7 +202,7 @@ export interface WorkspaceMenuGroup {
 }
 
 /** What the workspace menu reads when it opens. */
-export interface WorkspaceMenuInput {
+interface WorkspaceMenuInput {
   readonly registry: CommandRegistry;
   readonly strings: ShellStrings;
   readonly theme: ThemePreference;

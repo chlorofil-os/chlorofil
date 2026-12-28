@@ -15,7 +15,7 @@ import { h } from "@/shell-common/dom";
 
 const BASE = "block w-full truncate text-left text-sm";
 
-export interface EditableTitleOptions {
+interface EditableTitleOptions {
   /** On the displayed text, so `aria-labelledby` can point at the title. */
   readonly id?: string;
   readonly className?: string;

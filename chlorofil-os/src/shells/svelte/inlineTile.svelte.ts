@@ -12,7 +12,7 @@ import { workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
 /** What the inline tile of a target shows. */
-export interface InlineTileState {
+interface InlineTileState {
   /** The target's resolution state: `ok`, `inBin`, `missing` or `noAccess`. */
   readonly state: string;
   /** The target's live title when it resolves, else the state's wording. */

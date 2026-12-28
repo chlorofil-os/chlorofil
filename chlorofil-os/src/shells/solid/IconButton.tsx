@@ -16,7 +16,7 @@ import type { IconResolver } from "@/shell-common/dom";
 import { Icon } from "./Icon";
 
 /** `IconButton`'s own props; the rest are the button's. */
-export interface IconButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
+interface IconButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
   icon: string | IconRef;
   label: string;
   size?: keyof typeof iconButtonPad | undefined;

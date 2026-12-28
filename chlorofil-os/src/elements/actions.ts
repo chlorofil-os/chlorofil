@@ -36,7 +36,7 @@ import type { TitleTargets } from "./title";
 /**
  * The one card menu's element id (spec 05-shell §3): `aria-controls` of the `⋮` while it is open.
  */
-export const CARD_MENU_ID = "chlorofil-card-menu";
+const CARD_MENU_ID = "chlorofil-card-menu";
 
 /** An entry point asking for the card menu (spec 05-shell §3). */
 export type MenuRequest = CardMenuRequest<HTMLElement>;
@@ -75,7 +75,7 @@ export interface StageFocus {
 }
 
 /** What the shell actions work with. */
-export interface ShellActionSources {
+interface ShellActionSources {
   readonly context: ShellContext;
   readonly iconResolver: IconResolver | undefined;
   /** Where dialogs and menus go: the workspace's shadow frame. */
@@ -92,7 +92,7 @@ export interface ShellActionSources {
 }
 
 /** The shell actions: the cards' `actions` and title targets, the controllers, the file modules. */
-export interface ShellActions {
+interface ShellActions {
   readonly actions: CardActions;
   readonly titles: TitleTargets;
   readonly controller: CardActionsController<HTMLElement>;

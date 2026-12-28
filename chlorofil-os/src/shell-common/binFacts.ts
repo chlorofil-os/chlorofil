@@ -19,7 +19,7 @@ export const BIN_FACTS: readonly BinFact[] = ["from", "binned", "purge"];
  * "Deleted today / 1 day ago / N days ago" for an item trashed at `at`; "Archived …" for one
  * archived then; days counted to `now`.
  */
-export function binAgoText(
+function binAgoText(
   strings: ShellStrings,
   at: string,
   archive: boolean,

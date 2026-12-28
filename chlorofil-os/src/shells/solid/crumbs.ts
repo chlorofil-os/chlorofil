@@ -45,7 +45,7 @@ export interface CrumbOwner {
 }
 
 /** What `useBreadcrumb` gives the component. */
-export interface BreadcrumbState {
+interface BreadcrumbState {
   readonly crumbs: Accessor<readonly Crumb[]>;
   readonly current: Accessor<Crumb | undefined>;
   readonly forward: Accessor<readonly Crumb[]>;

@@ -22,7 +22,7 @@ export function focusStageHeading(root: Document | ShadowRoot = document): void 
 }
 
 /** How long a zoom out waits for the tile of the card left to show before focusing the H1. */
-export const TILE_FOCUS_WAIT_MS = 1000;
+const TILE_FOCUS_WAIT_MS = 1000;
 
 /**
  * Keyboard focus to the element `find` returns under `root` (spec 05-shell §2.1, the tile of the
@@ -97,7 +97,7 @@ export function zoomDirection(tree: CardNode, focusId: string, left: string): "i
 }
 
 /** A thumbnail's grid cell: the 288×320 tile plus the grid's 24px gap. */
-export const TILE_CELL = { width: 312, height: 344 } as const;
+const TILE_CELL = { width: 312, height: 344 } as const;
 
 /**
  * Thumbnails mounted in the render that paints a zoom (spec 05-shell §10): the rows of tile cells

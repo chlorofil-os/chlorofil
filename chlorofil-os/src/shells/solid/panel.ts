@@ -176,7 +176,7 @@ export function usePanelResize(shell: SolidShell, el: () => HTMLElement | undefi
 }
 
 /** One tree row as the component draws it. */
-export interface NavRowView {
+interface NavRowView {
   readonly row: TreeRow;
   readonly id: CardId;
   readonly title: string;
@@ -198,7 +198,7 @@ export interface NavRowView {
 }
 
 /** What `useNavTree` gives the component. */
-export interface NavTreeState {
+interface NavTreeState {
   readonly rows: readonly NavRowView[];
   readonly multiselect: boolean;
   readonly onClick: (event: MouseEvent, id: CardId) => void;

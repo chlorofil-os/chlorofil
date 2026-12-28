@@ -18,7 +18,7 @@ import type { WriteMeta } from "../notifications";
 import { backendLink, type HttpClient, problemOf } from "./httpClient";
 
 /** What the activity feed adds to the transport. */
-export interface TransportHooks {
+interface TransportHooks {
   /** The `meta` a push mutation of card `id` carries. */
   readonly meta?: (id: CardId) => WriteMeta | undefined;
   /** One `activity.appended` event's data (JSON). */

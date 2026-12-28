@@ -20,7 +20,7 @@ export function useFieldsForm(shell: VueShell, id: CardId): ComputedRef<readonly
 }
 
 /** One row of the form: its shown value, the message under it and the commit. */
-export interface FieldRowState {
+interface FieldRowState {
   /** The draft while one is kept (typed, or refused), else the control's value. */
   readonly value: ComputedRef<string | boolean>;
   readonly draft: Ref<string | boolean | null>;

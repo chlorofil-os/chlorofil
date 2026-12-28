@@ -116,7 +116,7 @@ export function rowHandlers(
 }
 
 /** One drop target's handlers. */
-export interface DropTarget {
+interface DropTarget {
   readonly over: boolean;
   readonly dragover: { readonly capture: true; readonly handleEvent: (event: DragEvent) => void };
   readonly dragleave: (event: DragEvent) => void;

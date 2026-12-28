@@ -51,12 +51,6 @@ export function selectionAfter(
   return [...own.filter((c) => !span.includes(c)), ...ordered2];
 }
 
-/** The selected cards of `ordered` (a layout's or parent's items), in selection order. */
-export function selectedIn(state: WorkspaceState, ordered: readonly CardId[]): readonly CardId[] {
-  const selection = state.ui.selection ?? [];
-  return selection.length > 0 && selection.every((id) => ordered.includes(id)) ? selection : [];
-}
-
 /**
  * One bulk item: `disabledReason` set = disabled for now (any card's refusal, spec 05-shell §4.10).
  */
@@ -71,7 +65,7 @@ export interface BulkItem {
 }
 
 /** What the bulk items do beyond a plain `ui` registry call: the shell's picker. */
-export interface BulkActions {
+interface BulkActions {
   readonly openPicker: (request: PickerRequest) => void;
 }
 

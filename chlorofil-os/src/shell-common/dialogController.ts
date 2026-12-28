@@ -99,7 +99,7 @@ export interface DialogController extends Controller<DialogSnapshot> {
 }
 
 /** Nothing open. */
-export const NO_DIALOGS: DialogSnapshot = {
+const NO_DIALOGS: DialogSnapshot = {
   delete: null,
   emptyTrash: false,
   import: null,

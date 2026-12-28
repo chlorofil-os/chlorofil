@@ -27,7 +27,7 @@ import type { PickerRequest } from "@/shell-common/tools/ui";
 import type { VueShell } from "./shell";
 
 /** One row as the picker draws it. */
-export interface PickerRowView {
+interface PickerRowView {
   readonly id: CardId;
   readonly title: string;
   readonly icon: IconRef;
@@ -42,7 +42,7 @@ export interface PickerRowView {
 }
 
 /** The picker's state. */
-export interface PickerState {
+interface PickerState {
   readonly mode: Readonly<Ref<PickerMode>>;
   readonly query: Readonly<Ref<string>>;
   readonly error: Readonly<Ref<string>>;

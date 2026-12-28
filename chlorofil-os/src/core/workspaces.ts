@@ -129,7 +129,7 @@ export function principalOfMe(
  * A `membership.changed` event's data (spec 06-persistence-sync §9.6, decisions 252, 311): with
  * `workspaceId` the user's root role there, without it the tenant role; `null` is lost access.
  */
-export type MembershipChange =
+type MembershipChange =
   | {
       readonly scope: "workspace";
       readonly workspaceId: WorkspaceId;

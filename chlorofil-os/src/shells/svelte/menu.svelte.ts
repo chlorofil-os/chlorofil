@@ -69,7 +69,7 @@ export function playExit(node: HTMLElement | undefined): void {
  * menu whose anchor changes); only `entries` is read live. Read later, the owner's props may be
  * gone already: closing clears the state an owner draws the menu from before focus returns.
  */
-export interface MenuSource {
+interface MenuSource {
   readonly id: string;
   readonly entries: () => readonly MenuEntry[];
   readonly anchor: MenuAnchor;
@@ -88,7 +88,7 @@ export interface MenuSource {
 }
 
 /** The open submenu as `PopupMenu.svelte` draws it. */
-export interface OpenSubmenu {
+interface OpenSubmenu {
   readonly id: string;
   readonly label: string;
   readonly entries: readonly MenuEntry[];
@@ -96,7 +96,7 @@ export interface OpenSubmenu {
 }
 
 /** What `useMenu` gives the template. */
-export interface MenuState {
+interface MenuState {
   readonly controller: MenuController;
   readonly submenu: string | null;
   readonly open: OpenSubmenu | null;

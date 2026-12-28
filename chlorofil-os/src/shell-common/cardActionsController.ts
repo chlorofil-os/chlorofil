@@ -39,7 +39,7 @@ import type { BeforeDelete } from "./tabsLayout";
 import type { PickerRequest } from "./tools/ui";
 
 /** An editable title on screen (spec 05-shell §4.3). */
-export interface TitleHandle {
+interface TitleHandle {
   /** Enters edit mode; false when the title is not editable now. */
   readonly startEditing: () => unknown;
 }
@@ -76,7 +76,7 @@ export interface CardActionDialogs {
   readonly history: (id: CardId) => void;
 }
 
-export interface CardActionsOptions<O> {
+interface CardActionsOptions<O> {
   /** The navigation panel's view: a floating panel hides before a rename. */
   readonly panel: { readonly get: () => Pick<PanelView, "floating"> };
   /** Open, Zoom out and Navigate (shell-common/stageController.ts). */

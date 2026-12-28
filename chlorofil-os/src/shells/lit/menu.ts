@@ -79,7 +79,7 @@ import { attrs, movedInto, ShellElement } from "./element";
 export const MENU_TAG = "chlorofil-lit-menu";
 
 /** What a menu takes: everything but `entries` read once, when it connects. */
-export interface PopupMenuProps {
+interface PopupMenuProps {
   readonly id: string;
   readonly label: string;
   readonly entries: readonly MenuEntry[];

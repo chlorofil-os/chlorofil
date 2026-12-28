@@ -58,7 +58,7 @@ function changeGate<T>(immediate: boolean) {
 }
 
 /** Whether a watch runs for the value at the call too. */
-export interface WatchOptions {
+interface WatchOptions {
   readonly immediate?: boolean;
 }
 

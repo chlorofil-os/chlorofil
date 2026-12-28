@@ -1,14 +1,9 @@
 /**
- * CloudEvent types of contract/asyncapi.yaml (spec 06-persistence-sync §7), hand-written: the SSE
- * events on `GET …/sync/stream` (L3; `activity.appended` with feature `activity`) and on `GET
- * /me/stream` (feature `notifications`: notifications, card watches, `user.reset`; feature
- * `directoryEvents`: `directory.changed`, `membership.changed`, decisions 252, 311). Types only, no
- * runtime code; the client ignores unknown event types.
+ * CloudEvent types of the user stream `GET /me/stream` (contract/asyncapi.yaml, spec
+ * 06-persistence-sync §7), hand-written. The client ignores unknown event types.
  */
 import type { components } from "./openapi";
 
-type CardRecord = components["schemas"]["CardRecord"];
-type ActivityEntry = components["schemas"]["ActivityEntry"];
 type Notification = components["schemas"]["Notification"];
 type Watch = components["schemas"]["Watch"];
 type Role = components["schemas"]["Role"];
@@ -27,22 +22,6 @@ interface CloudEvent<T extends string, D> {
   datacontenttype: "application/json";
   data: D;
 }
-
-export type CardUpsertedEvent = CloudEvent<"card.upserted", CardRecord> & { subject: string };
-export type CardMovedEvent = CloudEvent<"card.moved", CardRecord> & { subject: string };
-export type CardDeletedEvent = CloudEvent<"card.deleted", CardRecord> & { subject: string };
-export type WorkspaceResetEvent = CloudEvent<
-  "workspace.reset",
-  { reason: "import" | "document-replaced" | "retention" | "restore"; rev?: string }
->;
-export type ActivityAppendedEvent = CloudEvent<"activity.appended", ActivityEntry>;
-
-export type WorkspaceStreamEvent =
-  | CardUpsertedEvent
-  | CardMovedEvent
-  | CardDeletedEvent
-  | WorkspaceResetEvent
-  | ActivityAppendedEvent;
 
 export type NotificationCreatedEvent = CloudEvent<"notification.created", Notification>;
 export type NotificationReadEvent = CloudEvent<

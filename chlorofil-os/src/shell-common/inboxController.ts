@@ -25,11 +25,11 @@ export interface InboxSource {
 }
 
 /** A notification click in the service worker (core/browser/push.ts `onNotificationOpen`). */
-export type NotificationClicks = (
+type NotificationClicks = (
   listener: (target: { readonly cardId?: string; readonly workspaceId?: string }) => void,
 ) => Stop;
 
-export interface InboxOptions {
+interface InboxOptions {
   /** The mount's notification source, read on every start and `recheck`; absent without. */
   readonly source: () => InboxSource | null | undefined;
   /** The workspace whose cards are on the stage. */

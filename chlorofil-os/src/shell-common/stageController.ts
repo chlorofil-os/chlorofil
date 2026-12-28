@@ -93,7 +93,7 @@ export interface StageFocus {
   ) => void;
 }
 
-export interface StageOptions {
+interface StageOptions {
   readonly page: StagePage;
   /** Runs a zoom; default shell-common/zoomTransition.ts `zoomTransition`. */
   readonly transition?: typeof zoomTransition;

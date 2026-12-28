@@ -14,7 +14,7 @@ export const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-
  * edge, the gap in the surface it sits on (`desktop` for tiles, `card` inside a tile or a
  * layout). Rows keep the inset `focusRing`.
  */
-export const focusRingOffset = {
+const focusRingOffset = {
   desktop: `${focusRing} focus-visible:ring-offset-2 focus-visible:ring-offset-chlorofil-desktop`,
   card: `${focusRing} focus-visible:ring-offset-2 focus-visible:ring-offset-card`,
 } as const;
@@ -38,8 +38,8 @@ export const hoverSurface = "hover:bg-accent hover:text-accent-foreground";
  * that would otherwise let the desktop background through; it deepens to 15% on hover, as the
  * tree's selected row.
  */
-export const selectedTint = "bg-primary/10";
-export const selectedTintOpaque =
+const selectedTint = "bg-primary/10";
+const selectedTintOpaque =
   "bg-[color:color-mix(in_oklch,hsl(var(--card)),hsl(var(--primary))_10%)] hover:bg-[color:color-mix(in_oklch,hsl(var(--card)),hsl(var(--primary))_15%)]";
 
 /**
@@ -53,10 +53,10 @@ const overlayMotion =
   "motion-safe:transition-[opacity,transform] motion-safe:duration-enter motion-safe:ease-out [@starting-style]:opacity-0 data-[closing]:opacity-0";
 
 /** A menu fades in from 95% scale and out to it. */
-export const menuMotion = `${overlayMotion} [@starting-style]:scale-95 data-[closing]:scale-95`;
+const menuMotion = `${overlayMotion} [@starting-style]:scale-95 data-[closing]:scale-95`;
 
 /** A dialog panel (and the quick switcher) fades in from 4px low and out to it. */
-export const dialogMotion = `${overlayMotion} [@starting-style]:translate-y-1 data-[closing]:translate-y-1`;
+const dialogMotion = `${overlayMotion} [@starting-style]:translate-y-1 data-[closing]:translate-y-1`;
 
 /**
  * A native dialog's `::backdrop` (decision 184): `black` at 50%, fading in and, on the dialog's
@@ -77,10 +77,10 @@ export const dialogPlacement = {
 } as const;
 
 /** A toast enters fading in, 8px low. */
-export const toastEnter = `motion-safe:transition-[opacity,transform] motion-safe:duration-enter motion-safe:ease-out [@starting-style]:opacity-0 [@starting-style]:translate-y-2`;
+const toastEnter = `motion-safe:transition-[opacity,transform] motion-safe:duration-enter motion-safe:ease-out [@starting-style]:opacity-0 [@starting-style]:translate-y-2`;
 
 /** The overlay navigation panel fades in from 8px to the left and out to it. */
-export const panelMotion = `${overlayMotion} [@starting-style]:-translate-x-2 data-[closing]:-translate-x-2`;
+const panelMotion = `${overlayMotion} [@starting-style]:-translate-x-2 data-[closing]:-translate-x-2`;
 
 /** The tile or icon cell left in place while its card is dragged (decision 191), default 30%. */
 export const dragSourceFade = "opacity-[var(--chlorofil-drag-source-opacity,0.3)]";
@@ -92,8 +92,8 @@ export const dragSourceFaded =
  * the `ring` outline, and `selectedItemTint` the opaque selected tint (decision 183) on a surface
  * item.
  */
-export const selectedItemRing = "data-[selected=true]:ring-2 data-[selected=true]:ring-ring";
-export const selectedItemTint =
+const selectedItemRing = "data-[selected=true]:ring-2 data-[selected=true]:ring-ring";
+const selectedItemTint =
   "data-[selected=true]:bg-[color:color-mix(in_oklch,hsl(var(--card)),hsl(var(--primary))_10%)]";
 
 /**

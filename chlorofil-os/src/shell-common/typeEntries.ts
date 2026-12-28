@@ -29,7 +29,7 @@ import { matchText } from "@/core/search";
 import { refusalText, type ShellStrings } from "./strings";
 
 /** One resolved entry: what it shows and the `ui` call it makes. */
-export interface TypeEntry {
+interface TypeEntry {
   readonly key: string;
   readonly label: string;
   readonly icon: IconRef;

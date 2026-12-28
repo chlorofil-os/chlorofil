@@ -56,7 +56,7 @@ function optionBadge(tree: CardNode, id: string): HTMLElement | null {
 }
 
 /** What the switcher's dialog draws with. */
-export interface SwitcherSources {
+interface SwitcherSources {
   readonly store: WorkspaceStore;
   readonly strings: ShellStrings;
   readonly iconResolver: IconResolver | undefined;

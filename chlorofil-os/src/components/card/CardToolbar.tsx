@@ -23,7 +23,7 @@ import { type AddEntry, addEntries, templateChoices, toolbarModel } from "@/shel
 import { cardToolbar } from "@/shell-common/classes";
 import { entrySources, toolbarEntries } from "@/shell-common/typeEntries";
 
-export interface CardToolbarProps {
+interface CardToolbarProps {
   /**
    * Thumbnail: Open; full (the stage): Share and Zoom out (spec 05-shell §4.1); dock: Share, no
    * Zoom out, which would move the stage, not the docked card (spec 05-shell §1.4).

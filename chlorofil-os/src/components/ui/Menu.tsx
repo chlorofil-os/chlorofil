@@ -101,7 +101,7 @@ export type MenuEntry =
     };
 
 /** Under (or above) an element, or at a pointer position (right-click, long-press). */
-export type MenuAnchor = HTMLElement | { readonly x: number; readonly y: number };
+type MenuAnchor = HTMLElement | { readonly x: number; readonly y: number };
 
 export type { MenuCloseReason };
 
@@ -464,7 +464,7 @@ function MenuItem({
 }
 
 /** What a menu button's trigger element must carry (APG menu button). */
-export interface MenuTriggerProps {
+interface MenuTriggerProps {
   readonly ref: RefObject<HTMLButtonElement>;
   readonly "aria-haspopup": "menu";
   readonly "aria-expanded": boolean;

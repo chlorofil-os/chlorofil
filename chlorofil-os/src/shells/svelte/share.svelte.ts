@@ -38,7 +38,7 @@ import { useFlash, useTree } from "./dialogs.svelte";
 import type { SvelteShell } from "./shell";
 
 /** A grant row: who, from which ancestor, whether it can be changed here. */
-export interface GrantRow {
+interface GrantRow {
   readonly grant: Grant;
   readonly name: string;
   /** "from <ancestor>" for an inherited grant, else null. */
@@ -49,7 +49,7 @@ export interface GrantRow {
 }
 
 /** The Share dialog's state and actions. */
-export interface ShareDialogState {
+interface ShareDialogState {
   readonly title: string;
   readonly homePath: string;
   readonly permissions: EffectivePermissions | null;

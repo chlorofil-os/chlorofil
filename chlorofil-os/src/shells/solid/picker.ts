@@ -28,7 +28,7 @@ import type { PickerRequest } from "@/shell-common/tools/ui";
 import type { SolidShell } from "./shell";
 
 /** One row as the picker draws it. */
-export interface PickerRowView {
+interface PickerRowView {
   readonly id: CardId;
   readonly title: string;
   readonly icon: IconRef;
@@ -43,7 +43,7 @@ export interface PickerRowView {
 }
 
 /** The picker's state. */
-export interface PickerState {
+interface PickerState {
   readonly mode: Accessor<PickerMode>;
   readonly query: Accessor<string>;
   readonly error: Accessor<string>;

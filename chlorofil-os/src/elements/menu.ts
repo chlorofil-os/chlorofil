@@ -51,7 +51,7 @@ import {
 } from "@/shell-common/menuController";
 
 /** One menu entry; `disabledReason` set = disabled for now, with that reason. */
-export type PopupEntry =
+type PopupEntry =
   | {
       readonly kind: "item";
       readonly key: string;
@@ -79,9 +79,9 @@ export type PopupEntry =
   | { readonly kind: "separator"; readonly key: string };
 
 /** Under an element (end-aligned), or at a pointer position. */
-export type PopupAnchor = HTMLElement | { readonly x: number; readonly y: number };
+type PopupAnchor = HTMLElement | { readonly x: number; readonly y: number };
 
-export interface PopupMenuOptions {
+interface PopupMenuOptions {
   readonly id?: string;
   readonly label: string;
   readonly entries: readonly PopupEntry[];
@@ -346,7 +346,7 @@ export function openPopupMenu(options: PopupMenuOptions): PopupMenu {
 }
 
 /** A menu item of `openListMenu`. */
-export interface ListMenuItem {
+interface ListMenuItem {
   readonly label: string;
   readonly icon?: IconRef;
   readonly current?: boolean;

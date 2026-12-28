@@ -21,13 +21,13 @@ import {
 import type { IconComponent } from "./IconButton";
 import { type MenuEntry, MenuButton } from "./Menu";
 
-export interface BreadcrumbCrumb {
+interface BreadcrumbCrumb {
   id: string;
   title: string;
 }
 
 /** One entry of a crumb menu: a child of the crumb (spec 05-shell §2.2). */
-export interface BreadcrumbChild {
+interface BreadcrumbChild {
   readonly id: string;
   readonly title: string;
   readonly icon: IconComponent;

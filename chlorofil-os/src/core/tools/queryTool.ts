@@ -29,7 +29,7 @@ import { ToolError } from "../toolResults";
 import { CARD_ID, cardExists, READ_ONLY } from "./common";
 
 /** A CSV column (decision 167): a field, or the item's location, and its header. */
-export type QueryColumn = { readonly label?: string } & (FieldRef | { readonly location: true });
+type QueryColumn = { readonly label?: string } & (FieldRef | { readonly location: true });
 
 const COLUMNS = {
   type: "array",
@@ -92,7 +92,7 @@ function cellOf(tree: CardNode, item: CardRead, column: QueryColumn): JsonValue 
  * Query `items` of `tree` as CSV (decision 167): a header row, then one row per item, in the
  * query's order; `columns` default to `defaultColumns`.
  */
-export function queryCsv(
+function queryCsv(
   tree: CardNode,
   items: readonly CardRead[],
   columns?: readonly QueryColumn[],

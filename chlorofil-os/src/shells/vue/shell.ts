@@ -12,8 +12,6 @@ import {
 } from "@/shell-common/nativeShell";
 import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
 
-export type { ManageWorkspaces, ViewBridges } from "@/shell-common/nativeShell";
-
 /** The shell options the Vue shell renders with, besides the boot's. */
 export type VueShellOptions = NativeShellOptions;
 

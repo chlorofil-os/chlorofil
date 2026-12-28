@@ -10,8 +10,8 @@
  */
 
 /** Arrow-key steps of a resize handle, in px; with Shift the larger one. */
-export const RESIZE_STEP = 16;
-export const RESIZE_BIG_STEP = 64;
+const RESIZE_STEP = 16;
+const RESIZE_BIG_STEP = 64;
 
 /** A resizable width in px: first shown, narrowest, widest. */
 export interface WidthRange {
@@ -31,7 +31,7 @@ const EDGE_KEYS: Record<ResizeEdge, { readonly grow: string; readonly shrink: st
 };
 
 /** What a handle resizes and how it reports. */
-export interface ResizeHandleOptions {
+interface ResizeHandleOptions {
   readonly range: WidthRange;
   /**
    * The frame edge the handle sits on: `left` (the side dock) widens as it moves left, `right`
@@ -48,7 +48,7 @@ export interface ResizeHandleOptions {
 }
 
 /** `width` rounded and held within `range`. */
-export function clampToRange(range: WidthRange, width: number): number {
+function clampToRange(range: WidthRange, width: number): number {
   return Math.min(range.max, Math.max(range.min, Math.round(width)));
 }
 

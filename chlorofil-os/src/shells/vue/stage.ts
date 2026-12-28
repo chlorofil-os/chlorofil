@@ -21,7 +21,7 @@ import {
 import type { VueShell } from "./shell";
 
 /** What the stage renders. */
-export interface StageState {
+interface StageState {
   /** The focused card, the root when it is gone. */
   readonly node: ComputedRef<CardNode>;
   /** Its hierarchical number. */

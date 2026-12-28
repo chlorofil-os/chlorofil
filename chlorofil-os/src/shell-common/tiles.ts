@@ -36,12 +36,12 @@ import {
 } from "@/core";
 
 /** The custom properties of the grid geometry. */
-export const TILE_COLUMN_PROPERTY = "--chlorofil-tile-column";
-export const TILE_ROW_PROPERTY = "--chlorofil-tile-row";
-export const TILE_GAP_PROPERTY = "--chlorofil-tile-gap";
+const TILE_COLUMN_PROPERTY = "--chlorofil-tile-column";
+const TILE_ROW_PROPERTY = "--chlorofil-tile-row";
+const TILE_GAP_PROPERTY = "--chlorofil-tile-gap";
 /** The custom properties a tile carries: its column and row span. */
-export const TILE_COLS_PROPERTY = "--chlorofil-tile-cols";
-export const TILE_ROWS_PROPERTY = "--chlorofil-tile-rows";
+const TILE_COLS_PROPERTY = "--chlorofil-tile-cols";
+const TILE_ROWS_PROPERTY = "--chlorofil-tile-rows";
 
 /** The geometry properties for the px values given; an unset value sets nothing (CSS inherits). */
 function geometryStyle(geometry: {
@@ -57,7 +57,7 @@ function geometryStyle(geometry: {
 }
 
 /** The inline style a mount carries for the `tiles` option's geometry (decision 212). */
-export function tileMountStyleOf(config: TileConfig): Record<string, string> {
+function tileMountStyleOf(config: TileConfig): Record<string, string> {
   return geometryStyle(config);
 }
 
@@ -228,7 +228,7 @@ export function observeGridMeasure(
  * under `root` across open shadow roots: the tile frame's grid's `data-tile-breakpoint`; undefined
  * when the tile or the attribute is missing. `RegistryOptions.tileBreakpoint` in every shell.
  */
-export function tileBreakpointOf(root: ParentNode, cardId: CardId): string | undefined {
+function tileBreakpointOf(root: ParentNode, cardId: CardId): string | undefined {
   const selector = `[data-chlorofil-card="${CSS.escape(cardId)}"][data-tile-span]`;
   const find = (node: ParentNode): Element | null => {
     const hit = node.querySelector(selector);
@@ -332,7 +332,7 @@ export function estimateTileBox(span: TileSpan): { width: number; height: number
 /**
  * The view box height of a 1×2 tile (`estimateTileBox`): the height the fixed counts were made for.
  */
-export const REGULAR_VIEW_HEIGHT = estimateTileBox(DEFAULT_TILE_SPAN).height;
+const REGULAR_VIEW_HEIGHT = estimateTileBox(DEFAULT_TILE_SPAN).height;
 
 /**
  * Calls `onChange` with `el`'s content box in whole px whenever it changes (a ResizeObserver); a
@@ -377,7 +377,7 @@ export function slotsForHeight(height: number, regular: number, pitch: number): 
 }
 
 /** The custom property a thumbnail's clamped text reads its line count from (`tileLineClamp`). */
-export const TILE_LINES_PROPERTY = "--chlorofil-tile-lines";
+const TILE_LINES_PROPERTY = "--chlorofil-tile-lines";
 
 /** The inline style of text clamped to `lines` lines (`tileLineClamp`). */
 export function tileLinesStyleOf(lines: number): Record<string, string> {
@@ -388,7 +388,7 @@ export function tileLinesStyleOf(lines: number): Record<string, string> {
  * The view height below which a thumbnail is short (a 1×1 tile's 93px): only its main content
  * shows.
  */
-export const SHORT_VIEW_HEIGHT = 140;
+const SHORT_VIEW_HEIGHT = 140;
 
 /**
  * Whether a thumbnail has room beyond its main content (a summary line, an empty state's circle):

@@ -87,7 +87,7 @@ const HOLDS_TRASH = refuse("intoItself", "This card holds the trash");
 const EMPTY_FIRST = refuse("trashNotEmpty", "Empty the trash first");
 
 /** `archive` with no archive owner above the card (spec 01-model §4). */
-export function noArchive(cardId: CardId): Refusal {
+function noArchive(cardId: CardId): Refusal {
   return refuse("noArchive", "No card above this one keeps an archive", { cardId });
 }
 

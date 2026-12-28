@@ -33,7 +33,7 @@ export function forwardTrail(
 /**
  * Above this many items: root, "…", the last 2 ancestors and the current card (spec 05-shell §2.2).
  */
-export const BREADCRUMB_MAX_ITEMS = 5;
+const BREADCRUMB_MAX_ITEMS = 5;
 
 /** An ancestor crumb, or the `…` holding the hidden ancestors; `at` = first path index shown. */
 export type CrumbItem<T> =

@@ -28,7 +28,7 @@ import { registerWordedViews, type WordedViews } from "@/shell-common/wordedView
 import { drawnView, oncePerStrings } from "./drawn";
 
 /** The shortcuts card's data: none; the rows come from the shell's keymap. */
-export type ShortcutsData = Readonly<Record<string, never>>;
+type ShortcutsData = Readonly<Record<string, never>>;
 
 /**
  * How many rows the tile lists without a `ctx.tile`: what fills a 288×320 tile under the count
@@ -201,7 +201,7 @@ const shortcutsFull = (strings: ShellStrings): CardView<FullContext<ShortcutsDat
 });
 
 /** The shortcuts views worded by `strings`, made once per strings object (the host picks them). */
-export const shortcutsViews: WordedViews<ShortcutsData> = oncePerStrings((strings) => ({
+const shortcutsViews: WordedViews<ShortcutsData> = oncePerStrings((strings) => ({
   thumbnail: shortcutsThumbnail(strings),
   full: shortcutsFull(strings),
 }));

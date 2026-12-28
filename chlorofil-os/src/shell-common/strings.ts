@@ -1803,7 +1803,7 @@ export interface ShellChrome {
 /** `ShellChrome.dragOpacity` when unset (decision 191). */
 export const DRAG_OPACITY = 0.7;
 /** `ShellChrome.dragSourceOpacity` when unset (decision 191). */
-export const DRAG_SOURCE_OPACITY = 0.3;
+const DRAG_SOURCE_OPACITY = 0.3;
 
 /** `value` clamped to [0, 1]; `fallback` when it is not a finite number. */
 function opacityOf(value: number | undefined, fallback: number): number {

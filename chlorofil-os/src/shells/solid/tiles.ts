@@ -98,7 +98,7 @@ export function useKeptFocus(el: () => HTMLElement | undefined, items: () => unk
 }
 
 /** A tile grid's state: its attributes and inline style, and the span of each node. */
-export interface TileGridState {
+interface TileGridState {
   readonly packing: TilePacking;
   readonly fit: string;
   readonly style: string;
@@ -187,7 +187,7 @@ export function tileSpanAttrs(span: ResolvedTile): {
 }
 
 /** What a tile's bar shows. */
-export interface TileBar {
+interface TileBar {
   /** The number shown (by `chrome` and the type's `display`) and the UUID as its tooltip. */
   readonly bar: { readonly number: string; readonly uid: string | undefined };
   readonly summary: Summary;
@@ -224,9 +224,6 @@ export function useTileBar(shell: SolidShell, node: () => CardNode, number: () =
       n > 0 ? counted(n, config.strings.childCountOne, config.strings.childCount) : "",
   };
 }
-
-/** A summary badge as shown (spec 05-shell §4.11): text and tone, or undefined. */
-export const summaryBadgeOf = badgeOf;
 
 /**
  * The tile resize handle's attributes for `id` at `span` in `grid`, or null when it has none; the
@@ -316,7 +313,7 @@ export function openChild(shell: SolidShell, icon: ChildIcon, event: MouseEvent)
 }
 
 /** A thumbnail's child preview (decision 189): which, the icons shown and the "+N more". */
-export interface IconGridState {
+interface IconGridState {
   readonly preview: ChildPreview;
   readonly style: string;
   readonly fold: IconGridFold<ChildIcon>;

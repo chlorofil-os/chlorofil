@@ -67,7 +67,7 @@ export interface ChlorofilMount {
 }
 
 /** What a shell renders with, and the handle its mount returns. */
-export interface MountRuntime {
+interface MountRuntime {
   readonly handle: ChlorofilMount;
   /** Boots once (`createBoot`); the same promise on every call while it succeeds. */
   readonly boot: () => Promise<Boot>;
@@ -78,7 +78,7 @@ export interface MountRuntime {
 }
 
 /** What the shell gives the runtime. */
-export interface MountShell {
+interface MountShell {
   /** Registers the shell's built-in types for these options; returns their removal. */
   readonly registerTypes: (options: BootOptions) => () => void;
   /** Removes the rendered shell; called once, by `unmount()`, before the boot is disposed. */

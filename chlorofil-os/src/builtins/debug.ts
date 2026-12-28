@@ -34,7 +34,7 @@ import { registerWordedViews, type WordedViews } from "@/shell-common/wordedView
 import { drawnView, oncePerStrings } from "./drawn";
 
 /** The debug card's data: none; the switches are the device's `ui.debugModes`. */
-export type DebugData = Readonly<Record<string, never>>;
+type DebugData = Readonly<Record<string, never>>;
 
 /** Tile body: how many debug modes the device offers ("2 debug modes available"). */
 const debugThumbnail = (strings: ShellStrings) =>
@@ -339,7 +339,7 @@ const debugFull = (strings: ShellStrings): CardView<FullContext<DebugData>> => (
 });
 
 /** The debug views worded by `strings`, made once per strings object (the host picks them). */
-export const debugViews: WordedViews<DebugData> = oncePerStrings((strings) => ({
+const debugViews: WordedViews<DebugData> = oncePerStrings((strings) => ({
   thumbnail: debugThumbnail(strings),
   full: debugFull(strings),
 }));

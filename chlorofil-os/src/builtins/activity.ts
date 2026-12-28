@@ -40,7 +40,7 @@ import { iconEmptyState, oncePerStrings } from "./drawn";
 import { INLINE_ICONS } from "./inlineIcons";
 
 /** The activity card's data: none; the changes come from the shell's feed. */
-export type ActivityData = Readonly<Record<string, never>>;
+type ActivityData = Readonly<Record<string, never>>;
 
 /** The tile's count line (20px and a 4px gap) and an entry's two lines (20 + 16px, 4px apart). */
 const ACTIVITY_COUNT = 24;
@@ -325,7 +325,7 @@ const activityFull = (strings: ShellStrings): CardView<FullContext<ActivityData>
 });
 
 /** The activity views worded by `strings`, made once per strings object (the host picks them). */
-export const activityViews: WordedViews<ActivityData> = oncePerStrings((strings) => ({
+const activityViews: WordedViews<ActivityData> = oncePerStrings((strings) => ({
   thumbnail: activityThumbnail(strings),
   full: activityFull(strings),
 }));

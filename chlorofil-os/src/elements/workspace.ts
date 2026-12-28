@@ -158,7 +158,7 @@ export const WORKSPACE_TAG = "chlorofil-workspace";
  * and shell options, `sandboxOrigin` (spec 02-card-types §5.3) and `assistant` (spec 08-assistant
  * §5).
  */
-export type WorkspaceOptions = Omit<BootOptions, "builtInTypes"> &
+type WorkspaceOptions = Omit<BootOptions, "builtInTypes"> &
   ShellOptions &
   AppHostOptions & { readonly assistant?: AssistantOptions };
 

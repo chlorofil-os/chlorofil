@@ -276,7 +276,7 @@ function tenantCommands(
  * Palette commands for multi-workspace (decision 108): "New workspace", "Switch to workspace ▸
  * <title>".
  */
-export function workspaceCommands(
+function workspaceCommands(
   directory: readonly WorkspaceEntry[] | undefined,
   activeId: WorkspaceId | null | undefined,
   query: string,
@@ -350,7 +350,7 @@ function templateCommands(
 }
 
 /** What the switcher's groups are built from: the query, its hits and commands, the workspace. */
-export interface SwitcherInput {
+interface SwitcherInput {
   readonly query: string;
   readonly hits: Hits;
   readonly commands: readonly PaletteCommand[];

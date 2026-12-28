@@ -98,7 +98,7 @@ export function summaryBadgeOf(summary: Summary, extra?: string): TemplateResult
 }
 
 /** What `cardLeading` shows besides the card. */
-export interface LeadingOptions {
+interface LeadingOptions {
   readonly number: string;
   readonly numberId?: string | undefined;
   readonly uid?: string | undefined;
@@ -172,7 +172,7 @@ export function childIconOf(
 }
 
 /** A click on a child's Open control: zooms in from the clicked element unless Open is refused. */
-export function openChild(shell: LitShell, child: ChildIcon, event: MouseEvent): void {
+function openChild(shell: LitShell, child: ChildIcon, event: MouseEvent): void {
   event.stopPropagation();
   if (child.openWhy !== null) return;
   const from = event.currentTarget instanceof Element ? event.currentTarget : undefined;

@@ -29,7 +29,7 @@ import { registerWordedViews, type WordedViews } from "@/shell-common/wordedView
 import { drawnView, oncePerStrings } from "./drawn";
 
 /** The tool approvals card's data: none; entries come from `ui.toolApprovals.list`. */
-export type ApprovalsData = Readonly<Record<string, never>>;
+type ApprovalsData = Readonly<Record<string, never>>;
 
 /** Tile body: names the tool approvals card. */
 const approvalsThumbnail = (strings: ShellStrings) =>
@@ -401,7 +401,7 @@ const approvalsFull = (strings: ShellStrings): CardView<FullContext<ApprovalsDat
 });
 
 /** The tool approvals views worded by `strings`, made once per strings object. */
-export const approvalsViews: WordedViews<ApprovalsData> = oncePerStrings((strings) => ({
+const approvalsViews: WordedViews<ApprovalsData> = oncePerStrings((strings) => ({
   thumbnail: approvalsThumbnail(strings),
   full: approvalsFull(strings),
 }));

@@ -91,7 +91,7 @@ export interface LineBox extends Box {
 }
 
 /** The reorder line's thickness in px (DS §3.11). */
-export const LINE_PX = 2;
+const LINE_PX = 2;
 
 /** Whether `b` sits beside `a` in the same row (overlapping vertically, apart horizontally). */
 function beside(a: Box, b: Box): boolean {

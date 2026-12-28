@@ -51,7 +51,7 @@ export function useInbox(model: InboxModel): Accessor<InboxState> {
 }
 
 /** The bell: the unread count, its label (the count in it) and the badge's text. */
-export interface Bell {
+interface Bell {
   readonly unread: Accessor<number>;
   readonly label: Accessor<string>;
   /** The badge's text; null without unread. */

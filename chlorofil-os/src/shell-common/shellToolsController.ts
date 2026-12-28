@@ -82,7 +82,7 @@ export interface ShellToolFiles {
   readonly pick: () => Promise<File | null>;
 }
 
-export interface ShellToolsOptions {
+interface ShellToolsOptions {
   readonly panel: PanelHost;
   /** The title targets of `ui.card.beginRename` (shell-common/cardActionsController.ts). */
   readonly titles: {

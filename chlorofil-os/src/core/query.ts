@@ -352,7 +352,7 @@ function same(a: JsonValue | undefined, b: JsonValue): boolean {
 }
 
 /** Whether `actual` passes `filter` (operand already evaluated), spec 04-facts-query §3.3. */
-export function passes(actual: JsonValue | undefined, filter: Filter): boolean {
+function passes(actual: JsonValue | undefined, filter: Filter): boolean {
   switch (filter.op) {
     case "eq":
       return same(actual, filter.value);
@@ -529,7 +529,7 @@ function grouped(tree: CardNode, items: readonly CardRead[], field: FieldRef): C
 }
 
 /** How a query run evaluates function references in filter operands (decision 160). */
-export interface QueryRun {
+interface QueryRun {
   /** The reading card's type policy. */
   readonly policy?: FunctionPolicy | undefined;
   /** The run's time (ISO); default the summary clock. */

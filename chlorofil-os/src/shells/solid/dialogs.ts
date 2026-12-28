@@ -94,7 +94,7 @@ export function toolConfirmText(shell: SolidShell, request: ConfirmRequest): Con
 }
 
 /** The Settings dialog of a card (spec 05-shell §4.4). */
-export interface CardSettingsState {
+interface CardSettingsState {
   readonly node: Accessor<CardNode | undefined>;
   readonly title: Accessor<string>;
   readonly rows: Accessor<SettingsRowModel[]>;
@@ -134,7 +134,7 @@ export function useCardSettings(shell: SolidShell, id: CardId): CardSettingsStat
 }
 
 /** The History dialog of a card (spec 07-commands §7.3, decision 162). */
-export interface HistoryState {
+interface HistoryState {
   readonly title: Accessor<string>;
   readonly subtree: Accessor<boolean>;
   readonly setSubtree: Setter<boolean>;
@@ -189,13 +189,13 @@ export function useHistory(shell: SolidShell, id: CardId): HistoryState {
 }
 
 /** A workspace being renamed or asked about: its id and title. */
-export interface WorkspaceRef {
+interface WorkspaceRef {
   readonly id: WorkspaceId;
   readonly title: string;
 }
 
 /** The Manage workspaces dialog (decision 108). */
-export interface ManageWorkspacesState {
+interface ManageWorkspacesState {
   readonly rows: Accessor<readonly WorkspaceRow[]>;
   readonly editing: Accessor<WorkspaceRef | null>;
   readonly setEditing: Setter<WorkspaceRef | null>;

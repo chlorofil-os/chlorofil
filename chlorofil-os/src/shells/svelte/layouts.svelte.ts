@@ -93,7 +93,7 @@ export function useLayoutSelection(
 }
 
 /** A selectable row's event attributes. */
-export interface RowEvents extends ContextMenuHandlers {
+interface RowEvents extends ContextMenuHandlers {
   readonly onfocus: (event: FocusEvent) => void;
 }
 
@@ -125,10 +125,10 @@ export function rowEvents(
 }
 
 /** A drop target's attributes and event attributes for a lane value or a day. */
-export type DropTargetAttrs = Record<string, unknown>;
+type DropTargetAttrs = Record<string, unknown>;
 
 /** The drop targets of a board or a calendar (spec 03-views §3.2). */
-export interface LayoutDrop {
+interface LayoutDrop {
   /** A drag starts on item `id` (a calendar item). */
   readonly start: (event: DragEvent, id: CardId) => void;
   /** A drag starts inside the layout: the item under it is the dragged card (a board's tile). */

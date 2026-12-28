@@ -196,7 +196,7 @@ function focusFirst(selector: string): boolean {
 }
 
 /** What a native shell's framework gives its model. */
-export interface NativeShellFramework {
+interface NativeShellFramework {
   /** Resolves once the framework has rendered the pending state changes (`nextTick`, `tick`). */
   readonly flush: () => Promise<void>;
 }

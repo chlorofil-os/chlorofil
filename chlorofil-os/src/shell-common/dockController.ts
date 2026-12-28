@@ -52,7 +52,7 @@ export interface DockFocus {
   readonly toTile: (id: CardId) => void;
 }
 
-export interface DockOptions {
+interface DockOptions {
   /** The panel state: its `wide` decides beside or overlay. */
   readonly panel: Pick<PanelState, "get" | "subscribe">;
   /** Absent: the controller moves no focus. */

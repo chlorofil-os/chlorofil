@@ -26,7 +26,7 @@ export function useFieldsForm(shell: SvelteShell, id: CardId): Current<readonly 
 }
 
 /** One row of the form: its shown value, the message under it and the commit. */
-export interface FieldRowState {
+interface FieldRowState {
   /** The draft while one is kept (typed, or refused), else the control's value. */
   readonly value: string | boolean;
   draft: string | boolean | null;

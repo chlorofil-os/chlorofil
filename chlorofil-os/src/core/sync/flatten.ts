@@ -10,7 +10,7 @@ import { jsonEqual } from "../jsonSchema";
 export type CardRecordFlat = CardSnapshot;
 
 /** Whether two cards carry the same meta stamps (decision 150). */
-export function sameStamps(a: CardStamps, b: CardStamps): boolean {
+function sameStamps(a: CardStamps, b: CardStamps): boolean {
   return (
     a.createdAt === b.createdAt &&
     a.createdBy === b.createdBy &&

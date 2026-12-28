@@ -85,10 +85,10 @@ export interface ControllerState<S> {
  * none). It runs on every start, so it brings the snapshot up to date with the store first
  * (`follow` does).
  */
-export type ControllerSetup<S> = (state: ControllerState<S>) => Stop | readonly Stop[] | undefined;
+type ControllerSetup<S> = (state: ControllerState<S>) => Stop | readonly Stop[] | undefined;
 
 /** A controller with its state handle, for the factory that adds the intent methods. */
-export interface ControllerParts<S> {
+interface ControllerParts<S> {
   readonly controller: Controller<S>;
   readonly state: ControllerState<S>;
 }

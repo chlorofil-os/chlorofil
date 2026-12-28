@@ -26,8 +26,6 @@ import type { BackendServices } from "@/core/browser/services";
 import { resultOutcome } from "@/core/refusal";
 import type { ServerActivityEntry } from "@/core/notifications";
 
-export type { ActivityEntry, ActivitySource, ActorKind } from "@/core";
-
 /** The actor of a local caller. */
 export function actorOf(caller: Caller): ActivityEntry["actor"] {
   const kind = callerKind(caller);
@@ -69,7 +67,7 @@ const HISTORY_OUTPUT = {
 } as const;
 
 /** The entries of a `workspace.history.list` result; none for an error. */
-export function historyEntries(result: ToolResult): ActivityEntry[] {
+function historyEntries(result: ToolResult): ActivityEntry[] {
   const content = result.structuredContent;
   if (result.isError || !conforms(HISTORY_OUTPUT, content)) return [];
   return content.entries.map((e) => ({
@@ -88,7 +86,7 @@ export function historyEntries(result: ToolResult): ActivityEntry[] {
  * This device's audit log as an activity source: `workspace.history.list` (caller `ui`), refreshed
  * after every call that recorded an audit entry (not after its own reads).
  */
-export function localActivity(registry: CommandRegistry): ActivitySource {
+function localActivity(registry: CommandRegistry): ActivitySource {
   return {
     list: (limit) =>
       Promise.resolve(
@@ -107,7 +105,7 @@ export function localActivity(registry: CommandRegistry): ActivitySource {
  * Undo of `entry` (`workspace.undo` with its `auditId`), caller `ui`; refused when it is not this
  * device's newest undoable change. Undefined for an entry without an audit id (a remote change).
  */
-export function undoEntry(
+function undoEntry(
   registry: CommandRegistry,
   entry: ActivityEntry,
 ): Promise<ToolResult> | undefined {
@@ -131,7 +129,7 @@ function toolTitle(registry: CommandRegistry, name: string): string | undefined 
  * card no longer here). Undo only on this device's newest undoable audit entry. Refreshed on each
  * `activity.appended` and after every audited call of this device.
  */
-export function serverActivity(
+function serverActivity(
   services: BackendServices,
   registry: CommandRegistry,
   store: WorkspaceStore,

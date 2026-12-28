@@ -30,7 +30,7 @@ import { workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
 /** What a dock's frame renders. */
-export interface DockState {
+interface DockState {
   readonly snapshot: DockSnapshot;
   /** The active card ID shown in the dock (`data-docked-card`), undefined when closed. */
   readonly dockedId: string | undefined;

@@ -78,7 +78,7 @@ export function toolConfirmText(shell: LitShell, request: ConfirmRequest): Confi
 }
 
 /** What a confirmation shows and does. */
-export interface ConfirmOptions {
+interface ConfirmOptions {
   readonly title: string;
   readonly message: string;
   readonly confirmLabel: string;

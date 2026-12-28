@@ -85,7 +85,7 @@ export function toolConfirmText(shell: VueShell, request: ConfirmRequest): Confi
 }
 
 /** The Settings dialog of a card (spec 05-shell §4.4). */
-export interface CardSettingsState {
+interface CardSettingsState {
   readonly node: ComputedRef<CardNode | undefined>;
   readonly title: ComputedRef<string>;
   readonly rows: ComputedRef<SettingsRowModel[]>;
@@ -119,7 +119,7 @@ export function useCardSettings(shell: VueShell, id: CardId): CardSettingsState 
 }
 
 /** The History dialog of a card (spec 07-commands §7.3, decision 162). */
-export interface HistoryState {
+interface HistoryState {
   readonly title: ComputedRef<string>;
   readonly subtree: Ref<boolean>;
   readonly entries: Readonly<Ref<readonly CardHistoryEntry[] | null>>;
@@ -171,13 +171,13 @@ export function useHistory(shell: VueShell, id: CardId): HistoryState {
 }
 
 /** A workspace being renamed or asked about: its id and title. */
-export interface WorkspaceRef {
+interface WorkspaceRef {
   readonly id: WorkspaceId;
   readonly title: string;
 }
 
 /** The Manage workspaces dialog (decision 108). */
-export interface ManageWorkspacesState {
+interface ManageWorkspacesState {
   readonly rows: Readonly<Ref<readonly WorkspaceRow[]>>;
   readonly editing: Ref<WorkspaceRef | null>;
   readonly creating: Ref<boolean>;

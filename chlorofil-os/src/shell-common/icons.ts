@@ -31,7 +31,7 @@ export function typeIconRef(node: CardNode): IconRef {
  * tile, 6×2 on a `wide` one (`cardIconGrid` widens by container query). With more children the
  * last cell says "+N more" instead.
  */
-export const ICON_CELLS: Readonly<Record<ThumbnailSize, number>> = {
+const ICON_CELLS: Readonly<Record<ThumbnailSize, number>> = {
   compact: 6,
   regular: 6,
   wide: 12,
@@ -42,7 +42,7 @@ export const ICON_CELLS: Readonly<Record<ThumbnailSize, number>> = {
  * apart) or a `table` (under its header) that fit a 320px tile's body; the last slot says "+N more"
  * when the children do not fit, as in the icon grid. Without a `ctx.tile` (`iconGridFit`).
  */
-export function previewSlots(preview: ChildPreview, size: ThumbnailSize): number {
+function previewSlots(preview: ChildPreview, size: ThumbnailSize): number {
   if (preview === "list") return 7;
   if (preview === "table") return 6;
   return ICON_CELLS[size];
@@ -51,7 +51,7 @@ export function previewSlots(preview: ChildPreview, size: ThumbnailSize): number
 /**
  * The custom property of the thumbnail icon grid's column count (`cardIconGrid`, `iconGridFit`).
  */
-export const ICON_COLUMNS_PROPERTY = "--chlorofil-icon-cols";
+const ICON_COLUMNS_PROPERTY = "--chlorofil-icon-cols";
 
 /**
  * An icon cell's box in a thumbnail (`cardIconCell` 80px wide, ≥ 76 in a narrow track; 84 high),
@@ -63,7 +63,7 @@ const ICON_CELL = { width: 76, height: 84, gap: 8 } as const;
 const PREVIEW_PITCH = 30;
 
 /** What a thumbnail's child preview shows: its slots and, for icons, the grid's columns. */
-export interface IconGridFit {
+interface IconGridFit {
   readonly slots: number;
   readonly columns?: number;
 }

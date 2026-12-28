@@ -62,7 +62,7 @@ export function revealOf(result: { readonly structuredContent?: unknown }): Card
 }
 
 /** The selector of a layout item's frame (spec 03-views §3): what a reveal focuses. */
-export function layoutItemSelector(id: CardId): string {
+function layoutItemSelector(id: CardId): string {
   return `[data-layout-item="${CSS.escape(id)}"]`;
 }
 

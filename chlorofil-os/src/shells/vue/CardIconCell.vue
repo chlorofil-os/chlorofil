@@ -34,7 +34,8 @@ import {
 import { typeIconRef } from "@/shell-common/icons";
 import { useTileDrag } from "./drag";
 import type { VueShell } from "./shell";
-import { type ChildIcon, openChild, summaryBadgeOf } from "./tiles";
+import { badgeOf } from "@/shell-common/typeEntries";
+import { type ChildIcon, openChild } from "./tiles";
 import { contextMenuHandlers } from "./toolbar";
 import Icon from "./Icon.vue";
 import IconViewHost from "./IconViewHost.vue";
@@ -48,7 +49,7 @@ const props = defineProps({
 });
 const { strings, chrome } = props.shell.context.config;
 const menuTriggers = contextMenuHandlers(props.shell, () => props.icon.node.id);
-const badge = computed(() => summaryBadgeOf(props.icon.summary));
+const badge = computed(() => badgeOf(props.icon.summary));
 const { movable, dragging, nesting, trashing, listeners } = useTileDrag(
   props.shell,
   () => props.icon.node.id,

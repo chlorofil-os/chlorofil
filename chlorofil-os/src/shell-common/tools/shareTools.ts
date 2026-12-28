@@ -14,12 +14,12 @@ import { CARD_ID, cardExists, DESTRUCTIVE, MUTATING, READ_ONLY } from "@/core/to
 import { viaBackend as shared } from "./backend";
 
 /** Who a grant is for: an email address, or a backend user id. */
-export type SharePrincipal =
+type SharePrincipal =
   | { readonly kind: "email"; readonly email: string }
   | { readonly kind: "user"; readonly id: string };
 
 /** What the share tools need from the shell: the dialog, and the adapter's share requests. */
-export interface ShareToolHooks {
+interface ShareToolHooks {
   readonly open: (cardId: CardId) => void;
   /** `POST …/grants` (upsert): the grant's id and role. */
   readonly grant: (

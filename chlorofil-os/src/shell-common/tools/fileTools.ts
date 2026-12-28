@@ -21,7 +21,7 @@ import type { BlobAccess } from "@/core/view";
 import { conforms } from "@/core/jsonSchema";
 
 /** What `ui.file.add` needs from the shell. */
-export interface FileToolHooks {
+interface FileToolHooks {
   /** The browser's file picker (a browser module); null when cancelled. */
   readonly pick: () => Promise<File | null>;
   /** The backend's blob store (`ctx.blobs`' shape); undefined while the mount has none. */

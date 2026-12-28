@@ -13,7 +13,7 @@ import { inlineTileText } from "@/shell-common/inlineTile";
 import type { VueShell } from "./shell";
 
 /** What the inline tile of a target shows. */
-export interface InlineTileState {
+interface InlineTileState {
   /** The target's resolution state: `ok`, `inBin`, `missing` or `noAccess`. */
   readonly state: ComputedRef<string>;
   /** The target's live title when it resolves, else the state's wording. */
