@@ -241,16 +241,21 @@ await block("U2", {}, async ({ page }) => {
 });
 
 /**
- * Serves the host entry `pattern` with its `const chrome = chromeAsked();` replaced by `chrome`.
+ * Serves the host entry `pattern` mounting with `chrome`: the React host's mount call or another
+ * host's `chromeAsked()` rewritten. An entry with neither is served as a module that throws.
  */
 const routeChrome = (pattern, chrome) => async (context) => {
   await context.route(pattern, async (route) => {
     const resp = await route.fetch();
-    const body = (await resp.text()).replace(
-      "const chrome = chromeAsked();",
-      `const chrome = ${J(chrome)};`,
-    );
-    await route.fulfill({ response: resp, body });
+    const text = await resp.text();
+    const body = text
+      .replace("const chrome = chromeAsked();", `const chrome = ${J(chrome)};`)
+      .replace(
+        "mountChlorofil(container, options)",
+        `mountChlorofil(container, { ...options, chrome: ${J(chrome)} })`,
+      );
+    const missed = `throw new Error("routeChrome: no mount text to rewrite");`;
+    await route.fulfill({ response: resp, body: body === text ? missed : body });
   });
 };
 /** The module URL pattern of shell `name`'s mount entry (test/e2e/hosts.mjs). */

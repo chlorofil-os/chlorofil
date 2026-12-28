@@ -276,24 +276,26 @@ job once the others pass.
   on the shell-common controllers through `bindings/vue.ts`, their logic in typed `.ts` modules
   beside them (`shell.ts` the shell model, `stage.ts`, `tiles.ts`, `views.ts`, `panel.ts`,
   `menu.ts` menus and menu buttons, `toolbar.ts` the card toolbar, Plus and card-menu entry points,
-  `workspaceMenu.ts`, `crumbs.ts` the breadcrumb, `switcher.ts` the quick switcher's rows,
-  `dialogs.ts` the dialogs drawn by `Dialogs.vue` (Settings, History, Manage workspaces),
-  `share.ts` the Share dialog, `fields.ts` the runtime field form, `notifications.ts` the
-  Notifications settings sheet, `dock.ts` the dock drawn by `DockedCard.vue` and the placeholder
+  `workspaceMenu.ts`, `crumbs.ts` the breadcrumb,
+  `dialogs.ts` the dialogs drawn by `Dialogs.vue`, `dock.ts` the dock drawn by `DockedCard.vue` and the placeholder
   tile, `layouts.ts` the layouts' selection, drop targets and table sort for
   `CardLayout.vue`, `drag.ts` card drag and drop on the drag controller for tiles, icon cells,
   the stage and dock bodies and crumbs, with `ReorderLine.vue` and `TrashDropOverlay.vue`,
   `notices.ts` the toast stack, bell and inbox of `ToastStack.vue`, `InboxButton.vue` and
   `InboxDialog.vue`; the shell model starts the shared key controller);
   `mountChlorofilVue` (`mount.ts`, in `@chlorofil-os/vue`); host page `test/e2e/fixtures/host/vue.html`.
-  The shell model and the framework-free menu entries and switcher rows are shared with the
-  Svelte shell in `shell-common/` (`nativeShell.ts`, `menuEntries.ts`, `switcherView.ts`).
+  What needs no framework is shared by the native shells in `shell-common/`: the shell model
+  (`nativeShell.ts`), menu entries (`menuEntries.ts`, `workspaceMenuEntries.ts`), switcher rows
+  (`switcherView.ts`), and the controllers of the card picker, Share, Manage workspaces, History,
+  field rows and Notification settings (`pickerController.ts`, `shareController.ts`,
+  `manageWorkspacesController.ts`, `historyController.ts`, `fieldRowController.ts`,
+  `notificationSettingsController.ts`, `channelsController.ts`).
 - `shells/svelte/` — the native Svelte shell: the Vue
   shell's parts as Svelte 5 runes components on the shell-common controllers through
   `bindings/svelte.ts`, their logic in typed `.svelte.ts` modules of the same names
   (`reactive.svelte.ts` the store and change reads, `stage`, `tiles`, `views`, `panel`, `menu`,
-  `toolbar`, `workspaceMenu`, `crumbs`, `dialogs`, `share`, `fields`, `notifications`, `dock`,
-  `layouts`, `drag`, `notices`, `banners`, `picker`, `motion`, `inlineTile`), `shell.ts` the
+  `toolbar`, `workspaceMenu`, `crumbs`, `dialogs`, `dock`,
+  `layouts`, `drag`, `notices`, `banners`, `motion`, `inlineTile`), `shell.ts` the
   shared shell model with Svelte's `tick`, `dom.ts` the `portal` attachment and style text;
   `mountChlorofilSvelte` (`mount.ts`, in `@chlorofil-os/svelte`); host page
   `test/e2e/fixtures/host/svelte.html`. `svelte.config.js` (app root) filters two warning families in
@@ -302,8 +304,8 @@ job once the others pass.
   as Solid `.tsx` components (compiled by `vite-plugin-solid` alone) on the shell-common
   controllers through `bindings/solid.ts`, their logic in plain `.ts` modules of the same names
   (`reactive.ts` the accessors and `watch`, `stage`, `tiles`, `views`, `panel`, `menu`, `toolbar`,
-  `workspaceMenu`, `crumbs`, `dialogs`, `share`, `fields`, `notifications`, `dock`, `layouts`,
-  `drag`, `notices`, `banners`, `picker`, `motion`, `inlineTile`), `shell.ts` the shared shell
+  `workspaceMenu`, `crumbs`, `dialogs`, `dock`, `layouts`,
+  `drag`, `notices`, `banners`, `motion`, `inlineTile`), `shell.ts` the shared shell
   model, `dom.tsx` `MovedInto`, `Keyed`, `KeyedFor` and style text; `mountChlorofilSolid`
   (`mount.ts`, in `@chlorofil-os/solid`); host page `test/e2e/fixtures/host/solid.html`.
 - `shells/lit/` — the native Lit shell: Lit components
