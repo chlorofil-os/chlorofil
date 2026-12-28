@@ -211,6 +211,7 @@ export function openHistoryDialog(
         error.textContent = refusalText(strings, entries);
         return;
       }
+      error.textContent = "";
       if (entries.length === 0) {
         list.replaceChildren(
           h("li", { class: "text-sm italic text-muted-foreground" }, strings.historyEmpty),

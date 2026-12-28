@@ -63,7 +63,11 @@ export function createHistoryController(
     patch(
       historyFailed(list)
         ? { error: refusalText(strings, list) }
-        : { rows: historyRows(registry, strings, cardId, list), empty: list.length === 0 },
+        : {
+            rows: historyRows(registry, strings, cardId, list),
+            empty: list.length === 0,
+            error: "",
+          },
     );
   };
   return {

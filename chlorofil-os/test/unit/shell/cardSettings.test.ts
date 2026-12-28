@@ -14,7 +14,7 @@ it("words the Close button with the shell's strings", () => {
   const { store, registry } = harness(build(["a", ROOT_ID]));
   const settings = createElement(CardSettings, {
     cardId: "a",
-    config: shellConfigOf(undefined, { close: "Schließen" }),
+    config: shellConfigOf({ strings: { close: "Schließen" } }),
     onClose: () => undefined,
   });
   const instances = { store, registry } as unknown as WorkspaceInstances;

@@ -162,6 +162,19 @@ describe("History (spec 07-commands §7.3)", () => {
     expect(history.snapshot().rows).toHaveLength(2);
   });
 
+  it("drops an old error once a read succeeds", async () => {
+    let answer = REFUSED;
+    const { shell } = shellOf(() => answer);
+    const history = createHistoryController(shell, "a");
+    history.start();
+    await flush();
+    expect(history.snapshot().error).not.toBe("");
+    answer = result({ entries: [] });
+    history.setSubtree(true);
+    await flush();
+    expect(history.snapshot()).toMatchObject({ empty: true, error: "" });
+  });
+
   it("shows why Restore was refused", async () => {
     const { shell } = shellOf(() => REFUSED);
     const history = createHistoryController(shell, "a");
