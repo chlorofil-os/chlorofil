@@ -100,7 +100,7 @@ export function drawShellDialogs(sources: DialogSources): () => void {
     shareFallback: (url) => openShareFallback(host, strings, url),
     share: (cardId) => {
       const { share } = sources;
-      return share ? openShareDialog(host, { store, registry, strings, share }, cardId) : null;
+      return share ? openShareDialog(host, context, share, cardId) : null;
     },
     settings: (id) =>
       openSettingsDialog(
