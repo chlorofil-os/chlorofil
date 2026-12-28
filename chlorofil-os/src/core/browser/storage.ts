@@ -71,6 +71,22 @@ function attempt<T>(fn: () => T): Promise<T> {
 }
 
 /**
+ * What `key` holds as `parse` reads it: `none` when nothing is stored, an error message when that is
+ * no JSON or not valid. Throws when storage itself cannot be read.
+ */
+function readItem<T>(key: string, none: T, parse: (value: unknown) => T | string): T | string {
+  const raw = localStorage.getItem(key);
+  if (raw === null) return none;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch (error) {
+    return messageOf(error);
+  }
+  return parse(value);
+}
+
+/**
  * localStorage adapter (spec 06-persistence-sync §1.1). `load` resolves a validated workspace, or
  * null when nothing is stored or the payload is invalid (spec 06-persistence-sync §2.1); it rejects
  * only when storage itself cannot be read (disabled, SecurityError). `save` writes synchronously
@@ -78,22 +94,11 @@ function attempt<T>(fn: () => T): Promise<T> {
  * is the workspace's (the local directory's `<prefix>:workspace:<id>`, or a fixed directory's own).
  */
 export function createLocalStorageAdapter(key: string): StorageAdapter {
-  /**
-   * The stored workspace, an error message if it is invalid, or null if nothing is stored.
-   * Throws when storage itself cannot be read.
-   */
-  const readStored = (): PersistedState | string | null => {
-    const raw = localStorage.getItem(key);
-    if (raw === null) return null;
-    let value: unknown;
-    try {
-      value = JSON.parse(raw);
-    } catch (error) {
-      return messageOf(error);
-    }
-    const result = parseWorkspace(value);
-    return result.ok ? result.state : result.error;
-  };
+  const readStored = () =>
+    readItem<PersistedState | null>(key, null, (value) => {
+      const result = parseWorkspace(value);
+      return result.ok ? result.state : result.error;
+    });
 
   return {
     load() {
@@ -148,17 +153,7 @@ export interface AuditStorage {
  */
 export function createLocalAuditStorage(key: string | (() => string)): AuditStorage {
   const keyNow = typeof key === "string" ? () => key : key;
-  const read = (): readonly AuditEntry[] | string => {
-    const raw = localStorage.getItem(keyNow());
-    if (raw === null) return [];
-    let value: unknown;
-    try {
-      value = JSON.parse(raw);
-    } catch (error) {
-      return messageOf(error);
-    }
-    return parseAuditLog(value);
-  };
+  const read = () => readItem<readonly AuditEntry[]>(keyNow(), [], parseAuditLog);
   return {
     load() {
       const entries = read();

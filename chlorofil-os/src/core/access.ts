@@ -14,13 +14,11 @@ import {
   type Role,
   type WorkspaceState,
 } from "./model";
-import { changedPath, hiddenPaths } from "./privatePaths";
+import { changedPath, hiddenPaths, RANK } from "./privatePaths";
 import { type Refusal, refuse } from "./refusal";
 import { getCardType } from "./registry";
 import { selectNode, selectParent, selectPath } from "./selectors";
 import type { WorkspaceAction } from "./workspace";
-
-const RANK: Readonly<Record<Role, number>> = { viewer: 1, editor: 2, owner: 3 };
 
 /** The spec 01-model §3 actions that change only this device's UI state, never a card. */
 const UI_ACTIONS = [
