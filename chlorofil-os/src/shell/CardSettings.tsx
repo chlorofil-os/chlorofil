@@ -63,7 +63,7 @@ export function CardSettings({
       ) : null}
       <div className="mt-6 flex justify-end">
         <Button ref={closeRef} onClick={onClose}>
-          Close
+          {strings.close}
         </Button>
       </div>
     </Modal>
