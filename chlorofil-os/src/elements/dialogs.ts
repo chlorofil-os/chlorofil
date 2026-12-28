@@ -61,7 +61,6 @@ export function drawShellDialogs(sources: DialogSources): () => void {
   const { context, host, dialogs, iconResolver } = sources;
   const { store, registry, config } = context;
   const { strings } = config;
-  const sheetSources = { store, registry, strings, iconResolver };
 
   const confirmImport = (pending: PendingImport): Modal => {
     if (sources.importAsNew) {
@@ -108,7 +107,7 @@ export function drawShellDialogs(sources: DialogSources): () => void {
         { store, registry, config, viewHost: sources.viewHost, iconResolver },
         id,
       ),
-    history: (id) => openHistoryDialog(host, sheetSources, id),
+    history: (id) => openHistoryDialog(host, context, id),
     picker: (request) => openPicker(host, context, iconResolver, request),
     sheet: (name) => {
       const { model } = sources.inbox.snapshot();
