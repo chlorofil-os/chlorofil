@@ -54,8 +54,8 @@ export function WorkspaceMenu(props: {
             label={strings.workspaceMenu}
             buttonClass="shrink-0"
             resolver={shell.iconResolver}
-            onPress={button.onClick}
-            on:keydown={button.onKeyDown}
+            onPress={button.click}
+            on:keydown={button.keydown}
           />
         }
       >
@@ -65,8 +65,8 @@ export function WorkspaceMenu(props: {
           aria-label={fill(strings.workspaceMenuOf, { title: rootTitle() })}
           title={rootTitle()}
           class={HEADER_CLASS}
-          on:click={button.onClick}
-          on:keydown={button.onKeyDown}
+          on:click={button.click}
+          on:keydown={button.keydown}
         >
           <span class="min-w-0 truncate">{rootTitle()}</span>
           <Icon

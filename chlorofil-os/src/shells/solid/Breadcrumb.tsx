@@ -92,8 +92,8 @@ export function Breadcrumb(props: {
                           aria-label={strings.showHiddenPath}
                           title={strings.showHiddenPath}
                           class={crumbMore}
-                          on:click={more.onClick}
-                          on:keydown={more.onKeyDown}
+                          on:click={more.click}
+                          on:keydown={more.keydown}
                         >
                           …
                         </button>

@@ -126,10 +126,10 @@ export class LitCardToolbar extends ShellElement {
       resolver: shell.iconResolver,
       attrs: many ? button.aria() : undefined,
       onPress: (event) => {
-        button.onClick(event);
+        button.click(event);
       },
       onKeyDown: (event) => {
-        if (many && !reason) button.onKeyDown(event);
+        if (many && !reason) button.keydown(event);
       },
     })}
     ${opened

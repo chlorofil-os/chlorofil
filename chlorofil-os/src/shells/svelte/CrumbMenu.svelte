@@ -31,8 +31,8 @@
     aria-label={label}
     title={label}
     class={crumbSeparator}
-    onclick={button.onClick}
-    onkeydown={button.onKeydown}
+    onclick={button.click}
+    onkeydown={button.keydown}
   >
     <Icon icon={chevron} px={12} resolver={shell.iconResolver} />
   </button>

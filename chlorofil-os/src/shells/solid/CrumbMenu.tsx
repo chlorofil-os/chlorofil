@@ -37,8 +37,8 @@ export function CrumbMenu(props: { shell: SolidShell; at: CrumbOwner | null }): 
               aria-label={label()}
               title={label()}
               class={crumbSeparator}
-              on:click={button.onClick}
-              on:keydown={button.onKeyDown}
+              on:click={button.click}
+              on:keydown={button.keydown}
             >
               <Icon icon={{ name: "chevron-right" }} px={12} resolver={shell.iconResolver} />
             </button>

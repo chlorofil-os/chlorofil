@@ -84,9 +84,9 @@ export function PopupMenu(props: PopupMenuProps): JSX.Element {
         popover="manual"
         {...attrs}
         class={menu.popupClass}
-        on:keydown={menu.onKeyDown}
-        on:pointermove={menu.onPointerMove}
-        on:click={menu.onClick}
+        on:keydown={menu.keydown}
+        on:pointermove={menu.pointermove}
+        on:click={menu.click}
       >
         <MenuEntries entries={props.entries} submenu={menu.submenu()} resolver={props.resolver} />
       </div>

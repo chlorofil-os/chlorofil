@@ -198,8 +198,8 @@ export class LitBreadcrumb extends ShellElement {
         aria-label=${label}
         title=${label}
         class=${crumbSeparator}
-        @click=${button.onClick}
-        @keydown=${button.onKeyDown}
+        @click=${button.click}
+        @keydown=${button.keydown}
       >
         ${iconSpan({ name: "chevron-right" }, 12, "", shell.iconResolver)}
       </button>
@@ -240,8 +240,8 @@ export class LitBreadcrumb extends ShellElement {
         aria-label=${strings.showHiddenPath}
         title=${strings.showHiddenPath}
         class=${crumbMore}
-        @click=${more.onClick}
-        @keydown=${more.onKeyDown}
+        @click=${more.click}
+        @keydown=${more.keydown}
       >
         …
       </button>

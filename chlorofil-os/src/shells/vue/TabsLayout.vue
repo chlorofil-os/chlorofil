@@ -171,8 +171,8 @@ const moreEntries = (): MenuEntry[] =>
           :aria-label="fill(strings.tabsMore, { n: overflow.length })"
           :data-tab-more="overflow.length"
           :class="tabMoreButton"
-          @click="moreButton.onClick"
-          @keydown="moreButton.onKeydown"
+          @click="moreButton.click"
+          @keydown="moreButton.keydown"
         >
           +{{ overflow.length }}
         </button>

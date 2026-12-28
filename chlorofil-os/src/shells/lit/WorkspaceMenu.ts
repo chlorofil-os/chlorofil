@@ -73,8 +73,8 @@ export class LitWorkspaceMenu extends ShellElement {
           aria-label=${fill(strings.workspaceMenuOf, { title: rootTitle })}
           title=${rootTitle}
           class=${HEADER_CLASS}
-          @click=${button.onClick}
-          @keydown=${button.onKeyDown}
+          @click=${button.click}
+          @keydown=${button.keydown}
         >
           <span class="min-w-0 truncate">${rootTitle}</span>
           ${iconSpan(
@@ -90,8 +90,8 @@ export class LitWorkspaceMenu extends ShellElement {
           buttonClass: "shrink-0",
           resolver: shell.iconResolver,
           attrs: { ...button.aria(), [WORKSPACE_MENU_BUTTON_ATTR]: "" },
-          onPress: button.onClick,
-          onKeyDown: button.onKeyDown,
+          onPress: button.click,
+          onKeyDown: button.keydown,
         });
     if (!opened) return trigger;
     const menu = workspaceMenuView(shell, this.statusId);

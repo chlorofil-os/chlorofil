@@ -31,10 +31,10 @@ const { button, many, entries } = useAddButton(
 const { open, opener, id, aria } = button;
 const menuAria = computed(() => (many.value ? aria.value : {}));
 const onClick = (event: MouseEvent) => {
-  if (!props.reason) button.onClick(event);
+  if (!props.reason) button.click(event);
 };
 const onKeydown = (event: KeyboardEvent) => {
-  if (many.value && !props.reason) button.onKeydown(event);
+  if (many.value && !props.reason) button.keydown(event);
 };
 </script>
 

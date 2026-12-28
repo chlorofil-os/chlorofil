@@ -31,10 +31,10 @@ export function AddButton(props: {
     (id) => props.onAdd?.(id),
   );
   const onClick = (event: MouseEvent) => {
-    if (!props.reason) button.onClick(event);
+    if (!props.reason) button.click(event);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (many() && !props.reason) button.onKeyDown(event);
+    if (many() && !props.reason) button.keydown(event);
   };
   const opened = () => {
     const focus = button.open();

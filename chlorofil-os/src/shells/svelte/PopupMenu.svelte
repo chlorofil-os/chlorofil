@@ -97,9 +97,9 @@
     popover="manual"
     {...attrs}
     class={menu.popupClass}
-    onkeydown={menu.onKeydown}
-    onpointermove={menu.onPointermove}
-    onclick={menu.onClick}
+    onkeydown={menu.keydown}
+    onpointermove={menu.pointermove}
+    onclick={menu.click}
     {@attach portal(host)}
     out:overlayExit|global
   >

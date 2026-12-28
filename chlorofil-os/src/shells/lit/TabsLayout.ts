@@ -278,8 +278,8 @@ export class LitTabsLayout extends ShellElement {
                     aria-label=${fill(strings.tabsMore, { n: overflow.length })}
                     data-tab-more=${overflow.length}
                     class=${tabMoreButton}
-                    @click=${this.more.onClick}
-                    @keydown=${this.more.onKeyDown}
+                    @click=${this.more.click}
+                    @keydown=${this.more.keydown}
                   >
                     +${overflow.length}
                   </button>

@@ -37,8 +37,8 @@ const chevron = { name: "chevron-right" };
       :aria-label="label"
       :title="label"
       :class="crumbSeparator"
-      @click="button.onClick"
-      @keydown="button.onKeydown"
+      @click="button.click"
+      @keydown="button.keydown"
     >
       <Icon :icon="chevron" :px="12" :resolver="shell.iconResolver" />
     </button>

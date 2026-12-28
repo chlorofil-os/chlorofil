@@ -169,8 +169,8 @@
           aria-label={fill(strings.tabsMore, { n: overflow.length })}
           data-tab-more={overflow.length}
           class={tabMoreButton}
-          onclick={moreButton.onClick}
-          onkeydown={moreButton.onKeydown}
+          onclick={moreButton.click}
+          onkeydown={moreButton.keydown}
         >
           +{overflow.length}
         </button>

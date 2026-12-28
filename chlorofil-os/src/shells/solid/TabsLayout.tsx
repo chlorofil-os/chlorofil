@@ -198,8 +198,8 @@ export function TabsLayout(props: {
               aria-label={fill(strings.tabsMore, { n: overflow().length })}
               data-tab-more={overflow().length}
               class={tabMoreButton}
-              on:click={moreButton.onClick}
-              on:keydown={moreButton.onKeyDown}
+              on:click={moreButton.click}
+              on:keydown={moreButton.keydown}
             >
               +{overflow().length}
             </button>

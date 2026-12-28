@@ -40,8 +40,8 @@
     aria-label={fill(strings.workspaceMenuOf, { title: rootTitle.current })}
     title={rootTitle.current}
     class={headerClass}
-    onclick={button.onClick}
-    onkeydown={button.onKeydown}
+    onclick={button.click}
+    onkeydown={button.keydown}
   >
     <span class="min-w-0 truncate">{rootTitle.current}</span>
     <Icon
@@ -59,8 +59,8 @@
     label={strings.workspaceMenu}
     buttonClass="shrink-0"
     resolver={shell.iconResolver}
-    onclick={button.onClick}
-    onkeydown={button.onKeydown}
+    onclick={button.click}
+    onkeydown={button.keydown}
   />
 {/if}
 {#if button.open && button.opener}

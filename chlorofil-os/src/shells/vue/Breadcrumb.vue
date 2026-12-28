@@ -75,8 +75,8 @@ const ringed = (id: string) => (id === highlightId.value ? nestRing : undefined)
             :aria-label="strings.showHiddenPath"
             :title="strings.showHiddenPath"
             :class="crumbMore"
-            @click="more.onClick"
-            @keydown="more.onKeydown"
+            @click="more.click"
+            @keydown="more.keydown"
           >
             …
           </button>

@@ -38,10 +38,10 @@
   const button = add.button;
   const menuAria = $derived(add.many ? button.aria : {});
   const onClick = (event: MouseEvent) => {
-    if (!reason) button.onClick(event);
+    if (!reason) button.click(event);
   };
   const onKeydown = (event: KeyboardEvent) => {
-    if (add.many && !reason) button.onKeydown(event);
+    if (add.many && !reason) button.keydown(event);
   };
 </script>
 
