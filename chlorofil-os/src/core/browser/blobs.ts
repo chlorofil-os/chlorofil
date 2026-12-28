@@ -14,7 +14,7 @@ import {
 import { messageOf, NOT_FOUND, type Refusal, refuse } from "../refusal";
 import { ProblemError } from "../sync/problem";
 import type { BlobAccess } from "../view";
-import { type HttpClient, problemOf } from "./httpClient";
+import { accepted, done, type HttpClient, jsonOf } from "./httpClient";
 
 /** `services.blobs`: the backend's blob store while it advertises L5. */
 export interface BlobsApi extends BlobStore {
@@ -53,24 +53,22 @@ export function createBlobsApi(client: HttpClient): BlobsApi {
       };
     },
     async upload(file) {
-      const res = await client.request("POST", `${client.wsPath}/blobs`, { body: file });
-      if (!res.ok) throw new ProblemError(await problemOf(res));
-      const info: unknown = await res.json();
+      const info = await jsonOf(
+        await client.request("POST", `${client.wsPath}/blobs`, { body: file }),
+      );
       if (!isBlobInfo(info)) {
         throw new ProblemError({ type: "about:blank", title: "Not a BlobInfo", status: 502 });
       }
       return info;
     },
     async read(id) {
-      const res = await client.request("GET", path(id));
-      if (!res.ok) throw new ProblemError(await problemOf(res));
-      return res.blob();
+      return (await accepted(await client.request("GET", path(id)))).blob();
     },
     url: (id) => `${client.base}${path(id)}`,
     async remove(id) {
       const res = await client.request("DELETE", path(id));
-      if (!res.ok && res.status !== 404) throw new ProblemError(await problemOf(res));
-      void res.body?.cancel();
+      if (res.status === 404) void res.body?.cancel();
+      else await done(res);
     },
   };
 }

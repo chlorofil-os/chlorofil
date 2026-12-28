@@ -8,7 +8,7 @@
  * (core/browser/syncTransport.ts) and the device cache (shadow, checkpoint, outbox, this device's
  * `ui`) through a `CacheStore`, one record each (core/sync/syncCache.ts, decision 268).
  */
-import { isPlainObject } from "../jsonSchema";
+import { isPlainObject, parseJson } from "../jsonSchema";
 import { type CardId, newId, ROOT_ID, type SyncConflict } from "../model";
 import { initialState, initialTree } from "../workspace";
 import { type CacheStore, createCacheMirror } from "./cache";
@@ -657,12 +657,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
    * and the pull meets the 410 `workspace-gone` (spec 06-persistence-sync §9.6, decision 321).
    */
   const onCard = (data: string, id: string) => {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(data);
-    } catch {
-      return;
-    }
+    const parsed = parseJson(data);
     const record = isPlainObject(parsed) ? parseRecord(parsed["data"]) : null;
     if (!record) return;
     if (record.id === ROOT_ID && isTombstone(record)) {

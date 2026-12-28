@@ -11,8 +11,7 @@ import { isPlainObject } from "../jsonSchema";
 import type { WriteMeta } from "../notifications";
 import type { DocumentTransport, Written } from "../sync/document";
 import type { Persisted } from "../sync/persisted";
-import { ProblemError } from "../sync/problem";
-import { backendLink, type HttpClient, problemOf } from "./httpClient";
+import { backendLink, type HttpClient, jsonOf, problemOf } from "./httpClient";
 
 const JOB_POLL_MS = 1000;
 /** Polls of an `importAsync` job before it counts as failed (about two minutes). */
@@ -92,8 +91,7 @@ export function createDocumentTransport(
       const res = await client.request("GET", path, { headers });
       if (res.status === 304) return "same";
       if (res.status === 404) return "missing";
-      if (!res.ok) throw new ProblemError(await problemOf(res));
-      return { body: (await res.json()) as unknown, etag: res.headers.get("ETag") };
+      return { body: await jsonOf(res), etag: res.headers.get("ETag") };
     },
     async putDocument(doc, etag) {
       const headers: Record<string, string> = etag

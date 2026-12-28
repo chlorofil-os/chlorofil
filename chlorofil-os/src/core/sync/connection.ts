@@ -8,6 +8,7 @@ import { type CardId, SAVED_STATUS, type SyncStatus } from "../model";
 import { messageOf } from "../refusal";
 import type { Persisted } from "./persisted";
 import { type Problem, ProblemError, retried } from "./problem";
+import { createRetry } from "./retry";
 
 const BACKOFF_MAX_MS = 60_000;
 const SIGN_IN_REQUIRED = "Sign in required";
@@ -80,19 +81,9 @@ export function createConnection(options: {
 }): Connection {
   let failure: Failure | null = null;
   let offline = false;
-  let attempt = 0;
   let lastSyncedAt: string | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const scheduleRetry = () => {
-    if (timer !== undefined) return;
-    const delay = Math.min(BACKOFF_MAX_MS, 1000 * 2 ** attempt) * (0.8 + Math.random() * 0.4);
-    attempt++;
-    timer = setTimeout(() => {
-      timer = undefined;
-      void options.reconnect();
-    }, delay);
-  };
+  const retry = createRetry(() => void options.reconnect(), BACKOFF_MAX_MS);
   const fail = (problem: Problem, write = false) => {
     const url = problem.status === 401 ? options.loginUrl() : undefined;
     const again = retried(problem.status);
@@ -101,12 +92,12 @@ export function createConnection(options: {
       ...(url ? { loginUrl: url } : {}),
       sticky: write && !again,
     };
-    if (again) scheduleRetry();
+    if (again) retry.schedule();
   };
   const goOffline = () => {
     offline = true;
     options.onOffline?.();
-    scheduleRetry();
+    retry.schedule();
   };
 
   return {
@@ -126,7 +117,7 @@ export function createConnection(options: {
     synced() {
       offline = false;
       if (!failure?.sticky) failure = null;
-      attempt = 0;
+      retry.reset();
       lastSyncedAt = new Date().toISOString();
       options.onSynced();
     },
@@ -134,8 +125,7 @@ export function createConnection(options: {
       if (failure?.sticky) failure = null;
     },
     retryNow() {
-      clearTimeout(timer);
-      timer = undefined;
+      retry.stop();
       void options.reconnect();
     },
     status(busy) {
