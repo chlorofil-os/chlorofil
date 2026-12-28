@@ -1,10 +1,4 @@
-/**
- * The workspace menu (spec 05-shell §1.2) every shell draws from one model: its groups and items
- * (`workspaceMenuGroups`) with their lucide icon names, Ctrl/Cmd hints and refusal reasons, the
- * choice groups Theme (Dark / Light) and Layout (Cards / Classic, absent when the developer locks
- * it), each item a registry call with caller `ui` that applies only when it is not already the
- * current choice, the two-column split and the save status line's icon.
- */
+/** The workspace menu (spec 05-shell §1.2) every shell draws from one model. */
 import {
   ASSISTANT_TYPE,
   type CardId,
@@ -32,106 +26,6 @@ import { fill, type ShellStrings } from "./strings";
 import { tenantChoices } from "./tenancy";
 import { openTemplates, templatesCall } from "./tools/templateTools";
 
-/** One radio item of a choice group: `tool` with `args` selects it. */
-interface MenuChoice<V extends string> {
-  readonly value: V;
-  readonly label: string;
-  readonly checked: boolean;
-  readonly tool: string;
-  readonly args: JsonObject;
-}
-
-/** A group of radio items under its label. */
-interface MenuChoiceGroup<V extends string> {
-  readonly key: "theme" | "layout";
-  readonly label: string;
-  readonly items: readonly MenuChoice<V>[];
-}
-
-/** The Theme group: Dark, Light and System, the chosen one checked. */
-function themeChoices(
-  strings: ShellStrings,
-  theme: ThemePreference,
-): MenuChoiceGroup<ThemePreference> {
-  const modes: readonly [ThemePreference, string][] = [
-    ["dark", strings.themeDark],
-    ["light", strings.themeLight],
-    ["system", strings.themeSystem],
-  ];
-  return {
-    key: "theme",
-    label: strings.themeGroup,
-    items: modes.map(([mode, label]) => ({
-      value: mode,
-      label,
-      checked: theme === mode,
-      tool: "ui.theme.set",
-      args: { mode },
-    })),
-  };
-}
-
-/** The Layout group: Cards and Classic, the current layout checked; `null` while locked. */
-function layoutChoices(
-  strings: ShellStrings,
-  current: ShellLayout,
-  options: LayoutOptions,
-): MenuChoiceGroup<ShellLayout> | null {
-  if (!options.userCanChange) return null;
-  const layouts: readonly [ShellLayout, string][] = [
-    ["cards", strings.layoutCards],
-    ["classic", strings.layoutClassic],
-  ];
-  return {
-    key: "layout",
-    label: strings.layoutGroup,
-    items: layouts.map(([layout, label]) => ({
-      value: layout,
-      label,
-      checked: current === layout,
-      tool: "ui.layout.set",
-      args: { layout },
-    })),
-  };
-}
-
-interface WorkspaceChoiceItem {
-  readonly id: WorkspaceId;
-  readonly label: string;
-  readonly checked: boolean;
-  readonly tool: string;
-  readonly args: JsonObject;
-}
-
-interface WorkspacesMenuGroup {
-  readonly key: "workspaces";
-  readonly label: string;
-  readonly items: readonly WorkspaceChoiceItem[];
-  readonly newWorkspaceLabel: string;
-  readonly manageWorkspacesLabel: string;
-}
-
-/** The Workspaces group: listed workspaces as radio items, plus New and Manage. */
-function workspacesChoices(
-  strings: ShellStrings,
-  directory: readonly WorkspaceEntry[],
-  activeId: WorkspaceId,
-): WorkspacesMenuGroup {
-  return {
-    key: "workspaces",
-    label: strings.workspacesGroup,
-    items: directory.map((entry) => ({
-      id: entry.id,
-      label: entry.title,
-      checked: entry.id === activeId,
-      tool: "workspace.directory.open",
-      args: { workspaceId: entry.id },
-    })),
-    newWorkspaceLabel: strings.newWorkspace,
-    manageWorkspacesLabel: strings.manageWorkspaces,
-  };
-}
-
 /** A group of the workspace menu (spec 05-shell §1.2). */
 export type WorkspaceMenuGroupKey =
   | "tenants"
@@ -158,13 +52,6 @@ export function workspaceMenuColumns<G>(groups: readonly G[], keyOf: (group: G) 
     groups.filter((group) => (keys as readonly string[]).includes(keyOf(group))),
   ).filter((column) => column.length > 0);
 }
-
-/** The lucide icon name of each theme choice (spec 05-shell §6.3); layouts have none. */
-const THEME_ICONS: Readonly<Record<ThemePreference, string>> = {
-  dark: "moon",
-  light: "sun",
-  system: "monitor",
-};
 
 /** The save status line's lucide icon name per state (spec 06-persistence-sync §1.1). */
 export const SYNC_STATUS_ICONS: Readonly<Record<SyncStatus["state"], string>> = {
@@ -229,16 +116,9 @@ interface WorkspaceMenuInput {
 }
 
 /**
- * The workspace menu's groups (spec 05-shell §1.2): with more than one tenant first Tenants
- * ("Tenants · {me.name}", one radio item per tenant, `workspace.tenant.open`, decision 317), then
- * Workspaces (each one, the active checked; "New workspace…", "Manage workspaces…"), then Navigate ("Jump to
- * card…", Show / Hide navigation panel, Templates, Activity, Notification settings while
- * `ui.notifications.open` is registered, Keyboard shortcuts), Theme, Layout (when the user may
- * change it), Data (Export, Export as Markdown, Import…) and, while `ui.assistant.open` is
- * registered, Assistant: a checkbox item, checked while an assistant card is docked, that opens it
- * (`ui.assistant.open`) or, checked, undocks that card (`ui.card.undock` with its `cardId`). Every registry item is disabled
- * with its tool's refusal while `canCall` refuses; a chosen radio item that is already current does
- * nothing.
+ * The workspace menu's groups (spec 05-shell §1.2); Tenants only with more than one (decision 317).
+ * Assistant undocks the docked assistant card while it is checked. Every registry item is disabled with
+ * its tool's refusal; choosing the current radio item does nothing.
  */
 export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGroup[] {
   const { registry, strings, workspaces } = input;
@@ -263,47 +143,45 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
   };
   const templates = templatesCall(input.tree());
   const assistantId = input.assistantOpen ? dockedOfType(input.tree(), ASSISTANT_TYPE) : undefined;
-  const radio =
-    (icons: Readonly<Partial<Record<string, string>>>) =>
-    (item: MenuChoice<string> | WorkspaceChoiceItem, key: string): WorkspaceMenuItem => {
-      const icon = icons[key];
-      return {
-        key,
-        label: item.label,
-        ...(icon ? { icon } : {}),
-        checked: item.checked,
-        disabledReason: toolReason(registry, strings, item.tool, item.args),
-        onSelect: () => {
-          if (!item.checked) call(item.tool, item.args);
-        },
-      };
-    };
+  const radio = (
+    key: string,
+    label: string,
+    checked: boolean,
+    name: string,
+    args: JsonObject,
+    icon?: string,
+  ): WorkspaceMenuItem => ({
+    key,
+    label,
+    ...(icon ? { icon } : {}),
+    checked,
+    disabledReason: toolReason(registry, strings, name, args),
+    onSelect: () => {
+      if (!checked) call(name, args);
+    },
+  });
   const workspaceGroup = (
     ws: NonNullable<WorkspaceMenuInput["workspaces"]>,
-  ): WorkspaceMenuGroup => {
-    const listed = workspacesChoices(strings, ws.directory, ws.active);
-    return {
-      key: listed.key,
-      label: listed.label,
-      items: [
-        ...listed.items.map((item) => radio({})(item, `ws-${item.id}`)),
-        {
-          key: "new-workspace",
-          label: listed.newWorkspaceLabel,
-          icon: "plus",
-          disabledReason: toolReason(registry, strings, "workspace.directory.create", {}),
-          onSelect: () => ws.manage(true),
-        },
-        {
-          key: "manage-workspaces",
-          label: listed.manageWorkspacesLabel,
-          icon: "settings",
-          disabledReason: null,
-          onSelect: () => ws.manage(false),
-        },
-      ],
-    };
-  };
+  ): WorkspaceMenuGroup => ({
+    key: "workspaces",
+    label: strings.workspacesGroup,
+    items: [
+      ...ws.directory.map(({ id, title }) =>
+        radio(`ws-${id}`, title, id === ws.active, "workspace.directory.open", { workspaceId: id }),
+      ),
+      {
+        ...tool("new-workspace", strings.newWorkspace, "plus", "workspace.directory.create"),
+        onSelect: () => ws.manage(true),
+      },
+      {
+        key: "manage-workspaces",
+        label: strings.manageWorkspaces,
+        icon: "settings",
+        disabledReason: null,
+        onSelect: () => ws.manage(false),
+      },
+    ],
+  });
   const tenantGroup = (ws: NonNullable<WorkspaceMenuInput["workspaces"]>): WorkspaceMenuGroup[] => {
     const tenants = tenantChoices(ws);
     if (!tenants) return [];
@@ -311,25 +189,12 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
       {
         key: "tenants",
         label: fill(strings.tenantsGroup, { name: ws.me.name }),
-        items: tenants.map((tenant) =>
-          radio({})(
-            {
-              id: tenant.id,
-              label: tenant.label,
-              checked: tenant.checked,
-              tool: "workspace.tenant.open",
-              args: { tenantId: tenant.id },
-            },
-            `tenant-${tenant.id}`,
-          ),
+        items: tenants.map(({ id, label, checked }) =>
+          radio(`tenant-${id}`, label, checked, "workspace.tenant.open", { tenantId: id }),
         ),
       },
     ];
   };
-  const choices = [
-    themeChoices(strings, input.theme),
-    layoutChoices(strings, input.layout, input.layoutOptions),
-  ].filter((group) => group !== null);
   return [
     ...(workspaces ? [...tenantGroup(workspaces), workspaceGroup(workspaces)] : []),
     {
@@ -366,11 +231,35 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
         tool("debug", strings.debugTitle, "bug", "ui.debug.open"),
       ],
     },
-    ...choices.map((group) => ({
-      key: group.key,
-      label: group.label,
-      items: group.items.map((item: MenuChoice<string>) => radio(THEME_ICONS)(item, item.value)),
-    })),
+    {
+      key: "theme",
+      label: strings.themeGroup,
+      items: (
+        [
+          ["dark", strings.themeDark, "moon"],
+          ["light", strings.themeLight, "sun"],
+          ["system", strings.themeSystem, "monitor"],
+        ] as const
+      ).map(([mode, label, icon]) =>
+        radio(mode, label, input.theme === mode, "ui.theme.set", { mode }, icon),
+      ),
+    },
+    ...(input.layoutOptions.userCanChange
+      ? [
+          {
+            key: "layout" as const,
+            label: strings.layoutGroup,
+            items: (
+              [
+                ["cards", strings.layoutCards],
+                ["classic", strings.layoutClassic],
+              ] as const
+            ).map(([layout, label]) =>
+              radio(layout, label, input.layout === layout, "ui.layout.set", { layout }),
+            ),
+          },
+        ]
+      : []),
     {
       key: "data",
       label: strings.dataGroup,

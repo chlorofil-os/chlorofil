@@ -1,11 +1,5 @@
 /**
- * The card menu's items (spec 05-shell §3) as every shell draws them: Open, Rename, Pin / Unpin,
- * Move up / Move down on Pinned rows, Dock to side / Undock (a shell with the dock), Copy link (at
- * L4 "Share…"), the Size submenu (decision 214: the `tiles.presets` the card may take, Reset to
- * default), Copy card ID (`chrome.cardIds`), Watch / Stop watching and "Watch subtree"
- * (shell-common/watches.ts), Move to…, Duplicate, Archive (under an archive owner, spec 05-shell
- * §4.7), History (spec 07-commands §7.3), Settings, Restore (a bin item, decision 188), Delete
- * ("Delete permanently" on a bin item). Framework-free: each item carries a lucide icon name, its
+ * The card menu's items (spec 05-shell §3) as every shell draws them. Framework-free: each item carries a lucide icon name, its
  * `canCall` reason and what choosing it does; the shell draws the menu (APG menu pattern).
  */
 import {
@@ -40,7 +34,7 @@ import {
   type WorkspaceState,
 } from "@/core";
 import type { WatchState } from "@/core/notifications";
-import { deleteToolFor, isHidden, openRefusal, toolReason } from "./controls";
+import { deleteToolFor, isHidden, refusalCode, toolReason } from "./controls";
 import { fill, type ShellStrings } from "./strings";
 import { bulkItems } from "./selection";
 import type { PickerRequest } from "./tools/ui";
@@ -160,6 +154,30 @@ const SHAPE_LABEL = {
   hexagon: "tileShapeHexagon",
 } as const satisfies Readonly<Record<TileShape, keyof ShellStrings>>;
 
+type ItemExtras = Partial<Omit<CardMenuItem, "kind" | "key" | "label">>;
+
+/** The item that calls `tool` with `args`, unless `extras` say what choosing it does. */
+type ItemMaker = (
+  key: string,
+  label: string,
+  tool: string,
+  args: JsonObject,
+  extras?: ItemExtras,
+) => CardMenuItem;
+
+function itemMaker(registry: CommandRegistry, strings: ShellStrings): ItemMaker {
+  return (key, label, tool, args, extras) => ({
+    kind: "item",
+    key,
+    label,
+    disabledReason: toolReason(registry, strings, tool, args),
+    onSelect: () => void registry.callTool(tool, args, "ui"),
+    ...extras,
+  });
+}
+
+const separator = (key: string): CardMenuEntry => ({ kind: "separator", key });
+
 /**
  * The Size submenu of `input.node` (decision 214, spec 05-shell §3.1): one `menuitemradio` per
  * `tiles.presets` entry the card may take (within its type's `tileSpans` and the container's, the
@@ -174,12 +192,7 @@ const SHAPE_LABEL = {
  * `resizable: false`, or its parent's grid does not honour spans (`scope`, the docked scope,
  * `spans: "off"`). A refusal of the reset call (a locked card) disables the item with its reason.
  */
-function sizeItem(
-  input: CardMenuInput,
-  binned: boolean,
-  reason: (tool: string, args: JsonObject) => string | null,
-  call: (tool: string, args: JsonObject) => void,
-): CardMenuEntry[] {
+function sizeItem(input: CardMenuInput, binned: boolean, item: ItemMaker): CardMenuEntry[] {
   const { strings, tree, node, tiles, docked } = input;
   if (!tiles?.resize.menu || binned) return [];
   const parent = selectParent(tree, node.id);
@@ -199,67 +212,54 @@ function sizeItem(
   if (presets.length === 0) return [];
   const cardId = node.id;
   const breakpoint = gridBreakpoint(tiles, grid);
-  const at: JsonObject = responsive ? { breakpoint } : {};
+  const at: JsonObject = { cardId, ...(responsive ? { breakpoint } : {}) };
+  const setTile = (key: string, label: string, args: JsonObject, extras?: ItemExtras) =>
+    item(key, label, "workspace.card.setTile", { ...at, ...args }, extras);
   const current = resolveTileSpan(node, def, tiles, grid);
   const layer = tiles.storage === "card" ? node.tile : grid.options?.childSpans?.[cardId];
   const overridden =
     isTileSpan(layer) && (breakpoint === BASE_BREAKPOINT || layer.bp?.[breakpoint] !== undefined);
-  const entries: CardMenuEntry[] = presets.map((preset, i) => {
-    const args = { cardId, cols: preset.cols, rows: preset.rows, ...at };
-    return {
-      kind: "item",
-      key: `size-${i}`,
-      label: preset.label,
-      description: fill(strings.tileSpanLine, { cols: preset.cols, rows: preset.rows }),
-      role: "menuitemradio",
-      checked: sameSpan(preset, current),
-      disabledReason: reason("workspace.card.setTile", args),
-      onSelect: () => call("workspace.card.setTile", args),
-    };
-  });
-  if (overridden) {
-    const args = { cardId, ...at };
-    entries.push(
-      { kind: "separator", key: "size-s" },
-      {
-        kind: "item",
-        key: "size-reset",
-        label: strings.tileSizeReset,
-        disabledReason: reason("workspace.card.setTile", args),
-        onSelect: () => call("workspace.card.setTile", args),
-      },
-    );
-  }
   const shapes = tileShapesOf(def);
-  if (shapes.length > 1) {
-    const shape = resolveTileShape(node, def, tiles, grid);
-    entries.push(
-      { kind: "separator", key: "shape-s" },
-      ...shapes.map((s): CardMenuEntry => {
-        const args = { cardId, shape: s, ...at };
-        return {
-          kind: "item",
-          key: `shape-${s}`,
-          label: strings[SHAPE_LABEL[s]],
-          role: "menuitemradio",
-          checked: s === shape,
-          disabledReason: reason("workspace.card.setTile", args),
-          onSelect: () => call("workspace.card.setTile", args),
-        };
-      }),
-    );
-  }
+  const shape = resolveTileShape(node, def, tiles, grid);
+  const entries: CardMenuEntry[] = [
+    ...presets.map((preset, i) => {
+      const span = { cols: preset.cols, rows: preset.rows };
+      return setTile(`size-${i}`, preset.label, span, {
+        description: fill(strings.tileSpanLine, span),
+        role: "menuitemradio",
+        checked: sameSpan(preset, current),
+      });
+    }),
+    ...(overridden ? [separator("size-s"), setTile("size-reset", strings.tileSizeReset, {})] : []),
+    ...(shapes.length > 1
+      ? [
+          separator("shape-s"),
+          ...shapes.map((s) =>
+            setTile(
+              `shape-${s}`,
+              strings[SHAPE_LABEL[s]],
+              { shape: s },
+              {
+                role: "menuitemradio",
+                checked: s === shape,
+              },
+            ),
+          ),
+        ]
+      : []),
+  ];
   return [
-    {
-      kind: "item",
-      key: "size",
-      label: strings.tileSize,
-      icon: "scaling",
-      ...(responsive ? { description: strings.tileSizeForWidth } : {}),
-      disabledReason: reason("workspace.card.setTile", { cardId, ...at }),
-      submenu: { label: fill(strings.tileSizeOf, { title: node.title }), entries },
-      onSelect: () => undefined,
-    },
+    setTile(
+      "size",
+      strings.tileSize,
+      {},
+      {
+        icon: "scaling",
+        ...(responsive ? { description: strings.tileSizeForWidth } : {}),
+        submenu: { label: fill(strings.tileSizeOf, { title: node.title }), entries },
+        onSelect: () => undefined,
+      },
+    ),
   ];
 }
 
@@ -277,155 +277,108 @@ function tidy(entries: readonly CardMenuEntry[]): CardMenuEntry[] {
 }
 
 /**
- * The card menu of `input.node`. Every item is a registry call with caller `ui` or one of
- * `actions`; an item whose `canCall` fails is disabled with the reason (decision 67a), or left
- * out when the card's type never allows it or says to hide it (67b, 67c), or when Move to… or
- * Duplicate is refused with a permanent placement code (decision 95; Duplicate refused
- * `parentFull` or `singletonExists` stays, disabled). "Dock to side" (and "Dock to bottom" in a
- * shell with the bottom slot) is left out for a card with
- * `canDock` off; on the docked card it reads "Undock". Size follows Dock (`sizeItem`). The card
- * type's (and the app's) menu entries are group 5 (spec 05-shell §3.1, §4.11). A separator never
- * starts or ends the list or doubles up.
+ * The card menu of `input.node` (spec 05-shell §3). An item whose `canCall` fails is disabled with
+ * the reason (decision 67a), or left out when the card's type never allows it or says to hide it
+ * (67b, 67c), or when Move to… or Duplicate is refused with a permanent placement code (decision
+ * 95; Duplicate refused `parentFull` or `singletonExists` stays, disabled). The dock items are left
+ * out for a card with `canDock` off. A separator never starts or ends the list or doubles up.
  */
 export function cardMenuEntries(input: CardMenuInput, actions: CardMenuActions): CardMenuEntry[] {
   const { registry, strings, tree, node, focusId, pinned, pinnedRow, docked } = input;
   const { bottomDocked } = input;
   const cardId = node.id;
-  const reason = (tool: string, args: JsonObject) => toolReason(registry, strings, tool, args);
-  const call = (tool: string, args: JsonObject = {}) => void registry.callTool(tool, args, "ui");
+  const item = itemMaker(registry, strings);
   const pinIndex = pinned.indexOf(cardId);
   const binned = !!selectInBin(tree, cardId);
-  const movePin = (index: number): CardMenuEntry[] => {
-    const args = { cardId, index };
-    const up = index < pinIndex;
-    return [
-      {
-        kind: "item",
-        key: up ? "up" : "down",
-        label: up ? strings.moveUp : strings.moveDown,
-        icon: up ? "arrow-up" : "arrow-down",
-        disabledReason: reason("ui.pins.move", args),
-        onSelect: () => call("ui.pins.move", args),
-      },
-    ];
+
+  const dockItem = (bottom: boolean): CardMenuEntry[] => {
+    const held = bottom ? bottomDocked : docked;
+    if (held === undefined) return [];
+    const key = bottom ? "dockBottom" : "dock";
+    const args = bottom ? { cardId, position: "bottom" } : { cardId };
+    if (held === cardId) {
+      const icon = bottom ? "panel-bottom-close" : "panel-right-close";
+      return [item(key, strings.undock, "ui.card.undock", args, { icon })];
+    }
+    if (!capabilitiesOf(node).canDock || cardId === ROOT_ID) return [];
+    const label = bottom ? strings.dockToBottom : strings.dockToSide;
+    const icon = bottom ? "panel-bottom" : "panel-right";
+    return [item(key, label, "ui.card.dock", args, { icon })];
   };
-
-  const dockItem: CardMenuEntry[] =
-    docked === undefined
-      ? []
-      : docked === cardId
-        ? [
-            {
-              kind: "item",
-              key: "dock",
-              label: strings.undock,
-              icon: "panel-right-close",
-              disabledReason: reason("ui.card.undock", { cardId }),
-              onSelect: () => call("ui.card.undock", { cardId }),
-            },
-          ]
-        : capabilitiesOf(node).canDock && cardId !== ROOT_ID
-          ? [
-              {
-                kind: "item",
-                key: "dock",
-                label: strings.dockToSide,
-                icon: "panel-right",
-                disabledReason: reason("ui.card.dock", { cardId }),
-                onSelect: () => call("ui.card.dock", { cardId }),
-              },
-            ]
-          : [];
-
-  const bottomArgs = { position: "bottom" } as const;
-  const bottomItem: CardMenuEntry[] =
-    bottomDocked === undefined
-      ? []
-      : bottomDocked === cardId
-        ? [
-            {
-              kind: "item",
-              key: "dockBottom",
-              label: strings.undock,
-              icon: "panel-bottom-close",
-              disabledReason: reason("ui.card.undock", { cardId, ...bottomArgs }),
-              onSelect: () => call("ui.card.undock", { cardId, ...bottomArgs }),
-            },
-          ]
-        : capabilitiesOf(node).canDock && cardId !== ROOT_ID
-          ? [
-              {
-                kind: "item",
-                key: "dockBottom",
-                label: strings.dockToBottom,
-                icon: "panel-bottom",
-                disabledReason: reason("ui.card.dock", { cardId, ...bottomArgs }),
-                onSelect: () => call("ui.card.dock", { cardId, ...bottomArgs }),
-              },
-            ]
-          : [];
 
   const all: CardMenuEntry[] = [
     ...(cardId === focusId
       ? []
       : [
-          {
-            kind: "item",
-            key: "open",
-            label: docked === cardId || bottomDocked === cardId ? strings.showInDock : strings.open,
-            icon: "maximize-2",
-            disabledReason: openRefusal(node, reason),
-            onSelect: () => actions.open(cardId),
-          } satisfies CardMenuEntry,
-          { kind: "separator", key: "s1" } satisfies CardMenuEntry,
+          item(
+            "open",
+            docked === cardId || bottomDocked === cardId ? strings.showInDock : strings.open,
+            "workspace.nav.focus",
+            { cardId, open: true },
+            { icon: "maximize-2", onSelect: () => actions.open(cardId) },
+          ),
+          separator("s1"),
         ]),
-    {
-      kind: "item",
-      key: "rename",
-      label: strings.rename,
-      icon: "pencil",
-      disabledReason: reason("ui.card.beginRename", { cardId }),
-      onSelect: () => actions.beginRename(cardId),
-    },
+    item(
+      "rename",
+      strings.rename,
+      "ui.card.beginRename",
+      { cardId },
+      {
+        icon: "pencil",
+        onSelect: () => actions.beginRename(cardId),
+      },
+    ),
     pinIndex === -1
-      ? {
-          kind: "item",
-          key: "pin",
-          label: strings.pinToPanel,
-          icon: "pin",
-          disabledReason: reason("ui.pins.add", { cardId }),
-          onSelect: () => call("ui.pins.add", { cardId }),
-        }
-      : {
-          kind: "item",
-          key: "pin",
-          label: strings.unpinFromPanel,
-          icon: "pin-off",
-          disabledReason: reason("ui.pins.remove", { cardId }),
-          onSelect: () => call("ui.pins.remove", { cardId }),
-        },
-    ...(pinnedRow && pinIndex !== -1 ? [...movePin(pinIndex - 1), ...movePin(pinIndex + 1)] : []),
-    ...dockItem,
-    ...bottomItem,
-    ...sizeItem(input, binned, reason, call),
-    { kind: "separator", key: "s2" },
+      ? item("pin", strings.pinToPanel, "ui.pins.add", { cardId }, { icon: "pin" })
+      : item("pin", strings.unpinFromPanel, "ui.pins.remove", { cardId }, { icon: "pin-off" }),
+    ...(pinnedRow && pinIndex !== -1
+      ? [
+          item(
+            "up",
+            strings.moveUp,
+            "ui.pins.move",
+            { cardId, index: pinIndex - 1 },
+            {
+              icon: "arrow-up",
+            },
+          ),
+          item(
+            "down",
+            strings.moveDown,
+            "ui.pins.move",
+            { cardId, index: pinIndex + 1 },
+            {
+              icon: "arrow-down",
+            },
+          ),
+        ]
+      : []),
+    ...dockItem(false),
+    ...dockItem(true),
+    ...sizeItem(input, binned, item),
+    separator("s2"),
     input.shareOpens
-      ? {
-          kind: "item",
-          key: "link",
-          label: strings.shareMenu,
-          icon: "share-2",
-          disabledReason: reason("ui.share.open", { cardId }),
-          onSelect: () => actions.openShare(cardId),
-        }
-      : {
-          kind: "item",
-          key: "link",
-          label: strings.copyLink,
-          icon: "link",
-          disabledReason: reason("workspace.share.copyLink", { cardId }),
-          onSelect: () => actions.share(cardId),
-        },
+      ? item(
+          "link",
+          strings.shareMenu,
+          "ui.share.open",
+          { cardId },
+          {
+            icon: "share-2",
+            onSelect: () => actions.openShare(cardId),
+          },
+        )
+      : item(
+          "link",
+          strings.copyLink,
+          "workspace.share.copyLink",
+          { cardId },
+          {
+            icon: "link",
+            onSelect: () => actions.share(cardId),
+          },
+        ),
     ...(input.cardIdShown
       ? [
           {
@@ -439,106 +392,90 @@ export function cardMenuEntries(input: CardMenuInput, actions: CardMenuActions):
         ]
       : []),
     ...watchItems(registry, strings, node, input.watches).map(
-      (item): CardMenuEntry => ({
-        kind: "item",
-        key: `watch-${item.key}`,
-        label: item.label,
-        icon: item.key === "subtree" ? "list-tree" : item.args["watching"] ? "eye" : "eye-off",
-        role: item.role,
-        ...(item.checked === undefined ? {} : { checked: item.checked }),
-        disabledReason: reason(WATCH_TOOL, item.args),
-        onSelect: () => call(WATCH_TOOL, item.args),
-      }),
+      ({ key, label, role, checked, args }) =>
+        item(`watch-${key}`, label, WATCH_TOOL, args, {
+          icon: key === "subtree" ? "list-tree" : args["watching"] ? "eye" : "eye-off",
+          role,
+          ...(checked === undefined ? {} : { checked }),
+        }),
     ),
-    { kind: "separator", key: "s3" },
-    {
-      kind: "item",
-      key: "move",
-      label: strings.moveTo,
-      icon: "move",
-      disabledReason: reason("ui.movePicker.open", { cardId }),
-      onSelect: () => actions.openPicker({ mode: "move", cardId }),
-    },
-    {
-      kind: "item",
-      key: "duplicate",
-      label: strings.duplicate,
-      icon: "copy",
-      modKey: "D",
-      disabledReason: reason("workspace.card.copy", { cardId }),
-      onSelect: () => actions.duplicate(cardId),
-    },
+    separator("s3"),
+    item(
+      "move",
+      strings.moveTo,
+      "ui.movePicker.open",
+      { cardId },
+      {
+        icon: "move",
+        onSelect: () => actions.openPicker({ mode: "move", cardId }),
+      },
+    ),
+    item(
+      "duplicate",
+      strings.duplicate,
+      "workspace.card.copy",
+      { cardId },
+      {
+        icon: "copy",
+        modKey: "D",
+        onSelect: () => actions.duplicate(cardId),
+      },
+    ),
     ...(selectArchiveOwner(tree, cardId)
       ? [
-          {
-            kind: "item",
-            key: "archive",
-            label: strings.archive,
-            icon: "archive",
-            disabledReason: reason("workspace.card.archive", { cardId }),
-            onSelect: () => call("workspace.card.archive", { cardId }),
-          } satisfies CardMenuEntry,
+          item(
+            "archive",
+            strings.archive,
+            "workspace.card.archive",
+            { cardId },
+            { icon: "archive" },
+          ),
         ]
       : []),
-    { kind: "separator", key: "s6" },
-    ...menuEntries(registry, strings, tree, node, selectSummary(tree, cardId)).map(
-      (entry): CardMenuEntry => ({
-        kind: "item",
-        key: `type-${entry.key}`,
-        label: entry.label,
+    separator("s6"),
+    ...menuEntries(registry, strings, tree, node, selectSummary(tree, cardId)).map((entry) =>
+      item(`type-${entry.key}`, entry.label, entry.tool, entry.args, {
         icon: "zap",
         iconRef: entry.icon,
-        disabledReason: entry.disabledReason,
-        onSelect: () => call(entry.tool, entry.args),
       }),
     ),
-    { kind: "separator", key: "s5" },
-    {
-      kind: "item",
-      key: "history",
-      label: strings.history,
-      icon: "history",
-      disabledReason: reason("workspace.card.history", { cardId }),
-      onSelect: () => actions.openHistory(cardId),
-    },
-    {
-      kind: "item",
-      key: "settings",
-      label: strings.settings,
-      icon: "settings",
-      disabledReason: reason("ui.settings.open", { cardId }),
-      onSelect: () => actions.openSettings(cardId),
-    },
-    { kind: "separator", key: "s4" },
+    separator("s5"),
+    item(
+      "history",
+      strings.history,
+      "workspace.card.history",
+      { cardId },
+      {
+        icon: "history",
+        onSelect: () => actions.openHistory(cardId),
+      },
+    ),
+    item(
+      "settings",
+      strings.settings,
+      "ui.settings.open",
+      { cardId },
+      {
+        icon: "settings",
+        onSelect: () => actions.openSettings(cardId),
+      },
+    ),
+    separator("s4"),
     ...(binned
-      ? [
-          {
-            kind: "item",
-            key: "restore",
-            label: strings.restore,
-            icon: "undo-2",
-            disabledReason: reason("workspace.card.restore", { cardId }),
-            onSelect: () => call("workspace.card.restore", { cardId }),
-          } satisfies CardMenuEntry,
-        ]
+      ? [item("restore", strings.restore, "workspace.card.restore", { cardId }, { icon: "undo-2" })]
       : []),
-    {
-      kind: "item",
-      key: "delete",
-      label: binned ? strings.deletePermanently : strings.deleteCard,
-      icon: "trash-2",
-      disabledReason: reason(deleteToolFor(tree, cardId), { cardId }),
-      onSelect: () => actions.requestDelete(cardId),
-    },
+    item(
+      "delete",
+      binned ? strings.deletePermanently : strings.deleteCard,
+      deleteToolFor(tree, cardId),
+      { cardId },
+      { icon: "trash-2", onSelect: () => actions.requestDelete(cardId) },
+    ),
   ];
 
-  const codeOf = (tool: string): RefusalCode | undefined => {
-    const allowed = registry.checkCall(tool, { cardId }, "ui");
-    return allowed === true ? undefined : allowed.code;
-  };
   const codes: Readonly<Record<string, RefusalCode | undefined>> = {
-    move: codeOf("ui.movePicker.open"),
-    duplicate: codeOf("workspace.card.copy"),
+    move: refusalCode(registry, "ui.movePicker.open", { cardId }),
+    duplicate: refusalCode(registry, "workspace.card.copy", { cardId }),
   };
   return tidy(
     all.filter((entry) => {

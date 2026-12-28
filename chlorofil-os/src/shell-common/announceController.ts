@@ -1,15 +1,6 @@
 /**
- * The polite live region's controller (spec 05-shell §6.1, §4.6, §5, 06-persistence-sync §1.1,
- * plan decisions 222, 229), for every shell, worded by shell-common/announce.ts. `announce(text)`
- * puts `text` in the region; the same text again gets a trailing NBSP toggled, so a repeated
- * message is read again. While started, it routes every finished registry call
- * (`onToolCalled`): a call the card actions handle themselves (a `ui` add revealing its card)
- * first; "Undid …" (a refused undo is a warning toast); each assistant write ("Assistant: <tool>
- * <target>"); a trash, archive, move, copy or history restore from the UI as a success toast with
- * Undo; any other call's sentence (pins, a sibling step at either end, a refused move, restore,
- * permanent deletes). It also announces "Opened <title>, level n" on every focus change, the
- * cards purged at boot (on each start), failed `onDelete` hooks, sync status transitions into
- * offline, conflict and error, and each workspace switch.
+ * The polite live region (spec 05-shell §6.1) for every shell, worded by shell-common/announce.ts. The
+ * same text again gets a trailing NBSP toggled, so a repeated message is read again.
  */
 import { onDeleteHookFailed, type ToolCall, watch, type WorkspacesHandle } from "@/core";
 import {
@@ -47,6 +38,11 @@ export interface AnnounceController extends Controller<AnnounceSnapshot> {
 
 const SILENT: AnnounceSnapshot = { text: "" };
 
+const STEP_ANNOUNCEMENTS: Readonly<Partial<Record<string, typeof undoAnnouncement>>> = {
+  "workspace.undo": undoAnnouncement,
+  "workspace.redo": redoAnnouncement,
+};
+
 export function createAnnounceController(
   shell: ShellContext,
   options: AnnounceOptions,
@@ -81,16 +77,11 @@ export function createAnnounceController(
   function routeCall(call: ToolCall): void {
     if (options.toolCalled?.(call)) return;
     const { detail, result } = call;
-    if (detail.tool === "workspace.undo") {
-      const undo = undoAnnouncement(strings, detail.isError, result);
-      if (undo.refused) notify(registry, "warning", undo.text);
-      else announce(undo.text);
-      return;
-    }
-    if (detail.tool === "workspace.redo") {
-      const redo = redoAnnouncement(strings, detail.isError, result);
-      if (redo.refused) notify(registry, "warning", redo.text);
-      else announce(redo.text);
+    const step = STEP_ANNOUNCEMENTS[detail.tool];
+    if (step) {
+      const { text, refused } = step(strings, detail.isError, result);
+      if (refused) notify(registry, "warning", text);
+      else announce(text);
       return;
     }
     const tree = store.getState().tree;

@@ -8,7 +8,7 @@
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { Notice } from "@/core/model";
 import { refuse } from "@/core/refusal";
-import { CARD_ID, commit, MUTATING } from "@/core/tools/common";
+import { CARD_ID, commit, MUTATING, NO_ARGS } from "@/core/tools/common";
 
 /** `structuredContent` of `ui.notify`: the new notice's id. */
 const NOTIFY_OUTPUT = {
@@ -152,7 +152,7 @@ function sheetTool(
     name,
     title,
     description,
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    inputSchema: NO_ARGS,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
     exposedTo: ["ui"],
     sync: true,

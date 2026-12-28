@@ -25,7 +25,6 @@ import {
   type Summary,
   type SummaryTone,
 } from "@/core";
-import { matchText } from "@/core/search";
 import { refusalText, type ShellStrings } from "./strings";
 
 /** One resolved entry: what it shows and the `ui` call it makes. */
@@ -191,35 +190,26 @@ export function menuEntries(
 }
 
 /**
- * The palette's type entries for the focused card (spec 05-shell §7, §4.11) matching `query` (all
- * for an empty one), enabled only: a command the palette lists is one `canCall` takes.
+ * The palette's type entries for the focused card (spec 05-shell §7, §4.11), enabled only: a
+ * command the palette lists is one `canCall` takes.
  */
 export function paletteEntries(
   registry: CommandRegistry,
   strings: ShellStrings,
   tree: CardNode,
   node: CardNode,
-  summary: Summary,
-  query: string,
   target: string,
 ): PaletteCommand[] {
-  const q = query.trim().toLowerCase();
-  return typeEntries(registry, strings, tree, node, summary, "palette").flatMap((entry) => {
-    if (entry.disabledReason !== null) return [];
-    const match = q ? matchText(entry.label, q) : undefined;
-    if (q && !match) return [];
-    return [
-      {
-        key: `entry:${entry.key}`,
-        tool: entry.tool,
-        title: entry.label,
-        ...(target ? { target } : {}),
-        args: entry.args,
-        fields: [],
-        ...(match ? { match } : {}),
-      },
-    ];
-  });
+  return typeEntries(registry, strings, tree, node, selectSummary(tree, node.id), "palette")
+    .filter((entry) => entry.disabledReason === null)
+    .map((entry) => ({
+      key: `entry:${entry.key}`,
+      tool: entry.tool,
+      title: entry.label,
+      ...(target ? { target } : {}),
+      args: entry.args,
+      fields: [],
+    }));
 }
 
 /** A summary badge as shown (spec 05-shell §4.11): its text and tone, or undefined without one. */

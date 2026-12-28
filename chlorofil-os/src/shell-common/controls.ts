@@ -78,31 +78,32 @@ export function isHidden(
   return control === "add" && (accepts === false || (Array.isArray(accepts) && !accepts.length));
 }
 
+/** The types the workspace menu or core creates, so no Add offers them. */
+export const SYSTEM_TYPES: ReadonlySet<string> = new Set([
+  TEMPLATES_TYPE,
+  ACTIVITY_TYPE,
+  SHORTCUTS_TYPE,
+  APPROVALS_TYPE,
+  DEBUG_TYPE,
+  DOCK_TYPE,
+]);
+
 /**
  * The registered types that may live under `node` by type (`fitsParent`: its `acceptsChildren`
  * and their `allowedParents`), its default child type first, then in registration order: what
- * Plus considers (spec 05-shell §4.2). Never the `templates`, `activity`, `shortcuts`, `debug` or
- * `dock` type: the workspace menu or core creates them. Empty for an unknown type.
+ * Plus considers (spec 05-shell §4.2). Never a system type;
+ * empty for an unknown type.
  */
 function addableTypes(node: CardNode): readonly CardTypeDef[] {
   const def = getCardType(node.type);
   if (!def) return [];
   const first = childTypeOf(def);
-  const types = listCardTypes().filter(
-    (t) =>
-      t.type !== TEMPLATES_TYPE &&
-      t.type !== ACTIVITY_TYPE &&
-      t.type !== SHORTCUTS_TYPE &&
-      t.type !== APPROVALS_TYPE &&
-      t.type !== DEBUG_TYPE &&
-      t.type !== DOCK_TYPE &&
-      fitsParent(def, t.type),
-  );
+  const types = listCardTypes().filter((t) => !SYSTEM_TYPES.has(t.type) && fitsParent(def, t.type));
   return [...types.filter((t) => t.type === first), ...types.filter((t) => t.type !== first)];
 }
 
 /** The tool a shell registers while it offers the assistant (shell-common/assistantOffer.ts). */
-const ASSISTANT_OPEN = "ui.assistant.open";
+export const ASSISTANT_OPEN = "ui.assistant.open";
 
 /** The tool Plus calls for a type made from an uploaded file (shell-common/tools/fileTools.ts). */
 const FILE_ADD = "ui.file.add";
@@ -213,6 +214,16 @@ export function toolReason(
 ): string | null {
   const allowed = registry.checkCall(tool, args, "ui");
   return allowed === true ? null : refusalText(strings, allowed);
+}
+
+/** The code of the refusal `tool` gets for `args` now, undefined when it may run. */
+export function refusalCode(
+  registry: CommandRegistry,
+  tool: string,
+  args: JsonObject,
+): RefusalCode | undefined {
+  const allowed = registry.checkCall(tool, args, "ui");
+  return allowed === true ? undefined : allowed.code;
 }
 
 /**

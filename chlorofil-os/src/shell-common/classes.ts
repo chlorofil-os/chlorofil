@@ -544,8 +544,7 @@ export const dockPlacement = {
 } as const;
 
 /** The dock's title bar (spec 05-shell §1.4): one row, the title truncating. */
-export const dockTitleBar =
-  "flex shrink-0 items-center gap-2 border-b border-border bg-card px-3 py-3";
+export const dockTitleBar = stageBar(true);
 
 /**
  * The dock (spec 05-shell §1.4): its scrolling body and the grid of child tiles, the stage's
@@ -556,8 +555,7 @@ export const dockBody = `flex min-h-0 flex-1 flex-col overflow-auto bg-chlorofil
  * The body of a dock card's frame (decision 246): its tabs run edge to edge under the title bar.
  */
 export const dockTabsBody = "flex min-h-0 flex-1 flex-col overflow-hidden bg-card";
-export const dockGrid =
-  "grid grid-cols-[repeat(auto-fill,minmax(var(--chlorofil-tile-column,288px),1fr))] auto-cols-[var(--chlorofil-tile-column,288px)] [--chlorofil-tile-width:100%] auto-rows-[var(--chlorofil-tile-row,148px)] gap-[var(--chlorofil-tile-gap,24px)]";
+export const dockGrid = tileGrid;
 
 /**
  * The navigation panel's frame (spec 05-shell §2.3): docked beside the stage, in `classic` a

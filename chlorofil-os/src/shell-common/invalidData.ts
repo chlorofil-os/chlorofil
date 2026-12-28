@@ -11,34 +11,15 @@ import { scrollArea } from "./classes";
 import { fill, type ShellStrings, typeLabel } from "./strings";
 import { confirmDialog, textButton } from "./dialog";
 import { h, iconElement, type IconResolver } from "./dom";
-
-const made = new WeakMap<ShellStrings, WeakMap<CardTypeDef, CardView<FullContext>>>();
+import { oncePerPair } from "./wordedViews";
 
 /** The Invalid data full view of `def`'s cards in `strings`' wording, made once per pair. */
-export function invalidDataView(
-  def: CardTypeDef,
-  strings: ShellStrings,
-  resolver: IconResolver | undefined,
-): CardView<FullContext> {
-  let views = made.get(strings);
-  if (!views) {
-    views = new WeakMap();
-    made.set(strings, views);
-  }
-  let view = views.get(def);
-  if (!view) {
-    view = invalidView(def, strings, resolver);
-    views.set(def, view);
-  }
-  return view;
-}
-
-function invalidView(
-  def: CardTypeDef,
-  strings: ShellStrings,
-  resolver: IconResolver | undefined,
-): CardView<FullContext> {
-  return {
+export const invalidDataView = oncePerPair(
+  (
+    def: CardTypeDef,
+    strings: ShellStrings,
+    resolver: IconResolver | undefined,
+  ): CardView<FullContext> => ({
     mount(container, ctx) {
       let current = ctx;
       const json = h("pre", {
@@ -98,5 +79,5 @@ function invalidView(
         },
       };
     },
-  };
-}
+  }),
+);

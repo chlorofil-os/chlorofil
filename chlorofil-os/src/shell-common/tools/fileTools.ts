@@ -19,6 +19,7 @@ import { CREATE_OUTPUT } from "@/core/tools/cardTools";
 import { CARD_ID, cardOrReason, commit, MUTATING, READ_ONLY } from "@/core/tools/common";
 import type { BlobAccess } from "@/core/view";
 import { conforms } from "@/core/jsonSchema";
+import { CARD_ARG } from "./openTools";
 
 /** What `ui.file.add` needs from the shell. */
 interface FileToolHooks {
@@ -84,12 +85,7 @@ function registerFileDownload(registry: CommandRegistry, hooks: FileToolHooks): 
     title: "Download",
     description:
       "Downloads the file card cardId holds (a card of a type that stores a file, such as file), named after the card's title.",
-    inputSchema: {
-      type: "object",
-      properties: { cardId: CARD_ID },
-      required: ["cardId"],
-      additionalProperties: false,
-    },
+    inputSchema: CARD_ARG,
     annotations: READ_ONLY,
     exposedTo: ["ui"],
     canCall: ({ cardId }, { state }) => {

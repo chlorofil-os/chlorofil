@@ -27,8 +27,25 @@ export type WordedViews<D = unknown> = (strings: ShellStrings) => {
   readonly settings?: Lazy<CardView<FullContext<D>>>;
 };
 
+/** `make`, called once per pair of its first two arguments. */
+export function oncePerPair<
+  A extends object,
+  B extends object,
+  R extends unknown[],
+  T extends object,
+>(make: (a: A, b: B, ...rest: R) => T): (a: A, b: B, ...rest: R) => T {
+  const made = new WeakMap<A, WeakMap<B, T>>();
+  return (a, b, ...rest) => {
+    const forA = made.get(a) ?? new WeakMap<B, T>();
+    made.set(a, forA);
+    const value = forA.get(b) ?? make(a, b, ...rest);
+    forA.set(b, value);
+    return value;
+  };
+}
+
 const byViews = new WeakMap<object, WordedViews>();
-const byViewsCache = new WeakMap<WordedViews, WeakMap<object, ReturnType<WordedViews>>>();
+const viewsIn = oncePerPair((views: WordedViews, strings: ShellStrings) => views(strings));
 
 /**
  * The host words cards of type `def`, and of any definition sharing its `views`, with `views`;
@@ -44,20 +61,7 @@ export function registerWordedViews<D>(def: CardTypeDef<D>, views: WordedViews<D
 /** The worded-views builder for the type definition `def`'s `views`, if one is registered. */
 export function wordedViewsOf(def: CardTypeDef): WordedViews | undefined {
   const worded = byViews.get(def.views);
-  if (!worded) return undefined;
-  return (strings: ShellStrings) => {
-    let forWorded = byViewsCache.get(worded);
-    if (!forWorded) {
-      forWorded = new WeakMap();
-      byViewsCache.set(worded, forWorded);
-    }
-    let views = forWorded.get(strings);
-    if (!views) {
-      views = worded(strings);
-      forWorded.set(strings, views);
-    }
-    return views;
-  };
+  return worded && ((strings) => viewsIn(worded, strings));
 }
 
 /**
@@ -78,27 +82,13 @@ export function registerWordedActions<D>(def: CardTypeDef<D>, actions: WordedAct
   };
 }
 
-const byActionsCache = new WeakMap<
-  WordedActions,
-  WeakMap<object, (ctx: FullContext) => readonly RecommendedAction[]>
->();
+const actionsIn = oncePerPair((actions: WordedActions, strings: ShellStrings) => actions(strings));
 
 /** The worded recommended actions of `def` for `strings`, if a builder is registered. */
 export function wordedActionsOf(
   def: CardTypeDef,
   strings: ShellStrings,
-): ((ctx: FullContext) => readonly RecommendedAction[]) | undefined {
+): ReturnType<WordedActions> | undefined {
   const actions = byActions.get(def.views);
-  if (!actions) return undefined;
-  let forActions = byActionsCache.get(actions);
-  if (!forActions) {
-    forActions = new WeakMap();
-    byActionsCache.set(actions, forActions);
-  }
-  let built = forActions.get(strings);
-  if (!built) {
-    built = actions(strings);
-    forActions.set(strings, built);
-  }
-  return built;
+  return actions && actionsIn(actions, strings);
 }

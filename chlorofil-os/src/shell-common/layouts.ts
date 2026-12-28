@@ -13,7 +13,6 @@ import {
   type CardId,
   type CardLayoutOptions,
   type CardNode,
-  type CardQuery,
   type CardQueryResult,
   type CardRead,
   cardRead,
@@ -152,38 +151,28 @@ export function layoutSource(
   const owner = selectNode(tree, ownerId);
   if (!owner) return { items: NO_ITEMS, groups: [], total: 0 };
   const { sort, group } = spec.layout === "canvas" ? {} : (spec.options ?? {});
-  if (spec.source === "children") {
-    if (owner.type === TRASH_TYPE) return binSource(tree, ownerId);
-    if (!sort?.length && !group) {
-      const items = liveChildren(owner).flatMap((child): LayoutItem[] => {
-        const read = readCard(tree, ownerId, child.id);
-        return isRefusal(read)
-          ? []
-          : [{ id: child.id, node: child, read, leaf: isLeafType(child.type) }];
-      });
-      return { items, groups: [{ key: "", value: null, items }], total: items.length };
-    }
-    const ids = liveChildren(owner).map((c) => c.id);
-    const query: CardQuery = {
-      ids,
-      ...(sort?.length ? { sort } : {}),
-      ...(group ? { group } : {}),
-      limit: ids.length,
-    };
-    const result = queryCards(tree, ownerId, query);
-    return isRefusal(result)
+  const order = { ...(sort?.length ? { sort } : {}), ...(group ? { group } : {}) };
+  const found = (result: ReturnType<typeof queryCards>): LayoutSource =>
+    isRefusal(result)
       ? { items: NO_ITEMS, groups: [], total: 0, refusal: result }
       : sourceOf(state, result);
+  if (spec.source !== "children") {
+    const query = { ...spec.source, ...order };
+    return found(queryCards(tree, readScopeOf(tree, ownerId), query, ownerId));
   }
-  const query: CardQuery = {
-    ...spec.source,
-    ...(sort?.length ? { sort } : {}),
-    ...(group ? { group } : {}),
-  };
-  const result = queryCards(tree, readScopeOf(tree, ownerId), query, ownerId);
-  return isRefusal(result)
-    ? { items: NO_ITEMS, groups: [], total: 0, refusal: result }
-    : sourceOf(state, result);
+  if (owner.type === TRASH_TYPE) return binSource(tree, ownerId);
+  const children = liveChildren(owner);
+  if (sort?.length || group) {
+    const ids = children.map((c) => c.id);
+    return found(queryCards(tree, ownerId, { ids, ...order, limit: ids.length }));
+  }
+  const items = children.flatMap((child): LayoutItem[] => {
+    const read = readCard(tree, ownerId, child.id);
+    return isRefusal(read)
+      ? []
+      : [{ id: child.id, node: child, read, leaf: isLeafType(child.type) }];
+  });
+  return { items, groups: [{ key: "", value: null, items }], total: items.length };
 }
 
 /**

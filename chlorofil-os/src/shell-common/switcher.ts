@@ -24,7 +24,6 @@ import {
   selectLocation,
   selectNode,
   selectShellLayout,
-  selectSummary,
   type ToolResult,
   validate,
   type WorkspaceEntry,
@@ -64,6 +63,7 @@ export type Option =
 
 /** One `workspace.search` result, typed by the tool's output schema. */
 export type Hits = FromSchema<typeof SEARCH_OUTPUT>;
+type Hit = Hits["results"][number] & { readonly snippet?: string };
 
 export interface Group {
   readonly label: string;
@@ -228,125 +228,92 @@ export function switcherCommands(
   if (inCommandMode === undefined && !query.trim()) return [];
   const limit = inCommandMode === undefined ? MIXED_COMMAND_LIMIT : COMMAND_LIMIT;
   const tools = paletteCommands(registry, state, text, limit, hide, display);
+  const { strings } = config;
   const numbered = !!focused && config.chrome.numbers && showsNumber(focused.type);
   const number = numbered ? selectDisplayNumber(state.tree, focused.id) : "";
   const target = `${number} ${focused?.title ?? ""}`.trim();
-  const summary = focused ? selectSummary(state.tree, focused.id) : {};
   const entries = focused
-    ? paletteEntries(registry, config.strings, state.tree, focused, summary, text, target)
+    ? matching(text, paletteEntries(registry, strings, state.tree, focused, target))
     : [];
   return [
     ...entries,
     ...tools.filter((t) => !entries.some((e) => e.tool === t.tool)),
-    ...templateCommands(registry, state, text, config.strings),
-    ...watchCommands(registry, config.strings, focused, watches, text, target),
-    ...workspaceCommands(workspaces?.directory, workspaces?.activeId, text, config.strings),
-    ...tenantCommands(workspaces?.tenants ?? [], text, config.strings),
+    ...matching(text, [
+      ...(focused ? templateCommands(registry, state.tree, focused, strings) : []),
+      ...(focused ? watchCommands(registry, strings, focused, watches, target) : []),
+      ...workspaceCommands(workspaces?.directory, workspaces?.activeId, strings),
+      ...tenantCommands(workspaces?.tenants ?? [], strings),
+    ]),
   ].slice(0, limit);
 }
 
-/**
- * "Switch to tenant ▸ <name>" for each of `tenants` (`tenantChoices`: none with one tenant) that is
- * not the active one (spec 07-commands §5.1), matched by title like the other commands.
- */
-function tenantCommands(
-  tenants: readonly TenantChoice[],
-  query: string,
-  strings: ShellStrings,
-): PaletteCommand[] {
+/** The `commands` whose title matches `query` (all for an empty one), as `paletteCommands` match. */
+function matching(query: string, commands: readonly PaletteCommand[]): PaletteCommand[] {
   const q = query.trim().toLowerCase();
-  return tenants.flatMap((tenant) => {
-    const title = fill(strings.switchToTenant, { name: tenant.label });
-    const match = q ? matchText(title, q) : undefined;
-    if (tenant.checked || (q && !match)) return [];
-    return [
-      {
-        key: `tenant:switch:${tenant.id}`,
-        tool: "workspace.tenant.open",
-        title,
-        args: { tenantId: tenant.id },
-        fields: [],
-        ...(match ? { match } : {}),
-      },
-    ];
+  if (!q) return [...commands];
+  return commands.flatMap((command) => {
+    const match = matchText(command.title, q);
+    return match ? [{ ...command, match }] : [];
   });
 }
 
-/**
- * Palette commands for multi-workspace (decision 108): "New workspace", "Switch to workspace ▸
- * <title>".
- */
+/** "Switch to tenant ▸ <name>" for each other tenant (spec 07-commands §5.1; none with one). */
+function tenantCommands(tenants: readonly TenantChoice[], strings: ShellStrings): PaletteCommand[] {
+  return tenants
+    .filter((tenant) => !tenant.checked)
+    .map((tenant) => ({
+      key: `tenant:switch:${tenant.id}`,
+      tool: "workspace.tenant.open",
+      title: fill(strings.switchToTenant, { name: tenant.label }),
+      args: { tenantId: tenant.id },
+      fields: [],
+    }));
+}
+
+/** "New workspace" and "Switch to workspace ▸ <title>" for each other one (decision 108). */
 function workspaceCommands(
   directory: readonly WorkspaceEntry[] | undefined,
   activeId: WorkspaceId | null | undefined,
-  query: string,
   strings: ShellStrings,
 ): PaletteCommand[] {
   if (!directory || directory.length === 0) return [];
-  const q = query.trim().toLowerCase();
-  const commands: PaletteCommand[] = [];
-
-  const newTitle = strings.newWorkspace.replace(/…$/, "");
-  const newMatch = q ? matchText(newTitle, q) : undefined;
-  if (!q || newMatch) {
-    commands.push({
+  return [
+    {
       key: "workspace:new",
       tool: "workspace.directory.create",
-      title: newTitle,
+      title: strings.newWorkspace.replace(/…$/, ""),
       args: { open: true },
       fields: [],
-      ...(newMatch ? { match: newMatch } : {}),
-    });
-  }
-
-  for (const entry of directory) {
-    if (entry.id === activeId) continue;
-    const title = fill(strings.switchToWorkspace, { title: entry.title });
-    const match = q ? matchText(title, q) : undefined;
-    if (!q || match) {
-      commands.push({
+    },
+    ...directory
+      .filter((entry) => entry.id !== activeId)
+      .map((entry) => ({
         key: `workspace:switch:${entry.id}`,
         tool: "workspace.directory.open",
-        title,
+        title: fill(strings.switchToWorkspace, { title: entry.title }),
         args: { workspaceId: entry.id },
         fields: [],
-        ...(match ? { match } : {}),
-      });
-    }
-  }
-
-  return commands;
+      })),
+  ];
 }
 
 /**
  * "New from template ▸ <title>" for each template `workspace.template.use` accepts under the
- * focused card (spec 05-shell §7, 02-card-types §4 `templates`), matched by title like the other
- * commands.
+ * focused card (spec 05-shell §7).
  */
 function templateCommands(
   registry: CommandRegistry,
-  state: WorkspaceState,
-  query: string,
+  tree: CardNode,
+  focused: CardNode,
   strings: ShellStrings,
 ): PaletteCommand[] {
-  const focused = selectNode(state.tree, state.ui.focusId);
-  if (!focused) return [];
-  const q = query.trim().toLowerCase();
-  return templateChoices(registry, focused, state.tree).flatMap((template) => {
-    const title = fill(strings.newFromTemplate, { title: template.title });
-    const match = q ? matchText(title, q) : undefined;
-    if (q && !match) return [];
-    return [
-      {
-        key: `template:${template.id}`,
-        tool: "workspace.template.use",
-        title,
-        args: { templateId: template.id, parentId: focused.id },
-        fields: [],
-        ...(match ? { match } : {}),
-      },
-    ];
-  });
+  return templateChoices(registry, focused, tree).map((template) => ({
+    key: `template:${template.id}`,
+    tool: "workspace.template.use",
+    title: fill(strings.newFromTemplate, { title: template.title }),
+    args: { templateId: template.id, parentId: focused.id },
+    fields: [],
+  }));
 }
 
 /** What the switcher's groups are built from: the query, its hits and commands, the workspace. */
@@ -406,15 +373,14 @@ export function switcherGroups({
       { label: strings.pinnedSection, options: pinnedNodes.map((n) => option(n)) },
     ].filter((g) => g.options.length > 0);
   }
-  const cards = hits.results.flatMap((hit) => {
-    const node = selectNode(tree, hit.id);
-    return node ? [option(node, "card", { start: hit.matchStart, length: hit.matchLength })] : [];
-  });
-  const content = (hits.content ?? []).slice(0, CONTENT_LIMIT).flatMap((hit) => {
-    const node = selectNode(tree, hit.id);
-    const match = { start: hit.matchStart, length: hit.matchLength };
-    return node ? [option(node, "content", match, hit.snippet)] : [];
-  });
+  const found = (kind: "card" | "content", results: readonly Hit[]) =>
+    results.flatMap((hit) => {
+      const node = selectNode(tree, hit.id);
+      const match = { start: hit.matchStart, length: hit.matchLength };
+      return node ? [option(node, kind, match, hit.snippet)] : [];
+    });
+  const cards = found("card", hits.results);
+  const content = found("content", (hits.content ?? []).slice(0, CONTENT_LIMIT));
   return [
     { label: strings.cardsSection, options: cards },
     { label: strings.contentSection, options: content },
