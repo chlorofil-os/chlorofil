@@ -37,7 +37,6 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
   `undo-2` menu icons draw at once.
 - Web Components: Rename and a template picked in the palette start the title edit.
 - The Vue, Svelte, Solid and Lit READMEs no longer show the removed `storage` option.
-
 - Contract fake: a tab (`link`) arriving in the `dock` card is no longer refused with
   `parent-closed`, so docking a card is saved.
 - Contract fake: the `dock` card may be created under a root with `canAddChildren: false` and is
