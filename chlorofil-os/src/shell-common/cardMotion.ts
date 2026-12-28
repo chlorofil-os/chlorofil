@@ -142,21 +142,11 @@ interface CardMotionOptions {
   readonly scope?: () => string;
 }
 
-/** One `ResizeObserver` for every scope: its callbacks by box. */
-const resized = new Map<Element, () => void>();
-let resizeObserver: ResizeObserver | null = null;
-
 function observeSize(box: Element, refresh: () => void): () => void {
   if (typeof ResizeObserver === "undefined") return () => undefined;
-  resizeObserver ??= new ResizeObserver((entries) => {
-    for (const entry of entries) resized.get(entry.target)?.();
-  });
-  resized.set(box, refresh);
-  resizeObserver.observe(box);
-  return () => {
-    resized.delete(box);
-    resizeObserver?.unobserve(box);
-  };
+  const observer = new ResizeObserver(refresh);
+  observer.observe(box);
+  return () => observer.disconnect();
 }
 
 /** The layout position of `el` (offsets up its offset parents), memoised in `seen` for one pass. */

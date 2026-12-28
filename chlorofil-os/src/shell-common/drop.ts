@@ -128,40 +128,19 @@ export function reorderLineBox(
         ? false
         : axis === "x";
   const other = side === "before" ? prev : next;
-  if (inRow) {
-    const partner = other && beside(box, other) ? other : undefined;
-    const mid =
-      side === "before"
-        ? partner
-          ? (partner.left + partner.width + box.left) / 2
-          : box.left - gap.x / 2
-        : partner
-          ? (box.left + box.width + partner.left) / 2
-          : box.left + box.width + gap.x / 2;
-    return {
-      left: mid - LINE_PX / 2,
-      top: box.top,
-      width: LINE_PX,
-      height: box.height,
-      orientation: "vertical",
-    };
-  }
-  const partner = other && stacked(box, other) ? other : undefined;
-  const mid =
-    side === "before"
-      ? partner
-        ? (partner.top + partner.height + box.top) / 2
-        : box.top - gap.y / 2
-      : partner
-        ? (box.top + box.height + partner.top) / 2
-        : box.top + box.height + gap.y / 2;
-  return {
-    left: box.left,
-    top: mid - LINE_PX / 2,
-    width: box.width,
-    height: LINE_PX,
-    orientation: "horizontal",
-  };
+  const partner = other && (inRow ? beside : stacked)(box, other) ? other : undefined;
+  const start = (b: Box) => (inRow ? b.left : b.top);
+  const end = (b: Box) => start(b) + (inRow ? b.width : b.height);
+  const half = (inRow ? gap.x : gap.y) / 2;
+  const before = side === "before";
+  const edge = before ? start(box) : end(box);
+  const mid = partner
+    ? (edge + (before ? end(partner) : start(partner))) / 2
+    : edge + (before ? -half : half);
+  const at = mid - LINE_PX / 2;
+  return inRow
+    ? { left: at, top: box.top, width: LINE_PX, height: box.height, orientation: "vertical" }
+    : { left: box.left, top: at, width: box.width, height: LINE_PX, orientation: "horizontal" };
 }
 
 /** Whether a drop on `target` of card `id` is the trash's soft delete. */

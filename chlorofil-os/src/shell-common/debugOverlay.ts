@@ -1,20 +1,13 @@
 /**
- * The debug modes' drawing (decision 216), shared by all shells: while the device's
- * `ui.debugModes` holds `grid` (the debug card's switch, `ui.debug.set`), an overlay over every
- * tile grid of the shell (`[data-tile-grid]` under its root, through open shadow roots, so the
- * stage, dock and nested grids): the grid's content box, its column tracks labelled with their
- * widths, the column and row gaps, the row tracks, the width no track fills (on both sides of a
- * centred grid) and a summary line under each grid. Everything is read from the grids' computed
- * styles, so it shows whatever page CSS, the mount option `tiles` or a container's grid options
- * set. A fixed, pointer-transparent layer where the shell's styles apply (the element's shadow
- * root; for the React shell `document.body`, as React clears its container on its first commit),
- * checked every frame and rebuilt only when a grid's geometry changed; the grids are looked up
- * again at most every `RESCAN_MS`. While it holds `spacing`, a second layer shades the box model of
- * the stage body, every element from a tile grid up to the stage, every tile and each tile's direct
- * parts: margin (warning), border (primary), padding (success) and the content box (info outline),
- * labelled with the non-zero padding and margin in px (top/right/bottom/left). Browser module.
+ * The debug modes' drawing (decision 216), for every shell: while `ui.debugModes` holds `grid`, an
+ * overlay with the geometry of every tile grid; while it holds `spacing`, one with the box model of the
+ * grids, their ancestors up to the stage, and the tiles. Read from computed styles, so it shows whatever
+ * page CSS and options set. A fixed, pointer-transparent layer where the shell's styles apply (the
+ * React shell uses `document.body`, as React clears its container on its first commit), checked every
+ * frame and rebuilt only when a geometry changed. Browser module.
  */
 import { DEBUG_MODES, type DebugMode, type WorkspaceStore } from "@/core";
+import { contentWidth, parentAcross, pxOf, queryDeep } from "@/lib/dom";
 
 /** How often the overlay looks for grids again, in ms. */
 const RESCAN_MS = 500;
@@ -83,12 +76,12 @@ const lengths = (list: string): number[] =>
  */
 function clipOf(el: Element): ClipRect {
   let clip = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
-  for (let a = parentOf(el); a; a = parentOf(a)) {
+  for (let a = parentAcross(el); a; a = parentAcross(a)) {
     const style = getComputedStyle(a);
     if (style.overflowX === "visible" && style.overflowY === "visible") continue;
     const r = a.getBoundingClientRect();
-    const left = r.left + px(style.borderLeftWidth);
-    const top = r.top + px(style.borderTopWidth);
+    const left = r.left + pxOf(style.borderLeftWidth);
+    const top = r.top + pxOf(style.borderTopWidth);
     clip = {
       left: Math.max(clip.left, left),
       top: Math.max(clip.top, top),
@@ -120,26 +113,10 @@ function clipped(pieces: readonly HTMLDivElement[], clip: ClipRect): HTMLDivElem
   return [box];
 }
 
-/** The element above `el`, across a shadow root to its host. */
-function parentOf(el: Element): Element | null {
-  const root = el.getRootNode();
-  return el.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
-}
-
-/** A computed length in px; 0 for `normal` and the like. */
-const px = (value: string): number => parseFloat(value) || 0;
-
 /** Rounded to 0.1px for the labels. */
 const round = (n: number): number => Math.round(n * 10) / 10;
 
-/** Every `[data-tile-grid]` under `root`, through open shadow roots. */
-function findGrids(root: ParentNode, found: HTMLElement[] = []): HTMLElement[] {
-  found.push(...root.querySelectorAll<HTMLElement>("[data-tile-grid]"));
-  for (const el of root.querySelectorAll("*")) {
-    if (el.shadowRoot) findGrids(el.shadowRoot, found);
-  }
-  return found;
-}
+const findGrids = (root: ParentNode) => [...queryDeep(root, "[data-tile-grid]")];
 
 /**
  * Where the tracks start within the content box: the grid's `justify-content` over the width the
@@ -153,24 +130,24 @@ function trackOffset(justify: string, free: number): number {
 }
 
 /** `grid`'s geometry, or undefined while it is not rendered. */
-function measure(grid: HTMLElement): GridGeometry | undefined {
+function measure(grid: Element): GridGeometry | undefined {
   const rect = grid.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return undefined;
   const style = getComputedStyle(grid);
   const columns = lengths(style.gridTemplateColumns);
-  const columnGap = px(style.columnGap);
-  const width = grid.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+  const columnGap = pxOf(style.columnGap);
+  const width = contentWidth(grid, style);
   const used = columns.reduce((sum, w) => sum + w, 0) + columnGap * Math.max(0, columns.length - 1);
   return {
     clip: clipOf(grid),
-    left: rect.left + px(style.borderLeftWidth) + px(style.paddingLeft),
-    top: rect.top + px(style.borderTopWidth) + px(style.paddingTop),
+    left: rect.left + pxOf(style.borderLeftWidth) + pxOf(style.paddingLeft),
+    top: rect.top + pxOf(style.borderTopWidth) + pxOf(style.paddingTop),
     width,
-    height: grid.clientHeight - px(style.paddingTop) - px(style.paddingBottom),
+    height: grid.clientHeight - pxOf(style.paddingTop) - pxOf(style.paddingBottom),
     columns,
     rows: lengths(style.gridTemplateRows),
     columnGap,
-    rowGap: px(style.rowGap),
+    rowGap: pxOf(style.rowGap),
     offset: trackOffset(style.justifyContent, width - used),
   };
 }
@@ -268,10 +245,10 @@ interface BoxGeometry {
 /** The four sides `read` gives (by side name), in px. */
 function sides(read: (side: string) => string): Sides {
   return {
-    top: px(read("top")),
-    right: px(read("right")),
-    bottom: px(read("bottom")),
-    left: px(read("left")),
+    top: pxOf(read("top")),
+    right: pxOf(read("right")),
+    bottom: pxOf(read("bottom")),
+    left: pxOf(read("left")),
   };
 }
 
@@ -294,15 +271,6 @@ function measureBox(el: Element): BoxGeometry | undefined {
   };
 }
 
-/** Every element under `root` matching `selector`, through open shadow roots. */
-function findAll(root: ParentNode, selector: string, found: Element[] = []): Element[] {
-  found.push(...root.querySelectorAll(selector));
-  for (const el of root.querySelectorAll("*")) {
-    if (el.shadowRoot) findAll(el.shadowRoot, selector, found);
-  }
-  return found;
-}
-
 /**
  * The elements the spacing overlay shades: each tile grid and its ancestors up to the stage (the
  * `main` card), and each tile frame with its direct children.
@@ -310,12 +278,12 @@ function findAll(root: ParentNode, selector: string, found: Element[] = []): Ele
 function spacingTargets(root: ParentNode): Element[] {
   const out = new Set<Element>();
   for (const grid of findGrids(root)) {
-    for (let el: Element | null = grid; el; el = parentOf(el)) {
+    for (let el: Element | null = grid; el; el = parentAcross(el)) {
       out.add(el);
       if (el.matches("main[data-chlorofil-card]")) break;
     }
   }
-  for (const tile of findAll(root, "[data-chlorofil-card][data-tile-span]")) {
+  for (const tile of queryDeep(root, "[data-chlorofil-card][data-tile-span]")) {
     out.add(tile);
     for (const part of tile.children) out.add(part);
   }
@@ -369,73 +337,50 @@ function drawBox(b: BoxGeometry): HTMLDivElement[] {
 }
 
 /**
- * Starts the spacing overlay over the stage, grids and tiles under `root`, its layer appended to
- * `parent`; returns the function that removes it.
+ * An overlay of what `scan` finds under a root, each measured and drawn clipped, on a layer marked
+ * `attr`; starting it returns the function that removes the layer.
  */
-function startSpacingOverlay(root: ParentNode, parent: ParentNode): () => void {
-  const layer = document.createElement("div");
-  layer.className = CLASSES.layer;
-  layer.setAttribute("aria-hidden", "true");
-  layer.setAttribute("data-debug-spacing", "");
-  parent.append(layer);
-  let targets: Element[] = [];
-  let scanned = 0;
-  let drawn = "";
-  let frame = 0;
-  const tick = (now: number) => {
-    if (now - scanned >= RESCAN_MS) {
-      targets = spacingTargets(root);
-      scanned = now;
-    }
-    const boxes = targets.flatMap((el) => measureBox(el) ?? []);
-    const key = JSON.stringify(boxes);
-    if (key !== drawn) {
-      drawn = key;
-      layer.replaceChildren(...boxes.flatMap((b) => clipped(drawBox(b), b.clip)));
-    }
+const overlay =
+  <G extends { readonly clip: ClipRect }>(
+    attr: string,
+    scan: (root: ParentNode) => readonly Element[],
+    measureOne: (el: Element) => G | undefined,
+    drawOne: (geometry: G) => HTMLDivElement[],
+  ) =>
+  (root: ParentNode, parent: ParentNode): (() => void) => {
+    const layer = document.createElement("div");
+    layer.className = CLASSES.layer;
+    layer.setAttribute("aria-hidden", "true");
+    layer.setAttribute(attr, "");
+    parent.append(layer);
+    let targets: readonly Element[] = [];
+    let scanned = 0;
+    let drawn = "";
+    let frame = 0;
+    const tick = (now: number) => {
+      if (now - scanned >= RESCAN_MS) {
+        targets = scan(root);
+        scanned = now;
+      }
+      const shapes = targets.flatMap((el) => measureOne(el) ?? []);
+      const key = JSON.stringify(shapes);
+      if (key !== drawn) {
+        drawn = key;
+        layer.replaceChildren(...shapes.flatMap((g) => clipped(drawOne(g), g.clip)));
+      }
+      frame = requestAnimationFrame(tick);
+    };
     frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      layer.remove();
+    };
   };
-  frame = requestAnimationFrame(tick);
-  return () => {
-    cancelAnimationFrame(frame);
-    layer.remove();
-  };
-}
 
-/**
- * Starts the grid overlay over the grids under `root`, its layer appended to `parent`; returns the
- * function that removes it.
- */
-function startGridOverlay(root: ParentNode, parent: ParentNode): () => void {
-  const layer = document.createElement("div");
-  layer.className = CLASSES.layer;
-  layer.setAttribute("aria-hidden", "true");
-  layer.setAttribute("data-debug-grid", "");
-  parent.append(layer);
-  let grids: HTMLElement[] = [];
-  let scanned = 0;
-  let drawn = "";
-  let frame = 0;
-  const tick = (now: number) => {
-    if (now - scanned >= RESCAN_MS) {
-      grids = findGrids(root);
-      scanned = now;
-    }
-    const shapes = grids.flatMap((grid) => measure(grid) ?? []);
-    const key = JSON.stringify(shapes);
-    if (key !== drawn) {
-      drawn = key;
-      layer.replaceChildren(...shapes.flatMap((g) => clipped(drawGrid(g), g.clip)));
-    }
-    frame = requestAnimationFrame(tick);
-  };
-  frame = requestAnimationFrame(tick);
-  return () => {
-    cancelAnimationFrame(frame);
-    layer.remove();
-  };
-}
-
+const OVERLAYS: Readonly<Record<DebugMode, ReturnType<typeof overlay>>> = {
+  grid: overlay("data-debug-grid", findGrids, measure, drawGrid),
+  spacing: overlay("data-debug-spacing", spacingTargets, measureBox, drawBox),
+};
 /**
  * Runs the debug modes `store`'s device turns on (`ui.debugModes`) for the shell under `root`,
  * drawing into `parent`, starting and stopping them as the switches change; returns the function
@@ -446,15 +391,13 @@ export function followDebugModes(
   root: ParentNode,
   parent: ParentNode,
 ): () => void {
-  const starts: Readonly<Record<DebugMode, (root: ParentNode, parent: ParentNode) => () => void>> =
-    { grid: startGridOverlay, spacing: startSpacingOverlay };
   const stops = new Map<DebugMode, () => void>();
   const sync = () => {
     const modes = store.getState().ui.debugModes ?? [];
     for (const mode of DEBUG_MODES) {
       const on = modes.includes(mode);
       const stop = stops.get(mode);
-      if (on && !stop) stops.set(mode, starts[mode](root, parent));
+      if (on && !stop) stops.set(mode, OVERLAYS[mode](root, parent));
       if (!on && stop) {
         stop();
         stops.delete(mode);

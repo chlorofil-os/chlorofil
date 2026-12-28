@@ -1,16 +1,4 @@
-/**
- * A tile's resize handle (decisions 211, 214; spec 05-shell §1.6, DS §2.4.2), one behaviour both
- * shells attach to a corner grip on a tile frame. Shown where the tile can be resized: the mount's
- * `tiles.resize.handle`, a type not `resizable: false`, a grid that honours spans and a
- * `workspace.card.setTile` the registry accepts. A pointer drag snaps the tile's box to whole
- * tracks of its grid (the column, row and gap its computed style has) within the resolved limits
- * (the type's `tileSpans`, the container's and the mount's maxima, the grid's columns) and shows
- * the snapped span as a dashed outline with a "2×1" label in the top layer (no layout shift); the
- * release saves it with one `commit` (none when unchanged), Escape cancels. With
- * `tiles.resize.keys`, Shift+arrows on the focused handle step the columns (←/→) and rows (↑/↓)
- * by one within the same limits, each step one `commit`. The handle never starts a card drag
- * (`data-no-drag`, its pointer presses and clicks stop at it).
- */
+/** Tile resize handles (spec 05-shell §1.6, DS §2.4.2): one behaviour every shell attaches. */
 import {
   type CardNode,
   clampTileSpan,
@@ -24,6 +12,7 @@ import {
   tileLimits,
   type TileSpan,
 } from "@/core";
+import { closestAcross, listen } from "@/lib/dom";
 import { tileResizeLabel, tileResizeOutline } from "./classes";
 import { fill, type ShellStrings } from "./strings";
 import { gridColumnsOf } from "./tiles";
@@ -113,6 +102,14 @@ function snapTileSpan(
   return clampTileSpan({ cols, rows }, limits);
 }
 
+/** The column and row step of each arrow key. */
+export const ARROW_STEPS: Readonly<Partial<Record<string, readonly [number, number]>>> = {
+  ArrowRight: [1, 0],
+  ArrowLeft: [-1, 0],
+  ArrowDown: [0, 1],
+  ArrowUp: [0, -1],
+};
+
 /**
  * The span Shift+`key` asks for from `span`: ←/→ one column less or more, ↑/↓ one row; within
  * `limits` (with an `allowed` list, the nearest allowed span that way, else `span`); undefined for
@@ -123,13 +120,7 @@ function stepTileSpan(
   key: string,
   limits: ResolvedTileLimits,
 ): TileSpan | undefined {
-  const steps: Readonly<Record<string, readonly [number, number]>> = {
-    ArrowRight: [1, 0],
-    ArrowLeft: [-1, 0],
-    ArrowDown: [0, 1],
-    ArrowUp: [0, -1],
-  };
-  const step = steps[key];
+  const step = ARROW_STEPS[key];
   if (!step) return undefined;
   const [dc, dr] = step;
   const asked = { cols: span.cols + dc, rows: span.rows + dr };
@@ -178,20 +169,8 @@ export function tileHandleAttrs(
   };
 }
 
-/**
- * The tile grid `el` is in: the nearest `[data-tile-grid]` ancestor, across shadow roots (a Web
- * Components tile's frame sits in its host's shadow root, the host in the grid).
- */
-function tileGridElementOf(el: Element): HTMLElement | null {
-  let node: Element | null = el;
-  while (node) {
-    const found = node.closest<HTMLElement>("[data-tile-grid]");
-    if (found) return found;
-    const root = node.getRootNode();
-    node = root instanceof ShadowRoot ? root.host : null;
-  }
-  return null;
-}
+/** The tile grid `el` is in (a Web Components tile's frame sits in its host's shadow root). */
+const tileGridElementOf = (el: Element) => closestAcross(el, "[data-tile-grid]");
 
 /**
  * The tracks `grid` draws: its first column track, its auto row and its gaps, from its computed
@@ -353,20 +332,19 @@ export function attachTileResize(handle: HTMLElement, options: TileResizeOptions
     e.stopPropagation();
     if (!sameSpan(to, from)) options.commit(to);
   };
-  const listeners: [string, EventListener][] = [
-    ["pointerdown", onDown as EventListener],
-    ["pointermove", onMove as EventListener],
-    ["pointerup", onUp],
-    ["pointercancel", onCancel],
-    ["lostpointercapture", onUp],
-    ["click", stop],
-    ["dblclick", stop],
-    ["dragstart", onDragStart],
-    ["keydown", onKey as EventListener],
-  ];
-  for (const [name, listener] of listeners) handle.addEventListener(name, listener);
+  const off = listen(handle, {
+    pointerdown: onDown,
+    pointermove: onMove,
+    pointerup: onUp,
+    pointercancel: onCancel,
+    lostpointercapture: onUp,
+    click: stop,
+    dblclick: stop,
+    dragstart: onDragStart,
+    keydown: onKey,
+  });
   return () => {
     end(false);
-    for (const [name, listener] of listeners) handle.removeEventListener(name, listener);
+    off();
   };
 }

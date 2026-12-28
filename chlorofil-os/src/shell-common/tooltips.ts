@@ -13,6 +13,7 @@
  * open (`aria-expanded="true"`) shows none. Both shells install it.
  */
 import { TIP_ATTR } from "@/core";
+import { listen } from "@/lib/dom";
 import { tooltipAnchored, tooltipPopup } from "./classes";
 import { anchorMenu, placeUnder } from "./overlays";
 
@@ -198,26 +199,25 @@ function createLayer(current: () => TooltipHost | undefined): () => void {
   const onFocusOut = (event: FocusEvent) => {
     if (target && event.composedPath().includes(target)) hide();
   };
-  const listeners: readonly [string, EventListener][] = [
-    ["pointermove", onPointerMove as EventListener],
-    ["pointerout", onPointerOut as EventListener],
-    ["pointerdown", onPointerDown as EventListener],
-    ["keydown", onKeyDown as EventListener],
-    ["keyup", onKeyUp],
-    ["focusin", onFocusIn as EventListener],
-    ["focusout", onFocusOut as EventListener],
-    ["scroll", hide],
-    ["wheel", hide],
-  ];
-  for (const [type, listener] of listeners) {
-    doc.addEventListener(type, listener, { capture: true, passive: true });
-  }
+  const off = listen(
+    doc,
+    {
+      pointermove: onPointerMove,
+      pointerout: onPointerOut,
+      pointerdown: onPointerDown,
+      keydown: onKeyDown,
+      keyup: onKeyUp,
+      focusin: onFocusIn,
+      focusout: onFocusOut,
+      scroll: hide,
+      wheel: hide,
+    },
+    { capture: true, passive: true },
+  );
   doc.defaultView?.addEventListener("blur", hide);
   return () => {
     hide();
-    for (const [type, listener] of listeners) {
-      doc.removeEventListener(type, listener, { capture: true });
-    }
+    off();
     doc.defaultView?.removeEventListener("blur", hide);
   };
 }

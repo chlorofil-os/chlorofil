@@ -1,14 +1,4 @@
-/**
- * Tabs layout model and helpers (spec 03-views §3.1, 05-shell §1.4, plan decisions 245–247):
- * - `tabsModelOf`: resolves tab items, active tab and target card nodes.
- * - `resolveTabTarget`: resolves a link tab's target node for mounting in `tabpanel`.
- * - `nextTabId`: roving tabindex keyboard navigation across tabs.
- * - `nextActiveAfterClose`: selects the right neighbour, else left, when closing the active tab.
- * - `partitionTabs`: splits tabs into visible strip and "+N" overflow menu.
- * - `tabsThatFit`: how many measured tabs fit beside the "+N" button.
- * - `activateTabCall` / `closeTabCalls`: tool calls to activate or close/undock a tab.
- * - `closeTab`: runs the close, through the shell's Delete where that asks first.
- */
+/** Tabs layout: the model a shell draws and the calls a tab makes (spec 03-views §3.1). */
 import {
   type CardId,
   type CardLayoutOptions,
@@ -54,168 +44,112 @@ interface TabsModel {
   readonly activeTargetId: CardId | null;
   readonly activeTargetNode: CardNode | null;
 }
-
-/**
- * Resolves the target card of `tabNode` (spec 03-views §3.1, plan decision 246):
- * for a link card, looks up its target card in `tree`; falls back to `tabNode` itself.
- */
+/** The card a tab shows (spec 03-views §3.1): a link card's target while it is there, else itself. */
 export function resolveTabTarget(tree: CardNode, tabNode: CardNode): CardNode {
-  if (tabNode.type === LINK_TYPE) {
-    const targetId = linkTargetId(tabNode);
-    if (targetId) {
-      const target = selectNode(tree, targetId);
-      if (target) return target;
-    }
-  }
-  return tabNode;
+  const targetId = tabNode.type === LINK_TYPE ? linkTargetId(tabNode) : undefined;
+  return (targetId ? selectNode(tree, targetId) : undefined) ?? tabNode;
 }
 
 /**
- * Computes the tabs model for `container` (spec 03-views §3.1, plan decisions 245–247).
- * Tabs default to the first child; the container's own `layoutOptions.active` overrides it, and
- * `options?.active` only for a container without `layoutOptions` (a layout's spec is not remounted
- * when only `active` changes, so its options may hold an older one).
- * For dock cards, each child is a link card pointing to a target card.
+ * The tabs of `container` (spec 03-views §3.1, plan decisions 245–247). The first child is active
+ * unless the container's own `layoutOptions.active` names another, or `options.active` does for a
+ * container without `layoutOptions` (a layout's spec is not remounted when only `active` changes,
+ * so its options may hold an older one).
  */
 export function tabsModelOf(
   tree: CardNode,
   container: CardNode,
   options?: { readonly active?: CardId },
 ): TabsModel {
-  const children = liveChildren(container);
   const own = (container.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions;
-  const activeOverride = own ? own.active : options?.active;
-  const items: TabItem[] = [];
-  let activeItem: TabItem | null = null;
-  let firstItem: TabItem | null = null;
-
-  for (const child of children) {
-    const isLink = child.type === LINK_TYPE;
-    const targetNode = isLink ? resolveTabTarget(tree, child) : child;
-    const targetId = targetNode.id;
-    const title = targetNode.title || child.title;
-    const isActive = activeOverride
-      ? child.id === activeOverride || targetId === activeOverride
-      : false;
-    const item: TabItem = {
-      id: child.id,
-      targetId,
-      title,
-      active: isActive,
-      isLink,
-      node: child,
+  const wanted = own ? own.active : options?.active;
+  const tabs = liveChildren(container).map((node) => ({
+    node,
+    targetNode: resolveTabTarget(tree, node),
+  }));
+  const named = wanted
+    ? tabs.find((t) => t.node.id === wanted || t.targetNode.id === wanted)
+    : undefined;
+  const active = named ?? tabs[0];
+  const items = tabs.map((tab): TabItem => {
+    const { node, targetNode } = tab;
+    return {
+      id: node.id,
+      targetId: targetNode.id,
+      title: targetNode.title || node.title,
+      active: tab === active,
+      isLink: node.type === LINK_TYPE,
+      node,
       targetNode,
     };
-    firstItem ??= item;
-    if (isActive) activeItem ??= item;
-    items.push(item);
-  }
-
-  const resolvedActive = activeItem ?? firstItem;
-  const finalItems = items.map((it) =>
-    it === resolvedActive
-      ? it.active
-        ? it
-        : { ...it, active: true }
-      : it.active
-        ? { ...it, active: false }
-        : it,
-  );
-  const activeFinal = resolvedActive
-    ? (finalItems.find((it) => it.id === resolvedActive.id) ?? null)
-    : null;
-
+  });
+  const activeItem = items.find((it) => it.active) ?? null;
   return {
     containerId: container.id,
-    items: finalItems,
-    activeId: activeFinal?.id ?? null,
-    activeItem: activeFinal,
-    activeTargetId: activeFinal?.targetId ?? null,
-    activeTargetNode: activeFinal?.targetNode ?? null,
+    items,
+    activeId: activeItem?.id ?? null,
+    activeItem,
+    activeTargetId: activeItem?.targetId ?? null,
+    activeTargetNode: activeItem?.targetNode ?? null,
   };
 }
 
-/**
- * Computes the next tab ID for roving tabindex keyboard navigation (spec 03-views §3.1).
- * "prev" / "next" wrap around; "home" goes to first, "end" to last.
- */
+type TabStep = "prev" | "next" | "home" | "end";
+
+/** The keys that move along the strip (spec 03-views §3.1), for `nextTabId`. */
+export const TAB_KEYS: Readonly<Partial<Record<string, TabStep>>> = {
+  ArrowLeft: "prev",
+  ArrowRight: "next",
+  Home: "home",
+  End: "end",
+};
+
+/** The tab a roving key moves to; `prev` and `next` wrap. */
 export function nextTabId(
   items: readonly TabItem[],
   currentId: CardId,
-  direction: "prev" | "next" | "home" | "end",
+  direction: TabStep,
 ): CardId | null {
-  if (items.length === 0) return null;
+  if (direction === "end") return items.at(-1)?.id ?? null;
   const index = items.findIndex((it) => it.id === currentId || it.targetId === currentId);
-  if (direction === "home") return items[0]?.id ?? null;
-  if (direction === "end") return items[items.length - 1]?.id ?? null;
-  if (index === -1) return items[0]?.id ?? null;
-  if (direction === "prev") {
-    const prevIndex = (index - 1 + items.length) % items.length;
-    return items[prevIndex]?.id ?? null;
-  }
-  const nextIndex = (index + 1) % items.length;
-  return items[nextIndex]?.id ?? null;
+  const step = direction === "next" ? 1 : -1;
+  const to =
+    direction === "home" || index === -1 ? 0 : (index + step + items.length) % items.length;
+  return items[to]?.id ?? null;
 }
 
 /**
- * Computes the next active tab ID when `closingId` is closed (spec 03-views §3.1).
- * If `closingId` is not the active tab, the active tab remains unchanged.
- * If `closingId` is active, activates the right neighbour, else the left.
- * Returns null if no tabs remain.
+ * The active tab once `closingId` is closed (spec 03-views §3.1): unchanged for another tab, else
+ * the right neighbour, else the left; null when no tab remains.
  */
 export function nextActiveAfterClose(items: readonly TabItem[], closingId: CardId): CardId | null {
   const remaining = items.filter((it) => it.id !== closingId && it.targetId !== closingId);
   if (remaining.length === 0) return null;
   const index = items.findIndex((it) => it.id === closingId || it.targetId === closingId);
-  if (index === -1) {
-    const active = items.find((it) => it.active);
-    return active?.id ?? remaining[0]?.id ?? null;
-  }
-  const closingItem = items[index];
-  if (!closingItem?.active) {
-    const active = remaining.find((it) => it.active);
-    return active?.id ?? remaining[0]?.id ?? null;
-  }
-  if (index < items.length - 1) {
-    const next = items[index + 1];
-    if (next) return next.id;
-  }
-  if (index > 0) {
-    const prev = items[index - 1];
-    if (prev) return prev.id;
-  }
-  return remaining[0]?.id ?? null;
+  const next = items[index]?.active
+    ? (items[index + 1] ?? items[index - 1])
+    : remaining.find((it) => it.active);
+  return (next ?? remaining[0])?.id ?? null;
 }
 
 /**
- * Partitions tabs into visible tabs and overflow "+N" tabs (spec 03-views §3.1).
- * If total tabs <= visibleCount, all tabs are visible.
- * Otherwise, visible tabs are the first visibleCount items, and the rest go to overflow.
- * The active tab is ensured to be in the visible set: if it would fall in overflow,
- * it is swapped with the last visible item.
+ * The first `visibleCount` tabs and the rest, behind "+N" (spec 03-views §3.1). An active tab that
+ * would fall in the overflow swaps places with the last visible one.
  */
 export function partitionTabs(
   items: readonly TabItem[],
   visibleCount: number,
 ): { readonly visible: readonly TabItem[]; readonly overflow: readonly TabItem[] } {
-  if (items.length <= visibleCount || visibleCount <= 0) {
-    return { visible: items, overflow: [] };
-  }
+  if (items.length <= visibleCount || visibleCount <= 0) return { visible: items, overflow: [] };
   const visible = items.slice(0, visibleCount);
   const overflow = items.slice(visibleCount);
-  const activeIndex = items.findIndex((it) => it.active);
-  if (activeIndex >= visibleCount && activeIndex !== -1) {
-    const activeItem = items[activeIndex];
-    if (activeItem) {
-      const lastVisible = visible[visibleCount - 1];
-      if (lastVisible) {
-        const nextVisible = [...visible.slice(0, visibleCount - 1), activeItem];
-        const nextOverflow = overflow.map((it) => (it.id === activeItem.id ? lastVisible : it));
-        return { visible: nextVisible, overflow: nextOverflow };
-      }
-    }
-  }
-  return { visible, overflow };
+  const active = overflow.find((it) => it.active);
+  const last = visible.at(-1);
+  if (!active || !last) return { visible, overflow };
+  return {
+    visible: [...visible.slice(0, -1), active],
+    overflow: overflow.map((it) => (it === active ? last : it)),
+  };
 }
 
 /**
@@ -241,35 +175,24 @@ export function tabsThatFit(
   return Math.max(1, count);
 }
 
-/**
- * Creates the tool call to activate `tab` in `container` (spec 03-views §3.1, 07-commands §5.3).
- * For dock cards, invokes `ui.dock.activate` with `{ cardId: tab.targetId }`.
- * For normal containers, invokes `workspace.card.setData` updating `layoutOptions.active`.
- */
-export function activateTabCall(
-  container: CardNode,
-  tab: TabItem,
-): { readonly tool: string; readonly args: JsonObject } {
+const dataOf = (container: CardNode): JsonObject =>
+  isPlainObject(container.data) ? (container.data as JsonObject) : {};
+
+/** The `layoutOptions` stored in `container`'s data; empty when it has none. */
+function storedOptions(container: CardNode): JsonObject {
+  const options = dataOf(container)["layoutOptions"];
+  return isPlainObject(options) ? options : {};
+}
+
+/** The call that activates `tab`: a dock card's own tool, else `layoutOptions.active`. */
+export function activateTabCall(container: CardNode, tab: TabItem): ToolCallArgs {
   if (container.type === DOCK_TYPE) {
-    return {
-      tool: "ui.dock.activate",
-      args: { cardId: tab.targetId },
-    };
+    return { tool: "ui.dock.activate", args: { cardId: tab.targetId } };
   }
-  const base: JsonObject = isPlainObject(container.data) ? (container.data as JsonObject) : {};
-  const existing = isPlainObject(base["layoutOptions"]) ? base["layoutOptions"] : {};
+  const layoutOptions = { ...storedOptions(container), active: tab.id };
   return {
     tool: "workspace.card.setData",
-    args: {
-      cardId: container.id,
-      data: {
-        ...base,
-        layoutOptions: {
-          ...existing,
-          active: tab.id,
-        },
-      },
-    },
+    args: { cardId: container.id, data: { ...dataOf(container), layoutOptions } },
   };
 }
 
@@ -281,16 +204,10 @@ export function activateAddedCall(
   tree: CardNode,
   containerId: CardId,
   addedId: CardId,
-): ReturnType<typeof activateTabCall> | undefined {
+): ToolCallArgs | undefined {
   const container = selectNode(tree, containerId);
   const tab = container && tabsModelOf(tree, container).items.find((it) => it.id === addedId);
   return container && tab ? activateTabCall(container, tab) : undefined;
-}
-
-/** The `layoutOptions` stored in `container`'s data; empty when it has none. */
-function storedOptions(container: CardNode): JsonObject {
-  const data = isPlainObject(container.data) ? (container.data as JsonObject) : {};
-  return isPlainObject(data["layoutOptions"]) ? data["layoutOptions"] : {};
 }
 
 /**

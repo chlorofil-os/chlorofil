@@ -8,6 +8,7 @@
  * click back to the first size. Every save is one `commit` with the size rounded and held to the
  * range.
  */
+import { listen } from "@/lib/dom";
 
 /** Arrow-key steps of a resize handle, in px; with Shift the larger one. */
 const RESIZE_STEP = 16;
@@ -112,20 +113,13 @@ export function attachResizeHandle(handle: HTMLElement, options: ResizeHandleOpt
     e.stopPropagation();
     options.commit(to);
   };
-  handle.addEventListener("pointerdown", onDown);
-  handle.addEventListener("pointermove", onMove);
-  handle.addEventListener("pointerup", onUp);
-  handle.addEventListener("pointercancel", onCancel);
-  handle.addEventListener("lostpointercapture", onUp);
-  handle.addEventListener("dblclick", onDouble);
-  handle.addEventListener("keydown", onKey);
-  return () => {
-    handle.removeEventListener("pointerdown", onDown);
-    handle.removeEventListener("pointermove", onMove);
-    handle.removeEventListener("pointerup", onUp);
-    handle.removeEventListener("pointercancel", onCancel);
-    handle.removeEventListener("lostpointercapture", onUp);
-    handle.removeEventListener("dblclick", onDouble);
-    handle.removeEventListener("keydown", onKey);
-  };
+  return listen(handle, {
+    pointerdown: onDown,
+    pointermove: onMove,
+    pointerup: onUp,
+    pointercancel: onCancel,
+    lostpointercapture: onUp,
+    dblclick: onDouble,
+    keydown: onKey,
+  });
 }

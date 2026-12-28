@@ -7,8 +7,14 @@
  */
 import { type IconRef, TIP_ATTR } from "@/core";
 import { cn } from "@/lib/cn";
-import { iconButton as iconButtonClass, iconButtonPad } from "./classes";
+import {
+  iconButton as iconButtonClass,
+  iconButtonPad,
+  summaryBadge,
+  summaryBadgeTone,
+} from "./classes";
 import { sanitizeSvg, SVG_NS } from "./svg";
+import type { badgeOf } from "./typeEntries";
 
 /** The host's icon source (spec 09-architecture §5): SVG markup for a lucide-style name, or "". */
 export type IconResolver = (name: string) => string;
@@ -26,6 +32,11 @@ export function setAttrs(el: Element, attrs: Attrs): void {
     if (value === null || value === undefined || value === false) el.removeAttribute(name);
     else el.setAttribute(name, value === true ? "" : String(value));
   }
+}
+
+/** Sets each CSS property of `style` on `el`. */
+export function setStyle(el: HTMLElement, style: Readonly<Record<string, string>>): void {
+  for (const [name, value] of Object.entries(style)) el.style.setProperty(name, value);
 }
 
 /** A new element with `attrs` and `children` (strings become text). */
@@ -47,6 +58,26 @@ export function refill(el: Element, ...children: Child[]): void {
       (child): child is Node | string => child !== null && child !== undefined && child !== false,
     ),
   );
+}
+
+/** A `select` of `options` with `value` chosen; `onChange` gets the user's choice. */
+export function selectOf<V extends string>(
+  attrs: Attrs,
+  options: readonly { readonly value: V; readonly label: string }[],
+  value: string,
+  onChange?: (value: V) => void,
+): HTMLSelectElement {
+  const select = h(
+    "select",
+    attrs,
+    ...options.map((o) => h("option", { value: o.value }, o.label)),
+  );
+  select.value = value;
+  select.addEventListener("change", () => {
+    const chosen = options.find((o) => o.value === select.value);
+    if (chosen) onChange?.(chosen.value);
+  });
+  return select;
 }
 
 /** An element that is in the tree only while it shows (`placed`). */
@@ -76,6 +107,28 @@ export function placed(el: Element): Placed {
   };
 }
 
+/** The focused element inside `root`, in its own tree, or null. */
+export function focusedIn(root: HTMLElement): HTMLElement | null {
+  const { activeElement } = root.getRootNode() as Document | ShadowRoot;
+  return activeElement instanceof HTMLElement && root.contains(activeElement)
+    ? activeElement
+    : null;
+}
+
+/** Moves `elements` into `parent` in order, touching only those out of place; the rest goes. */
+export function place(parent: Element, elements: readonly Element[]): void {
+  let at: ChildNode | null = parent.firstChild;
+  for (const element of elements) {
+    if (element === at) at = at.nextSibling;
+    else parent.insertBefore(element, at);
+  }
+  while (at) {
+    const next: ChildNode | null = at.nextSibling;
+    at.remove();
+    at = next;
+  }
+}
+
 /** Names a control over redraws that make it again (`keepFocus`). */
 export const FOCUS_KEY_ATTR = "data-focus-key";
 
@@ -84,15 +137,9 @@ export const FOCUS_KEY_ATTR = "data-focus-key";
  * had it: itself when it is still there, else the new one with its `FOCUS_KEY_ATTR`.
  */
 export function keepFocus(root: HTMLElement, draw: () => void): void {
-  const focused = () => {
-    const { activeElement } = root.getRootNode() as Document | ShadowRoot;
-    return activeElement instanceof HTMLElement && root.contains(activeElement)
-      ? activeElement
-      : null;
-  };
-  const before = focused();
+  const before = focusedIn(root);
   draw();
-  if (!before || focused()) return;
+  if (!before || focusedIn(root)) return;
   const key = before.getAttribute(FOCUS_KEY_ATTR);
   const next = root.contains(before)
     ? before
@@ -271,6 +318,38 @@ export function iconButton(
       describe();
     },
   };
+}
+
+/** Draws the icon `ref` in `slot`, unless it already shows it. */
+export function showIcon(
+  slot: HTMLElement,
+  ref: IconRef,
+  resolver: IconResolver | undefined,
+  px: number,
+  className = "",
+): void {
+  const key = JSON.stringify(ref);
+  if (slot.dataset["icon"] === key) return;
+  slot.dataset["icon"] = key;
+  slot.replaceChildren(iconElement(ref, resolver, px, className));
+}
+
+/** A summary badge (spec 05-shell §4.11), or null without one. */
+export function summaryBadgeElement(
+  badge: ReturnType<typeof badgeOf>,
+  className = "",
+): HTMLElement | null {
+  return badge
+    ? h(
+        "span",
+        {
+          "data-summary-badge": "",
+          title: badge.text,
+          class: cn(summaryBadge, summaryBadgeTone[badge.tone], className),
+        },
+        badge.text,
+      )
+    : null;
 }
 
 /** Vertical rule between groups of shell controls in a bar. */
