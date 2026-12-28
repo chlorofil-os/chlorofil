@@ -527,8 +527,8 @@ export function Shell({
       ) : null}
       {open.history ? (
         <HistoryDialog
+          shell={shellContext}
           cardId={open.history}
-          strings={strings}
           onClose={() => dialogs.close("history")}
         />
       ) : null}

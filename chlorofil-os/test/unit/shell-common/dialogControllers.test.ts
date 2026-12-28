@@ -175,6 +175,20 @@ describe("History (spec 07-commands §7.3)", () => {
     expect(history.snapshot()).toMatchObject({ empty: true, error: "" });
   });
 
+  it("keeps the rows shown when a later read is refused", async () => {
+    const { store, registry } = harness(build(["a", ROOT_ID]));
+    const history = createHistoryController({ store, registry, config: shellConfigOf() }, "a");
+    history.start();
+    await registry.callTool("workspace.card.rename", { cardId: "a", title: "One" }, "ui");
+    await flush();
+    const { rows } = history.snapshot();
+    expect(rows).toHaveLength(1);
+    await registry.callTool("workspace.card.delete", { cardId: "a" }, "ui");
+    await flush();
+    expect(history.snapshot().error).not.toBe("");
+    expect(history.snapshot().rows).toBe(rows);
+  });
+
   it("shows why Restore was refused", async () => {
     const { shell } = shellOf(() => REFUSED);
     const history = createHistoryController(shell, "a");
