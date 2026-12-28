@@ -1,23 +1,17 @@
 <script lang="ts">
   /**
-   * The card picker (spec 05-shell §4.5, §4.9, 04-facts-query §6), as the React shell's
-   * `MovePicker`, what the dialog queue's `picker` slot opens (Move to…, Copy to…, Link to
-   * existing card…): a dialog listing every card as an indented tree, each disabled with its
-   * reason where the card cannot go. The Move / Copy toggle (a radio group, arrow keys switch;
-   * none in link mode) picks the call. A filter field (APG combobox) narrows the list to titles
-   * containing its text, shown flat with their location; Up/Down, Home/End move over enabled rows
-   * only, Enter chooses. The lit row is the hovered one, else the active one; a lit disabled row
-   * shows its reason inline, and choosing it puts the reason in the live line. The state and the
-   * calls are picker.svelte.ts `usePicker`'s.
+   * The card picker's dialog (spec 05-shell §4.5, §4.9; pickerController.ts): a Move / Copy radio
+   * group (none in link mode), a filter field (APG combobox) and the list of cards.
    */
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { controllerStart, controllerState } from "@/bindings/svelte";
   import { cn } from "@/lib/cn";
   import { fieldInput, focusRing, scrollArea } from "@/shell-common/classes";
   import { PICKER_MODES, type PickerMode } from "@/shell-common/picker";
+  import { createPickerController } from "@/shell-common/pickerController";
   import type { PickerRequest } from "@/shell-common/tools/ui";
   import { textButton } from "@/shell-common/dialogParts";
   import { inputValue } from "@/shell-common/inputEvents";
-  import { usePicker } from "./picker.svelte";
   import type { SvelteShell } from "./shell";
   import Icon from "./Icon.svelte";
   import ModalDialog from "./ModalDialog.svelte";
@@ -28,7 +22,10 @@
     onclose,
   }: { shell: SvelteShell; request: PickerRequest; onclose?: () => void } = $props();
   const { strings } = shell.context.config;
-  const picker = usePicker(shell, request, () => onclose?.());
+  const picker = createPickerController(shell.context, request, () => onclose?.());
+  onMount(() => controllerStart(picker));
+  const snapshot = controllerState(picker);
+  const view = $derived(snapshot.current);
   const uid = $props.id();
   const titleId = `${uid}-title`;
   const listId = `${uid}-list`;
@@ -63,7 +60,7 @@
 >
   <div class="flex min-h-0 flex-1 flex-col gap-3 p-4">
     <h2 id={titleId} class="shrink-0 truncate text-lg font-semibold text-foreground">
-      {picker.title}
+      {view.title}
     </h2>
     {#if request.mode !== "link"}
       <div
@@ -76,12 +73,12 @@
             bind:this={modeButtons[i]}
             type="button"
             role="radio"
-            aria-checked={picker.mode === value ? "true" : "false"}
-            tabindex={picker.mode === value ? 0 : -1}
+            aria-checked={view.mode === value ? "true" : "false"}
+            tabindex={view.mode === value ? 0 : -1}
             class={cn(
               "rounded-sm px-3 py-1 text-sm font-medium transition-colors",
               focusRing,
-              picker.mode === value
+              view.mode === value
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground",
             )}
@@ -101,10 +98,10 @@
       aria-expanded="true"
       aria-controls={listId}
       aria-autocomplete="list"
-      aria-activedescendant={picker.rows[picker.active] ? rowId(picker.active) : undefined}
+      aria-activedescendant={view.rows[view.active] ? rowId(view.active) : undefined}
       placeholder={strings.pickerFilter}
       spellcheck={false}
-      value={picker.query}
+      value={view.query}
       class={cn(fieldInput, "w-full shrink-0")}
       oninput={onInput}
       onkeydown={onInputKey}
@@ -116,11 +113,11 @@
       class={cn("min-h-0 flex-1 overflow-y-auto rounded-sm border border-border py-1", scrollArea)}
       onmouseleave={() => picker.hover(null)}
     >
-      {#each picker.rows as row, i (row.id)}
+      {#each view.rows as row, i (row.id)}
         <div
           id={rowId(i)}
           role="option"
-          aria-selected={i === picker.active ? "true" : "false"}
+          aria-selected={i === view.active ? "true" : "false"}
           aria-disabled={row.reason !== null ? "true" : undefined}
           aria-label={row.label}
           aria-description={row.reason ?? undefined}
@@ -129,7 +126,7 @@
           style:padding-left={`${String(row.indent)}px`}
           class={cn(
             "flex min-h-8 cursor-default items-center gap-2 py-1 pr-3 text-sm [@media(pointer:coarse)]:min-h-11",
-            i === picker.lit && "bg-accent",
+            i === view.lit && "bg-accent",
             row.reason !== null ? "text-muted-foreground" : "text-foreground",
           )}
           onpointermove={() => picker.hover(i)}
@@ -146,13 +143,13 @@
           {#if row.location}
             <span class="min-w-0 shrink truncate text-xs text-muted-foreground">{row.location}</span>
           {/if}
-          {#if row.reason !== null && i === picker.lit}
+          {#if row.reason !== null && i === view.lit}
             <span data-picker-reason="" class="ml-auto shrink-0 text-xs italic">{row.reason}</span>
           {/if}
         </div>
       {/each}
     </div>
-    <p aria-live="polite" class="shrink-0 text-sm text-destructive empty:hidden">{picker.error}</p>
+    <p aria-live="polite" class="shrink-0 text-sm text-destructive empty:hidden">{view.error}</p>
     <div class="flex shrink-0 justify-end">
       <button type="button" class={textButton()} onclick={() => onclose?.()}>
         {strings.cancel}
