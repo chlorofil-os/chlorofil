@@ -29,15 +29,10 @@ import {
   type CardId,
   type CardNode,
   type CardView,
-  type ConfirmOptions,
   type ContextBySize,
-  type Disposable,
   type FullContext,
   type LayoutSpec,
   messageOf,
-  type PickOptions,
-  type PickValue,
-  type RecommendedAction,
   type TileBox,
   type TileSpan,
 } from "@/core";
@@ -45,18 +40,18 @@ import { cn } from "@/lib/cn";
 import { buttonBase, buttonVariant } from "@/shell-common/classes";
 import { pickEntries, VIEW_BOX, viewNotice } from "@/shell-common/cardViewParts";
 import { invalidDataView } from "@/shell-common/invalidData";
-import { recommendedOf, recommendedPlacement } from "@/shell-common/recommended";
 import {
-  confirmShown,
-  createPromptSlot,
-  pickLabelOf,
-  selectedPickKey,
-} from "@/shell-common/viewPrompts";
+  createViewHost,
+  type RecommendedReader,
+  recommendedReader,
+  sameTileBox,
+  type ViewHostController,
+  type ViewHostSnapshot,
+} from "@/shell-common/viewHost";
+import { confirmShown, pickLabelOf, selectedPickKey } from "@/shell-common/viewPrompts";
 import { WorkspaceController } from "@/bindings/lit";
-import { tileSpanCell, type ValueCell } from "@/shell-common/tiles";
 import {
   type HostSize,
-  mountCardView,
   viewSourceOf,
   type ViewSource,
 } from "@/shell-common/viewMount";
@@ -69,49 +64,12 @@ import { CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
 import { LazyView } from "./views";
 
-/** A shell element moved into an element a view handed over. */
-interface Portal<T = LayoutSpec> {
-  readonly key: number;
-  readonly el: HTMLElement;
-  readonly what: T;
-}
-
-/** An open `ctx.confirm`: its key, request and the function that answers it. */
-interface ConfirmAsk {
-  readonly key: number;
-  readonly request: ConfirmOptions;
-  readonly answer: (yes: boolean) => void;
-}
-
-/** An open `ctx.pick`: its key, anchor, options and the function that answers it. */
-interface PickAsk {
-  readonly key: number;
-  readonly anchor: HTMLElement;
-  readonly options: PickOptions;
-  readonly answer: (value: PickValue | null) => void;
-}
-
-let portalKeys = 0;
-
 /** Whether two view sources show the same thing (the Solid shell's memo equality). */
 function sameSource(a: ViewSource<HostSize>, b: ViewSource<HostSize>): boolean {
   if (a === b) return true;
   if (a.kind === "view" && b.kind === "view") return a.lazy === b.lazy;
   if (a.kind === "invalid" && b.kind === "invalid") return a.def === b.def;
   return a.kind === b.kind;
-}
-
-/** Whether two tile boxes are equal. */
-function sameBox(a: TileBox | undefined, b: TileBox | undefined): boolean {
-  return (
-    a === b ||
-    (!!a &&
-      !!b &&
-      a.cols === b.cols &&
-      a.rows === b.rows &&
-      a.width === b.width &&
-      a.height === b.height)
-  );
 }
 
 export class LitCardView extends ShellElement {
@@ -133,7 +91,7 @@ export class LitCardView extends ShellElement {
     confirmAsk: { state: true },
     pickAsk: { state: true },
     iconTarget: { state: true },
-    tileBox: { state: true, hasChanged: (a?: TileBox, b?: TileBox) => !sameBox(a, b) },
+    tileBox: { state: true, hasChanged: (a?: TileBox, b?: TileBox) => !sameTileBox(a, b) },
   };
 
   declare shell: LitShell;
@@ -144,22 +102,20 @@ export class LitCardView extends ShellElement {
   declare layout: ((spec: LayoutSpec) => unknown) | undefined;
   declare icons: ((box: TileBox | undefined) => unknown) | undefined;
   declare thrown: { readonly error: unknown } | null;
-  declare layouts: readonly Portal[];
-  declare tiles: readonly Portal<CardId>[];
+  declare layouts: ViewHostSnapshot["layouts"];
+  declare tiles: ViewHostSnapshot["tiles"];
   declare shown: FullContext | null;
-  declare confirmAsk: ConfirmAsk | null;
-  declare pickAsk: PickAsk | null;
+  declare confirmAsk: ViewHostSnapshot["confirmAsk"];
+  declare pickAsk: ViewHostSnapshot["pickAsk"];
   private dismissed: WorkspaceController<boolean> | undefined;
-  private actionsFor: { ctx: FullContext; actions: readonly RecommendedAction[] } | undefined;
-  private readonly confirms = createPromptSlot(false);
-  private readonly picks = createPromptSlot<PickValue | null>(null);
+  private actions: RecommendedReader | undefined;
+  private viewHost: ViewHostController | undefined;
   private readonly pickMenuId = `${uniqueId()}-pick`;
   declare iconTarget: HTMLElement | null;
   declare tileBox: TileBox | undefined;
   private source: ViewSource<HostSize> | undefined;
   private readonly lazy = new LazyView(this);
   private box: HTMLElement | undefined;
-  private spanCell: ValueCell<TileSpan> | undefined;
   private mounted: { box: HTMLElement; id: string; view: object; stop: () => void } | undefined;
   private parked = false;
 
@@ -179,6 +135,8 @@ export class LitCardView extends ShellElement {
   }
 
   override connectedCallback(): void {
+    this.viewHost ??= this.createHost();
+    this.actions ??= recommendedReader(this.shell.context.config.strings, () => this.shown);
     if (this.recommended && this.size === "full") {
       this.dismissed ??= new WorkspaceController(
         this,
@@ -188,6 +146,29 @@ export class LitCardView extends ShellElement {
     }
     super.connectedCallback();
     this.parked = false;
+  }
+
+  /** The view's host; its snapshot is kept in this element's reactive properties. */
+  private createHost(): ViewHostController {
+    const { shell } = this;
+    const host = createViewHost(shell, {
+      recommended: this.recommended,
+      onError: (error) => {
+        this.thrown = { error };
+      },
+      mountFields: (el, id) => fieldsFormInto(el, shell, id),
+    });
+    host.subscribe(() => {
+      const now = host.snapshot();
+      this.layouts = now.layouts;
+      this.tiles = now.tiles;
+      this.iconTarget = now.icons;
+      this.tileBox = now.tileBox;
+      this.shown = now.shown;
+      this.confirmAsk = now.confirmAsk;
+      this.pickAsk = now.pickAsk;
+    });
+    return host;
   }
 
   override disconnectedCallback(): void {
@@ -214,61 +195,6 @@ export class LitCardView extends ShellElement {
     this.lazy.retry();
   };
 
-  private readonly mountLayout = (el: HTMLElement, what: LayoutSpec): Disposable => {
-    const key = (portalKeys += 1);
-    this.layouts = [...this.layouts, { key, el, what }];
-    return {
-      unmount: () => {
-        this.layouts = this.layouts.filter((p) => p.key !== key);
-      },
-    };
-  };
-
-  private readonly renderTile = (el: HTMLElement, what: CardId): Disposable => {
-    const key = (portalKeys += 1);
-    this.tiles = [...this.tiles, { key, el, what }];
-    return {
-      unmount: () => {
-        this.tiles = this.tiles.filter((p) => p.key !== key);
-      },
-    };
-  };
-
-  private readonly confirm = (request: ConfirmOptions, signal: AbortSignal) =>
-    this.confirms.open(signal, (answer) => {
-      const ask = { key: (portalKeys += 1), request, answer };
-      this.confirmAsk = ask;
-      return () => {
-        if (this.confirmAsk === ask) this.confirmAsk = null;
-      };
-    });
-
-  private readonly pick = (anchor: HTMLElement, options: PickOptions, signal: AbortSignal) =>
-    this.picks.open(signal, (answer) => {
-      const ask = { key: (portalKeys += 1), anchor, options, answer };
-      this.pickAsk = ask;
-      return () => {
-        if (this.pickAsk === ask) this.pickAsk = null;
-      };
-    });
-
-  /** The recommended actions of the full view's latest context, made once per context. */
-  private actionsOf(ctx: FullContext): readonly RecommendedAction[] {
-    if (this.actionsFor?.ctx !== ctx) {
-      this.actionsFor = { ctx, actions: recommendedOf(ctx, this.shell.context.config.strings) };
-    }
-    return this.actionsFor.actions;
-  }
-
-  private readonly mountChildIcons = (el: HTMLElement): Disposable => {
-    this.iconTarget = el;
-    return {
-      unmount: () => {
-        if (this.iconTarget === el) this.iconTarget = null;
-      },
-    };
-  };
-
   /** The view mounted now: the type's loaded view, or the invalid-data view at full size. */
   private viewOf(source: ViewSource<HostSize>): CardView<ContextBySize[HostSize]> | undefined {
     const { strings } = this.shell.context.config;
@@ -293,10 +219,7 @@ export class LitCardView extends ShellElement {
       this.node.id,
       this.size,
     );
-    if (this.tile) {
-      if (this.spanCell) this.spanCell.set(this.tile);
-      else this.spanCell = tileSpanCell(this.tile);
-    }
+    if (this.tile) this.viewHost?.setSpan(this.tile);
   }
 
   protected override updated(): void {
@@ -309,34 +232,8 @@ export class LitCardView extends ShellElement {
     current?.stop();
     this.mounted = undefined;
     if (!box || !view || this.thrown) return;
-    const { store, registry } = this.shell.context;
-    const stop = mountCardView({
-      host: {
-        store,
-        registry,
-        dev: import.meta.env.DEV,
-        ...this.shell.views,
-        mountLayout: this.mountLayout,
-        mountChildIcons: this.mountChildIcons,
-        renderTile: this.renderTile,
-        mountFields: (el) => fieldsFormInto(el, this.shell, id),
-        confirm: this.confirm,
-        pick: this.pick,
-      },
-      id,
-      size: this.size,
-      view,
-      box,
-      className: VIEW_BOX,
-      onError: (error: unknown) => {
-        this.thrown = { error };
-      },
-      ...(this.spanCell ? { tile: this.spanCell } : {}),
-      onContext: (ctx) => {
-        if (ctx.size === "full" && this.recommended) this.shown = ctx;
-        if (ctx.size === "thumbnail") this.tileBox = ctx.tile;
-      },
-    });
+    const stop = this.viewHost?.mount({ id, size: this.size, view, box });
+    if (!stop) return;
     this.mounted = { box, id, view, stop };
   }
 
@@ -415,8 +312,8 @@ export class LitCardView extends ShellElement {
     }
     if (this.recommended && size === "full") {
       const ctx = this.shown;
-      const actions = ctx ? this.actionsOf(ctx) : [];
-      const placement = ctx ? recommendedPlacement(ctx, actions) : null;
+      const actions = this.actions?.actions() ?? [];
+      const placement = this.actions?.placement() ?? null;
       const empty = placement === "empty";
       const strip = placement === "strip" && !this.dismissed?.value;
       return html`<div class=${cn("flex min-h-0 flex-1 flex-col", empty && "justify-center")}>

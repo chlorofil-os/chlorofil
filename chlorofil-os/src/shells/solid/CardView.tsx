@@ -114,14 +114,14 @@ export function CardView(props: {
   const suggested = useRecommended(
     shell,
     untrack(() => props.node.id),
-    () => mounted.shown,
+    mounted.shown,
   );
   const placement = createMemo(() => (withActions ? suggested.placement() : null));
   const empty = () => placement() === "empty";
   const notice = createMemo(() => viewNotice(source(), props.node.type, size, strings));
   const pickMenuId = `${createUniqueId()}-pick`;
   const pickClosed = (reason: string) => {
-    if (reason !== "select") mounted.pickAsk?.answer(null);
+    if (reason !== "select") mounted.pickAsk()?.answer(null);
   };
   const reload = () => {
     setThrown(null);
@@ -186,7 +186,7 @@ export function CardView(props: {
         </Match>
         <Match when={stateKind() === "actions"}>
           <div class={cn("flex min-h-0 flex-1 flex-col", empty() && "justify-center")}>
-            <Show when={placement() === "strip" && !suggested.dismissed ? mounted.shown : null}>
+            <Show when={placement() === "strip" && !suggested.dismissed ? mounted.shown() : null}>
               {(ctx) => (
                 <RecommendedActions
                   shell={shell}
@@ -197,7 +197,7 @@ export function CardView(props: {
               )}
             </Show>
             <div ref={setBox} class={empty() ? "flex min-h-0 flex-col" : VIEW_BOX} />
-            <Show when={empty() ? mounted.shown : null}>
+            <Show when={empty() ? mounted.shown() : null}>
               {(ctx) => (
                 <RecommendedActions
                   shell={shell}
@@ -213,24 +213,24 @@ export function CardView(props: {
           <div ref={setBox} class={VIEW_BOX} />
         </Match>
       </Switch>
-      <For each={mounted.layouts}>
+      <For each={mounted.layouts()}>
         {(entry) => <MovedInto target={entry.el}>{props.layout?.(entry.what)}</MovedInto>}
       </For>
-      <For each={mounted.tiles}>
+      <For each={mounted.tiles()}>
         {(entry) => (
           <MovedInto target={entry.el}>
             <InlineTile shell={shell} id={entry.what} />
           </MovedInto>
         )}
       </For>
-      <For each={mounted.forms}>
+      <For each={mounted.forms()}>
         {(entry) => (
           <MovedInto target={entry.el}>
             <FieldsForm shell={shell} cardId={props.node.id} />
           </MovedInto>
         )}
       </For>
-      <Show when={mounted.confirmAsk}>
+      <Show when={mounted.confirmAsk()}>
         {(ask) => (
           <Keyed key={ask().key}>
             {() => {
@@ -254,7 +254,7 @@ export function CardView(props: {
           </Keyed>
         )}
       </Show>
-      <Show when={mounted.pickAsk}>
+      <Show when={mounted.pickAsk()}>
         {(ask) => {
           const current = ask();
           return (
@@ -263,7 +263,7 @@ export function CardView(props: {
                 <PopupMenu
                   id={pickMenuId}
                   label={pickLabelOf(strings, current.options)}
-                  entries={pickEntries(mounted.pickAsk)}
+                  entries={pickEntries(mounted.pickAsk())}
                   anchor={current.anchor}
                   initialKey={selectedPickKey(current.options)}
                   opener={current.anchor}
@@ -275,9 +275,9 @@ export function CardView(props: {
           );
         }}
       </Show>
-      <Show when={mounted.icons}>
+      <Show when={mounted.icons()}>
         {(target) => {
-          const content = untrack(() => props.icons?.(() => mounted.tileBox));
+          const content = untrack(() => props.icons?.(mounted.tileBox));
           return <MovedInto target={target()}>{content}</MovedInto>;
         }}
       </Show>

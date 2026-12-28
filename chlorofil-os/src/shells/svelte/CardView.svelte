@@ -90,7 +90,7 @@
       thrown = { error };
     },
   });
-  const suggested = useRecommended(shell, node.id, () => mounted.shown);
+  const suggested = useRecommended(shell, node.id, () => mounted.shown.current);
   const placement = $derived(withActions ? suggested.placement() : null);
   const empty = $derived(placement === "empty");
   const notice = $derived(viewNotice(source, node.type, size, strings));
@@ -99,12 +99,12 @@
     attempt += 1;
   };
   const confirming = $derived(
-    mounted.confirmAsk ? confirmShown(strings, mounted.confirmAsk.request) : null,
+    mounted.confirmAsk.current ? confirmShown(strings, mounted.confirmAsk.current.request) : null,
   );
   const uid = $props.id();
   const pickMenuId = `${uid}-pick`;
   const pickClosed = (reason: string) => {
-    if (reason !== "select") mounted.pickAsk?.answer(null);
+    if (reason !== "select") mounted.pickAsk.current?.answer(null);
   };
 </script>
 
@@ -144,19 +144,19 @@
   <div aria-hidden="true" class="min-h-16 flex-1 animate-pulse rounded-md bg-muted"></div>
 {:else if withActions}
   <div class={cn("flex min-h-0 flex-1 flex-col", empty && "justify-center")}>
-    {#if mounted.shown && placement === "strip" && !suggested.dismissed}
+    {#if mounted.shown.current && placement === "strip" && !suggested.dismissed}
       <RecommendedActions
         {shell}
-        ctx={mounted.shown}
+        ctx={mounted.shown.current}
         actions={suggested.actions()}
         placement="strip"
       />
     {/if}
     <div bind:this={box} class={empty ? "flex min-h-0 flex-col" : VIEW_BOX}></div>
-    {#if mounted.shown && empty}
+    {#if mounted.shown.current && empty}
       <RecommendedActions
         {shell}
-        ctx={mounted.shown}
+        ctx={mounted.shown.current}
         actions={suggested.actions()}
         placement="empty"
       />
@@ -165,51 +165,53 @@
 {:else}
   <div bind:this={box} class={VIEW_BOX}></div>
 {/if}
-{#each mounted.layouts as entry (entry.key)}
+{#each mounted.layouts.current as entry (entry.key)}
   <div class="contents">
     <div class="contents" {@attach portal(entry.el)}>{@render layout?.(entry.what)}</div>
   </div>
 {/each}
-{#each mounted.tiles as entry (entry.key)}
+{#each mounted.tiles.current as entry (entry.key)}
   <div class="contents">
     <div class="contents" {@attach portal(entry.el)}><InlineTile {shell} id={entry.what} /></div>
   </div>
 {/each}
-{#each mounted.forms as entry (entry.key)}
+{#each mounted.forms.current as entry (entry.key)}
   <div class="contents">
     <div class="contents" {@attach portal(entry.el)}><FieldsForm {shell} cardId={node.id} /></div>
   </div>
 {/each}
-{#if mounted.icons}
-  {@const target = mounted.icons}
+{#if mounted.icons.current}
+  {@const target = mounted.icons.current}
   {#key target}
     <div class="contents">
-      <div class="contents" {@attach portal(target)}>{@render icons?.(mounted.tileBox)}</div>
+      <div class="contents" {@attach portal(target)}>
+        {@render icons?.(mounted.tileBox.current)}
+      </div>
     </div>
   {/key}
 {/if}
-{#if mounted.confirmAsk && confirming}
-  {#key mounted.confirmAsk.key}
+{#if mounted.confirmAsk.current && confirming}
+  {#key mounted.confirmAsk.current.key}
     <ConfirmDialog
       title={confirming.title}
       message={confirming.message}
       confirmLabel={confirming.confirmLabel}
       cancelLabel={confirming.cancelLabel}
       destructive={confirming.destructive}
-      onconfirm={() => mounted.confirmAsk?.answer(true)}
-      oncancel={() => mounted.confirmAsk?.answer(false)}
+      onconfirm={() => mounted.confirmAsk.current?.answer(true)}
+      oncancel={() => mounted.confirmAsk.current?.answer(false)}
     />
   {/key}
 {/if}
-{#if mounted.pickAsk}
-  {#key mounted.pickAsk.key}
+{#if mounted.pickAsk.current}
+  {#key mounted.pickAsk.current.key}
     <PopupMenu
       id={pickMenuId}
-      label={pickLabelOf(strings, mounted.pickAsk.options)}
-      entries={pickEntries(mounted.pickAsk)}
-      anchor={mounted.pickAsk.anchor}
-      initialKey={selectedPickKey(mounted.pickAsk.options)}
-      opener={mounted.pickAsk.anchor}
+      label={pickLabelOf(strings, mounted.pickAsk.current.options)}
+      entries={pickEntries(mounted.pickAsk.current)}
+      anchor={mounted.pickAsk.current.anchor}
+      initialKey={selectedPickKey(mounted.pickAsk.current.options)}
+      opener={mounted.pickAsk.current.anchor}
       resolver={shell.iconResolver}
       onclose={pickClosed}
     />
