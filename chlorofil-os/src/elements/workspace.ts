@@ -567,8 +567,7 @@ export class ChlorofilWorkspace extends ElementBase {
       watches,
       workspaces: handle.root,
       navigate: stageController.navigate,
-      requestDelete: shell.controller.requestDelete,
-      requestEmptyTrash: shell.controller.requestEmptyTrash,
+      ...shell.palette,
     });
     stops.push(
       switcherPart(frame, switcherController, {

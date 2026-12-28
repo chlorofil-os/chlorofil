@@ -119,6 +119,11 @@ interface ShellActions {
   readonly titles: TitleTargets;
   readonly controller: CardActionsController<HTMLElement>;
   readonly cardMenu: CardMenuController<HTMLElement>;
+  /** What the palette's commands on a card run, so they behave as the card's own controls. */
+  readonly palette: Pick<
+    CardActionsController<HTMLElement>,
+    "requestDelete" | "requestEmptyTrash" | "beginRename" | "useTemplate"
+  >;
   /** The browser modules of the shell tools (shell-common/shellToolsController.ts). */
   readonly toolFiles: ShellToolFiles;
   /** Starts the card menu and the card actions, and draws the open card menu; returns the stop. */
@@ -239,6 +244,12 @@ export function createShellActions(sources: ShellActionSources): ShellActions {
     titles: { bind: (id, title) => controller.bindTitle(id, () => title) },
     controller,
     cardMenu,
+    palette: {
+      requestDelete: controller.requestDelete,
+      requestEmptyTrash: controller.requestEmptyTrash,
+      beginRename: controller.beginRename,
+      useTemplate: controller.useTemplate,
+    },
     toolFiles: {
       pickImport: () => pickTextFile(".json,application/json"),
       download: downloadFile,
