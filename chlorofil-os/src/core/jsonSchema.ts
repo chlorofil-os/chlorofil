@@ -439,6 +439,26 @@ export function parseJson(text: string): unknown {
   }
 }
 
+/**
+ * `value` with every part `replace` answers for replaced (undefined: look inside it); the same
+ * object when nothing was.
+ */
+export function mapJson(value: unknown, replace: (part: unknown) => unknown): unknown {
+  const replaced = replace(value);
+  if (replaced !== undefined) return replaced;
+  if (Array.isArray(value)) {
+    const items = value.map((item: unknown) => mapJson(item, replace));
+    return items.every((item, i) => item === value[i]) ? value : items;
+  }
+  if (!isPlainObject(value)) return value;
+  let out: Record<string, unknown> | undefined;
+  for (const [key, item] of Object.entries(value)) {
+    const next = mapJson(item, replace);
+    if (next !== item) (out ??= { ...value })[key] = next;
+  }
+  return out ?? value;
+}
+
 /** Structural equality of JSON values (key order ignored). */
 export function jsonEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;

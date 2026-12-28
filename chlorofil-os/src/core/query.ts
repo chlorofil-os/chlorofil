@@ -22,12 +22,11 @@ import {
 } from "./refusal";
 import { selectCardRefs } from "./refs";
 import {
-  dataValid,
+  callType,
   type CardMeta,
   cardTypesRevision,
   type ChildSummary,
   getCardType,
-  publicData,
   type Summary,
   summaryNow,
 } from "./registry";
@@ -557,7 +556,7 @@ export function queryCards(
     "value" in f && isFnRef(f.value)
       ? ({
           ...f,
-          value: evaluate(f.value, { now, ...(run.policy ? { policy: run.policy } : {}) }),
+          value: evaluate(f.value, { now, policy: run.policy }),
         } as Filter)
       : f,
   );
@@ -593,19 +592,11 @@ export function queryCards(
  */
 export function queryMatches(tree: CardNode, id: CardId): readonly ChildSummary[] {
   const node = selectNode(tree, id);
-  const def = node && getCardType(node.type);
-  if (!node || !def?.queryOf || !dataValid(def, node.data)) return [];
-  let query: CardQuery;
-  try {
-    query = def.queryOf(publicData(def, node.data, summaryNow()));
-  } catch (error) {
-    console.error(error);
-    return [];
-  }
-  if (queryProblem(query) !== true) return [];
-  const result = queryCards(tree, readScopeOf(tree, id), query, id, {
-    ...(def.functions ? { policy: def.functions } : {}),
-  });
+  if (!node) return [];
+  const query = callType(node, "queryOf", (def, data) => def.queryOf?.(data), undefined);
+  if (!query || queryProblem(query) !== true) return [];
+  const policy = getCardType(node.type)?.functions;
+  const result = queryCards(tree, readScopeOf(tree, id), query, id, { policy });
   return isRefusal(result) ? [] : result.items;
 }
 

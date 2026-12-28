@@ -5,7 +5,8 @@
  * permanent delete runs. Pure apart from those hooks; purge takes `now` instead of reading a
  * clock. No framework.
  */
-import { isPlainObject, jsonEqual } from "./jsonSchema";
+import { isPlainObject } from "./jsonSchema";
+import { kept } from "./lastValues";
 import { type CardId, type CardNode, liveChildren, type WorkspaceState } from "./model";
 import { selectPathEntries } from "./pathContext";
 import {
@@ -264,9 +265,7 @@ export function selectBinView(tree: CardNode, binId: CardId): readonly BinItem[]
       refs: outsideRefs(tree, item.id),
     };
   });
-  const previous = previousItems.get(binId);
-  const next = previous && jsonEqual(previous, items) ? previous : items;
-  previousItems.set(binId, next);
+  const next = kept(previousItems, binId, items);
   if (!perBin) {
     perBin = new Map<CardId, readonly BinItem[]>();
     itemsByTree.set(tree, perBin);

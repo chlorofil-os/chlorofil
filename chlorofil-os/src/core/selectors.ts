@@ -4,7 +4,6 @@
  * skip work on `===`). Updates are immutable and path-copying, so caches keyed on node objects stay
  * valid.
  */
-import { jsonEqual } from "./jsonSchema";
 import {
   DOCK_BOTTOM_ID,
   DOCK_SIDE_ID,
@@ -26,7 +25,7 @@ import {
   type UiState,
   type WorkspaceState,
 } from "./model";
-import { forgetCards, keepCards, lastValueMap } from "./lastValues";
+import { forgetCards, keepCards, kept, lastOr, lastValueMap } from "./lastValues";
 import { linkTargetId } from "./links";
 import { queryMatches } from "./query";
 import { type RefRead, refsIn, resolveRefIn } from "./refs";
@@ -476,10 +475,8 @@ function metaRecord(
   const cached = cache.records.get(node);
   if (cached?.meta.number === number && cached.meta.locked === locked) return cached;
   const fresh = cardMetaOf(node, number, locked);
-  const prev = cache.last.get(node.id);
-  const record = { meta: prev && jsonEqual(prev, fresh) ? prev : fresh };
+  const record = { meta: kept(cache.last, node.id, fresh) };
   cache.records.set(node, record);
-  cache.last.set(node.id, record.meta);
   return record;
 }
 
@@ -648,8 +645,7 @@ function computeRollup(
       ...(refs ? { refs } : {}),
       ...(matches ? { matches } : {}),
     };
-    const fresh = summarizeCard(node, children, env);
-    summary = last && jsonEqual(last.summary, fresh) ? last.summary : fresh;
+    summary = lastOr(last?.summary, summarizeCard(node, children, env));
   }
   const meta = metaRecord(node, number, lockOf(node, summary)).meta;
   const item = last?.item.meta === meta && last.summary === summary ? last.item : { meta, summary };

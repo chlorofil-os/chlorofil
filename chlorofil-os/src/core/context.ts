@@ -402,10 +402,8 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
     return readCard(state.tree, readScopeOf(state.tree, id), target, reach(state));
   };
   const resolve = (ref: CardRef): RefRead => resolveRef(store.getState(), ref);
-  const evaluateValue = (value: JsonValue): JsonValue => {
-    const rule = policy();
-    return evaluate(value, { now: summaryNow(), ...(rule ? { policy: rule } : {}) });
-  };
+  const evaluateValue = (value: JsonValue): JsonValue =>
+    evaluate(value, { now: summaryNow(), policy: policy() });
   const query = (q: CardQuery): CardQueryResult | Refusal =>
     alive("query") ? runQuery(q) : UNMOUNTED;
   const watch = (

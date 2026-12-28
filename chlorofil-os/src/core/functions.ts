@@ -5,7 +5,7 @@
  * type's `functions` and the workspace's policy allow or deny names (deny wins). An unregistered,
  * denied, throwing or non-conforming call evaluates to `null`, logged once. Pure, no framework.
  */
-import { conforms, isPlainObject, type JsonSchema, type JsonValue } from "./jsonSchema";
+import { conforms, isPlainObject, type JsonSchema, type JsonValue, mapJson } from "./jsonSchema";
 import type { FnRef, WorkspaceId } from "./model";
 import type { Store } from "./store";
 
@@ -34,7 +34,7 @@ export interface FunctionPolicy {
 /** How a value is evaluated: when, and under which type policy (the workspace's is added). */
 interface EvaluateOptions {
   readonly now: string;
-  readonly policy?: FunctionPolicy;
+  readonly policy?: FunctionPolicy | undefined;
 }
 
 const NAME_PATTERN = /^[a-z][a-zA-Z0-9_.-]{0,63}$/;
@@ -170,20 +170,5 @@ function call(ref: FnRef, options: EvaluateOptions): JsonValue {
  * reference may take another's result). The same object when it holds none.
  */
 export function evaluate<T>(value: T, options: EvaluateOptions): T | JsonValue {
-  if (Array.isArray(value)) {
-    let out: unknown[] | undefined;
-    value.forEach((item: unknown, i) => {
-      const next = evaluate(item, options);
-      if (next !== item) (out ??= [...(value as unknown[])])[i] = next;
-    });
-    return (out ?? value) as T;
-  }
-  if (!isPlainObject(value)) return value;
-  if (isFnRef(value)) return call(value, options);
-  let out: Record<string, unknown> | undefined;
-  for (const [key, item] of Object.entries(value)) {
-    const next = evaluate(item, options);
-    if (next !== item) (out ??= { ...value })[key] = next;
-  }
-  return (out ?? value) as T;
+  return mapJson(value, (item) => (isFnRef(item) ? call(item, options) : undefined)) as T;
 }
