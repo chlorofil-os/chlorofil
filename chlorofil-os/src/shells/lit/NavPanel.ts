@@ -1,21 +1,8 @@
 /**
- * The navigation panel (spec 05-shell §2.3, 10-shell-conformance §3.4),
- * `<chlorofil-lit-nav-panel>`, as the Solid shell's `NavPanel`, `NavContent`, `NavSection` and
- * panel.ts `usePanelFrame`, `usePanelResize`, in both layouts: `#chlorofil-nav-panel`, kept while
- * hidden as the toggles' `aria-controls` target, docked (in the flow) at ≥ 1024px, a card left of
- * the stage card in `cards`, otherwise a non-modal overlay from the left edge (below 640px a sheet
- * over a scrim whose tap closes it and is swallowed). Its contents are rendered only while it shows
- * (open or peeking): a `<nav>` named `workspaceNav` with the workspace header (the root's title
- * opening the workspace menu), Hide ("Keep panel open" during a peek), "Jump to…"
- * (`ui.switcher.open`), then the Pinned and Recent sections (hidden while empty) and Cards, each a
- * collapsible section (an `<h2>` disclosure button setting `ui.panel.setSection`; collapsed, an
- * empty hidden tree keeps the id) over its tree (`<chlorofil-lit-nav-tree>`). Choosing a row is the
- * panel controller's `activate`, a zoom through the stage controller's `navigate`. It is as wide as
- * the controller's width, resized by the `separator` on its right edge (decision 206,
- * shell-common's `attachResizeHandle`). The panel controller's page events: a press outside a
- * floating panel, focus entering and leaving, the hover peek, the exit copy of a hiding overlay
- * (taken with the change, before the hidden render), and `settle` with the focus moves of §2.3
- * "Focus" after each new view has rendered (the shell flush).
+ * The navigation panel (spec 05-shell §2.3), `<chlorofil-lit-nav-panel>`: docked in the flow, or a
+ * non-modal overlay from the left edge. Its frame stays while hidden as the toggles' `aria-controls`
+ * target; its contents (the workspace header, "Jump to…" and the three trees) are rendered only while
+ * it shows.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
@@ -29,10 +16,9 @@ import {
   selectVisibleTreeRows,
   type TreeRow,
 } from "@/core";
-import { createHoverPeek } from "@/core/browser/panel";
 import { ControllerState, ControllerWatch, WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
-import { activeFocusTarget, modKeyHint, modKeyShortcut, nothingFocused } from "@/lib/dom";
+import { modKeyHint, modKeyShortcut } from "@/lib/dom";
 import {
   focusRing,
   navPanelFrame,
@@ -41,12 +27,10 @@ import {
   panelResizeHandle,
   scrollArea,
 } from "@/shell-common/classes";
-import { callUi } from "@/shell-common/controller";
-import { captureExit } from "@/shell-common/overlays";
-import type { PanelFocus, PanelSnapshot } from "@/shell-common/panelController";
-import { attachResizeHandle } from "@/shell-common/resizeHandle";
-import { focusStageHeading } from "@/shell-common/stageHeading";
-import { NAV_PANEL_ID, NAV_TREE_IDS, PANEL_TOGGLE_ATTR, PEEK_BLOCKERS } from "@/shell-common/tree";
+import { callUi, type Stop } from "@/shell-common/controller";
+import type { PanelSnapshot } from "@/shell-common/panelController";
+import { attachPanelResize, panelFocusOut, type PanelPage, panelPage } from "@/shell-common/panelPage";
+import { NAV_PANEL_ID, NAV_TREE_IDS } from "@/shell-common/tree";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { iconButton, iconSpan } from "./controls";
 import { styleText } from "@/shell-common/styleText";
@@ -54,25 +38,10 @@ import { attrs, flushShell, ShellElement } from "./element";
 import { Attachments, CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
 
-/** What can be pressed without closing a floating panel besides the panel itself. */
-const NOT_OUTSIDE = `[${PANEL_TOGGLE_ATTR}], [aria-modal="true"], [data-panel-scrim]`;
-
 const JUMP_CLASS = cn(
   "flex w-full items-center gap-2 rounded-sm border border-border bg-background px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:border-input hover:text-foreground",
   focusRing,
 );
-
-/** The target is inside the panel `container` or a menu it opened. */
-function insidePanel(container: HTMLElement | null, target: Element): boolean {
-  return !!container?.contains(target) || !!target.closest("[data-menu-popup]");
-}
-
-/** Focus left the panel `event.currentTarget` (not for a move between its own elements). */
-function focusLeft(event: FocusEvent): boolean {
-  const frame = event.currentTarget;
-  const next = event.relatedTarget;
-  return !(frame instanceof Node && next instanceof Node && frame.contains(next));
-}
 
 export class LitNavPanel extends ShellElement {
   static override properties: PropertyDeclarations = {
@@ -89,7 +58,8 @@ export class LitNavPanel extends ShellElement {
   private recent: WorkspaceController<readonly TreeRow[]> | undefined;
   private collapsed: WorkspaceController<readonly PanelSection[] | undefined> | undefined;
   private readonly handles = new Attachments();
-  private stopPeek: (() => void) | undefined;
+  private page: PanelPage | undefined;
+  private stopPage: Stop | undefined;
   private settledView: PanelView | undefined;
   private connectedOnce = false;
 
@@ -100,21 +70,14 @@ export class LitNavPanel extends ShellElement {
   }
 
   override connectedCallback(): void {
+    this.page ??= panelPage(this.shell, () =>
+      this.querySelector<HTMLElement>(`:scope > #${NAV_PANEL_ID}`),
+    );
     if (!this.snapshot) {
       const { panel, context } = this.shell;
       const { store } = context;
       this.snapshot = new ControllerState(this, panel);
-      new ControllerWatch(
-        this,
-        panel,
-        (now) => now.view.visible,
-        (visible, shown) => {
-          const frame = this.container();
-          if (shown && !visible && frame?.dataset["panelMode"] === "overlay") {
-            captureExit(frame, false)?.();
-          }
-        },
-      );
+      new ControllerWatch(this, panel, (now) => now.view.visible, this.page.hiding);
       this.tree = new WorkspaceController(this, store, (state) => state.tree);
       this.expandedRows = new WorkspaceController(this, store, (state) => state.ui.expandedRows);
       this.pinned = new WorkspaceController(this, store, selectPinnedRows);
@@ -122,71 +85,13 @@ export class LitNavPanel extends ShellElement {
       this.collapsed = new WorkspaceController(this, store, (state) => state.ui.collapsedSections);
     }
     super.connectedCallback();
-    if (this.stopPeek) return;
-    const { panel } = this.shell;
-    document.addEventListener("pointerdown", this.onPointerDown, true);
-    this.stopPeek = createHoverPeek(panel.state, {
-      isInside: (target) => insidePanel(this.container(), target),
-      hasFocus: panel.hasFocus,
-      blocked: () => !!document.querySelector(PEEK_BLOCKERS),
-    });
+    this.stopPage ??= this.page.listen();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    document.removeEventListener("pointerdown", this.onPointerDown, true);
-    this.stopPeek?.();
-    this.stopPeek = undefined;
-  }
-
-  private container(): HTMLElement | null {
-    return this.querySelector<HTMLElement>(`:scope > #${NAV_PANEL_ID}`);
-  }
-
-  private readonly onPointerDown = (event: PointerEvent) => {
-    const { panel } = this.shell;
-    if (!panel.state.get().floating) return;
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    if (insidePanel(this.container(), target) || target.closest(NOT_OUTSIDE)) return;
-    panel.pressOutside();
-  };
-
-  /**
-   * The focus moves of spec 05-shell §2.3 "Focus" (a card menu whose opener left closes with it).
-   */
-  private focusMoves(): PanelFocus {
-    const shell = this.shell;
-    return {
-      capture: activeFocusTarget,
-      intoPanel: () => {
-        const frame = this.container();
-        const cards = `#${NAV_TREE_IDS.cards}`;
-        const target =
-          frame?.querySelector<HTMLElement>(`${cards} [aria-current="page"]`) ??
-          frame?.querySelector<HTMLElement>(`${cards} [tabindex="0"]`) ??
-          frame?.querySelector<HTMLElement>(`${cards}-heading`);
-        target?.focus({ preventScroll: true });
-        target?.scrollIntoView({ block: "nearest" });
-      },
-      toStage: (nextFrame) => {
-        if (nextFrame) requestAnimationFrame(() => focusStageHeading());
-        else focusStageHeading();
-      },
-      restore: (captured) => {
-        if (!(captured instanceof HTMLElement || captured instanceof SVGElement)) return false;
-        if (!captured.isConnected || captured === document.body) return false;
-        captured.focus();
-        return true;
-      },
-      lost: nothingFocused,
-      closeOrphanMenu: () => {
-        const menu = shell.cardMenu.snapshot().request;
-        if (!menu || menu.opener.isConnected) return false;
-        shell.cardMenu.close();
-        return true;
-      },
-    };
+    this.stopPage?.();
+    this.stopPage = undefined;
   }
 
   protected override updated(): void {
@@ -201,13 +106,9 @@ export class LitNavPanel extends ShellElement {
       return;
     }
     void flushShell().then(() => {
-      panel.settle(this.focusMoves());
+      panel.settle(this.page?.focus);
     });
   }
-
-  private readonly onFocusOut = (event: FocusEvent) => {
-    if (focusLeft(event)) this.shell.panel.focusOut();
-  };
 
   private readonly onScrim = (event: MouseEvent) => {
     event.preventDefault();
@@ -317,15 +218,7 @@ export class LitNavPanel extends ShellElement {
 
   private resizeRef() {
     const { panel } = this.shell;
-    return this.handles.ref("width", (el) =>
-      attachResizeHandle(el, {
-        range: PANEL_WIDTH,
-        edge: "right",
-        width: () => panel.snapshot().width,
-        draft: panel.draftWidth,
-        commit: panel.commitWidth,
-      }),
-    );
+    return this.handles.ref("width", (el) => attachPanelResize(panel, el));
   }
 
   protected override render(): TemplateResult | typeof nothing {
@@ -359,7 +252,9 @@ export class LitNavPanel extends ShellElement {
         @focusin=${() => {
           panel.focusIn();
         }}
-        @focusout=${this.onFocusOut}
+        @focusout=${(event: FocusEvent) => {
+          panelFocusOut(panel, event);
+        }}
       >
         ${view.visible
           ? html`${this.content(view)}

@@ -4,8 +4,7 @@
    * view): Pinned, Recent (flat) or Cards (the hierarchy, multi-selectable). 32px rows (44px on
    * coarse pointers) with the chevron (pointer-only, hidden from the accessibility tree), the type
    * icon, the title (the home path as tooltip, never a number), the summary badge and the hover
-   * `⋮` (pointer-only too). The tab stop, the keys, the clicks, the card menu's entry points and
-   * the selection are panel.svelte.ts `useNavTree`'s.
+   * `⋮` (pointer-only too).
    */
   import type { CardId, PanelSection, TreeRow } from "@/core";
   import { cn } from "@/lib/cn";
@@ -46,10 +45,6 @@
   );
   const chevron = { name: "chevron-right" };
   const dots = { name: "ellipsis-vertical" };
-  const onChevron = (event: MouseEvent, id: CardId) => {
-    event.stopPropagation();
-    tree.onChevron(id);
-  };
 </script>
 
 <div
@@ -74,17 +69,17 @@
       tabindex={r.tabindex}
       style:padding-left={r.indent}
       class={r.className}
-      onclick={(event) => tree.onClick(event, r.id)}
-      onkeydown={(event) => tree.onKeydown(event, r.id)}
-      oncontextmenu={(event) => tree.onContextmenu(event, r.id)}
-      onfocus={() => tree.onFocusRow(r.id)}
+      onclick={(event) => tree.click(event, r.id)}
+      onkeydown={(event) => tree.keydown(event, r.id)}
+      oncontextmenu={(event) => tree.contextmenu(event, r.id)}
+      onfocus={() => tree.focusRow(r.id)}
     >
       {#if r.toggles}
         <span
           aria-hidden="true"
           data-tree-chevron=""
           class={treeChevron}
-          onclick={(event) => onChevron(event, r.id)}
+          onclick={(event) => tree.chevron(event, r.id)}
         >
           <Icon
             icon={chevron}
@@ -117,7 +112,7 @@
         tabindex="-1"
         data-row-menu=""
         class={treeRowMenu}
-        onclick={(event) => tree.onDots(event, r.id)}
+        onclick={(event) => tree.dots(event, r.id)}
       >
         <Icon icon={dots} px={TREE_CONTROL_ICON} resolver={shell.iconResolver} />
       </span>

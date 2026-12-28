@@ -3,8 +3,7 @@
  * view): Pinned, Recent (flat) or Cards (the hierarchy, multi-selectable). 32px rows (44px on
  * coarse pointers) with the chevron (pointer-only, hidden from the accessibility tree), the type
  * icon, the title (the home path as tooltip, never a number), the summary badge and the hover `⋮`
- * (pointer-only too). The tab stop, the keys, the clicks, the card menu's entry points and the
- * selection are panel.ts `useNavTree`'s.
+ * (pointer-only too).
  *
  * @jsxImportSource solid-js
  */
@@ -44,10 +43,6 @@ export function NavTree(props: {
       props.activate(id);
     },
   );
-  const onChevron = (event: MouseEvent, id: CardId) => {
-    event.stopPropagation();
-    tree.onChevron(id);
-  };
   return (
     <div
       id={NAV_TREE_IDS[props.section]}
@@ -57,7 +52,7 @@ export function NavTree(props: {
       aria-multiselectable={tree.multiselect ? "true" : undefined}
       class={treeList}
     >
-      <KeyedFor each={tree.rows} by={(r) => r.id}>
+      <KeyedFor each={tree.rows()} by={(r) => r.id}>
         {(r) => {
           const id = r().id;
           return (
@@ -75,16 +70,16 @@ export function NavTree(props: {
               style={{ "padding-left": r().indent }}
               class={r().className}
               on:click={(event) => {
-                tree.onClick(event, id);
+                tree.click(event, id);
               }}
               on:keydown={(event) => {
-                tree.onKeydown(event, id);
+                tree.keydown(event, id);
               }}
               on:contextmenu={(event) => {
-                tree.onContextmenu(event, id);
+                tree.contextmenu(event, id);
               }}
               on:focus={() => {
-                tree.onFocusRow(id);
+                tree.focusRow(id);
               }}
             >
               <Show
@@ -96,7 +91,7 @@ export function NavTree(props: {
                   data-tree-chevron=""
                   class={treeChevron}
                   on:click={(event) => {
-                    onChevron(event, id);
+                    tree.chevron(event, id);
                   }}
                 >
                   <Icon
@@ -136,7 +131,7 @@ export function NavTree(props: {
                 data-row-menu=""
                 class={treeRowMenu}
                 on:click={(event) => {
-                  tree.onDots(event, id);
+                  tree.dots(event, id);
                 }}
               >
                 <Icon
