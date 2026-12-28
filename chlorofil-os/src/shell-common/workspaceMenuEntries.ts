@@ -56,6 +56,13 @@ export interface WorkspaceMenuView {
   readonly describedBy: string | undefined;
 }
 
+/** What the menu reads of a shell, and where its choices go. */
+interface WorkspaceMenuShell extends Pick<NativeShell, "context" | "workspaces"> {
+  readonly panel: Pick<NativeShell["panel"], "snapshot">;
+  readonly dialogs: Pick<NativeShell["dialogs"], "showConflicts">;
+  readonly manageWorkspaces: Pick<NativeShell["manageWorkspaces"], "set">;
+}
+
 const groupEntry = (group: WorkspaceMenuGroup): MenuEntry => ({
   kind: "group",
   key: group.key,
@@ -76,7 +83,7 @@ const groupEntry = (group: WorkspaceMenuGroup): MenuEntry => ({
  * calls it again when one of them changes.
  */
 export function workspaceMenuView(
-  shell: Pick<NativeShell, "context" | "panel" | "dialogs" | "manageWorkspaces" | "workspaces">,
+  shell: WorkspaceMenuShell,
   statusId: string,
 ): WorkspaceMenuView {
   const { store, registry, config, layout } = shell.context;
