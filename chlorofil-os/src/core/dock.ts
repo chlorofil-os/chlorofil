@@ -61,19 +61,36 @@ export function selectDockLinks(
   return dock ? dock.children.filter((c) => c.type === LINK_TYPE) : [];
 }
 
+function optionsOf(dock: CardNode): CardLayoutOptions {
+  return (dock.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions ?? {};
+}
+
+/** `tree` with `tabs` in `dock` and `active` showing; a dock card left without tabs goes. */
+function withTabs(
+  tree: CardNode,
+  dock: CardNode,
+  tabs: readonly CardNode[],
+  active: CardId | undefined,
+): CardNode {
+  const data = { ...(dock.data as object), layoutOptions: { ...optionsOf(dock), active } };
+  const next: CardNode = { ...dock, data, children: tabs };
+  const children = tabs.length
+    ? tree.children.map((c) => (c.id === dock.id ? next : c))
+    : tree.children.filter((c) => c.id !== dock.id);
+  return { ...tree, children };
+}
+
+/** Whether `link` is the tab `id` names: by its own id or its target's. */
+const isTabOf = (id: CardId) => (link: CardNode) => link.id === id || linkTargetId(link) === id;
+
 /** The ID of the active link card in the dock card for `position`. */
 export function selectDockActiveLinkId(
   tree: CardNode,
   position: DockPosition = "side",
 ): CardId | undefined {
   const dock = selectDockNode(tree, position);
-  if (!dock) return undefined;
-  const active = (dock.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions
-    ?.active;
-  const links = dock.children.filter((c) => c.type === LINK_TYPE);
-  if (links.length === 0) return undefined;
-  const activeLink = links.find((l) => l.id === active);
-  return activeLink ? activeLink.id : links[0]?.id;
+  const links = selectDockLinks(tree, position);
+  return (links.find((l) => l.id === (dock && optionsOf(dock).active)) ?? links[0])?.id;
 }
 
 /** The target card ID of the active tab in the dock card for `position`. */
@@ -81,11 +98,9 @@ export function selectDockActiveTargetId(
   tree: CardNode,
   position: DockPosition = "side",
 ): CardId | undefined {
-  const dock = selectDockNode(tree, position);
-  if (!dock) return undefined;
   const linkId = selectDockActiveLinkId(tree, position);
-  const link = dock.children.find((c) => c.id === linkId);
-  return link ? linkTargetId(link) : undefined;
+  const link = selectDockLinks(tree, position).find((c) => c.id === linkId);
+  return link && linkTargetId(link);
 }
 
 /** Creates a fresh system dock card; without a `stamp`, stamped `now` (the clock's by default). */
@@ -174,52 +189,24 @@ export function dockCardInTree(
   stamp: Stamp = UNSTAMPED,
   newLinkId: CardId = derivedLinkId(cardId, position),
 ): DockResult | undefined {
-  if (!selectDockable(tree, cardId)) return undefined;
   const target = selectNode(tree, cardId);
-  if (!target) return undefined;
+  if (!target || !selectDockable(tree, cardId)) return undefined;
 
-  const otherPos: DockPosition = position === "side" ? "bottom" : "side";
-  let nextTree = removeDockLink(tree, cardId, otherPos);
-
-  const dId = dockCardId(position);
-  const dockCard = nextTree.children.find((c) => c.id === dId && c.type === DOCK_TYPE);
-  const existing = dockCard?.children.find((c) => linkTargetId(c) === cardId);
-  const linkNode = existing ?? createDockLink(cardId, target.title, undefined, stamp, newLinkId);
-  const linkId = linkNode.id;
-
-  if (!dockCard) {
-    const newDockCard: CardNode = {
-      ...createDockCard(position, undefined, stamp),
-      data: { layout: "tabs", layoutOptions: { active: linkId } },
-      children: [linkNode],
-    };
-    nextTree = {
-      ...nextTree,
-      children: [...nextTree.children, newDockCard],
-    };
-  } else {
-    const newChildren = existing ? dockCard.children : [...dockCard.children, linkNode];
-    const prevOptions =
-      (dockCard.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions ?? {};
-    const updatedDock: CardNode = touched(
-      {
-        ...dockCard,
-        data: {
-          ...(dockCard.data as object),
-          layout: "tabs",
-          layoutOptions: { ...prevOptions, active: linkId },
-        },
-        children: newChildren,
-      },
-      stamp,
-    );
-    nextTree = {
-      ...nextTree,
-      children: nextTree.children.map((c) => (c.id === dId ? updatedDock : c)),
-    };
+  let next = removeDockLink(tree, cardId, position === "side" ? "bottom" : "side");
+  let dock = selectDockNode(next, position);
+  if (!dock) {
+    dock = createDockCard(position, undefined, stamp);
+    next = { ...next, children: [...next.children, dock] };
   }
-
-  return { tree: nextTree, dockCardId: dId, linkId };
+  const existing = dock.children.find((c) => linkTargetId(c) === cardId);
+  const link = existing ?? createDockLink(cardId, target.title, undefined, stamp, newLinkId);
+  const tabs = existing ? dock.children : [...dock.children, link];
+  const tabbed = { ...dock, data: { ...(dock.data as object), layout: "tabs" } };
+  return {
+    tree: withTabs(next, touched(tabbed, stamp), tabs, link.id),
+    dockCardId: dock.id,
+    linkId: link.id,
+  };
 }
 
 /** Removes a dock link for `cardId` (or the active tab if omitted) from `position`. */
@@ -228,56 +215,21 @@ export function removeDockLink(
   cardId?: CardId,
   position: DockPosition = "side",
 ): CardNode {
-  const dId = dockCardId(position);
-  const dockCard = tree.children.find((c) => c.id === dId && c.type === DOCK_TYPE);
-  if (!dockCard) return tree;
-
-  const links = dockCard.children;
-  let targetIndex = -1;
-  if (cardId !== undefined) {
-    targetIndex = links.findIndex((c) => c.id === cardId || linkTargetId(c) === cardId);
-  } else {
-    const active = (dockCard.data as { layoutOptions?: CardLayoutOptions } | undefined)
-      ?.layoutOptions?.active;
-    targetIndex = links.findIndex((c) => c.id === active);
-    if (targetIndex === -1 && links.length > 0) targetIndex = 0;
-  }
-
-  if (targetIndex === -1) return tree;
-
-  const remaining = links.filter((_, i) => i !== targetIndex);
-  if (remaining.length === 0) {
-    return {
-      ...tree,
-      children: tree.children.filter((c) => c.id !== dId),
-    };
-  }
-
-  const active = (dockCard.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions
-    ?.active;
-  const removedLink = links[targetIndex];
-  let nextActive = active;
-  if (removedLink && active === removedLink.id) {
-    const nextIndex = Math.min(targetIndex, remaining.length - 1);
-    const nextItem = remaining[nextIndex];
-    if (nextItem) nextActive = nextItem.id;
-  }
-
-  const prevOptions =
-    (dockCard.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions ?? {};
-  const updatedDock: CardNode = {
-    ...dockCard,
-    data: {
-      ...(dockCard.data as object),
-      layoutOptions: { ...prevOptions, active: nextActive },
-    },
-    children: remaining,
-  };
-
-  return {
-    ...tree,
-    children: tree.children.map((c) => (c.id === dId ? updatedDock : c)),
-  };
+  const dock = selectDockNode(tree, position);
+  if (!dock) return tree;
+  const { active } = optionsOf(dock);
+  const at =
+    cardId === undefined
+      ? Math.max(
+          dock.children.findIndex((c) => c.id === active),
+          0,
+        )
+      : dock.children.findIndex(isTabOf(cardId));
+  const removed = dock.children[at];
+  if (!removed) return tree;
+  const tabs = dock.children.filter((c) => c !== removed);
+  const neighbour = tabs[at] ?? tabs.at(-1);
+  return withTabs(tree, dock, tabs, active === removed.id ? neighbour?.id : active);
 }
 
 /** Activates tab for `cardId` in `position`; the same tree when that tab shows already. */
@@ -286,36 +238,11 @@ export function activateDockTabInTree(
   cardId: CardId,
   position?: DockPosition,
 ): CardNode {
-  const pos: DockPosition =
-    position ??
-    (selectDockNode(tree, "side")?.children.some(
-      (c) => c.id === cardId || linkTargetId(c) === cardId,
-    )
-      ? "side"
-      : "bottom");
-
-  const dId = dockCardId(pos);
-  const dockCard = tree.children.find((c) => c.id === dId && c.type === DOCK_TYPE);
-  if (!dockCard) return tree;
-
-  const link = dockCard.children.find((c) => c.id === cardId || linkTargetId(c) === cardId);
-  if (!link) return tree;
-
-  const prevOptions =
-    (dockCard.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions ?? {};
-  if (prevOptions.active === link.id) return tree;
-  const updatedDock: CardNode = {
-    ...dockCard,
-    data: {
-      ...(dockCard.data as object),
-      layoutOptions: { ...prevOptions, active: link.id },
-    },
-  };
-
-  return {
-    ...tree,
-    children: tree.children.map((c) => (c.id === dId ? updatedDock : c)),
-  };
+  const inSide = selectDockNode(tree, "side")?.children.some(isTabOf(cardId));
+  const dock = selectDockNode(tree, position ?? (inSide ? "side" : "bottom"));
+  const link = dock?.children.find(isTabOf(cardId));
+  if (!dock || !link || optionsOf(dock).active === link.id) return tree;
+  return withTabs(tree, dock, dock.children, link.id);
 }
 
 /** The tabs of `tree`: every card inside a dock card, by id. */
@@ -387,49 +314,16 @@ export function adoptDocked<S extends Pick<WorkspaceState, "tree" | "ui">>(state
  * passes the tab to its right neighbour, else its left (spec 05-shell §1.4).
  */
 export function pruneDockTree(tree: CardNode): CardNode {
-  let changed = false;
-  const newChildren: CardNode[] = [];
-  for (const child of tree.children) {
-    if (child.type !== DOCK_TYPE) {
-      newChildren.push(child);
-      continue;
-    }
-    const validLinks = child.children.filter((l) => {
+  let next = tree;
+  for (const dock of tree.children.filter(isDockCard)) {
+    const tabs = dock.children.filter((l) => {
       const target = linkTargetId(l);
-      return (
-        target !== undefined &&
-        selectNode(tree, target) !== undefined &&
-        selectDockable(tree, target)
-      );
+      return target !== undefined && selectDockable(tree, target);
     });
-    if (validLinks.length === child.children.length) {
-      newChildren.push(child);
-      continue;
-    }
-    changed = true;
-    if (validLinks.length === 0) continue;
-    const active = (child.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions
-      ?.active;
-    const at = child.children.findIndex((l) => l.id === active);
-    const stillActive = validLinks.find((l) => l.id === active);
-    const right = child.children.slice(at + 1).find((l) => validLinks.includes(l));
-    const left = child.children
-      .slice(0, Math.max(at, 0))
-      .reverse()
-      .find((l) => validLinks.includes(l));
-    const nextActive = stillActive ? active : (right ?? left ?? validLinks[0])?.id;
-    const prevOptions =
-      (child.data as { layoutOptions?: CardLayoutOptions } | undefined)?.layoutOptions ?? {};
-    newChildren.push({
-      ...child,
-      data: {
-        ...(child.data as object),
-        layoutOptions: { ...prevOptions, active: nextActive },
-      },
-      children: validLinks,
-    });
+    if (tabs.length === dock.children.length) continue;
+    const at = dock.children.findIndex((l) => l.id === optionsOf(dock).active);
+    const kept = dock.children.slice(Math.max(at, 0)).find((l) => tabs.includes(l));
+    next = withTabs(next, dock, tabs, (kept ?? tabs.at(-1))?.id);
   }
-
-  if (!changed) return tree;
-  return { ...tree, children: newChildren };
+  return next;
 }
