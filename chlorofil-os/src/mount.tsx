@@ -16,13 +16,14 @@
  */
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import App from "./App";
 import {
   type ChlorofilMount,
   createMountRuntime,
   type MountOptions,
 } from "./shell-common/mountRuntime";
 import { registerTypesFor } from "./builtins/register";
+import { Shell } from "./shell/Shell";
+import { WorkspaceProvider } from "./state/WorkspaceProvider";
 
 export {
   type AuditStorage,
@@ -81,7 +82,6 @@ export type { ChlorofilMount, MountOptions } from "./shell-common/mountRuntime";
  * globals) and renders the app in StrictMode.
  */
 export function mountChlorofil(element: HTMLElement, options: MountOptions = {}): ChlorofilMount {
-  const { layout, chrome, strings, sandboxOrigin, onError, locale, tiles, dock } = options;
   const { handle, boot, assistant, holds } = createMountRuntime(element, options, {
     registerTypes: registerTypesFor,
     unrender: () => root.unmount(),
@@ -89,19 +89,9 @@ export function mountChlorofil(element: HTMLElement, options: MountOptions = {})
   const root: Root = createRoot(element);
   root.render(
     <StrictMode>
-      <App
-        boot={boot}
-        {...(layout ? { layout } : {})}
-        {...(chrome ? { chrome } : {})}
-        {...(dock ? { dock } : {})}
-        {...(strings ? { strings } : {})}
-        {...(tiles ? { tiles } : {})}
-        {...(locale ? { locale } : {})}
-        {...(sandboxOrigin ? { sandboxOrigin } : {})}
-        {...(onError ? { onError } : {})}
-        assistant={assistant}
-        holds={holds}
-      />
+      <WorkspaceProvider boot={boot} options={options} assistant={assistant} holds={holds}>
+        <Shell options={options} assistant={assistant} />
+      </WorkspaceProvider>
     </StrictMode>,
   );
   return handle;

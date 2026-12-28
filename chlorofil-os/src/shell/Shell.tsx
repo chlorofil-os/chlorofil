@@ -176,52 +176,19 @@ function menuAnchorFor(id: CardId) {
 }
 
 /**
- * Reference React shell (spec 05-shell §1.2, 09-architecture §5) in one of two layouts: `cards`
- * (the stage card fills the viewport; the navigation panel overlays it) or `classic` (top bar,
- * docked panel, stage). It starts the core controllers (theme, hash sync, key controller, outbound
- * events, panel state), registers the `ui.*` tools (the shell tools' controller,
- * shell-common/shellToolsController.ts; the body renders once they first are) and renders; the
- * behaviour is in core and the controllers. The open dialogs and the registry's confirmation are
- * the dialog queue's controller (shell-common/dialogController.ts), the toasts and the inbox theirs
- * (toastController.ts, inboxController.ts). Inbound card events (spec 09-architecture §6) are
- * handled on the same root element. The theme and hash sync run before the first paint, so a URL
- * hash wins over the stored focus (spec 05-shell §2.5). Card actions are the card actions'
- * controller (shell-common/cardActionsController.ts; `actions` is a new object whenever the `ui`
- * tools change, so the controls re-check their tools) and the card menu the menus' controller
- * (shell-common/menuController.ts); live-region announcements are the announcements' controller
- * (shell-common/announceController.ts), with sync status transitions into offline, conflict and
- * error (spec 06-persistence-sync §1.1); local edits a delete elsewhere overrode and mutations the
- * server refused are toasts, and "N conflicts" opens the conflict dialog (spec 06-persistence-sync
- * §7). Notices show in the toast stack ("Card not found", an expired link, a refused undo, Undo
- * after a trash, move or copy; spec 05-shell §5); `ui.shortcuts.open` focuses the shortcuts card
- * (decision 204) and `ui.activity.open` the activity card (decision 187; its feed is the
- * provider's, `WorkspaceInstances.activity`). With `features.notifications` the bell opens the
- * inbox (`ui.inbox.open`), server notifications also enter the toast stack, `ui.notifications.open`
- * and `#/settings/channels` open the Notifications settings (the hash from the first render, before
- * the inbox controller has started), and a notification click in the service worker focuses its
- * card. With an L4 backend the share tools are registered (`ui.share.open` opens the Share dialog)
- * and `#/s/<token>` links are redeemed (spec 06-persistence-sync §9.3). These follow the backend's
- * capabilities (`useBackendCapsVersion`): when they arrive after load (the backend was
- * unreachable), the bell and share turn on without a remount. Developer options (spec 05-shell
- * §1.2, spec 09-architecture §5) are not persisted: `layout` (default `{ default: "cards",
- * userCanChange: true }`), `chrome`, `strings` and `tiles` (shell-common/strings.ts). The card in
- * `ui.dockedCardId` shows in the dock beside the stage (spec 05-shell §1.4). `assistant` (the mount
- * option, spec 08-assistant §5): while a model provider resolves from it (or the dev stub is set)
- * and the `assistant` type is registered, the shell offers the assistant: `ui.assistant.open` is
- * registered and Plus lists the type (`offerAssistant`, plan decision 116; spec 08-assistant §1);
- * Stop in an assistant card declines the assistant's open confirmation. The page's themed tooltip
- * layer (`data-chlorofil-tip`, spec 05-shell §6.4) is installed while the shell is mounted. The
- * confirmations' answers (`answersRef`) are filled once the card actions and the shell tools exist.
+ * The React shell (spec 05-shell §1.2, 09-architecture §5): starts the shell's controllers and
+ * renders the layout body, the menus and the dialogs. The body waits until the `ui` tools are
+ * registered, so no control paints disabled. `options` is read once; `actions` is a new object
+ * whenever the `ui` tools change, so the controls re-check theirs. Backend features (share, the
+ * inbox) turn on when its capabilities arrive, without a remount.
  */
 export function Shell({
-  layout: layoutProp,
-  chrome,
-  strings: wording,
-  tiles,
-  locale,
-  dock,
+  options,
   assistant,
-}: ShellOptions & { assistant?: AssistantSource | undefined }) {
+}: {
+  options: ShellOptions;
+  assistant: AssistantSource;
+}) {
   const store = useWorkspaceStore();
   const registry = useCommandRegistry();
   const persistence = usePersistence();
@@ -240,33 +207,20 @@ export function Shell({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- capsVersion: capabilities changed
     [services, capsVersion],
   );
-  const layoutDefault = layoutProp?.default ?? DEFAULT_LAYOUT_OPTIONS.default;
-  const userCanChange = layoutProp?.userCanChange ?? DEFAULT_LAYOUT_OPTIONS.userCanChange;
-  const layout = useMemo<LayoutOptions>(
-    () => ({ default: layoutDefault, userCanChange }),
-    [layoutDefault, userCanChange],
-  );
+  const [layout] = useState<LayoutOptions>(() => ({
+    default: options.layout?.default ?? DEFAULT_LAYOUT_OPTIONS.default,
+    userCanChange: options.layout?.userCanChange ?? DEFAULT_LAYOUT_OPTIONS.userCanChange,
+  }));
   const shellLayout = useShellLayout(layout);
-  const configKey = JSON.stringify([chrome, wording, tiles, locale, dock]);
-  const config = useMemo(
-    () => {
-      const made = shellConfigOf(chrome, wording, tiles, locale, dock);
-      setShellLocale(made.locale);
-      return made;
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- by value: inline option objects
-    [configKey],
-  );
+  const [config] = useState(() => {
+    const { chrome, strings, tiles, locale, dock } = options;
+    const made = shellConfigOf(chrome, strings, tiles, locale, dock);
+    setShellLocale(made.locale);
+    return made;
+  });
   const { strings } = config;
-  const dragStyle = useMemo(
-    () => dragStyleOf(chrome) as CSSProperties,
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- by value: inline option objects
-    [configKey],
-  );
+  const [dragStyle] = useState(() => dragStyleOf(options.chrome) as CSSProperties);
   const rootRef = useRef<HTMLDivElement>(null);
-  /**
-   * Navigation panel (spec 05-shell §2.3): persisted open state in the store, the rest shell-local.
-   */
   const shellContext = useMemo<ShellContext>(
     () => ({ store, registry, layout, config }),
     [store, registry, layout, config],
