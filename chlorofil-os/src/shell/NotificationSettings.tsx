@@ -1,128 +1,51 @@
-import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
-import { messageOf, ROOT_ID, selectRole } from "@/core";
-import { channelsReturnUrl } from "@/core/browser/history";
-import { subscribePush, unsubscribePush } from "@/core/browser/push";
+import { useId, useMemo, useRef, useState } from "react";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
-import {
-  ANY_KIND,
-  type Channel,
-  type Connector,
-  DEFAULT_PREFERENCES,
-  type NotificationPreferences,
-  preferenceKinds,
-  preferenceOf,
-  withPreference,
-} from "@/core/notifications";
+import { type Channel, type Connector, preferenceKinds, preferenceOf } from "@/core/notifications";
 import { Button, Modal } from "@/components/ui";
-import { useUiCall, useWatches, useWorkspace, useWorkspaceTree } from "@/bindings/react";
+import { useControllerSnapshot, useControllerStart } from "@/bindings/react";
 import { cn } from "@/lib/cn";
-import { fieldCheckbox, fieldInput, fieldSelect, toastAction } from "@/shell-common/classes";
 import {
-  addableConnectors,
-  channelConfig,
-  channelEditErrors,
-  channelEditFields,
-  channelErrors,
-  channelsRefused,
-  type ChannelField,
-  channelFields,
-  type ChannelFormValues,
-  channelValues,
-  kindLabel,
-  preferenceChannels,
-  preferencesToSave,
-  quietHoursDraft,
-  readPushState,
-} from "@/shell-common/notifications";
+  createAddChannel,
+  createChannelSection,
+  createEditChannel,
+} from "@/shell-common/channelsController";
+import { fieldCheckbox, fieldInput, fieldSelect, toastAction } from "@/shell-common/classes";
+import type { ShellContext } from "@/shell-common/controller";
+import { type ChannelField, kindLabel } from "@/shell-common/notifications";
+import {
+  createNotificationSettingsController,
+  createWatchingController,
+  DIGESTS,
+} from "@/shell-common/notificationSettingsController";
 import { fill, type ShellStrings } from "@/shell-common/strings";
-import { WATCH_TOOL, watchRows } from "@/shell-common/watches";
-
-/** Whether this browser has a push subscription: unknown until asked. */
-type PushState = "unknown" | "on" | "off" | "denied" | "unavailable";
 
 /**
- * The Notifications settings: the user's channels (each with Edit, Send test and Remove; Add from
- * the backend's connectors with a form generated from `configSchema`, validated before it is
- * sent, or Connect for an OAuth connector, which leaves for the backend's flow and returns to
- * `#/settings/channels`); the workspace's channels the same way (target `workspace`, plan
- * decision 126), for an owner of the root, or below L4 (no roles) while the backend lists them;
- * the preferences matrix (kind × channel), the digest and quiet hours, push on this device (the
- * permission prompt only on the button), and the cards the user watches (read again on open; Stop
- * watching per row through `workspace.watch`). Every request goes to the adapter's notifications
- * API; failures show in the dialog.
+ * The Notifications settings (spec 05-shell §5, decision 126; notificationSettingsController.ts):
+ * the user's channels; the workspace's, for an owner of the root, or below L4 (no roles) while the
+ * backend lists them; the preferences matrix, the digest and quiet hours; the watched cards; push
+ * on this device (the permission prompt only on the button). Failures show in the dialog.
  */
 export function NotificationSettings({
-  open,
+  shell,
   api,
   seenKinds,
-  strings,
   onClose,
 }: {
-  open: boolean;
+  shell: ShellContext;
   api: NotificationsApi;
   /** Kinds the inbox holds, as extra matrix rows. */
   seenKinds: readonly string[];
-  strings: ShellStrings;
   onClose: () => void;
 }) {
-  const connectors = api.connectors();
-  const rootRole = useWorkspace((state) => selectRole(state, ROOT_ID));
-  const [channels, setChannels] = useState<readonly Channel[]>([]);
-  const [prefs, setPrefs] = useState<NotificationPreferences>(DEFAULT_PREFERENCES);
-  const [status, setStatus] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
-  const [push, setPush] = useState<PushState>("unknown");
-  const vapid = api.vapidPublicKey();
-
-  const fail = (error: unknown) =>
-    setFailure(fill(strings.settingsFailed, { message: messageOf(error) }));
-
-  useEffect(() => {
-    if (!open) return;
-    setStatus("");
-    setFailure(null);
-    void api.watches.refresh();
-    api.preferences().then(setPrefs, fail);
-    void readPushState(vapid, setPush, fail);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per open
-  }, [open, api]);
-
-  const columns = preferenceChannels(strings, connectors, channels);
+  const { strings } = shell.config;
+  const settings = useMemo(() => createNotificationSettingsController(shell, api), [shell, api]);
+  useControllerStart(settings);
+  const { rootRole, status, failure, prefs, columns, push } = useControllerSnapshot(settings);
   const kinds = preferenceKinds(prefs, seenKinds);
-
-  const enablePush = async () => {
-    if (!vapid) return;
-    try {
-      const outcome = await subscribePush(vapid);
-      if (outcome.state !== "subscribed") {
-        setPush(outcome.state);
-        return;
-      }
-      await api.addPushSubscription(outcome.subscription);
-      setPush("on");
-      setStatus(strings.pushOn);
-    } catch (error) {
-      fail(error);
-    }
-  };
-  const disablePush = async () => {
-    try {
-      const endpoint = await unsubscribePush();
-      if (endpoint) await api.removePushSubscription(endpoint);
-      setPush("off");
-    } catch (error) {
-      fail(error);
-    }
-  };
-  const savePrefs = () =>
-    api.setPreferences(preferencesToSave(prefs, browserZone())).then((saved) => {
-      setPrefs(saved);
-      setStatus(strings.preferencesSaved);
-    }, fail);
 
   return (
     <Modal
-      open={open}
+      open
       onDismiss={onClose}
       title={strings.notificationSettingsTitle}
       className="flex max-h-[85vh] !max-w-2xl flex-col gap-4 overflow-hidden"
@@ -141,31 +64,29 @@ export function NotificationSettings({
         </p>
 
         <ChannelSection
-          open={open}
           api={api}
           target="user"
-          connectors={connectors}
+          connectors={settings.connectors}
           strings={strings}
           heading={strings.channelsHeading}
           empty={strings.channelsEmpty}
-          onList={setChannels}
-          onStatus={setStatus}
-          onFailure={fail}
+          onList={settings.setChannels}
+          onStatus={settings.setStatus}
+          onFailure={settings.fail}
         />
 
         {rootRole === undefined || rootRole === "owner" ? (
           <ChannelSection
-            open={open}
             api={api}
             target="workspace"
-            connectors={connectors}
+            connectors={settings.connectors}
             strings={strings}
             heading={strings.workspaceChannelsHeading}
             hint={strings.workspaceChannelsHint}
             empty={strings.workspaceChannelsEmpty}
             optional={rootRole === undefined}
-            onStatus={setStatus}
-            onFailure={fail}
+            onStatus={settings.setStatus}
+            onFailure={settings.fail}
           />
         ) : null}
 
@@ -191,9 +112,7 @@ export function NotificationSettings({
                 {kinds.map((kind) => (
                   <tr key={kind} data-pref-kind={kind}>
                     <th scope="row" className="py-1 pr-2 text-left font-normal text-foreground">
-                      {kind === ANY_KIND
-                        ? (strings.notificationKinds[ANY_KIND] ?? kind)
-                        : kindLabel(strings, kind)}
+                      {kindLabel(strings, kind)}
                     </th>
                     {columns.map((c) => (
                       <td key={c.id} className="px-2 py-1 text-center">
@@ -204,14 +123,7 @@ export function NotificationSettings({
                           aria-label={`${kindLabel(strings, kind)} · ${c.title}`}
                           checked={preferenceOf(prefs, kind, c.id) === "on"}
                           onChange={(event) =>
-                            setPrefs(
-                              withPreference(
-                                prefs,
-                                kind,
-                                c.id,
-                                event.target.checked ? "on" : "off",
-                              ),
-                            )
+                            settings.setPreference(kind, c.id, event.target.checked)
                           }
                         />
                       </td>
@@ -227,14 +139,9 @@ export function NotificationSettings({
               <select
                 className={fieldSelect}
                 value={prefs.digest}
-                onChange={(event) =>
-                  setPrefs({
-                    ...prefs,
-                    digest: event.target.value as NotificationPreferences["digest"],
-                  })
-                }
+                onChange={(event) => settings.setDigest(event.target.value)}
               >
-                {(["instant", "hourly", "daily"] as const).map((d) => (
+                {DIGESTS.map((d) => (
                   <option key={d} value={d}>
                     {strings.digestOptions[d]}
                   </option>
@@ -249,7 +156,7 @@ export function NotificationSettings({
                   type="time"
                   className={fieldInput}
                   value={prefs.quietHours?.start ?? ""}
-                  onChange={(event) => setPrefs(quiet(prefs, { start: event.target.value }))}
+                  onChange={(event) => settings.setQuiet({ start: event.target.value })}
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -258,7 +165,7 @@ export function NotificationSettings({
                   type="time"
                   className={fieldInput}
                   value={prefs.quietHours?.end ?? ""}
-                  onChange={(event) => setPrefs(quiet(prefs, { end: event.target.value }))}
+                  onChange={(event) => settings.setQuiet({ end: event.target.value })}
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -266,18 +173,18 @@ export function NotificationSettings({
                 <input
                   className={cn(fieldInput, "w-40")}
                   value={prefs.quietHours?.tz ?? ""}
-                  placeholder={Intl.DateTimeFormat().resolvedOptions().timeZone}
-                  onChange={(event) => setPrefs(quiet(prefs, { tz: event.target.value }))}
+                  placeholder={settings.zone}
+                  onChange={(event) => settings.setQuiet({ tz: event.target.value })}
                 />
               </label>
             </fieldset>
-            <Button variant="primary" data-save-preferences="" onClick={() => void savePrefs()}>
+            <Button variant="primary" data-save-preferences="" onClick={settings.savePrefs}>
               {strings.savePreferences}
             </Button>
           </div>
         </section>
 
-        <Watching strings={strings} />
+        <Watching shell={shell} api={api} />
 
         <section aria-label={strings.pushHeading} data-section="push">
           <h3 className="text-sm font-semibold text-foreground">{strings.pushHeading}</h3>
@@ -289,10 +196,10 @@ export function NotificationSettings({
             ) : push === "on" ? (
               <>
                 <span className="text-foreground">{strings.pushOn}</span>
-                <Button onClick={() => void disablePush()}>{strings.pushDisable}</Button>
+                <Button onClick={settings.disablePush}>{strings.pushDisable}</Button>
               </>
             ) : push === "off" ? (
-              <Button variant="primary" data-push-enable="" onClick={() => void enablePush()}>
+              <Button variant="primary" data-push-enable="" onClick={settings.enablePush}>
                 {strings.pushEnable}
               </Button>
             ) : null}
@@ -306,24 +213,11 @@ export function NotificationSettings({
   );
 }
 
-/** The browser's time zone, quiet hours' default. */
-const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-/** The draft with its quiet hours changed (shell-common `quietHoursDraft`). */
-function quiet(
-  prefs: NotificationPreferences,
-  change: Partial<NonNullable<NotificationPreferences["quietHours"]>>,
-): NotificationPreferences {
-  return quietHoursDraft(prefs, change, browserZone());
-}
-
 /**
- * One list of channels of `target` (read on open): each row with Edit (title, on / off, and a
- * form connector's config, secrets left empty kept), Send test and Remove, then Add. `optional`:
- * a list refused for access (403, 404, 501) hides the section instead of reporting a failure.
+ * One list of channels of `target` (channelsController.ts): each with Edit, Send test and Remove,
+ * then Add. `optional`: a list refused for access hides the section instead of reporting a failure.
  */
 function ChannelSection({
-  open,
   api,
   target,
   connectors,
@@ -336,7 +230,6 @@ function ChannelSection({
   onStatus,
   onFailure,
 }: {
-  open: boolean;
   api: NotificationsApi;
   target: ChannelTarget;
   connectors: readonly Connector[];
@@ -349,34 +242,29 @@ function ChannelSection({
   onStatus: (status: string) => void;
   onFailure: (error: unknown) => void;
 }) {
-  const [channels, setChannels] = useState<readonly Channel[]>([]);
-  const [hidden, setHidden] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-  const choices = useMemo(() => addableConnectors(connectors, target), [connectors, target]);
-  const reload = () =>
-    api.channels(target).then(
-      (list) => {
-        setChannels(list);
-        onList?.(list);
-      },
-      (error: unknown) => {
-        if (optional && channelsRefused(error)) setHidden(true);
-        else onFailure(error);
-      },
-    );
-
-  useEffect(() => {
-    if (!open) return;
-    setHidden(false);
-    setEditing(null);
-    void reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per open
-  }, [open, api, target]);
+  const section = useMemo(
+    () =>
+      createChannelSection({
+        api,
+        strings,
+        target,
+        connectors,
+        optional,
+        onList,
+        onStatus,
+        onFailure,
+      }),
+    [api, strings, target, connectors, optional, onList, onStatus, onFailure],
+  );
+  useControllerStart(section);
+  const { channels, hidden, editing } = useControllerSnapshot(section);
 
   if (hidden) return null;
-  const section = target === "user" ? "channels" : "workspace-channels";
   return (
-    <section aria-label={heading} data-section={section}>
+    <section
+      aria-label={heading}
+      data-section={target === "user" ? "channels" : "workspace-channels"}
+    >
       <h3 className="text-sm font-semibold text-foreground">{heading}</h3>
       {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
       {channels.length === 0 ? (
@@ -405,28 +293,17 @@ function ChannelSection({
                   data-channel-edit=""
                   aria-expanded={editing === channel.id}
                   className={toastAction}
-                  onClick={() => setEditing(editing === channel.id ? null : channel.id)}
+                  onClick={() => section.toggleEdit(channel)}
                 >
                   {strings.editChannel}
                 </button>
-                <button
-                  type="button"
-                  className={toastAction}
-                  onClick={() =>
-                    void api
-                      .testChannel(target, channel.id)
-                      .then(
-                        () => onStatus(fill(strings.testSent, { title: channel.title })),
-                        onFailure,
-                      )
-                  }
-                >
+                <button type="button" className={toastAction} onClick={() => section.test(channel)}>
                   {strings.testChannel}
                 </button>
                 <button
                   type="button"
                   className={toastAction}
-                  onClick={() => void api.removeChannel(target, channel.id).then(reload, onFailure)}
+                  onClick={() => section.remove(channel)}
                 >
                   {strings.removeChannel}
                 </button>
@@ -436,14 +313,9 @@ function ChannelSection({
                   api={api}
                   target={target}
                   channel={channel}
-                  connector={connectors.find((c) => c.kind === channel.kind)}
+                  connector={section.connectorOf(channel)}
                   strings={strings}
-                  onDone={(saved) => {
-                    setEditing(null);
-                    if (!saved) return;
-                    onStatus(fill(strings.channelSaved, { title: saved.title }));
-                    void reload();
-                  }}
+                  onDone={section.edited}
                   onFailure={onFailure}
                 />
               ) : null}
@@ -451,13 +323,13 @@ function ChannelSection({
           ))}
         </ul>
       )}
-      {choices.length > 0 ? (
+      {section.choices.length > 0 ? (
         <AddChannel
           api={api}
           target={target}
-          choices={choices}
+          choices={section.choices}
           strings={strings}
-          onAdded={() => void reload()}
+          onAdded={section.reload}
           onFailure={onFailure}
         />
       ) : null}
@@ -466,9 +338,8 @@ function ChannelSection({
 }
 
 /**
- * A channel's edit form: its title, Deliver to this channel (`enabled`) and, for a `form`
- * connector, its config fields filled from the listed config; a secret field shows empty
- * (`secretKept`) and is sent only when typed. Save sends `PATCH` (validated first); Cancel closes.
+ * A channel's edit form: its title, Deliver to this channel and, for a `form` connector, its config
+ * fields; a secret field shows empty (`secretKept`) and is sent only when typed.
  */
 function EditChannel({
   api,
@@ -487,33 +358,18 @@ function EditChannel({
   onDone: (saved: Channel | null) => void;
   onFailure: (error: unknown) => void;
 }) {
-  const form = connector?.connect === "form" ? connector : undefined;
-  const fields = useMemo(() => (form ? channelEditFields(form) : []), [form]);
-  const [values, setValues] = useState<ChannelFormValues>(() =>
-    channelValues(fields, channel.config),
+  const [form] = useState(() =>
+    createEditChannel({ api, target, channel, connector, onDone, onFailure }),
   );
-  const [title, setTitle] = useState(channel.title);
-  const [enabled, setEnabled] = useState(channel.enabled);
-  const [tried, setTried] = useState(false);
-  const secrets = new Set(form?.secretFields ?? []);
-  const errors = form ? channelEditErrors(form, fields, values) : {};
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    setTried(true);
-    if (Object.keys(errors).length > 0) return;
-    void api
-      .updateChannel(target, channel.id, {
-        ...(title.trim() ? { title: title.trim() } : {}),
-        enabled,
-        ...(form ? { config: channelConfig(fields, values) } : {}),
-      })
-      .then(onDone, onFailure);
-  };
+  const { title, enabled, fields, values, errors } = useControllerSnapshot(form);
   return (
     <form
       noValidate
       data-edit-channel={channel.id}
-      onSubmit={submit}
+      onSubmit={(event) => {
+        event.preventDefault();
+        form.submit();
+      }}
       className="flex flex-col gap-2 rounded-md border border-border p-3"
     >
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -522,7 +378,7 @@ function EditChannel({
           className={fieldInput}
           value={title}
           maxLength={100}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => form.setTitle(event.target.value)}
         />
       </label>
       <label className="flex items-center gap-2 text-sm text-foreground">
@@ -531,7 +387,7 @@ function EditChannel({
           className={fieldCheckbox}
           data-channel-enabled=""
           checked={enabled}
-          onChange={(event) => setEnabled(event.target.checked)}
+          onChange={(event) => form.setEnabled(event.target.checked)}
         />
         {strings.channelEnabled}
       </label>
@@ -540,10 +396,10 @@ function EditChannel({
           key={field.name}
           field={field}
           value={values[field.name]}
-          error={tried ? errors[field.name] : undefined}
+          error={errors[field.name]}
           strings={strings}
-          {...(secrets.has(field.name) ? { placeholder: strings.secretKept } : {})}
-          onChange={(value) => setValues({ ...values, [field.name]: value })}
+          {...(form.secrets.has(field.name) ? { placeholder: strings.secretKept } : {})}
+          onChange={(value) => form.setValue(field.name, value)}
         />
       ))}
       <div className="flex gap-2">
@@ -557,9 +413,8 @@ function EditChannel({
 }
 
 /**
- * Add a channel: the connector, then its generated form (a form connector, validated against
- * its `configSchema` before it is sent) or Connect (an OAuth connector: the browser goes to the
- * backend's `redirectUrl`).
+ * Add a channel: the connector, then its generated form, or Connect for an OAuth connector (the
+ * browser goes to the backend's flow and returns to `#/settings/channels`).
  */
 function AddChannel({
   api,
@@ -577,35 +432,12 @@ function AddChannel({
   onFailure: (error: unknown) => void;
 }) {
   const kindId = useId();
-  const [kind, setKind] = useState(choices[0]?.kind ?? "");
-  const connector = choices.find((c) => c.kind === kind) ?? choices[0];
-  const fields = useMemo(() => (connector ? channelFields(connector) : []), [connector]);
-  const [values, setValues] = useState<ChannelFormValues>({});
-  const [title, setTitle] = useState("");
-  const [tried, setTried] = useState(false);
+  const form = useMemo(
+    () => createAddChannel({ api, target, choices, onAdded, onFailure }),
+    [api, target, choices, onAdded, onFailure],
+  );
+  const { connector, title, fields, values, errors } = useControllerSnapshot(form);
   if (!connector) return null;
-  const errors = channelErrors(connector, fields, values);
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    setTried(true);
-    if (Object.keys(errors).length > 0) return;
-    void api
-      .addChannel(target, {
-        kind: connector.kind,
-        ...(title.trim() ? { title: title.trim() } : {}),
-        config: channelConfig(fields, values),
-      })
-      .then(() => {
-        setValues({});
-        setTitle("");
-        setTried(false);
-        onAdded();
-      }, onFailure);
-  };
-  const connect = () =>
-    void api.connect(target, connector.kind, channelsReturnUrl()).then((url) => {
-      location.assign(url);
-    }, onFailure);
   return (
     <div
       data-add-channel=""
@@ -618,11 +450,7 @@ function AddChannel({
         id={kindId}
         className={fieldSelect}
         value={connector.kind}
-        onChange={(event) => {
-          setKind(event.target.value);
-          setValues({});
-          setTried(false);
-        }}
+        onChange={(event) => form.chooseKind(event.target.value)}
       >
         {choices.map((c) => (
           <option key={c.kind} value={c.kind}>
@@ -632,12 +460,19 @@ function AddChannel({
       </select>
       {connector.connect === "oauth" ? (
         <div>
-          <Button variant="primary" data-connect={connector.kind} onClick={connect}>
+          <Button variant="primary" data-connect={connector.kind} onClick={form.connect}>
             {fill(strings.connectChannel, { title: connector.title })}
           </Button>
         </div>
       ) : (
-        <form noValidate onSubmit={submit} className="flex flex-col gap-2">
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            form.submit();
+          }}
+          className="flex flex-col gap-2"
+        >
           <label className="flex flex-col gap-1 text-xs text-muted-foreground">
             {strings.channelName}
             <input
@@ -645,7 +480,7 @@ function AddChannel({
               value={title}
               maxLength={100}
               placeholder={connector.title}
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) => form.setTitle(event.target.value)}
             />
           </label>
           {fields.map((field) => (
@@ -653,9 +488,9 @@ function AddChannel({
               key={`${connector.kind}:${field.name}`}
               field={field}
               value={values[field.name]}
-              error={tried ? errors[field.name] : undefined}
+              error={errors[field.name]}
               strings={strings}
-              onChange={(value) => setValues({ ...values, [field.name]: value })}
+              onChange={(value) => form.setValue(field.name, value)}
             />
           ))}
           <div>
@@ -755,16 +590,12 @@ function FieldInput({
  * "and subtree" and "No access" (`inaccessible`), with Stop watching, after which focus goes to
  * the list's heading (the row is gone).
  */
-function Watching({ strings }: { strings: ShellStrings }) {
-  const watches = useWatches();
-  const tree = useWorkspaceTree();
-  const call = useUiCall();
+function Watching({ shell, api }: { shell: ShellContext; api: NotificationsApi }) {
+  const { strings } = shell.config;
+  const watching = useMemo(() => createWatchingController(shell, api), [shell, api]);
+  useControllerStart(watching);
+  const rows = useControllerSnapshot(watching);
   const heading = useRef<HTMLHeadingElement>(null);
-  const rows = watchRows(watches, tree, strings);
-  const stop = async (cardId: string) => {
-    await call(WATCH_TOOL, { cardId, watching: false });
-    heading.current?.focus();
-  };
   return (
     <section aria-label={strings.watchingHeading} data-section="watching">
       <h3
@@ -804,7 +635,9 @@ function Watching({ strings }: { strings: ShellStrings }) {
                 type="button"
                 data-watch-stop=""
                 className={toastAction}
-                onClick={() => void stop(row.cardId)}
+                onClick={() =>
+                  void watching.stopWatching(row.cardId).then(() => heading.current?.focus())
+                }
               >
                 {strings.unwatch}
               </button>

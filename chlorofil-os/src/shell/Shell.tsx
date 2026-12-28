@@ -556,12 +556,11 @@ export function Shell({
           onClose={() => dialogs.close("sheet", "inbox")}
         />
       ) : null}
-      {notifications ? (
+      {notifications && open.sheet === "notifications" ? (
         <NotificationSettings
-          open={open.sheet === "notifications"}
+          shell={shellContext}
           api={notifications}
           seenKinds={inbox?.get().items.map((n) => n.kind) ?? []}
-          strings={strings}
           onClose={() => dialogs.close("sheet", "notifications")}
         />
       ) : null}

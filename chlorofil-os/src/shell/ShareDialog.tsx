@@ -79,9 +79,7 @@ export function ShareDialog({
         {view.title}
       </h2>
       <p className="mt-1 truncate text-sm text-muted-foreground">{view.homePath}</p>
-      {view.roleLine ? (
-        <p className="mt-1 text-sm text-foreground">{view.roleLine}</p>
-      ) : null}
+      {view.roleLine ? <p className="mt-1 text-sm text-foreground">{view.roleLine}</p> : null}
       {view.error ? (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {view.error}
@@ -97,31 +95,26 @@ export function ShareDialog({
         ) : (
           <ul className="mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto">
             {view.grants.map((grant) => (
-                <li key={grant.id} aria-label={grant.name} className="flex items-center gap-2 py-1">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm text-foreground">{grant.name}</div>
-                    {grant.inherited === null ? null : (
-                      <div className="truncate text-xs text-muted-foreground">
-                        {grant.inherited}
-                      </div>
-                    )}
-                  </div>
-                  <RoleSelect
-                    value={grant.role}
-                    roles={SHARE_ROLES}
-                    label={fill(strings.shareRoleOf, { name: grant.name })}
-                    disabled={!grant.editable || !grant.who}
-                    strings={strings}
-                    onChange={(role) => dialog.setRole(grant, role)}
-                  />
-                  <Button
-                    disabled={!grant.editable}
- onClick={() => dialog.removeGrant(grant)}
-                  >
-                    {strings.shareRemove}
-                  </Button>
-                </li>
-              ))}
+              <li key={grant.id} aria-label={grant.name} className="flex items-center gap-2 py-1">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm text-foreground">{grant.name}</div>
+                  {grant.inherited === null ? null : (
+                    <div className="truncate text-xs text-muted-foreground">{grant.inherited}</div>
+                  )}
+                </div>
+                <RoleSelect
+                  value={grant.role}
+                  roles={SHARE_ROLES}
+                  label={fill(strings.shareRoleOf, { name: grant.name })}
+                  disabled={!grant.editable || !grant.who}
+                  strings={strings}
+                  onChange={(role) => dialog.setRole(grant, role)}
+                />
+                <Button disabled={!grant.editable} onClick={() => dialog.removeGrant(grant)}>
+                  {strings.shareRemove}
+                </Button>
+              </li>
+            ))}
           </ul>
         )}
         {canShare ? (
@@ -210,7 +203,9 @@ export function ShareDialog({
       </section>
 
       <div className="mt-6 flex justify-end gap-2">
-        <Button onClick={dialog.copyLink}>{view.copied ? strings.linkCopied : strings.copyLinkTitle}</Button>
+        <Button onClick={dialog.copyLink}>
+          {view.copied ? strings.linkCopied : strings.copyLinkTitle}
+        </Button>
         <Button variant="primary" onClick={onClose}>
           {strings.close}
         </Button>

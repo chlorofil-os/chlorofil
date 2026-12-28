@@ -1,10 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import {
-  useCommandRegistry,
-  useControllerSnapshot,
-  useControllerStart,
-} from "@/bindings/react";
+import { useCommandRegistry, useControllerSnapshot, useControllerStart } from "@/bindings/react";
 import { Button, ConfirmDialog, Modal } from "@/components/ui";
 import {
   dialogTab,
@@ -18,7 +14,10 @@ import {
   workspaceRowName,
   workspaceRowRename,
 } from "@/shell-common/classes";
-import { createManageWorkspacesController, MANAGE_TABS } from "@/shell-common/manageWorkspacesController";
+import {
+  createManageWorkspacesController,
+  MANAGE_TABS,
+} from "@/shell-common/manageWorkspacesController";
 import { fill, type ShellConfig } from "@/shell-common/strings";
 import { newWorkspaceArgs, rootTypeChoices } from "@/shell-common/workspaces";
 import { cn } from "@/lib/cn";
@@ -44,10 +43,7 @@ export function ManageWorkspacesDialog({
   const registry = useCommandRegistry();
   const workspaces = useWorkspacesHandle();
   const [dialog] = useState(() =>
-    createManageWorkspacesController(
-      { registry, config },
-      { workspaces, create, close: onClose },
-    ),
+    createManageWorkspacesController({ registry, config }, { workspaces, create, close: onClose }),
   );
   useControllerStart(dialog);
   const view = useControllerSnapshot(dialog);
@@ -166,12 +162,7 @@ export function ManageWorkspacesDialog({
         </form>
       )}
 
-      <ul
-        className={cn(
-          "flex max-h-80 flex-col gap-2 overflow-y-auto",
-          onMembers && "hidden",
-        )}
-      >
+      <ul className={cn("flex max-h-80 flex-col gap-2 overflow-y-auto", onMembers && "hidden")}>
         {view.rows.map((row) => (
           <li key={row.id} data-workspace-row={row.id} className={workspaceRow}>
             <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -196,11 +187,7 @@ export function ManageWorkspacesDialog({
                   autoFocus
                 />
               ) : (
-                <button
-                  type="button"
-                  className={workspaceRowName}
-                  onClick={() => dialog.open(row)}
-                >
+                <button type="button" className={workspaceRowName} onClick={() => dialog.open(row)}>
                   {row.title}
                 </button>
               )}
