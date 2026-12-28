@@ -1,0 +1,127 @@
+/** The shell model's `start` (shell-common/shellModel.ts): the hash sync and late capabilities. */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPageHolds } from "@/core";
+import { ROOT_ID } from "@/core/model";
+import { createShellModel, type ShellPage } from "@/shell-common/shellModel";
+import { build, harness, registerTestTypes } from "../core/fixtures";
+import { bootOf, flush } from "./fixtures";
+
+registerTestTypes();
+
+const page: ShellPage = {
+  stage: { stage: () => null, tile: () => null, apply: (change) => change() },
+  actions: {
+    frame: (run) => run(),
+    focusLost: () => false,
+    focusHeading: () => undefined,
+    focusNeighbour: () => false,
+    focusAdded: () => false,
+    focusAddedIcon: () => false,
+  },
+  menuAnchor: () => undefined,
+  dock: { intoDock: () => undefined, toTile: () => undefined },
+  show: (focus) => {
+    focus();
+    return Promise.resolve();
+  },
+};
+
+let at = "";
+let hashListeners: Set<() => void>;
+const go = (hash: string) => {
+  at = hash;
+  for (const listener of [...hashListeners]) listener();
+};
+
+beforeEach(() => {
+  hashListeners = new Set();
+  vi.stubGlobal("location", {
+    get hash() {
+      return at;
+    },
+    set hash(next: string) {
+      at = next;
+    },
+  });
+  vi.stubGlobal("history", {
+    state: null,
+    replaceState: (_state: unknown, _title: string, next: string) => {
+      at = next;
+    },
+  });
+  vi.stubGlobal("window", {
+    addEventListener: (_type: string, listener: () => void) => hashListeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => hashListeners.delete(listener),
+  });
+  vi.stubGlobal("document", {
+    documentElement: { toggleAttribute: () => undefined, removeAttribute: () => undefined },
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+/** A backend whose capabilities are not known until `arrive()`. */
+function lateBackend() {
+  let on = false;
+  const listeners = new Set<() => void>();
+  const services = {
+    workspaceId: "w",
+    notifications: { available: () => false },
+    onCapabilities: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const arrive = () => {
+    on = true;
+    for (const listener of [...listeners]) listener();
+  };
+  return { arrive, storage: { services, share: { available: () => on } } };
+}
+
+function startShell(hash: string, storage = {}, options = {}) {
+  at = hash;
+  const own = harness(build(["a", ROOT_ID], ["b", ROOT_ID]));
+  const shell = createShellModel(
+    bootOf(own, storage),
+    { assistant: { options: false }, holds: createPageHolds() },
+    page,
+  );
+  const stop = shell.start(new EventTarget() as HTMLElement, options);
+  return { shell, stop, focusId: () => own.store.getState().ui.focusId };
+}
+
+describe("the shell model's start", () => {
+  it("follows the URL until its stop", () => {
+    const { stop, focusId } = startShell("#/c/a");
+    expect(focusId()).toBe("a");
+    expect(at).toBe("#/w/w/c/a");
+    go("#/w/w/c/b");
+    expect(focusId()).toBe("b");
+    stop();
+    go("#/w/w/c/a");
+    expect(focusId()).toBe("b");
+  });
+
+  it("leaves the URL alone with hash: false, also when capabilities arrive", () => {
+    const { arrive, storage } = lateBackend();
+    const { focusId } = startShell("#/c/a", storage, { hash: false });
+    arrive();
+    expect(focusId()).toBe(ROOT_ID);
+    expect(at).toBe("#/c/a");
+  });
+
+  it("redeems share links and asks for new tools once the capabilities arrive", async () => {
+    const { arrive, storage } = lateBackend();
+    const { shell, stop } = startShell("#/c/a", storage);
+    const redeem = vi.fn(() => Promise.resolve("expired" as const));
+    Object.assign(shell.workspaces ?? {}, { redeem });
+    const version = shell.capsVersion.get();
+    arrive();
+    expect(shell.capsVersion.get()).not.toBe(version);
+    go("#/s/token");
+    await flush();
+    expect(redeem).toHaveBeenCalledWith("token");
+    stop();
+    expect(hashListeners.size).toBe(0);
+  });
+});

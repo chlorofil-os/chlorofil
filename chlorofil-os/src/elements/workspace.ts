@@ -2,9 +2,7 @@
  * `<chlorofil-workspace>`: the whole shell in a shadow root. Attributes, properties and events: spec
  * 09-architecture §5.2. `#shell` wires the controllers, `arrange` places the parts per layout.
  */
-import { assistantFiles } from "@/shell-common/assistantFiles";
 import {
-  ASSISTANT_TYPE,
   type CardTypeDef,
   type CommandRegistry,
   createPageHolds,
@@ -23,19 +21,12 @@ import {
   type WorkspaceDirectory,
   type WorkspaceStore,
 } from "@/core";
-import { createShellToolsController } from "@/shell-common/shellToolsController";
-import { createHashSync, historySteps, shareLinkFor } from "@/core/browser/history";
-import type { AssistantOptions, AssistantSource, ModelProvider } from "@/core/assistant/provider";
-import { type AppHostOptions, createAppBridges } from "@/core/browser/appBridge";
-import { blobAccessFor } from "@/core/browser/blobs";
-import { createInboundEvents } from "@/core/browser/inbound";
-import { createKeysController } from "@/shell-common/keyController";
-import { createOutboundEvents } from "@/core/browser/outbound";
+import { historySteps } from "@/core/browser/history";
+import type { AssistantOptions, ModelProvider } from "@/core/assistant/provider";
+import type { AppHostOptions } from "@/core/browser/appBridge";
 import { followSystemTheme } from "@/core/browser/theme";
-import { connectPanelViewport, isWideViewport } from "@/core/browser/panel";
 import { createLocalWorkspaceDirectory } from "@/core/browser/workspaces";
-import { createAnnounceController } from "@/shell-common/announceController";
-import { assistantSourceOptions, offerAssistant } from "@/shell-common/assistantOffer";
+import { assistantSourceOptions } from "@/shell-common/assistantOffer";
 import {
   type Boot,
   type BootOptions,
@@ -43,16 +34,8 @@ import {
   NO_HISTORY,
   whenReady,
 } from "@/shell-common/boot";
-import { createDragController } from "@/shell-common/dragController";
-import type { ShellContext } from "@/shell-common/controller";
-import { createDialogController } from "@/shell-common/dialogController";
-import { createInboxController } from "@/shell-common/inboxController";
-import { createToastController } from "@/shell-common/toastController";
-import { createDockController } from "@/shell-common/dockController";
-import type { ManageWorkspaces } from "@/shell-common/shellModel";
-import { createPanelController } from "@/shell-common/panelController";
-import { focusDock, focusStageTile } from "@/shell-common/dockFocus";
-import { followWatches } from "@/shell-common/watches";
+import type { Stop } from "@/shell-common/controller";
+import { createShellModel, type ManageWorkspaces } from "@/shell-common/shellModel";
 import { EXIT_COPY_ATTR, joinModals } from "@/shell-common/overlays";
 import { applyMotionScale } from "@/shell-common/motion";
 import { applyScrollbarWidth } from "@/shell-common/scrollbar";
@@ -64,41 +47,24 @@ import { bootFailureFrame, bootFailurePanel, shellRoot } from "@/shell-common/cl
 import { textButton } from "@/shell-common/dialog";
 import { ElementBase } from "./elementBase";
 import { popupMenuOpen } from "./menu";
-import { activityFeed } from "@/shell-common/activity";
-import {
-  activeShare,
-  followCapabilities,
-  hashWorkspaces,
-  workspaceAppInbox,
-} from "@/shell-common/workspaces";
-import { onNotificationOpen } from "@/core/browser/push";
 import { inboxBell } from "./notifications";
 import type { InboxModel } from "@/shell-common/notifications";
-import { createShellActions } from "./actions";
+import { type CardActions, cardMenuButtons, drawCardMenu } from "./actions";
 import { drawShellDialogs } from "./dialogs";
-import {
-  appHostWords,
-  dragStyleOf,
-  type ShellOptions,
-  setShellLocale,
-  shellConfigOf,
-} from "@/shell-common/strings";
-import { markSaveFailed } from "@/shell-common/syncStatus";
+import { dragStyleOf, type ShellOptions, shellConfigOf } from "@/shell-common/strings";
 import { breadcrumb, saveBanner, topBarActions, workspaceMenu } from "./bars";
-import { CARD_TAG, ChlorofilCard, VIEW_ERROR_EVENT, type ViewBridges } from "./card";
-import { type DockPart, dockPart } from "./dock";
+import { CARD_TAG, ChlorofilCard, VIEW_ERROR_EVENT } from "./card";
+import { dockPart } from "./dock";
 import { toastStack } from "./sheets";
 import { reorderLine } from "./drag";
 import { barSeparator, h, type IconResolver, setStyle } from "@/shell-common/dom";
 import { navPanel, type Part, panelToggle } from "./panel";
 import { adoptShellStyles, shellStyled } from "./styles";
+import { shellPage } from "./shellPage";
 import { switcherPart } from "./switcher";
 import { openManageWorkspaces } from "./workspaces";
 import { followEmptyTenant } from "./tenancy";
-import { revealItem } from "@/shell-common/reveal";
-import { nothingFocused } from "@/lib/dom";
-import { createStageController, type StageFocus } from "@/shell-common/stageController";
-import { createSwitcherController } from "@/shell-common/switcherController";
+import type { StageFocus } from "@/shell-common/stageController";
 
 export const WORKSPACE_TAG = "chlorofil-workspace";
 
@@ -439,258 +405,118 @@ export class ChlorofilWorkspace extends ElementBase {
   }
 
   /**
-   * The shell on a booted workspace: persistence, the `ui.*` tools, hash sync (before the first
-   * render, so a URL hash wins over the stored focus, spec 05-shell §2.5), the key controller,
-   * inbound and outbound events, the drag state, the confirmation dialog and the view bridges, then
-   * the parts, placed per layout and moved when it changes, the dock with them. Focus after a zoom
-   * (spec 05-shell §2.1, `stageFocus`): the card just left, its tile or its icon inside the tile on
-   * its path (the tile when the icon never shows), once the new stage has mounted its grid;
-   * anything else the stage H1, unless the new view took focus itself (the trash's highlighted row).
+   * The shell on a booted workspace. The hash sync starts before the first render, so a URL hash wins
+   * over the stored focus (spec 05-shell §2.5), and the inbox and the stage once the parts are in
+   * place. Focus after a zoom (spec 05-shell §2.1, `stageFocus`): the card just left, its tile or
+   * its icon inside the tile on its path (the tile when the icon never shows), once the new stage
+   * has mounted its grid; anything else the stage H1, unless the new view took focus itself (the
+   * trash's highlighted row).
    */
   #shell(boot: Boot, hash: boolean, frame: HTMLElement): void {
-    const { store, registry } = boot;
+    const { store, registry, workspaces } = boot;
     const stops = this.#stops;
-    const { persistence } = boot;
-    const layout = this.#layout();
-    const config = shellConfigOf(this.#options);
-    setShellLocale(config.locale);
-    const context: ShellContext = { store, registry, layout, config };
-    const panelController = createPanelController(context, {
-      wide: isWideViewport(),
-      connectViewport: connectPanelViewport,
-    });
-    const panel = panelController.state;
-    stops.push(panelController.start());
-    const { strings } = config;
-    const drag = createDragController(context);
-    const line = reorderLine(drag);
-    stops.push(drag.start(), line.dispose);
-    const dialogs = createDialogController(context, {
-      remove: (id) => shell.controller.remove(id),
-      runImport: (file, into) => shellTools.runImport(file, into),
-    });
-    stops.push(dialogs.start());
-    const toasts = createToastController(context);
-    stops.push(toasts.start());
-    const handle = boot.workspaces;
-    const optionsOf = assistantSourceOptions(this.#options, () => handle.root.getState().active);
-    const source: AssistantSource = {
-      get options() {
-        return optionsOf();
-      },
-      override: devOverride,
-    };
-    const appInbox = workspaceAppInbox(handle);
-    const activeServices = () => handle.storage.get().workspace.services;
-    const blobs = boot.storage.workspace.services
-      ? blobAccessFor(() => activeServices()?.blobs)
-      : undefined;
-    const bridges: ViewBridges = {
-      ...(blobs ? { blobs } : {}),
-      hold: this.#holds.hold,
-      activity: activityFeed(registry, store, activeServices, strings.activityCardGone),
-      app: createAppBridges(registry, store, {
-        sandboxOrigin: this.#options.sandboxOrigin,
-        words: appHostWords(strings),
-        inbox: source.options === false ? undefined : appInbox,
-      }),
-      assistant: {
-        registry,
-        store,
-        source,
-        scope: boot.assistantScope,
-        ...assistantFiles(boot, () => activeServices()?.blobs),
-        cancelConfirm: createValue<() => void>(() => dialogs.declineConfirm("assistant")),
-        apps: appInbox,
-      },
-    };
-    const { services } = boot.storage.workspace;
-    const watches = services
-      ? followWatches(
-          () => activeServices()?.notifications.watches,
-          (listener) => handle.storage.subscribe(() => listener()),
-        )
-      : undefined;
-    const inboxController = createInboxController(context, {
-      source: () => {
-        const active = activeServices();
-        return active
-          ? { notifications: active.notifications, workspaceId: active.workspaceId }
-          : null;
-      },
-      workspaceId: () => handle.root.getState().active,
-      workspaces: handle,
-      dialogs,
-      clicks: onNotificationOpen,
-    });
+    const iconResolver = this.#iconResolver;
     const stage = document.createElement(CARD_TAG);
     if (!(stage instanceof ChlorofilCard)) throw new Error(`<${CARD_TAG}> is not defined`);
-    const live = h("div", { "aria-live": "polite", "data-live-region": "", class: "sr-only" });
-    const announcer = createAnnounceController(context, {
-      purged: boot.purged,
-      toolCalled: (call) => shell.controller.toolCalled(call),
-      workspaces: handle,
-    });
-    const { announce } = announcer;
-    stops.push(
-      announcer.subscribe(() => {
-        live.textContent = announcer.snapshot().text;
-      }),
+    const optionsOf = assistantSourceOptions(
+      this.#options,
+      () => workspaces.root.getState().active,
     );
-    const stageController = createStageController(context, {
-      page: {
-        ...stage.stagePage,
-        reveal: (id) => revealItem(() => (stage.shadowRoot ? [stage.shadowRoot] : []), id),
-      },
-    });
-    const share = activeShare(handle);
-    const shell = createShellActions({
-      context,
-      iconResolver: this.#iconResolver,
-      host: frame,
-      panel,
-      stage: {
-        focusTile: (id, icon) => stage.focusTile(id, icon),
-        focusHeading: () => stage.focusHeading(),
-      },
-      stageController,
-      drag,
-      announce,
-      watches,
-      dialogs,
-    });
-    const switcherController = createSwitcherController(context, {
-      page: {
-        frame: (run) => requestAnimationFrame(run),
-        focusStage: () => stage.focusHeading(),
-        focusLost: nothingFocused,
-      },
-      watches,
-      workspaces: handle.root,
-      navigate: stageController.navigate,
-      ...shell.palette,
-    });
-    stops.push(
-      switcherPart(frame, switcherController, {
-        store,
-        strings,
-        iconResolver: this.#iconResolver,
-        focusStage: () => stage.focusHeading(),
-      }),
-      switcherController.start(),
-    );
-    const shellTools = createShellToolsController(context, {
-      panel,
-      titles: shell.controller,
-      switcher: switcherController,
-      cardMenu: shell.cardMenu,
-      dialogs,
-      files: shell.toolFiles,
-      persistence,
-      offers: () => ({
-        importAsNew: handle.importAsNew,
-        rootTypes: handle.rootTypes,
-        blobs,
-        share: share ? { api: share, link: shareLinkFor } : null,
-      }),
-    });
-    const stopShell = shell.start();
-    let stopTools = shellTools.start();
-    stops.push(stopShell, () => stopTools(), offerAssistant(registry, source, ASSISTANT_TYPE));
-    stops.push(announcer.start(), markSaveFailed(store));
-    stops.push(
-      drawShellDialogs({
-        context,
-        iconResolver: this.#iconResolver,
-        host: frame,
-        dialogs,
-        importAsNew: !!handle.importAsNew,
-        viewHost: (id) => stage.viewHost(id),
-        share,
-        resolveConflict: persistence.resolveConflict,
-        inbox: inboxController,
-        notifications: () => {
-          const { api } = inboxController.snapshot();
-          return api ? (activeServices()?.notifications ?? api) : null;
+    const menuButtons = cardMenuButtons();
+    const shell = createShellModel(
+      boot,
+      {
+        ...this.#options,
+        layout: this.#layout(),
+        assistant: {
+          get options() {
+            return optionsOf();
+          },
+          override: devOverride,
         },
+        holds: this.#holds,
+        iconResolver,
+      },
+      shellPage({
+        store,
+        stage,
+        menuButton: menuButtons.get,
+        dockCard: (id) =>
+          id !== undefined && bottomDock && selectDockSlot(store.getState(), id) === "bottom"
+            ? bottomDock.element
+            : dock.element,
       }),
     );
-    const syncHash = () =>
-      createHashSync(store, {
-        onNotFound: () => toasts.notify("warning", strings.notFound),
-        workspaces: hashWorkspaces(handle, registry, () =>
-          toasts.notify("warning", strings.workspaceNotFound),
-        ),
-        ...(share?.available()
-          ? {
-              redeemLink: share.redeem,
-              onLinkExpired: () => toasts.notify("warning", strings.linkExpired),
-            }
-          : {}),
-        ...(services
-          ? {
-              onSettings: () => {
-                if (inboxController.snapshot().api) dialogs.showSheet("notifications");
-                else toasts.notify("warning", strings.notFound);
-              },
-            }
-          : {}),
-        navigate: (id, focus) =>
-          stageController.navigate(id, () => {
-            focus();
-            return Promise.resolve();
-          }),
-        onReveal: stageController.reveal,
-      });
-    let stopHash = hash ? syncHash() : null;
-    stops.push(() => stopHash?.());
-    /** The shell tools started again with what the backend offers now (decision 129). */
-    const offersChanged = () => {
-      inboxController.recheck();
+    const {
+      context,
+      actions,
+      announcer,
+      dialogs,
+      drag,
+      inbox,
+      shellTools,
+      stage: stageController,
+    } = shell;
+    const { layout, config } = context;
+    const { strings } = config;
+    const focusStage = () => stage.focusHeading();
+    const line = reorderLine(drag);
+    const live = h("div", { "aria-live": "polite", "data-live-region": "", class: "sr-only" });
+    let stopTools: Stop = () => undefined;
+    const startTools = () => {
       stopTools();
       stopTools = shellTools.start();
     };
     stops.push(
-      followCapabilities(
-        handle,
-        () => {
-          if (stopHash) {
-            stopHash();
-            stopHash = syncHash();
-          }
-          offersChanged();
-        },
-        offersChanged,
-      ),
-    );
-    stops.push(
-      createKeysController(context, { panel: panelController, stage: stageController }).start(),
-    );
-    stops.push(
-      createOutboundEvents(store, this, {
-        registry,
-        workspaces: handle.root,
+      shell.panel.start(),
+      drag.start(),
+      line.dispose,
+      dialogs.start(),
+      shell.toasts.start(),
+      announcer.subscribe(() => {
+        live.textContent = announcer.snapshot().text;
       }),
+      switcherPart(frame, shell.switcher, { store, strings, iconResolver, focusStage }),
+      shell.switcher.start(),
+      shell.cardMenu.start(),
+      actions.start(),
+      drawCardMenu(shell, frame, focusStage),
     );
-    stops.push(followSystemTheme(store));
+    startTools();
+    stops.push(
+      () => stopTools(),
+      shell.capsVersion.subscribe(startTools),
+      announcer.start(),
+      drawShellDialogs(shell, frame, (id) => stage.viewHost(id)),
+      shell.start(frame, { events: this, hash }),
+      shell.keys.start(),
+      followSystemTheme(store),
+    );
 
+    const cardActions: CardActions = {
+      openMenu: actions.openMenu,
+      bindMenuButton: menuButtons.bind,
+      add: actions.add,
+      requestDelete: actions.requestDelete,
+      share: actions.shareButton,
+      shareTool: actions.shareTool,
+    };
     const setUpCard = (card: ChlorofilCard) => {
       card.store = store;
       card.commands = registry;
-      card.iconResolver = this.#iconResolver;
+      card.iconResolver = iconResolver;
       card.config = config;
-      card.titles = shell.titles;
-      card.actions = shell.actions;
+      card.titles = { bind: (id, title) => actions.bindTitle(id, () => title) };
+      card.actions = cardActions;
       card.inbound = false;
       card.drag = drag;
-      card.bridges = bridges;
+      card.bridges = shell.views;
     };
     setUpCard(stage);
     stage.stageController = stageController;
     stage.setAttribute("stage", "");
     stage.setAttribute("card-id", store.getState().ui.focusId);
     stage.className = "flex min-h-0 min-w-0 flex-1 flex-col";
-    const focusStage = () => stage.focusHeading();
     const stageFocus: StageFocus = {
       toHeading: () =>
         requestAnimationFrame(() => {
@@ -710,24 +536,24 @@ export class ChlorofilWorkspace extends ElementBase {
     const sources = {
       store,
       registry,
-      panel,
-      panelController,
+      panel: shell.panel.state,
+      panelController: shell.panel,
       layout,
       config,
-      iconResolver: this.#iconResolver,
+      iconResolver,
       focusStage,
       navigate: stageController.navigate,
-      actions: shell.actions,
-      watches,
+      actions: cardActions,
+      watches: shell.watches,
       drag,
       shell: {
         context,
-        panel: panelController,
+        panel: shell.panel,
         dialogs,
-        workspaces: handle,
+        workspaces,
         manageWorkspaces: {
           set: (shown: ManageWorkspaces) =>
-            openManageWorkspaces(frame, handle, context, shown === "create", this.#iconResolver),
+            openManageWorkspaces(frame, workspaces, context, shown === "create", iconResolver),
         },
       },
       peekBlocked: () =>
@@ -737,29 +563,10 @@ export class ChlorofilWorkspace extends ElementBase {
           `dialog[open], [role="menu"]:not([hidden]), :popover-open:not([${EXIT_COPY_ATTR}], [role="tooltip"], [data-toast-stack])`,
         ),
     };
-    let bottomDock: DockPart | null = null;
-    const dockController = createDockController(context, {
-      panel,
-      focus: {
-        intoDock: (id) => {
-          const card =
-            id !== undefined && bottomDock && selectDockSlot(store.getState(), id) === "bottom"
-              ? bottomDock.element
-              : dock.element;
-          focusDock(card.shadowRoot ?? document, id);
-        },
-        toTile: (id) => focusStageTile(() => stage.tileElement(id)),
-      },
-    });
-    const dock = dockPart(dockController, config, setUpCard);
-    const bottomDockController = config.dock.bottom
-      ? createDockController(context, { panel, position: "bottom" })
-      : null;
-    bottomDock = bottomDockController ? dockPart(bottomDockController, config, setUpCard) : null;
-    stops.push(dock.dispose, dockController.start());
-    if (bottomDock && bottomDockController) {
-      stops.push(bottomDock.dispose, bottomDockController.start());
-    }
+    const dock = dockPart(shell.dock, config, setUpCard);
+    const bottomDock = shell.bottomDock ? dockPart(shell.bottomDock, config, setUpCard) : null;
+    stops.push(dock.dispose, shell.dock.start());
+    if (bottomDock && shell.bottomDock) stops.push(bottomDock.dispose, shell.bottomDock.start());
     const header = workspaceMenu(sources, { header: true });
     const parts: Record<
       "toggle" | "path" | "actions" | "menu" | "header" | "nav" | "toasts",
@@ -771,7 +578,7 @@ export class ChlorofilWorkspace extends ElementBase {
       menu: workspaceMenu(sources),
       header,
       nav: navPanel({ ...sources, header, cardMenu: shell.cardMenu }),
-      toasts: toastStack(toasts, strings, this.#iconResolver),
+      toasts: toastStack(shell.toasts, strings, iconResolver),
     };
     const banner = saveBanner(sources, this.#holds);
     stops.push(banner.dispose, () => {
@@ -786,8 +593,7 @@ export class ChlorofilWorkspace extends ElementBase {
 
     frame.setAttribute("data-chlorofil-workspace", "");
     setStyle(frame, dragStyleOf(this.#options.chrome));
-    stops.push(createInboundEvents(frame, registry));
-    stops.push(followEmptyTenant(frame, handle, registry, strings));
+    stops.push(followEmptyTenant(frame, workspaces, registry, strings));
 
     let bell: { readonly model: InboxModel; readonly part: Part } | null = null;
     const leading = h("div", {
@@ -860,17 +666,13 @@ export class ChlorofilWorkspace extends ElementBase {
     arrange(selectShellLayout(store.getState(), layout));
     /** The bell follows the inbox: drawn while it is on, the bar arranged again on each change. */
     const drawBell = () => {
-      const { model } = inboxController.snapshot();
+      const { model } = inbox.snapshot();
       if (bell?.model === model) return;
       bell?.part.dispose();
-      bell = model
-        ? { model, part: inboxBell(model, registry, strings, this.#iconResolver) }
-        : null;
+      bell = model ? { model, part: inboxBell(model, registry, strings, iconResolver) } : null;
       arrange(selectShellLayout(store.getState(), layout));
     };
-    stops.push(inboxController.subscribe(drawBell), inboxController.start(), () =>
-      bell?.part.dispose(),
-    );
+    stops.push(inbox.subscribe(drawBell), inbox.start(), () => bell?.part.dispose());
     stops.push(
       watch(store, (state) => selectShellLayout(state, layout), arrange),
       stageController.start(),
