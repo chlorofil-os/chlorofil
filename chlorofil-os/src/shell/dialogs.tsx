@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef } from "react";
-import type { JsonValue } from "@/core";
 import { Button, ConfirmDialog, Modal } from "@/components/ui";
 import { fieldInput } from "@/shell-common/classes";
 import { cn } from "@/lib/cn";
@@ -80,36 +79,17 @@ export function EmptyTrashDialog({
 export function ImportDialog({
   pending,
   strings,
-  hasDirectory = false,
   onCancel,
   onConfirm,
 }: {
   pending: PendingImport | null;
   strings: ShellStrings;
-  hasDirectory?: boolean;
   onCancel: () => void;
-  onConfirm: (file: JsonValue, into?: "new" | "current") => void;
+  onConfirm: (into: "new" | "current") => void;
 }) {
   const wording = pending ? importConfirm(strings, pending) : null;
   const titleId = useId();
   const messageId = useId();
-
-  if (!hasDirectory) {
-    return (
-      <ConfirmDialog
-        open={!!pending}
-        title={wording?.title ?? ""}
-        message={wording?.message ?? ""}
-        confirmLabel={wording?.confirmLabel ?? ""}
-        cancelLabel={strings.cancel}
-        onCancel={onCancel}
-        onConfirm={() => {
-          if (pending) onConfirm(pending.file, "current");
-        }}
-      />
-    );
-  }
-
   return (
     <Modal open={!!pending} onDismiss={onCancel} labelledBy={titleId} describedBy={messageId}>
       <h2 id={titleId} className="text-lg font-semibold text-foreground">
@@ -122,20 +102,10 @@ export function ImportDialog({
         <Button variant="secondary" onClick={onCancel}>
           {strings.cancel}
         </Button>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            if (pending) onConfirm(pending.file, "current");
-          }}
-        >
+        <Button variant="secondary" onClick={() => onConfirm("current")}>
           {strings.importIntoCurrent}
         </Button>
-        <Button
-          variant="primary"
-          onClick={() => {
-            if (pending) onConfirm(pending.file, "new");
-          }}
-        >
+        <Button variant="primary" onClick={() => onConfirm("new")}>
           {strings.importIntoNew}
         </Button>
       </div>

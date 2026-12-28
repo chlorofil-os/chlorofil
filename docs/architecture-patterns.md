@@ -607,7 +607,7 @@ react-refresh rules and the core-boundary block ([09-architecture §2](../specs/
   (`ok`), `SyncStatus` (`state`), `CardToolbarProps` (`size`), breadcrumb items (`kind`).
 - **Exhaustiveness by type:** the reducer's `switch` has no `default`; with the declared return
   type, a missing `WorkspaceAction` case fails to compile (TS2366), so no `assertNever` helper is
-  needed. Lookup tables use `Record<Union, …>` (`BODIES` and `ROOT_CLASS` per `ShellLayout`,
+  needed. Lookup tables use `Record<Union, …>` (`BODIES` and `shellRoot` per `ShellLayout`,
   `IconButton` sizes, `Button` variants) for the same check.
 - **Schema-typed tool arguments:** `FromSchema<S>` (`core/jsonSchema.ts`) computes the argument
   type from a tool's `inputSchema` literal (inferred through `register`'s `const S` type

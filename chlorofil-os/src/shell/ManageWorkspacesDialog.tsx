@@ -1,6 +1,6 @@
-import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { useCommandRegistry, useUiCall, useWorkspaces } from "@/bindings/react";
+import { useCommandRegistry, useUiCall } from "@/bindings/react";
 import { Button, ConfirmDialog, Modal } from "@/components/ui";
 import type { WorkspaceId } from "@/core";
 import {
@@ -20,6 +20,7 @@ import { membersOffered } from "@/shell-common/tenancy";
 import { newWorkspaceArgs, rootTypeChoices, workspaceRows } from "@/shell-common/workspaces";
 import { cn } from "@/lib/cn";
 import { MembersPanel, TenantPicker } from "./Tenancy";
+import { useWorkspacesHandle } from "./useWorkspacesHandle";
 
 /**
  * "Manage workspaces…" (spec 05-shell §1.2, decision 108): one row per workspace
@@ -45,13 +46,9 @@ export function ManageWorkspacesDialog({
 }) {
   const titleId = useId();
   const registry = useCommandRegistry();
-  const { workspaces, entries, activeId } = useWorkspaces();
+  const workspaces = useWorkspacesHandle();
   const call = useUiCall();
-  const rows = useMemo(
-    () => (workspaces ? workspaceRows(workspaces, registry, strings) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- entries, activeId: the listing changed
-    [workspaces, registry, strings, entries, activeId],
-  );
+  const rows = workspaceRows(workspaces, registry, strings);
   const [editing, setEditing] = useState<{ id: WorkspaceId; title: string } | null>(null);
   const [creating, setCreating] = useState(create);
   const [newTitle, setNewTitle] = useState("");

@@ -47,13 +47,13 @@ import {
   useShellLayout,
   useToolList,
   useWorkspace,
-  useWorkspaces,
   useWorkspaceStore,
 } from "@/bindings/react";
 import { nothingFocused } from "@/lib/dom";
 import { focusStageHeading, tileSelector } from "@/shell-common/stageHeading";
 import { hashWorkspaces } from "@/shell-common/workspaces";
 import { EmptyTenantDialog } from "./Tenancy";
+import { useWorkspacesHandle } from "./useWorkspacesHandle";
 import {
   dragStyleOf,
   numberShown,
@@ -196,7 +196,7 @@ export function Shell({
   const services = useServices();
   const capsVersion = useBackendCapsVersion();
   const purgedAtBoot = usePurgedAtBoot();
-  const { workspaces } = useWorkspaces();
+  const workspaces = useWorkspacesHandle();
   const share = useMemo(
     () => (shareApi?.available() ? shareApi : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- capsVersion: capabilities changed
@@ -321,16 +321,10 @@ export function Shell({
     () =>
       createHashSync(store, {
         onNotFound: () => notify(strings.notFound),
-        ...(workspaces
-          ? {
-              workspaces: hashWorkspaces(workspaces, registry, () =>
-                notify(strings.workspaceNotFound),
-              ),
-            }
-          : {}),
+        workspaces: hashWorkspaces(workspaces, registry, () => notify(strings.workspaceNotFound)),
         ...(share
           ? {
-              redeemLink: workspaces ? workspaces.redeem : share.redeem,
+              redeemLink: workspaces.redeem,
               onLinkExpired: () => notify(strings.linkExpired),
             }
           : {}),
@@ -363,7 +357,6 @@ export function Shell({
   );
   const actionsRef = useLatest(actions);
   const watches = services?.notifications.watches;
-  const workspacesRoot = workspaces?.root;
   const switcherController = useMemo(
     () =>
       createSwitcherController(shellContext, {
@@ -373,14 +366,14 @@ export function Shell({
           focusLost: nothingFocused,
         },
         watches,
-        workspaces: workspacesRoot,
+        workspaces: workspaces.root,
         navigate: stageController.navigate,
         requestDelete: (id) => actionsRef.current.requestDelete(id),
         requestEmptyTrash: () => actionsRef.current.requestEmptyTrash(),
         beginRename: (id) => actionsRef.current.beginRename(id),
         useTemplate: (templateId, parentId) => actionsRef.current.useTemplate(templateId, parentId),
       }),
-    [shellContext, watches, workspacesRoot, stageController, actionsRef],
+    [shellContext, watches, workspaces, stageController, actionsRef],
   );
   useEffect(
     () =>
@@ -413,8 +406,8 @@ export function Shell({
   );
   const offers = useMemo<ShellToolOffers>(
     () => ({
-      importAsNew: workspaces?.importAsNew,
-      rootTypes: workspaces?.rootTypes,
+      importAsNew: workspaces.importAsNew,
+      rootTypes: workspaces.rootTypes,
       blobs: services ? blobAccessOf(services.blobs) : undefined,
       share: share ? { api: share, link: shareLinkFor } : null,
     }),
@@ -472,10 +465,7 @@ export function Shell({
   useEffect(() => {
     const root = rootRef.current;
     return root
-      ? createOutboundEvents(store, root, {
-          registry,
-          ...(workspaces ? { workspaces: workspaces.root } : {}),
-        })
+      ? createOutboundEvents(store, root, { registry, workspaces: workspaces.root })
       : undefined;
   }, [store, registry, workspaces]);
 
@@ -592,9 +582,8 @@ export function Shell({
       <ImportDialog
         pending={open.import}
         strings={strings}
-        hasDirectory={workspaces !== null}
         onCancel={() => dialogs.close("import")}
-        onConfirm={(_file, into) => {
+        onConfirm={(into) => {
           if (open.import) dialogs.confirmImport(open.import, into);
         }}
       />
