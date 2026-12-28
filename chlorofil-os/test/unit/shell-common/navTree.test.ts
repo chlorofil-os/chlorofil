@@ -39,18 +39,19 @@ function treeOf(section: "cards" | "pinned", rendered?: () => Promise<unknown>) 
     ...(rendered ? { rendered } : {}),
   });
   const press = (id: string, key: string, mods: Partial<KeyboardEvent> = {}) => {
+    const preventDefault = vi.fn();
     const event = {
       key,
       altKey: false,
       ctrlKey: false,
       metaKey: false,
       shiftKey: false,
-      preventDefault: vi.fn(),
+      preventDefault,
       stopPropagation: vi.fn(),
       ...mods,
     };
     nav.keydown(event as unknown as KeyboardEvent, id);
-    return event.preventDefault.mock.calls.length > 0;
+    return preventDefault.mock.calls.length > 0;
   };
   return { state, nav, log, press };
 }

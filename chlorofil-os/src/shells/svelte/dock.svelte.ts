@@ -104,6 +104,7 @@ export function useDockResize(
 ): void {
   $effect(() => {
     const handle = el();
-    if (handle) return untrack(() => attachDockResize(controller, handle, position));
+    if (!handle) return;
+    return untrack(() => attachDockResize(controller, handle, position));
   });
 }

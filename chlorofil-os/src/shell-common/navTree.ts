@@ -207,11 +207,7 @@ export function createNavTree(
       const opener = event.currentTarget;
       if (keepsNativeContextMenu(event.target) || !(opener instanceof HTMLElement)) return;
       consume(event);
-      openMenu(
-        opener,
-        id,
-        event.button === 2 ? { x: event.clientX, y: event.clientY } : undefined,
-      );
+      openMenu(opener, id, event.button === 2 ? { x: event.clientX, y: event.clientY } : undefined);
     },
     chevron: (event, id) => {
       event.stopPropagation();

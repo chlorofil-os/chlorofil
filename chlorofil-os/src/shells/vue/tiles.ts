@@ -240,7 +240,5 @@ export function useIconGrid(
   tile: () => TileBox | undefined,
 ): ComputedRef<ChildIconGrid> {
   const tree = useWorkspace(shell.context.store, (state) => state.tree);
-  return computed(() =>
-    childIconGrid(shell, tree.value, parent(), parentNumber(), size(), tile()),
-  );
+  return computed(() => childIconGrid(shell, tree.value, parent(), parentNumber(), size(), tile()));
 }

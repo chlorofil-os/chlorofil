@@ -29,7 +29,12 @@ import {
 } from "@/shell-common/classes";
 import { callUi, type Stop } from "@/shell-common/controller";
 import type { PanelSnapshot } from "@/shell-common/panelController";
-import { attachPanelResize, panelFocusOut, type PanelPage, panelPage } from "@/shell-common/panelPage";
+import {
+  attachPanelResize,
+  panelFocusOut,
+  type PanelPage,
+  panelPage,
+} from "@/shell-common/panelPage";
 import { NAV_PANEL_ID, NAV_TREE_IDS } from "@/shell-common/tree";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { iconButton, iconSpan } from "./controls";

@@ -111,18 +111,22 @@ export class LitLayoutTable extends ShellElement {
           )}
       ></chlorofil-lit-cell-input>`;
     }
-    return html`<td data-cell=${cell.key} data-bin-fact=${cell.bin ?? nothing} class=${layoutTd}
-      >${body}</td
-    >`;
+    return html`<td data-cell=${cell.key} data-bin-fact=${cell.bin ?? nothing} class=${layoutTd}>
+      ${body}
+    </td>`;
   }
 
   private row(state: WorkspaceState, item: LayoutItem): TemplateResult {
     const shell = this.shell;
     const id = item.id;
     const selected = this.view.selected.includes(id);
-    const handlers = selectableRow(this.selection.events, () => id, () => {
-      shell.actions.focus(id);
-    });
+    const handlers = selectableRow(
+      this.selection.events,
+      () => id,
+      () => {
+        shell.actions.focus(id);
+      },
+    );
     return html`<tr
       aria-selected=${selected ? "true" : "false"}
       data-layout-item=${id}

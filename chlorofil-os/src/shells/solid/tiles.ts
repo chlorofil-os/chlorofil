@@ -250,7 +250,5 @@ export function useIconGrid(
   tile: () => TileBox | undefined,
 ): Accessor<ChildIconGrid> {
   const tree = useWorkspace(shell.context.store, (state) => state.tree);
-  return createMemo(() =>
-    childIconGrid(shell, tree(), parent(), parentNumber(), size(), tile()),
-  );
+  return createMemo(() => childIconGrid(shell, tree(), parent(), parentNumber(), size(), tile()));
 }

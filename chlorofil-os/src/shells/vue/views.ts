@@ -75,17 +75,17 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
     { immediate: true, flush: "post" },
   );
   onScopeDispose(unmount);
-  const part = <K extends keyof ViewHostSnapshot>(key: K) =>
+  const usePart = <K extends keyof ViewHostSnapshot>(key: K) =>
     useControllerSelect(host, (now) => now[key]);
   return {
-    layouts: part("layouts"),
-    tiles: part("tiles"),
-    forms: part("forms"),
-    icons: part("icons"),
-    tileBox: part("tileBox"),
-    shown: part("shown"),
-    confirmAsk: part("confirmAsk"),
-    pickAsk: part("pickAsk"),
+    layouts: usePart("layouts"),
+    tiles: usePart("tiles"),
+    forms: usePart("forms"),
+    icons: usePart("icons"),
+    tileBox: usePart("tileBox"),
+    shown: usePart("shown"),
+    confirmAsk: usePart("confirmAsk"),
+    pickAsk: usePart("pickAsk"),
   };
 }
 

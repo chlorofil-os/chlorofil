@@ -8,11 +8,7 @@
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import {
-  type CardNode,
-  type ThumbnailSize,
-  type TileBox,
-} from "@/core";
+import { type CardNode, type ThumbnailSize, type TileBox } from "@/core";
 import { WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import {

@@ -52,11 +52,7 @@ import {
 import { ICON_VIEW_BOX } from "@/shell-common/cardViewParts";
 import { type ChildIcon, openChild } from "@/shell-common/childIcons";
 import { typeIconRef } from "@/shell-common/icons";
-import {
-  localDateTime,
-  shortWhen,
-  typeNameOf,
-} from "@/shell-common/strings";
+import { localDateTime, shortWhen, typeNameOf } from "@/shell-common/strings";
 import { tileSpanStyleOf } from "@/shell-common/tiles";
 import { badgeOf } from "@/shell-common/typeEntries";
 import { type DragMark, NO_MARK, tileDrag, trashOverlay } from "./drag";

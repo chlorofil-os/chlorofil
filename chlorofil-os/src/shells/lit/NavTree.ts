@@ -5,13 +5,7 @@
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import {
-  type CardId,
-  type CardNode,
-  type PanelSection,
-  selectSummary,
-  type TreeRow,
-} from "@/core";
+import { type CardId, type CardNode, type PanelSection, selectSummary, type TreeRow } from "@/core";
 import { WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import {

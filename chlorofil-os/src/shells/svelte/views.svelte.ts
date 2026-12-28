@@ -75,7 +75,8 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
     const box = options.box();
     const id = shownId;
     const view = shownView;
-    if (box && view) return untrack(() => host.mount({ id, size, view, box }));
+    if (!box || !view) return;
+    return untrack(() => host.mount({ id, size, view, box }));
   });
   const part = <K extends keyof ViewHostSnapshot>(key: K) =>
     controllerState(host, (now) => now[key]);

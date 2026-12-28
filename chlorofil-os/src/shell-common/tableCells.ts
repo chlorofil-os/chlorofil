@@ -26,7 +26,10 @@ export interface TableCell {
 
 /** The cell of `item` in column `column`; `readOnly`: the card has no editors. */
 export function tableCell(
-  shell: { readonly registry: CommandRegistry; readonly config: { readonly strings: ShellStrings } },
+  shell: {
+    readonly registry: CommandRegistry;
+    readonly config: { readonly strings: ShellStrings };
+  },
   state: WorkspaceState,
   item: LayoutItem,
   { key, label, bin, column }: TableColumn,
@@ -34,7 +37,8 @@ export function tableCell(
 ): TableCell {
   if (bin) return { key, kind: "text", bin, text: item.bin ? binFactText(item.bin.item, bin) : "" };
   const { title } = item.read.meta;
-  if ("meta" in column.ref && column.ref.meta === "title") return { key, kind: "title", text: title };
+  if ("meta" in column.ref && column.ref.meta === "title")
+    return { key, kind: "title", text: title };
   const value = layoutValue(state, item, column.ref);
   const editor = cellEditor(shell.registry, state, item, column, readOnly);
   if (!editor) return { key, kind: "text", text: valueText(state, value) };

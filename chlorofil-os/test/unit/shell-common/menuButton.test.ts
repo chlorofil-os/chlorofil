@@ -2,8 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMenuButton } from "@/shell-common/menuSession";
 
-class FakeElement {}
-
 const eventOn = (currentTarget: unknown, key = "") => ({
   currentTarget,
   key,
@@ -12,7 +10,7 @@ const eventOn = (currentTarget: unknown, key = "") => ({
 });
 
 beforeEach(() => {
-  vi.stubGlobal("HTMLElement", FakeElement);
+  vi.stubGlobal("HTMLElement", EventTarget);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -21,7 +19,7 @@ afterEach(() => {
 describe("a menu button", () => {
   it("toggles on a click and names its open menu", () => {
     const button = createMenuButton();
-    const opener = new FakeElement();
+    const opener = new EventTarget();
     const click = () => button.click(eventOn(opener) as unknown as MouseEvent);
     click();
     expect(button.snapshot()).toMatchObject({ open: "first", opener, session: 1 });
@@ -36,16 +34,16 @@ describe("a menu button", () => {
 
   it("opens on the last item with Up and leaves other keys alone", () => {
     const button = createMenuButton();
-    const other = eventOn(new FakeElement(), "a");
+    const other = eventOn(new EventTarget(), "a");
     button.keydown(other as unknown as KeyboardEvent);
     expect(other.preventDefault).not.toHaveBeenCalled();
-    button.keydown(eventOn(new FakeElement(), "ArrowUp") as unknown as KeyboardEvent);
+    button.keydown(eventOn(new EventTarget(), "ArrowUp") as unknown as KeyboardEvent);
     expect(button.snapshot().open).toBe("last");
   });
 
   it("stays closed while `activate` acts instead", () => {
     const button = createMenuButton(() => true);
-    button.click(eventOn(new FakeElement()) as unknown as MouseEvent);
+    button.click(eventOn(new EventTarget()) as unknown as MouseEvent);
     expect(button.snapshot()).toMatchObject({ open: null, session: 0 });
   });
 });

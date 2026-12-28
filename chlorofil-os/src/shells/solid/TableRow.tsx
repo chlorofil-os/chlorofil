@@ -70,10 +70,7 @@ export function TableRow(props: {
             <Show
               when={cell().kind === "title"}
               fallback={
-                <Show
-                  when={cell().editor}
-                  fallback={<span class="text-sm">{cell().text}</span>}
-                >
+                <Show when={cell().editor} fallback={<span class="text-sm">{cell().text}</span>}>
                   {(editor) => (
                     <CellInput
                       editor={editor()}

@@ -40,11 +40,7 @@ import { cn } from "@/lib/cn";
 import { cardMotion } from "@/shell-common/cardMotion";
 import { stageBar, stageBody, stageFrame, trashRing, zoomMotion } from "@/shell-common/classes";
 import type { DragSnapshot } from "@/shell-common/dragController";
-import {
-  firstPaintTiles,
-  firstRenderTiles,
-  STAGE_HEADING_ID,
-} from "@/shell-common/stageHeading";
+import { firstPaintTiles, firstRenderTiles, STAGE_HEADING_ID } from "@/shell-common/stageHeading";
 import { stageMoves } from "@/shell-common/stageMoves";
 import type { StageSnapshot } from "@/shell-common/stageController";
 import { showsCardId, showsCardIdLine, shownNumber } from "@/shell-common/strings";

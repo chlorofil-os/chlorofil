@@ -89,9 +89,7 @@ export function useDockResize(
     el,
     (handle) => {
       detach?.();
-      detach = handle
-        ? attachDockResize(controller, handle, position)
-        : undefined;
+      detach = handle ? attachDockResize(controller, handle, position) : undefined;
     },
     { flush: "post", immediate: true },
   );

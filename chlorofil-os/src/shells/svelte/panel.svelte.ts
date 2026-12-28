@@ -32,7 +32,8 @@ export function usePanelFrame(
 export function usePanelResize(shell: SvelteShell, el: () => HTMLElement | undefined): void {
   $effect(() => {
     const handle = el();
-    if (handle) return untrack(() => attachPanelResize(shell.panel, handle));
+    if (!handle) return;
+    return untrack(() => attachPanelResize(shell.panel, handle));
   });
 }
 

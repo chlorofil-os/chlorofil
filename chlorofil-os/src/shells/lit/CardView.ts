@@ -26,7 +26,6 @@ import { keyed } from "lit/directives/keyed.js";
 import { ref } from "lit/directives/ref.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
-  type CardId,
   type CardNode,
   type CardView,
   type ContextBySize,
@@ -50,11 +49,7 @@ import {
 } from "@/shell-common/viewHost";
 import { confirmShown, pickLabelOf, selectedPickKey } from "@/shell-common/viewPrompts";
 import { WorkspaceController } from "@/bindings/lit";
-import {
-  type HostSize,
-  viewSourceOf,
-  type ViewSource,
-} from "@/shell-common/viewMount";
+import { type HostSize, viewSourceOf, type ViewSource } from "@/shell-common/viewMount";
 import { confirmDialog } from "./dialogState";
 import { icon, movedInto, ShellElement, uniqueId } from "./element";
 import { fieldsFormInto } from "./FieldsForm";
