@@ -1893,14 +1893,13 @@ export interface ShellConfig {
   readonly cardStyleSheets: readonly CSSStyleSheet[];
 }
 
+type ConfigOption = "chrome" | "strings" | "tiles" | "locale" | "dock" | "cardStyleSheets";
+
+/** The config of a mount with `options`; each unset one takes its default. */
 export function shellConfigOf(
-  chrome?: ShellChrome,
-  strings?: Partial<ShellStrings>,
-  tiles?: TileOptions,
-  locale?: string,
-  dock?: ShellDock,
-  cardStyleSheets?: readonly CSSStyleSheet[],
+  options: { readonly [K in ConfigOption]?: ShellOptions[K] | undefined } = {},
 ): ShellConfig {
+  const { chrome, strings, tiles, locale, dock, cardStyleSheets } = options;
   const valid = typeof locale === "string" && locale.trim() !== "" ? locale : undefined;
   return {
     chrome: {
@@ -1935,8 +1934,21 @@ export function appHostWords(strings: ShellStrings): AppHostWords {
  */
 let pageLocale: string | undefined;
 
-/** Plural rules of the page locale, made on first use and again when the locale changes. */
+/** Plural rules and date formatters of the page locale, made on first use. */
 let pluralRules: Intl.PluralRules | undefined;
+const dateFormats = new Map<Intl.DateTimeFormatOptions, Intl.DateTimeFormat>();
+
+const MEDIUM_DATE: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
+const SHORT_DATE: Intl.DateTimeFormatOptions = { dateStyle: "short" };
+const SHORT_TIME: Intl.DateTimeFormatOptions = { timeStyle: "short" };
+const SHORT_DATE_TIME: Intl.DateTimeFormatOptions = { dateStyle: "short", timeStyle: "short" };
+const MONTH_DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+
+function dateText(time: number | Date, options: Intl.DateTimeFormatOptions): string {
+  const format = dateFormats.get(options) ?? new Intl.DateTimeFormat(pageLocale, options);
+  dateFormats.set(options, format);
+  return format.format(time);
+}
 
 /**
  * Sets the locale dates, the calendar and plural blocks use (`ShellOptions.locale`, decision 221):
@@ -1947,9 +1959,7 @@ export function setShellLocale(locale: string | undefined): void {
   if (locale === pageLocale) return;
   pageLocale = locale;
   pluralRules = undefined;
-  mediumDate = undefined;
-  shortDateTime = undefined;
-  shortWhenFormats = undefined;
+  dateFormats.clear();
 }
 
 /** The locale the shells format in: `ShellOptions.locale`, else undefined (the browser's). */
@@ -2057,19 +2067,11 @@ export function counted(n: number, one: string, many: string): string {
   return n === 1 ? one : fill(many, { n });
 }
 
-/** The medium-style local date formatter, made on first use: one per page, not one per row. */
-let mediumDate: Intl.DateTimeFormat | undefined;
-
 /** A local date in the medium style (spec 05-shell §1.2 `{date}`); "" for an invalid ISO time. */
 export function localDate(iso: string): string {
   const time = Date.parse(iso);
-  if (Number.isNaN(time)) return "";
-  mediumDate ??= new Intl.DateTimeFormat(pageLocale, { dateStyle: "medium" });
-  return mediumDate.format(time);
+  return Number.isNaN(time) ? "" : dateText(time, MEDIUM_DATE);
 }
-
-/** The short local date-and-time formatter, made on first use. */
-let shortDateTime: Intl.DateTimeFormat | undefined;
 
 /**
  * A local date and time in the short style (the activity card); "" for an invalid or unset
@@ -2077,19 +2079,8 @@ let shortDateTime: Intl.DateTimeFormat | undefined;
  */
 export function localDateTime(iso: string): string {
   const time = Date.parse(iso);
-  if (!(time > 0)) return "";
-  shortDateTime ??= new Intl.DateTimeFormat(pageLocale, { dateStyle: "short", timeStyle: "short" });
-  return shortDateTime.format(time);
+  return time > 0 ? dateText(time, SHORT_DATE_TIME) : "";
 }
-
-/** The short local formatters of `shortWhen`, made on first use. */
-let shortWhenFormats:
-  | {
-      readonly time: Intl.DateTimeFormat;
-      readonly day: Intl.DateTimeFormat;
-      readonly date: Intl.DateTimeFormat;
-    }
-  | undefined;
 
 /**
  * A last-change stamp in a table preview's cell (decision 189): the local time on `now`'s day, the
@@ -2098,16 +2089,11 @@ let shortWhenFormats:
 export function shortWhen(iso: string, now = Date.now()): string {
   const time = Date.parse(iso);
   if (!(time > 0)) return "";
-  shortWhenFormats ??= {
-    time: new Intl.DateTimeFormat(pageLocale, { timeStyle: "short" }),
-    day: new Intl.DateTimeFormat(pageLocale, { month: "short", day: "numeric" }),
-    date: new Intl.DateTimeFormat(pageLocale, { dateStyle: "short" }),
-  };
   const at = new Date(time);
   const today = new Date(now);
-  if (at.getFullYear() !== today.getFullYear()) return shortWhenFormats.date.format(at);
-  if (at.toDateString() !== today.toDateString()) return shortWhenFormats.day.format(at);
-  return shortWhenFormats.time.format(at);
+  if (at.getFullYear() !== today.getFullYear()) return dateText(at, SHORT_DATE);
+  if (at.toDateString() !== today.toDateString()) return dateText(at, MONTH_DAY);
+  return dateText(at, SHORT_TIME);
 }
 
 /**

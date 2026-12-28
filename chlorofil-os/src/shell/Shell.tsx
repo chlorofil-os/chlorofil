@@ -76,12 +76,7 @@ import {
 } from "@/shell-common/cardActionsController";
 import { createCardMenuController } from "@/shell-common/menuController";
 import { createAnnounceController } from "@/shell-common/announceController";
-import {
-  cardActionDialogs,
-  createDialogController,
-  type DialogOptions,
-  shellToolDialogs,
-} from "@/shell-common/dialogController";
+import { createDialogController, type DialogOptions } from "@/shell-common/dialogController";
 import { createInboxController } from "@/shell-common/inboxController";
 import { createToastController } from "@/shell-common/toastController";
 import {
@@ -213,8 +208,7 @@ export function Shell({
   }));
   const shellLayout = useShellLayout(layout);
   const [config] = useState(() => {
-    const { chrome, strings, tiles, locale, dock } = options;
-    const made = shellConfigOf(chrome, strings, tiles, locale, dock);
+    const made = shellConfigOf(options);
     setShellLocale(made.locale);
     return made;
   });
@@ -344,7 +338,7 @@ export function Shell({
         cardMenu,
         announce,
         page: CARD_ACTIONS_PAGE,
-        dialogs: cardActionDialogs(dialogs),
+        dialogs,
         links: { copy: copyText, deepLink: (id) => deepLinkFor(id) },
       }),
     [shellContext, panel, stageController, drag, cardMenu, announce, dialogs],
@@ -421,7 +415,7 @@ export function Shell({
         titles: cardActions,
         switcher: switcherController,
         cardMenu,
-        dialogs: shellToolDialogs(dialogs),
+        dialogs,
         files: {
           pickImport: () => pickTextFile(".json,application/json"),
           download: downloadFile,

@@ -20,7 +20,7 @@ import type { DragController } from "@/shell-common/dragController";
 import type { CardMenuActions } from "@/shell-common/cardMenu";
 import type { ShellContext, Stop } from "@/shell-common/controller";
 import type { AddEntry } from "@/shell-common/controls";
-import { cardActionDialogs, type DialogController } from "@/shell-common/dialogController";
+import type { DialogController } from "@/shell-common/dialogController";
 import {
   type CardMenuController,
   type CardMenuRequest,
@@ -30,7 +30,7 @@ import {
 import type { ShellToolFiles } from "@/shell-common/shellToolsController";
 import type { StageController } from "@/shell-common/stageController";
 import type { IconResolver } from "@/shell-common/dom";
-import { openPopupMenu, type PopupMenu } from "./menu";
+import { contextMenuTriggers, openPopupMenu, type PopupMenu } from "./menu";
 import type { TitleTargets } from "./title";
 
 /**
@@ -65,6 +65,28 @@ export interface CardActions {
   readonly share: (id: CardId) => Promise<boolean>;
   /** What Share calls: `ui.share.open` at L4, else `workspace.share.copyLink`. */
   readonly shareTool: () => string;
+}
+
+/**
+ * The context-menu entry points of `element` for card `cardId` (spec 05-shell §3), none without a
+ * shell's `actions`; `pinned` on a Pinned row. Returns the function that removes them.
+ */
+export function cardMenuTriggers(
+  element: HTMLElement,
+  actions: CardActions | undefined,
+  cardId: () => CardId,
+  pinned = false,
+): Stop {
+  if (!actions) return () => undefined;
+  return contextMenuTriggers(element, (opener, at) =>
+    actions.openMenu({
+      cardId: cardId(),
+      opener,
+      trigger: "context",
+      pinned,
+      ...(at ? { at } : {}),
+    }),
+  );
 }
 
 /** Where the shell moves focus after an add or a delete. */
@@ -132,7 +154,7 @@ export function createShellActions(sources: ShellActionSources): ShellActions {
         return !!parent && stage.focusTile(parent.id, id);
       },
     },
-    dialogs: cardActionDialogs(sources.dialogs),
+    dialogs: sources.dialogs,
     links: { copy: copyText, deepLink: (id) => deepLinkFor(id) },
   });
 

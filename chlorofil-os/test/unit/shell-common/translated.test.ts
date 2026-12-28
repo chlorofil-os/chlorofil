@@ -13,14 +13,16 @@ import { build, card, harness, registerTestTypes } from "../core/fixtures";
 
 registerTestTypes();
 
-const config = shellConfigOf(undefined, {
-  resultCount: "{n} Treffer",
-  resultCountOne: "Ein Treffer",
-  switcherIn: "{title} in {path}",
-  switcherCurrentName: "{title} (aktuell)",
-  fieldMissing: "{label} fehlt",
-  fieldNotNumber: "{label} ist keine Zahl",
-  fieldProblem: "{label}: {problem}",
+const config = shellConfigOf({
+  strings: {
+    resultCount: "{n} Treffer",
+    resultCountOne: "Ein Treffer",
+    switcherIn: "{title} in {path}",
+    switcherCurrentName: "{title} (aktuell)",
+    fieldMissing: "{label} fehlt",
+    fieldNotNumber: "{label} ist keine Zahl",
+    fieldProblem: "{label}: {problem}",
+  },
 });
 const { strings } = config;
 

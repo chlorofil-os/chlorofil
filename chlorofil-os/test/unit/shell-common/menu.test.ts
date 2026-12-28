@@ -369,17 +369,14 @@ describe("card menu model", () => {
     const { store, registry } = harness(build(["a", ROOT_ID], ["b", "a"]));
     const layout = DEFAULT_LAYOUT_OPTIONS;
     registerDockTools(registry, true);
-    const config = shellConfigOf(
-      undefined,
-      undefined,
-      {
+    const config = shellConfigOf({
+      tiles: {
         resize: { menu: true, handle: true },
         scope: { docked: false },
         presets: [{ label: "Wide", cols: 2, rows: 1 }],
       },
-      undefined,
-      { bottom: true },
-    );
+      dock: { bottom: true },
+    });
     const shell: ShellContext = { store, registry, layout, config };
     const input = { watches: EMPTY_WATCHES, shareOpens: false };
     const before = cardMenuModel(shell, { cardId: "b" }, input, actions);

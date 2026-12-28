@@ -1,57 +1,6 @@
 /**
- * `<chlorofil-workspace>` (spec 09-architecture §5): the whole shell in a shadow root, built on
- * core with vanilla DOM, in both layouts (spec 05-shell §1.2): `cards` (the stage card fills the
- * element; `[≡]`, the breadcrumb and `[⋯]` in its title bar; the navigation panel a card left of it
- * at ≥ 1024px, else an overlay) and `classic` (top bar with the toggle, the breadcrumb, Jump,
- * Theme, Export, Import, the sync status, Assistant, the bell and `[⋯]`; the panel docked at ≥
- * 1024px, the stage). The stage is a `<chlorofil-card stage>`; behaviour is core's and
- * shell-common's, shared with the React shell: the boot (shell-common/boot.ts), the persistence
- * loop, hash sync, the key controller, panel state, inbound and outbound events, and the polite
- * live region's wording (shell-common/announce.ts, spec 05-shell §6.1).
- *
- * Attributes: `storage-prefix` (the local directory's key prefix, default `chlorofil`; decision
- * 250), `routing` (`hash` default, or `none` when the host owns the URL: no hash sync,
- * and Back / Forward never move the host page), `layout` (`cards` default, or `classic`: the
- * developer default) and `layout-user-can-change` (`true` default, or `false`),
- * `workspace-id` (the active workspace the host sets: a
- * change opens it, with `routing="none"` the host's way to switch), and `motion-scale` (decision
- * 207: on the host as `--chlorofil-motion-scale`, over `options.motionScale`; a change applies in
- * place); `options.tiles` (decision 212) puts its geometry on the host as
- * `--chlorofil-tile-column`, `-row` and `-gap`. Properties: `registry` (card types registered while
- * connected; the host may register them itself), `directory` (a `WorkspaceDirectory`, over
- * `options.directory`), `options` (the boot and shell options of
- * the React mount, spec 09-architecture §5; the attributes win), `iconResolver` (`(name) => string`
- * SVG markup), read-only `store` and `commands` (the command registry, spec 07-commands; undefined
- * until booted) and `ready` (decision 267: resolves once booted with persistence attached and
- * the root's role known). Methods `focusCard(id)` and `hold(reason)` (page holds, spec 05-shell
- * §1.5: the indicator under the bar and the `beforeunload` guard; card views hold through
- * `ctx.holdPage`),
- * and the page's themed tooltips (spec 05-shell §6.4). The shell has the quick switcher and palette
- * (spec 05-shell §2.7, §7), the panel's Pinned, Recent and "Jump to…" with hover peek (spec
- * 05-shell §2.3), drag and drop (spec 03-views §4), crumb menus and width folding (spec 05-shell
- * §2.2), the dock (spec 05-shell §1.4; `ui.card.dock`, `ui.card.undock`, `ui.dock.setWidth` with a
- * resize handle on its left edge and, while a model provider resolves, `ui.assistant.open`), the
- * registry's confirmation dialog (spec 07-commands §4), and gives card views `ctx.app` and
- * `ctx.assistant` (spec 02-card-types §5, 08-assistant §1) from `options.sandboxOrigin` and
- * `options.assistant` (as the React mount's, spec 09-architecture §5). Everything starts in
- * `connectedCallback` and is disposed in `disconnectedCallback`; an attribute or property change
- * restarts it (pending saves are flushed first; a `workspace-id` change only switches). Emits the
- * outbound events (spec 09-architecture §6) on itself (`chlorofil-workspace-change` on a switch),
- * and an `error` event (`detail`: the error, `phase`, `cardId`, `type`, `size`) for every view
- * failure it shows and a failed boot, after `options.onError` (spec 09-architecture §5). Notices
- * show as toasts; the workspace menu opens Templates, the activity card (decision 187) and the
- * shortcuts card (decision 204, spec 05-shell §5, §6.2). With a backend's `features.notifications`
- * the bell opens the inbox, server notifications enter the toasts, the menu opens the Notifications
- * settings (also `#/settings/channels`); with `features.activity` the activity card reads the
- * backend's feed. Capabilities that arrive after load (the backend was unreachable) turn these on
- * in place. The cards' shell actions (elements/actions.ts) give the card menu and the reveal of an
- * added card (spec 05-shell §4.2); the dialogs they and the shell tools open (delete, import,
- * Settings, picker, (at L4) Share, the sheets and the registry's confirmation) are the dialog
- * queue's controller's, drawn by elements/dialogs.ts; the toasts, the inbox and the live region are
- * their controllers' too (shell-common/toastController.ts, inboxController.ts,
- * announceController.ts); at L4 `#/s/<token>` links are redeemed (spec 06-persistence-sync §9.3).
- * In dev builds `window.__chlorofil.assistant.useStub(script)` sets the assistant's scripted
- * provider for every element on the page, as on the React mount (mount.tsx).
+ * `<chlorofil-workspace>`: the whole shell in a shadow root. Attributes, properties and events: spec
+ * 09-architecture §5.2. `#shell` wires the controllers, `arrange` places the parts per layout.
  */
 import { assistantFiles } from "@/shell-common/assistantFiles";
 import {
@@ -96,7 +45,7 @@ import {
 } from "@/shell-common/boot";
 import { createDragController } from "@/shell-common/dragController";
 import type { ShellContext } from "@/shell-common/controller";
-import { createDialogController, shellToolDialogs } from "@/shell-common/dialogController";
+import { createDialogController } from "@/shell-common/dialogController";
 import { createInboxController } from "@/shell-common/inboxController";
 import { createToastController } from "@/shell-common/toastController";
 import { createDockController } from "@/shell-common/dockController";
@@ -110,7 +59,7 @@ import { applyTileGeometry } from "@/shell-common/tiles";
 import { followDebugModes } from "@/shell-common/debugOverlay";
 import { guardUnload } from "@/shell-common/pageHold";
 import { installTooltips } from "@/shell-common/tooltips";
-import { shellRoot } from "@/shell-common/classes";
+import { bootFailureFrame, bootFailurePanel, shellRoot } from "@/shell-common/classes";
 import { textButton } from "@/shell-common/dialog";
 import { ElementBase } from "./elementBase";
 import { popupMenuOpen } from "./menu";
@@ -139,7 +88,7 @@ import { CARD_TAG, ChlorofilCard, VIEW_ERROR_EVENT, type ViewBridges } from "./c
 import { type DockPart, dockPart } from "./dock";
 import { toastStack } from "./sheets";
 import { reorderLine } from "./drag";
-import { barSeparator, h, type IconResolver } from "@/shell-common/dom";
+import { barSeparator, h, type IconResolver, setStyle } from "@/shell-common/dom";
 import { navPanel, type Part, panelToggle } from "./panel";
 import { adoptShellStyles, shellStyled } from "./styles";
 import { switcherPart } from "./switcher";
@@ -215,9 +164,6 @@ function pending(): Pending {
   };
   return state;
 }
-
-/** The root element's classes per layout (spec 05-shell §1.2), as every shell's. */
-const ROOT_CLASS: Readonly<Record<ShellLayout, string>> = shellRoot;
 
 export class ChlorofilWorkspace extends ElementBase {
   static readonly observedAttributes = [
@@ -473,17 +419,16 @@ export class ChlorofilWorkspace extends ElementBase {
 
   /** The boot failed: what went wrong, and Try again (a fresh start). */
   #failed(frame: HTMLElement, message: string): void {
-    const { strings } = shellConfigOf(undefined, this.#options.strings);
+    const { strings } = shellConfigOf({ strings: this.#options.strings });
     const retry = textButton(strings.tryAgain, "primary");
     retry.addEventListener("click", () => this.#restart());
-    frame.className = "flex h-full items-center justify-center bg-chlorofil-desktop p-4";
+    frame.className = bootFailureFrame;
     frame.replaceChildren(
       h(
         "div",
         {
           role: "alert",
-          class:
-            "w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-sm",
+          class: bootFailurePanel,
         },
         h("h1", { class: "text-base font-semibold" }, strings.bootFailed),
         h("p", { class: "mt-2 break-words text-sm text-muted-foreground" }, message),
@@ -506,14 +451,7 @@ export class ChlorofilWorkspace extends ElementBase {
     const stops = this.#stops;
     const { persistence } = boot;
     const layout = this.#layout();
-    const config = shellConfigOf(
-      this.#options.chrome,
-      this.#options.strings,
-      this.#options.tiles,
-      this.#options.locale,
-      this.#options.dock,
-      this.#options.cardStyleSheets,
-    );
+    const config = shellConfigOf(this.#options);
     setShellLocale(config.locale);
     const context: ShellContext = { store, registry, layout, config };
     const panelController = createPanelController(context, {
@@ -620,7 +558,6 @@ export class ChlorofilWorkspace extends ElementBase {
       watches,
       dialogs,
     });
-    const { titles } = shell;
     const switcherController = createSwitcherController(context, {
       page: {
         frame: (run) => requestAnimationFrame(run),
@@ -647,7 +584,7 @@ export class ChlorofilWorkspace extends ElementBase {
       titles: shell.controller,
       switcher: switcherController,
       cardMenu: shell.cardMenu,
-      dialogs: shellToolDialogs(dialogs),
+      dialogs,
       files: shell.toolFiles,
       persistence,
       offers: () => ({
@@ -736,16 +673,19 @@ export class ChlorofilWorkspace extends ElementBase {
     );
     stops.push(followSystemTheme(store));
 
-    stage.store = store;
-    stage.commands = registry;
-    stage.iconResolver = this.#iconResolver;
-    stage.config = config;
-    stage.titles = titles;
-    stage.actions = shell.actions;
+    const setUpCard = (card: ChlorofilCard) => {
+      card.store = store;
+      card.commands = registry;
+      card.iconResolver = this.#iconResolver;
+      card.config = config;
+      card.titles = shell.titles;
+      card.actions = shell.actions;
+      card.inbound = false;
+      card.drag = drag;
+      card.bridges = bridges;
+    };
+    setUpCard(stage);
     stage.stageController = stageController;
-    stage.inbound = false;
-    stage.drag = drag;
-    stage.bridges = bridges;
     stage.setAttribute("stage", "");
     stage.setAttribute("card-id", store.getState().ui.focusId);
     stage.className = "flex min-h-0 min-w-0 flex-1 flex-col";
@@ -805,24 +745,11 @@ export class ChlorofilWorkspace extends ElementBase {
         toTile: (id) => focusStageTile(() => stage.tileElement(id)),
       },
     });
-    const setUpDockCard = (card: ChlorofilCard) => {
-      card.store = store;
-      card.commands = registry;
-      card.iconResolver = this.#iconResolver;
-      card.config = config;
-      card.titles = titles;
-      card.actions = shell.actions;
-      card.inbound = false;
-      card.drag = drag;
-      card.bridges = bridges;
-    };
-    const dock = dockPart(dockController, config, setUpDockCard);
+    const dock = dockPart(dockController, config, setUpCard);
     const bottomDockController = config.dock.bottom
       ? createDockController(context, { panel, position: "bottom" })
       : null;
-    bottomDock = bottomDockController
-      ? dockPart(bottomDockController, config, setUpDockCard)
-      : null;
+    bottomDock = bottomDockController ? dockPart(bottomDockController, config, setUpCard) : null;
     stops.push(dock.dispose, dockController.start());
     if (bottomDock && bottomDockController) {
       stops.push(bottomDock.dispose, bottomDockController.start());
@@ -852,9 +779,7 @@ export class ChlorofilWorkspace extends ElementBase {
     stops.push(joinModals(toastsElement, this.#root));
 
     frame.setAttribute("data-chlorofil-workspace", "");
-    for (const [name, value] of Object.entries(dragStyleOf(this.#options.chrome))) {
-      frame.style.setProperty(name, value);
-    }
+    setStyle(frame, dragStyleOf(this.#options.chrome));
     stops.push(createInboundEvents(frame, registry));
     stops.push(followEmptyTenant(frame, handle, registry, strings));
 
@@ -865,7 +790,7 @@ export class ChlorofilWorkspace extends ElementBase {
     });
     const trailing = h("div", { slot: "trailing", class: "flex shrink-0 items-center gap-3" });
     const arrange = (shellLayout: ShellLayout) => {
-      frame.className = ROOT_CLASS[shellLayout];
+      frame.className = shellRoot[shellLayout];
       frame.setAttribute("data-shell-layout", shellLayout);
       if (shellLayout === "cards") {
         path.className = "min-w-0 overflow-hidden";

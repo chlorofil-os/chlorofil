@@ -18,7 +18,6 @@ import { createPanelState } from "@/core/panel";
 import { refuse } from "@/core/refusal";
 import { errorResult, ToolError } from "@/core/toolResults";
 import {
-  type CardActionDialogs,
   type CardActionsPage,
   createCardActionsController,
 } from "@/shell-common/cardActionsController";
@@ -54,7 +53,7 @@ function actionsOf(tiles: CardId[] = []) {
     focusAdded: (id) => tiles.includes(id) && focus.push(`tile ${id}`) > 0,
     focusAddedIcon: (id) => tiles.includes(`icon ${id}`) && focus.push(`icon ${id}`) > 0,
   };
-  const dialogs: CardActionDialogs = {
+  const dialogs = {
     confirmDelete: vi.fn(),
     emptyTrash: vi.fn(),
     shareFallback: vi.fn(),
@@ -70,7 +69,12 @@ function actionsOf(tiles: CardId[] = []) {
     cardMenu,
     announce,
     page,
-    dialogs,
+    dialogs: {
+      showDelete: dialogs.confirmDelete,
+      showEmptyTrash: dialogs.emptyTrash,
+      showShareFallback: dialogs.shareFallback,
+      showHistory: dialogs.history,
+    },
     links: { copy: () => Promise.resolve(true), deepLink: (id) => `#/c/${id}` },
   });
   registry.onToolCalled((call) => void actions.toolCalled(call));

@@ -19,7 +19,7 @@ const SPAN = { cols: 1, rows: 2 } as const;
 /** A tile resize controller over root > a, with the mount's `keys` option. */
 function resizeOf(keys = true) {
   const { store, registry } = harness(build(["a", ROOT_ID]));
-  const config = shellConfigOf(undefined, undefined, { resize: { keys } });
+  const config = shellConfigOf({ tiles: { resize: { keys } } });
   return { store, controller: createTileResizeController({ store, registry, config }) };
 }
 

@@ -60,12 +60,7 @@ import {
 import { quietThemeChange } from "./classes";
 import type { ShellContext, Stop } from "./controller";
 import { openRefusal, toolReason } from "./controls";
-import {
-  cardActionDialogs,
-  createDialogController,
-  type DialogController,
-  shellToolDialogs,
-} from "./dialogController";
+import { createDialogController, type DialogController } from "./dialogController";
 import { createDockController, type DockController } from "./dockController";
 import { focusDock, focusStageTile } from "./dockFocus";
 import { iconElement, type IconResolver } from "./dom";
@@ -252,13 +247,7 @@ export function createNativeShell(
   { flush }: NativeShellFramework,
 ): NativeShell {
   const { store, registry } = boot;
-  const config = shellConfigOf(
-    options.chrome,
-    options.strings,
-    options.tiles,
-    options.locale,
-    options.dock,
-  );
+  const config = shellConfigOf(options);
   setShellLocale(config.locale);
   const { strings } = config;
   const context: ShellContext = { store, registry, layout: layoutOf(options.layout), config };
@@ -341,7 +330,7 @@ export function createNativeShell(
     cardMenu,
     announce: announcer.announce,
     page: CARD_ACTIONS_PAGE,
-    dialogs: cardActionDialogs(dialogs),
+    dialogs,
     links: { copy: copyText, deepLink: (id) => deepLinkFor(id) },
   });
   actions = ownActions;
@@ -371,7 +360,7 @@ export function createNativeShell(
     titles: ownActions,
     switcher,
     cardMenu,
-    dialogs: shellToolDialogs(dialogs),
+    dialogs,
     files: {
       pickImport: () => pickTextFile(".json,application/json"),
       download: downloadFile,

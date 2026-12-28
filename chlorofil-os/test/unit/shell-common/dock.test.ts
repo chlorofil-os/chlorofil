@@ -114,7 +114,7 @@ describe("dock controller", () => {
     const { store, registry } = harness(build(["a", ROOT_ID], ["b", ROOT_ID]));
     const layout = DEFAULT_LAYOUT_OPTIONS;
     registerDockTools(registry, true);
-    const config = shellConfigOf(undefined, undefined, undefined, undefined, { bottom: true });
+    const config = shellConfigOf({ dock: { bottom: true } });
     const shell: ShellContext = { store, registry, layout, config };
     const panel = createPanelState(store, layout, false);
     const side = createDockController(shell, { panel });

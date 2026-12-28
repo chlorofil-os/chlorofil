@@ -1,14 +1,8 @@
 /**
- * The shell tools' controller (spec 07-commands §5, 06-persistence-sync §3, §9.3, plan decisions
- * 222, 229): what a shell registers with the command registry while it is mounted, written once
- * for every shell. `start()` registers the `ui.*` tools with the other controllers as their hooks
- * (panel, switcher, card menu, title targets), the export and import tools, the download of files
- * a `ui` call returns, `ui.file.add` while the mount has a blob store, and the share tools at L4;
- * its stop unregisters them. The import flow is here too: the file picker, the file's checks
- * (`checkImport`), the confirmation, the import and its failure notice. Dialogs and browser
- * modules (pickers, download) are the shell's, passed as options. The snapshot is whether the
- * tools are registered: a shell renders its body only then, so no control paints disabled for a
- * tool that does not exist yet.
+ * What a shell registers with the command registry while it is mounted (spec 07-commands §5), and the
+ * import flow: the file picker, the file's checks, the confirmation, the import and its failure notice.
+ * The snapshot is whether the tools are registered: a shell renders its body only then, so no control
+ * paints disabled for a tool that does not exist yet.
  */
 import {
   type BlobAccess,
@@ -27,29 +21,19 @@ import {
   type ShellContext,
   type Stop,
 } from "./controller";
-import { checkImport, type PendingImport } from "./dialogs";
+import type { DialogController } from "./dialogController";
+import { checkImport } from "./dialogs";
 import { resultText } from "./strings";
 import { downloadFileResults, registerFileTools } from "./tools/fileTools";
 import { registerShareTools } from "./tools/shareTools";
 import { registerTransferTools } from "./tools/transfer";
-import { type PickerRequest, registerUiTools } from "./tools/ui";
+import { registerUiTools } from "./tools/ui";
 
 /** The dialogs the tools open, each drawn by the shell. */
-export interface ShellToolDialogs {
-  /** The card's Settings dialog (spec 05-shell §4.4). */
-  readonly settings: (id: CardId) => void;
-  /** The card picker (spec 05-shell §4.5, 04-facts-query §6). */
-  readonly picker: (request: PickerRequest) => void;
-  /**
-   * The import's confirmation (spec 06-persistence-sync §3); the shell calls `runImport` when
-   * confirmed.
-   */
-  readonly confirmImport: (pending: PendingImport) => void;
-  /** The "Import failed" notice with `message`. */
-  readonly importFailed: (message: string) => void;
-  /** The Share dialog of a card (L4, spec 06-persistence-sync §9.3). */
-  readonly share: (id: CardId) => void;
-}
+type ShellToolDialogs = Pick<
+  DialogController,
+  "showSettings" | "showPicker" | "showImport" | "showImportError" | "showShare"
+>;
 
 /** What a mount offers the tools; each field absent when it does not. */
 export interface ShellToolOffers {
@@ -135,10 +119,10 @@ export function createShellToolsController(
         if (text === null) return;
         const { tree } = store.getState();
         const checked = checkImport(registry, strings, tree, text, options.offers().rootTypes);
-        if ("error" in checked) dialogs.importFailed(checked.error);
-        else dialogs.confirmImport(checked.pending);
+        if ("error" in checked) dialogs.showImportError(checked.error);
+        else dialogs.showImport(checked.pending);
       },
-      (error: unknown) => dialogs.importFailed(messageOf(error)),
+      (error: unknown) => dialogs.showImportError(messageOf(error)),
     );
     return true;
   };
@@ -155,8 +139,8 @@ export function createShellToolsController(
         beginRename: options.titles.startRename,
         openSwitcher: options.switcher.open,
         openCardMenu: options.cardMenu.show,
-        openSettings: dialogs.settings,
-        openPicker: dialogs.picker,
+        openSettings: dialogs.showSettings,
+        openPicker: dialogs.showPicker,
       }),
       registerTransferTools(registry, {
         openImport,
@@ -172,7 +156,7 @@ export function createShellToolsController(
       const { api, link } = share;
       stops.push(
         registerShareTools(registry, {
-          open: dialogs.share,
+          open: dialogs.showShare,
           grant: (cardId, principal, role) => api.grant(cardId, principal, role),
           revoke: (cardId, grantId) => api.revokeGrant(cardId, grantId),
           createLink: async (cardId, role, expiresAt) => {
@@ -195,7 +179,7 @@ export function createShellToolsController(
     ...controller,
     runImport: (file, into) =>
       void callUi(shell, "workspace.import", into ? { file, into } : { file }).then((result) => {
-        if (result.isError) dialogs.importFailed(resultText(strings, result) ?? "");
+        if (result.isError) dialogs.showImportError(resultText(strings, result) ?? "");
       }),
   };
 }
