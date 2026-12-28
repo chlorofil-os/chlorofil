@@ -164,8 +164,8 @@ export function WorkspaceMenu({ header = false }: { header?: boolean }) {
         <ManageWorkspacesDialog
           key={managing}
           create={managing === "create"}
+          config={actions.config}
           onClose={() => setManaging(null)}
-          strings={strings}
         />
       ) : null}
     </>

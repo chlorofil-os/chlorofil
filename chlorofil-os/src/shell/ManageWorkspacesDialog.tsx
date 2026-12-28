@@ -1,8 +1,11 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { useCommandRegistry, useUiCall } from "@/bindings/react";
+import {
+  useCommandRegistry,
+  useControllerSnapshot,
+  useControllerStart,
+} from "@/bindings/react";
 import { Button, ConfirmDialog, Modal } from "@/components/ui";
-import type { WorkspaceId } from "@/core";
 import {
   dialogTab,
   dialogTabActive,
@@ -15,9 +18,9 @@ import {
   workspaceRowName,
   workspaceRowRename,
 } from "@/shell-common/classes";
-import { fill, type ShellStrings } from "@/shell-common/strings";
-import { membersOffered } from "@/shell-common/tenancy";
-import { newWorkspaceArgs, rootTypeChoices, workspaceRows } from "@/shell-common/workspaces";
+import { createManageWorkspacesController, MANAGE_TABS } from "@/shell-common/manageWorkspacesController";
+import { fill, type ShellConfig } from "@/shell-common/strings";
+import { newWorkspaceArgs, rootTypeChoices } from "@/shell-common/workspaces";
 import { cn } from "@/lib/cn";
 import { MembersPanel, TenantPicker } from "./Tenancy";
 import { useWorkspacesHandle } from "./useWorkspacesHandle";
@@ -29,29 +32,28 @@ import { useWorkspacesHandle } from "./useWorkspacesHandle";
  */
 export function ManageWorkspacesDialog({
   create,
-  strings,
+  config,
   onClose,
 }: {
   /** Opens with the new workspace's title field ("New workspace…"). */
   create: boolean;
-  strings: ShellStrings;
+  config: ShellConfig;
   onClose: () => void;
 }) {
-  const titleId = useId();
+  const { strings } = config;
   const registry = useCommandRegistry();
   const workspaces = useWorkspacesHandle();
-  const call = useUiCall();
-  const rows = workspaceRows(workspaces, registry, strings);
-  const [editing, setEditing] = useState<{ id: WorkspaceId; title: string } | null>(null);
-  const [creating, setCreating] = useState(create);
-  const [newTitle, setNewTitle] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<{ id: WorkspaceId; title: string } | null>(
-    null,
+  const [dialog] = useState(() =>
+    createManageWorkspacesController(
+      { registry, config },
+      { workspaces, create, close: onClose },
+    ),
   );
-  const [tab, setTab] = useState<"workspaces" | "members">("workspaces");
+  useControllerStart(dialog);
+  const view = useControllerSnapshot(dialog);
+  const { creating, tab, onMembers, editing, pendingDelete } = view;
+  const titleId = useId();
   const tabsId = useId();
-  const withMembers = membersOffered(registry);
-  const cancelled = useRef(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const newButtonRef = useRef<HTMLButtonElement>(null);
   const refocusNew = useRef(false);
@@ -60,28 +62,7 @@ export function ManageWorkspacesDialog({
     refocusNew.current = false;
     newButtonRef.current?.focus();
   }, [creating]);
-
-  const saveRename = () => {
-    if (cancelled.current || !editing) {
-      cancelled.current = false;
-      return;
-    }
-    const title = editing.title.trim();
-    const row = rows.find((r) => r.id === editing.id);
-    if (title && row && title !== row.title) {
-      void call("workspace.directory.rename", { workspaceId: editing.id, title });
-    }
-    setEditing(null);
-  };
-
   const rootTypes = rootTypeChoices(workspaces, strings);
-  const submitCreate = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    void call("workspace.directory.create", newWorkspaceArgs(newTitle, event.currentTarget));
-    setNewTitle("");
-    setCreating(false);
-    onClose();
-  };
 
   return (
     <Modal
@@ -100,7 +81,7 @@ export function ManageWorkspacesDialog({
             ref={newButtonRef}
             variant="secondary"
             className="inline-flex shrink-0 items-center gap-1.5"
-            onClick={() => setCreating(true)}
+            onClick={dialog.startCreate}
           >
             <Plus className="h-4 w-4 shrink-0" aria-hidden />
             {strings.newWorkspace}
@@ -110,9 +91,9 @@ export function ManageWorkspacesDialog({
 
       <TenantPicker strings={strings} />
 
-      {withMembers ? (
+      {view.tabs ? (
         <div role="tablist" className={dialogTabList}>
-          {(["workspaces", "members"] as const).map((key) => (
+          {MANAGE_TABS.map((key) => (
             <button
               key={key}
               type="button"
@@ -122,7 +103,7 @@ export function ManageWorkspacesDialog({
               aria-selected={tab === key}
               aria-controls={`${tabsId}-panel`}
               className={cn(dialogTab, tab === key && dialogTabActive)}
-              onClick={() => setTab(key)}
+              onClick={() => dialog.selectTab(key)}
             >
               {key === "workspaces" ? strings.workspacesTab : strings.membersTab}
             </button>
@@ -130,22 +111,28 @@ export function ManageWorkspacesDialog({
         </div>
       ) : null}
 
-      {withMembers && tab === "members" ? (
+      {onMembers ? (
         <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-members`}>
           <MembersPanel strings={strings} />
         </div>
       ) : null}
 
-      {tab === "members" && withMembers ? null : creating ? (
-        <form onSubmit={submitCreate} className="flex gap-2">
+      {onMembers || !creating ? null : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            dialog.submitCreate(newWorkspaceArgs(view.newTitle, e.currentTarget));
+          }}
+          className="flex gap-2"
+        >
           <input
             ref={titleRef}
             type="text"
             className={fieldInput}
             aria-label={strings.newWorkspacePlaceholder}
             placeholder={strings.newWorkspacePlaceholder}
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.currentTarget.value)}
+            value={view.newTitle}
+            onChange={(e) => dialog.setNewTitle(e.currentTarget.value)}
             autoFocus
           />
           {rootTypes ? (
@@ -171,22 +158,21 @@ export function ManageWorkspacesDialog({
             variant="ghost"
             onClick={() => {
               refocusNew.current = true;
-              setNewTitle("");
-              setCreating(false);
+              dialog.cancelCreate();
             }}
           >
             {strings.cancel}
           </Button>
         </form>
-      ) : null}
+      )}
 
       <ul
         className={cn(
           "flex max-h-80 flex-col gap-2 overflow-y-auto",
-          tab === "members" && withMembers && "hidden",
+          onMembers && "hidden",
         )}
       >
-        {rows.map((row) => (
+        {view.rows.map((row) => (
           <li key={row.id} data-workspace-row={row.id} className={workspaceRow}>
             <div className="flex min-w-0 flex-1 items-center gap-2">
               {editing?.id === row.id ? (
@@ -195,17 +181,16 @@ export function ManageWorkspacesDialog({
                   className={fieldInput}
                   aria-label={strings.rename}
                   value={editing.title}
-                  onChange={(e) => setEditing({ id: row.id, title: e.currentTarget.value })}
-                  onBlur={saveRename}
+                  onChange={(e) => dialog.setRename(e.currentTarget.value)}
+                  onBlur={dialog.saveRename}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
-                      saveRename();
+                      dialog.saveRename();
                     } else if (e.key === "Escape") {
                       e.preventDefault();
                       e.stopPropagation();
-                      cancelled.current = true;
-                      setEditing(null);
+                      dialog.cancelRename();
                     }
                   }}
                   autoFocus
@@ -214,10 +199,7 @@ export function ManageWorkspacesDialog({
                 <button
                   type="button"
                   className={workspaceRowName}
-                  onClick={() => {
-                    if (!row.active) void call("workspace.directory.open", { workspaceId: row.id });
-                    onClose();
-                  }}
+                  onClick={() => dialog.open(row)}
                 >
                   {row.title}
                 </button>
@@ -234,10 +216,7 @@ export function ManageWorkspacesDialog({
                 <Button
                   variant="ghost"
                   className={workspaceRowRename}
-                  onClick={() => {
-                    cancelled.current = false;
-                    setEditing({ id: row.id, title: row.title });
-                  }}
+                  onClick={() => dialog.startRename(row)}
                 >
                   {strings.rename}
                 </Button>
@@ -249,7 +228,7 @@ export function ManageWorkspacesDialog({
                 title={row.deleteReason ?? strings.deleteWorkspace}
                 {...(row.deleteReason === null ? {} : { "aria-description": row.deleteReason })}
                 className={workspaceRowDelete}
-                onClick={() => setPendingDelete({ id: row.id, title: row.title })}
+                onClick={() => dialog.askDelete(row)}
               >
                 <Trash2 className="h-4 w-4 shrink-0" aria-hidden />
               </Button>
@@ -273,13 +252,8 @@ export function ManageWorkspacesDialog({
         }
         confirmLabel={strings.deleteWorkspace}
         cancelLabel={strings.cancel}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => {
-          if (pendingDelete) {
-            void call("workspace.directory.delete", { workspaceId: pendingDelete.id });
-          }
-          setPendingDelete(null);
-        }}
+        onCancel={dialog.cancelDelete}
+        onConfirm={dialog.confirmDelete}
       />
     </Modal>
   );
