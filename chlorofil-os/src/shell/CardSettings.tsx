@@ -1,24 +1,16 @@
 import { useId, useRef } from "react";
-import { Check, Copy } from "lucide-react";
 import { type CardId, getCardType, selectNode } from "@/core";
-import { copyText } from "@/core/browser/history";
-import { useFlash } from "@/components/hooks";
-import { Button, IconButton, Modal } from "@/components/ui";
+import { Button, Modal } from "@/components/ui";
 import { useWorkspaceTree } from "@/bindings/react";
 import { FieldsForm } from "@/components/FieldsForm";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { settingsRows, settingsTitle } from "@/shell-common/settings";
 import type { ShellConfig } from "@/shell-common/strings";
+import { CopyIdButton } from "./CopyIdButton";
 
 /**
- * Settings dialog (spec 05-shell §4.4), opened by `ui.settings.open` (card menu "Settings"): the
- * fixed rows the type's `settingsRows` names, in its order (default all: UUID with a copy button,
- * type label, display number, home path, child and descendant counts, the link cards pointing at
- * this card), then the runtime fields form when the parent's `fieldsFor` gives the card's type a
- * schema (spec 03-views §3.4, decision 166), then the type's `views.settings` if it has one. The
- * number row drops under `chrome.numbers: false` or `display.number: false`, the UUID row under
- * `chrome.cardIds: false` or `display.cardId: false`. Closes on Escape, the backdrop or Close;
- * focus returns to where it was (the card menu's opener).
+ * Settings dialog (spec 05-shell §4.4): the fixed rows (`settingsRows`), the runtime fields form
+ * when the parent gives the card's type a schema, then the type's `views.settings`.
  */
 export function CardSettings({
   cardId,
@@ -32,7 +24,6 @@ export function CardSettings({
   const tree = useWorkspaceTree();
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [copied, flashCopied] = useFlash(2000);
   const node = selectNode(tree, cardId);
   if (!node) return null;
   const { strings } = config;
@@ -45,18 +36,10 @@ export function CardSettings({
       </h2>
       {rows.length > 0 ? (
         <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm">
-          {rows.map(({ row, label, value }) => {
-            if (row !== "uuid") {
-              return (
-                <div key={row} className="contents">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="min-w-0 break-words text-foreground">{value}</dd>
-                </div>
-              );
-            }
-            return (
-              <div key={row} className="contents">
-                <dt className="text-muted-foreground">{label}</dt>
+          {rows.map(({ row, label, value }) => (
+            <div key={row} className="contents">
+              <dt className="text-muted-foreground">{label}</dt>
+              {row === "uuid" ? (
                 <dd className="flex min-w-0 items-center gap-1">
                   <span
                     data-settings-uuid=""
@@ -65,21 +48,13 @@ export function CardSettings({
                   >
                     {node.id}
                   </span>
-                  <IconButton
-                    size="xs"
-                    icon={copied ? Check : Copy}
-                    label={copied ? strings.idCopied : strings.copyId}
-                    className="shrink-0"
-                    onClick={() => {
-                      void copyText(node.id).then((ok) => {
-                        if (ok) flashCopied();
-                      });
-                    }}
-                  />
+                  <CopyIdButton id={node.id} strings={strings} />
                 </dd>
-              </div>
-            );
-          })}
+              ) : (
+                <dd className="min-w-0 break-words text-foreground">{value}</dd>
+              )}
+            </div>
+          ))}
         </dl>
       ) : null}
       <div className="mt-4 empty:hidden">

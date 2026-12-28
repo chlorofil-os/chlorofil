@@ -6,19 +6,17 @@ import {
   useRef,
   useState,
 } from "react";
-import { Check, Copy } from "lucide-react";
 import type { CardId, CardNode } from "@/core";
 import { useCapabilities } from "@/bindings/react";
-import { copyText } from "@/core/browser/history";
 import { CardLeading } from "@/components/card/CardLeading";
 import { CardToolbar } from "@/components/card/CardToolbar";
 import type { CardActions } from "@/components/cardActions";
-import { useFlash, useLatest, useTitleBinding } from "@/components/hooks";
+import { useLatest, useTitleBinding } from "@/components/hooks";
 import { typeIconFor } from "@/components/typeIcon";
 import { cn } from "@/lib/cn";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { keepsNativeContextMenu, remPx } from "@/lib/dom";
-import { EditableText, IconButton } from "@/components/ui";
+import { EditableText } from "@/components/ui";
 import { stageBar } from "@/shell-common/classes";
 import {
   type ShellStrings,
@@ -26,6 +24,7 @@ import {
   showsCardIdLine,
   shownNumber,
 } from "@/shell-common/strings";
+import { CopyIdButton } from "./CopyIdButton";
 
 interface CardTitleBarProps {
   node: CardNode;
@@ -165,7 +164,6 @@ function useStackedPath(headerRef: RefObject<HTMLElement>, enabled: boolean): bo
  * §1). Text, never an accessible name (spec 05-shell §6.1).
  */
 function CardUuid({ id, strings }: { id: CardId; strings: ShellStrings }) {
-  const [copied, flashCopied] = useFlash(2000);
   return (
     <div className="flex min-w-0 items-center gap-1">
       <span
@@ -175,17 +173,7 @@ function CardUuid({ id, strings }: { id: CardId; strings: ShellStrings }) {
       >
         {id}
       </span>
-      <IconButton
-        size="xs"
-        icon={copied ? Check : Copy}
-        label={copied ? strings.idCopied : strings.copyId}
-        className="shrink-0"
-        onClick={() => {
-          void copyText(id).then((ok) => {
-            if (ok) flashCopied();
-          });
-        }}
-      />
+      <CopyIdButton id={id} strings={strings} />
     </div>
   );
 }
