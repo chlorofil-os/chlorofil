@@ -165,7 +165,8 @@ export function motionScaleAsked(): number | undefined {
 
 /** `?locale=<bcp47>`: the mount option `locale` (decision 221), e.g. `?locale=de-DE`. */
 export function localeAsked(): string | undefined {
-  return param("locale")?.trim() || undefined;
+  const locale = param("locale")?.trim();
+  return locale === "" ? undefined : locale;
 }
 
 /**
