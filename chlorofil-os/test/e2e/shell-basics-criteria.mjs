@@ -1519,7 +1519,7 @@ for (const [, dist] of [
       await sleep(300);
       const r = {
         placeholders: await page.locator("main [data-docked-tile]").count(),
-        numbers: await page.locator("[data-card-number]").count(),
+        numbers: await page.locator("[data-card-number]:visible").count(),
         cards: JSON.parse(await readStored(page)).tree.children.some((c) => c.id === docked.id),
       };
       await R.check(
