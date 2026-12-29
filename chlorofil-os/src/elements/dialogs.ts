@@ -2,16 +2,10 @@
  * The Web Components shell's dialogs: one drawer per slot of the dialog queue
  * (dialogController.ts `drawDialogs`), each a native modal `<dialog>` in the shell's frame.
  */
-import { type CardId, type ContextHost, selectTrashItems } from "@/core";
-import type { NotificationsApi } from "@/core/browser/services";
-import type { ShareApi } from "@/core/browser/shareClient";
-import type { ShellContext } from "@/shell-common/controller";
-import {
-  type DialogController,
-  type DialogDrawers,
-  drawDialogs,
-} from "@/shell-common/dialogController";
-import { deleteConfirm, importConfirm, type PendingImport } from "@/shell-common/dialogs";
+import { selectTrashItems } from "@/core";
+import { nothingFocused } from "@/lib/dom";
+import { type DialogDrawers, drawDialogs } from "@/shell-common/dialogController";
+import { deleteConfirm, importConfirm } from "@/shell-common/dialogs";
 import {
   confirmDialog,
   dialogId,
@@ -20,10 +14,11 @@ import {
   openModal,
   textButton,
 } from "@/shell-common/dialog";
-import type { InboxController } from "@/shell-common/inboxController";
+import type { ShellModel } from "@/shell-common/shellModel";
 import { type ConfirmWording, emptyTrashConfirm, type ShellStrings } from "@/shell-common/strings";
-import { h, type IconResolver } from "@/shell-common/dom";
+import { h } from "@/shell-common/dom";
 import { openSettingsDialog, openShareFallback } from "./cardDialogs";
+import type { ChlorofilCard } from "./card";
 import { openConflictDialog } from "./conflicts";
 import { openToolConfirm } from "./confirm";
 import { openInboxSheet, openNotificationSettings } from "./notifications";
@@ -32,43 +27,33 @@ import { openShareDialog } from "./share";
 import { openHistoryDialog } from "./sheets";
 
 /** What the dialogs work with. */
-interface DialogSources {
-  readonly context: ShellContext;
-  readonly iconResolver: IconResolver | undefined;
-  /** Where the dialogs go: the workspace's shadow frame. */
-  readonly host: Element;
-  readonly dialogs: DialogController;
-  /** More than one workspace (decision 108): the import asks where to go. */
-  readonly importAsNew: boolean;
-  /** Where the context functions of a Settings view go (the stage card's `viewHost`). */
-  readonly viewHost: (id: CardId) => ContextHost | undefined;
-  /** The adapter's share API at L4 (spec 06-persistence-sync §9.3); null below. */
-  readonly share: ShareApi | null;
-  /** Settles a listed conflict (spec 06-persistence-sync §7). */
-  readonly resolveConflict: (id: CardId, keep: "mine" | "theirs") => void;
-  /** The inbox (its model and rules) behind the bell. */
-  readonly inbox: InboxController;
-  /** The notifications API the settings sheet talks to, while the backend offers one. */
-  readonly notifications: () => NotificationsApi | null;
-}
+type DialogShell = Pick<
+  ShellModel,
+  "context" | "dialogs" | "iconResolver" | "inbox" | "notifications" | "resolveConflict" | "share"
+>;
 
-/** Draws `sources.dialogs`' open slots until the returned stop. */
-export function drawShellDialogs(sources: DialogSources): () => void {
-  const { context, host, dialogs, iconResolver } = sources;
+/**
+ * Draws the open slots of `shell.dialogs` in `host` until the returned stop; the context functions of
+ * a Settings view go to `stage`.
+ */
+export function drawShellDialogs(
+  shell: DialogShell,
+  host: Element,
+  stage: Pick<ChlorofilCard, "viewHost" | "focusHeading">,
+): () => void {
+  const { context, dialogs, iconResolver, inbox, share } = shell;
   const { store, config } = context;
   const { strings } = config;
 
-  const confirmImport = (pending: PendingImport): Modal => {
-    if (sources.importAsNew) {
-      return importChoice(host, strings, importConfirm(strings, pending), (into) =>
-        dialogs.confirmImport(pending, into),
-      );
-    }
-    return confirmDialog(host, importConfirm(strings, pending), {
-      name: "import",
-      cancelLabel: strings.cancel,
-      onConfirm: () => dialogs.confirmImport(pending),
-    });
+  /** The top bar's "N conflicts" button is gone with the last conflict: focus goes to the stage. */
+  const openConflicts = () => {
+    const modal = openConflictDialog(host, store, strings, shell.resolveConflict);
+    modal?.whenClosed(() =>
+      requestAnimationFrame(() => {
+        if (nothingFocused()) stage.focusHeading();
+      }),
+    );
+    return modal;
   };
 
   const drawers: DialogDrawers = {
@@ -89,24 +74,27 @@ export function drawShellDialogs(sources: DialogSources): () => void {
         onConfirm: dialogs.confirmEmptyTrash,
       });
     },
-    import: confirmImport,
+    import: (pending) =>
+      importChoice(host, strings, importConfirm(strings, pending), (into) =>
+        dialogs.confirmImport(pending, into),
+      ),
     importError: (message) =>
       noticeDialog(host, strings.importFailed, message, strings.close, "import-failed"),
     shareFallback: (url) => openShareFallback(host, strings, url),
-    share: (cardId) => {
-      const { share } = sources;
-      return share ? openShareDialog(host, context, share, cardId) : null;
-    },
+    share: (cardId) => openShareDialog(host, context, share, cardId),
     settings: (id) =>
-      openSettingsDialog(host, { ...context, viewHost: sources.viewHost, iconResolver }, id),
+      openSettingsDialog(
+        host,
+        { ...context, viewHost: (card) => stage.viewHost(card), iconResolver },
+        id,
+      ),
     history: (id) => openHistoryDialog(host, context, id),
     picker: (request) => openPicker(host, context, iconResolver, request),
-    conflicts: () => openConflictDialog(host, store, strings, sources.resolveConflict),
+    conflicts: openConflicts,
     sheet: (name) => {
-      const { model } = sources.inbox.snapshot();
-      if (name === "inbox")
-        return model ? openInboxSheet(host, strings, model, sources.inbox) : null;
-      const api = sources.notifications();
+      const { model } = inbox.snapshot();
+      if (name === "inbox") return model ? openInboxSheet(host, strings, model, inbox) : null;
+      const api = shell.notifications();
       if (!api) return null;
       const seen = model?.get().items.map((n) => n.kind) ?? [];
       return openNotificationSettings(host, context, api, seen);

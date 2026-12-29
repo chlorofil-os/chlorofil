@@ -151,43 +151,41 @@ export function newWorkspaceArgs(title: string, form: HTMLFormElement): Record<s
 
 /**
  * The share API of whichever workspace is active (spec 06-persistence-sync §9.3): each call goes to
- * the active workspace's adapter, so a shell that wires share once follows a switch; null when
- * the workspaces have none (local).
+ * its adapter, so a shell that wires share once follows a switch. Not available in a workspace
+ * without one; its requests reject there.
  */
-export function activeShare(handle: WorkspacesHandle): ShareApi | null {
+export function activeShare(handle: WorkspacesHandle): ShareApi {
   const current = () => handle.storage.get().workspace.share;
-  const first = current();
-  if (!first) return null;
-  const share = () => current() ?? first;
+  const share = () => {
+    const api = current();
+    return api ? Promise.resolve(api) : Promise.reject(new Error("No sharing in this workspace."));
+  };
   return {
-    available: () => share().available(),
-    permissions: (cardId) => share().permissions(cardId),
-    grants: (cardId) => share().grants(cardId),
-    grant: (cardId, principal, role) => share().grant(cardId, principal, role),
-    revokeGrant: (cardId, grantId) => share().revokeGrant(cardId, grantId),
-    links: (cardId) => share().links(cardId),
-    createLink: (cardId, role, expiresAt) => share().createLink(cardId, role, expiresAt),
-    revokeLink: (cardId, linkId) => share().revokeLink(cardId, linkId),
+    available: () => current()?.available() ?? false,
+    permissions: async (cardId) => (await share()).permissions(cardId),
+    grants: async (cardId) => (await share()).grants(cardId),
+    grant: async (cardId, principal, role) => (await share()).grant(cardId, principal, role),
+    revokeGrant: async (cardId, grantId) => (await share()).revokeGrant(cardId, grantId),
+    links: async (cardId) => (await share()).links(cardId),
+    createLink: async (cardId, role, expiresAt) =>
+      (await share()).createLink(cardId, role, expiresAt),
+    revokeLink: async (cardId, linkId) => (await share()).revokeLink(cardId, linkId),
     redeem: handle.redeem,
   };
 }
 
 /**
- * Follows the active workspace's backend capabilities (decision 129): `onCaps` on each change of
- * the active workspace's own services (each workspace has its own client), moved to the new
- * workspace's on a switch, where `onSwitch` runs. Returns the stop.
+ * Calls `changed` when what the active workspace's backend offers may have changed (decision 129):
+ * its capabilities arrived or changed, or another workspace, with its own services, became active.
+ * Returns the stop.
  */
-export function followCapabilities(
-  handle: WorkspacesHandle,
-  onCaps: () => void,
-  onSwitch: () => void,
-): () => void {
-  const follow = () => handle.storage.get().workspace.services?.onCapabilities(onCaps);
+export function followCapabilities(handle: WorkspacesHandle, changed: () => void): () => void {
+  const follow = () => handle.storage.get().workspace.services?.onCapabilities(changed);
   let off = follow();
   const offSwitch = handle.storage.subscribe(() => {
     off?.();
     off = follow();
-    onSwitch();
+    changed();
   });
   return () => {
     offSwitch();

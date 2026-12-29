@@ -3,7 +3,7 @@ import { PANEL_WIDTH } from "@/core";
 import { createHoverPeek } from "@/core/browser/panel";
 import { activeFocusTarget, nothingFocused } from "@/lib/dom";
 import type { Stop } from "./controller";
-import type { NativeShell } from "./nativeShell";
+import type { ShellModel } from "./shellModel";
 import { captureExit } from "./overlays";
 import type { PanelController, PanelFocus } from "./panelController";
 import { attachResizeHandle } from "./resizeHandle";
@@ -24,7 +24,7 @@ export interface PanelPage {
 
 /** The page of the panel whose frame `container` returns. */
 export function panelPage(
-  { panel, cardMenu }: Pick<NativeShell, "panel" | "cardMenu">,
+  { panel, cardMenu }: Pick<ShellModel, "panel" | "cardMenu">,
   container: () => HTMLElement | null | undefined,
 ): PanelPage {
   const isInside = (target: Element) =>

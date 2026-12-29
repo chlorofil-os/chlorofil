@@ -5,17 +5,14 @@
  */
 import { tick } from "svelte";
 import type { Boot } from "@/shell-common/boot";
-import {
-  createNativeShell,
-  type NativeShell,
-  type NativeShellOptions,
-} from "@/shell-common/nativeShell";
+import { createNativeShell } from "@/shell-common/nativeShell";
+import type { ShellModel, ShellModelOptions } from "@/shell-common/shellModel";
 
 /** The shell options the Svelte shell renders with, besides the boot's. */
-export type SvelteShellOptions = NativeShellOptions;
+export type SvelteShellOptions = ShellModelOptions;
 
 /** The mounted Svelte shell's model. */
-export type SvelteShell = NativeShell;
+export type SvelteShell = ShellModel;
 
 /** The shell model of a booted workspace, rendered by Svelte. */
 export function createSvelteShell(boot: Boot, options: SvelteShellOptions): SvelteShell {

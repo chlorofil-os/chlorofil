@@ -92,7 +92,7 @@ const confirmKey = requestKeys();
     @close="dialogs.close('shareFallback')"
   />
   <ShareDialog
-    v-if="open.share && share"
+    v-if="open.share"
     :key="open.share"
     :shell="shell"
     :share="share"

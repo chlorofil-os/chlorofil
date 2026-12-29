@@ -41,7 +41,7 @@ interface InboxOptions {
   /** Notification clicks to follow while started; absent: none. */
   readonly clicks?: NotificationClicks;
   /** After a notification from the inbox focused its card. */
-  readonly afterOpen?: () => void;
+  readonly afterOpen?: (() => void) | undefined;
 }
 
 export interface InboxSnapshot {

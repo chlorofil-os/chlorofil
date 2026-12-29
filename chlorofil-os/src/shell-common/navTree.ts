@@ -15,7 +15,7 @@ import { treeRow } from "./classes";
 import { callUi, type Stop } from "./controller";
 import { typeIconRef } from "./icons";
 import type { PressPoint } from "./menuController";
-import type { NativeShell } from "./nativeShell";
+import type { ShellModel } from "./shellModel";
 import { extendRowSelection, selectRow } from "./selectionController";
 import { binLabel, tabbableRowId, treeKeyAction, treeRowIndent } from "./tree";
 import { treeLongPress } from "./treeLongPress";
@@ -93,7 +93,7 @@ const flag = (value: boolean | undefined) =>
  * are left to the shell.
  */
 export function createNavTree(
-  shell: Pick<NativeShell, "context" | "actions">,
+  shell: Pick<ShellModel, "context" | "actions">,
   options: NavTreeOptions,
 ): NavTree {
   const { context, actions } = shell;

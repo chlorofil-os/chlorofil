@@ -5,17 +5,14 @@
  */
 import { nextTick } from "vue";
 import type { Boot } from "@/shell-common/boot";
-import {
-  createNativeShell,
-  type NativeShell,
-  type NativeShellOptions,
-} from "@/shell-common/nativeShell";
+import { createNativeShell } from "@/shell-common/nativeShell";
+import type { ShellModel, ShellModelOptions } from "@/shell-common/shellModel";
 
 /** The shell options the Vue shell renders with, besides the boot's. */
-export type VueShellOptions = NativeShellOptions;
+export type VueShellOptions = ShellModelOptions;
 
 /** The mounted Vue shell's model. */
-export type VueShell = NativeShell;
+export type VueShell = ShellModel;
 
 /** The shell model of a booted workspace, rendered by Vue. */
 export function createVueShell(boot: Boot, options: VueShellOptions): VueShell {

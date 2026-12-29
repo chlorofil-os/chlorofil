@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ROOT_ID, selectVisibleTreeRows, type WorkspaceState } from "@/core";
-import type { NativeShell } from "@/shell-common/nativeShell";
+import type { ShellModel } from "@/shell-common/shellModel";
 import { createNavTree } from "@/shell-common/navTree";
 import { shellConfigOf } from "@/shell-common/strings";
 import { build, registerTestTypes } from "../core/fixtures";
@@ -26,7 +26,7 @@ function treeOf(section: "cards" | "pinned", rendered?: () => Promise<unknown>) 
   const shell = {
     context: { store: { getState: () => state }, registry, config: shellConfigOf({}) },
     actions: { openMenu: () => log.push("menu") },
-  } as unknown as NativeShell;
+  } as unknown as ShellModel;
   const list = {
     querySelector: (selector: string) => ({ focus: () => log.push(`focus ${selector}`) }),
   } as unknown as HTMLElement;

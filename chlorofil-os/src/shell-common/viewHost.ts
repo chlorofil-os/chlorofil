@@ -17,7 +17,7 @@ import type {
 } from "@/core";
 import { VIEW_BOX } from "./cardViewParts";
 import { type Controller, createController, type Stop } from "./controller";
-import type { NativeShell } from "./nativeShell";
+import type { ShellModel } from "./shellModel";
 import { recommendedOf, recommendedPlacement } from "./recommended";
 import type { ShellStrings } from "./strings";
 import { tileSpanCell, type ValueCell } from "./tiles";
@@ -31,7 +31,7 @@ import {
 } from "./viewMount";
 import { createPromptSlot } from "./viewPrompts";
 
-type ViewShell = Pick<NativeShell, "context" | "views">;
+type ViewShell = Pick<ShellModel, "context" | "views">;
 
 /** A lazy view's module: the view, "loading", the load's error, or undefined without a view. */
 export type LoadedView<C> = CardView<C> | "loading" | Error | undefined;

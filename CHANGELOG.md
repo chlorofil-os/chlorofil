@@ -18,6 +18,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ### Changed
 
+- React and Web Components render from the same shell model as the native shells. No public export
+  changed.
 - The shells share one controller each for Share, the card picker, Notification settings, Manage
   workspaces, History and runtime field rows. No public export changed.
 - React: Notification settings opens empty until its lists load; the Invalid data view has the other
@@ -36,6 +38,13 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 - React: the card settings' Close button uses the shell's wording; the `archive`, `history` and
   `undo-2` menu icons draw at once.
 - Web Components: Rename and a template picked in the palette start the title edit.
+- Web Components: switching between Classic and Cards keeps keyboard focus on the workspace menu's
+  button; settling the last conflict from the top bar moves it to the stage; `#/settings/channels`
+  opens Notification settings when the page loads.
+- Web Components, Vue, Svelte, Solid, Lit: Share, Watch and the file commands follow the active workspace
+  when only some workspaces have a backend, as in React.
+- Web Components, Vue, Svelte, Solid, Lit: `#/settings/channels` without notifications focuses the
+  root card, as in React.
 - The Vue, Svelte, Solid and Lit READMEs no longer show the removed `storage` option.
 - Contract fake: a tab (`link`) arriving in the `dock` card is no longer refused with
   `parent-closed`, so docking a card is saved.

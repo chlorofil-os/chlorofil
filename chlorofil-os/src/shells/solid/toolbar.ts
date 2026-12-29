@@ -16,7 +16,6 @@ import {
   selectReadOnly,
   selectSummary,
 } from "@/core";
-import { EMPTY_WATCHES } from "@/core/notifications";
 import { useControllerSelect, useWorkspace } from "@/bindings/solid";
 import { cardMenuEvents } from "@/shell-common/contextMenu";
 import { addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
@@ -169,12 +168,7 @@ export function useCardMenu(
   const { context, actions, watches } = shell;
   const state = useWorkspace(context.store, (now) => now);
   const revision = toolsAccessor(context.registry);
-  const watchState = watches
-    ? accessorOf(
-        () => watches.get(),
-        (changed) => watches.subscribe(changed),
-      )
-    : () => EMPTY_WATCHES;
+  const watchState = accessorOf(watches.get, watches.subscribe);
   const model = createMemo(() => {
     state();
     revision();

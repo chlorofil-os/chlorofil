@@ -1,4 +1,3 @@
-import { assistantFiles } from "@/shell-common/assistantFiles";
 import {
   type ReactNode,
   useCallback,
@@ -7,28 +6,53 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { createValue, messageOf, type PageHolds } from "@/core";
+import { flushSync } from "react-dom";
+import { messageOf, type PageHolds } from "@/core";
 import type { AssistantSource } from "@/core/assistant/provider";
-import { createAppBridges } from "@/core/browser/appBridge";
-import { WorkspaceContext } from "@/bindings/react";
+import { WorkspaceContext, type WorkspaceInstances } from "@/bindings/react";
 import { Button } from "@/components/ui";
 import type { Boot } from "@/shell-common/boot";
 import { bootFailureFrame, bootFailurePanel, shellBooting } from "@/shell-common/classes";
 import type { MountOptions } from "@/shell-common/mountRuntime";
-import { appHostWords, DEFAULT_SHELL_STRINGS } from "@/shell-common/strings";
-import { markSaveFailed } from "@/shell-common/syncStatus";
-import { workspaceAppInbox } from "@/shell-common/workspaces";
-import { activityFeed } from "@/shell-common/activity";
+import { documentPage } from "@/shell-common/documentPage";
+import { createShellModel, type ShellModel, type ShellPage } from "@/shell-common/shellModel";
+import { DEFAULT_SHELL_STRINGS } from "@/shell-common/strings";
 
 const NOT_BOOTED = () => () => undefined;
 
 /**
- * Boots the workspace and provides its instances: a blank frame until then, the error with Try
- * again if the boot fails (told to `onError`). `boot` must be stable; Try again runs it once more.
+ * The React shell's page: its own zooms and a hash change render synchronously, a caller's change is
+ * given one task to render. The hash sync's `reveal` is not the stage controller's: StrictMode's
+ * second effect run stops that one, and a reveal it started at load with it.
+ */
+function reactPage(): ShellPage {
+  const page = documentPage({
+    apply: (change, { own }) => {
+      if (own) {
+        flushSync(() => void change());
+        return undefined;
+      }
+      return (async () => {
+        await change();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      })();
+    },
+    show: (focus) => {
+      flushSync(focus);
+      return Promise.resolve();
+    },
+  });
+  return { ...page, reveal: (id) => void page.stage.reveal?.(id) };
+}
+
+/**
+ * Boots the workspace, makes the shell's model and provides its instances: a blank frame until
+ * then, the error with Try again if the boot fails (told to `onError`). `boot` and `options` must
+ * be stable; Try again runs the boot once more.
  */
 export function WorkspaceProvider({
   boot: bootPage,
-  options: { strings, sandboxOrigin, onError },
+  options,
   assistant,
   holds,
   children,
@@ -39,12 +63,12 @@ export function WorkspaceProvider({
   assistant: AssistantSource;
   /** The mount's page holds (spec 05-shell §1.5). */
   holds: PageHolds;
-  children: ReactNode;
+  children: (shell: ShellModel) => ReactNode;
 }) {
+  const { strings, onError } = options;
   const [boot, setBoot] = useState<Boot | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [cancelConfirm] = useState(() => createValue<() => void>(() => undefined));
 
   const retry = useCallback(() => {
     setFailure(null);
@@ -74,60 +98,35 @@ export function WorkspaceProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the hook as it was when the boot ran
   }, [bootPage, attempt]);
 
-  const active = boot?.workspaces.storage;
-  const shown = useSyncExternalStore(active?.subscribe ?? NOT_BOOTED, () => active?.get());
-  const inbox = useMemo(() => workspaceAppInbox(boot?.workspaces), [boot]);
-  const gone = strings?.activityCardGone ?? DEFAULT_SHELL_STRINGS.activityCardGone;
-  const services = shown?.workspace.services;
-  const activity = useMemo(
-    () => boot && activityFeed(boot.registry, boot.store, () => services, gone),
-    [boot, services, gone],
+  const shell = useMemo(
+    () => boot && createShellModel(boot, { ...options, assistant, holds }, reactPage()),
+    [boot, options, assistant, holds],
   );
-
-  useEffect(() => (boot ? markSaveFailed(boot.store) : undefined), [boot]);
-
-  const instances = useMemo(
+  const storage = boot?.workspaces.storage;
+  const shown = useSyncExternalStore(
+    storage?.subscribe ?? NOT_BOOTED,
+    () => storage?.get().workspace,
+  );
+  /** `apps` is a new function per workspace, so a card's view mounts again on a switch. */
+  const instances = useMemo<WorkspaceInstances | null>(
     () =>
-      boot && shown && activity
+      boot && shell && shown
         ? {
             store: boot.store,
             workspaces: boot.workspaces,
             registry: boot.registry,
             persistence: boot.persistence,
             purgedAtBoot: boot.purged,
-            apps: createAppBridges(boot.registry, boot.store, {
-              sandboxOrigin,
-              words: appHostWords({ ...DEFAULT_SHELL_STRINGS, ...strings }),
-              inbox: assistant.options === false ? undefined : inbox,
-            }),
-            share: shown.workspace.share ?? null,
-            services: shown.workspace.services ?? null,
-            assistant: {
-              registry: boot.registry,
-              store: boot.store,
-              source: assistant,
-              scope: boot.assistantScope,
-              ...assistantFiles(boot, () => shown.workspace.services?.blobs),
-              cancelConfirm,
-              apps: inbox,
-            },
-            activity,
+            apps: (id, signal) => shell.views.app(id, signal),
+            share: shown.share ?? null,
+            services: shown.services ?? null,
+            assistant: shell.views.assistant,
+            activity: shell.views.activity,
             holds,
             onError,
           }
         : null,
-    [
-      boot,
-      shown,
-      sandboxOrigin,
-      strings,
-      assistant,
-      cancelConfirm,
-      inbox,
-      activity,
-      onError,
-      holds,
-    ],
+    [boot, shell, shown, holds, onError],
   );
 
   if (failure !== null) {
@@ -140,9 +139,9 @@ export function WorkspaceProvider({
       />
     );
   }
-  if (!instances) return <div className={shellBooting} />;
+  if (!shell || !instances) return <div className={shellBooting} />;
 
-  return <WorkspaceContext.Provider value={instances}>{children}</WorkspaceContext.Provider>;
+  return <WorkspaceContext.Provider value={instances}>{children(shell)}</WorkspaceContext.Provider>;
 }
 
 /** The boot failed: what went wrong, and a way to boot again. */

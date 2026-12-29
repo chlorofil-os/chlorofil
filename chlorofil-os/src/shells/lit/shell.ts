@@ -5,18 +5,15 @@
  * (element.ts `flushShell`).
  */
 import type { Boot } from "@/shell-common/boot";
-import {
-  createNativeShell,
-  type NativeShell,
-  type NativeShellOptions,
-} from "@/shell-common/nativeShell";
+import { createNativeShell } from "@/shell-common/nativeShell";
+import type { ShellModel, ShellModelOptions } from "@/shell-common/shellModel";
 import { flushShell } from "./element";
 
 /** The shell options the Lit shell renders with, besides the boot's. */
-export type LitShellOptions = NativeShellOptions;
+export type LitShellOptions = ShellModelOptions;
 
 /** The mounted Lit shell's model. */
-export type LitShell = NativeShell;
+export type LitShell = ShellModel;
 
 /** The shell model of a booted workspace, rendered by Lit. */
 export function createLitShell(boot: Boot, options: LitShellOptions): LitShell {

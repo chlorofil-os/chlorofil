@@ -4,26 +4,20 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { templatesType } from "@/builtins/templates";
-import { createPanelState, registerCardType } from "@/core";
-import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID, TEMPLATES_TYPE } from "@/core/model";
+import { createPageHolds, registerCardType } from "@/core";
+import { ROOT_ID, TEMPLATES_TYPE } from "@/core/model";
 import type { PaletteCommand } from "@/core/palette";
-import { createShellActions } from "@/elements/actions";
-import type { ShellContext } from "@/shell-common/controller";
-import { createDialogController } from "@/shell-common/dialogController";
-import { createDragController } from "@/shell-common/dragController";
-import { createStageController } from "@/shell-common/stageController";
-import { shellConfigOf } from "@/shell-common/strings";
-import { createSwitcherController } from "@/shell-common/switcherController";
+import { shellPage } from "@/elements/shellPage";
+import { createShellModel } from "@/shell-common/shellModel";
 import { build, harness, registerTestTypes } from "../core/fixtures";
-import { flush } from "../shell-common/fixtures";
+import { bootOf, flush } from "../shell-common/fixtures";
 
 registerTestTypes();
 registerCardType(templatesType);
 
-const layout = DEFAULT_LAYOUT_OPTIONS;
-
 beforeEach(() => {
   vi.stubGlobal("document", { activeElement: {}, body: null });
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
   vi.stubGlobal("requestAnimationFrame", (run: () => void) => {
     run();
     return 0;
@@ -33,53 +27,38 @@ afterEach(() => vi.unstubAllGlobals());
 
 /** The shell's actions and its open switcher over a workspace with a template `n` and a card `a`. */
 function paletteOf() {
-  const start = build(["t", ROOT_ID, TEMPLATES_TYPE], ["n", "t"], ["a", ROOT_ID]);
-  const { store, registry } = harness(start);
-  const context: ShellContext = { store, registry, layout, config: shellConfigOf() };
-  const panel = createPanelState(store, layout, false);
+  const own = harness(build(["t", ROOT_ID, TEMPLATES_TYPE], ["n", "t"], ["a", ROOT_ID]));
+  const { store, registry } = own;
   const startEditing = vi.fn();
-  const shell = createShellActions({
-    context,
-    iconResolver: undefined,
-    host: {} as Element,
-    panel,
-    stage: {
-      focusTile: (id) => {
-        shell.controller.bindTitle(id, () => ({ startEditing }));
-        return true;
+  const shell = createShellModel(
+    bootOf(own),
+    { assistant: { options: false }, holds: createPageHolds() },
+    shellPage({
+      store,
+      stage: {
+        stagePage: { stage: () => null, tile: () => null, apply: () => Promise.resolve() },
+        shadowRoot: null,
+        focusTile: (id) => {
+          shell.actions.bindTitle(id, () => ({ startEditing }));
+          return true;
+        },
+        focusHeading: () => undefined,
+        tileElement: () => null,
       },
-      focusHeading: () => undefined,
-    },
-    stageController: createStageController(context, {
-      page: {
-        stage: () => null,
-        tile: () => null,
-        apply: () => Promise.resolve(),
+      menuButton: () => undefined,
+      dockCard: () => {
+        throw new Error("no dock");
       },
     }),
-    drag: createDragController({ store, registry }),
-    announce: () => undefined,
-    watches: undefined,
-    dialogs: createDialogController(context, {
-      remove: () => undefined,
-      runImport: () => undefined,
-    }),
-  });
-  registry.onToolCalled((call) => void shell.controller.toolCalled(call));
-  const switcher = createSwitcherController(context, {
-    page: {
-      frame: (run) => run(),
-      focusStage: () => undefined,
-      focusLost: () => false,
-    },
-    ...shell.palette,
-  });
+  );
+  shell.announcer.start();
+  const { switcher, panel } = shell;
   const choose = (tool: string, args: PaletteCommand["args"]) => {
     switcher.open("> x");
     const command: PaletteCommand = { key: tool, tool, title: tool, args, fields: [] };
     switcher.choose({ kind: "command", key: tool, command });
   };
-  return { registry, panel, startEditing, choose };
+  return { registry, panel: panel.state, startEditing, choose };
 }
 
 describe("the Web Components palette", () => {
