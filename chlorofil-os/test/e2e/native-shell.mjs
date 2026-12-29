@@ -18,6 +18,7 @@ import {
   registryCall,
   REPO,
   settleAnimations,
+  sleep,
   untilWith,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";
@@ -330,12 +331,15 @@ await apart(
   "?workspaces",
 );
 
+/** Longer than the 300ms after a stage first shows in which the card motion plays nothing. */
+const QUIET = 500;
+
 await apart("V49", async (p) => {
   await call(p, "workspace.card.create", { parentId: "root", type: "trash" });
   const docked = await create(p, "root", "Vue docked");
   const leaving = await create(p, "root", "Vue leaving");
   await until(async () => ((await tileOf(p, leaving)) ? true : null));
-  await settleAnimations(p);
+  await sleep(QUIET);
   await p.evaluate(() => {
     window.__vueExits = [];
     new MutationObserver((records) => {
