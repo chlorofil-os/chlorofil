@@ -950,9 +950,9 @@ await block("K4", D.id, async (page) => {
   const grid = await drag(page, dockTile(D2.id), STAGE_BODY);
   const d2 = await parentOf(page, D2.id);
   const d2Last = (await kids(page, S.id)).at(-1) === D2.id;
-  const crumb = await over(page, dockTile(D3.id), ROOT_CRUMB);
+  const crumb = await dragOver(page, dockTile(D3.id), ROOT_CRUMB);
   const crumbRing = hasRing(await classOf(page, ROOT_CRUMB), "primary");
-  await release(page);
+  await dragEnd(page);
   const d3 = await parentOf(page, D3.id);
   const trash = await dragOver(page, dockTile(D1.id), stageTile(T.id));
   const danger = hasRing(await classOf(page, stageTile(T.id)), "destructive");

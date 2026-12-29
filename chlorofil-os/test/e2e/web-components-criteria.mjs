@@ -4,7 +4,6 @@
  * around the parts it draws itself. The shell-generic suites check the rest with `E2E_SHELL=wc`.
  */
 import {
-  BASE_URL,
   consoleCheck,
   createReporter,
   frames,
@@ -16,7 +15,6 @@ import {
   readKey,
   seedFromBaseline,
   sleep,
-  until,
   V3_KEY,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";

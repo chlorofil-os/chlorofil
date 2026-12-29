@@ -906,7 +906,7 @@ await block("S4", { seed: moveSeed() }, async ({ page }) => {
     workspaceMenuItem(page, "Export as Markdown"),
   ]);
   const md = readFileSync(await download.path(), "utf8");
-  const { file } = (await call(page, "workspace.export.markdown", {})).structured;
+  const { file } = (await call(page, "workspace.export.markdown", {})).data;
   R.record(
     "S4b Export as Markdown downloads chlorofil-<workspace title slug>-YYYY-MM-DD.md (decision 250), the outline workspace.export.markdown returns (# root, ## cards) as text/markdown",
     /^chlorofil-workspace-\d{4}-\d{2}-\d{2}\.md$/.test(download.suggestedFilename()) &&
