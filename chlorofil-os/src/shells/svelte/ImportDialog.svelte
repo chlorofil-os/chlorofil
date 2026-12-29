@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The import's confirmation (spec 06-persistence-sync §3); with more than one workspace it asks where the file goes,
-   * which `onconfirm` gets.
+   * The import's confirmation (spec 06-persistence-sync §3); with more than one workspace it asks
+   * where the file goes, which `onconfirm` gets.
    */
   import { importConfirm, type PendingImport } from "@/shell-common/dialogs";
   import type { ShellStrings } from "@/shell-common/strings";

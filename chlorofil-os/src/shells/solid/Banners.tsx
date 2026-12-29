@@ -1,6 +1,6 @@
 /**
- * The storage banner (a failed save, else a failed cache write or the size warning) and the page-hold strip (spec
- * 05-shell §1.5, §10). Neither is dismissable.
+ * The storage banner (a failed save, else a failed cache write or the size warning) and the
+ * page-hold strip (spec 05-shell §1.5, §10). Neither is dismissable.
  *
  * @jsxImportSource solid-js
  */

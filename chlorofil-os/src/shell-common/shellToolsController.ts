@@ -1,7 +1,7 @@
 /**
- * What a shell registers with the command registry while it is mounted (spec 07-commands §5), and the import flow. The
- * snapshot is whether the tools are registered: a shell renders its body only then, so no control paints disabled for a
- * tool that does not exist yet.
+ * What a shell registers with the command registry while it is mounted (spec 07-commands §5), and
+ * the import flow. The snapshot is whether the tools are registered: a shell renders its body only
+ * then, so no control paints disabled for a tool that does not exist yet.
  */
 import {
   type BlobAccess,
@@ -35,15 +35,18 @@ type ShellToolDialogs = Pick<
 
 /** What a mount offers the tools; each field absent when it does not. */
 export interface ShellToolOffers {
-  /** More than one workspace: an import is added as a new workspace (the default) or replaces the current one. */
+  /**
+   * More than one workspace: an import is added as a new workspace (the default) or replaces the
+   * current one.
+   */
   readonly importAsNew?: ((tree: CardNode) => Promise<void>) | undefined;
   /** The types the root of an import as new may have. */
   readonly rootTypes?: readonly string[] | undefined;
   /** The backend's blob store: `ui.file.add`. */
   readonly blobs?: BlobAccess | undefined;
   /**
-   * The adapter's share API and the `#/s/<token>` URL of a link token; the share tools are registered while
-   * `api.available()`.
+   * The adapter's share API and the `#/s/<token>` URL of a link token; the share tools are
+   * registered while `api.available()`.
    */
   readonly share?:
     | { readonly api: ShareApi; readonly link: (token: string) => string }
@@ -75,8 +78,8 @@ interface ShellToolsOptions {
   /** Pending saves are written before an export or import; an import replaces the workspace. */
   readonly persistence: { readonly flush: () => unknown; readonly replaced: () => void };
   /**
-   * What the mount offers now, read on every start: a shell whose offers change (the backend's capabilities arrived,
-   * another workspace became active) restarts the controller.
+   * What the mount offers now, read on every start: a shell whose offers change (the backend's
+   * capabilities arrived, another workspace became active) restarts the controller.
    */
   readonly offers: () => ShellToolOffers;
 }
@@ -88,8 +91,8 @@ export interface ShellToolsSnapshot {
 
 export interface ShellToolsController extends Controller<ShellToolsSnapshot> {
   /**
-   * `workspace.import` of a checked `file` after its confirmation, `into` a new workspace or the current one; a refusal
-   * opens the "Import failed" notice.
+   * `workspace.import` of a checked `file` after its confirmation, `into` a new workspace or the
+   * current one; a refusal opens the "Import failed" notice.
    */
   readonly runImport: (file: JsonValue, into?: "new" | "current") => void;
 }

@@ -1,6 +1,6 @@
 /**
- * What all shells do with more than one workspace: the hash sync's workspaces, opening a card in its workspace, the
- * "Opened <title>" announcement, and the Manage workspaces dialog's rows.
+ * What all shells do with more than one workspace: the hash sync's workspaces, opening a card in
+ * its workspace, the "Opened <title>" announcement, and the Manage workspaces dialog's rows.
  */
 import {
   type CardId,
@@ -36,8 +36,9 @@ export function hashWorkspaces(
 }
 
 /**
- * Focuses `cardId` in workspace `workspaceId` (an inbox item, a push target), opening that workspace first when it is
- * another listed one; an unlisted one, or without workspaces one other than `current`, is ignored.
+ * Focuses `cardId` in workspace `workspaceId` (an inbox item, a push target), opening that
+ * workspace first when it is another listed one; an unlisted one, or without workspaces one other
+ * than `current`, is ignored.
  */
 export async function focusIn(
   registry: CommandRegistry,
@@ -56,8 +57,8 @@ export async function focusIn(
 }
 
 /**
- * Calls `announce` with "Opened <title>" after each switch, "Opened <tenant>: <title>" after a tenant switch; nothing
- * for the empty state. Returns the unsubscribe.
+ * Calls `announce` with "Opened <title>" after each switch, "Opened <tenant>: <title>" after a
+ * tenant switch; nothing for the empty state. Returns the unsubscribe.
  */
 export function announceSwitches(
   handle: WorkspacesHandle,
@@ -115,7 +116,8 @@ interface RootTypeChoices {
 }
 
 /**
- * The root types a new workspace may have, the mount's `rootType` chosen; null with one, so the form shows no select.
+ * The root types a new workspace may have, the mount's `rootType` chosen; null with one, so the
+ * form shows no select.
  */
 export function rootTypeChoices(
   handle: Pick<WorkspacesHandle, "rootType" | "rootTypes"> | null | undefined,
@@ -129,8 +131,8 @@ export function rootTypeChoices(
 }
 
 /**
- * The New workspace form's `workspace.directory.create` arguments: the title unless blank and, when `form` has the root
- * type select (named `rootType`), its value.
+ * The New workspace form's `workspace.directory.create` arguments: the title unless blank and, when
+ * `form` has the root type select (named `rootType`), its value.
  */
 export function newWorkspaceArgs(title: string, form: HTMLFormElement): Record<string, string> {
   const trimmed = title.trim();
@@ -142,8 +144,9 @@ export function newWorkspaceArgs(title: string, form: HTMLFormElement): Record<s
 }
 
 /**
- * The share API of whichever workspace is active: each call goes to its adapter, so a shell that wires share once
- * follows a switch. In a workspace without one it is not available and its requests reject.
+ * The share API of whichever workspace is active: each call goes to its adapter, so a shell that
+ * wires share once follows a switch. In a workspace without one it is not available and its
+ * requests reject.
  */
 export function activeShare(handle: WorkspacesHandle): ShareApi {
   const current = () => handle.storage.get().workspace.share;
@@ -166,8 +169,8 @@ export function activeShare(handle: WorkspacesHandle): ShareApi {
 }
 
 /**
- * Calls `changed` when what the active workspace's backend offers may have changed: its capabilities arrived or
- * changed, or another workspace became active. Returns the stop.
+ * Calls `changed` when what the active workspace's backend offers may have changed: its
+ * capabilities arrived or changed, or another workspace became active. Returns the stop.
  */
 export function followCapabilities(handle: WorkspacesHandle, changed: () => void): () => void {
   const follow = () => handle.storage.get().workspace.services?.onCapabilities(changed);
@@ -184,8 +187,8 @@ export function followCapabilities(handle: WorkspacesHandle, changed: () => void
 }
 
 /**
- * The app inbox (spec 02-card-types §5.2) of the active workspace: one per workspace, since card ids are unique per
- * workspace only.
+ * The app inbox (spec 02-card-types §5.2) of the active workspace: one per workspace, since card
+ * ids are unique per workspace only.
  */
 export function workspaceAppInbox(handle: WorkspacesHandle | null | undefined): AppInbox {
   if (!handle) return createAppInbox();

@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * Recommended actions as buttons: `empty`, centred under the view's empty state, or `strip`, above a populated view
-   * with a dismiss button. A refused action shows its reason in a polite live line under them.
+   * Recommended actions as buttons: `empty`, centred under the view's empty state, or `strip`,
+   * above a populated view with a dismiss button. A refused action shows its reason in a polite
+   * live line under them.
    */
   import { type FullContext, type RecommendedAction, TIP_ATTR } from "@/core";
   import { cn } from "@/lib/cn";

@@ -1,6 +1,7 @@
 /**
- * The keyboard shortcuts' controller (spec 05-shell §2.6) for every shell: while started, the window's key controller
- * (core/browser/keys.ts) runs the keymap against the shell's workspace. Its snapshot is always null.
+ * The keyboard shortcuts' controller (spec 05-shell §2.6) for every shell: while started, the
+ * window's key controller (core/browser/keys.ts) runs the keymap against the shell's workspace. Its
+ * snapshot is always null.
  */
 import { createKeyController } from "@/core/browser/keys";
 import { type Controller, createController, type ShellContext } from "./controller";

@@ -1,7 +1,7 @@
 /**
- * Files in the shell (spec 06-persistence-sync §10): Plus's upload of a file into a new card, a card's stored file as
- * a download, and the download of a file a `ui` call returns. The first two work only while the mount stores its
- * workspace on a backend.
+ * Files in the shell (spec 06-persistence-sync §10): Plus's upload of a file into a new card, a
+ * card's stored file as a download, and the download of a file a `ui` call returns. The first two
+ * work only while the mount stores its workspace on a backend.
  */
 import { BLOBS_UNAVAILABLE, type BlobInfo, blobsOf } from "@/core";
 import type { CommandRegistry, ToolEnv, ToolFileData } from "@/core/commandTypes";
@@ -71,8 +71,8 @@ function storedFile(
 }
 
 /**
- * `ui.file.download`: the file is named after the card's title; the shell downloads it for a `ui` call
- * (`downloadFileResults`). Returns the unregister function.
+ * `ui.file.download`: the file is named after the card's title; the shell downloads it for a `ui`
+ * call (`downloadFileResults`). Returns the unregister function.
  */
 function registerFileDownload(registry: CommandRegistry, hooks: FileToolHooks): () => void {
   return registry.register({
@@ -127,8 +127,8 @@ function createInOwn(
 }
 
 /**
- * `ui.file.add`, in the workspace the call began in; cancelling the picker adds nothing. And `ui.file.download`.
- * Returns the unregister function.
+ * `ui.file.add`, in the workspace the call began in; cancelling the picker adds nothing. And
+ * `ui.file.download`. Returns the unregister function.
  */
 export function registerFileTools(registry: CommandRegistry, hooks: FileToolHooks): () => void {
   const download = registerFileDownload(registry, hooks);

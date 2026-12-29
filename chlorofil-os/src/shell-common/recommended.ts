@@ -1,4 +1,7 @@
-/** Recommended actions as every shell renders them above or under a full view: which ones, where, and running one. */
+/**
+ * Recommended actions as every shell renders them above or under a full view: which ones, where,
+ * and running one.
+ */
 import {
   type CommandRegistry,
   dataValid,
@@ -13,8 +16,8 @@ import { refusalText, resultText, type ShellStrings } from "./strings";
 import { wordedActionsOf } from "./wordedViews";
 
 /**
- * The card type's recommended actions for `ctx`, at most 3; none when it opts out, its data is invalid (the type never
- * gets data it rejects), the card takes no new cards, or they throw.
+ * The card type's recommended actions for `ctx`, at most 3; none when it opts out, its data is
+ * invalid (the type never gets data it rejects), the card takes no new cards, or they throw.
  */
 export function recommendedOf(
   ctx: FullContext,
@@ -33,8 +36,8 @@ export function recommendedOf(
 }
 
 /**
- * Where `actions` show: `empty` (centred under the view) when the card has no children but may hold some, else `strip`
- * (above the view, dismissable); `null` when there are none.
+ * Where `actions` show: `empty` (centred under the view) when the card has no children but may hold
+ * some, else `strip` (above the view, dismissable); `null` when there are none.
  */
 export function recommendedPlacement(
   ctx: FullContext,
@@ -54,8 +57,9 @@ export function recommendedIntent(
 }
 
 /**
- * Runs `action`: its `tool` call with caller `ui`, or its `onClick` with `ctx`. The first card either adds is revealed
- * with its title editing like Plus's. Resolves to the refusal in the app's words, the thrown error's message, or "".
+ * Runs `action`: its `tool` call with caller `ui`, or its `onClick` with `ctx`. The first card
+ * either adds is revealed with its title editing like Plus's. Resolves to the refusal in the app's
+ * words, the thrown error's message, or "".
  */
 export async function runRecommended(
   registry: CommandRegistry,

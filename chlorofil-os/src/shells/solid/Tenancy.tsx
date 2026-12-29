@@ -91,8 +91,8 @@ export function TenantPicker(props: { shell: SolidShell }): JSX.Element {
 }
 
 /**
- * The Members tab of Manage workspaces: the scope select (tenant admins), one row per member, where a locked row says
- * why, the inline refusal and the invite form.
+ * The Members tab of Manage workspaces: the scope select (tenant admins), one row per member, where
+ * a locked row says why, the inline refusal and the invite form.
  */
 export function MembersPanel(props: { shell: SolidShell; root: WorkspacesStore }): JSX.Element {
   const { registry, config } = props.shell.context;
@@ -225,8 +225,8 @@ export function MembersPanel(props: { shell: SolidShell; root: WorkspacesStore }
 }
 
 /**
- * The empty state while the active tenant has no workspace: a modal dialog that does not close, with the tenant picker
- * and a title field with New workspace.
+ * The empty state while the active tenant has no workspace: a modal dialog that does not close,
+ * with the tenant picker and a title field with New workspace.
  */
 export function EmptyTenantDialog(props: { shell: SolidShell }): JSX.Element {
   const { registry, config } = props.shell.context;

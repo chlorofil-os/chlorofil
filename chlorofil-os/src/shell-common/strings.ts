@@ -1,4 +1,7 @@
-/** The shell options an app sets (spec 05-shell §1.2): which card mechanics the chrome shows, and its wording. */
+/**
+ * The shell options an app sets (spec 05-shell §1.2): which card mechanics the chrome shows, and
+ * its wording.
+ */
 import {
   type ActorKind,
   type AgentCaller,
@@ -38,8 +41,9 @@ import type { GridNumber, GridSetting } from "./layoutSettings";
 export type KeyName = "escape" | "ctrl" | "alt" | "shift" | "enterSpace";
 
 /**
- * The shell's user-visible wording. `{title}` and `{n}` are filled in where the text names a card or a count. The
- * switcher's dialog name and the Jump buttons are `jumpPlaceholder` without its ellipsis.
+ * The shell's user-visible wording. `{title}` and `{n}` are filled in where the text names a card
+ * or a count. The switcher's dialog name and the Jump buttons are `jumpPlaceholder` without its
+ * ellipsis.
  */
 export interface ShellStrings {
   /** Plus when the default child type is `container`; else `addType`. */
@@ -49,15 +53,16 @@ export interface ShellStrings {
   readonly jumpPlaceholder: string;
   readonly searchHint: string;
   /**
-   * The quick switcher's commands (spec 05-shell §7). In the field messages, `{label}` is the field and `{problem}`
-   * the schema's message.
+   * The quick switcher's commands (spec 05-shell §7). In the field messages, `{label}` is the field
+   * and `{problem}` the schema's message.
    */
   readonly noCommandsMatch: string;
   readonly commandsSection: string;
   readonly contentSection: string;
   readonly switcherCurrent: string;
   /**
-   * A card row's accessible name: `{title}` in its parent `{path}`, and the current card's; then the rows' live count.
+   * A card row's accessible name: `{title}` in its parent `{path}`, and the current card's; then
+   * the rows' live count.
    */
   readonly switcherIn: string;
   readonly switcherCurrentName: string;
@@ -89,15 +94,15 @@ export interface ShellStrings {
   readonly linkLabel: string;
   readonly linkNote: string;
   /**
-   * Card type names in the app's words, by type name (`{ note: "Memo", trash: "Bin" }`), used wherever the shell shows
-   * a type's label. A type left out keeps its definition's `label`.
+   * Card type names in the app's words, by type name (`{ note: "Memo", trash: "Bin" }`), used
+   * wherever the shell shows a type's label. A type left out keeps its definition's `label`.
    */
   readonly typeNames: Readonly<Partial<Record<string, string>>>;
   readonly workspaceEmpty: string;
   readonly containerEmpty: string;
   /**
-   * The Settings dialog's fixed rows (spec 05-shell §4.4): `{type}` a type not registered, `{direct}` and `{all}`
-   * child counts.
+   * The Settings dialog's fixed rows (spec 05-shell §4.4): `{type}` a type not registered,
+   * `{direct}` and `{all}` child counts.
    */
   readonly settingsUuid: string;
   readonly settingsType: string;
@@ -125,14 +130,16 @@ export interface ShellStrings {
   readonly pinToPanel: string;
   readonly unpinFromPanel: string;
   /**
-   * The card menu's Size submenu (spec 05-shell §3.1): its item, its name, a preset's span line and the reset item.
-   * The preset labels are the mount option `tiles.presets`.
+   * The card menu's Size submenu (spec 05-shell §3.1): its item, its name, a preset's span line and
+   * the reset item. The preset labels are the mount option `tiles.presets`.
    */
   readonly tileSize: string;
   readonly tileSizeOf: string;
   readonly tileSpanLine: string;
   readonly tileSizeReset: string;
-  /** The Size item's second line with `tiles.breakpoints`: the edit lands on the current width only. */
+  /**
+   * The Size item's second line with `tiles.breakpoints`: the edit lands on the current width only.
+   */
   readonly tileSizeForWidth: string;
   /** The Size submenu's shape items. */
   readonly tileShapeRect: string;
@@ -148,10 +155,15 @@ export interface ShellStrings {
   readonly deleteCard: string;
   readonly archive: string;
   readonly history: string;
-  /** A container's empty-state actions besides `addCard` and `linkExisting`; `importWorkspace` on the root only. */
+  /**
+   * A container's empty-state actions besides `addCard` and `linkExisting`; `importWorkspace` on
+   * the root only.
+   */
   readonly addNote: string;
   readonly importWorkspace: string;
-  /** The card picker's titles per mode (spec 05-shell §4.5); `{title}` is the card moved or copied. */
+  /**
+   * The card picker's titles per mode (spec 05-shell §4.5); `{title}` is the card moved or copied.
+   */
   readonly moveTitle: string;
   readonly copyTitle: string;
   readonly linkPickerTitle: string;
@@ -168,7 +180,10 @@ export interface ShellStrings {
   /** `ctx.confirm`'s default confirm label and `ctx.pick`'s default name (spec 03-views §1.7). */
   readonly confirm: string;
   readonly pickLabel: string;
-  /** The page-hold indicator (spec 05-shell §1.5): the newest hold's `{reason}` and `{n}` more holds. */
+  /**
+   * The page-hold indicator (spec 05-shell §1.5): the newest hold's `{reason}` and `{n}` more
+   * holds.
+   */
   readonly pageHeldMore: string;
   readonly close: string;
   /** Link card views (spec 04-facts-query §6). */
@@ -179,8 +194,8 @@ export interface ShellStrings {
   readonly linkNoAccess: string;
   readonly openTarget: string;
   /**
-   * Query view cards (spec 04-facts-query §3): `{title}` where they read, `{n}` matches or cards cut off, and the
-   * filter editor (`{filter}` the filter to remove).
+   * Query view cards (spec 04-facts-query §3): `{title}` where they read, `{n}` matches or cards
+   * cut off, and the filter editor (`{filter}` the filter to remove).
    */
   readonly queryIn: string;
   readonly queryMatches: string;
@@ -207,8 +222,9 @@ export interface ShellStrings {
   readonly queryAddColumn: string;
   readonly queryRemoveColumn: string;
   /**
-   * The layout picker and the layouts (spec 03-views §3): `layoutNone` is the lane of items without a lane value,
-   * `layoutUndated` counts the items without a date, `layoutEditCell` names a cell's editor.
+   * The layout picker and the layouts (spec 03-views §3): `layoutNone` is the lane of items without
+   * a lane value, `layoutUndated` counts the items without a date, `layoutEditCell` names a cell's
+   * editor.
    */
   readonly layoutLabel: string;
   readonly layoutNames: Readonly<Record<LayoutName, string>>;
@@ -227,8 +243,8 @@ export interface ShellStrings {
   readonly closeTab: string;
   readonly tabsMore: string;
   /**
-   * The layout picker's controls: source groups, field names, "Custom…" with its text input (`{setting}`), and the
-   * drop action's empty choice.
+   * The layout picker's controls: source groups, field names, "Custom…" with its text input
+   * (`{setting}`), and the drop action's empty choice.
    */
   readonly layoutSourceGroups: Readonly<Record<"fact" | "meta" | "field", string>>;
   readonly layoutMetaNames: Readonly<Record<MetaField, string>>;
@@ -250,8 +266,9 @@ export interface ShellStrings {
     readonly spans: Readonly<Record<"on" | "off", string>>;
   };
   /**
-   * The grid's number fields, and the problems of a value out of range; then the column and lane editors (`{name}` a
-   * column or lane, `{n}` a lane's position), with `layoutLaneTaken` for a lane named twice.
+   * The grid's number fields, and the problems of a value out of range; then the column and lane
+   * editors (`{name}` a column or lane, `{n}` a lane's position), with `layoutLaneTaken` for a lane
+   * named twice.
    */
   readonly layoutGridNumbers: Readonly<Record<GridNumber, string>>;
   readonly layoutGridNumberProblem: string;
@@ -269,7 +286,10 @@ export interface ShellStrings {
   readonly layoutLaneTaken: string;
   readonly layoutMoveUp: string;
   readonly layoutMoveDown: string;
-  /** Selection and bulk actions (spec 05-shell §4.10); `trashedMany` and `movedMany` are for the live region. */
+  /**
+   * Selection and bulk actions (spec 05-shell §4.10); `trashedMany` and `movedMany` are for the
+   * live region.
+   */
   readonly selectedCount: string;
   readonly bulkActions: string;
   readonly bulkMenuOf: string;
@@ -298,7 +318,10 @@ export interface ShellStrings {
   readonly importTitle: string;
   readonly importBody: string;
   readonly importConfirm: string;
-  /** Import refused: the title, which the first validation error follows, and the text for a file that is not JSON. */
+  /**
+   * Import refused: the title, which the first validation error follows, and the text for a file
+   * that is not JSON.
+   */
   readonly importFailed: string;
   readonly importNotJson: string;
   /** Toolbar and icon tiles; `linkCopied` is Share's short-lived "copied" state. */
@@ -310,7 +333,10 @@ export interface ShellStrings {
   readonly addType: string;
   /** The last icon cell of a thumbnail with more children than fit. */
   readonly moreCards: string;
-  /** A container's tile preview: the Settings label, the previews' names and the table preview's column headers. */
+  /**
+   * A container's tile preview: the Settings label, the previews' names and the table preview's
+   * column headers.
+   */
   readonly previewLabel: string;
   readonly previewNames: Readonly<Record<ChildPreview, string>>;
   readonly previewTitle: string;
@@ -335,8 +361,9 @@ export interface ShellStrings {
   readonly undoHint: string;
   readonly deleteConfirm: string;
   /**
-   * The confirmation dialog of a tool call (spec 07-commands §4): `confirmTitle`'s `{title}` is the tool's, `{who}` is
-   * one of `confirmCallers`, `{card}` the target's number and title, `{url}` a link to open.
+   * The confirmation dialog of a tool call (spec 07-commands §4): `confirmTitle`'s `{title}` is the
+   * tool's, `{who}` is one of `confirmCallers`, `{card}` the target's number and title, `{url}` a
+   * link to open.
    */
   readonly allow: string;
   readonly allowSession: string;
@@ -355,8 +382,8 @@ export interface ShellStrings {
   readonly workspaceMenu: string;
   readonly workspaceMenuOf: string;
   /**
-   * More than one workspace: the menu group, the Manage workspaces dialog, the switch's announcement, an unknown
-   * `#/w/<ws>` and the import's two choices.
+   * More than one workspace: the menu group, the Manage workspaces dialog, the switch's
+   * announcement, an unknown `#/w/<ws>` and the import's two choices.
    */
   readonly workspacesGroup: string;
   readonly newWorkspace: string;
@@ -377,8 +404,9 @@ export interface ShellStrings {
   readonly importIntoNew: string;
   readonly importIntoCurrent: string;
   /**
-   * Tenants and members: the workspace menu's group (`{name}` the account), the tenant picker, Manage workspaces' tabs,
-   * the Members tab with its refusals, the tenant roles, and a tenant without workspaces.
+   * Tenants and members: the workspace menu's group (`{name}` the account), the tenant picker,
+   * Manage workspaces' tabs, the Members tab with its refusals, the tenant roles, and a tenant
+   * without workspaces.
    */
   readonly tenantsGroup: string;
   readonly openedTenant: string;
@@ -447,11 +475,14 @@ export interface ShellStrings {
   readonly saveError: string;
   /** The banner while the serialised workspace is over 4MB (local storage only). */
   readonly sizeWarning: string;
-  /** The banner while a backend's device cache could not be written: unsynced edits may not survive a reload. */
+  /**
+   * The banner while a backend's device cache could not be written: unsynced edits may not survive
+   * a reload.
+   */
   readonly cacheFailed: string;
   /**
-   * Sync status with a backend (spec 06-persistence-sync §7): the indicator's states, the conflict dialog, and the
-   * sign-in link of a 401.
+   * Sync status with a backend (spec 06-persistence-sync §7): the indicator's states, the conflict
+   * dialog, and the sign-in link of a 401.
    */
   readonly syncing: string;
   readonly offline: string;
@@ -470,8 +501,8 @@ export interface ShellStrings {
   readonly syncDroppedOne: string;
   readonly syncDropped: string;
   /**
-   * Changes the server refused: a move that would make a cycle, a deleted card or parent, any other problem (`{reason}`
-   * its title), and `{n}` of them.
+   * Changes the server refused: a move that would make a cycle, a deleted card or parent, any other
+   * problem (`{reason}` its title), and `{n}` of them.
    */
   readonly syncRejectedCycle: string;
   readonly syncRejectedDeleted: string;
@@ -510,16 +541,16 @@ export interface ShellStrings {
   readonly restore: string;
   readonly deletePermanently: string;
   /**
-   * The delete button of a trash or archive row, short enough for the dock beside Restore. The confirmation keeps
-   * `deletePermanentlyTitle`.
+   * The delete button of a trash or archive row, short enough for the dock beside Restore. The
+   * confirmation keeps `deletePermanentlyTitle`.
    */
   readonly binDelete: string;
   readonly emptyTrash: string;
   /** The trash's own list of its items, the first choice of its layout picker. */
   readonly trashLayoutItems: string;
   /**
-   * Column headers of a bin's table layout: where Restore puts the item, when it entered the bin (`binArchivedColumn`
-   * in an archive), and its removal date.
+   * Column headers of a bin's table layout: where Restore puts the item, when it entered the bin
+   * (`binArchivedColumn` in an archive), and its removal date.
    */
   readonly binFromColumn: string;
   readonly binDeletedColumn: string;
@@ -532,8 +563,8 @@ export interface ShellStrings {
   readonly inTrash: string;
   readonly inTrashBody: string;
   /**
-   * Archives (spec 05-shell §4.7): the badge, the list's heading and empty text, an item's age, and the live region
-   * after an archive.
+   * Archives (spec 05-shell §4.7): the badge, the list's heading and empty text, an item's age, and
+   * the live region after an archive.
    */
   readonly inArchive: string;
   readonly archiveLabel: string;
@@ -544,8 +575,8 @@ export interface ShellStrings {
   readonly archived: string;
   readonly archivedMany: string;
   /**
-   * The History dialog (spec 07-commands §7.3): its title, the switch for the cards inside, an entry's Restore and the
-   * notice after it, and the changed fields' names.
+   * The History dialog (spec 07-commands §7.3): its title, the switch for the cards inside, an
+   * entry's Restore and the notice after it, and the changed fields' names.
    */
   readonly historyTitle: string;
   readonly historySubtree: string;
@@ -562,7 +593,9 @@ export interface ShellStrings {
   readonly emptyTrashTitle: string;
   readonly emptyTrashBody: string;
   readonly emptyTrashBodyOne: string;
-  /** Live region, from here to `purgedOne`; `onDeleteFailed` is for a type's `onDelete` that failed. */
+  /**
+   * Live region, from here to `purgedOne`; `onDeleteFailed` is for a type's `onDelete` that failed.
+   */
   readonly trashed: string;
   readonly restored: string;
   readonly deletedPermanently: string;
@@ -571,8 +604,8 @@ export interface ShellStrings {
   readonly purgedOne: string;
   readonly onDeleteFailed: string;
   /**
-   * App cards (spec 02-card-types §5): the "Add app…" field, the source form in Settings, and the app host's wording
-   * (`appHostWords`).
+   * App cards (spec 02-card-types §5): the "Add app…" field, the source form in Settings, and the
+   * app host's wording (`appHostWords`).
    */
   readonly appAdd: string;
   readonly appAddButton: string;
@@ -590,19 +623,19 @@ export interface ShellStrings {
   readonly appNone: string;
   readonly appOpenLink: string;
   /**
-   * Palette titles by tool name ("workspace.card.delete" → "Delete"), or by tool and the focused card's type, which
-   * wins ("workspace.card.rename:task" → "Rename task").
+   * Palette titles by tool name ("workspace.card.delete" → "Delete"), or by tool and the focused
+   * card's type, which wins ("workspace.card.rename:task" → "Rename task").
    */
   readonly commandTitles: Readonly<Partial<Record<string, string>>>;
   /**
-   * Refusals by code, worded from their params; a code left out shows the default English reason. A card type's own
-   * `messages` take precedence.
+   * Refusals by code, worded from their params; a code left out shows the default English reason. A
+   * card type's own `messages` take precedence.
    */
   readonly refusals: RefusalStrings;
   /**
-   * The Share dialog (spec 06-persistence-sync §9.3): `shareTitle`'s `{title}` is the card, `shareInherited`'s the
-   * ancestor that holds the grant, `{name}` a person, `{date}` a local date, `{reason}` a problem's title.
-   * `linkExpired` is the notice of an expired `#/s/<token>` link.
+   * The Share dialog (spec 06-persistence-sync §9.3): `shareTitle`'s `{title}` is the card,
+   * `shareInherited`'s the ancestor that holds the grant, `{name}` a person, `{date}` a local date,
+   * `{reason}` a problem's title. `linkExpired` is the notice of an expired `#/s/<token>` link.
    */
   readonly shareMenu: string;
   readonly shareTitle: string;
@@ -636,8 +669,9 @@ export interface ShellStrings {
   readonly shareLoadFailed: string;
   readonly linkExpired: string;
   /**
-   * The dock (spec 05-shell §1.4): the card menu's items, the docked card's placeholder tile (its badge and the button
-   * that moves focus into the dock), and the resize handle. Why a card cannot be docked is `refusals.notDockable`.
+   * The dock (spec 05-shell §1.4): the card menu's items, the docked card's placeholder tile (its
+   * badge and the button that moves focus into the dock), and the resize handle. Why a card cannot
+   * be docked is `refusals.notDockable`.
    */
   readonly dockToSide: string;
   /** The card menu's item for the bottom slot, in a shell that has one. */
@@ -647,9 +681,9 @@ export interface ShellStrings {
   readonly showInDock: string;
   readonly resizeDock: string;
   /**
-   * The assistant (spec 08-assistant): `assistantBudget`'s `{n}` is the call limit, `assistantBulk`'s the changes left,
-   * `assistantThinking`'s the seconds waited, `{message}` the provider's error; `assistantBusy` shows while another
-   * assistant card's turn runs.
+   * The assistant (spec 08-assistant): `assistantBudget`'s `{n}` is the call limit,
+   * `assistantBulk`'s the changes left, `assistantThinking`'s the seconds waited, `{message}` the
+   * provider's error; `assistantBusy` shows while another assistant card's turn runs.
    */
   readonly assistant: string;
   readonly assistantInput: string;
@@ -705,15 +739,15 @@ export interface ShellStrings {
   readonly assistantOpenLink: string;
   readonly assistantThinking: string;
   /**
-   * Notices (spec 05-shell §5): the toast stack's name, a toast's dismiss button, and the Undo it offers after a
-   * trash, move or copy.
+   * Notices (spec 05-shell §5): the toast stack's name, a toast's dismiss button, and the Undo it
+   * offers after a trash, move or copy.
    */
   readonly notifications: string;
   readonly dismissNotice: string;
   readonly undo: string;
   /**
-   * The shortcuts card (spec 05-shell §6.2): a label per key binding, the shell's own chords, the key-cap names off
-   * Apple platforms, and the single-key shortcuts checkbox.
+   * The shortcuts card (spec 05-shell §6.2): a label per key binding, the shell's own chords, the
+   * key-cap names off Apple platforms, and the single-key shortcuts checkbox.
    */
   readonly shortcutsTitle: string;
   readonly shortcutGroups: Readonly<Record<ShortcutGroup, string>>;
@@ -728,8 +762,8 @@ export interface ShellStrings {
   readonly shortcutCountOne: string;
   readonly shortcutMore: string;
   /**
-   * The debug card: the count of modes that are on, the tile's count of modes the device offers, a label and hint per
-   * mode, and the command runner.
+   * The debug card: the count of modes that are on, the tile's count of modes the device offers, a
+   * label and hint per mode, and the command runner.
    */
   readonly debugTitle: string;
   readonly debugCount: string;
@@ -756,8 +790,8 @@ export interface ShellStrings {
   readonly approvalsGroupEmpty: string;
   readonly approvalsRevoke: string;
   /**
-   * The approvals card's permission table (spec 07-commands §4.3), worded for the user: `permissionsKinds` says what a
-   * tool does; `{asked}` of `{total}` tools ask first.
+   * The approvals card's permission table (spec 07-commands §4.3), worded for the user:
+   * `permissionsKinds` says what a tool does; `{asked}` of `{total}` tools ask first.
    */
   readonly permissionsHeading: string;
   readonly permissionsIntro: string;
@@ -788,9 +822,10 @@ export interface ShellStrings {
   /** A card that a backend activity entry names and that is no longer here. */
   readonly activityCardGone: string;
   /**
-   * Notifications: the bell and its inbox, then the Notifications settings: the user's channels (`secretKept` is the
-   * placeholder of a secret field, empty = unchanged), the workspace's channels for its owners, the preferences (rows
-   * `notificationKinds` by kind, `*` = every other kind), the digest, quiet hours, and push on this device.
+   * Notifications: the bell and its inbox, then the Notifications settings: the user's channels
+   * (`secretKept` is the placeholder of a secret field, empty = unchanged), the workspace's
+   * channels for its owners, the preferences (rows `notificationKinds` by kind, `*` = every other
+   * kind), the digest, quiet hours, and push on this device.
    */
   readonly inboxButton: string;
   readonly inboxUnread: string;
@@ -843,8 +878,9 @@ export interface ShellStrings {
   readonly pushUnavailable: string;
   readonly settingsFailed: string;
   /**
-   * Card watches: the card menu's and the palette's items, and the settings' "Watching" list (`watchingInaccessible`: a
-   * card the user can no longer read; `watchingCardGone`: the title of a card not here).
+   * Card watches: the card menu's and the palette's items, and the settings' "Watching" list
+   * (`watchingInaccessible`: a card the user can no longer read; `watchingCardGone`: the title of a
+   * card not here).
    */
   readonly watch: string;
   readonly unwatch: string;
@@ -1636,11 +1672,12 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
 };
 
 /**
- * Card mechanics the chrome shows (spec 05-shell §4.1). Default `true`: `numbers`, `cardIds` (Copy card ID and the
- * Settings UUID row) and `crumbTrail` (the breadcrumb's forward trail). Default `false`: `cardIdLine` (the UUID line
- * under the full-view title) and `openGlyph` (a decorative icon in child icon cells and preview rows). `dragOpacity`
- * (default 0.7) is the opacity of the drag image and `dragSourceOpacity` (default 0.3) that of the tile left in place,
- * each clamped to [0, 1].
+ * Card mechanics the chrome shows (spec 05-shell §4.1). Default `true`: `numbers`, `cardIds` (Copy
+ * card ID and the Settings UUID row) and `crumbTrail` (the breadcrumb's forward trail). Default
+ * `false`: `cardIdLine` (the UUID line under the full-view title) and `openGlyph` (a decorative
+ * icon in child icon cells and preview rows). `dragOpacity` (default 0.7) is the opacity of the
+ * drag image and `dragSourceOpacity` (default 0.3) that of the tile left in place, each clamped to
+ * [0, 1].
  */
 export interface ShellChrome {
   readonly numbers?: boolean;
@@ -1663,8 +1700,8 @@ function opacityOf(value: number | undefined, fallback: number): number {
 }
 
 /**
- * The CSS properties the shell root carries for the drag opacities the app set. An unset one sets nothing, so the
- * property inherits from the page's CSS, else the classes' fallback applies.
+ * The CSS properties the shell root carries for the drag opacities the app set. An unset one sets
+ * nothing, so the property inherits from the page's CSS, else the classes' fallback applies.
  */
 export function dragStyleOf(chrome?: ShellChrome): Record<string, string> {
   const style: Record<string, string> = {};
@@ -1680,8 +1717,8 @@ export function dragStyleOf(chrome?: ShellChrome): Record<string, string> {
 }
 
 /**
- * The dock (spec 05-shell §1.4): `bottom` (default off) adds a slot under the panel and the stage with its own docked
- * card, beside the side slot.
+ * The dock (spec 05-shell §1.4): `bottom` (default off) adds a slot under the panel and the stage
+ * with its own docked card, beside the side slot.
  */
 export interface ShellDock {
   readonly bottom?: boolean;
@@ -1694,30 +1731,32 @@ export interface ShellOptions {
   readonly dock?: ShellDock;
   readonly strings?: Partial<ShellStrings>;
   /**
-   * Every shell motion's duration times this: 1.5 slower, 0.5 faster, 0 none. Given, the mount's container or host
-   * carries it as `--chlorofil-motion-scale`; unset, the property inherits from the page's CSS, else 1.
+   * Every shell motion's duration times this: 1.5 slower, 0.5 faster, 0 none. Given, the mount's
+   * container or host carries it as `--chlorofil-motion-scale`; unset, the property inherits from
+   * the page's CSS, else 1.
    */
   readonly motionScale?: number;
   /**
-   * Tile grids (core/tiles.ts): geometry, the largest span, packing, the resize controls, the Size presets, and where
-   * an override is stored. Given geometry goes on the mount's container or host as `--chlorofil-tile-column`, `-row`
-   * and `-gap`; unset, they inherit from the page's CSS.
+   * Tile grids (core/tiles.ts): geometry, the largest span, packing, the resize controls, the Size
+   * presets, and where an override is stored. Given geometry goes on the mount's container or host
+   * as `--chlorofil-tile-column`, `-row` and `-gap`; unset, they inherit from the page's CSS.
    */
   readonly tiles?: TileOptions;
   /**
-   * The BCP 47 locale (e.g. "de-DE") that dates, the calendar and plural blocks in `strings` use; default the
-   * browser's. The wording itself is `strings`.
+   * The BCP 47 locale (e.g. "de-DE") that dates, the calendar and plural blocks in `strings` use;
+   * default the browser's. The wording itself is `strings`.
    */
   readonly locale?: string;
   /**
-   * The app's constructable stylesheets for its card views (spec 09-architecture §5.4). The Web Components shell
-   * adopts them after its own sheet in every shadow root it draws. The light-DOM shells (React, Vue, Svelte, Solid,
-   * Lit) ignore them: the page's CSS already reaches their card views.
+   * The app's constructable stylesheets for its card views (spec 09-architecture §5.4). The Web
+   * Components shell adopts them after its own sheet in every shadow root it draws. The light-DOM
+   * shells (React, Vue, Svelte, Solid, Lit) ignore them: the page's CSS already reaches their card
+   * views.
    */
   readonly cardStyleSheets?: readonly CSSStyleSheet[];
   /**
-   * Told of every failure the shell shows: a card view that threw, reported an error (`ctx.reportError`) or failed to
-   * load, and a boot that failed. No telemetry is built in.
+   * Told of every failure the shell shows: a card view that threw, reported an error
+   * (`ctx.reportError`) or failed to load, and a boot that failed. No telemetry is built in.
    */
   readonly onError?: ((error: unknown, info: ErrorInfo) => void) | undefined;
 }
@@ -1787,7 +1826,10 @@ function dateText(time: number | Date, options: Intl.DateTimeFormatOptions): str
   return format.format(time);
 }
 
-/** Sets the locale of dates and plural blocks. Each mount calls it; the latest mount's wins on a page. */
+/**
+ * Sets the locale of dates and plural blocks. Each mount calls it; the latest mount's wins on a
+ * page.
+ */
 export function setShellLocale(locale: string | undefined): void {
   if (locale === pageLocale) return;
   pageLocale = locale;
@@ -1806,8 +1848,9 @@ function pluralOf(n: number): Intl.LDMLPluralRule {
 }
 
 /**
- * `template` with its plural blocks resolved (an ICU-style subset): `{n, plural, =0 {none} one {# card} other {#
- * cards}}` takes the exact `=N` branch, else the locale's category for `values.n`, else `other`; `#` is the number.
+ * `template` with its plural blocks resolved (an ICU-style subset): `{n, plural, =0 {none} one {#
+ * card} other {# cards}}` takes the exact `=N` branch, else the locale's category for `values.n`,
+ * else `other`; `#` is the number.
  */
 function resolvePlurals(
   template: string,
@@ -1847,12 +1890,18 @@ export function fill(template: string, values: Readonly<Record<string, string | 
   );
 }
 
-/** The accessible name of the top bar's Jump button and the switcher: the placeholder without its ellipsis. */
+/**
+ * The accessible name of the top bar's Jump button and the switcher: the placeholder without its
+ * ellipsis.
+ */
 export function jumpLabel(strings: ShellStrings): string {
   return strings.jumpPlaceholder.replace(/(…|\.\.\.)$/, "");
 }
 
-/** A refusal in the app's words: the card type's own text as is, else `strings.refusals`, else the default reason. */
+/**
+ * A refusal in the app's words: the card type's own text as is, else `strings.refusals`, else the
+ * default reason.
+ */
 export function refusalText(strings: ShellStrings, refusal: Refusal): string {
   if (refusal.byType) return refusal.reason;
   return strings.refusals[refusal.code]?.(refusal.params) ?? refusal.reason;
@@ -1878,7 +1927,10 @@ export function typeNameOf(strings: ShellStrings, type: string): string {
   return def ? typeLabel(strings, def) : type;
 }
 
-/** `n` worded by `many` when it holds a plural block (every form in one template), else by `one` when it is 1. */
+/**
+ * `n` worded by `many` when it holds a plural block (every form in one template), else by `one`
+ * when it is 1.
+ */
 export function counted(n: number, one: string, many: string): string {
   if (many.includes("plural,")) return fill(many, { n });
   return n === 1 ? one : fill(many, { n });
@@ -1897,8 +1949,8 @@ export function localDateTime(iso: string): string {
 }
 
 /**
- * A short last-change stamp: the time on `now`'s day, month and day in its year, else the date; "" for an invalid or
- * unset (epoch) ISO time.
+ * A short last-change stamp: the time on `now`'s day, month and day in its year, else the date; ""
+ * for an invalid or unset (epoch) ISO time.
  */
 export function shortWhen(iso: string, now = Date.now()): string {
   const time = Date.parse(iso);
@@ -1935,7 +1987,9 @@ export interface ConfirmWording {
   readonly confirmLabel: string;
 }
 
-/** The Empty trash dialog's wording for `n` items and `links` link cards left pointing to nothing. */
+/**
+ * The Empty trash dialog's wording for `n` items and `links` link cards left pointing to nothing.
+ */
 export function emptyTrashConfirm(strings: ShellStrings, n: number, links: number): ConfirmWording {
   return {
     title: strings.emptyTrashTitle,
@@ -1954,7 +2008,9 @@ export function shownNumber(config: ShellConfig, node: CardNode, number: string)
   return numberShown(config, node) ? number : "";
 }
 
-/** Whether `node`'s UUID and Copy card ID show: `chrome.cardIds` and the type's `display.cardId`. */
+/**
+ * Whether `node`'s UUID and Copy card ID show: `chrome.cardIds` and the type's `display.cardId`.
+ */
 export function showsCardId(config: ShellConfig, node: CardNode): boolean {
   return config.chrome.cardIds && getCardType(node.type)?.display?.cardId !== false;
 }
@@ -1969,8 +2025,8 @@ export function showsCardIdLine(config: ShellConfig, node: CardNode): boolean {
 }
 
 /**
- * Plus's label (spec 05-shell §4.2): `addType` with the default child type, or `addCard` when that is `container` or
- * not registered.
+ * Plus's label (spec 05-shell §4.2): `addType` with the default child type, or `addCard` when that
+ * is `container` or not registered.
  */
 export function addLabel(strings: ShellStrings, node: CardNode): string {
   const childType = childTypeOf(getCardType(node.type));
@@ -1997,7 +2053,9 @@ export function syncStatusText(strings: ShellStrings, status: SyncStatus): strin
   }
 }
 
-/** What the storage banner shows: a failed save, a failed device cache write, or the size warning. */
+/**
+ * What the storage banner shows: a failed save, a failed device cache write, or the size warning.
+ */
 export interface StorageBanner {
   readonly kind: "error" | "cache" | "size";
   readonly text: string;
@@ -2005,7 +2063,10 @@ export interface StorageBanner {
   readonly loginUrl?: string;
 }
 
-/** The storage banner, or null. One at a time: the save failure first, then the device cache, then the size warning. */
+/**
+ * The storage banner, or null. One at a time: the save failure first, then the device cache, then
+ * the size warning.
+ */
 export function storageBanner(
   strings: ShellStrings,
   status: SyncStatus,

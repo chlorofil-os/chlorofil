@@ -30,8 +30,9 @@ export function definedAttrs(
 }
 
 /**
- * An icon button named by `label`, which is also its themed tooltip. With `reason` it stays focusable but does nothing,
- * and the reason shows in its tooltip. `attrs` are the button's other attributes.
+ * An icon button named by `label`, which is also its themed tooltip. With `reason` it stays
+ * focusable but does nothing, and the reason shows in its tooltip. `attrs` are the button's other
+ * attributes.
  */
 export function iconButton(options: IconButtonOptions): TemplateResult {
   const size = options.size ?? "sm";

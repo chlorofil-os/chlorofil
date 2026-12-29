@@ -43,8 +43,8 @@ interface NavTreeState extends NavTree {
 }
 
 /**
- * One tree of the panel on `list`. The last active row has the tab stop, reset to the focused card's row when focus
- * moves, which is then revealed.
+ * One tree of the panel on `list`. The last active row has the tab stop, reset to the focused
+ * card's row when focus moves, which is then revealed.
  */
 export function useNavTree(
   shell: SvelteShell,

@@ -1,6 +1,6 @@
 /**
- * Layout rules every shell renders the same way (spec 03-views §3). Pure apart from `checkCall` and the notice of a
- * refused call; each shell draws the result in its own DOM.
+ * Layout rules every shell renders the same way (spec 03-views §3). Pure apart from `checkCall` and
+ * the notice of a refused call; each shell draws the result in its own DOM.
  */
 import {
   actionToolName,
@@ -102,8 +102,8 @@ function sourceOf(state: WorkspaceState, result: CardQueryResult): LayoutSource 
 }
 
 /**
- * A bin's items, newest first as its own list shows them. Bin items are read-only and no query reads them, so they are
- * read directly and neither sorted nor grouped.
+ * A bin's items, newest first as its own list shows them. Bin items are read-only and no query
+ * reads them, so they are read directly and neither sorted nor grouped.
  */
 function binSource(tree: CardNode, ownerId: CardId): LayoutSource {
   const archive = selectTrash(tree)?.id !== ownerId;
@@ -126,9 +126,9 @@ function binSource(tree: CardNode, ownerId: CardId): LayoutSource {
 }
 
 /**
- * The items of `spec` for the card `ownerId` (spec 03-views §3.1): its live children (neither sorted nor grouped on a
- * `canvas`), the trash's items, or the cards its query matches in the owner's read scope without the owner. A sort and
- * group of the options win over the query's own.
+ * The items of `spec` for the card `ownerId` (spec 03-views §3.1): its live children (neither
+ * sorted nor grouped on a `canvas`), the trash's items, or the cards its query matches in the
+ * owner's read scope without the owner. A sort and group of the options win over the query's own.
  */
 export function layoutSource(
   state: WorkspaceState,
@@ -221,7 +221,9 @@ export function parseFieldText(text: string): LayoutField | undefined {
   return { fact: t };
 }
 
-/** A value as a cell or label shows it: text as is, a reference by its target's title, JSON else. */
+/**
+ * A value as a cell or label shows it: text as is, a reference by its target's title, JSON else.
+ */
 export function valueText(state: WorkspaceState, value: JsonValue | undefined): string {
   if (value === undefined || value === null) return "";
   if (typeof value === "string") return value;
@@ -273,14 +275,17 @@ export function isTitleColumn(column: LayoutColumn): boolean {
   return "meta" in column.ref && column.ref.meta === "title";
 }
 
-/** `columns` with the title column first when they name none: the title cell is a row's mouse Open. */
+/**
+ * `columns` with the title column first when they name none: the title cell is a row's mouse Open.
+ */
 export function withTitleColumn(columns: readonly LayoutColumn[]): LayoutColumn[] {
   return columns.some(isTitleColumn) ? [...columns] : [{ ref: { meta: "title" } }, ...columns];
 }
 
 /**
- * The table's columns (spec 03-views §3.1): `options.columns`, else the title, the runtime fields of the items
- * (children sources) and up to 6 facts they publish, in first-seen order; then, for a bin's items, its facts.
+ * The table's columns (spec 03-views §3.1): `options.columns`, else the title, the runtime fields
+ * of the items (children sources) and up to 6 facts they publish, in first-seen order; then, for a
+ * bin's items, its facts.
  */
 export function tableColumns(
   state: WorkspaceState,
@@ -373,9 +378,9 @@ function kindOf(schema: {
 }
 
 /**
- * The editor of `column` on `item` (spec 03-views §3.2), or undefined when the cell is read-only: a runtime field
- * edits through `workspace.card.setData`, a column with `edit` through the item type's action with `{ value }`, when
- * the type has it and it can be called now.
+ * The editor of `column` on `item` (spec 03-views §3.2), or undefined when the cell is read-only: a
+ * runtime field edits through `workspace.card.setData`, a column with `edit` through the item
+ * type's action with `{ value }`, when the type has it and it can be called now.
  */
 export function cellEditor(
   registry: CommandRegistry,
@@ -490,8 +495,8 @@ interface BoardLane {
 }
 
 /**
- * The board's lanes (spec 03-views §3.1): `options.lanes` in order, then the other values of `by` found, sorted, then
- * a "None" lane when it has cards.
+ * The board's lanes (spec 03-views §3.1): `options.lanes` in order, then the other values of `by`
+ * found, sorted, then a "None" lane when it has cards.
  */
 export function boardLanes(
   state: WorkspaceState,
@@ -583,8 +588,9 @@ export function todayOf(now: Date = new Date()): string {
 }
 
 /**
- * The month grid of `month` (`YYYY-MM`, spec 03-views §3.1): six weeks from the Monday on or before the 1st, each item
- * on the day its `date` value starts with; items without one are counted, not shown.
+ * The month grid of `month` (`YYYY-MM`, spec 03-views §3.1): six weeks from the Monday on or before
+ * the 1st, each item on the day its `date` value starts with; items without one are counted, not
+ * shown.
  */
 export function calendarMonth(
   state: WorkspaceState,
@@ -659,8 +665,8 @@ interface Timeline {
 const DAY_MS = 86_400_000;
 
 /**
- * The timeline of `items` (spec 03-views §3.1): a bar from each item's `start` day to its `end` day (missing or
- * earlier `end`: one day); items without a `start` are counted, not shown.
+ * The timeline of `items` (spec 03-views §3.1): a bar from each item's `start` day to its `end` day
+ * (missing or earlier `end`: one day); items without a `start` are counted, not shown.
  */
 export function timeline(
   state: WorkspaceState,
@@ -696,9 +702,9 @@ export function timeline(
 }
 
 /**
- * The ids of `source` in the order `spec`'s layout draws them (spec 03-views §3.3), which a Shift-click range and
- * ↑/↓ follow: per group, a grid's tiles before its leaf rows; a calendar by date, the undated last. `sort` is the
- * header sort of the layout's table.
+ * The ids of `source` in the order `spec`'s layout draws them (spec 03-views §3.3), which a
+ * Shift-click range and ↑/↓ follow: per group, a grid's tiles before its leaf rows; a calendar by
+ * date, the undated last. `sort` is the header sort of the layout's table.
  */
 export function layoutOrder(
   state: WorkspaceState,
@@ -746,8 +752,8 @@ export function layoutOrder(
 }
 
 /**
- * The registry call a drop of `item` on a lane or day makes: the item type's `dropAction` with `{ value }`; undefined
- * without one.
+ * The registry call a drop of `item` on a lane or day makes: the item type's `dropAction` with `{
+ * value }`; undefined without one.
  */
 export function dropCall(
   item: Pick<LayoutItem, "id" | "node">,
@@ -798,7 +804,9 @@ export const LAYOUT_CHOICES: readonly LayoutName[] = [
   "canvas",
 ];
 
-/** The layouts a query card offers: `tabs` and `canvas` show and place a container's own children. */
+/**
+ * The layouts a query card offers: `tabs` and `canvas` show and place a container's own children.
+ */
 export const QUERY_LAYOUT_CHOICES: readonly LayoutName[] = LAYOUT_CHOICES.filter(
   (l) => l !== "tabs" && l !== "canvas",
 );
@@ -849,8 +857,8 @@ export function tableRows(
 }
 
 /**
- * Makes a layout's registry call (a cell edit, a drop) as caller `ui` and posts its refusal as an error notice.
- * Resolves whether it ran.
+ * Makes a layout's registry call (a cell edit, a drop) as caller `ui` and posts its refusal as an
+ * error notice. Resolves whether it ran.
  */
 export function runLayoutCall(
   registry: CommandRegistry,

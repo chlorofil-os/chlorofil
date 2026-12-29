@@ -1,5 +1,6 @@
 /**
- * The text of a reference token's inline tile (spec 03-views §1.6): the target's title, or why it does not resolve.
+ * The text of a reference token's inline tile (spec 03-views §1.6): the target's title, or why it
+ * does not resolve.
  */
 import type { RefRead } from "@/core";
 import type { ShellStrings } from "./strings";

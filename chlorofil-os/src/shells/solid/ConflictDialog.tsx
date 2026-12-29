@@ -1,6 +1,7 @@
 /**
- * The conflict dialog (spec 06-persistence-sync §7): "Keep mine" replaces the server's values with the local ones.
- * Closing keeps theirs for every card still listed; it closes itself once the list is empty.
+ * The conflict dialog (spec 06-persistence-sync §7): "Keep mine" replaces the server's values with
+ * the local ones. Closing keeps theirs for every card still listed; it closes itself once the list
+ * is empty.
  *
  * @jsxImportSource solid-js
  */

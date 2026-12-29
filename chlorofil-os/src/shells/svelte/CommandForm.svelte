@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * The quick switcher's argument form (spec 05-shell §7): the command's remaining required arguments. `run` returns
-   * the first field with a message, which takes focus; a tool error stays on the form as an alert.
+   * The quick switcher's argument form (spec 05-shell §7): the command's remaining required
+   * arguments. `run` returns the first field with a message, which takes focus; a tool error stays
+   * on the form as an alert.
    */
   import { onMount } from "svelte";
   import { cn } from "@/lib/cn";

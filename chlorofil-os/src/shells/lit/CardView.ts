@@ -1,9 +1,10 @@
 /**
- * The one element that owns a card view's container (spec 03-views §1): it resolves the view or the notice in its
- * place, runs the shared mount loop on its box, and shows "This card failed to render" when the view throws. What the
- * view mounts through its context (`layout` and `icons` are the parent's templates) is moved into the elements it
- * handed over (element.ts `movedInto`). Full size with `recommended`: the type's recommended actions, centred under an
- * empty card, else a dismissable strip above it. A move in the page keeps the view mounted: the stop on a disconnect
+ * The one element that owns a card view's container (spec 03-views §1): it resolves the view or the
+ * notice in its place, runs the shared mount loop on its box, and shows "This card failed to
+ * render" when the view throws. What the view mounts through its context (`layout` and `icons` are
+ * the parent's templates) is moved into the elements it handed over (element.ts `movedInto`). Full
+ * size with `recommended`: the type's recommended actions, centred under an empty card, else a
+ * dismissable strip above it. A move in the page keeps the view mounted: the stop on a disconnect
  * waits a microtask and is dropped when the element is connected again.
  */
 import {
@@ -223,7 +224,10 @@ export class LitCardView extends ShellElement {
     this.mounted = { box, id, view, stop };
   }
 
-  /** The invalid-data view of the current source, made once per source so that a render does not mount it anew. */
+  /**
+   * The invalid-data view of the current source, made once per source so that a render does not
+   * mount it anew.
+   */
   private get invalidView(): CardView<ContextBySize[HostSize]> | undefined {
     const source = this.source;
     if (source?.kind !== "invalid" || this.size !== "full") return undefined;

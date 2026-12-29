@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * One generated input of a channel form: a checkbox, a select (an enum) or a typed input with its label, description
- * and error.
+ * One generated input of a channel form: a checkbox, a select (an enum) or a typed input with its
+ * label, description and error.
  */
 import { computed, type PropType, useId } from "vue";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";

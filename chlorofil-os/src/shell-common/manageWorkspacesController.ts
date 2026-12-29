@@ -1,6 +1,6 @@
 /**
- * "Manage workspaces…" (spec 05-shell §1.2). Each change is a `workspace.directory.*` call; opening or creating a
- * workspace closes the dialog.
+ * "Manage workspaces…" (spec 05-shell §1.2). Each change is a `workspace.directory.*` call; opening
+ * or creating a workspace closes the dialog.
  */
 import type { JsonObject, WorkspaceId, WorkspacesHandle } from "@/core";
 import { callUi, type Controller, createController, type ShellContext } from "./controller";

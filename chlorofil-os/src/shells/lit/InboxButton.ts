@@ -1,6 +1,6 @@
 /**
- * The bell (spec 05-shell §5.3), drawn while the backend offers notifications: it opens the inbox, with the unread
- * count over it and in its label.
+ * The bell (spec 05-shell §5.3), drawn while the backend offers notifications: it opens the inbox,
+ * with the unread count over it and in its label.
  */
 import { html, type PropertyDeclarations, type TemplateResult, nothing } from "lit";
 import { ControllerState } from "@/bindings/lit";

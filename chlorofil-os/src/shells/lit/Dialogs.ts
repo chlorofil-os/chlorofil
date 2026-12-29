@@ -1,7 +1,8 @@
 /**
- * The shell's dialogs, drawn from the dialog controller's slots and `manageWorkspaces`. Each renders while its slot is
- * open, afresh per request, and closing it closes the slot; the answers go back to the controller. A dialog whose slot
- * closes takes its exit copy while it is still on the page (`willUpdate`).
+ * The shell's dialogs, drawn from the dialog controller's slots and `manageWorkspaces`. Each
+ * renders while its slot is open, afresh per request, and closing it closes the slot; the answers
+ * go back to the controller. A dialog whose slot closes takes its exit copy while it is still on
+ * the page (`willUpdate`).
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";

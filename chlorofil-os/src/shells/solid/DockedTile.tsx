@@ -1,7 +1,7 @@
 /**
- * The docked card's tile in its parent's grid (spec 05-shell §1.4): a placeholder, never a second live view. Its body
- * is the "Show in dock" button, which moves keyboard focus into the dock. It is a drop target, never a drag source.
- * Leaving, it holds its exit copy.
+ * The docked card's tile in its parent's grid (spec 05-shell §1.4): a placeholder, never a second
+ * live view. Its body is the "Show in dock" button, which moves keyboard focus into the dock. It is
+ * a drop target, never a drag source. Leaving, it holds its exit copy.
  *
  * @jsxImportSource solid-js
  */

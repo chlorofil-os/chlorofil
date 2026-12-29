@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The copy-link fallback: the clipboard API is unavailable (a plain-http origin), so the link shows selected in a
-   * read-only input to copy by hand.
+   * The copy-link fallback: the clipboard API is unavailable (a plain-http origin), so the link
+   * shows selected in a read-only input to copy by hand.
    */
   import { cn } from "@/lib/cn";
   import { fieldInput } from "@/shell-common/classes";

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The Notifications settings sheet (spec 05-shell §5). The workspace's channels show for an owner of the root, or
- * below L4 (no roles) while the backend lists them.
+ * The Notifications settings sheet (spec 05-shell §5). The workspace's channels show for an owner
+ * of the root, or below L4 (no roles) while the backend lists them.
  */
 import { computed, type PropType, useId } from "vue";
 import type { NotificationsApi } from "@/core/browser/services";

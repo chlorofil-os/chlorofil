@@ -8,8 +8,9 @@ export interface CrumbTrail {
 }
 
 /**
- * The forward trail: the cards after `focusId` on the path to the deepest card visited while the focus stayed on that
- * path. A focus off the path (or a trail end no longer in `tree`) starts a new trail at `focusId`.
+ * The forward trail: the cards after `focusId` on the path to the deepest card visited while the
+ * focus stayed on that path. A focus off the path (or a trail end no longer in `tree`) starts a new
+ * trail at `focusId`.
  */
 export function forwardTrail(
   trail: CrumbTrail,
@@ -39,8 +40,8 @@ export function crumbBase(length: number): number {
 }
 
 /**
- * Indices of the `count` ancestors kept visible, by priority: parent, root, then the remaining ancestors from the
- * nearest outwards.
+ * Indices of the `count` ancestors kept visible, by priority: parent, root, then the remaining
+ * ancestors from the nearest outwards.
  */
 function keptAncestors(n: number, count: number): Set<number> {
   const order = n > 0 ? [n - 1, ...(n > 1 ? [0] : [])] : [];
@@ -69,9 +70,9 @@ const CRUMB_MIN_REM = 3;
 export const CRUMB_MENU_HEIGHT = "max-h-[min(60vh,24.5rem)]";
 
 /**
- * One width-fit pass over a rendered crumb list `ol`: each crumb's item gets a minimum width of the smaller of its text
- * and `CRUMB_MIN_REM`, plus what precedes it in the item (its separator). True when the row still overflows, so the
- * shell folds one more ancestor into the "…" and fits again.
+ * One width-fit pass over a rendered crumb list `ol`: each crumb's item gets a minimum width of the
+ * smaller of its text and `CRUMB_MIN_REM`, plus what precedes it in the item (its separator). True
+ * when the row still overflows, so the shell folds one more ancestor into the "…" and fits again.
  */
 export function crumbsOverflow(ol: HTMLElement): boolean {
   const rem = remPx();
@@ -86,8 +87,8 @@ export function crumbsOverflow(ol: HTMLElement): boolean {
 }
 
 /**
- * Calls `refit` when the width of the space around the breadcrumb `nav` changes (its parent and its enclosing header).
- * Returns the stop.
+ * Calls `refit` when the width of the space around the breadcrumb `nav` changes (its parent and its
+ * enclosing header). Returns the stop.
  */
 export function watchCrumbSpace(nav: HTMLElement, refit: () => void): () => void {
   const targets = [nav.parentElement, nav.closest("header")].filter(

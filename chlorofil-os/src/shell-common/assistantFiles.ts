@@ -1,4 +1,7 @@
-/** The assistant's attachments; a released file goes only when no current card or undo snapshot holds it. */
+/**
+ * The assistant's attachments; a released file goes only when no current card or undo snapshot
+ * holds it.
+ */
 import { orphanBlobIds, removeBlobs } from "@/core/blobs";
 import type { BlobsApi } from "@/core/browser/blobs";
 import type { Boot } from "./bootParts";

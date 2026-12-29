@@ -1,6 +1,6 @@
 /**
- * The built-in note type's framework-free half (spec 02-card-types §4): its data, the text helpers its views share,
- * and the definition without views that each shell's built-ins complete.
+ * The built-in note type's framework-free half (spec 02-card-types §4): its data, the text helpers
+ * its views share, and the definition without views that each shell's built-ins complete.
  */
 import {
   type CardRef,
@@ -16,14 +16,14 @@ import { numberedTitle } from "./numberedTitle";
 export const NOTE_TYPE = "note";
 
 /**
- * Rich text (spec 03-views §1.6): text runs and reference tokens `{ ref }` in reading order. Plain JSON, so backlinks,
- * copies and the read provision see the references.
+ * Rich text (spec 03-views §1.6): text runs and reference tokens `{ ref }` in reading order. Plain
+ * JSON, so backlinks, copies and the read provision see the references.
  */
 export type RichText = readonly (string | CardRef)[];
 
 /**
- * A note's text: plain, or rich text holding reference tokens, at most `NOTE_MAX_LENGTH` characters in its edited form
- * (`plainText`).
+ * A note's text: plain, or rich text holding reference tokens, at most `NOTE_MAX_LENGTH` characters
+ * in its edited form (`plainText`).
  */
 export interface NoteData {
   readonly text: string | RichText;
@@ -78,8 +78,8 @@ function isNoteData(data: unknown): data is NoteData {
 const SUMMARY_LENGTH = 140;
 
 /**
- * The summary text: the whole note, or its start cut at the last word boundary that leaves room for "…" (mid-word
- * only when the first 139 characters hold none after the 100th).
+ * The summary text: the whole note, or its start cut at the last word boundary that leaves room for
+ * "…" (mid-word only when the first 139 characters hold none after the 100th).
  */
 function excerpt(text: string): string {
   if (text.length <= SUMMARY_LENGTH) return text;
@@ -102,8 +102,8 @@ const LENGTH_OUTPUT = {
 } as const;
 
 /**
- * `added` after `text`, with one newline between them unless `text` is empty, `text` ends or `added` starts with
- * whitespace.
+ * `added` after `text`, with one newline between them unless `text` is empty, `text` ends or
+ * `added` starts with whitespace.
  */
 function joinText(text: string, added: string): string {
   return text === "" || /\s$/.test(text) || /^\s/.test(added) ? text + added : `${text}\n${added}`;

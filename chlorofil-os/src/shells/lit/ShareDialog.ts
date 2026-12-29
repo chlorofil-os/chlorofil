@@ -1,6 +1,6 @@
 /**
- * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3): People, Link access, Copy link. Without
- * `actions.share` it only lists access and copies the link.
+ * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3): People, Link access, Copy
+ * link. Without `actions.share` it only lists access and copies the link.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";

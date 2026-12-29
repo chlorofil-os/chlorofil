@@ -1,4 +1,7 @@
-/** The storage and page-hold banners and the conflict dialog. The rules are shell-common's and core's. */
+/**
+ * The storage and page-hold banners and the conflict dialog. The rules are shell-common's and
+ * core's.
+ */
 import { type CardId, selectOversize, selectSyncStatus, type SyncConflict } from "@/core";
 import { pageHoldText } from "@/shell-common/pageHold";
 import { type StorageBanner, storageBanner } from "@/shell-common/strings";
@@ -35,9 +38,9 @@ interface ConflictsState {
 }
 
 /**
- * The conflicts listed (spec 06-persistence-sync §7) while the dialog is open: `close` runs once the list is empty,
- * and closing keeps theirs for every card still listed, since the losing local values are held only until the dialog is
- * closed.
+ * The conflicts listed (spec 06-persistence-sync §7) while the dialog is open: `close` runs once
+ * the list is empty, and closing keeps theirs for every card still listed, since the losing local
+ * values are held only until the dialog is closed.
  */
 export function useConflicts(shell: SvelteShell, close: () => void): ConflictsState {
   const status = workspaceCurrent(shell.context.store, selectSyncStatus);

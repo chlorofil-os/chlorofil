@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * A breadcrumb separator (spec 05-shell §2.2): a menu button for the owner's children. The one on the current path
-   * is checked and takes focus when the menu opens. Nothing without an owner (`at`).
+   * A breadcrumb separator (spec 05-shell §2.2): a menu button for the owner's children. The one on
+   * the current path is checked and takes focus when the menu opens. Nothing without an owner
+   * (`at`).
    */
   import { CRUMB_MENU_HEIGHT } from "@/shell-common/breadcrumb";
   import { crumbSeparator } from "@/shell-common/classes";

@@ -1,5 +1,8 @@
 <script lang="ts">
-  /** A decorative icon: sanitised inline SVG, a name from the mount's `iconResolver`, or the name's glyph. */
+  /**
+   * A decorative icon: sanitised inline SVG, a name from the mount's `iconResolver`, or the name's
+   * glyph.
+   */
   import type { IconRef } from "@/core";
   import { iconElement, type IconResolver } from "@/shell-common/dom";
 

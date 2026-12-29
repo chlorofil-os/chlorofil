@@ -1,6 +1,7 @@
 /**
- * Type-defined entries (spec 02-card-types §2.7, 05-shell §4.11) as every shell shows them: the card-menu, toolbar
- * and palette entries a card's type and the app declare, and the summary `badge`.
+ * Type-defined entries (spec 02-card-types §2.7, 05-shell §4.11) as every shell shows them: the
+ * card-menu, toolbar and palette entries a card's type and the app declare, and the summary
+ * `badge`.
  */
 import {
   type CardNode,
@@ -65,8 +66,8 @@ function labelOf(
 }
 
 /**
- * The source of `entry` shown on `node`: the first live card of its `from` type, undefined while there is none; else
- * `node` with `summary`.
+ * The source of `entry` shown on `node`: the first live card of its `from` type, undefined while
+ * there is none; else `node` with `summary`.
  */
 function sourceOf(
   tree: CardNode,
@@ -80,8 +81,9 @@ function sourceOf(
 }
 
 /**
- * The entries of `place` for `node` (spec 05-shell §4.11): the type's then the app's, those whose `when` holds, whose
- * `from` card exists and whose tool is registered. A `when`, `icon` or `label` that throws hides its entry.
+ * The entries of `place` for `node` (spec 05-shell §4.11): the type's then the app's, those whose
+ * `when` holds, whose `from` card exists and whose tool is registered. A `when`, `icon` or `label`
+ * that throws hides its entry.
  */
 export function typeEntries(
   registry: CommandRegistry,
@@ -128,9 +130,9 @@ export function typeEntries(
 const lastSources = new Map<string, readonly (CardNode | undefined)[]>();
 
 /**
- * The `from` cards the entries of `place` on a card of `type` read in `tree`, the same array while none of them
- * changed: a shell that redraws its entries only on its own card's changes subscribes to this as well. Empty without
- * `from`.
+ * The `from` cards the entries of `place` on a card of `type` read in `tree`, the same array while
+ * none of them changed: a shell that redraws its entries only on its own card's changes subscribes
+ * to this as well. Empty without `from`.
  */
 export function entrySources(
   tree: CardNode,
@@ -148,8 +150,8 @@ export function entrySources(
 }
 
 /**
- * The toolbar's type entries: at most 3 on a full frame, the first on a tile; `rest` go to the card menu after its own
- * type entries.
+ * The toolbar's type entries: at most 3 on a full frame, the first on a tile; `rest` go to the card
+ * menu after its own type entries.
  */
 export function toolbarEntries(
   registry: CommandRegistry,
@@ -165,8 +167,8 @@ export function toolbarEntries(
 }
 
 /**
- * The card menu's type entries: the menu entries, then toolbar entries past the cap, less those whose call a menu entry
- * already makes.
+ * The card menu's type entries: the menu entries, then toolbar entries past the cap, less those
+ * whose call a menu entry already makes.
  */
 export function menuEntries(
   registry: CommandRegistry,
@@ -182,7 +184,8 @@ export function menuEntries(
 }
 
 /**
- * The palette's type entries for the focused card, enabled only: a command the palette lists is one `canCall` takes.
+ * The palette's type entries for the focused card, enabled only: a command the palette lists is one
+ * `canCall` takes.
  */
 export function paletteEntries(
   registry: CommandRegistry,

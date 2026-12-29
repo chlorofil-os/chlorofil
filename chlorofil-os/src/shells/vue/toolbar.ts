@@ -1,4 +1,7 @@
-/** Vue bindings for the card toolbar, Plus, the card menu and the editable titles; the rules are shell-common's. */
+/**
+ * Vue bindings for the card toolbar, Plus, the card menu and the editable titles; the rules are
+ * shell-common's.
+ */
 import {
   computed,
   type ComputedRef,
@@ -50,8 +53,8 @@ interface ToolbarState {
 }
 
 /**
- * The toolbar of `node` at `size`, re-read on every workspace, tool list and card type registry change (Plus offers a
- * type registered later).
+ * The toolbar of `node` at `size`, re-read on every workspace, tool list and card type registry
+ * change (Plus offers a type registered later).
  */
 export function useToolbar(
   shell: VueShell,
@@ -113,8 +116,8 @@ interface AddButtonState {
 }
 
 /**
- * Plus on `node` (spec 05-shell §4.2): a menu button whose activation, with at most one entry the card accepts now,
- * adds it (or does nothing) without a menu; `many` follows the store.
+ * Plus on `node` (spec 05-shell §4.2): a menu button whose activation, with at most one entry the
+ * card accepts now, adds it (or does nothing) without a menu; `many` follows the store.
  */
 export function useAddButton(
   shell: VueShell,
@@ -212,7 +215,10 @@ export interface TitleRef {
   readonly startEditing: () => unknown;
 }
 
-/** Binds the editable title `title` of card `id` as a target of `ui.card.beginRename` while it is rendered. */
+/**
+ * Binds the editable title `title` of card `id` as a target of `ui.card.beginRename` while it is
+ * rendered.
+ */
 export function useTitleBinding(
   shell: VueShell,
   id: () => CardId,

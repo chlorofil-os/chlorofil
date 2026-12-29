@@ -1,6 +1,7 @@
 /**
- * A grid of child tiles, each at the span and shape `tileSpansIn` resolves for the columns and breakpoint the grid has.
- * The docked card's tile is its placeholder. A tile keeps keyboard focus when a reorder moves its node.
+ * A grid of child tiles, each at the span and shape `tileSpansIn` resolves for the columns and
+ * breakpoint the grid has. The docked card's tile is its placeholder. A tile keeps keyboard focus
+ * when a reorder moves its node.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";

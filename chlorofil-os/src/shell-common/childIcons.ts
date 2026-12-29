@@ -48,8 +48,8 @@ export function childIconOf(
 }
 
 /**
- * A click on child `icon`'s Open control: zooms in from the clicked element, unless Open is refused; the click goes no
- * further.
+ * A click on child `icon`'s Open control: zooms in from the clicked element, unless Open is
+ * refused; the click goes no further.
  */
 export function openChild(
   shell: Pick<ShellModel, "stage">,

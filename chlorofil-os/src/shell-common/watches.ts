@@ -1,6 +1,6 @@
 /**
- * Card watches in every shell (spec 05-shell §3, §5): a card's Watch controls, and the rows of the settings'
- * "Watching" list.
+ * Card watches in every shell (spec 05-shell §3, §5): a card's Watch controls, and the rows of the
+ * settings' "Watching" list.
  */
 import {
   type CardNode,
@@ -18,8 +18,8 @@ import type { ShellStrings } from "./strings";
 export const WATCH_TOOL = "workspace.watch";
 
 /**
- * One Watch control: `watch` = "Watch" or "Stop watching", `subtree` = the "Watch subtree" checkbox (checked while the
- * watch covers the subtree; choosing it toggles that).
+ * One Watch control: `watch` = "Watch" or "Stop watching", `subtree` = the "Watch subtree" checkbox
+ * (checked while the watch covers the subtree; choosing it toggles that).
  */
 interface WatchItem {
   readonly key: "watch" | "subtree";
@@ -30,9 +30,9 @@ interface WatchItem {
 }
 
 /**
- * The Watch controls of `node`: none while `workspace.watch` refuses (no backend with notifications) or the watch list
- * has not been read yet (so "Watch" never shows for a card already watched); "Watch subtree" on a card with children
- * only.
+ * The Watch controls of `node`: none while `workspace.watch` refuses (no backend with
+ * notifications) or the watch list has not been read yet (so "Watch" never shows for a card already
+ * watched); "Watch subtree" on a card with children only.
  */
 export function watchItems(
   registry: CommandRegistry,
@@ -72,7 +72,10 @@ export function watchItems(
   return items;
 }
 
-/** The palette's Watch commands for the focused card; "Watch card and subtree" unless the watch already covers it. */
+/**
+ * The palette's Watch commands for the focused card; "Watch card and subtree" unless the watch
+ * already covers it.
+ */
 export function watchCommands(
   registry: CommandRegistry,
   strings: ShellStrings,
@@ -119,9 +122,9 @@ export function watchRows(watches: WatchState, tree: CardNode, strings: ShellStr
 }
 
 /**
- * A `WatchesApi` that follows the active workspace: every call goes to `current()` (undefined: no watches, an empty
- * state), and a subscriber moves to the new workspace's watches on each `switched` signal, called once then. `put` and
- * `remove` reject without watches.
+ * A `WatchesApi` that follows the active workspace: every call goes to `current()` (undefined: no
+ * watches, an empty state), and a subscriber moves to the new workspace's watches on each
+ * `switched` signal, called once then. `put` and `remove` reject without watches.
  */
 export function followWatches(
   current: () => WatchesApi | undefined,

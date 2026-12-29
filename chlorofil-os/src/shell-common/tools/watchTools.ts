@@ -1,7 +1,7 @@
 /**
- * `workspace.watch` (spec 07-commands §5): the backend notifies the signed-in user of other people's changes to a
- * card. Registered by every boot; without a backend that offers notifications `canCall` refuses, which also leaves the
- * shells' Watch items out.
+ * `workspace.watch` (spec 07-commands §5): the backend notifies the signed-in user of other
+ * people's changes to a card. Registered by every boot; without a backend that offers notifications
+ * `canCall` refuses, which also leaves the shells' Watch items out.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { JsonObject } from "@/core/jsonSchema";

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The empty state while the active tenant has no workspace (spec 05-shell §1.3): a modal dialog that does not close,
- * with the tenant picker and a title field with New workspace.
+ * The empty state while the active tenant has no workspace (spec 05-shell §1.3): a modal dialog
+ * that does not close, with the tenant picker and a title field with New workspace.
  */
 import { computed, type PropType, ref, useId } from "vue";
 import { cn } from "@/lib/cn";

@@ -1,6 +1,6 @@
 /**
- * One list of notification channels of a target: each row with Edit, Send test and Remove, then Add. `optional`: a list
- * refused for access hides the section.
+ * One list of notification channels of a target: each row with Edit, Send test and Remove, then
+ * Add. `optional`: a list refused for access hides the section.
  *
  * @jsxImportSource solid-js
  */

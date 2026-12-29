@@ -6,8 +6,8 @@ import { storageBanner } from "@/shell-common/strings";
 import type { LitShell } from "./shell";
 
 /**
- * The storage banner (a failed save, else a failed cache write or the size warning) and the page-hold strip (spec
- * 05-shell §1.5, §10). Neither is dismissable.
+ * The storage banner (a failed save, else a failed cache write or the size warning) and the
+ * page-hold strip (spec 05-shell §1.5, §10). Neither is dismissable.
  */
 export function banners(shell: LitShell): TemplateResult | typeof nothing {
   const { store } = shell.context;

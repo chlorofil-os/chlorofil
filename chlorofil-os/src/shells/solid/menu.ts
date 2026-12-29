@@ -18,9 +18,9 @@ interface MenuState extends MenuSession {
 }
 
 /**
- * The menu open on `popup` while the component is mounted; it leaves an exit copy. `source` is taken once (an owner
- * re-keys a menu whose anchor changes): closing clears the state an owner draws the menu from before focus returns, so
- * its props may be gone by then.
+ * The menu open on `popup` while the component is mounted; it leaves an exit copy. `source` is
+ * taken once (an owner re-keys a menu whose anchor changes): closing clears the state an owner
+ * draws the menu from before focus returns, so its props may be gone by then.
  */
 export function useMenu(source: MenuSource, popup: () => HTMLElement | undefined): MenuState {
   const session = createMenuSession(() => source, popup);

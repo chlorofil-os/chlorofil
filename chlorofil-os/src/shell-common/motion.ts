@@ -1,8 +1,8 @@
 /**
- * The motion scale (spec 05-shell §9), one knob for the speed of every shell motion: 1.5 slower, 0.5 faster, 0 none.
- * An app sets `--chlorofil-motion-scale` from CSS on any ancestor of the mount, or through the `motionScale` option.
- * The CSS-timed motion reads it in the preset's `duration-*` and `animate-*` tokens; the JS-timed motion multiplies its
- * base duration by `motionMs`.
+ * The motion scale (spec 05-shell §9), one knob for the speed of every shell motion: 1.5 slower,
+ * 0.5 faster, 0 none. An app sets `--chlorofil-motion-scale` from CSS on any ancestor of the mount,
+ * or through the `motionScale` option. The CSS-timed motion reads it in the preset's `duration-*`
+ * and `animate-*` tokens; the JS-timed motion multiplies its base duration by `motionMs`.
  */
 
 const MOTION_SCALE_PROPERTY = "--chlorofil-motion-scale";
@@ -13,8 +13,8 @@ function scaleOf(value: number | undefined): number | undefined {
 }
 
 /**
- * The motion scale `el` inherits (the document's root element when none or not connected): 1 when unset or not a
- * number, negatives as 0.
+ * The motion scale `el` inherits (the document's root element when none or not connected): 1 when
+ * unset or not a number, negatives as 0.
  */
 export function motionScale(el?: Element | null): number {
   const from = el?.isConnected ? el : document.documentElement;
@@ -37,8 +37,8 @@ export function motionAllowed(el?: Element | null): boolean {
 }
 
 /**
- * The inline style for the `motionScale` option. An unset or non-finite one sets nothing, so the property inherits from
- * the page's CSS.
+ * The inline style for the `motionScale` option. An unset or non-finite one sets nothing, so the
+ * property inherits from the page's CSS.
  */
 function motionStyleOf(scale: number | undefined): Record<string, string> {
   const value = scaleOf(scale);

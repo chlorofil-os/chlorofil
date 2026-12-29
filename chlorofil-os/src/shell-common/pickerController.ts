@@ -46,7 +46,9 @@ export interface PickerSnapshot {
 
 export interface PickerController extends Controller<PickerSnapshot> {
   readonly setMode: (mode: PickerMode) => void;
-  /** An arrow key on the Move / Copy toggle switches to the other mode and returns it; else null. */
+  /**
+   * An arrow key on the Move / Copy toggle switches to the other mode and returns it; else null.
+   */
   readonly modeKey: (key: string) => PickerMode | null;
   readonly setQuery: (text: string) => void;
   /** The pointer over row `index` (null: off the list): lit, and active when enabled. */
@@ -54,8 +56,8 @@ export interface PickerController extends Controller<PickerSnapshot> {
   /** A click on row `index`: active when enabled, then chosen. */
   readonly click: (index: number) => void;
   /**
-   * A key in the filter: arrows, Home and End move over enabled rows (returns the row to show), Enter chooses the
-   * active row; `handled` when the key was one of them.
+   * A key in the filter: arrows, Home and End move over enabled rows (returns the row to show),
+   * Enter chooses the active row; `handled` when the key was one of them.
    */
   readonly key: (key: string) => { readonly handled: boolean; readonly shown?: number };
 }

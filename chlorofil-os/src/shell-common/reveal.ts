@@ -10,8 +10,8 @@ export const ADDING_TOOLS: ReadonlySet<string> = new Set([
 const controlAdds = new WeakSet<CommandRegistry>();
 
 /**
- * Marks `registry`'s next adding `ui` call as made by a recommended action, so its card takes focus with the title
- * editing like Plus's.
+ * Marks `registry`'s next adding `ui` call as made by a recommended action, so its card takes focus
+ * with the title editing like Plus's.
  */
 export function markControlAdd(registry: CommandRegistry): void {
   controlAdds.add(registry);
@@ -23,8 +23,8 @@ export function takeControlAdd(registry: CommandRegistry): boolean {
 }
 
 /**
- * The card a `ui` create or template use just added, until the next frame reveals it. `rename`: a `ui.card.beginRename`
- * for it arrived before its title was on screen.
+ * The card a `ui` create or template use just added, until the next frame reveals it. `rename`: a
+ * `ui.card.beginRename` for it arrived before its title was on screen.
  */
 export interface NewCard {
   readonly id: CardId;
@@ -43,8 +43,8 @@ export function pendingNewCard(
 }
 
 /**
- * The leaf a `workspace.nav.focus` result asks the shell to reveal (spec 05-shell §2.10): its parent is on the stage,
- * and the shell focuses the leaf's row.
+ * The leaf a `workspace.nav.focus` result asks the shell to reveal (spec 05-shell §2.10): its
+ * parent is on the stage, and the shell focuses the leaf's row.
  */
 export function revealOf(result: { readonly structuredContent?: unknown }): CardId | undefined {
   const content = result.structuredContent;
@@ -58,8 +58,8 @@ function layoutItemSelector(id: CardId): string {
 }
 
 /**
- * Scrolls the layout item of `id` into view and focuses it, searching `roots` (the document, or the stage's shadow
- * root) for up to 20 frames, as the stage has to render first. Returns the cancel.
+ * Scrolls the layout item of `id` into view and focuses it, searching `roots` (the document, or the
+ * stage's shadow root) for up to 20 frames, as the stage has to render first. Returns the cancel.
  */
 export function revealItem(roots: () => readonly ParentNode[], id: CardId): () => void {
   let frame = 0;

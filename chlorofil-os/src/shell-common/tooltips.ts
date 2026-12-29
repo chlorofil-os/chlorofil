@@ -1,12 +1,13 @@
 /**
- * The shells' themed tooltip layer (spec 05-shell §6.4): one per page, for every element with `data-chlorofil-tip` in
- * the document or any open shadow root. A press or Escape keeps it hidden on that element until another is hovered or
- * focused.
+ * The shells' themed tooltip layer (spec 05-shell §6.4): one per page, for every element with
+ * `data-chlorofil-tip` in the document or any open shadow root. A press or Escape keeps it hidden
+ * on that element until another is hovered or focused.
  *
- * Hover follows `pointermove` and keyboard focus `keyup` (both composed, without a `relatedTarget`), since
- * `pointerover` and `focusin` between two elements of one shadow tree never reach the document. The tooltip is anchored
- * under its element when both are in one tree, else placed by coordinates; in one tree the element's `aria-describedby`
- * names it while shown, unless the text is already its `aria-label`.
+ * Hover follows `pointermove` and keyboard focus `keyup` (both composed, without a
+ * `relatedTarget`), since `pointerover` and `focusin` between two elements of one shadow tree never
+ * reach the document. The tooltip is anchored under its element when both are in one tree, else
+ * placed by coordinates; in one tree the element's `aria-describedby` names it while shown, unless
+ * the text is already its `aria-label`.
  */
 import { TIP_ATTR } from "@/core";
 import { listen } from "@/lib/dom";
@@ -33,8 +34,9 @@ interface TooltipHost {
 let installed: { hosts: TooltipHost[]; stop: () => void } | null = null;
 
 /**
- * Installs the page's tooltip layer, or adds `options` as one more host of the installed one (the earliest host still
- * in the document draws). Returns the function that removes the host; the last one removes the layer.
+ * Installs the page's tooltip layer, or adds `options` as one more host of the installed one (the
+ * earliest host still in the document draws). Returns the function that removes the host; the last
+ * one removes the layer.
  */
 export function installTooltips(options: TooltipHost): () => void {
   const entry = { ...options };
@@ -90,7 +92,10 @@ function describe(el: Element, on: boolean): void {
   else el.removeAttribute("aria-describedby");
 }
 
-/** The layer's listeners on the document, drawing in `current()`'s host; returns the function that removes them. */
+/**
+ * The layer's listeners on the document, drawing in `current()`'s host; returns the function that
+ * removes them.
+ */
 function createLayer(current: () => TooltipHost | undefined): () => void {
   const doc = document;
   let target: HTMLElement | null = null;

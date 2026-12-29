@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
-   * The card path (spec 05-shell §2.2): the ancestors, the current card and the forward trail. Every separator is a
-   * crumb menu of the preceding card's children; folded ancestors sit in a `…` menu. The browser keeps its own
-   * context menu here. Each crumb is a drop target, and all but the current one zoom to their card while a drag rests
-   * on them.
+   * The card path (spec 05-shell §2.2): the ancestors, the current card and the forward trail.
+   * Every separator is a crumb menu of the preceding card's children; folded ancestors sit in a `…`
+   * menu. The browser keeps its own context menu here. Each crumb is a drop target, and all but the
+   * current one zoom to their card while a drag rests on them.
    */
   import { cn } from "@/lib/cn";
   import { NATIVE_MENU_ATTR } from "@/lib/dom";

@@ -1,4 +1,7 @@
-/** The Vue shell's toasts and inbox (spec 05-shell §5). The rules are the toasts' and the inbox's controllers'. */
+/**
+ * The Vue shell's toasts and inbox (spec 05-shell §5). The rules are the toasts' and the inbox's
+ * controllers'.
+ */
 import { computed, type ComputedRef, onBeforeUnmount, onMounted, type Ref } from "vue";
 import { useControllerSnapshot } from "@/bindings/vue";
 import type { InboxState } from "@/core/notifications";
@@ -23,8 +26,8 @@ export function useJoinModals(el: Readonly<Ref<HTMLElement | null>>): void {
 }
 
 /**
- * The toast `id`'s hover and focus holds of its clear timer, as `v-on` listeners; the focus hold ends only when focus
- * leaves the toast.
+ * The toast `id`'s hover and focus holds of its clear timer, as `v-on` listeners; the focus hold
+ * ends only when focus leaves the toast.
  */
 export function toastHolds(controller: ToastController, id: string) {
   return {
@@ -43,7 +46,10 @@ export function useInbox(model: InboxModel): Readonly<Ref<InboxState>> {
   return useControllerSnapshot({ snapshot: model.get, subscribe: model.subscribe });
 }
 
-/** The bell: the unread count, its label (the count in it) and the badge's text; null without unread. */
+/**
+ * The bell: the unread count, its label (the count in it) and the badge's text; null without
+ * unread.
+ */
 export function useBell(
   state: Readonly<Ref<InboxState>>,
   strings: ShellStrings,

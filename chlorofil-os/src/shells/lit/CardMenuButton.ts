@@ -1,6 +1,6 @@
 /**
- * `⋮` "Card actions", for the rows and placeholders without a card toolbar: the menu button of the card menu (spec
- * 05-shell §3.1). Down opens it on its first item, Up on the last.
+ * `⋮` "Card actions", for the rows and placeholders without a card toolbar: the menu button of the
+ * card menu (spec 05-shell §3.1). Down opens it on its first item, Up on the last.
  */
 import type { PropertyDeclarations, TemplateResult } from "lit";
 import { ControllerState } from "@/bindings/lit";

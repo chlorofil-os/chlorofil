@@ -1,5 +1,6 @@
 /**
- * A type's `views.settings` in the Settings dialog, mounted with a full context; a view that fails shows its message.
+ * A type's `views.settings` in the Settings dialog, mounted with a full context; a view that fails
+ * shows its message.
  *
  * @jsxImportSource solid-js
  */

@@ -6,7 +6,8 @@ import { type ShellStrings, syncStatusText } from "./strings";
 const SAVE_FAILED_ATTR = "data-save-failed";
 
 /**
- * Keeps `root`'s `data-save-failed` in step with the save status. Returns the disposer, which removes the attribute.
+ * Keeps `root`'s `data-save-failed` in step with the save status. Returns the disposer, which
+ * removes the attribute.
  */
 export function markSaveFailed(
   store: WorkspaceStore,
@@ -23,8 +24,8 @@ export function markSaveFailed(
 }
 
 /**
- * Announces every transition of the sync status into `offline`, `conflict` or `error` with the indicator's text.
- * Returns the unsubscribe.
+ * Announces every transition of the sync status into `offline`, `conflict` or `error` with the
+ * indicator's text. Returns the unsubscribe.
  */
 export function announceSyncStatus(
   store: WorkspaceStore,

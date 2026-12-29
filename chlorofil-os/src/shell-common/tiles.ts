@@ -1,6 +1,7 @@
 /**
- * Tile spans in the shells: the CSS custom properties the mount, a grid and a tile carry, the span each tile draws at,
- * and the grid and view box measurements. Geometry is CSS, so page CSS on any ancestor can set it.
+ * Tile spans in the shells: the CSS custom properties the mount, a grid and a tile carry, the span
+ * each tile draws at, and the grid and view box measurements. Geometry is CSS, so page CSS on any
+ * ancestor can set it.
  */
 import {
   BASE_BREAKPOINT,
@@ -80,7 +81,10 @@ export function gridFit(config: TileConfig, options: CardLayoutOptions | undefin
   return options?.fit ?? config.fit;
 }
 
-/** The grid a layout's tiles render in. `docked`: the dock's; `breakpoint`: its active one, none = `base`. */
+/**
+ * The grid a layout's tiles render in. `docked`: the dock's; `breakpoint`: its active one, none =
+ * `base`.
+ */
 export function tileGridFor(
   layout: string,
   options: CardLayoutOptions | undefined,
@@ -95,7 +99,10 @@ export function tileGridFor(
   };
 }
 
-/** What `node`'s tile draws at in `grid` with `columns` tracks: its span, shape and the breakpoint read. */
+/**
+ * What `node`'s tile draws at in `grid` with `columns` tracks: its span, shape and the breakpoint
+ * read.
+ */
 export function tileSpanIn(
   node: CardNode,
   config: TileConfig,
@@ -111,8 +118,8 @@ export function tileSpanIn(
 }
 
 /**
- * What `nodes`' tiles draw at, in order: each `tileSpanIn`, then fitted across the row bands when the grid's `fit` is
- * `row` and it honours spans.
+ * What `nodes`' tiles draw at, in order: each `tileSpanIn`, then fitted across the row bands when
+ * the grid's `fit` is `row` and it honours spans.
  */
 export function tileSpansIn(
   nodes: readonly CardNode[],
@@ -127,8 +134,9 @@ export function tileSpansIn(
 }
 
 /**
- * How many columns `grid` has, at least 1: its content width over its first track plus the column gap. Stretched tracks
- * divide the width exactly, so a rounding hair under a whole count still counts.
+ * How many columns `grid` has, at least 1: its content width over its first track plus the column
+ * gap. Stretched tracks divide the width exactly, so a rounding hair under a whole count still
+ * counts.
  */
 export function gridColumnsOf(grid: HTMLElement): number {
   const style = getComputedStyle(grid);
@@ -160,8 +168,9 @@ export function gridMeasureOf(grid: HTMLElement, config: TileConfig): GridMeasur
 }
 
 /**
- * Calls `onChange` with `grid`'s measure now and whenever it changes, and keeps `data-tile-breakpoint` on `grid` while
- * breakpoints are configured; returns the function that stops.
+ * Calls `onChange` with `grid`'s measure now and whenever it changes, and keeps
+ * `data-tile-breakpoint` on `grid` while breakpoints are configured; returns the function that
+ * stops.
  */
 export function observeGridMeasure(
   grid: HTMLElement,
@@ -187,8 +196,8 @@ export function observeGridMeasure(
 }
 
 /**
- * The active breakpoint of the grid the page draws card `cardId`'s tile in; undefined when there is none, or off the
- * DOM.
+ * The active breakpoint of the grid the page draws card `cardId`'s tile in; undefined when there is
+ * none, or off the DOM.
  */
 export function domTileBreakpoint(cardId: CardId): string | undefined {
   if (typeof document === "undefined") return undefined;
@@ -233,7 +242,10 @@ export function tileSpanCell(initial: ResolvedTile): ValueCell<ResolvedTile> {
   return valueCell(initial, sameResolvedTile);
 }
 
-/** The attributes a tile frame carries for its shape and breakpoint: `data-tile-breakpoint` off `base` only. */
+/**
+ * The attributes a tile frame carries for its shape and breakpoint: `data-tile-breakpoint` off
+ * `base` only.
+ */
 export function tileShapeAttrsOf(tile: ResolvedTile): Record<string, string> {
   const breakpoint = tile.breakpoint ?? BASE_BREAKPOINT;
   return {
@@ -243,14 +255,14 @@ export function tileShapeAttrsOf(tile: ResolvedTile): Record<string, string> {
 }
 
 /**
- * The tile frame around a thumbnail's view box on the default geometry, in px: the border, the bar and the body's
- * padding (`tileBody`; less on a one-row tile).
+ * The tile frame around a thumbnail's view box on the default geometry, in px: the border, the bar
+ * and the body's padding (`tileBody`; less on a one-row tile).
  */
 const FRAME = { border: 2, bar: 41, padX: 32, padY: 32, padYCompact: 12 } as const;
 
 /**
- * The view box a tile of `span` has on the default geometry: `ctx.tile`'s width and height until the shell has measured
- * the box (a 1×2 tile: 254×245).
+ * The view box a tile of `span` has on the default geometry: `ctx.tile`'s width and height until
+ * the shell has measured the box (a 1×2 tile: 254×245).
  */
 export function estimateTileBox(span: TileSpan): { width: number; height: number } {
   const frameWidth = span.cols * TILE_GEOMETRY.column + (span.cols - 1) * TILE_GEOMETRY.gap;
@@ -266,8 +278,9 @@ export function estimateTileBox(span: TileSpan): { width: number; height: number
 const REGULAR_VIEW_HEIGHT = estimateTileBox(DEFAULT_TILE_SPAN).height;
 
 /**
- * Calls `onChange` with `el`'s content box in whole px whenever it changes; a zero box (an off-screen tile whose
- * content `content-visibility` skips) is not reported. Returns the function that stops.
+ * Calls `onChange` with `el`'s content box in whole px whenever it changes; a zero box (an
+ * off-screen tile whose content `content-visibility` skips) is not reported. Returns the function
+ * that stops.
  */
 export function observeViewBox(
   el: HTMLElement,
@@ -295,9 +308,9 @@ export function fitCount(room: number, size: number, gap = 0, min = 1): number {
 }
 
 /**
- * How many slots of `pitch` px a view box of `height` px holds when a 1×2 tile holds `regular`: `regular` plus one per
- * `pitch` of height beyond the 1×2 box (rounded), at least 1. Each count still fits, as the 1×2 count leaves more
- * than half a pitch free.
+ * How many slots of `pitch` px a view box of `height` px holds when a 1×2 tile holds `regular`:
+ * `regular` plus one per `pitch` of height beyond the 1×2 box (rounded), at least 1. Each count
+ * still fits, as the 1×2 count leaves more than half a pitch free.
  */
 export function slotsForHeight(height: number, regular: number, pitch: number): number {
   return Math.max(1, regular + Math.round((height - REGULAR_VIEW_HEIGHT) / pitch));
@@ -310,10 +323,15 @@ export function tileLinesStyleOf(lines: number): Record<string, string> {
   return { [TILE_LINES_PROPERTY]: String(lines) };
 }
 
-/** The view height below which a thumbnail is short (a 1×1 tile's 93px): only its main content shows. */
+/**
+ * The view height below which a thumbnail is short (a 1×1 tile's 93px): only its main content
+ * shows.
+ */
 const SHORT_VIEW_HEIGHT = 140;
 
-/** Whether a thumbnail has room beyond its main content (a summary line, an empty state's circle). */
+/**
+ * Whether a thumbnail has room beyond its main content (a summary line, an empty state's circle).
+ */
 export function tileHasRoom(tile: TileBox | undefined): boolean {
   return !tile || tile.height >= SHORT_VIEW_HEIGHT;
 }

@@ -1,9 +1,10 @@
 /**
- * What `ctx.mountLayout` renders: the items of a layout spec (spec 03-views §3), with the bulk bar above them while
- * some are selected. A modified click selects in the capture phase, before the item sees it. `docked`: the layout of
- * the docked card. `tileLimit`: how many child tiles the stage's grid mounts now (a zoom's first render, spec 05-shell
- * §10). `grid` and `canvas` show the leaf cards as rows under the tiles; a bin's tiles are captioned with their facts.
- * On a `board`, dropping a tile on another lane calls its type's `dropAction`.
+ * What `ctx.mountLayout` renders: the items of a layout spec (spec 03-views §3), with the bulk bar
+ * above them while some are selected. A modified click selects in the capture phase, before the
+ * item sees it. `docked`: the layout of the docked card. `tileLimit`: how many child tiles the
+ * stage's grid mounts now (a zoom's first render, spec 05-shell §10). `grid` and `canvas` show the
+ * leaf cards as rows under the tiles; a bin's tiles are captioned with their facts. On a `board`,
+ * dropping a tile on another lane calls its type's `dropAction`.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

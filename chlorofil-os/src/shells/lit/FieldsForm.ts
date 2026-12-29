@@ -1,6 +1,6 @@
 /**
- * The form of a card's runtime fields (spec 03-views §3.4), in the Settings dialog and where a view calls
- * `ctx.mountFields`; disabled on a read-only card, nothing while no schema applies.
+ * The form of a card's runtime fields (spec 03-views §3.4), in the Settings dialog and where a view
+ * calls `ctx.mountFields`; disabled on a read-only card, nothing while no schema applies.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

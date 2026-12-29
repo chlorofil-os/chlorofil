@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The `timeline` layout (spec 03-views §3.1): a row per card with a `start`, its bar placed in the range of all
-   * bars, and the count of cards without a start under them.
+   * The `timeline` layout (spec 03-views §3.1): a row per card with a `start`, its bar placed in
+   * the range of all bars, and the count of cards without a start under them.
    */
   import type { CardId, CardLayoutOptions, WorkspaceState } from "@/core";
   import { timelineBar, timelineTrack } from "@/shell-common/classes";

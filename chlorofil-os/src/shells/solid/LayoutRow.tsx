@@ -1,7 +1,7 @@
 /**
- * One `list` row or leaf row (spec 03-views §3.1), an `option` of the rows' listbox. A leaf's thumbnail view is
- * embedded in the row; a query's match shows its location, a bin item its facts. It holds the roving tab stop while
- * active.
+ * One `list` row or leaf row (spec 03-views §3.1), an `option` of the rows' listbox. A leaf's
+ * thumbnail view is embedded in the row; a query's match shows its location, a bin item its facts.
+ * It holds the roving tab stop while active.
  *
  * @jsxImportSource solid-js
  */

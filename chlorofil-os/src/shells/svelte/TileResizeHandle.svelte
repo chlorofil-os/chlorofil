@@ -1,5 +1,8 @@
 <script lang="ts">
-  /** A tile's resize handle (spec 05-shell §1.6), drawn where the tile resize controller gives it attributes. */
+  /**
+   * A tile's resize handle (spec 05-shell §1.6), drawn where the tile resize controller gives it
+   * attributes.
+   */
   import type { CardNode, TileGrid, TileSpan } from "@/core";
   import { tileResizeHandle } from "@/shell-common/classes";
   import type { SvelteShell } from "./shell";

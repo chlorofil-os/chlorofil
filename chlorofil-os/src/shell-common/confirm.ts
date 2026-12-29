@@ -21,8 +21,8 @@ function truncateStrings(value: JsonValue): JsonValue {
 }
 
 /**
- * The readable sentence: caller, tool and target card (`card`, or "" for none); an open-link request names its URL
- * instead.
+ * The readable sentence: caller, tool and target card (`card`, or "" for none); an open-link
+ * request names its URL instead.
  */
 function sentence(strings: ShellStrings, request: ConfirmRequest, card: string): string {
   const who = strings.confirmCallers[callerKind(request.caller)];

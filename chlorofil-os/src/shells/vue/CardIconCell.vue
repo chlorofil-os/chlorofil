@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * One card icon, in a thumbnail and as an `item` of the `icons` layout. The whole cell is the Open button, a drop
- * target, and a drag source while the card may move or copy.
+ * One card icon, in a thumbnail and as an `item` of the `icons` layout. The whole cell is the Open
+ * button, a drop target, and a drag source while the card may move or copy.
  */
 import { computed, type PropType } from "vue";
 import { cn } from "@/lib/cn";

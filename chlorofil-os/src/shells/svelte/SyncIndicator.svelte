@@ -1,5 +1,8 @@
 <script lang="ts">
-  /** The save status in the `classic` top bar; with conflicts it is a button that opens their dialog. */
+  /**
+   * The save status in the `classic` top bar; with conflicts it is a button that opens their
+   * dialog.
+   */
   import { cn } from "@/lib/cn";
   import { focusRing, hoverSurface, syncStatusLine } from "@/shell-common/classes";
   import type { SvelteShell } from "./shell";

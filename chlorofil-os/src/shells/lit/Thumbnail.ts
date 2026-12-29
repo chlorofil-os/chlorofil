@@ -1,5 +1,6 @@
 /**
- * A card's tiles, as template functions that show the `DragMark` their owner reads. Leaving, each holds its exit copy.
+ * A card's tiles, as template functions that show the `DragMark` their owner reads. Leaving, each
+ * holds its exit copy.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import {
@@ -46,9 +47,9 @@ import { cardLeading, tileSpanAttrs } from "./tiles";
 import { cardMenuTriggers } from "./toolbar";
 
 /**
- * A child of the focused card as a tile (spec 02-card-types §1), numbered `rawNumber` in its parent: its bar, the
- * type's thumbnail view and the resize handle its owner gives. It is a drop target, and a drag source while the card
- * may move or copy.
+ * A child of the focused card as a tile (spec 02-card-types §1), numbered `rawNumber` in its
+ * parent: its bar, the type's thumbnail view and the resize handle its owner gives. It is a drop
+ * target, and a drag source while the card may move or copy.
  */
 export function thumbnail(
   shell: LitShell,
@@ -144,8 +145,9 @@ const DOCKED_BODY = cn(
 );
 
 /**
- * The docked card's tile in its parent's grid (spec 05-shell §1.4): a placeholder, never a second live view. Its body
- * is the "Show in dock" button, which moves keyboard focus into the dock. It is a drop target, never a drag source.
+ * The docked card's tile in its parent's grid (spec 05-shell §1.4): a placeholder, never a second
+ * live view. Its body is the "Show in dock" button, which moves keyboard focus into the dock. It is
+ * a drop target, never a drag source.
  */
 export function dockedTile(
   shell: LitShell,

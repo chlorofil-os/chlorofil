@@ -1,7 +1,7 @@
 /**
- * Public mount of the Lit shell (spec 09-architecture §5), shipped in `@chlorofil-os/lit`, with the host API of
- * builtins/hostApi.ts. The shell draws icons from the host's SVG markup, so the package carries no icon library; its
- * `./icons` export holds that markup for the names the shells draw.
+ * Public mount of the Lit shell (spec 09-architecture §5), shipped in `@chlorofil-os/lit`, with the
+ * host API of builtins/hostApi.ts. The shell draws icons from the host's SVG markup, so the package
+ * carries no icon library; its `./icons` export holds that markup for the names the shells draw.
  */
 import { registerTypesFor } from "@/builtins/register";
 import type { IconResolver } from "@/shell-common/dom";
@@ -25,8 +25,9 @@ export type LitMountOptions = MountOptions & {
 };
 
 /**
- * Boots a workspace and renders the Lit shell into `element` as its own `<chlorofil-lit-shell>`; returns its handle,
- * whose `unmount()` removes that element. Register the app's card types before calling it.
+ * Boots a workspace and renders the Lit shell into `element` as its own `<chlorofil-lit-shell>`;
+ * returns its handle, whose `unmount()` removes that element. Register the app's card types before
+ * calling it.
  */
 export function mountChlorofilLit(
   element: HTMLElement,

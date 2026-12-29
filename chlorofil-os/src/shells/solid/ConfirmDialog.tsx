@@ -1,5 +1,6 @@
 /**
- * A confirmation, focused on Cancel; `children` are its details. Escape, the backdrop and Cancel call `onCancel`.
+ * A confirmation, focused on Cancel; `children` are its details. Escape, the backdrop and Cancel
+ * call `onCancel`.
  *
  * @jsxImportSource solid-js
  */

@@ -1,7 +1,7 @@
 /**
- * One navigation panel tree (spec 05-shell §2.3; WAI-ARIA APG tree view). The last active row has the tab stop, reset
- * to the focused card's row when focus moves, which is then revealed. The chevron and the hover `⋮` are for the
- * pointer only, hidden from the accessibility tree.
+ * One navigation panel tree (spec 05-shell §2.3; WAI-ARIA APG tree view). The last active row has
+ * the tab stop, reset to the focused card's row when focus moves, which is then revealed. The
+ * chevron and the hover `⋮` are for the pointer only, hidden from the accessibility tree.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

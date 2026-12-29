@@ -1,6 +1,6 @@
 /**
- * One navigation panel tree (spec 05-shell §2.3; WAI-ARIA APG tree view). The chevron and the hover `⋮` are for the
- * pointer only, hidden from the accessibility tree.
+ * One navigation panel tree (spec 05-shell §2.3; WAI-ARIA APG tree view). The chevron and the hover
+ * `⋮` are for the pointer only, hidden from the accessibility tree.
  *
  * @jsxImportSource solid-js
  */

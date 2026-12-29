@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * The shell's root component: the blank surface while the workspace boots, then `Workspace`, or what went wrong with
-   * Try again (a new boot; a failed one is not kept). A failed boot also goes to `onError`.
+   * The shell's root component: the blank surface while the workspace boots, then `Workspace`, or
+   * what went wrong with Try again (a new boot; a failed one is not kept). A failed boot also goes
+   * to `onError`.
    */
   import { messageOf } from "@/core";
   import type { Boot } from "@/shell-common/boot";

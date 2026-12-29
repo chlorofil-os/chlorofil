@@ -1,6 +1,6 @@
 /**
- * The polite live region (spec 05-shell §6.1) for every shell, worded by announce.ts. The same text again gets a
- * trailing NBSP toggled, so a repeated message is read again.
+ * The polite live region (spec 05-shell §6.1) for every shell, worded by announce.ts. The same text
+ * again gets a trailing NBSP toggled, so a repeated message is read again.
  */
 import { onDeleteHookFailed, type ToolCall, watch, type WorkspacesHandle } from "@/core";
 import {

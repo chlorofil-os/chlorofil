@@ -1,6 +1,6 @@
 /**
- * The bulk bar (spec 05-shell §4.10): the count of selected cards and the bulk items, each one registry call with the
- * selection.
+ * The bulk bar (spec 05-shell §4.10): the count of selected cards and the bulk items, each one
+ * registry call with the selection.
  *
  * @jsxImportSource solid-js
  */

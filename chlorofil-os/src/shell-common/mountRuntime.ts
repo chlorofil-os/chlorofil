@@ -1,6 +1,6 @@
 /**
- * The framework-free half of a shell's public mount (spec 09-architecture §5). The shell renders on top of it and
- * hands over its own teardown.
+ * The framework-free half of a shell's public mount (spec 09-architecture §5). The shell renders on
+ * top of it and hands over its own teardown.
  */
 import {
   type CommandRegistry,
@@ -27,26 +27,28 @@ import type { ShellOptions } from "./strings";
 import { applyTileGeometry } from "./tiles";
 
 /**
- * Everything a developer sets on the mount: the boot options, the shell options, the app host's `sandboxOrigin` (spec
- * 02-card-types §5.3) and `assistant` (spec 08-assistant §5): `false` for none, the app's own `{ provider }`, or `{
- * endpoint }` serving the contract's assistant operation; absent with a `backend`, the HTTP provider on the backend
- * once it advertises `features.assistant`. While no provider resolves the shell does not offer the assistant.
+ * Everything a developer sets on the mount: the boot options, the shell options, the app host's
+ * `sandboxOrigin` (spec 02-card-types §5.3) and `assistant` (spec 08-assistant §5): `false` for
+ * none, the app's own `{ provider }`, or `{ endpoint }` serving the contract's assistant operation;
+ * absent with a `backend`, the HTTP provider on the backend once it advertises
+ * `features.assistant`. While no provider resolves the shell does not offer the assistant.
  */
 export type MountOptions = BootOptions &
   ShellOptions &
   AppHostOptions & { readonly assistant?: AssistantOptions };
 
 /**
- * What a shell's mount returns (spec 09-architecture §5.1), named as `<chlorofil-workspace>`'s members.
+ * What a shell's mount returns (spec 09-architecture §5.1), named as `<chlorofil-workspace>`'s
+ * members.
  *
- * `store` and `commands`: the booted workspace's store and command registry; undefined until the boot resolves, and
- * after `unmount`.
- * `ready` resolves once an application's own writes (such as an idempotent seed of a backend workspace) are saved and
- * checked against a known role. It never rejects: a failed boot goes to `onError`, and Try again can still boot. After
- * `unmount` it no longer resolves.
+ * `store` and `commands`: the booted workspace's store and command registry; undefined until the
+ * boot resolves, and after `unmount`.
+ * `ready` resolves once an application's own writes (such as an idempotent seed of a backend
+ * workspace) are saved and checked against a known role. It never rejects: a failed boot goes to
+ * `onError`, and Try again can still boot. After `unmount` it no longer resolves.
  * `focusCard(id)` calls `workspace.nav.focus` as caller `ui`.
- * `hold(reason)` holds the page (spec 05-shell §1.5): the shell shows `reason` and asks the browser to confirm leaving
- * until it is released; a no-op hold after `unmount`.
+ * `hold(reason)` holds the page (spec 05-shell §1.5): the shell shows `reason` and asks the browser
+ * to confirm leaving until it is released; a no-op hold after `unmount`.
  * `unmount()` removes the shell and releases every hold.
  */
 export interface ChlorofilMount {
@@ -77,11 +79,11 @@ interface MountShell {
 }
 
 /**
- * Registers the types and prepares the boot without starting it; throws when the root type is not registered. The
- * motion scale, the tile geometry and the scrollbar's width go on `element` as CSS properties. `unmount()` is
- * idempotent and never starts a boot itself; one still loading is disposed when it resolves. In dev builds
- * `window.__chlorofil` holds the booted registry, the handle as `mount`, and `assistant.useStub(script)` for a scripted
- * provider.
+ * Registers the types and prepares the boot without starting it; throws when the root type is not
+ * registered. The motion scale, the tile geometry and the scrollbar's width go on `element` as CSS
+ * properties. `unmount()` is idempotent and never starts a boot itself; one still loading is
+ * disposed when it resolves. In dev builds `window.__chlorofil` holds the booted registry, the
+ * handle as `mount`, and `assistant.useStub(script)` for a scripted provider.
  */
 export function createMountRuntime(
   element: HTMLElement,

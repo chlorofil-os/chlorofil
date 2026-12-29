@@ -3,8 +3,8 @@ import { ProblemError } from "@/core/sync/problem";
 import { ToolError } from "@/core/toolResults";
 
 /**
- * A rejected backend request as a refusal: what the backend answered is `refused` with the Problem `type` in
- * `params.problem` (clients branch on it); a network failure is `failed`.
+ * A rejected backend request as a refusal: what the backend answered is `refused` with the Problem
+ * `type` in `params.problem` (clients branch on it); a network failure is `failed`.
  */
 function backendRefusal(error: unknown): Refusal {
   if (error instanceof ProblemError) {

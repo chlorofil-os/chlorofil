@@ -1,6 +1,7 @@
 /**
- * The Lit shell's root element: the blank surface while the workspace boots, then `<chlorofil-lit-frame>`, or what went
- * wrong with Try again (a new boot; a failed one is not kept). A failed boot also goes to `onError`.
+ * The Lit shell's root element: the blank surface while the workspace boots, then
+ * `<chlorofil-lit-frame>`, or what went wrong with Try again (a new boot; a failed one is not
+ * kept). A failed boot also goes to `onError`.
  */
 import { html, type PropertyDeclarations, type TemplateResult } from "lit";
 import { messageOf } from "@/core";
@@ -99,8 +100,8 @@ export class LitShellRoot extends ShellElement {
 }
 
 /**
- * A `<chlorofil-lit-shell>` that boots with `boot` and renders with `options`; the element must be defined already
- * (register.ts).
+ * A `<chlorofil-lit-shell>` that boots with `boot` and renders with `options`; the element must be
+ * defined already (register.ts).
  */
 export function createShellElement(
   boot: () => Promise<Boot>,

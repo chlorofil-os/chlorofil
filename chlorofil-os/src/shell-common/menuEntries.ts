@@ -1,4 +1,7 @@
-/** The menu entries the native shells draw (spec 05-shell §3.2), and as menuController.ts reads them. */
+/**
+ * The menu entries the native shells draw (spec 05-shell §3.2), and as menuController.ts reads
+ * them.
+ */
 import type { IconRef } from "@/core";
 import { modKeyHint, modKeyShortcut } from "@/lib/dom";
 import type { CardMenuEntry } from "./cardMenu";
@@ -33,8 +36,8 @@ export interface MenuItemEntry {
 }
 
 /**
- * `status` is the save status line, non-focusable. `columns` are entry lists side by side from the `sm` breakpoint (the
- * workspace menu); keyboard order runs down the first column, then the next.
+ * `status` is the save status line, non-focusable. `columns` are entry lists side by side from the
+ * `sm` breakpoint (the workspace menu); keyboard order runs down the first column, then the next.
  */
 export type MenuEntry =
   | MenuItemEntry
@@ -125,8 +128,9 @@ export function cardMenuEntry(entry: CardMenuEntry): MenuEntry {
 }
 
 /**
- * Where a menu mounts: the open modal dialog that holds its anchor (its top layer keeps the menu above), else the shell
- * root, which carries the shell's custom properties; the page body only without a shell root.
+ * Where a menu mounts: the open modal dialog that holds its anchor (its top layer keeps the menu
+ * above), else the shell root, which carries the shell's custom properties; the page body only
+ * without a shell root.
  */
 export function menuHost(anchor: MenuAnchor): HTMLElement {
   const own = anchor instanceof HTMLElement ? anchor : null;

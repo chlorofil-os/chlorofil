@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The inbox (spec 05-shell §5.3): the user's notifications across workspaces, newest first. A notification whose
-   * card can be opened is a button that opens it and marks it read.
+   * The inbox (spec 05-shell §5.3): the user's notifications across workspaces, newest first. A
+   * notification whose card can be opened is a button that opens it and marks it read.
    */
   import { cn } from "@/lib/cn";
   import { focusRing, inboxItem, readMark, toastAction, unreadMark } from "@/shell-common/classes";

@@ -1,6 +1,7 @@
 /**
- * Recommended actions as buttons: `empty`, centred under the view's empty state, or `strip`, above a populated view
- * with a dismiss button. A refused action shows its reason in a polite live line under them.
+ * Recommended actions as buttons: `empty`, centred under the view's empty state, or `strip`, above
+ * a populated view with a dismiss button. A refused action shows its reason in a polite live line
+ * under them.
  *
  * @jsxImportSource solid-js
  */

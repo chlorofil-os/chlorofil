@@ -1,7 +1,8 @@
 /**
- * Notice tools (spec 05-shell §5): `ui.notify` and `ui.notify.dismiss`, and the tools that open the inbox and the
- * Notifications settings. Notices are never persisted, exported or logged. A notification a backend delivered is posted
- * by the shell with `source: "server"`; its action runs as caller `external`, so every mutating action is confirmed.
+ * Notice tools (spec 05-shell §5): `ui.notify` and `ui.notify.dismiss`, and the tools that open the
+ * inbox and the Notifications settings. Notices are never persisted, exported or logged. A
+ * notification a backend delivered is posted by the shell with `source: "server"`; its action runs
+ * as caller `external`, so every mutating action is confirmed.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { Notice } from "@/core/model";
@@ -107,7 +108,10 @@ export function registerNoticeTools(registry: CommandRegistry): (() => void)[] {
   ];
 }
 
-/** `ui.inbox.open` and `ui.notifications.open`; registered by a shell while the backend offers notifications. */
+/**
+ * `ui.inbox.open` and `ui.notifications.open`; registered by a shell while the backend offers
+ * notifications.
+ */
 export function registerInboxTools(
   registry: CommandRegistry,
   { openInbox, openSettings }: { openInbox: () => void; openSettings: () => void },

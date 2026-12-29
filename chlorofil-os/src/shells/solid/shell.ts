@@ -1,6 +1,6 @@
 /**
- * The Solid shell's model: the one every native shell shares. Solid applies a state change to the page synchronously,
- * so its render flush is the next microtask.
+ * The Solid shell's model: the one every native shell shares. Solid applies a state change to the
+ * page synchronously, so its render flush is the next microtask.
  */
 import type { Boot } from "@/shell-common/boot";
 import { createNativeShell } from "@/shell-common/nativeShell";

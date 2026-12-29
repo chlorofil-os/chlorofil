@@ -1,9 +1,10 @@
 <script lang="ts">
   /**
-   * A type's own icon view (spec 02-card-types §1.1). The `children`, the shell's default icon, show instead when the
-   * type has none, while a lazy one loads, and in place of one that fails: the cell has no room for the render-failure
-   * message, and the failure still reaches `onViewError`. The view mounts again only for another card id or view, not
-   * for each new node of the same card.
+   * A type's own icon view (spec 02-card-types §1.1). The `children`, the shell's default icon,
+   * show instead when the type has none, while a lazy one loads, and in place of one that fails:
+   * the cell has no room for the render-failure message, and the failure still reaches
+   * `onViewError`. The view mounts again only for another card id or view, not for each new node of
+   * the same card.
    */
   import { type Snippet, untrack } from "svelte";
   import type { CardNode, Disposable } from "@/core";

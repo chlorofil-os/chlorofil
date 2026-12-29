@@ -52,8 +52,8 @@ interface MountedViewOptions<S extends HostSize> {
 type MountedView = { readonly [K in keyof ViewHostSnapshot]: Current<ViewHostSnapshot[K]> };
 
 /**
- * Mounts the view in `box` once that is rendered, and again for another card, view or box. The effect reads the card
- * and the view through `$derived`: the same view read anew mounts nothing.
+ * Mounts the view in `box` once that is rendered, and again for another card, view or box. The
+ * effect reads the card and the view through `$derived`: the same view read anew mounts nothing.
  */
 export function useMountedView<S extends HostSize>(options: MountedViewOptions<S>): MountedView {
   const { shell, size, tile } = options;

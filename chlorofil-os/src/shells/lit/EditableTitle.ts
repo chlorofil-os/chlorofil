@@ -1,9 +1,10 @@
 /**
- * A card title that can be renamed in place (spec 05-shell §4.3): a button that turns into an input on a click or
- * `ui.card.beginRename`; plain text while the card may not be renamed. Enter or blur commits the trimmed draft (blur in
- * a microtask: a re-render inside a store listener that removes the input blurs it); a whitespace-only draft reverts.
- * Until something is typed the input follows the title. Enter and Escape are consumed (the shell must not also zoom
- * out), and focus returns to `returnTarget`, else to the title.
+ * A card title that can be renamed in place (spec 05-shell §4.3): a button that turns into an input
+ * on a click or `ui.card.beginRename`; plain text while the card may not be renamed. Enter or blur
+ * commits the trimmed draft (blur in a microtask: a re-render inside a store listener that removes
+ * the input blurs it); a whitespace-only draft reverts. Until something is typed the input follows
+ * the title. Enter and Escape are consumed (the shell must not also zoom out), and focus returns to
+ * `returnTarget`, else to the title.
  */
 import { html, type PropertyDeclarations, type TemplateResult, nothing } from "lit";
 import { live } from "lit/directives/live.js";
@@ -26,8 +27,9 @@ const CARD = "[data-chlorofil-card]";
 const BASE = "block w-full truncate text-left text-sm";
 
 /**
- * Where focus goes back after a rename that started on `from`: `from` inside the title's own card, or a visible control
- * outside every card (a docked panel's row) other than the stage heading; else null (the title).
+ * Where focus goes back after a rename that started on `from`: `from` inside the title's own card,
+ * or a visible control outside every card (a docked panel's row) other than the stage heading; else
+ * null (the title).
  */
 function returnTarget(from: FocusTarget | null, title: HTMLElement | null): FocusTarget | null {
   if (!from) return null;

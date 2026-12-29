@@ -38,7 +38,9 @@ export interface Highlight {
   readonly length: number;
 }
 
-/** One row: a card by title (`card`), a card by content with its snippet (`content`), or a command. */
+/**
+ * One row: a card by title (`card`), a card by content with its snippet (`content`), or a command.
+ */
 export type Option =
   | {
       readonly kind: "card" | "content";
@@ -63,7 +65,8 @@ export interface Group {
 }
 
 /**
- * The command whose arguments are being filled in, the raw field values, the field messages and the tool's last error.
+ * The command whose arguments are being filled in, the raw field values, the field messages and the
+ * tool's last error.
  */
 export interface FormState {
   readonly command: PaletteCommand;
@@ -72,7 +75,10 @@ export interface FormState {
   readonly error: string | null;
 }
 
-/** A fresh form for `command`; each value starts at what its control shows: the first option, unticked, empty. */
+/**
+ * A fresh form for `command`; each value starts at what its control shows: the first option,
+ * unticked, empty.
+ */
 export function formFor(command: PaletteCommand): FormState {
   const values = Object.fromEntries(
     command.fields.map((f) => [f.name, f.options ? "0" : f.kind === "boolean" ? false : ""]),
@@ -118,8 +124,8 @@ export function commandName({ title, target }: PaletteCommand): string {
 }
 
 /**
- * The accessible name of a card's row, "<title>, in <parent path>[: <snippet>][, current]" as `strings` word it: root
- * has no location, and a display number is never in it.
+ * The accessible name of a card's row, "<title>, in <parent path>[: <snippet>][, current]" as
+ * `strings` word it: root has no location, and a display number is never in it.
  */
 export function cardOptionName(
   option: Extract<Option, { kind: "card" | "content" }>,
@@ -162,9 +168,9 @@ export function argOf(
 }
 
 /**
- * The commands offered for `query` (spec 05-shell §7): all that match in command mode, a few after the cards
- * otherwise, none for an empty query. The theme and layout already in effect are not offered, nor a control the focused
- * card's type sets to `never`.
+ * The commands offered for `query` (spec 05-shell §7): all that match in command mode, a few after
+ * the cards otherwise, none for an empty query. The theme and layout already in effect are not
+ * offered, nor a control the focused card's type sets to `never`.
  */
 export function switcherCommands(
   registry: CommandRegistry,
@@ -306,9 +312,9 @@ interface SwitcherInput {
 }
 
 /**
- * The non-empty groups of rows (spec 05-shell §2.7, §7): Commands alone in command mode; Recent, then Pinned (less
- * the recent ones) for an empty query; otherwise the title matches, "In content" with snippets, then Commands. A card
- * deleted since the search is skipped.
+ * The non-empty groups of rows (spec 05-shell §2.7, §7): Commands alone in command mode; Recent,
+ * then Pinned (less the recent ones) for an empty query; otherwise the title matches, "In content"
+ * with snippets, then Commands. A card deleted since the search is skipped.
  */
 export function switcherGroups({
   query,

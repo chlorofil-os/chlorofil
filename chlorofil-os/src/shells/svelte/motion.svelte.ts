@@ -3,8 +3,8 @@ import { onDestroy, untrack } from "svelte";
 import { cardMotion, holdExit } from "@/shell-common/cardMotion";
 
 /**
- * Card move motion inside the element `el` gives, following the element when it mounts later or changes; a change of
- * `scope` is not a move (default: the element's `data-chlorofil-card`).
+ * Card move motion inside the element `el` gives, following the element when it mounts later or
+ * changes; a change of `scope` is not a move (default: the element's `data-chlorofil-card`).
  */
 export function useCardMotion(el: () => HTMLElement | undefined, scope?: () => string): void {
   $effect(() => {
@@ -15,8 +15,9 @@ export function useCardMotion(el: () => HTMLElement | undefined, scope?: () => s
 }
 
 /**
- * Holds the exit copy of the tile `el` gives as its component is destroyed: Svelte has taken the tile out of the page
- * by then, but its views are not torn down yet, so the copy shows the tile as it was.
+ * Holds the exit copy of the tile `el` gives as its component is destroyed: Svelte has taken the
+ * tile out of the page by then, but its views are not torn down yet, so the copy shows the tile as
+ * it was.
  */
 export function useExitCopy(el: () => HTMLElement | undefined): void {
   let last: HTMLElement | undefined;

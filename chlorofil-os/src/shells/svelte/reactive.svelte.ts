@@ -1,6 +1,7 @@
 /**
- * The Svelte shell's reactive reads: a value that changes through a subscription as an object whose `current` is
- * reactive in a template, `$derived` or `$effect`. All of them must run while a component initialises.
+ * The Svelte shell's reactive reads: a value that changes through a subscription as an object whose
+ * `current` is reactive in a template, `$derived` or `$effect`. All of them must run while a
+ * component initialises.
  */
 import { untrack } from "svelte";
 import { fromStore } from "svelte/store";
@@ -78,8 +79,8 @@ export function toolsCurrent(registry: CommandRegistry): Current<number> {
 }
 
 /**
- * Runs `run` after Svelte has rendered a change of `source` (by `===`), and at once with `immediate`; what `run` reads
- * is not tracked.
+ * Runs `run` after Svelte has rendered a change of `source` (by `===`), and at once with
+ * `immediate`; what `run` reads is not tracked.
  */
 export function watch<T>(
   source: () => T,

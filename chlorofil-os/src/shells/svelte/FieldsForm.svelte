@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The form of a card's runtime fields (spec 03-views §3.4), in the Settings dialog and where a view calls
-   * `ctx.mountFields`; disabled on a read-only card, nothing while no schema applies.
+   * The form of a card's runtime fields (spec 03-views §3.4), in the Settings dialog and where a
+   * view calls `ctx.mountFields`; disabled on a read-only card, nothing while no schema applies.
    */
   import { type CardId, selectReadOnly } from "@/core";
   import { fieldForm } from "@/shell-common/fields";

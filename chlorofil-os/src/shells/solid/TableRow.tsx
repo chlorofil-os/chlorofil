@@ -1,6 +1,6 @@
 /**
- * One row of the `table` layout (spec 03-views §3.2): a selectable row that holds the roving tab stop while active. A
- * cell's commit is one registry call; a refusal posts a notice.
+ * One row of the `table` layout (spec 03-views §3.2): a selectable row that holds the roving tab
+ * stop while active. A cell's commit is one registry call; a refusal posts a notice.
  *
  * @jsxImportSource solid-js
  */

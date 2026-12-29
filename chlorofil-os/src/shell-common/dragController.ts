@@ -1,7 +1,7 @@
 /**
- * One drag session of cards for every shell (spec 03-views §4): the drop rules (drop.ts) on DOM drag events, as
- * handlers a shell spreads as props or adds as listeners (cardDrag.ts `listenDrag`). Only drags that started in this
- * window count.
+ * One drag session of cards for every shell (spec 03-views §4): the drop rules (drop.ts) on DOM
+ * drag events, as handlers a shell spreads as props or adds as listeners (cardDrag.ts
+ * `listenDrag`). Only drags that started in this window count.
  */
 import { type CardId, selectNode } from "@/core";
 import { historyPosition, type HistoryPosition } from "@/core/browser/history";
@@ -38,11 +38,13 @@ import { measureLine, type ReorderLine, sameLine } from "./reorderLine";
 export interface DragSnapshot {
   /** The card dragged from this window (its tile fades), or null. */
   readonly source: CardId | null;
-  /** The card a drop would nest into right now (or the trash it would move the card to), or null. */
+  /**
+   * The card a drop would nest into right now (or the trash it would move the card to), or null.
+   */
   readonly nest: NestTarget | null;
   /**
-   * The reorder line a drop would land at right now, or null: set only while the pointer is over a tile's edge zone and
-   * the drop is allowed.
+   * The reorder line a drop would land at right now, or null: set only while the pointer is over a
+   * tile's edge zone and the drop is allowed.
    */
   readonly line: ReorderLine | null;
 }
@@ -50,8 +52,8 @@ export interface DragSnapshot {
 const IDLE: DragSnapshot = { source: null, nest: null, line: null };
 
 /**
- * What the drop target of card `id` shows of `drag`: a ring while a drop would nest into it, the destructive highlight
- * while it would move the card to the trash `id`, nothing otherwise.
+ * What the drop target of card `id` shows of `drag`: a ring while a drop would nest into it, the
+ * destructive highlight while it would move the card to the trash `id`, nothing otherwise.
  */
 export function dropMark(drag: DragSnapshot, id: CardId): "nest" | "trash" | null {
   const target = drag.nest;
@@ -65,19 +67,20 @@ export interface DragController extends Controller<DragSnapshot> {
   /** For a tile of `id` that `canDrag`. */
   readonly sourceProps: (id: CardId) => SourceProps;
   /**
-   * For a thumbnail, icon tile or row of `id`: reorder at its edges, nest in its middle; its edge zones split along
-   * `axis` (default `x`; `y` for rows).
+   * For a thumbnail, icon tile or row of `id`: reorder at its edges, nest in its middle; its edge
+   * zones split along `axis` (default `x`; `y` for rows).
    */
   readonly tileProps: (id: CardId, axis?: DropAxis) => DragProps;
   /**
-   * For a crumb of `id`, the stage's body (`id` = the focused card) or the dock's body (`id` = the docked card): append
-   * into it; the trash's stage or dock body moves the card to the trash.
+   * For a crumb of `id`, the stage's body (`id` = the focused card) or the dock's body (`id` = the
+   * docked card): append into it; the trash's stage or dock body moves the card to the trash.
    */
   readonly intoProps: (id: CardId, target: Exclude<DropTarget, "tile">) => DragProps;
   /**
-   * For a crumb of `id` while `focusId` is on the stage: `intoProps(id, "crumb")`, and when the crumb springs a card
-   * drag resting on it for `SPRING_MS` calls `open(id)`, whether or not a drop there would be allowed. Leaving the
-   * crumb, a drop and the drag's end (Escape included) cancel the wait.
+   * For a crumb of `id` while `focusId` is on the stage: `intoProps(id, "crumb")`, and when the
+   * crumb springs a card drag resting on it for `SPRING_MS` calls `open(id)`, whether or not a drop
+   * there would be allowed. Leaving the crumb, a drop and the drag's end (Escape included) cancel
+   * the wait.
    */
   readonly crumbProps: (id: CardId, focusId: CardId | undefined, open: ZoomTo) => DragProps;
 }
@@ -92,8 +95,9 @@ function zoneOf(e: DragLike, axis: DropAxis): DropZone {
 }
 
 /**
- * Gives the dragged tile the drag-preview styling for the browser's snapshot, taken when `dragstart` returns; returns
- * the function that takes it off again. Only the classes it added are removed.
+ * Gives the dragged tile the drag-preview styling for the browser's snapshot, taken when
+ * `dragstart` returns; returns the function that takes it off again. Only the classes it added are
+ * removed.
  */
 function preview(tile: HTMLElement): () => void {
   const added = dragPreview.split(" ").filter((c) => !tile.classList.contains(c));
@@ -105,10 +109,11 @@ function preview(tile: HTMLElement): () => void {
 }
 
 /**
- * One drag from this window: where on the tile the pointer took it, the pointer's last viewport position (`at`, from
- * `drag` and `dragover`, as `dragend`'s own is not reliable across platforms), the stage card and history position it
- * started at, the spring zooms it made (`hops`, each recorded when its focus change lands; `pending` the one on its
- * way) and the last spring crumb's zoom.
+ * One drag from this window: where on the tile the pointer took it, the pointer's last viewport
+ * position (`at`, from `drag` and `dragover`, as `dragend`'s own is not reliable across platforms),
+ * the stage card and history position it started at, the spring zooms it made (`hops`, each
+ * recorded when its focus change lands; `pending` the one on its way) and the last spring crumb's
+ * zoom.
  */
 interface Session {
   readonly id: CardId;
@@ -135,17 +140,18 @@ function followPointer(win: Window, session: () => Session | null): () => void {
 }
 
 /**
- * The drag controller of one shell. The snapshot's `source` (which fades the tile) follows `dragstart` a frame later,
- * so the drag image is taken from the tile unfaded and the dragged element does not change while the browser starts the
- * drag.
+ * The drag controller of one shell. The snapshot's `source` (which fades the tile) follows
+ * `dragstart` a frame later, so the drag image is taken from the tile unfaded and the dragged
+ * element does not change while the browser starts the drag.
  *
- * A spring zoom can take the source tile out of the page mid-drag: Chromium keeps the drag going but fires `dragend`
- * only on the detached tile, past any delegated or removed listener, so `dragstart` also puts a one-off `dragend`
- * listener of its own on the tile (a fresh function, not `onDragEnd`: a shell that listens with `onDragEnd` removes
- * that listener with the tile, and the same function is never added twice).
+ * A spring zoom can take the source tile out of the page mid-drag: Chromium keeps the drag going
+ * but fires `dragend` only on the detached tile, past any delegated or removed listener, so
+ * `dragstart` also puts a one-off `dragend` listener of its own on the tile (a fresh function, not
+ * `onDragEnd`: a shell that listens with `onDragEnd` removes that listener with the tile, and the
+ * same function is never added twice).
  *
- * A drag ending without a drop snaps back, after a spring zoom first returning to its origin stage: `source` stays
- * until the copy lands. A new drag, or the stop, ends a return or snap-back at once.
+ * A drag ending without a drop snaps back, after a spring zoom first returning to its origin stage:
+ * `source` stays until the copy lands. A new drag, or the stop, ends a return or snap-back at once.
  */
 export function createDragController(
   shell: Pick<ShellContext, "store" | "registry">,
@@ -240,10 +246,10 @@ export function createDragController(
   const allowed = (plan: DropPlan | undefined): plan is DropPlan => dropAllowed(registry, plan);
 
   /**
-   * Drag-enter, drag-over and drop handlers. Enter and over both accept (`preventDefault`) wherever the drop would be
-   * allowed, on the element and every child the pointer crosses, so the browser keeps it as the drop target. A leave
-   * without a related target (Chrome sends none while crossing children) keeps the ring and line; the next target's
-   * drag-over or the drag's end clears them.
+   * Drag-enter, drag-over and drop handlers. Enter and over both accept (`preventDefault`) wherever
+   * the drop would be allowed, on the element and every child the pointer crosses, so the browser
+   * keeps it as the drop target. A leave without a related target (Chrome sends none while crossing
+   * children) keeps the ring and line; the next target's drag-over or the drag's end clears them.
    */
   const handlers = (
     planFor: (cardId: CardId, e: DragLike) => DropPlan | undefined,

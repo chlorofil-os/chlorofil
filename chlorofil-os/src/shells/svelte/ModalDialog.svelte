@@ -1,9 +1,10 @@
 <script lang="ts">
   /**
-   * A modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened with `showModal()` while mounted. Escape
-   * and a press on the backdrop ask to dismiss it. Focus goes to `initialFocus` (a getter, read once the content has
-   * rendered), else the first focusable element, and returns on destroy to the element that had it. Its out transition
-   * takes the exit copy while it is still open and closes it without a dismiss.
+   * A modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened with `showModal()` while
+   * mounted. Escape and a press on the backdrop ask to dismiss it. Focus goes to `initialFocus` (a
+   * getter, read once the content has rendered), else the first focusable element, and returns on
+   * destroy to the element that had it. Its out transition takes the exit copy while it is still
+   * open and closes it without a dismiss.
    */
   import { onDestroy, onMount, type Snippet, tick } from "svelte";
   import { cn } from "@/lib/cn";

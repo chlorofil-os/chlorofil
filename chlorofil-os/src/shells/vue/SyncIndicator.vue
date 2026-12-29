@@ -1,5 +1,7 @@
 <script setup lang="ts">
-/** The save status in the `classic` top bar; with conflicts it is a button that opens their dialog. */
+/**
+ * The save status in the `classic` top bar; with conflicts it is a button that opens their dialog.
+ */
 import type { PropType } from "vue";
 import { cn } from "@/lib/cn";
 import { focusRing, hoverSurface, syncStatusLine } from "@/shell-common/classes";

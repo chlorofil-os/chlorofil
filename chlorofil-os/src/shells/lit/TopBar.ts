@@ -13,8 +13,8 @@ import type { LitShell } from "./shell";
 const BAR_ATTRS = { [ZOOM_SWAP_ATTR]: "top-bar" };
 
 /**
- * The `classic` top bar (spec 05-shell §1.2), each registry control disabled with its tool's reason, with the banners
- * under the bar row.
+ * The `classic` top bar (spec 05-shell §1.2), each registry control disabled with its tool's
+ * reason, with the banners under the bar row.
  */
 export function topBar(shell: LitShell): TemplateResult {
   const { context } = shell;

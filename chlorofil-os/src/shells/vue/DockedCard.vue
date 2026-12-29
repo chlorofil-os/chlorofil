@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * A dock (spec 05-shell §1.4), the side one or, by `controller`, the bottom one: the docked card in the full-size
- * frame, its size resized by the `separator` on its edge. `overlay`: drawn over the stage card's body, so the stage
- * title bar and the `classic` top bar stay uncovered. A right-click on the bar opens the card menu, except on an edited
- * title. Its body is a drop target: a drop appends to the docked card, or on a docked trash moves the card there. Its
- * tiles and layout items move with the card motion, a change of the docked card not being a move.
+ * A dock (spec 05-shell §1.4), the side one or, by `controller`, the bottom one: the docked card in
+ * the full-size frame, its size resized by the `separator` on its edge. `overlay`: drawn over the
+ * stage card's body, so the stage title bar and the `classic` top bar stay uncovered. A right-click
+ * on the bar opens the card menu, except on an edited title. Its body is a drop target: a drop
+ * appends to the docked card, or on a docked trash moves the card there. Its tiles and layout items
+ * move with the card motion, a change of the docked card not being a move.
  */
 import { computed, type PropType, ref, useId } from "vue";
 import { DOCK_ATTR, DOCK_HEIGHT, DOCK_POSITION_ATTR, DOCK_TYPE, DOCK_WIDTH } from "@/core";

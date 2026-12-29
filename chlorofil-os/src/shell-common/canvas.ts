@@ -1,6 +1,6 @@
 /**
- * The `canvas` layout (spec 05-shell §1.7): its drawn model, and the move handles' behaviour, attached once per frame
- * by event delegation.
+ * The `canvas` layout (spec 05-shell §1.7): its drawn model, and the move handles' behaviour,
+ * attached once per frame by event delegation.
  */
 import {
   CANVAS_MAX,
@@ -48,8 +48,8 @@ interface CanvasModel {
 }
 
 /**
- * The canvas of `nodes` (the container's live non-leaf children, in order) under `options`. The frame's track counts
- * are the content's extent plus the mount's `maxCols` / `maxRows`.
+ * The canvas of `nodes` (the container's live non-leaf children, in order) under `options`. The
+ * frame's track counts are the content's extent plus the mount's `maxCols` / `maxRows`.
  */
 export function canvasModel(
   nodes: readonly CardNode[],
@@ -77,8 +77,8 @@ export function canvasModel(
 }
 
 /**
- * The options a canvas of card `ownerId` draws with: `spec`'s, with `positions` read off the card's data now, as the
- * container's view does not remount its layout for a move.
+ * The options a canvas of card `ownerId` draws with: `spec`'s, with `positions` read off the card's
+ * data now, as the container's view does not remount its layout for a move.
  */
 export function canvasOptions(
   state: WorkspaceState,
@@ -124,7 +124,10 @@ function positionText(strings: ShellStrings, x: number, y: number): string {
   return fill(strings.tilePositionText, { x: x + 1, y: y + 1 });
 }
 
-/** The move handle's attributes: a button with its position as the description; never a card drag (`data-no-drag`). */
+/**
+ * The move handle's attributes: a button with its position as the description; never a card drag
+ * (`data-no-drag`).
+ */
 export function canvasHandleAttrs(
   strings: ShellStrings,
   title: string,
@@ -162,8 +165,8 @@ interface CanvasDeps {
 }
 
 /**
- * Wires the move handles inside the canvas `frame` (by delegation, so tiles drawn later count); returns the function
- * that removes the listeners and cancels a running move.
+ * Wires the move handles inside the canvas `frame` (by delegation, so tiles drawn later count);
+ * returns the function that removes the listeners and cancels a running move.
  */
 export function attachCanvas(frame: HTMLElement, deps: CanvasDeps): () => void {
   let move: {

@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
-   * A table cell's inline editor (spec 03-views §3.2). Escape drops the draft; only a value that differs from the
-   * cell's is committed. A checkbox and a select show the cell's value again until the commit changes it, so a refused
-   * one leaves nothing behind. Keys and clicks stay in the cell.
+   * A table cell's inline editor (spec 03-views §3.2). Escape drops the draft; only a value that
+   * differs from the cell's is committed. A checkbox and a select show the cell's value again until
+   * the commit changes it, so a refused one leaves nothing behind. Keys and clicks stay in the
+   * cell.
    */
   import type { JsonValue } from "@/core";
   import { cn } from "@/lib/cn";

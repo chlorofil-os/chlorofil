@@ -1,7 +1,8 @@
 /**
- * The reorder line of card drag and drop (spec 03-views §4): where it goes, measured from the DOM, and the one overlay
- * each shell paints it on. The overlay is a manual popover in the top layer, so no tile's clipping or containing block
- * cuts it, and `pointer-events-none`, so the drag's hit testing goes through it.
+ * The reorder line of card drag and drop (spec 03-views §4): where it goes, measured from the DOM,
+ * and the one overlay each shell paints it on. The overlay is a manual popover in the top layer, so
+ * no tile's clipping or containing block cuts it, and `pointer-events-none`, so the drag's hit
+ * testing goes through it.
  */
 import type { CardId } from "@/core";
 import { parentAcross, pxOf } from "@/lib/dom";
@@ -46,8 +47,9 @@ function sibling(el: Element, prev: boolean): Element | undefined {
 }
 
 /**
- * The layout item `el` is: itself, or the outermost ancestor with the same box (a custom element hosting the tile in
- * its shadow root) or no box (`display: contents`), up to the first with siblings.
+ * The layout item `el` is: itself, or the outermost ancestor with the same box (a custom element
+ * hosting the tile in its shadow root) or no box (`display: contents`), up to the first with
+ * siblings.
  */
 function itemOf(el: Element): Element {
   const box = boxOf(el);
@@ -60,7 +62,10 @@ function itemOf(el: Element): Element {
   return item;
 }
 
-/** The reorder line of a drop on `side` of tile, icon cell or row `el`, its zones split along `axis`. */
+/**
+ * The reorder line of a drop on `side` of tile, icon cell or row `el`, its zones split along
+ * `axis`.
+ */
 export function measureLine(
   el: Element,
   id: CardId,
@@ -91,7 +96,10 @@ export function sameLine(a: ReorderLine | null, b: ReorderLine | null): boolean 
   );
 }
 
-/** Paints `line` on the overlay `el` (a `popover="manual"` element): placed and shown, or hidden with `null`. */
+/**
+ * Paints `line` on the overlay `el` (a `popover="manual"` element): placed and shown, or hidden
+ * with `null`.
+ */
 export function paintLine(el: HTMLElement, line: ReorderLine | null): void {
   const open = el.matches(":popover-open");
   if (!line) {

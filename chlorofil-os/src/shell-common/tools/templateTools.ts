@@ -6,8 +6,8 @@ import { selectTemplates } from "@/core/tools/templateTools";
 import { conforms, type JsonObject } from "@/core/jsonSchema";
 
 /**
- * The first `ui` call of `openTemplates` in `tree`, whose refusal disables the menu's entry: focusing the templates
- * card, or creating it.
+ * The first `ui` call of `openTemplates` in `tree`, whose refusal disables the menu's entry:
+ * focusing the templates card, or creating it.
  */
 export function templatesCall(tree: CardNode): {
   readonly tool: string;
@@ -20,8 +20,8 @@ export function templatesCall(tree: CardNode): {
 }
 
 /**
- * Focuses the templates card, creating it under the root first when there is none. Resolves to the refusal text of a
- * failed call, or undefined.
+ * Focuses the templates card, creating it under the root first when there is none. Resolves to the
+ * refusal text of a failed call, or undefined.
  */
 export async function openTemplates(
   registry: CommandRegistry,

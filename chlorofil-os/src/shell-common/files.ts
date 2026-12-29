@@ -5,9 +5,9 @@ import { resultText, type ShellStrings } from "./strings";
 import { notify } from "./toasts";
 
 /**
- * Runs `ui.file.add` for a `type` card under `parentId`; its refusal (a file too large, a failed upload) is a warning
- * toast. Call it from the user's gesture: the tool opens the browser's file picker before it awaits anything. `onAdded`
- * runs with the id of the card it added.
+ * Runs `ui.file.add` for a `type` card under `parentId`; its refusal (a file too large, a failed
+ * upload) is a warning toast. Call it from the user's gesture: the tool opens the browser's file
+ * picker before it awaits anything. `onAdded` runs with the id of the card it added.
  */
 export function addFromFile(
   registry: CommandRegistry,

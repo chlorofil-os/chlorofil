@@ -2,8 +2,8 @@
 import { type CardId, type CommandRegistry, DOCK_ATTR, isPlainObject } from "@/core";
 
 /**
- * On the element of a docked card's view that takes keyboard focus when the user switches to the dock, e.g. the
- * assistant's composer; without one the dock's H2 takes it.
+ * On the element of a docked card's view that takes keyboard focus when the user switches to the
+ * dock, e.g. the assistant's composer; without one the dock's H2 takes it.
  */
 export const DOCK_FOCUS_ATTR = "data-dock-focus";
 
@@ -11,11 +11,12 @@ export const DOCK_FOCUS_ATTR = "data-dock-focus";
 const VIEW_WAIT_MS = 3000;
 
 /**
- * Keyboard focus into the dock: its H2 first, then the view's `DOCK_FOCUS_ATTR` element once it is there (a lazy view
- * mounts later), and again on the element of a view that mounted anew and took the focused one out of the document
- * (React's StrictMode runs a mount's effects twice in dev), for `VIEW_WAIT_MS`, as long as focus has not moved on.
- * Starts two frames later, after the opener's own focus handling (a switcher or panel row puts focus on the stage H1 in
- * the next frame). Never while a modal dialog is open. `root`: the document, or a shell's shadow root; `id`: the docked
+ * Keyboard focus into the dock: its H2 first, then the view's `DOCK_FOCUS_ATTR` element once it is
+ * there (a lazy view mounts later), and again on the element of a view that mounted anew and took
+ * the focused one out of the document (React's StrictMode runs a mount's effects twice in dev), for
+ * `VIEW_WAIT_MS`, as long as focus has not moved on. Starts two frames later, after the opener's
+ * own focus handling (a switcher or panel row puts focus on the stage H1 in the next frame). Never
+ * while a modal dialog is open. `root`: the document, or a shell's shadow root; `id`: the docked
  * card whose dock takes it, else the first dock.
  */
 export function focusDock(root: Document | ShadowRoot = document, id?: CardId): void {
@@ -47,8 +48,9 @@ export function focusDock(root: Document | ShadowRoot = document, id?: CardId): 
 }
 
 /**
- * Keyboard focus to a card's tile on the stage as soon as the stage has rendered it (a few frames at most), after the
- * stage's own focus handling of the zoom. `find` is the shell's lookup of the tile in its own markup.
+ * Keyboard focus to a card's tile on the stage as soon as the stage has rendered it (a few frames
+ * at most), after the stage's own focus handling of the zoom. `find` is the shell's lookup of the
+ * tile in its own markup.
  */
 export function focusStageTile(find: () => HTMLElement | null): void {
   let frames = 5;
@@ -66,8 +68,9 @@ function undockedId(content: unknown): string | undefined {
 }
 
 /**
- * Keyboard focus around the dock after a `ui` call: opening the docked card and `ui.assistant.open` run `intoDock`;
- * `ui.card.undock` runs `toTile` with the card, whose tile is then back on the stage. Returns the stop.
+ * Keyboard focus around the dock after a `ui` call: opening the docked card and `ui.assistant.open`
+ * run `intoDock`; `ui.card.undock` runs `toTile` with the card, whose tile is then back on the
+ * stage. Returns the stop.
  */
 export function watchDockFocus(
   registry: CommandRegistry,

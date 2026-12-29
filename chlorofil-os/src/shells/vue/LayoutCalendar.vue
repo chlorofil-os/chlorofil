@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * The `calendar` layout (spec 03-views §3.1): a month with each card on the day of its `date`, and the count of cards
- * without one under it. An item is a drag source; a day is a drop target calling the type's `dropAction` with the ISO
- * date.
+ * The `calendar` layout (spec 03-views §3.1): a month with each card on the day of its `date`, and
+ * the count of cards without one under it. An item is a drag source; a day is a drop target calling
+ * the type's `dropAction` with the ISO date.
  */
 import { computed, type PropType, shallowRef } from "vue";
 import { type CardId, type CardLayoutOptions, summaryNow, type WorkspaceState } from "@/core";

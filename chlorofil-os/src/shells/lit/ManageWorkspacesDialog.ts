@@ -1,7 +1,7 @@
 /**
- * "Manage workspaces…" (spec 05-shell §1.2): the tenant picker, the tabs Workspaces and Members, and one row per
- * workspace. The title form replaces "New workspace…" while open and takes focus; Cancel brings the button back with
- * focus.
+ * "Manage workspaces…" (spec 05-shell §1.2): the tenant picker, the tabs Workspaces and Members,
+ * and one row per workspace. The title form replaces "New workspace…" while open and takes focus;
+ * Cancel brings the button back with focus.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";

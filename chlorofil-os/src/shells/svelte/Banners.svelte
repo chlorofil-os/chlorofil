@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The storage banner (a failed save, else a failed cache write or the size warning) and the page-hold strip (spec
-   * 05-shell §1.5, §10). Neither is dismissable.
+   * The storage banner (a failed save, else a failed cache write or the size warning) and the
+   * page-hold strip (spec 05-shell §1.5, §10). Neither is dismissable.
    */
   import { pageHoldBanner, saveFailureBanner, sizeWarningBanner } from "@/shell-common/classes";
   import { usePageHoldText, useStorageBanner } from "./banners.svelte";

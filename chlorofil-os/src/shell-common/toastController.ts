@@ -1,7 +1,8 @@
 /**
- * The toast stack's controller (spec 05-shell §5) for every shell. A toast's action is blocked while its tool refuses
- * (an Undo whose change is no longer the newest). That is re-read after every store change, every finished registry
- * call (the audit entry an Undo checks is recorded after the call's store change) and every tool list change.
+ * The toast stack's controller (spec 05-shell §5) for every shell. A toast's action is blocked
+ * while its tool refuses (an Undo whose change is no longer the newest). That is re-read after
+ * every store change, every finished registry call (the audit entry an Undo checks is recorded
+ * after the call's store change) and every tool list change.
  */
 import type { Notice, NoticeLevel } from "@/core";
 import { type Controller, createController, type ShellContext } from "./controller";

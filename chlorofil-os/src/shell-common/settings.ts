@@ -31,8 +31,8 @@ export function settingsTitle(node: CardNode): string {
 }
 
 /**
- * The fixed rows of `node`: those its type's `settingsRows` names, in its order (default all), without the number or
- * the UUID where the shell hides them.
+ * The fixed rows of `node`: those its type's `settingsRows` names, in its order (default all),
+ * without the number or the UUID where the shell hides them.
  */
 export function settingsRows(
   config: ShellConfig,

@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
-   * A child's row in a thumbnail's child preview: one Open button, or as a `table` row a `<tr>` whose title cell's Open
-   * button covers the row. The row is a drop target whose top and bottom edges reorder and whose middle nests, and a
-   * drag source while the card may move or copy.
+   * A child's row in a thumbnail's child preview: one Open button, or as a `table` row a `<tr>`
+   * whose title cell's Open button covers the row. The row is a drop target whose top and bottom
+   * edges reorder and whose middle nests, and a drag source while the card may move or copy.
    */
   import { cn } from "@/lib/cn";
   import { type ChildIcon, openChild } from "@/shell-common/childIcons";

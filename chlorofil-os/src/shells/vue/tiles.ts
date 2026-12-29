@@ -54,8 +54,8 @@ export function useCardTypesRevision(): Readonly<ShallowRef<number>> {
 }
 
 /**
- * Card `id`'s summary, read again on a store change and when card types are registered or removed (a type registered
- * after the mount gives its cards their facts).
+ * Card `id`'s summary, read again on a store change and when card types are registered or removed
+ * (a type registered after the mount gives its cards their facts).
  */
 export function useSummary(shell: VueShell, id: CardId): ComputedRef<Summary> {
   const tree = useWorkspace(shell.context.store, (state) => state.tree);
@@ -76,9 +76,9 @@ interface TileGridState {
 }
 
 /**
- * Keeps keyboard focus on the element focused inside `el` across a re-render (focus stays on a tile Alt+Shift+←/→
- * reorders): Vue's keyed diff may move the focused tile's own node, which drops its focus, so it is focused again once
- * the render is done.
+ * Keeps keyboard focus on the element focused inside `el` across a re-render (focus stays on a tile
+ * Alt+Shift+←/→ reorders): Vue's keyed diff may move the focused tile's own node, which drops its
+ * focus, so it is focused again once the render is done.
  */
 export function useKeptFocus(el: Readonly<Ref<HTMLElement | null>>): void {
   let focused: HTMLElement | null = null;
@@ -96,8 +96,8 @@ export function useKeptFocus(el: Readonly<Ref<HTMLElement | null>>): void {
 }
 
 /**
- * A grid of child tiles: the container's options over the mount's. The columns are measured on `el`, so `clamp` and
- * `fit: "row"` follow a resize.
+ * A grid of child tiles: the container's options over the mount's. The columns are measured on
+ * `el`, so `clamp` and `fit: "row"` follow a resize.
  */
 export function useTileGrid(
   shell: VueShell,
@@ -181,8 +181,8 @@ export function useTileBar(
 }
 
 /**
- * The tile resize handle's attributes for `id` at `span` in `grid`, or null when it has none; the handle element `el`
- * gets the controller's session while it is rendered.
+ * The tile resize handle's attributes for `id` at `span` in `grid`, or null when it has none; the
+ * handle element `el` gets the controller's session while it is rendered.
  */
 export function useTileResizeHandle(
   shell: VueShell,

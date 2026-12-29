@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The `tabs` layout (spec 03-views §3.1): a tab strip with Plus and a "+N" overflow, and the active child's full view
- * in the panel (a leaf's thumbnail).
+ * The `tabs` layout (spec 03-views §3.1): a tab strip with Plus and a "+N" overflow, and the active
+ * child's full view in the panel (a leaf's thumbnail).
  */
 import { computed, onBeforeUnmount, type PropType, ref, useId, watch } from "vue";
 import {

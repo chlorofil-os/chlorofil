@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The navigation panel toggle, in the stage title bar (`cards`) or the top bar (`classic`); a press on it is not
- * "outside" the overlay panel.
+ * The navigation panel toggle, in the stage title bar (`cards`) or the top bar (`classic`); a press
+ * on it is not "outside" the overlay panel.
  */
 import type { PropType } from "vue";
 import { useControllerSelect } from "@/bindings/vue";

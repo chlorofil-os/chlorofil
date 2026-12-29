@@ -27,8 +27,8 @@ export function useWorkspacesState(shell: SolidShell): Accessor<WorkspacesState 
 }
 
 /**
- * The workspace menu's entries, read again each time `opened` turns true: a refusal is the registry's answer at open,
- * not at mount.
+ * The workspace menu's entries, read again each time `opened` turns true: a refusal is the
+ * registry's answer at open, not at mount.
  */
 export function useWorkspaceMenu(
   shell: SolidShell,

@@ -1,8 +1,9 @@
 /**
- * The notification inbox's controller (spec 05-shell §5) for every shell: while the backend offers notifications, the
- * inbox follows the user's stream, each new notification enters the toast stack, and the tools that open the sheets are
- * registered. What the backend offers is read on every start and `recheck` (the capabilities arrived after load,
- * another workspace became active): the same API keeps its inbox, another one gets a new one, none turns it all off.
+ * The notification inbox's controller (spec 05-shell §5) for every shell: while the backend offers
+ * notifications, the inbox follows the user's stream, each new notification enters the toast stack,
+ * and the tools that open the sheets are registered. What the backend offers is read on every start
+ * and `recheck` (the capabilities arrived after load, another workspace became active): the same
+ * API keeps its inbox, another one gets a new one, none turns it all off.
  */
 import { selectNode, type WorkspacesHandle } from "@/core";
 import type { NotificationsApi } from "@/core/browser/services";

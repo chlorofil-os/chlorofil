@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * The Settings dialog of a card (spec 05-shell §4.4): the fixed rows, the runtime fields form while a schema
-   * applies, then the type's `views.settings` if it has one. A card that is gone draws nothing.
+   * The Settings dialog of a card (spec 05-shell §4.4): the fixed rows, the runtime fields form
+   * while a schema applies, then the type's `views.settings` if it has one. A card that is gone
+   * draws nothing.
    */
   import type { CardId } from "@/core";
   import { textButton } from "@/shell-common/dialogParts";

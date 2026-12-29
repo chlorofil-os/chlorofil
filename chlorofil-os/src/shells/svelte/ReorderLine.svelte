@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The overlay that shows where a drop beside a tile lands (reorderLine.ts), painted from the drag controller's `line`
-   * whenever it changes, without re-rendering.
+   * The overlay that shows where a drop beside a tile lands (reorderLine.ts), painted from the drag
+   * controller's `line` whenever it changes, without re-rendering.
    */
   import { onDestroy, onMount } from "svelte";
   import { controllerWatch } from "@/bindings/svelte";

@@ -1,8 +1,8 @@
 /**
- * The notification and people tools (spec 07-commands §5), made by the backend adapter's services. Every boot
- * registers them, so a card view's `ctx.call` and an app frame reach them, scoped to the card: `cardId` defaults to it,
- * another is `outsideScope`, and a cancel only reaches a pending notification about it. Without a backend the people
- * list is empty and the notify tools refuse.
+ * The notification and people tools (spec 07-commands §5), made by the backend adapter's services.
+ * Every boot registers them, so a card view's `ctx.call` and an app frame reach them, scoped to the
+ * card: `cardId` defaults to it, another is `outsideScope`, and a cancel only reaches a pending
+ * notification about it. Without a backend the people list is empty and the notify tools refuse.
  */
 import { callerKind } from "@/core/callerPolicy";
 import type { CommandRegistry, ToolEnv } from "@/core/commandTypes";
@@ -201,7 +201,9 @@ function bodyOf(args: FromSchema<typeof NOTIFY_INPUT>): NotificationCreate {
   };
 }
 
-/** True when recipients are named, else the refusal; `at` is the item of a batch, for its `details`. */
+/**
+ * True when recipients are named, else the refusal; `at` is the item of a batch, for its `details`.
+ */
 function recipientsProblem(
   recipients: FromSchema<typeof NOTIFY_INPUT>["recipients"],
   at?: number,
@@ -221,7 +223,9 @@ function resultOf(result: NotificationBatchResult): JsonObject {
   };
 }
 
-/** Registers the tools with `hooks` (null = no backend); returns one function that unregisters them. */
+/**
+ * Registers the tools with `hooks` (null = no backend); returns one function that unregisters them.
+ */
 export function registerNotifyTools(
   registry: CommandRegistry,
   hooks: NotifyToolHooks | null,

@@ -2,7 +2,10 @@ import type { CardId } from "@/core";
 import type { StageFocus } from "./stageController";
 import { focusStageHeading, focusWhenShown, tileSelector } from "./stageHeading";
 
-/** A shell's focus moves after a zoom (spec 05-shell §2.1), in the stage frame `main` and its `body`. */
+/**
+ * A shell's focus moves after a zoom (spec 05-shell §2.1), in the stage frame `main` and its
+ * `body`.
+ */
 export function stageMoves(
   main: () => HTMLElement | null | undefined,
   body: () => Element | null | undefined,

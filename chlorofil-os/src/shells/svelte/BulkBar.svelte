@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The bulk bar (spec 05-shell §4.10): the count of selected cards and the bulk items, each one registry call with
-   * the selection.
+   * The bulk bar (spec 05-shell §4.10): the count of selected cards and the bulk items, each one
+   * registry call with the selection.
    */
   import type { CardId, IconRef, WorkspaceState } from "@/core";
   import { bulkBar, bulkButton } from "@/shell-common/classes";

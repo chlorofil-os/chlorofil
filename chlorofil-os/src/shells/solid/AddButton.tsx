@@ -1,6 +1,7 @@
 /**
- * Plus (spec 05-shell §4.2). With at most one entry the card accepts now it adds it (or does nothing) without a menu;
- * with more it is a menu button listing them, and carries a menu button's ARIA only then.
+ * Plus (spec 05-shell §4.2). With at most one entry the card accepts now it adds it (or does
+ * nothing) without a menu; with more it is a menu button listing them, and carries a menu button's
+ * ARIA only then.
  *
  * @jsxImportSource solid-js
  */

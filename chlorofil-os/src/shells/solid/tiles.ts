@@ -42,8 +42,8 @@ import { cardTypesAccessor } from "./reactive";
 import type { SolidShell } from "./shell";
 
 /**
- * Card `id`'s summary, read again on a store change and when card types are registered or removed (a type registered
- * after the mount gives its cards their facts).
+ * Card `id`'s summary, read again on a store change and when card types are registered or removed
+ * (a type registered after the mount gives its cards their facts).
  */
 export function useSummary(shell: SolidShell, id: () => CardId): Accessor<Summary> {
   const tree = useWorkspace(shell.context.store, (state) => state.tree);
@@ -55,9 +55,9 @@ export function useSummary(shell: SolidShell, id: () => CardId): Accessor<Summar
 }
 
 /**
- * Keeps keyboard focus on the element focused inside `el` across a re-render of `items` (focus stays on a tile
- * Alt+Shift+←/→ reorders): Solid's `For` moves the focused tile's own node, which drops its focus, so it is focused
- * again once the render is done.
+ * Keeps keyboard focus on the element focused inside `el` across a re-render of `items` (focus
+ * stays on a tile Alt+Shift+←/→ reorders): Solid's `For` moves the focused tile's own node, which
+ * drops its focus, so it is focused again once the render is done.
  */
 export function useKeptFocus(el: () => HTMLElement | undefined, items: () => unknown): void {
   let focused: HTMLElement | null = null;
@@ -90,8 +90,8 @@ interface TileGridState {
 }
 
 /**
- * A grid of child tiles: the container's options over the mount's. The columns are measured on `el`, so `clamp` and
- * `fit: "row"` follow a resize.
+ * A grid of child tiles: the container's options over the mount's. The columns are measured on
+ * `el`, so `clamp` and `fit: "row"` follow a resize.
  */
 export function useTileGrid(
   shell: SolidShell,
@@ -189,8 +189,8 @@ export function useTileBar(shell: SolidShell, node: () => CardNode, number: () =
 }
 
 /**
- * The tile resize handle's attributes for `id` at `span` in `grid`, or null when it has none; the handle element `el`
- * gets the controller's session while it is rendered.
+ * The tile resize handle's attributes for `id` at `span` in `grid`, or null when it has none; the
+ * handle element `el` gets the controller's session while it is rendered.
  */
 export function useTileResizeHandle(
   shell: SolidShell,

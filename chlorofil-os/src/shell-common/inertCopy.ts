@@ -1,6 +1,6 @@
 /**
- * Inert copies of shell elements, for the drag snap-back and a leaving tile's exit: a copy looks like the element but
- * is no card, drop target, focus stop or custom element.
+ * Inert copies of shell elements, for the drag snap-back and a leaving tile's exit: a copy looks
+ * like the element but is no card, drop target, focus stop or custom element.
  */
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 
@@ -30,8 +30,9 @@ function standIn(el: Element, doc: Document): HTMLElement {
 }
 
 /**
- * The inert copy of `node` (none for what a copy leaves out; a slot gives its assigned nodes). Custom elements and open
- * shadow trees are copied flat: a `div` with the element's classes holding its shadow content.
+ * The inert copy of `node` (none for what a copy leaves out; a slot gives its assigned nodes).
+ * Custom elements and open shadow trees are copied flat: a `div` with the element's classes holding
+ * its shadow content.
  */
 export function inertCopy(node: Node, doc: Document): Node[] {
   if (node.nodeType === Node.TEXT_NODE) return [node.cloneNode()];

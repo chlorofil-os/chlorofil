@@ -53,8 +53,8 @@ export interface CardMenuItem {
   /** A second line under the label (a Size preset's span). */
   readonly description?: string;
   /**
-   * Choosing the item, or Right on it, opens the submenu instead of running `onSelect`; choosing one of its items
-   * closes both menus.
+   * Choosing the item, or Right on it, opens the submenu instead of running `onSelect`; choosing
+   * one of its items closes both menus.
    */
   readonly submenu?: { readonly label: string; readonly entries: readonly CardMenuEntry[] };
   /** The key of a Ctrl/Cmd chord: the shell shows its hint and `aria-keyshortcuts`. */
@@ -94,8 +94,8 @@ export interface CardMenuInput {
   /** Opened on a Pinned row: Move up / Move down. */
   readonly pinnedRow: boolean;
   /**
-   * In a shell with the dock: the card's id while it is docked in the side slot (any tab of its dock card), else null;
-   * `undefined` = no dock items.
+   * In a shell with the dock: the card's id while it is docked in the side slot (any tab of its
+   * dock card), else null; `undefined` = no dock items.
    */
   readonly docked?: CardId | null;
   /** The same for the bottom slot, in a shell with one. */
@@ -107,7 +107,10 @@ export interface CardMenuInput {
   readonly cardIdShown: boolean;
   /** For the Size submenu; absent = none. */
   readonly tiles?: TileConfig;
-  /** The active breakpoint of the grid the card's tile is in; absent = `base`. Read only with `tiles.breakpoints`. */
+  /**
+   * The active breakpoint of the grid the card's tile is in; absent = `base`. Read only with
+   * `tiles.breakpoints`.
+   */
   readonly breakpoint?: string | undefined;
 }
 
@@ -157,9 +160,10 @@ function itemMaker(registry: CommandRegistry, strings: ShellStrings): ItemMaker 
 const separator = (key: string): CardMenuEntry => ({ kind: "separator", key });
 
 /**
- * The Size submenu of `input.node` (spec 05-shell §3.1): the presets the card may take, "Reset to default" only while
- * an override exists where `tiles.storage` keeps it, and the shapes when its type has two or more. None when no preset
- * fits, the card is the root or in a bin, its type has `resizable: false`, or its parent's grid does not honour spans.
+ * The Size submenu of `input.node` (spec 05-shell §3.1): the presets the card may take, "Reset to
+ * default" only while an override exists where `tiles.storage` keeps it, and the shapes when its
+ * type has two or more. None when no preset fits, the card is the root or in a bin, its type has
+ * `resizable: false`, or its parent's grid does not honour spans.
  */
 function sizeItem(input: CardMenuInput, binned: boolean, item: ItemMaker): CardMenuEntry[] {
   const { strings, tree, node, tiles, docked } = input;
@@ -246,8 +250,9 @@ function tidy(entries: readonly CardMenuEntry[]): CardMenuEntry[] {
 }
 
 /**
- * The card menu of `input.node` (spec 05-shell §3). A refused item is disabled with the reason, or left out when the
- * card's type never allows it or says to hide it, or when the refusal is a permanent one of the card's place.
+ * The card menu of `input.node` (spec 05-shell §3). A refused item is disabled with the reason, or
+ * left out when the card's type never allows it or says to hide it, or when the refusal is a
+ * permanent one of the card's place.
  */
 export function cardMenuEntries(input: CardMenuInput, actions: CardMenuActions): CardMenuEntry[] {
   const { registry, strings, tree, node, focusId, pinned, pinnedRow, docked } = input;

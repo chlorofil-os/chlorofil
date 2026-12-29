@@ -44,8 +44,8 @@ export function fieldForm(tree: CardNode, id: CardId): readonly FieldControl[] |
 }
 
 /**
- * A control's input as the field's value (undefined = unset, an empty optional field), or the message why it is not
- * one.
+ * A control's input as the field's value (undefined = unset, an empty optional field), or the
+ * message why it is not one.
  */
 export function parseFieldInput(
   control: FieldControl,

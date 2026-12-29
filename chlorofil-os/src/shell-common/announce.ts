@@ -1,6 +1,6 @@
 /**
- * The polite live region's wording that every shell announces the same way (spec 05-shell §6.1). A shell subscribes to
- * `onToolCalled` and the store and puts the text in its own live region.
+ * The polite live region's wording that every shell announces the same way (spec 05-shell §6.1). A
+ * shell subscribes to `onToolCalled` and the store and puts the text in its own live region.
  */
 import {
   type CardId,
@@ -61,8 +61,9 @@ function movedText(tree: CardNode, strings: ShellStrings, result: ToolResult): s
 }
 
 /**
- * The live-region text of a successful bin tool, "" when there is nothing to say; undefined for any other call. A
- * delete is worded as permanent while a trash is left, since only its items can then be deleted.
+ * The live-region text of a successful bin tool, "" when there is nothing to say; undefined for any
+ * other call. A delete is worded as permanent while a trash is left, since only its items can then
+ * be deleted.
  */
 function trashText(tree: CardNode, strings: ShellStrings, tool: string, result: ToolResult) {
   const content = result.structuredContent;
@@ -91,8 +92,8 @@ function trashText(tree: CardNode, strings: ShellStrings, tool: string, result: 
 }
 
 /**
- * "Moved N cards to the trash" / "Archived N cards" / "Moved N cards to <parent>" for a trash, archive or move of more
- * than one card; "" otherwise.
+ * "Moved N cards to the trash" / "Archived N cards" / "Moved N cards to <parent>" for a trash,
+ * archive or move of more than one card; "" otherwise.
  */
 function bulkText(
   tree: CardNode,
@@ -113,8 +114,9 @@ function bulkText(
 }
 
 /**
- * What the live region says after a call with caller `ui`; "" when nothing. Creates and undos are the shell's own
- * (`undoAnnouncement`; a create moves focus instead). `tree` is the state after the call.
+ * What the live region says after a call with caller `ui`; "" when nothing. Creates and undos are
+ * the shell's own (`undoAnnouncement`; a create moves focus instead). `tree` is the state after the
+ * call.
  */
 export function toolAnnouncement(
   tree: CardNode,
@@ -147,8 +149,8 @@ export function toolAnnouncement(
 }
 
 /**
- * The title of the card an assistant call acted on: its `cardId` argument's, else that of the card its result names,
- * else the deleted card's from a delete's result.
+ * The title of the card an assistant call acted on: its `cardId` argument's, else that of the card
+ * its result names, else the deleted card's from a delete's result.
  */
 function assistantTarget(tree: CardNode, call: ToolCall): string {
   const content = call.result.structuredContent;
@@ -163,8 +165,8 @@ function assistantTarget(tree: CardNode, call: ToolCall): string {
 }
 
 /**
- * "Assistant: <tool title> <target title>" after a write the assistant made; "" for any other call. `tree` is the state
- * after the call.
+ * "Assistant: <tool title> <target title>" after a write the assistant made; "" for any other call.
+ * `tree` is the state after the call.
  */
 export function assistantAnnouncement(
   tree: CardNode,
@@ -181,7 +183,10 @@ export function assistantAnnouncement(
   }).trim();
 }
 
-/** After `workspace.undo` (any caller): "Undid <title>", or the refusal's text (`refused`, shown as a notice). */
+/**
+ * After `workspace.undo` (any caller): "Undid <title>", or the refusal's text (`refused`, shown as
+ * a notice).
+ */
 export function undoAnnouncement(
   strings: ShellStrings,
   isError: boolean,

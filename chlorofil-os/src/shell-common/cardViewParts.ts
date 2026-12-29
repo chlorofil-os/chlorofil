@@ -19,8 +19,8 @@ interface ViewNotice {
 }
 
 /**
- * The notice of an unknown type, or of invalid data in a thumbnail; null when the card has a view. At full size
- * `invalidDataView` shows invalid data.
+ * The notice of an unknown type, or of invalid data in a thumbnail; null when the card has a view.
+ * At full size `invalidDataView` shows invalid data.
  */
 export function viewNotice(
   source: ViewSource<HostSize>,

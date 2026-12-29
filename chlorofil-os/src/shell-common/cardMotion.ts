@@ -1,17 +1,19 @@
 /**
- * Card move motion (spec 05-shell §9): when the set or order of the cards a shell shows changes in place, its tiles,
- * icon cells, layout items and tree rows glide instead of jumping. FLIP: every tracked element's layout position is
- * kept (offsets, so transforms and scrolling do not count); a `MutationObserver` sees a DOM change before the frame
- * paints, and each element that stayed but moved plays a translate from its old place, on top of its own transform. An
- * element that appears fades and scales in. A leaving tile fades and scales out as an inert copy, which the shell holds
- * before the tile's content is torn down (`holdExit`); other leaving elements go at once, as the siblings closing the
- * gap show the change.
+ * Card move motion (spec 05-shell §9): when the set or order of the cards a shell shows changes in
+ * place, its tiles, icon cells, layout items and tree rows glide instead of jumping. FLIP: every
+ * tracked element's layout position is kept (offsets, so transforms and scrolling do not count); a
+ * `MutationObserver` sees a DOM change before the frame paints, and each element that stayed but
+ * moved plays a translate from its old place, on top of its own transform. An element that appears
+ * fades and scales in. A leaving tile fades and scales out as an inert copy, which the shell holds
+ * before the tile's content is torn down (`holdExit`); other leaving elements go at once, as the
+ * siblings closing the gap show the change.
  *
- * Not a move: a change of scope (the stage's focused card: a zoom replaces the content), the first render and the
- * frames that settle it, the card being dragged (the browser's drag image is its motion), more than `MAX_TRACKED`
- * elements in the scope or `MAX_MOVED` moving at once, and elements outside the viewport. A zoom can outlast the scaled
- * settle window, so changes during its view transition only update the positions, as does the paint that lifts the
- * React or Lit stage's `data-zoom-pending` tile limit.
+ * Not a move: a change of scope (the stage's focused card: a zoom replaces the content), the first
+ * render and the frames that settle it, the card being dragged (the browser's drag image is its
+ * motion), more than `MAX_TRACKED` elements in the scope or `MAX_MOVED` moving at once, and
+ * elements outside the viewport. A zoom can outlast the scaled settle window, so changes during its
+ * view transition only update the positions, as does the paint that lifts the React or Lit stage's
+ * `data-zoom-pending` tile limit.
  */
 import { CARD_ATTR, SIZE_ATTR } from "@/core";
 import { cardExitLayer } from "./classes";
@@ -26,8 +28,8 @@ export const ENTER_EASE = "ease-out";
 const ENTER_SCALE = 0.96;
 
 /**
- * After a scope change or the first attach, changes only update the positions for this long, before the motion scale:
- * the zoom's own motion is settling.
+ * After a scope change or the first attach, changes only update the positions for this long, before
+ * the motion scale: the zoom's own motion is settling.
  */
 const SETTLE_MS = 300;
 /** A key gone for less than this and back is the same element redrawn, not an entry. */
@@ -38,8 +40,8 @@ const MAX_TRACKED = 600;
 const MAX_MOVED = 150;
 
 /**
- * What the motion tracks: the shells' card frames (not view containers, `data-size`, nor inline reference tiles), the
- * tree rows, and the Web Components shell's tile elements.
+ * What the motion tracks: the shells' card frames (not view containers, `data-size`, nor inline
+ * reference tiles), the tree rows, and the Web Components shell's tile elements.
  */
 const MOTION_SELECTOR = `[${CARD_ATTR}]:not([${SIZE_ATTR}]):not([data-inline-tile]), [data-tree-id], [card-id][size="thumbnail"]`;
 
@@ -49,13 +51,16 @@ const MOTION_SCOPE_ATTR = "data-motion-scope";
 /** Marks a leaving tile's exit copy; its value is the tile's card id. */
 const CARD_EXIT_ATTR = "data-card-exit";
 
-/** Leaving tiles and their inert copies, until the scope that owned the tile plays one or the task ends. */
+/**
+ * Leaving tiles and their inert copies, until the scope that owned the tile plays one or the task
+ * ends.
+ */
 const held = new Map<Element, HTMLElement>();
 
 /**
- * Holds an inert copy of tile `el` for its exit. A shell calls it as the tile leaves the DOM, before its content is
- * torn down. The scope whose observer sees `el` removed plays the copy; one no scope claims (a zoom, a move in place)
- * is dropped after the current task.
+ * Holds an inert copy of tile `el` for its exit. A shell calls it as the tile leaves the DOM,
+ * before its content is torn down. The scope whose observer sees `el` removed plays the copy; one
+ * no scope claims (a zoom, a move in place) is dropped after the current task.
  */
 export function holdExit(el: HTMLElement): void {
   if (!motionAllowed(el)) return;
@@ -90,7 +95,10 @@ function idOf(el: Element): string {
   );
 }
 
-/** Where a tracked element was, relative to its reference; `gone` is when it left, 0 while it is there. */
+/**
+ * Where a tracked element was, relative to its reference; `gone` is when it left, 0 while it is
+ * there.
+ */
 interface Place {
   readonly x: number;
   readonly y: number;
@@ -113,13 +121,13 @@ interface Measured {
 
 interface CardMotionOptions {
   /**
-   * The element whose size change re-measures the scope and the reference of top-level positions; default `root` itself
-   * or a shadow root's host.
+   * The element whose size change re-measures the scope and the reference of top-level positions;
+   * default `root` itself or a shadow root's host.
    */
   readonly box?: HTMLElement;
   /**
-   * The scope: a change of it is not a move (the stage's focused card); default `root`'s `data-chlorofil-card`, else
-   * none.
+   * The scope: a change of it is not a move (the stage's focused card); default `root`'s
+   * `data-chlorofil-card`, else none.
    */
   readonly scope?: () => string;
 }
@@ -163,10 +171,10 @@ function inViewport(el: Element, dx = 0, dy = 0): boolean {
 }
 
 /**
- * The element that moves for tracked element `el`: a card's Open button in a table cell moves as its row, whose
- * `relative` box holds the button's row-wide overlay. A transform on the button would make it that overlay's containing
- * block and shrink the row's click target to the title cell while the motion runs. A row that is tracked itself (a
- * layout table row) keeps `el`.
+ * The element that moves for tracked element `el`: a card's Open button in a table cell moves as
+ * its row, whose `relative` box holds the button's row-wide overlay. A transform on the button
+ * would make it that overlay's containing block and shrink the row's click target to the title cell
+ * while the motion runs. A row that is tracked itself (a layout table row) keeps `el`.
  */
 function moverOf(el: HTMLElement): HTMLElement {
   const row = el.parentElement?.closest("td")?.parentElement;
@@ -182,7 +190,10 @@ function hasTracked(node: Node): boolean {
   );
 }
 
-/** Animates the card moves inside `root` (an element or a shadow root) until the returned function is called. */
+/**
+ * Animates the card moves inside `root` (an element or a shadow root) until the returned function
+ * is called.
+ */
 export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOptions = {}) {
   const box = options.box ?? (root instanceof ShadowRoot ? (root.host as HTMLElement) : root);
   const scopeOf =
@@ -196,7 +207,9 @@ export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOp
   let dragged: string | null = null;
   let frame = 0;
 
-  /** Every tracked element now, keyed by its tracked ancestor's id and its own; null when too many. */
+  /**
+   * Every tracked element now, keyed by its tracked ancestor's id and its own; null when too many.
+   */
   const measure = (): Map<string, Measured> | null => {
     const found = root.querySelectorAll<HTMLElement>(MOTION_SELECTOR);
     if (found.length > MAX_TRACKED) return null;
@@ -257,8 +270,9 @@ export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOp
   };
 
   /**
-   * Where a held tile leaving from `from` was, and the element its position is relative to; null when it is not this
-   * scope's, still shown (a redraw or a move in place), dragged, or had no place.
+   * Where a held tile leaving from `from` was, and the element its position is relative to; null
+   * when it is not this scope's, still shown (a redraw or a move in place), dragged, or had no
+   * place.
    */
   const exitPlace = (leaving: Leaving, now: Map<string, Measured>) => {
     const { el, from } = leaving;
@@ -276,8 +290,8 @@ export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOp
   };
 
   /**
-   * Shows `copy` where the tile was (`was`, relative to `ref` or the box) inside `from`, the element it left, and fades
-   * and scales it out.
+   * Shows `copy` where the tile was (`was`, relative to `ref` or the box) inside `from`, the
+   * element it left, and fades and scales it out.
    */
   const playExit = (
     copy: HTMLElement,

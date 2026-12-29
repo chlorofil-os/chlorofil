@@ -1,6 +1,6 @@
 /**
- * One generated input of a channel form: a checkbox, a select (an enum) or a typed input with its label, description
- * and error.
+ * One generated input of a channel form: a checkbox, a select (an enum) or a typed input with its
+ * label, description and error.
  *
  * @jsxImportSource solid-js
  */

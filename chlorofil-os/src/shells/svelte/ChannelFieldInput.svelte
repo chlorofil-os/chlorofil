@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * One generated input of a channel form: a checkbox, a select (an enum) or a typed input with its label, description
-   * and error.
+   * One generated input of a channel form: a checkbox, a select (an enum) or a typed input with its
+   * label, description and error.
    */
   import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
   import type { ChannelField } from "@/shell-common/notifications";

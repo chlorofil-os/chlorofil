@@ -1,6 +1,6 @@
 /**
- * What a card's toolbar, tiles, titles and menu ask of the shell (spec 05-shell §4). Every change is a registry call
- * with caller `ui`; the controller adds the flows around them.
+ * What a card's toolbar, tiles, titles and menu ask of the shell (spec 05-shell §4). Every change
+ * is a registry call with caller `ui`; the controller adds the flows around them.
  */
 import {
   type CardId,
@@ -86,45 +86,49 @@ interface CardActionsOptions<O> {
 export interface CardActions<O> {
   readonly config: ShellConfig;
   /**
-   * Why the tool would refuse the call, in the app's words, or `null` when it would accept it. A control disabled for
-   * now shows it as its tooltip and `aria-description`.
+   * Why the tool would refuse the call, in the app's words, or `null` when it would accept it. A
+   * control disabled for now shows it as its tooltip and `aria-description`.
    */
   readonly reason: (tool: string, args: JsonObject) => string | null;
   /** The code of that refusal: a permanent placement code leaves the control out (`isHidden`). */
   readonly code: (tool: string, args: JsonObject) => RefusalCode | undefined;
   readonly focus: (id: CardId) => void;
   /**
-   * Open from a tile or the card menu: `workspace.nav.focus` with `open` on the card (refused when it cannot resize),
-   * or for a link card on its target (a broken link opens itself).
+   * Open from a tile or the card menu: `workspace.nav.focus` with `open` on the card (refused when
+   * it cannot resize), or for a link card on its target (a broken link opens itself).
    */
   readonly open: (id: CardId) => void;
   /** `workspace.nav.zoomOut`, as a zoom view transition. */
   readonly zoomOut: () => void;
   /**
-   * `workspace.nav.focus` on `id` as a zoom view transition. With `change`, that runs as the zoom's focus change
-   * instead (a drag's return from a spring zoom).
+   * `workspace.nav.focus` on `id` as a zoom view transition. With `change`, that runs as the zoom's
+   * focus change instead (a drag's return from a spring zoom).
    */
   readonly navigate: ZoomTo;
   /**
-   * `workspace.card.create` of `type` (default: the parent type's default child type); the new card's tile then takes
-   * focus with its title in edit mode.
+   * `workspace.card.create` of `type` (default: the parent type's default child type); the new
+   * card's tile then takes focus with its title in edit mode.
    */
   readonly addChild: (parentId: CardId, type?: string) => void;
   /** `workspace.template.use`; the copy's tile then takes focus as for `addChild`. */
   readonly useTemplate: (templateId: CardId, parentId: CardId) => void;
-  /** `ui.file.add` of `type`: picks and uploads a file, then adds the card; a refusal is a warning toast. */
+  /**
+   * `ui.file.add` of `type`: picks and uploads a file, then adds the card; a refusal is a warning
+   * toast.
+   */
   readonly addFromFile: (parentId: CardId, type: string) => void;
   /**
-   * Plus's entry: the link picker, a file, a template or a type. `onAdded` runs with the id of the card it added, for
-   * the picker once a card is chosen; a refused or cancelled add never runs it.
+   * Plus's entry: the link picker, a file, a template or a type. `onAdded` runs with the id of the
+   * card it added, for the picker once a card is chosen; a refused or cancelled add never runs it.
    */
   readonly add: (parentId: CardId, entry: AddEntry, onAdded?: (id: CardId) => void) => void;
   readonly rename: (id: CardId, title: string) => void;
   /** `ui.card.beginRename`, after a floating navigation panel hid. */
   readonly beginRename: (id: CardId) => void;
   /**
-   * Deletes the card, or trashes it, after a confirmation when needed (spec 05-shell §4.6). `before` (a closing tab's
-   * neighbour activation) runs just before the delete, never when it is cancelled.
+   * Deletes the card, or trashes it, after a confirmation when needed (spec 05-shell §4.6).
+   * `before` (a closing tab's neighbour activation) runs just before the delete, never when it is
+   * cancelled.
    */
   readonly requestDelete: (id: CardId, before?: BeforeDelete) => void;
   /** The Empty trash dialog, then `workspace.trash.empty`. */
@@ -156,8 +160,8 @@ export interface CardActions<O> {
 
 export interface CardActionsSnapshot {
   /**
-   * Whether Share opens the Share dialog (`ui.share.open` is registered: an L4 backend); otherwise Share and the card
-   * menu copy the link.
+   * Whether Share opens the Share dialog (`ui.share.open` is registered: an L4 backend); otherwise
+   * Share and the card menu copy the link.
    */
   readonly shareOpens: boolean;
 }
@@ -165,21 +169,24 @@ export interface CardActionsSnapshot {
 /** The actions with what the shell itself calls on them. */
 export interface CardActionsController<O> extends CardActions<O>, Controller<CardActionsSnapshot> {
   /**
-   * The delete after its confirmation, then focus to the next sibling's tile, else the previous one's, else (when lost)
-   * the stage heading.
+   * The delete after its confirmation, then focus to the next sibling's tile, else the previous
+   * one's, else (when lost) the stage heading.
    */
   readonly remove: (id: CardId) => void;
-  /** `ui.card.beginRename`'s check: a title of the card is on screen, or the card was just added. */
+  /**
+   * `ui.card.beginRename`'s check: a title of the card is on screen, or the card was just added.
+   */
   readonly hasTitle: (id: CardId) => boolean;
   /**
-   * `ui.card.beginRename`'s hook: the card's title enters edit mode; a card just added whose title is not on screen yet
-   * is renamed when it is revealed. False when neither applies.
+   * `ui.card.beginRename`'s hook: the card's title enters edit mode; a card just added whose title
+   * is not on screen yet is renamed when it is revealed. False when neither applies.
    */
   readonly startRename: (id: CardId) => boolean;
   /**
-   * A finished registry call. True when it was a `ui` call of an adding tool: the card it added is revealed on the next
-   * frame when Plus or a recommended action asked for it, a rename was asked for it, or focus was lost. A lost-focus
-   * reveal moves focus only; the others also edit the title.
+   * A finished registry call. True when it was a `ui` call of an adding tool: the card it added is
+   * revealed on the next frame when Plus or a recommended action asked for it, a rename was asked
+   * for it, or focus was lost. A lost-focus reveal moves focus only; the others also edit the
+   * title.
    */
   readonly toolCalled: (call: ToolCall) => boolean;
 }
@@ -289,8 +296,9 @@ export function createCardActionsController<O>(
   };
 
   /**
-   * Focus for a card just added (spec 05-shell §4.2): its tile, with the title in edit mode when `edit`; its icon when
-   * it lies one level deeper; else the stage heading. With `tileOnly`, focus moves only to a tile.
+   * Focus for a card just added (spec 05-shell §4.2): its tile, with the title in edit mode when
+   * `edit`; its icon when it lies one level deeper; else the stage heading. With `tileOnly`, focus
+   * moves only to a tile.
    */
   const reveal = (id: CardId, edit: boolean, tileOnly: boolean) => {
     if (page.focusAdded(id)) {

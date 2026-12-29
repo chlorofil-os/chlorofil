@@ -68,8 +68,8 @@ export function tenantPicker(shell: LitShell): TemplateResult | typeof nothing {
 }
 
 /**
- * The Members tab of Manage workspaces: the scope select (tenant admins), one row per member, where a locked row says
- * why, the inline refusal and the invite form.
+ * The Members tab of Manage workspaces: the scope select (tenant admins), one row per member, where
+ * a locked row says why, the inline refusal and the invite form.
  */
 export class LitMembersPanel extends ShellElement {
   static override properties: PropertyDeclarations = {
@@ -220,8 +220,8 @@ export class LitMembersPanel extends ShellElement {
 }
 
 /**
- * The empty state while the active tenant has no workspace: a modal dialog that does not close, with the tenant picker
- * and a title field with New workspace.
+ * The empty state while the active tenant has no workspace: a modal dialog that does not close,
+ * with the tenant picker and a title field with New workspace.
  */
 export class LitEmptyTenant extends ShellElement {
   static override properties: PropertyDeclarations = {

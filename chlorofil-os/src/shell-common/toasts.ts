@@ -1,6 +1,6 @@
 /**
- * The toast stack's rules for every shell (spec 05-shell §5): what a toast announces, when it clears, its action, and
- * the shell's own notices.
+ * The toast stack's rules for every shell (spec 05-shell §5): what a toast announces, when it
+ * clears, its action, and the shell's own notices.
  */
 import {
   type CardNode,
@@ -53,8 +53,8 @@ export function dismiss(registry: CommandRegistry, id: string): void {
 }
 
 /**
- * `ui.notify` from the shell (caller `ui`), in a microtask: the shell posts from store listeners, where a registry call
- * would be re-entrant. Empty `text` posts nothing.
+ * `ui.notify` from the shell (caller `ui`), in a microtask: the shell posts from store listeners,
+ * where a registry call would be re-entrant. Empty `text` posts nothing.
  */
 export function notify(
   registry: CommandRegistry,
@@ -76,8 +76,8 @@ export interface ToastTimers {
 }
 
 /**
- * Clears each non-sticky notice `TOAST_MS` after it arrived, counting only the time it was not held; a notice gone from
- * the store loses its timer.
+ * Clears each non-sticky notice `TOAST_MS` after it arrived, counting only the time it was not
+ * held; a notice gone from the store loses its timer.
  */
 export function createToastTimers(store: WorkspaceStore, registry: CommandRegistry): ToastTimers {
   const timers = new Map<
@@ -147,9 +147,9 @@ const UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The success notice for an undoable change the UI made: the live region's sentence, and `workspace.undo` of exactly
- * that change, so the button is disabled once another change is newer. Undefined for any other call, a failed one or
- * one that logged no entry.
+ * The success notice for an undoable change the UI made: the live region's sentence, and
+ * `workspace.undo` of exactly that change, so the button is disabled once another change is newer.
+ * Undefined for any other call, a failed one or one that logged no entry.
  */
 export function undoNotice(
   tree: CardNode,
@@ -174,9 +174,9 @@ export function undoNotice(
 }
 
 /**
- * The one-shot sync notices as toasts: local edits a delete elsewhere overrode and changes the server refused, each
- * when its list changes, and each list once: a workspace keeps its last one, so a switch back to it is no new notice.
- * Returns the unsubscribe.
+ * The one-shot sync notices as toasts: local edits a delete elsewhere overrode and changes the
+ * server refused, each when its list changes, and each list once: a workspace keeps its last one,
+ * so a switch back to it is no new notice. Returns the unsubscribe.
  */
 export function watchSyncNotices(
   store: WorkspaceStore,

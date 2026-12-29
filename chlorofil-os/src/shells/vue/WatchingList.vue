@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The "Watching" list of the Notifications settings: the watched cards, each with Stop watching, after which focus goes
- * to the list's heading.
+ * The "Watching" list of the Notifications settings: the watched cards, each with Stop watching,
+ * after which focus goes to the list's heading.
  */
 import { type PropType, ref } from "vue";
 import type { NotificationsApi } from "@/core/browser/services";

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3): People, Link access, Copy link. Without
- * `actions.share` it only lists access and copies the link.
+ * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3): People, Link access, Copy
+ * link. Without `actions.share` it only lists access and copies the link.
  */
 import { type PropType, useId } from "vue";
 import type { CardId } from "@/core";

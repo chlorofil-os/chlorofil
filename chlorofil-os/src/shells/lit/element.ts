@@ -8,9 +8,9 @@ import { iconElement, type IconResolver } from "@/shell-common/dom";
 const live = new Set<ShellElement>();
 
 /**
- * A light-DOM Lit element of the shell, laid out as `display: contents` so that the DOM contract's parent and child
- * elements (spec 10-shell-conformance §3) stay what the other shells render. `flushShell` waits for it while it is
- * connected.
+ * A light-DOM Lit element of the shell, laid out as `display: contents` so that the DOM contract's
+ * parent and child elements (spec 10-shell-conformance §3) stay what the other shells render.
+ * `flushShell` waits for it while it is connected.
  */
 export class ShellElement extends LitElement {
   /** Light DOM: the page's Tailwind stylesheet applies. */
@@ -36,8 +36,8 @@ export function defineShellElement(tag: string, ctor: CustomElementConstructor):
 }
 
 /**
- * Resolves once no connected shell element has an update pending. Lit updates children after their parents, so one
- * `updateComplete` is not "rendered".
+ * Resolves once no connected shell element has an update pending. Lit updates children after their
+ * parents, so one `updateComplete` is not "rendered".
  */
 export async function flushShell(): Promise<void> {
   for (;;) {
@@ -77,8 +77,8 @@ class IconDirective extends AsyncDirective {
 }
 
 /**
- * `icon(ref, px, class, resolver)` on a `<span aria-hidden="true" class="contents">`: draws the icon into it, again
- * only when its glyph, size, class or resolver changes.
+ * `icon(ref, px, class, resolver)` on a `<span aria-hidden="true" class="contents">`: draws the
+ * icon into it, again only when its glyph, size, class or resolver changes.
  */
 export const icon = directive(IconDirective);
 
@@ -123,10 +123,11 @@ class MovedIntoDirective extends AsyncDirective {
 }
 
 /**
- * `movedInto(target, leave?)` on the inner of two `contents` wrappers: moves it into `target`, an element a card view
- * handed over, and removes it there when its part is cleared. The outer wrapper stays where Lit put it, so Lit never
- * ends a part on a moved node. `leave` runs at the clear, while the element is still on the page, and what it returns
- * runs after the removal. Both are read once.
+ * `movedInto(target, leave?)` on the inner of two `contents` wrappers: moves it into `target`, an
+ * element a card view handed over, and removes it there when its part is cleared. The outer wrapper
+ * stays where Lit put it, so Lit never ends a part on a moved node. `leave` runs at the clear,
+ * while the element is still on the page, and what it returns runs after the removal. Both are read
+ * once.
  */
 export const movedInto = directive(MovedIntoDirective);
 
@@ -158,8 +159,8 @@ class AttrsDirective extends AsyncDirective {
 }
 
 /**
- * `attrs(record)`: attributes whose names are not known to the template. One the last record had and this lacks is
- * removed.
+ * `attrs(record)`: attributes whose names are not known to the template. One the last record had
+ * and this lacks is removed.
  */
 export const attrs = directive(AttrsDirective);
 
@@ -180,7 +181,10 @@ class TextDirective extends AsyncDirective {
   }
 }
 
-/** `text(value)`: exact `textContent` on an empty element, so a template's line breaks add no whitespace. */
+/**
+ * `text(value)`: exact `textContent` on an empty element, so a template's line breaks add no
+ * whitespace.
+ */
 export const text = directive(TextDirective);
 
 let uniqueIds = 0;

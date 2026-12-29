@@ -1,6 +1,6 @@
 /**
- * What the boot (workspacesBoot.ts) is made of: its options and result, loading a workspace into a ready state, the
- * `workspace.*` tools' hooks, and the trash purge.
+ * What the boot (workspacesBoot.ts) is made of: its options and result, loading a workspace into a
+ * ready state, the `workspace.*` tools' hooks, and the trash purge.
  */
 import type { WebMcpToolsOptions } from "@/core/browser/webmcpTools";
 import {
@@ -55,21 +55,24 @@ export interface BootStorage {
 /**
  * The boot half of the public mount's options (spec 09-architecture §5.1).
  *
- * `directory`: where the workspaces are listed and stored, default the local one (`chlorofil:*` keys) or, with
- * `backend`, the backend's.
- * `backend`: a backend's base URL, workspace id and auth; each workspace is stored there and its audit log under
- * `chlorofil:audit:<workspace id>[:<principal>]`.
+ * `directory`: where the workspaces are listed and stored, default the local one (`chlorofil:*`
+ * keys) or, with `backend`, the backend's.
+ * `backend`: a backend's base URL, workspace id and auth; each workspace is stored there and its
+ * audit log under `chlorofil:audit:<workspace id>[:<principal>]`.
  * `maxLoaded`: at most this many workspaces in memory, default 5.
- * `seed`: builds the first workspace through registry calls, against a headless store and registry (the `workspace.*`,
- * `ui.*` and `card.<type>.*` tools, no audit log, so undo never removes seeded cards); the result is saved at once.
- * `rootType`: the root's card type in a new workspace, default `container`; `rootTypes`: the types a workspace's root
- * may have, default `[rootType]`. Each must be registered.
+ * `seed`: builds the first workspace through registry calls, against a headless store and registry
+ * (the `workspace.*`, `ui.*` and `card.<type>.*` tools, no audit log, so undo never removes seeded
+ * cards); the result is saved at once.
+ * `rootType`: the root's card type in a new workspace, default `container`; `rootTypes`: the types
+ * a workspace's root may have, default `[rootType]`. Each must be registered.
  * `builtInTypes: false` registers none of the built-in types, so only the app's are offered.
  * `flags`: feature flags, each off unless set.
- * `tiles`: the shell option `tiles`, whose limits and storage mode `workspace.card.setTile` enforces.
- * `confirm`: host policy pre-approving non-`ui` tool calls without a dialog (spec 07-commands §4.1).
- * `webmcpTools`: the WebMCP tools of other origins (`fromOrigins`) as `workspace.webmcp.list` / `.call`, behind the
- * user's consent; absent = none.
+ * `tiles`: the shell option `tiles`, whose limits and storage mode `workspace.card.setTile`
+ * enforces.
+ * `confirm`: host policy pre-approving non-`ui` tool calls without a dialog (spec 07-commands
+ * §4.1).
+ * `webmcpTools`: the WebMCP tools of other origins (`fromOrigins`) as `workspace.webmcp.list` /
+ * `.call`, behind the user's consent; absent = none.
  */
 export interface BootOptions {
   readonly directory?: WorkspaceDirectory;
@@ -94,11 +97,14 @@ export interface Boot {
   readonly persistence: Persistence;
   /** Trash items the purge after load removed, for the shell's announcement. */
   readonly purged: number;
-  /** Stops the hourly purge and, after a last flush, the persistence loops; the mount's unmount calls it. */
+  /**
+   * Stops the hourly purge and, after a last flush, the persistence loops; the mount's unmount
+   * calls it.
+   */
   readonly dispose: () => void;
   /**
-   * The running assistant card's parent while its turn runs, else null (then the focused card): the registry's
-   * assistant scope root (spec 08-assistant §3).
+   * The running assistant card's parent while its turn runs, else null (then the focused card): the
+   * registry's assistant scope root (spec 08-assistant §3).
    */
   readonly assistantScope: Value<CardId | null>;
   /** The directory, the root store and the switch's handles. */
@@ -109,8 +115,8 @@ export interface Boot {
 export type HistorySteps = typeof historySteps;
 
 /**
- * For a host that owns the URL (`routing="none"`): Back and Forward are never possible, so the tools and their keys
- * never move the host page.
+ * For a host that owns the URL (`routing="none"`): Back and Forward are never possible, so the
+ * tools and their keys never move the host page.
  */
 export const NO_HISTORY: HistorySteps = {
   back: () => undefined,
@@ -139,8 +145,8 @@ function clearAudit(storage: AuditStorage): boolean {
 }
 
 /**
- * The `workspace.*` tools. `linkTo` is the workspace a copied deep link names; `services` the backend's, for card
- * history and blobs.
+ * The `workspace.*` tools. `linkTo` is the workspace a copied deep link names; `services` the
+ * backend's, for card history and blobs.
  */
 export function registerTools(
   registry: CommandRegistry,
@@ -173,8 +179,8 @@ function callerOf(kind: string): CardHistoryEntry["caller"] {
 }
 
 /**
- * The backend's card history (spec 06-persistence-sync §11) as the history tools read it. A single version is looked
- * up through the pages of the card's history.
+ * The backend's card history (spec 06-persistence-sync §11) as the history tools read it. A single
+ * version is looked up through the pages of the card's history.
  */
 function serverHistoryOf(services: BackendServices): ServerHistory {
   return {
@@ -221,9 +227,9 @@ function serverHistoryOf(services: BackendServices): ServerHistory {
 }
 
 /**
- * Hands each audited call's cards and its tool, audit id and caller to the services, so their push mutations carry it
- * and the backend's activity entry keeps the tool. Only calls whose entry is in `audit`: each workspace has its own log
- * and services.
+ * Hands each audited call's cards and its tool, audit id and caller to the services, so their push
+ * mutations carry it and the backend's activity entry keeps the tool. Only calls whose entry is in
+ * `audit`: each workspace has its own log and services.
  */
 export function noteWrites(
   registry: CommandRegistry,
@@ -252,8 +258,9 @@ export async function purgeTrash(registry: CommandRegistry): Promise<number> {
 }
 
 /**
- * The purge on one workspace through a registry of its own: at load, and for the loaded ones that are not active. The
- * blobs it orphans are removed from `services`, except those the snapshots in `history` still need.
+ * The purge on one workspace through a registry of its own: at load, and for the loaded ones that
+ * are not active. The blobs it orphans are removed from `services`, except those the snapshots in
+ * `history` still need.
  */
 export function purgeStore(
   store: WorkspaceStore,
@@ -271,7 +278,10 @@ export function purgeStore(
 
 const nothing = (): undefined => undefined;
 
-/** `ui.*` hooks with no shell behind them: pins, sections and the dock state work; nothing is on screen. */
+/**
+ * `ui.*` hooks with no shell behind them: pins, sections and the dock state work; nothing is on
+ * screen.
+ */
 const HEADLESS_UI: UiToolHooks = {
   layout: DEFAULT_LAYOUT_OPTIONS,
   dock: true,
@@ -311,7 +321,10 @@ export function rootTypesOf({ rootType = DEFAULT_CARD_TYPE, rootTypes }: BootOpt
   return rootTypes && rootTypes.length > 0 ? rootTypes : [rootType];
 }
 
-/** Why the mount's root types cannot be used (one not registered, or `rootType` not among `rootTypes`), or null. */
+/**
+ * Why the mount's root types cannot be used (one not registered, or `rootType` not among
+ * `rootTypes`), or null.
+ */
 export function rootTypeProblem(options: BootOptions): string | null {
   const { rootType = DEFAULT_CARD_TYPE } = options;
   const types = rootTypesOf(options);
@@ -331,11 +344,12 @@ interface ReadyWorkspace {
 }
 
 /**
- * Loads a workspace from `storage` and makes it ready. A stored root whose type is not one of the mount's root types
- * counts as invalid stored data. A fresh workspace gets a new root and its stored audit log cleared, so undo cannot
- * bring back cards of the discarded one. With `seedFresh` the seed builds it, saved at once unless storage is
- * unreadable or the old audit log is still stored. `created`: the boot itself just made this workspace in its
- * directory, so a stored root without children is seeded too. `shell.dock: false`: a docked card is undocked.
+ * Loads a workspace from `storage` and makes it ready. A stored root whose type is not one of the
+ * mount's root types counts as invalid stored data. A fresh workspace gets a new root and its
+ * stored audit log cleared, so undo cannot bring back cards of the discarded one. With `seedFresh`
+ * the seed builds it, saved at once unless storage is unreadable or the old audit log is still
+ * stored. `created`: the boot itself just made this workspace in its directory, so a stored root
+ * without children is seeded too. `shell.dock: false`: a docked card is undocked.
  */
 export async function loadReady(
   storage: BootStorage,
@@ -390,8 +404,8 @@ export async function loadReady(
 }
 
 /**
- * Resolves once a booted workspace is ready for an application's own writes (spec 09-architecture §5.1): the caller's
- * role on the root is known, at once without access control. Never rejects.
+ * Resolves once a booted workspace is ready for an application's own writes (spec 09-architecture
+ * §5.1): the caller's role on the root is known, at once without access control. Never rejects.
  */
 export function whenReady(store: WorkspaceStore): Promise<void> {
   return new Promise((resolve) => {

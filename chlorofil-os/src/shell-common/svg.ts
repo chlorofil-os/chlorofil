@@ -1,6 +1,6 @@
 /**
- * Inline SVG icons (`IconRef` `{ svg }`), reduced to drawing elements and presentation attributes before any shell
- * draws them.
+ * Inline SVG icons (`IconRef` `{ svg }`), reduced to drawing elements and presentation attributes
+ * before any shell draws them.
  */
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
@@ -34,8 +34,9 @@ const ATTRIBUTES = new Set([
 const UNSAFE_VALUE = /url\s*\(|javascript:|data:|expression\s*\(/i;
 
 /**
- * The children of an `<svg>` root, keeping only drawing elements and presentation attributes (no scripts, links,
- * styles, event handlers, `url()` references or foreign content). "" if the markup is not an SVG document.
+ * The children of an `<svg>` root, keeping only drawing elements and presentation attributes (no
+ * scripts, links, styles, event handlers, `url()` references or foreign content). "" if the markup
+ * is not an SVG document.
  */
 export function sanitizeSvg(markup: string): string {
   const doc = new DOMParser().parseFromString(markup, "image/svg+xml");

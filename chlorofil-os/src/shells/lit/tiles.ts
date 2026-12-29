@@ -89,7 +89,10 @@ interface LeadingOptions {
   readonly danger?: boolean;
 }
 
-/** A card's type icon, number and summary badge, leading its thumbnail bar (`subtle`) and its full title bar. */
+/**
+ * A card's type icon, number and summary badge, leading its thumbnail bar (`subtle`) and its full
+ * title bar.
+ */
 export function cardLeading(
   shell: LitShell,
   tree: CardNode,
@@ -133,8 +136,8 @@ function openGlyph(shell: LitShell, title: string, cls: string): TemplateResult 
 }
 
 /**
- * One card icon, in a thumbnail and as an `item` of the `icons` layout. The whole cell is the Open button, a drop
- * target, and a drag source while the card may move or copy.
+ * One card icon, in a thumbnail and as an `item` of the `icons` layout. The whole cell is the Open
+ * button, a drop target, and a drag source while the card may move or copy.
  */
 export function iconCell(
   shell: LitShell,
@@ -201,9 +204,9 @@ export function iconCell(
 }
 
 /**
- * A child's row in a thumbnail's child preview: one Open button, or as a `table` row a `<tr>` whose title cell's Open
- * button covers the row. The row is a drop target whose top and bottom edges reorder and whose middle nests, and a drag
- * source while the card may move or copy.
+ * A child's row in a thumbnail's child preview: one Open button, or as a `table` row a `<tr>` whose
+ * title cell's Open button covers the row. The row is a drop target whose top and bottom edges
+ * reorder and whose middle nests, and a drag source while the card may move or copy.
  */
 export function previewRow(
   shell: LitShell,

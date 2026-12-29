@@ -1,7 +1,7 @@
 /**
- * The `table` layout (spec 03-views §3.1, §3.2): a multi-selectable `grid` named by the layout's owner, with a header
- * button per column that cycles its sort, and a selectable row per item. A cell's commit is one registry call; a
- * refusal posts a notice.
+ * The `table` layout (spec 03-views §3.1, §3.2): a multi-selectable `grid` named by the layout's
+ * owner, with a header button per column that cycles its sort, and a selectable row per item. A
+ * cell's commit is one registry call; a refusal posts a notice.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -190,9 +190,9 @@ export class LitLayoutTable extends ShellElement {
 }
 
 /**
- * A table cell's inline editor (spec 03-views §3.2). Escape drops the draft; only a value that differs from the cell's
- * is committed. A checkbox and a select show the cell's value again until the commit changes it, so a refused one
- * leaves nothing behind. Keys and clicks stay in the cell.
+ * A table cell's inline editor (spec 03-views §3.2). Escape drops the draft; only a value that
+ * differs from the cell's is committed. A checkbox and a select show the cell's value again until
+ * the commit changes it, so a refused one leaves nothing behind. Keys and clicks stay in the cell.
  */
 export class LitCellInput extends ShellElement {
   static override properties: PropertyDeclarations = {

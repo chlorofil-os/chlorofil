@@ -1,11 +1,12 @@
 /**
- * The stage (spec 05-shell §1.1): the focused card in the full-size frame, a `<main>` named by its H1. `leading` and
- * `trailing` are the layout's parts of the title bar, `banner` what sits under it, `overlay` what is drawn over the
- * body. A right-click on the bar opens the card menu, except on an edited title. The body is a fresh element per
- * focused card, so its zoom animation runs once per zoom. The first render of a zoom mounts only the child tiles that
- * paint, the rest two frames later. It is a drop target: a card dropped outside any tile goes last into the focused
- * card, or on the trash's body to the trash. Its tiles and layout items move with the card motion, a zoom not being a
- * move. Where focus goes after a zoom is the controller's (stageController.ts).
+ * The stage (spec 05-shell §1.1): the focused card in the full-size frame, a `<main>` named by its
+ * H1. `leading` and `trailing` are the layout's parts of the title bar, `banner` what sits under
+ * it, `overlay` what is drawn over the body. A right-click on the bar opens the card menu, except
+ * on an edited title. The body is a fresh element per focused card, so its zoom animation runs once
+ * per zoom. The first render of a zoom mounts only the child tiles that paint, the rest two frames
+ * later. It is a drop target: a card dropped outside any tile goes last into the focused card, or
+ * on the trash's body to the trash. Its tiles and layout items move with the card motion, a zoom
+ * not being a move. Where focus goes after a zoom is the controller's (stageController.ts).
  */
 import {
   html,

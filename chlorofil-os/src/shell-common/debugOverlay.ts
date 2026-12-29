@@ -1,8 +1,8 @@
 /**
- * The debug modes' drawing for every shell: while `ui.debugModes` holds `grid`, an overlay with the geometry of every
- * tile grid; while it holds `spacing`, one with the box model of the grids, their ancestors up to the stage, and the
- * tiles. Read from computed styles, so it shows whatever page CSS and options set. Checked every frame and rebuilt only
- * when a geometry changed.
+ * The debug modes' drawing for every shell: while `ui.debugModes` holds `grid`, an overlay with the
+ * geometry of every tile grid; while it holds `spacing`, one with the box model of the grids, their
+ * ancestors up to the stage, and the tiles. Read from computed styles, so it shows whatever page
+ * CSS and options set. Checked every frame and rebuilt only when a geometry changed.
  */
 import { DEBUG_MODES, type DebugMode, type WorkspaceStore } from "@/core";
 import { contentWidth, parentAcross, pxOf, queryDeep } from "@/lib/dom";
@@ -68,8 +68,8 @@ const lengths = (list: string): number[] =>
     .filter((n) => Number.isFinite(n));
 
 /**
- * The part of the viewport where `el` is visible: the viewport cut by the padding box of every ancestor that clips its
- * overflow, across shadow roots.
+ * The part of the viewport where `el` is visible: the viewport cut by the padding box of every
+ * ancestor that clips its overflow, across shadow roots.
  */
 function clipOf(el: Element): ClipRect {
   let clip = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
@@ -90,8 +90,8 @@ function clipOf(el: Element): ClipRect {
 }
 
 /**
- * `pieces` (positioned in viewport px) inside a box that clips them to `clip`, shifted into its coordinates; nothing
- * when `clip` is empty.
+ * `pieces` (positioned in viewport px) inside a box that clips them to `clip`, shifted into its
+ * coordinates; nothing when `clip` is empty.
  */
 function clipped(pieces: readonly HTMLDivElement[], clip: ClipRect): HTMLDivElement[] {
   if (clip.right <= clip.left || clip.bottom <= clip.top) return [];
@@ -116,7 +116,8 @@ const round = (n: number): number => Math.round(n * 10) / 10;
 const findGrids = (root: ParentNode) => [...queryDeep(root, "[data-tile-grid]")];
 
 /**
- * Where the tracks start within the content box: the grid's `justify-content` over the width the tracks and gaps leave.
+ * Where the tracks start within the content box: the grid's `justify-content` over the width the
+ * tracks and gaps leave.
  */
 function trackOffset(justify: string, free: number): number {
   if (free <= 0) return 0;
@@ -266,8 +267,8 @@ function measureBox(el: Element): BoxGeometry | undefined {
 }
 
 /**
- * The elements the spacing overlay shades: each tile grid and its ancestors up to the stage (the `main` card), and each
- * tile frame with its direct children.
+ * The elements the spacing overlay shades: each tile grid and its ancestors up to the stage (the
+ * `main` card), and each tile frame with its direct children.
  */
 function spacingTargets(root: ParentNode): Element[] {
   const out = new Set<Element>();
@@ -330,8 +331,8 @@ function drawBox(b: BoxGeometry): HTMLDivElement[] {
 }
 
 /**
- * An overlay of what `scan` finds under a root, each measured and drawn clipped, on a layer marked `attr`; starting it
- * returns the function that removes the layer.
+ * An overlay of what `scan` finds under a root, each measured and drawn clipped, on a layer marked
+ * `attr`; starting it returns the function that removes the layer.
  */
 const overlay =
   <G extends { readonly clip: ClipRect }>(
@@ -375,9 +376,9 @@ const OVERLAYS: Readonly<Record<DebugMode, ReturnType<typeof overlay>>> = {
   spacing: overlay("data-debug-spacing", spacingTargets, measureBox, drawBox),
 };
 /**
- * Runs the debug modes `store`'s device turns on for the shell under `root`, drawing into `parent` (where the shell's
- * styles apply), starting and stopping them as the switches change; returns the function that stops following and
- * removes what is drawn.
+ * Runs the debug modes `store`'s device turns on for the shell under `root`, drawing into `parent`
+ * (where the shell's styles apply), starting and stopping them as the switches change; returns the
+ * function that stops following and removes what is drawn.
  */
 export function followDebugModes(
   store: WorkspaceStore,

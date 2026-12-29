@@ -1,5 +1,6 @@
 /**
- * A collapsible panel section (spec 05-shell §2.3, APG disclosure); collapsed, an empty hidden tree keeps the id.
+ * A collapsible panel section (spec 05-shell §2.3, APG disclosure); collapsed, an empty hidden tree
+ * keeps the id.
  *
  * @jsxImportSource solid-js
  */

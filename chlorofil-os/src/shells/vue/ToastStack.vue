@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * The toast stack (spec 05-shell §5.1): a manual popover that joins the open modal dialog, so a toast stays usable
- * over it; its own wrapper keeps the moved stack out of Vue's sibling bookkeeping.
+ * The toast stack (spec 05-shell §5.1): a manual popover that joins the open modal dialog, so a
+ * toast stays usable over it; its own wrapper keeps the moved stack out of Vue's sibling
+ * bookkeeping.
  */
 import { type PropType, ref } from "vue";
 import { useControllerSnapshot } from "@/bindings/vue";

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The card menu (spec 05-shell §3), or the bulk menu of a selection the card heads. Closing without a choice returns
- * focus to the opener, else the stage heading.
+ * The card menu (spec 05-shell §3), or the bulk menu of a selection the card heads. Closing without
+ * a choice returns focus to the opener, else the stage heading.
  */
 import type { PropType } from "vue";
 import type { CardMenuRequest } from "@/shell-common/menuController";

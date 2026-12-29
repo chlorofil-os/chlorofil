@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * A collapsible panel section (spec 05-shell §2.3, APG disclosure); collapsed, an empty hidden tree keeps the id.
-   * The button's text is the title alone, with no whitespace around it.
+   * A collapsible panel section (spec 05-shell §2.3, APG disclosure); collapsed, an empty hidden
+   * tree keeps the id. The button's text is the title alone, with no whitespace around it.
    */
   import type { Snippet } from "svelte";
   import type { PanelSection } from "@/core";

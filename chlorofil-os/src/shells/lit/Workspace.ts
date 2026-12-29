@@ -1,9 +1,10 @@
 /**
- * The Lit shell on a booted workspace (spec 05-shell §1.2). The dock is right of the stage at ≥ 1024px, else over
- * the stage card's body. The shell model is made once per boot; the shell tools start last (and again on `capsVersion`,
- * when the backend's capabilities arrive late), and the body renders once they are registered, so no control paints
- * disabled for a tool that is not there yet. A layout switch waits a microtask, so the controllers process it before
- * the new frame renders; one that leaves nothing focused (its `[⋯]` went with the old layout) focuses the new
+ * The Lit shell on a booted workspace (spec 05-shell §1.2). The dock is right of the stage at ≥
+ * 1024px, else over the stage card's body. The shell model is made once per boot; the shell tools
+ * start last (and again on `capsVersion`, when the backend's capabilities arrive late), and the
+ * body renders once they are registered, so no control paints disabled for a tool that is not there
+ * yet. A layout switch waits a microtask, so the controllers process it before the new frame
+ * renders; one that leaves nothing focused (its `[⋯]` went with the old layout) focuses the new
  * layout's `[⋯]`.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
@@ -52,8 +53,9 @@ export class LitWorkspace extends ShellElement {
   private stopTools: (() => void) | undefined;
   private offCaps: (() => void) | undefined;
   /**
-   * The shell starts once the update that drew its root has completed: its controllers' first notifications then
-   * schedule a fresh update, not one inside `updated()` (Lit's change-in-update).
+   * The shell starts once the update that drew its root has completed: its controllers' first
+   * notifications then schedule a fresh update, not one inside `updated()` (Lit's
+   * change-in-update).
    */
   private starting = false;
 

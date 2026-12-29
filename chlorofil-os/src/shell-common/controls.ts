@@ -36,7 +36,10 @@ import { addLabel, fill, refusalText, type ShellStrings, typeLabel } from "./str
 import { typeIconRef } from "./icons";
 import { selectTemplates } from "@/core/tools/templateTools";
 
-/** Refusal codes no change of the moment lifts: a control refused with one is left out, not disabled. */
+/**
+ * Refusal codes no change of the moment lifts: a control refused with one is left out, not
+ * disabled.
+ */
 const PERMANENT: ReadonlySet<RefusalCode> = new Set<RefusalCode>([
   "notMovable",
   "cannotLeave",
@@ -48,10 +51,10 @@ const PERMANENT: ReadonlySet<RefusalCode> = new Set<RefusalCode>([
 ]);
 
 /**
- * Whether a control is left out rather than shown: always when the card's type says `never`; otherwise only while it is
- * unavailable (`reason` set), and then as the type says in `controls`, or by default when the refusal's `code` is a
- * permanent placement code or the type can never use it (Add on a type that accepts no children). The root keeps Move
- * to… and Duplicate, disabled.
+ * Whether a control is left out rather than shown: always when the card's type says `never`;
+ * otherwise only while it is unavailable (`reason` set), and then as the type says in `controls`,
+ * or by default when the refusal's `code` is a permanent placement code or the type can never use
+ * it (Add on a type that accepts no children). The root keeps Move to… and Duplicate, disabled.
  */
 export function isHidden(
   node: CardNode,
@@ -81,8 +84,8 @@ export const SYSTEM_TYPES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The registered types that may live under `node` by type, its default child type first, then in registration order.
- * Never a system type; empty for an unknown type.
+ * The registered types that may live under `node` by type, its default child type first, then in
+ * registration order. Never a system type; empty for an unknown type.
  */
 function addableTypes(node: CardNode): readonly CardTypeDef[] {
   const def = getCardType(node.type);
@@ -99,8 +102,9 @@ export const ASSISTANT_OPEN = "ui.assistant.open";
 const FILE_ADD = "ui.file.add";
 
 /**
- * Whether the shell offers new cards of `def`: a type with `assistant` only while a model provider resolves, a type
- * made from a file only with a backend. Existing cards of the type are not affected.
+ * Whether the shell offers new cards of `def`: a type with `assistant` only while a model provider
+ * resolves, a type made from a file only with a backend. Existing cards of the type are not
+ * affected.
  */
 function offersType(registry: CommandRegistry, def: CardTypeDef | undefined): boolean {
   const needs = def?.assistant ? ASSISTANT_OPEN : def?.fromFile ? FILE_ADD : undefined;
@@ -117,8 +121,9 @@ interface AddChoices {
 }
 
 /**
- * Plus on `node` (spec 05-shell §4.2): the offered types whose add is accepted now. With none left Plus is unavailable
- * with the first type's refusal, or the parent's own when no type fits it at all.
+ * Plus on `node` (spec 05-shell §4.2): the offered types whose add is accepted now. With none left
+ * Plus is unavailable with the first type's refusal, or the parent's own when no type fits it at
+ * all.
  */
 export function addChoices(registry: CommandRegistry, node: CardNode): AddChoices {
   const types: CardTypeDef[] = [];
@@ -135,9 +140,9 @@ export function addChoices(registry: CommandRegistry, node: CardNode): AddChoice
 }
 
 /**
- * Whether the tile of `id` is a drag source (spec 03-views §4): it may move (reorder among its siblings, or with none
- * move out) or be copied. So a `canMove: false` tile drags for an Alt-drop copy only and a `canCopy: false` tile for
- * moves only.
+ * Whether the tile of `id` is a drag source (spec 03-views §4): it may move (reorder among its
+ * siblings, or with none move out) or be copied. So a `canMove: false` tile drags for an Alt-drop
+ * copy only and a `canCopy: false` tile for moves only.
  */
 export function dragSource(registry: CommandRegistry, state: WorkspaceState, id: CardId): boolean {
   const { tree } = state;
@@ -156,8 +161,9 @@ export function dragSource(registry: CommandRegistry, state: WorkspaceState, id:
 }
 
 /**
- * The tool the Delete control calls for `id` (spec 05-shell §4.6): `workspace.card.trash` while the workspace has a
- * trash and `id` is neither the trash nor in it, else `workspace.card.delete` (permanent).
+ * The tool the Delete control calls for `id` (spec 05-shell §4.6): `workspace.card.trash` while the
+ * workspace has a trash and `id` is neither the trash nor in it, else `workspace.card.delete`
+ * (permanent).
  */
 export function deleteToolFor(
   tree: CardNode,
@@ -170,8 +176,9 @@ export function deleteToolFor(
 }
 
 /**
- * Whether a permanent Delete of `id` may skip its confirmation (spec 05-shell §4.6): a leaf with its type's default
- * data and no link card pointing at it. A card of an unknown type, or whose type's `defaultData()` throws, asks.
+ * Whether a permanent Delete of `id` may skip its confirmation (spec 05-shell §4.6): a leaf with
+ * its type's default data and no link card pointing at it. A card of an unknown type, or whose
+ * type's `defaultData()` throws, asks.
  */
 export function deletesWithoutAsking(tree: CardNode, id: CardId): boolean {
   const node = selectNode(tree, id);
@@ -206,8 +213,8 @@ export function refusalCode(
 }
 
 /**
- * Why Open on `node` is disabled, or `null`. The tree and the breadcrumb call the tool without `open`, so they reach
- * any card, root included.
+ * Why Open on `node` is disabled, or `null`. The tree and the breadcrumb call the tool without
+ * `open`, so they reach any card, root included.
  */
 export function openRefusal(
   node: CardNode,
@@ -216,14 +223,17 @@ export function openRefusal(
   return reason("workspace.nav.focus", { cardId: node.id, open: true });
 }
 
-/** What Open on card `id` shows: a link card's target, else the card itself; undefined when neither is in the tree. */
+/**
+ * What Open on card `id` shows: a link card's target, else the card itself; undefined when neither
+ * is in the tree.
+ */
 function openTarget(tree: CardNode, id: CardId): CardNode | undefined {
   return resolveLink(tree, id) ?? selectNode(tree, id);
 }
 
 /**
- * The `workspace.nav.focus` arguments of Open on card `id`: the card itself with `open` (refused when it cannot
- * resize), a link card's target without.
+ * The `workspace.nav.focus` arguments of Open on card `id`: the card itself with `open` (refused
+ * when it cannot resize), a link card's target without.
  */
 export function openArgs(tree: CardNode, id: CardId): JsonObject | undefined {
   const target = openTarget(tree, id);
@@ -250,7 +260,10 @@ interface ToolbarModel {
   readonly last: ToolbarControl;
 }
 
-/** The toolbar of `node` at `size` (spec 05-shell §4.1). `shareTool` is what Share calls: `ui.share.open` at L4. */
+/**
+ * The toolbar of `node` at `size` (spec 05-shell §4.1). `shareTool` is what Share calls:
+ * `ui.share.open` at L4.
+ */
 export function toolbarModel(
   registry: CommandRegistry,
   strings: ShellStrings,
@@ -313,9 +326,9 @@ export function templateChoices(
 }
 
 /**
- * Plus's entries on `node` (spec 05-shell §4.2): those of `types` accepted now, then the templates that may arrive
- * there (`tree` is the workspace, for its templates card). With at most one entry, Plus runs it (or does nothing)
- * without a menu.
+ * Plus's entries on `node` (spec 05-shell §4.2): those of `types` accepted now, then the templates
+ * that may arrive there (`tree` is the workspace, for its templates card). With at most one entry,
+ * Plus runs it (or does nothing) without a menu.
  */
 export function addEntries(
   registry: CommandRegistry,

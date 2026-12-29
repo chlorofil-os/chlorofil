@@ -1,6 +1,6 @@
 /**
- * The "Watching" list of the Notifications settings: the watched cards, each with Stop watching, after which focus goes
- * to the list's heading.
+ * The "Watching" list of the Notifications settings: the watched cards, each with Stop watching,
+ * after which focus goes to the list's heading.
  *
  * @jsxImportSource solid-js
  */

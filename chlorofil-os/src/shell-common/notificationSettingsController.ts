@@ -1,7 +1,7 @@
 /**
- * The Notifications settings sheet (spec 05-shell §5) over the adapter's notifications API: the preferences, push on
- * this device, the status and failure lines, and the cards the user watches. Its channel lists are
- * channelsController.ts's.
+ * The Notifications settings sheet (spec 05-shell §5) over the adapter's notifications API: the
+ * preferences, push on this device, the status and failure lines, and the cards the user watches.
+ * Its channel lists are channelsController.ts's.
  */
 import { messageOf, ROOT_ID, type Role, selectRole } from "@/core";
 import { subscribePush, unsubscribePush } from "@/core/browser/push";

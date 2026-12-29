@@ -1,15 +1,17 @@
 /**
- * Zoom as a view transition (spec 02-card-types §1 "Motion"). The element zoomed from (the tile, or the stage body on
- * a zoom out) and the one zoomed to share `view-transition-name: chlorofil-zoom`, so the tile morphs into the stage and
- * back. The stage end is the body under the title bar, which stays in place.
+ * Zoom as a view transition (spec 02-card-types §1 "Motion"). The element zoomed from (the tile, or
+ * the stage body on a zoom out) and the one zoomed to share `view-transition-name: chlorofil-zoom`,
+ * so the tile morphs into the stage and back. The stage end is the body under the title bar, which
+ * stays in place.
  *
- * A document transition sees no names inside shadow trees, so the Web Components shell passes a `scope` (an element in
- * the same shadow tree as both, connected throughout) and the transition is that element's
- * (`Element.startViewTransition`). Times and curves are set on the transition's animations themselves, so no document
- * stylesheet is needed.
+ * A document transition sees no names inside shadow trees, so the Web Components shell passes a
+ * `scope` (an element in the same shadow tree as both, connected throughout) and the transition is
+ * that element's (`Element.startViewTransition`). Times and curves are set on the transition's
+ * animations themselves, so no document stylesheet is needed.
  *
- * Without support, or without motion, the focus changes at once and the stage body plays the `zoomMotion` keyframes;
- * `zoomTransitionRunning()` tells the stage to skip them while a transition applies its change.
+ * Without support, or without motion, the focus changes at once and the stage body plays the
+ * `zoomMotion` keyframes; `zoomTransitionRunning()` tells the stage to skip them while a transition
+ * applies its change.
  */
 import type { CardNode } from "@/core";
 import { motionScale, reducedMotion } from "./motion";
@@ -18,11 +20,12 @@ import { zoomDirection, zoomOutTile } from "./stageHeading";
 const ZOOM_TRANSITION_NAME = "chlorofil-zoom";
 
 /**
- * Marks shell chrome that shows the focused card outside the stage body (a title bar, the panel) with a key. During a
- * zoom each marked part is its own layer that swaps from the old state to the new in one frame, instead of riding the
- * page snapshot (held to the end of a zoom in). One element per key. Inside an element-scoped transition it must be the
- * same node, with a layout box, before and after the update (a removed named element aborts the transition), so a shell
- * that redraws its frame there keeps the marked node and refills it.
+ * Marks shell chrome that shows the focused card outside the stage body (a title bar, the panel)
+ * with a key. During a zoom each marked part is its own layer that swaps from the old state to the
+ * new in one frame, instead of riding the page snapshot (held to the end of a zoom in). One element
+ * per key. Inside an element-scoped transition it must be the same node, with a layout box, before
+ * and after the update (a removed named element aborts the transition), so a shell that redraws its
+ * frame there keeps the marked node and refills it.
  */
 export const ZOOM_SWAP_ATTR = "data-zoom-swap";
 
@@ -40,9 +43,9 @@ function swapParts(owner: Element | Document): Map<string, Element> {
 const swapName = (key: string): string => `chlorofil-swap-${key}`;
 
 /**
- * A zoom in's reveal, as shares of its time: the tile's image fades out by `ZOOM_IN_OLD_GONE` while the card keeps
- * growing as a solid surface; the stage's image fades in from `ZOOM_IN_NEW_FROM` to `ZOOM_IN_NEW_SHOWN`; the marked
- * chrome swaps at `ZOOM_IN_SWAP`.
+ * A zoom in's reveal, as shares of its time: the tile's image fades out by `ZOOM_IN_OLD_GONE` while
+ * the card keeps growing as a solid surface; the stage's image fades in from `ZOOM_IN_NEW_FROM` to
+ * `ZOOM_IN_NEW_SHOWN`; the marked chrome swaps at `ZOOM_IN_SWAP`.
  */
 const ZOOM_IN_OLD_GONE = 0.2;
 const ZOOM_IN_NEW_FROM = 0.12;
@@ -54,21 +57,21 @@ export const ZOOM_MS = 220;
 export const ZOOM_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
 
 /**
- * A zoom in from a tile: a longer duration and a curve that starts moving at once without the front-loaded jump of
- * `ZOOM_EASE`, so the card is seen to grow.
+ * A zoom in from a tile: a longer duration and a curve that starts moving at once without the
+ * front-loaded jump of `ZOOM_EASE`, so the card is seen to grow.
  */
 const ZOOM_IN_MS = 320;
 const ZOOM_IN_EASE = "cubic-bezier(0.2, 0, 0, 1)";
 
 /**
- * Tasks to wait, after the focus change, for the zoom's target to appear: a shell may mount the new stage's tiles a
- * task after the change.
+ * Tasks to wait, after the focus change, for the zoom's target to appear: a shell may mount the new
+ * stage's tiles a task after the change.
  */
 const TARGET_TASKS = 5;
 
 /**
- * `to()` once it finds an element, waiting on tasks (rendering is paused during a transition's update, so no frames
- * run) for at most `TARGET_TASKS`.
+ * `to()` once it finds an element, waiting on tasks (rendering is paused during a transition's
+ * update, so no frames run) for at most `TARGET_TASKS`.
  */
 async function targetOf(to: () => Element | null | undefined): Promise<Element | null | undefined> {
   let el = to();
@@ -94,9 +97,10 @@ let running = 0;
 const waiting = new Set<ViewTransitionLike>();
 
 /**
- * Makes every zoom that still waits apply its focus change now, without its animation; one that has applied it plays
- * on. The page takes input while a scoped zoom waits, so what acts on the focused card (the quick switcher's commands)
- * calls this as it opens, or it would act on the card being left.
+ * Makes every zoom that still waits apply its focus change now, without its animation; one that has
+ * applied it plays on. The page takes input while a scoped zoom waits, so what acts on the focused
+ * card (the quick switcher's commands) calls this as it opens, or it would act on the card being
+ * left.
  */
 export function landZooms(): void {
   for (const transition of [...waiting]) transition.skipTransition();
@@ -106,7 +110,8 @@ export function landZooms(): void {
 const playing = new Set<Promise<void>>();
 
 /**
- * Resolves once every zoom view transition playing now has finished: a view transition covers the page until it ends.
+ * Resolves once every zoom view transition playing now has finished: a view transition covers the
+ * page until it ends.
  */
 export async function zoomSettled(): Promise<void> {
   await Promise.allSettled([...playing]);
@@ -168,8 +173,9 @@ const CORNERS = [
 ] as const;
 
 /**
- * The corner radii `el` is seen with: its own, or where it has none and sits flush in that corner of its nearest
- * clipping ancestor (the stage body in the rounded stage frame), the ancestor's radius inside its border.
+ * The corner radii `el` is seen with: its own, or where it has none and sits flush in that corner
+ * of its nearest clipping ancestor (the stage body in the rounded stage frame), the ancestor's
+ * radius inside its border.
  */
 function cornersOf(el: Element): string {
   const box = el.getBoundingClientRect();
@@ -197,8 +203,8 @@ const clear = (color: string): boolean =>
   color === "transparent" || /[,/]\s*0\)$/.test(color.replace(/\s+\)/, ")"));
 
 /**
- * The element that paints end `el`: `el` itself, or, while it paints nothing, its child (light or shadow) that fills
- * the same box, as the `<chlorofil-card>` host whose `<article>` draws the tile.
+ * The element that paints end `el`: `el` itself, or, while it paints nothing, its child (light or
+ * shadow) that fills the same box, as the `<chlorofil-card>` host whose `<article>` draws the tile.
  */
 function paintedOf(el: Element): Element {
   let at = el;
@@ -222,10 +228,11 @@ function paintedOf(el: Element): Element {
 }
 
 /**
- * The moving card's look at end `el`, so it starts as the tile it was and arrives as the stage it becomes: the
- * `--chlorofil-zoom-surface` (a fill) and `--chlorofil-zoom-edge` (a `box-shadow`) `el` inherits; unset, the background
- * and border of the element that paints it. Read from the ends because the transition's pseudo-elements hang off the
- * document element (or the scope), outside the mount's container where an app sets them.
+ * The moving card's look at end `el`, so it starts as the tile it was and arrives as the stage it
+ * becomes: the `--chlorofil-zoom-surface` (a fill) and `--chlorofil-zoom-edge` (a `box-shadow`)
+ * `el` inherits; unset, the background and border of the element that paints it. Read from the ends
+ * because the transition's pseudo-elements hang off the document element (or the scope), outside
+ * the mount's container where an app sets them.
  */
 function zoomLook(el: Element | null | undefined): ZoomLook {
   if (!el) return { surface: "hsl(var(--card))", edge: "none", radius: "0px" };
@@ -244,8 +251,8 @@ function zoomLook(el: Element | null | undefined): ZoomLook {
 }
 
 /**
- * The shared element's group at `box`, on a solid surface with the look of that end, so the morph reads as one card
- * growing or shrinking, not two snapshots fading.
+ * The shared element's group at `box`, on a solid surface with the look of that end, so the morph
+ * reads as one card growing or shrinking, not two snapshots fading.
  */
 const placed = (box: Box, look: ZoomLook): Keyframe => ({
   transform: `translate(${String(box.left)}px, ${String(box.top)}px)`,
@@ -261,12 +268,13 @@ const placed = (box: Box, look: ZoomLook): Keyframe => ({
 const held = (opacity: number): Keyframe[] => [{ opacity }, { opacity }];
 
 /**
- * Sets every view-transition animation of `owner` to the zoom's time and makes only the shared element move, from one
- * end's box and look to the other's. The page snapshot does not cross-fade: a zoom in keeps the page left on screen
- * until the grown tile covers it, a zoom out shows the page arrived at under the shrinking frame. A zoom in draws the
- * stage's image unscaled from its top-left corner, so it never shows stretched; the marked chrome (`swaps`) swaps in
- * one frame. With both ends the same box (a jump) the images slide by `slide` across the box, which clips them, or
- * cross-fade without it.
+ * Sets every view-transition animation of `owner` to the zoom's time and makes only the shared
+ * element move, from one end's box and look to the other's. The page snapshot does not cross-fade:
+ * a zoom in keeps the page left on screen until the grown tile covers it, a zoom out shows the page
+ * arrived at under the shrinking frame. A zoom in draws the stage's image unscaled from its
+ * top-left corner, so it never shows stretched; the marked chrome (`swaps`) swaps in one frame.
+ * With both ends the same box (a jump) the images slide by `slide` across the box, which clips
+ * them, or cross-fade without it.
  */
 function retime(
   owner: Element | Document,
@@ -375,8 +383,8 @@ function retime(
 }
 
 /**
- * Whether both ends of a zoom are the same box (within a pixel): a jump to a card with no tile on the stage runs from
- * the stage body to the stage body.
+ * Whether both ends of a zoom are the same box (within a pixel): a jump to a card with no tile on
+ * the stage runs from the stage body to the stage body.
  */
 function sameBox(a: Box | null, b: Box | null): boolean {
   if (!a || !b) return false;
@@ -389,10 +397,10 @@ function sameBox(a: Box | null, b: Box | null): boolean {
 }
 
 /**
- * When the images of a zoom out show, as shares of its time: the old one is gone by `OLD_GONE`, before the box (eased
- * out, so most of its change is early) has resized much; the new one fades in from `NEW_FROM` to `NEW_SHOWN`, once the
- * box is all but at its end. Between them only the solid surface moves, so neither image shows stretched to the other's
- * box.
+ * When the images of a zoom out show, as shares of its time: the old one is gone by `OLD_GONE`,
+ * before the box (eased out, so most of its change is early) has resized much; the new one fades in
+ * from `NEW_FROM` to `NEW_SHOWN`, once the box is all but at its end. Between them only the solid
+ * surface moves, so neither image shows stretched to the other's box.
  */
 const OLD_GONE = 0.05;
 const NEW_FROM = 0.5;
@@ -408,10 +416,11 @@ interface ZoomCapture {
 const capturing = new Map<Element, Promise<void>>();
 
 /**
- * The old-state elements inside `within` (same tree) of the scoped zooms whose capture is not done yet. Chromium runs
- * an element-scoped transition's update once the old capture is committed, before the compositor reports it done, and
- * does not pause rendering meanwhile: an old-state element without a layout box in that window aborts the transition
- * ("Prepaint layout check failed"). A shell whose focus change removes the subtree holding one moves it to a kept,
+ * The old-state elements inside `within` (same tree) of the scoped zooms whose capture is not done
+ * yet. Chromium runs an element-scoped transition's update once the old capture is committed,
+ * before the compositor reports it done, and does not pause rendering meanwhile: an old-state
+ * element without a layout box in that window aborts the transition ("Prepaint layout check
+ * failed"). A shell whose focus change removes the subtree holding one moves it to a kept,
  * invisible place first and removes it once `done` settles.
  */
 export function zoomCaptures(within: Node): ZoomCapture[] {
@@ -421,11 +430,12 @@ export function zoomCaptures(within: Node): ZoomCapture[] {
 }
 
 /**
- * Runs `update` (the focus change; it must apply its DOM change before it returns or settles) as a zoom from `from()`
- * to `to()`, or directly when view transitions are not supported or motion is off. The transition is `scope()`'s, else
- * the document's. A transition skips `update` when `stale()` says the change no longer applies (the focus moved
- * meanwhile: the later navigation wins). `slide` (from `zoomEnds`) makes a jump between equal boxes slide. Returns
- * whether a view transition ran.
+ * Runs `update` (the focus change; it must apply its DOM change before it returns or settles) as a
+ * zoom from `from()` to `to()`, or directly when view transitions are not supported or motion is
+ * off. The transition is `scope()`'s, else the document's. A transition skips `update` when
+ * `stale()` says the change no longer applies (the focus moved meanwhile: the later navigation
+ * wins). `slide` (from `zoomEnds`) makes a jump between equal boxes slide. Returns whether a view
+ * transition ran.
  */
 export function zoomTransition(
   update: () => void | Promise<void>,
@@ -523,10 +533,10 @@ interface ZoomLookup {
 }
 
 /**
- * The ends of a focus change from `left` to `target` as a zoom (spec 02-card-types §1 "Motion"): to an ancestor, from
- * the stage to the tile of the card on the path left; to any other card, from its tile, else from the stage, to the
- * stage. Null when the stage does not change: `target` is the stage card, or the `docked` card, which opens in the
- * dock.
+ * The ends of a focus change from `left` to `target` as a zoom (spec 02-card-types §1 "Motion"): to
+ * an ancestor, from the stage to the tile of the card on the path left; to any other card, from its
+ * tile, else from the stage, to the stage. Null when the stage does not change: `target` is the
+ * stage card, or the `docked` card, which opens in the dock.
  */
 export function zoomEnds(
   tree: CardNode,
@@ -556,12 +566,15 @@ export function zoomEnds(
   return { from: () => tile(target) ?? stage(), to: stage, ...(slide ? { slide } : {}) };
 }
 
-/** Which way a jump slides: 1 to a card later in tree order (in from the right), -1 to an earlier one. */
+/**
+ * Which way a jump slides: 1 to a card later in tree order (in from the right), -1 to an earlier
+ * one.
+ */
 type SlideStep = 1 | -1;
 
 /**
- * The step from `left` to `target` in tree order (depth first, as the Cards tree lists them); null when either is not
- * in the tree or they are the same card.
+ * The step from `left` to `target` in tree order (depth first, as the Cards tree lists them); null
+ * when either is not in the tree or they are the same card.
  */
 function slideStep(tree: CardNode, target: string, left: string): SlideStep | null {
   let from = -1;

@@ -1,7 +1,8 @@
 /**
- * Public mount of the Svelte shell (spec 09-architecture §5), shipped in `@chlorofil-os/svelte`, with the host API of
- * builtins/hostApi.ts. The shell draws icons from the host's SVG markup, so the package carries no icon library; its
- * `./icons` export holds that markup for the names the shells draw.
+ * Public mount of the Svelte shell (spec 09-architecture §5), shipped in `@chlorofil-os/svelte`,
+ * with the host API of builtins/hostApi.ts. The shell draws icons from the host's SVG markup, so
+ * the package carries no icon library; its `./icons` export holds that markup for the names the
+ * shells draw.
  */
 import { mount, unmount } from "svelte";
 import { registerTypesFor } from "@/builtins/register";
@@ -25,8 +26,8 @@ export type SvelteMountOptions = MountOptions & {
 };
 
 /**
- * Boots a workspace and renders the Svelte shell into `element` as its own Svelte root; returns its handle, whose
- * `unmount()` unmounts the root. Register the app's card types before calling it.
+ * Boots a workspace and renders the Svelte shell into `element` as its own Svelte root; returns its
+ * handle, whose `unmount()` unmounts the root. Register the app's card types before calling it.
  */
 export function mountChlorofilSvelte(
   element: HTMLElement,

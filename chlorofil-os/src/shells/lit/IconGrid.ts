@@ -1,6 +1,6 @@
 /**
- * What `ctx.mountChildIcons` renders: the children that fit a thumbnail as icon cells, `list` rows or a `table`, as the
- * parent's type says (`childPreview`), then "+N more".
+ * What `ctx.mountChildIcons` renders: the children that fit a thumbnail as icon cells, `list` rows
+ * or a `table`, as the parent's type says (`childPreview`), then "+N more".
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

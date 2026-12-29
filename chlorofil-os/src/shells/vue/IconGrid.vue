@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * What `ctx.mountChildIcons` renders: the children that fit a thumbnail as icon cells, `list` rows or a `table`, as the
- * parent's type says (`childPreview`), then "+N more".
+ * What `ctx.mountChildIcons` renders: the children that fit a thumbnail as icon cells, `list` rows
+ * or a `table`, as the parent's type says (`childPreview`), then "+N more".
  */
 import type { PropType } from "vue";
 import type { CardNode, ThumbnailSize, TileBox } from "@/core";

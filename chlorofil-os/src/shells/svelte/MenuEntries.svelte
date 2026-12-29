@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * A menu's entries as `PopupMenu` draws them (spec 05-shell §3.2). Items are buttons out of the tab order; the
-   * menu's keys and clicks are its own.
+   * A menu's entries as `PopupMenu` draws them (spec 05-shell §3.2). Items are buttons out of the
+   * tab order; the menu's keys and clicks are its own.
    */
   import { cn } from "@/lib/cn";
   import {

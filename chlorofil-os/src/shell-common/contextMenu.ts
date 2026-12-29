@@ -28,9 +28,10 @@ const pointerOf = (event: PointerEvent): PressPointer => ({
 });
 
 /**
- * Opens the menu of card `id()` from the element the handlers are bound to (spec 05-shell §3): on right-click,
- * Shift+F10 or the ContextMenu key, and long-press (the click after it is swallowed). Text fields and the breadcrumb
- * keep the browser's menu. The element is the opener, where focus returns.
+ * Opens the menu of card `id()` from the element the handlers are bound to (spec 05-shell §3): on
+ * right-click, Shift+F10 or the ContextMenu key, and long-press (the click after it is swallowed).
+ * Text fields and the breadcrumb keep the browser's menu. The element is the opener, where focus
+ * returns.
  */
 export function cardMenuEvents(
   actions: Pick<CardActionsController<HTMLElement>, "openMenu">,

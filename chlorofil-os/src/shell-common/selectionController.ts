@@ -1,7 +1,7 @@
 /**
- * Selection's controllers (spec 03-views §3.3, 05-shell §2.3), on the rules of selection.ts: one layout's selection
- * and roving tab stop, and the Cards tree's selection. A shell only forwards its pointer and key events and focuses the
- * item it is told to.
+ * Selection's controllers (spec 03-views §3.3, 05-shell §2.3), on the rules of selection.ts: one
+ * layout's selection and roving tab stop, and the Cards tree's selection. A shell only forwards its
+ * pointer and key events and focuses the item it is told to.
  */
 import type { CardId, TreeRow, WorkspaceState } from "@/core";
 import { type Controller, createController, follow, type ShellContext } from "./controller";
@@ -39,8 +39,8 @@ export interface ItemKey extends ItemPress {
 }
 
 /**
- * What a key on an item asks of the shell: `focus` the item `id` (↑/↓ moved the tab stop to it), `open` the item
- * (Enter), or nothing more (`handled`). Undefined: the key is not the selection's.
+ * What a key on an item asks of the shell: `focus` the item `id` (↑/↓ moved the tab stop to it),
+ * `open` the item (Enter), or nothing more (`handled`). Undefined: the key is not the selection's.
  */
 export type ItemKeyOutcome =
   | { readonly kind: "focus"; readonly id: CardId }
@@ -54,14 +54,15 @@ export interface SelectionController extends Controller<SelectionSnapshot> {
   /** Applies `gesture` on `id` among `ordered`. */
   readonly select: (ordered: readonly CardId[], id: CardId, gesture: SelectGesture) => void;
   /**
-   * A click on item `id`: Ctrl/Cmd toggles, Shift extends from the anchor; the item takes the tab stop. False for a
-   * plain click, which is the shell's (it opens the item). True: the shell cancels the click so the item does not see
-   * it.
+   * A click on item `id`: Ctrl/Cmd toggles, Shift extends from the anchor; the item takes the tab
+   * stop. False for a plain click, which is the shell's (it opens the item). True: the shell
+   * cancels the click so the item does not see it.
    */
   readonly press: (ordered: readonly CardId[], id: CardId, press: ItemPress) => boolean;
   /**
-   * A key on item `id`: ↑/↓ move the tab stop (Shift+↑/↓ also extend the selection to the item moved to), Space
-   * toggles, Enter opens, Escape clears a selection among `ordered`. Alt, Ctrl and Cmd chords are not the selection's.
+   * A key on item `id`: ↑/↓ move the tab stop (Shift+↑/↓ also extend the selection to the item
+   * moved to), Space toggles, Enter opens, Escape clears a selection among `ordered`. Alt, Ctrl and
+   * Cmd chords are not the selection's.
    */
   readonly key: (ordered: readonly CardId[], id: CardId, key: ItemKey) => ItemKeyOutcome;
 }
@@ -82,8 +83,8 @@ export function selectionView(
 const selectionOf = (state: WorkspaceState): readonly CardId[] => state.ui.selection ?? NONE;
 
 /**
- * A layout's selection controller. While started its snapshot follows `ui.selection`; the intent methods read the store
- * as they run, so they work before `start` too.
+ * A layout's selection controller. While started its snapshot follows `ui.selection`; the intent
+ * methods read the store as they run, so they work before `start` too.
  */
 export function createSelectionController(shell: SelectionShell): SelectionController {
   const { controller, state } = createController<SelectionSnapshot>(
@@ -155,9 +156,10 @@ export function selectRow(
 }
 
 /**
- * Shift+↑/↓ on the tree row `row`: the sibling row `step` away joins the selection, and the row itself first when
- * it was not selected. `moveTo` gives the sibling the tree's tab stop and focus before the range is applied, so the
- * tree redraws with it. Nothing happens without a sibling that way.
+ * Shift+↑/↓ on the tree row `row`: the sibling row `step` away joins the selection, and the row
+ * itself first when it was not selected. `moveTo` gives the sibling the tree's tab stop and focus
+ * before the range is applied, so the tree redraws with it. Nothing happens without a sibling that
+ * way.
  */
 export function extendRowSelection(
   shell: SelectionShell,

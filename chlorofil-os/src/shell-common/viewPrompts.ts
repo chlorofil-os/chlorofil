@@ -1,7 +1,7 @@
 /**
- * The shells' side of `ctx.confirm` and `ctx.pick` (spec 03-views §1.7): one open prompt per kind and view mount,
- * settled once, with the user's answer, or with the fallback when the view unmounts (its signal aborts) or asks again
- * before the answer.
+ * The shells' side of `ctx.confirm` and `ctx.pick` (spec 03-views §1.7): one open prompt per kind
+ * and view mount, settled once, with the user's answer, or with the fallback when the view unmounts
+ * (its signal aborts) or asks again before the answer.
  */
 import type { ConfirmOptions, PickOptions } from "@/core";
 import type { ShellStrings } from "./strings";
@@ -12,8 +12,8 @@ type ShowPrompt<T> = (answer: (value: T) => void) => () => void;
 /** A view mount's slot for one kind of prompt. */
 interface PromptSlot<T> {
   /**
-   * Answers the open prompt with the fallback, then shows the new one; resolves with its answer, or the fallback once
-   * `signal` aborts (the prompt is hidden then).
+   * Answers the open prompt with the fallback, then shows the new one; resolves with its answer, or
+   * the fallback once `signal` aborts (the prompt is hidden then).
    */
   readonly open: (signal: AbortSignal, show: ShowPrompt<T>) => Promise<T>;
 }

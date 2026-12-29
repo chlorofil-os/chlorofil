@@ -16,9 +16,10 @@ import {
 export type DropZone = "before" | "after" | "nest";
 
 /**
- * What the pointer is over: a thumbnail, icon or placeholder `tile` (edges reorder, middle nests); a `crumb` (append,
- * ring); the `stage` body (append, no ring: the empty grid area); the `dock` body (append, ring). The trash's tile,
- * stage body and dock body are one zone that soft-deletes; a crumb of the trash only appends.
+ * What the pointer is over: a thumbnail, icon or placeholder `tile` (edges reorder, middle nests);
+ * a `crumb` (append, ring); the `stage` body (append, no ring: the empty grid area); the `dock`
+ * body (append, ring). The trash's tile, stage body and dock body are one zone that soft-deletes; a
+ * crumb of the trash only appends.
  */
 export type DropTarget = "tile" | "crumb" | "stage" | "dock";
 
@@ -39,7 +40,8 @@ export interface DropPlan {
 }
 
 /**
- * The axis a tile's edge zones split along: across (`x`: thumbnails, icon cells) or down (`y`: list and table rows).
+ * The axis a tile's edge zones split along: across (`x`: thumbnails, icon cells) or down (`y`: list
+ * and table rows).
  */
 export type DropAxis = "x" | "y";
 
@@ -52,8 +54,8 @@ export function dropZone(at: number, start: number, size: number): DropZone {
 export type ReorderSide = "before" | "after";
 
 /**
- * The side of card `id` a valid drop on `target` at `zone` lands beside: a tile's edge zone; none for its middle, a
- * crumb, a body or the trash (its whole tile soft-deletes).
+ * The side of card `id` a valid drop on `target` at `zone` lands beside: a tile's edge zone; none
+ * for its middle, a crumb, a body or the trash (its whole tile soft-deletes).
  */
 export function dropLine(
   tree: CardNode,
@@ -93,10 +95,11 @@ function stacked(a: Box, b: Box): boolean {
 }
 
 /**
- * Where the reorder line of a drop on `side` of the item `box` goes: centred in the gap between it and its neighbour on
- * that side, vertical between items laid out in a row, horizontal between stacked ones. Without a neighbour in the same
- * row or column on that side the line sits half the `gap` outside the item. Which way the items flow comes from the
- * neighbours; with none, from the zones' `axis`.
+ * Where the reorder line of a drop on `side` of the item `box` goes: centred in the gap between it
+ * and its neighbour on that side, vertical between items laid out in a row, horizontal between
+ * stacked ones. Without a neighbour in the same row or column on that side the line sits half the
+ * `gap` outside the item. Which way the items flow comes from the neighbours; with none, from the
+ * zones' `axis`.
  */
 export function reorderLineBox(
   box: Box,
@@ -134,10 +137,11 @@ function trashes(tree: CardNode, id: CardId, target: DropTarget): boolean {
 }
 
 /**
- * The call dropping `cardId` on `target` of card `id` makes at `zone` (only a `tile` reads it), copying when `copy`
- * (Alt held). A drop beside a tile lands in that tile's parent at the index among its children after the dragged card
- * has left them (a move) or with it still there (a copy). A drop on a dock card docks the card in that slot. Undefined
- * when the drop would change nothing, or is an Alt-drop on the trash or a dock.
+ * The call dropping `cardId` on `target` of card `id` makes at `zone` (only a `tile` reads it),
+ * copying when `copy` (Alt held). A drop beside a tile lands in that tile's parent at the index
+ * among its children after the dragged card has left them (a move) or with it still there (a copy).
+ * A drop on a dock card docks the card in that slot. Undefined when the drop would change nothing,
+ * or is an Alt-drop on the trash or a dock.
  */
 export function dropPlan(
   tree: CardNode,
@@ -169,8 +173,8 @@ export function dropPlan(
 }
 
 /**
- * `plan` for the whole selection when the dragged card is part of a multi-selection: one call with `cardIds` instead of
- * `cardId`. Docking takes one card: the dragged one.
+ * `plan` for the whole selection when the dragged card is part of a multi-selection: one call with
+ * `cardIds` instead of `cardId`. Docking takes one card: the dragged one.
  */
 export function selectionPlan(
   plan: DropPlan | undefined,
@@ -196,8 +200,9 @@ export function dropRing(
 }
 
 /**
- * Whether `plan` may run. A drop on the trash, a move gesture, also needs a card that may change place at all (not
- * `notMovable`); a card kept by its parent or unable to leave it is still trashed.
+ * Whether `plan` may run. A drop on the trash, a move gesture, also needs a card that may change
+ * place at all (not `notMovable`); a card kept by its parent or unable to leave it is still
+ * trashed.
  */
 export function dropAllowed(
   registry: CommandRegistry,

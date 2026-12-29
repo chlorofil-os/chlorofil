@@ -35,8 +35,8 @@ interface TileGeometry {
 }
 
 /**
- * Whether `node`'s tile in `grid` shows a resize handle. `accepts` is the registry's check of `workspace.card.setTile`,
- * so a locked card or bin item has none.
+ * Whether `node`'s tile in `grid` shows a resize handle. `accepts` is the registry's check of
+ * `workspace.card.setTile`, so a locked card or bin item has none.
  */
 export function tileHandleShown(
   tiles: TileConfig,
@@ -59,7 +59,10 @@ export function tileResizeLimits(
   return tileLimits(getCardType(node.type), tiles, grid);
 }
 
-/** `limits` held to a grid of `columns` tracks; when none of the `allowed` spans fit, the list is dropped. */
+/**
+ * `limits` held to a grid of `columns` tracks; when none of the `allowed` spans fit, the list is
+ * dropped.
+ */
 function limitsWithin(limits: ResolvedTileLimits, columns: number | undefined): ResolvedTileLimits {
   if (columns === undefined || !Number.isFinite(columns)) return limits;
   const fit = Math.max(1, Math.floor(columns));
@@ -77,7 +80,10 @@ function spanBox(span: TileSpan, geometry: TileGeometry): { width: number; heigh
   };
 }
 
-/** The span a box of `width` × `height` px snaps to on `geometry`: the nearest whole tracks, held within `limits`. */
+/**
+ * The span a box of `width` × `height` px snaps to on `geometry`: the nearest whole tracks, held
+ * within `limits`.
+ */
 function snapTileSpan(
   width: number,
   height: number,
@@ -104,8 +110,8 @@ export const ARROW_STEPS: Readonly<Partial<Record<string, readonly [number, numb
 };
 
 /**
- * The span Shift+`key` asks for from `span`, within `limits` (with an `allowed` list, the nearest allowed span that
- * way, else `span`); undefined for any other key.
+ * The span Shift+`key` asks for from `span`, within `limits` (with an `allowed` list, the nearest
+ * allowed span that way, else `span`); undefined for any other key.
  */
 function stepTileSpan(
   span: TileSpan,
@@ -137,8 +143,8 @@ function tileSpanLabel(span: TileSpan): string {
 }
 
 /**
- * The handle's attributes: with `keys` a focusable `slider` over the column range; without, pointer only (out of the
- * tab order and the accessibility tree).
+ * The handle's attributes: with `keys` a focusable `slider` over the column range; without, pointer
+ * only (out of the tab order and the accessibility tree).
  */
 export function tileHandleAttrs(
   strings: ShellStrings,
@@ -164,8 +170,8 @@ export function tileHandleAttrs(
 const tileGridElementOf = (el: Element) => closestAcross(el, "[data-tile-grid]");
 
 /**
- * The tracks `grid` draws, from its computed style (whatever unit the page set them in); the defaults where one does
- * not parse.
+ * The tracks `grid` draws, from its computed style (whatever unit the page set them in); the
+ * defaults where one does not parse.
  */
 export function gridGeometryOf(grid: Element | null): TileGeometry {
   const fallback = {
@@ -218,8 +224,8 @@ function outlineLayer(handle: HTMLElement): { layer: HTMLElement; label: HTMLEle
 }
 
 /**
- * Wires `handle` (inside the tile frame) for pointer and key resizing; returns the function that removes the listeners
- * (and a running drag's outline).
+ * Wires `handle` (inside the tile frame) for pointer and key resizing; returns the function that
+ * removes the listeners (and a running drag's outline).
  */
 export function attachTileResize(handle: HTMLElement, options: TileResizeOptions): () => void {
   let drag: {

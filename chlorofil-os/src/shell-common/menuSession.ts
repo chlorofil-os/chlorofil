@@ -48,8 +48,8 @@ export interface MenuSession {
   readonly controller: MenuController;
   readonly popupClass: string;
   /**
-   * Shows the rendered popup as a manual popover, focuses the initial item, and closes the menu on a press outside it
-   * (not on its opener or its submenu) until stopped.
+   * Shows the rendered popup as a manual popover, focuses the initial item, and closes the menu on
+   * a press outside it (not on its opener or its submenu) until stopped.
    */
   readonly show: () => Stop;
   /** The submenu of the item keyed `key`; its choices run through this menu's controller. */
@@ -60,8 +60,9 @@ export interface MenuSession {
 }
 
 /**
- * One open menu on the element `popup` returns (spec 05-shell §3.2). `source` is read again as the menu closes: a
- * shell whose props are gone by then returns the values it took when the menu opened.
+ * One open menu on the element `popup` returns (spec 05-shell §3.2). `source` is read again as the
+ * menu closes: a shell whose props are gone by then returns the values it took when the menu
+ * opened.
  */
 export function createMenuSession(
   source: () => MenuSource,
@@ -182,8 +183,8 @@ export interface MenuButtonController extends Controller<MenuButtonSnapshot> {
 }
 
 /**
- * A menu button (APG): Down opens its menu on the first item, Up on the last; a click toggles it, unless `activate`
- * acts instead and returns true (Plus with one addable type adds it).
+ * A menu button (APG): Down opens its menu on the first item, Up on the last; a click toggles it,
+ * unless `activate` acts instead and returns true (Plus with one addable type adds it).
  */
 export function createMenuButton(activate?: () => boolean): MenuButtonController {
   const id = menuId();

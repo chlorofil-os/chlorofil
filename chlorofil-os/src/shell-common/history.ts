@@ -33,8 +33,8 @@ function fieldText(strings: ShellStrings, fields: readonly string[]): string {
 }
 
 /**
- * The rows of `entries` for card `cardId`; the fields are prefixed by each card's title when an entry changed other
- * cards too.
+ * The rows of `entries` for card `cardId`; the fields are prefixed by each card's title when an
+ * entry changed other cards too.
  */
 export function historyRows(
   registry: CommandRegistry,

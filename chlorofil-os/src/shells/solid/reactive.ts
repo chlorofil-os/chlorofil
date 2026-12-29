@@ -1,6 +1,6 @@
 /**
- * The Solid shell's reactive reads: a value that changes through a subscription as an accessor. All of them must run
- * under a Solid owner (a component's setup).
+ * The Solid shell's reactive reads: a value that changes through a subscription as an accessor. All
+ * of them must run under a Solid owner (a component's setup).
  */
 import { type Accessor, createComputed, createEffect, from, untrack } from "solid-js";
 import { changeGate } from "@/shell-common/changeGate";
@@ -43,8 +43,8 @@ interface WatchOptions {
 }
 
 /**
- * Runs `run` after Solid has rendered a change of `source` (by `===`), and once mounted with `immediate`; what `run`
- * reads is not tracked.
+ * Runs `run` after Solid has rendered a change of `source` (by `===`), and once mounted with
+ * `immediate`; what `run` reads is not tracked.
  */
 export function watch<T>(
   source: () => T,

@@ -1,8 +1,8 @@
 /**
- * A modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened with `showModal()` once rendered. Escape and
- * a press on the backdrop ask to dismiss it; only its owner removes it, and calls `leave` while it is still on the
- * page, for the exit copy. Focus goes to `initialFocus` (a getter), else the first focusable element, and returns on
- * removal to the element that had it.
+ * A modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened with `showModal()` once
+ * rendered. Escape and a press on the backdrop ask to dismiss it; only its owner removes it, and
+ * calls `leave` while it is still on the page, for the exit copy. Focus goes to `initialFocus` (a
+ * getter), else the first focusable element, and returns on removal to the element that had it.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { cn } from "@/lib/cn";

@@ -1,7 +1,8 @@
 /**
- * A menu (WAI-ARIA APG menu pattern, spec 05-shell §3.2): a manual popover in the top layer, moved to the shell root
- * or the modal dialog holding its anchor, under its anchor or at the pointer. An item with a submenu opens it as a
- * second `PopupMenu` beside the item. The owner disposes it on `onClose`.
+ * A menu (WAI-ARIA APG menu pattern, spec 05-shell §3.2): a manual popover in the top layer, moved
+ * to the shell root or the modal dialog holding its anchor, under its anchor or at the pointer. An
+ * item with a submenu opens it as a second `PopupMenu` beside the item. The owner disposes it on
+ * `onClose`.
  *
  * @jsxImportSource solid-js
  */

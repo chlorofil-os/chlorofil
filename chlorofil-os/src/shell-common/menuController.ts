@@ -1,7 +1,7 @@
 /**
- * The menus' controllers for every shell (spec 05-shell §3): one open menu's session, the touch long-press that opens
- * a context menu, and which card menu is open. A menu's highlight is keyboard focus, so the focused item is the shell's
- * (`MenuPage`), not a snapshot field.
+ * The menus' controllers for every shell (spec 05-shell §3): one open menu's session, the touch
+ * long-press that opens a context menu, and which card menu is open. A menu's highlight is keyboard
+ * focus, so the focused item is the shell's (`MenuPage`), not a snapshot field.
  */
 import { domTileBreakpoint } from "./tiles";
 import { type CardId, selectDockSlot, selectNode } from "@/core";
@@ -70,8 +70,8 @@ export interface MenuKey {
 
 export interface MenuController extends Controller<MenuSnapshot> {
   /**
-   * A key pressed on the menu. True when the menu consumed it (the shell then prevents the default and stops the
-   * event); Tab closes the menu and is not consumed.
+   * A key pressed on the menu. True when the menu consumed it (the shell then prevents the default
+   * and stops the event); Tab closes the menu and is not consumed.
    */
   readonly key: (event: MenuKey) => boolean;
   /** The item at `index` chosen (a click, Enter, Space, Right on a submenu's item). */
@@ -88,8 +88,9 @@ export interface MenuController extends Controller<MenuSnapshot> {
 const NO_SUBMENU: MenuSnapshot = { submenu: null };
 
 /**
- * The index of the item an opening menu focuses: the one keyed `initialKey` (the picked value), else the first or last
- * as asked, else the current item, else the first; -1 without items (the popup itself takes focus).
+ * The index of the item an opening menu focuses: the one keyed `initialKey` (the picked value),
+ * else the first or last as asked, else the current item, else the first; -1 without items (the
+ * popup itself takes focus).
  */
 export function initialMenuIndex(
   items: readonly Pick<MenuItemModel, "key" | "current">[],
@@ -236,8 +237,8 @@ interface LongPressOptions {
 /** One element's long-press; the shell forwards its pointer, click and `contextmenu` events. */
 export interface LongPress {
   /**
-   * A pointer went down. `event` is the browser's event object: a press an inner element's long-press already took is
-   * left to it.
+   * A pointer went down. `event` is the browser's event object: a press an inner element's
+   * long-press already took is left to it.
    */
   readonly down: (pointer: PressPointer, event: object) => void;
   readonly move: (pointer: PressPointer) => void;
@@ -311,21 +312,21 @@ export interface CardMenuSnapshot<O> {
 
 interface CardMenuOptions<O> {
   /**
-   * What can anchor the menu of card `id` when no entry point asked for it (`ui.cardMenu.open` from the palette or the
-   * assistant): the card's `⋮`, else an element of the card on screen.
+   * What can anchor the menu of card `id` when no entry point asked for it (`ui.cardMenu.open` from
+   * the palette or the assistant): the card's `⋮`, else an element of the card on screen.
    */
   readonly anchor: (id: CardId) => Pick<CardMenuRequest<O>, "opener" | "trigger"> | undefined;
 }
 
 export interface CardMenuController<O> extends Controller<CardMenuSnapshot<O>> {
   /**
-   * An entry point asks for the card menu through `ui.cardMenu.open`; the entry point of the open menu pressed again
-   * closes it instead.
+   * An entry point asks for the card menu through `ui.cardMenu.open`; the entry point of the open
+   * menu pressed again closes it instead.
    */
   readonly open: (request: CardMenuRequest<O>) => void;
   /**
-   * The `ui.cardMenu.open` hook: shows the menu of card `id` for the entry point that just asked, else at `anchor`;
-   * false when the card is gone or nothing can anchor it.
+   * The `ui.cardMenu.open` hook: shows the menu of card `id` for the entry point that just asked,
+   * else at `anchor`; false when the card is gone or nothing can anchor it.
    */
   readonly show: (id: CardId) => boolean;
   /** Closes the card menu without moving focus. */
@@ -374,8 +375,8 @@ export interface CardMenuModel {
 }
 
 /**
- * The card menu of `request` now: the selection's bulk menu when the card heads one, else the card's items; null when
- * the card is gone.
+ * The card menu of `request` now: the selection's bulk menu when the card heads one, else the
+ * card's items; null when the card is gone.
  */
 export function cardMenuModel(
   shell: Pick<ShellContext, "store" | "registry" | "config">,

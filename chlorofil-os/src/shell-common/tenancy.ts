@@ -1,6 +1,6 @@
 /**
- * Tenants and members as every shell draws them (spec 05-shell §1.3): the tenant choices and switch, the empty state
- * of a tenant without workspaces, and the Members tab's controller.
+ * Tenants and members as every shell draws them (spec 05-shell §1.3): the tenant choices and
+ * switch, the empty state of a tenant without workspaces, and the Members tab's controller.
  */
 import {
   type CommandRegistry,
@@ -44,7 +44,10 @@ export async function openTenant(registry: CommandRegistry, id: TenantId): Promi
   return !result.isError;
 }
 
-/** The tenant picker's choice: refused, `select` goes back to the active tenant, as no state change redraws it. */
+/**
+ * The tenant picker's choice: refused, `select` goes back to the active tenant, as no state change
+ * redraws it.
+ */
 export async function pickTenant(
   registry: CommandRegistry,
   root: WorkspacesStore | undefined,
@@ -66,7 +69,8 @@ export async function pickRole(
 }
 
 /**
- * Whether Manage workspaces shows its Members tab: a member write passes `canCall` for the active workspace or tenant.
+ * Whether Manage workspaces shows its Members tab: a member write passes `canCall` for the active
+ * workspace or tenant.
  */
 export function membersOffered(registry: CommandRegistry): boolean {
   return (
@@ -90,8 +94,8 @@ interface EmptyTenantView {
 }
 
 /**
- * The empty state while the active tenant has no active workspace; null otherwise. Its body starts with why, when the
- * last workspace was deleted or its access lost.
+ * The empty state while the active tenant has no active workspace; null otherwise. Its body starts
+ * with why, when the last workspace was deleted or its access lost.
  */
 export function emptyTenantView(
   state: WorkspacesState,
@@ -192,8 +196,8 @@ function membersOf(result: ToolResult): readonly JsonObject[] {
 }
 
 /**
- * The Members tab of Manage workspaces. The tenant scope is for a tenant `admin` only. The rows are reloaded on start,
- * after each write and on a workspace or tenant switch.
+ * The Members tab of Manage workspaces. The tenant scope is for a tenant `admin` only. The rows are
+ * reloaded on start, after each write and on a workspace or tenant switch.
  */
 export function createMembersController(
   registry: CommandRegistry,

@@ -1,8 +1,9 @@
 /**
- * The quick switcher and command palette (spec 05-shell §2.7, §7): a modal dialog, built anew per opening, with a
- * `combobox` input over a `listbox` of the controller's groups, or the argument form of a chosen command (its required
- * arguments), where the first field with a message takes focus and a tool error stays as an alert. On dismiss focus
- * returns where it was, or to the stage heading when that is gone.
+ * The quick switcher and command palette (spec 05-shell §2.7, §7): a modal dialog, built anew per
+ * opening, with a `combobox` input over a `listbox` of the controller's groups, or the argument
+ * form of a chosen command (its required arguments), where the first field with a message takes
+ * focus and a tool error stays as an alert. On dismiss focus returns where it was, or to the stage
+ * heading when that is gone.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";

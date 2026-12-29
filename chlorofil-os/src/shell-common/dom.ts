@@ -1,7 +1,8 @@
 /**
- * DOM building for the shells that draw their own elements: elements with attributes and children, icons, and icon
- * buttons. No icon library is bundled: `{ name }` icons come from the host's `iconResolver`, `{ svg }` icons are drawn
- * sanitised, and a name the host does not resolve shows a text glyph.
+ * DOM building for the shells that draw their own elements: elements with attributes and children,
+ * icons, and icon buttons. No icon library is bundled: `{ name }` icons come from the host's
+ * `iconResolver`, `{ svg }` icons are drawn sanitised, and a name the host does not resolve shows a
+ * text glyph.
  */
 import { type IconRef, TIP_ATTR } from "@/core";
 import { cn } from "@/lib/cn";
@@ -86,8 +87,8 @@ export interface Placed {
 }
 
 /**
- * `el` as a part that is left out of the tree while there is nothing to show (a hidden one is still found by its role);
- * a comment keeps its place. Not shown at first.
+ * `el` as a part that is left out of the tree while there is nothing to show (a hidden one is still
+ * found by its role); a comment keeps its place. Not shown at first.
  */
 export function placed(el: Element): Placed {
   const mark = document.createComment("");
@@ -129,8 +130,8 @@ export function place(parent: Element, elements: readonly Element[]): void {
 export const FOCUS_KEY_ATTR = "data-focus-key";
 
 /**
- * Runs `draw`, which replaces elements in `root`, and gives keyboard focus back to the control that had it: itself when
- * it is still there, else the new one with its `FOCUS_KEY_ATTR`.
+ * Runs `draw`, which replaces elements in `root`, and gives keyboard focus back to the control that
+ * had it: itself when it is still there, else the new one with its `FOCUS_KEY_ATTR`.
  */
 export function keepFocus(root: HTMLElement, draw: () => void): void {
   const before = focusedIn(root);
@@ -203,8 +204,8 @@ const SVG_FRAME: Attrs = {
 };
 
 /**
- * The icon `ref` at `px`, decorative: sanitised inline SVG (a whole `<svg>` or just its shapes, as the built-ins' icon
- * sets hold them), the host's markup for a name, or the name's glyph.
+ * The icon `ref` at `px`, decorative: sanitised inline SVG (a whole `<svg>` or just its shapes, as
+ * the built-ins' icon sets hold them), the host's markup for a name, or the name's glyph.
  */
 export function iconElement(
   ref: IconRef,
@@ -261,8 +262,8 @@ export interface IconButtonHandle {
 }
 
 /**
- * A disabled button is `aria-disabled`: it stays in the tab order and does nothing, with the reason in its themed
- * tooltip and `aria-description`.
+ * A disabled button is `aria-disabled`: it stays in the tab order and does nothing, with the reason
+ * in its themed tooltip and `aria-description`.
  */
 export function iconButton(
   spec: IconButtonSpec,
@@ -351,9 +352,10 @@ export function toolbarDivider(compact: boolean): HTMLSpanElement {
 }
 
 /**
- * Keeps the children of `parent` in the order of `keys`: reuses the element made for a key, makes one for a new key,
- * removes those whose key is gone. Elements are moved only when out of place, so focus inside an unmoved one stays; a
- * moved one keeps it too where the browser has the atomic `moveBefore`.
+ * Keeps the children of `parent` in the order of `keys`: reuses the element made for a key, makes
+ * one for a new key, removes those whose key is gone. Elements are moved only when out of place, so
+ * focus inside an unmoved one stays; a moved one keeps it too where the browser has the atomic
+ * `moveBefore`.
  */
 export function reconcile<E extends Element>(
   parent: Element,

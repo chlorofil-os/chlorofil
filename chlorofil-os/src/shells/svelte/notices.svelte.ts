@@ -1,4 +1,7 @@
-/** The Svelte shell's toasts and inbox (spec 05-shell §5). The rules are the toasts' and the inbox's controllers'. */
+/**
+ * The Svelte shell's toasts and inbox (spec 05-shell §5). The rules are the toasts' and the inbox's
+ * controllers'.
+ */
 import { onMount } from "svelte";
 import { controllerState } from "@/bindings/svelte";
 import type { InboxState } from "@/core/notifications";
@@ -9,8 +12,8 @@ import type { ToastController } from "@/shell-common/toastController";
 import type { Current } from "./reactive.svelte";
 
 /**
- * Keeps the stack `el` gives in the newest open modal dialog while the component is mounted; on destroy a stack still
- * moved into a dialog leaves it too.
+ * Keeps the stack `el` gives in the newest open modal dialog while the component is mounted; on
+ * destroy a stack still moved into a dialog leaves it too.
  */
 export function useJoinModals(el: () => HTMLElement | undefined): void {
   onMount(() => {
@@ -26,8 +29,8 @@ export function useJoinModals(el: () => HTMLElement | undefined): void {
 }
 
 /**
- * The toast `id`'s hover and focus holds of its clear timer, as event attributes; the focus hold ends only when focus
- * leaves the toast.
+ * The toast `id`'s hover and focus holds of its clear timer, as event attributes; the focus hold
+ * ends only when focus leaves the toast.
  */
 export function toastHolds(controller: ToastController, id: string) {
   return {

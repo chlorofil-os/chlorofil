@@ -1,6 +1,6 @@
 /**
- * Share tools (spec 06-persistence-sync §9.3), made by the adapter's share API. They need the shell (the dialog) and
- * an L4 backend, so the shell registers them while one is active.
+ * Share tools (spec 06-persistence-sync §9.3), made by the adapter's share API. They need the shell
+ * (the dialog) and an L4 backend, so the shell registers them while one is active.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { JsonObject } from "@/core/jsonSchema";

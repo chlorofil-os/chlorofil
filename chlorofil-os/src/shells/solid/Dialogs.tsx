@@ -1,7 +1,7 @@
 /**
- * The shell's dialogs, drawn from the dialog controller's slots. Each mounts while its slot is open, afresh per
- * request, and closing it closes the slot; the answers go back to the controller. The empty tenant dialog is always
- * mounted and follows the workspaces' state instead.
+ * The shell's dialogs, drawn from the dialog controller's slots. Each mounts while its slot is
+ * open, afresh per request, and closing it closes the slot; the answers go back to the controller.
+ * The empty tenant dialog is always mounted and follows the workspaces' state instead.
  *
  * @jsxImportSource solid-js
  */

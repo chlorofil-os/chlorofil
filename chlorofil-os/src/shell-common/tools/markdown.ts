@@ -30,9 +30,10 @@ const oneLine = (text: string) => text.replace(/\s*\n\s*/g, " ").trim();
 const escape = (text: string) => text.replace(/([[\]\\])/g, "\\$1").replace(/^#/, "\\#");
 
 /**
- * The workspace `tree` as Markdown: each card a heading at its depth, then its text; a link card is a link to its
- * target's heading (plain text when the target is no heading or not exported). The trash, the templates card and
- * everything in them, and archived cards, are left out. Repeated anchors get GitHub's `-1`, `-2`, ….
+ * The workspace `tree` as Markdown: each card a heading at its depth, then its text; a link card is
+ * a link to its target's heading (plain text when the target is no heading or not exported). The
+ * trash, the templates card and everything in them, and archived cards, are left out. Repeated
+ * anchors get GitHub's `-1`, `-2`, ….
  */
 export function workspaceMarkdown(tree: CardNode): string {
   const skipped = (node: CardNode) => node.type === TRASH_TYPE || node.type === TEMPLATES_TYPE;

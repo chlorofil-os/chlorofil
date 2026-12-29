@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The Members tab of Manage workspaces (spec 05-shell §1.3): the scope select (tenant admins), one row per member,
- * where a locked row says why, the inline refusal and the invite form.
+ * The Members tab of Manage workspaces (spec 05-shell §1.3): the scope select (tenant admins), one
+ * row per member, where a locked row says why, the inline refusal and the invite form.
  */
 import { computed, type PropType, ref } from "vue";
 import { useControllerSnapshot, useControllerStart } from "@/bindings/vue";

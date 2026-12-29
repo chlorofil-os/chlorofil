@@ -1,6 +1,7 @@
 /**
- * The Lit shell's model: the one every native shell shares. Lit renders a state change asynchronously, parents before
- * children, so its render flush waits until no shell element has an update pending.
+ * The Lit shell's model: the one every native shell shares. Lit renders a state change
+ * asynchronously, parents before children, so its render flush waits until no shell element has an
+ * update pending.
  */
 import type { Boot } from "@/shell-common/boot";
 import { createNativeShell } from "@/shell-common/nativeShell";

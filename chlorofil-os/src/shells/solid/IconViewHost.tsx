@@ -1,7 +1,7 @@
 /**
- * A type's own icon view (spec 02-card-types §1.1). The `children`, the shell's default icon, show instead when the
- * type has none, while a lazy one loads, and in place of one that fails: the cell has no room for the render-failure
- * message, and the failure still reaches `onViewError`.
+ * A type's own icon view (spec 02-card-types §1.1). The `children`, the shell's default icon, show
+ * instead when the type has none, while a lazy one loads, and in place of one that fails: the cell
+ * has no room for the render-failure message, and the failure still reaches `onViewError`.
  *
  * @jsxImportSource solid-js
  */

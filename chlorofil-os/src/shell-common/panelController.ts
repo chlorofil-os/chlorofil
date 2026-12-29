@@ -1,7 +1,7 @@
 /**
- * The navigation panel's controller (spec 05-shell §2.3) for every shell: its view and width, why it last hid, and
- * where keyboard focus goes when it opens or hides. A shell renders the snapshot, forwards its events and calls
- * `settle` once it has rendered a snapshot.
+ * The navigation panel's controller (spec 05-shell §2.3) for every shell: its view and width, why
+ * it last hid, and where keyboard focus goes when it opens or hides. A shell renders the snapshot,
+ * forwards its events and calls `settle` once it has rendered a snapshot.
  */
 import {
   type CardId,
@@ -26,9 +26,9 @@ export interface PanelSnapshot {
 }
 
 /**
- * The shell's keyboard-focus moves around the panel, given to `settle`. A shell without `capture` / `restore` sends
- * focus to the stage instead of back where it was; without `lost`, focus counts as lost when it was inside the panel as
- * it hid.
+ * The shell's keyboard-focus moves around the panel, given to `settle`. A shell without `capture` /
+ * `restore` sends focus to the stage instead of back where it was; without `lost`, focus counts as
+ * lost when it was inside the panel as it hid.
  */
 export interface PanelFocus {
   /** Into the opened panel: the focused card's row in Cards, else the Cards heading. */
@@ -48,7 +48,9 @@ export interface PanelFocus {
 interface PanelOptions {
   /** The viewport is ≥ 1024px wide as the shell mounts (`isWideViewport`). */
   readonly wide: boolean;
-  /** Keeps the state's `setWide` in step with the viewport while started (`connectPanelViewport`). */
+  /**
+   * Keeps the state's `setWide` in step with the viewport while started (`connectPanelViewport`).
+   */
   readonly connectViewport?: (state: PanelState) => Stop;
 }
 
@@ -60,11 +62,13 @@ export interface PanelController extends Controller<PanelSnapshot> {
   /** `ui.panel.toggle`: opens, closes, or toggles without `open`. */
   readonly toggle: (open?: boolean) => void;
   /**
-   * A row was chosen: focuses its card through `navigate` (the shell's zoom), else `workspace.nav.focus`; a floating
-   * panel then closes and focus goes to the stage heading.
+   * A row was chosen: focuses its card through `navigate` (the shell's zoom), else
+   * `workspace.nav.focus`; a floating panel then closes and focus goes to the stage heading.
    */
   readonly activate: (id: CardId, navigate?: (id: CardId) => void) => void;
-  /** A pointer went down outside a floating panel: it closes and focus stays where the press put it. */
+  /**
+   * A pointer went down outside a floating panel: it closes and focus stays where the press put it.
+   */
   readonly pressOutside: () => void;
   readonly focusIn: () => void;
   readonly focusOut: () => void;
@@ -75,11 +79,12 @@ export interface PanelController extends Controller<PanelSnapshot> {
   /** Saves the width once, on release. */
   readonly commitWidth: (width: number) => void;
   /**
-   * The shell has rendered the current snapshot: moves keyboard focus for the change of view since the last call.
-   * Opening from hidden (not a peek, not peek → open) focuses into the panel. Hiding: nothing after a press outside,
-   * or after a peek focus never entered; the stage heading after a row was chosen; else, when focus was lost with the
-   * panel, back where it was before a floating panel opened, or the stage heading. Without `focus` (a panel that just
-   * mounted) the view is taken as rendered and nothing moves.
+   * The shell has rendered the current snapshot: moves keyboard focus for the change of view since
+   * the last call. Opening from hidden (not a peek, not peek → open) focuses into the panel.
+   * Hiding: nothing after a press outside, or after a peek focus never entered; the stage heading
+   * after a row was chosen; else, when focus was lost with the panel, back where it was before a
+   * floating panel opened, or the stage heading. Without `focus` (a panel that just mounted) the
+   * view is taken as rendered and nothing moves.
    */
   readonly settle: (focus?: PanelFocus) => void;
 }

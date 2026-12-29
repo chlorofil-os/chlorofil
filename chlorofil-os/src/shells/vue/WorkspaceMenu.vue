@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * The workspace menu's button (spec 05-shell §1.3): `[⋯]` in the title bar or top bar, or with `header` the panel's
- * workspace header, the root card's title as a menu button. Both open the same menu.
+ * The workspace menu's button (spec 05-shell §1.3): `[⋯]` in the title bar or top bar, or with
+ * `header` the panel's workspace header, the root card's title as a menu button. Both open the same
+ * menu.
  */
 import type { PropType } from "vue";
 import { useWorkspace } from "@/bindings/vue";

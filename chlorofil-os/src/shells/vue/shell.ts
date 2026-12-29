@@ -1,4 +1,7 @@
-/** The Vue shell's model: the one every native shell shares, with Vue's `nextTick` as its render flush. */
+/**
+ * The Vue shell's model: the one every native shell shares, with Vue's `nextTick` as its render
+ * flush.
+ */
 import { nextTick } from "vue";
 import type { Boot } from "@/shell-common/boot";
 import { createNativeShell } from "@/shell-common/nativeShell";

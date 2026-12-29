@@ -1,4 +1,7 @@
-/** Solid bindings for the card toolbar, Plus, the card menu and the editable titles; the rules are shell-common's. */
+/**
+ * Solid bindings for the card toolbar, Plus, the card menu and the editable titles; the rules are
+ * shell-common's.
+ */
 import { type Accessor, createMemo, onCleanup } from "solid-js";
 import {
   type CardCapabilities,
@@ -31,8 +34,8 @@ interface ToolbarState {
 }
 
 /**
- * The toolbar of `node` at `size`, re-read on every workspace, tool list and card type registry change (Plus offers a
- * type registered later).
+ * The toolbar of `node` at `size`, re-read on every workspace, tool list and card type registry
+ * change (Plus offers a type registered later).
  */
 export function useToolbar(
   shell: SolidShell,
@@ -94,8 +97,8 @@ interface AddButtonState {
 }
 
 /**
- * Plus on `node` (spec 05-shell §4.2): a menu button whose activation, with at most one entry the card accepts now,
- * adds it (or does nothing) without a menu; `many` follows the store.
+ * Plus on `node` (spec 05-shell §4.2): a menu button whose activation, with at most one entry the
+ * card accepts now, adds it (or does nothing) without a menu; `many` follows the store.
  */
 export function useAddButton(
   shell: SolidShell,
@@ -188,7 +191,10 @@ export interface TitleRef {
   readonly startEditing: () => unknown;
 }
 
-/** Binds the editable title `title` gives of card `id` as a target of `ui.card.beginRename` while it is rendered. */
+/**
+ * Binds the editable title `title` gives of card `id` as a target of `ui.card.beginRename` while it
+ * is rendered.
+ */
 export function useTitleBinding(
   shell: SolidShell,
   id: () => CardId,

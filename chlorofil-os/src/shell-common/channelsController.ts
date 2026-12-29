@@ -1,6 +1,6 @@
 /**
- * The channel lists of the Notifications settings (spec 05-shell §5): one target's channels, and the forms that edit a
- * listed channel and add one.
+ * The channel lists of the Notifications settings (spec 05-shell §5): one target's channels, and
+ * the forms that edit a listed channel and add one.
  */
 import { channelsReturnUrl } from "@/core/browser/history";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";

@@ -1,6 +1,6 @@
 /**
- * The decisions and wording behind the shells' delete and import dialogs (spec 05-shell §4.6, 06-persistence-sync
- * §3).
+ * The decisions and wording behind the shells' delete and import dialogs (spec 05-shell §4.6,
+ * 06-persistence-sync §3).
  */
 import {
   cardCount,
@@ -47,9 +47,9 @@ export interface PendingImport {
 }
 
 /**
- * What Delete on `id` does (spec 05-shell §4.6): `null` when the card is gone; `"now"` without a dialog (a soft
- * delete, or a card `deletesWithoutAsking`); else the confirmation to show. A permanent delete of a bin item, or of the
- * trash itself, always asks.
+ * What Delete on `id` does (spec 05-shell §4.6): `null` when the card is gone; `"now"` without a
+ * dialog (a soft delete, or a card `deletesWithoutAsking`); else the confirmation to show. A
+ * permanent delete of a bin item, or of the trash itself, always asks.
  */
 export function deleteRequest(tree: CardNode, id: CardId): PendingDelete | "now" | null {
   const node = selectNode(tree, id);
@@ -67,8 +67,8 @@ export function deleteRequest(tree: CardNode, id: CardId): PendingDelete | "now"
 }
 
 /**
- * The delete dialog's wording, with the link cards it leaves pointing to nothing; a permanent delete has its own
- * wording and no undo hint.
+ * The delete dialog's wording, with the link cards it leaves pointing to nothing; a permanent
+ * delete has its own wording and no undo hint.
  */
 export function deleteConfirm(strings: ShellStrings, pending: PendingDelete): ConfirmWording {
   if (pending.permanent) {
@@ -97,8 +97,8 @@ export function deleteNeighbour(tree: CardNode, id: CardId): CardNode | undefine
 }
 
 /**
- * An import file's text checked as `workspace.import` would: the error, else the confirmation's counts. `rootTypes`:
- * the mount's, which an import as new may have.
+ * An import file's text checked as `workspace.import` would: the error, else the confirmation's
+ * counts. `rootTypes`: the mount's, which an import as new may have.
  */
 export function checkImport(
   registry: CommandRegistry,

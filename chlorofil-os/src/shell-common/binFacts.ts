@@ -1,6 +1,6 @@
 /**
- * A bin item's facts as every bin view words them (spec 05-shell §4.6, §4.7): where Restore puts it, when it entered
- * the bin and when purge removes it.
+ * A bin item's facts as every bin view words them (spec 05-shell §4.6, §4.7): where Restore puts
+ * it, when it entered the bin and when purge removes it.
  */
 import type { BinItem, JsonValue } from "@/core";
 import { counted, fill, localDate, type ShellStrings } from "./strings";
@@ -13,7 +13,10 @@ export type BinFact = "from" | "binned" | "purge";
 /** The bin facts in column order. */
 export const BIN_FACTS: readonly BinFact[] = ["from", "binned", "purge"];
 
-/** "Deleted today / 1 day ago / N days ago" for an item trashed at `at`; "Archived …" for one archived then. */
+/**
+ * "Deleted today / 1 day ago / N days ago" for an item trashed at `at`; "Archived …" for one
+ * archived then.
+ */
 function binAgoText(
   strings: ShellStrings,
   at: string,
@@ -28,8 +31,8 @@ function binAgoText(
 }
 
 /**
- * The details line of `item` as the bin's own list shows it, joined by " · ", without the parts the item has none of
- * (no origin to restore to, no purge in an archive).
+ * The details line of `item` as the bin's own list shows it, joined by " · ", without the parts the
+ * item has none of (no origin to restore to, no purge in an archive).
  */
 export function binDetails(
   strings: ShellStrings,

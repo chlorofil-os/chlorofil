@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
-   * The navigation panel's contents (spec 05-shell §2.3): the workspace header, Hide ("Keep panel open" during a
-   * peek), "Jump to…", then Pinned and Recent (hidden while empty) and Cards. Choosing a row zooms to its card. Cards
-   * follows the registered types too, as leaf types are no rows.
+   * The navigation panel's contents (spec 05-shell §2.3): the workspace header, Hide ("Keep panel
+   * open" during a peek), "Jump to…", then Pinned and Recent (hidden while empty) and Cards.
+   * Choosing a row zooms to its card. Cards follows the registered types too, as leaf types are no
+   * rows.
    */
   import {
     type CardId,

@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
-   * A child of the focused card as a tile (spec 02-card-types §1): its bar, the type's thumbnail view and the resize
-   * handle. It is a drop target, a drag source while the card may move or copy, and the focus target when zooming out
-   * of this card. Leaving, it holds its exit copy.
+   * A child of the focused card as a tile (spec 02-card-types §1): its bar, the type's thumbnail
+   * view and the resize handle. It is a drop target, a drag source while the card may move or copy,
+   * and the focus target when zooming out of this card. Leaving, it holds its exit copy.
    */
   import {
     type CardNode,

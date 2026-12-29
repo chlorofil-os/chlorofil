@@ -1,6 +1,6 @@
 /**
- * A dock's state for its components (spec 05-shell §1.4). Which card, the size, the save and Undock are the
- * controller's (dockController.ts).
+ * A dock's state for its components (spec 05-shell §1.4). Which card, the size, the save and Undock
+ * are the controller's (dockController.ts).
  */
 import { computed, type ComputedRef, onBeforeUnmount, type Ref, watch } from "vue";
 import {
@@ -63,8 +63,8 @@ export function useDock(shell: VueShell, controller: DockController = shell.dock
 }
 
 /**
- * The dock slot holding card `id`, across both docks and every tab: a grid draws any docked child as a placeholder
- * tile.
+ * The dock slot holding card `id`, across both docks and every tab: a grid draws any docked child
+ * as a placeholder tile.
  */
 export function useDockSlots(shell: VueShell): (id: string) => DockPosition | undefined {
   const key = useWorkspace(shell.context.store, dockedKey);

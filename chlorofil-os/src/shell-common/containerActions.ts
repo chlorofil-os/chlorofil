@@ -19,8 +19,9 @@ const add = (label: string, icon: string, type: string): RecommendedAction => ({
 });
 
 /**
- * The container's recommended actions worded by `strings`, only while it is empty. `onClick` returns `ctx.addChild`'s
- * refusal, which the shell shows; `tool` is a registry call the shell makes.
+ * The container's recommended actions worded by `strings`, only while it is empty. `onClick`
+ * returns `ctx.addChild`'s refusal, which the shell shows; `tool` is a registry call the shell
+ * makes.
  */
 export function wordedContainerActions(
   strings: ShellStrings,

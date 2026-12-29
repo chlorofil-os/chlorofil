@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * Adds a channel: the connector, then its generated form, or Connect for an OAuth connector (the browser goes to the
-   * backend's flow).
+   * Adds a channel: the connector, then its generated form, or Connect for an OAuth connector (the
+   * browser goes to the backend's flow).
    */
   import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
   import type { Connector } from "@/core/notifications";

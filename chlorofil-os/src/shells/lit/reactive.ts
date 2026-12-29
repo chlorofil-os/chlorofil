@@ -39,8 +39,9 @@ interface Slot {
 }
 
 /**
- * Stable `ref` callbacks by key, each running `attach` on the element it gets until it goes, so a re-render never
- * re-attaches (Lit's `ref` detaches on a disconnect and attaches again on a reconnect).
+ * Stable `ref` callbacks by key, each running `attach` on the element it gets until it goes, so a
+ * re-render never re-attaches (Lit's `ref` detaches on a disconnect and attaches again on a
+ * reconnect).
  */
 export class Attachments {
   private readonly slots = new Map<string, Slot>();
@@ -65,7 +66,9 @@ export class Attachments {
   }
 }
 
-/** Requests a host update whenever `listen`'s callback runs, subscribed while the host is connected. */
+/**
+ * Requests a host update whenever `listen`'s callback runs, subscribed while the host is connected.
+ */
 export class Listen implements ReactiveController {
   private readonly host: ReactiveControllerHost;
   private readonly listen: (changed: () => void) => () => void;
@@ -90,7 +93,10 @@ export class Listen implements ReactiveController {
   }
 }
 
-/** Requests a host update whenever a tool is registered or removed, for anything that reads the tool list. */
+/**
+ * Requests a host update whenever a tool is registered or removed, for anything that reads the tool
+ * list.
+ */
 export function toolsListen(host: ReactiveControllerHost, registry: CommandRegistry): Listen {
   return new Listen(host, (changed) => registry.onListChanged(changed));
 }

@@ -1,9 +1,10 @@
 <script lang="ts">
   /**
-   * A card title that can be renamed in place (spec 05-shell §4.3): a button that turns into an input on a click or
-   * `startEditing`. Enter or blur commits the trimmed draft, an unchanged one too; a whitespace-only draft reverts.
-   * Until something is typed the input follows `value`. Enter and Escape are consumed (the shell must not also zoom
-   * out), and focus returns where the edit started, else to the title.
+   * A card title that can be renamed in place (spec 05-shell §4.3): a button that turns into an
+   * input on a click or `startEditing`. Enter or blur commits the trimmed draft, an unchanged one
+   * too; a whitespace-only draft reverts. Until something is typed the input follows `value`. Enter
+   * and Escape are consumed (the shell must not also zoom out), and focus returns where the edit
+   * started, else to the title.
    */
   import { tick } from "svelte";
   import { capTitleDraft, MAX_TITLE_LENGTH } from "@/core";

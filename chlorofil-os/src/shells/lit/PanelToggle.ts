@@ -1,6 +1,6 @@
 /**
- * The navigation panel toggle, in the stage title bar (`cards`) or the top bar (`classic`); a press on it is not
- * "outside" the overlay panel.
+ * The navigation panel toggle, in the stage title bar (`cards`) or the top bar (`classic`); a press
+ * on it is not "outside" the overlay panel.
  */
 import { nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { ControllerState } from "@/bindings/lit";

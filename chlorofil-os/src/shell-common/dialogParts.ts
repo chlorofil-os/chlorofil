@@ -11,7 +11,9 @@ export function textButton(variant: keyof typeof buttonVariant = "secondary", ex
   return cn(buttonBase, buttonVariant[variant], extra);
 }
 
-/** The registry confirmation's wording, with the target card's number only where the shell shows it. */
+/**
+ * The registry confirmation's wording, with the target card's number only where the shell shows it.
+ */
 export function toolConfirmText(
   { store, config }: Pick<ShellContext, "store" | "config">,
   request: ConfirmRequest,
@@ -28,7 +30,10 @@ export function trashCounts(tree: CardNode): { readonly n: number; readonly link
   return { n: items.length, links: items.reduce((sum, item) => sum + item.refs, 0) };
 }
 
-/** A key per request object (a new number for each new one), so a dialog or menu mounts afresh per request. */
+/**
+ * A key per request object (a new number for each new one), so a dialog or menu mounts afresh per
+ * request.
+ */
 export function requestKeys(): (request: object) => number {
   const keys = new WeakMap<object, number>();
   let last = 0;

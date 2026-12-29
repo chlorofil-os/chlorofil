@@ -1,8 +1,8 @@
 /**
- * The Web Components shell's modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened with `showModal()`,
- * so the rest of the page is inert. Keys inside stop at the dialog, so the shell's key controller never acts behind it.
- * Focus returns to the element that had it when the dialog opened, read through open shadow roots. Also the
- * confirmation and notice dialogs.
+ * The Web Components shell's modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened
+ * with `showModal()`, so the rest of the page is inert. Keys inside stop at the dialog, so the
+ * shell's key controller never acts behind it. Focus returns to the element that had it when the
+ * dialog opened, read through open shadow roots. Also the confirmation and notice dialogs.
  */
 import { cn } from "@/lib/cn";
 import { buttonBase, buttonVariant, dialogPanel, dialogPlacement } from "./classes";
@@ -70,8 +70,8 @@ export interface Modal {
 }
 
 /**
- * Shows `dialog` modal in `host`, focused on `initialFocus`: its keys stop at it, Escape runs `dismiss`, and once it
- * closed focus goes back to what had it.
+ * Shows `dialog` modal in `host`, focused on `initialFocus`: its keys stop at it, Escape runs
+ * `dismiss`, and once it closed focus goes back to what had it.
  */
 export function showDialog(
   host: Element,
@@ -164,8 +164,9 @@ export function openModal(host: Element, options: ModalOptions): Modal {
 }
 
 /**
- * A confirmation, focused on Cancel; `destructive` for a permanent delete. Escape, the backdrop and Cancel cancel (then
- * `onCancel` runs, also when `close` closes it); `onConfirm` runs after the dialog closed.
+ * A confirmation, focused on Cancel; `destructive` for a permanent delete. Escape, the backdrop and
+ * Cancel cancel (then `onCancel` runs, also when `close` closes it); `onConfirm` runs after the
+ * dialog closed.
  */
 export function confirmDialog(
   host: Element,

@@ -1,6 +1,7 @@
 /**
- * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3): one card's permissions, grants and links, read on
- * start and after every change. A refusal stays as `error` until the next action.
+ * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3): one card's permissions, grants
+ * and links, read on start and after every change. A refusal stays as `error` until the next
+ * action.
  */
 import {
   type CardId,

@@ -1,6 +1,7 @@
 /**
- * A grid of child tiles, each at the span and shape `tileSpansIn` resolves for the columns and breakpoint the grid has.
- * The docked card's tile is its placeholder. A tile keeps keyboard focus when a reorder moves its node.
+ * A grid of child tiles, each at the span and shape `tileSpansIn` resolves for the columns and
+ * breakpoint the grid has. The docked card's tile is its placeholder. A tile keeps keyboard focus
+ * when a reorder moves its node.
  *
  * @jsxImportSource solid-js
  */

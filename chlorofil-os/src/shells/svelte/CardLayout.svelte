@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
-   * What `ctx.mountLayout` renders: the items of a layout spec (spec 03-views §3), with the bulk bar above them while
-   * some are selected. A modified click selects in the capture phase, before the item sees it. `docked`: the layout of
-   * the docked card. `tileLimit`: how many child tiles the stage's grid mounts now (a zoom's first render, spec
-   * 05-shell §10).
+   * What `ctx.mountLayout` renders: the items of a layout spec (spec 03-views §3), with the bulk
+   * bar above them while some are selected. A modified click selects in the capture phase, before
+   * the item sees it. `docked`: the layout of the docked card. `tileLimit`: how many child tiles
+   * the stage's grid mounts now (a zoom's first render, spec 05-shell §10).
    */
   import { type LayoutSpec, selectNode } from "@/core";
   import { cn } from "@/lib/cn";

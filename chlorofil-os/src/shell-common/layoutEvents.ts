@@ -16,8 +16,8 @@ export interface SelectionEvents {
   /** Ctrl/Cmd-click toggles, Shift-click extends; a plain click is the caller's. True = handled. */
   readonly onItemClick: (event: MouseEvent, id: CardId) => boolean;
   /**
-   * ↑/↓ move the tab stop, Shift+↑/↓ extend the selection, Space toggles, Escape clears a selection; `open`
-   * runs on Enter. True = handled.
+   * ↑/↓ move the tab stop, Shift+↑/↓ extend the selection, Space toggles, Escape clears a
+   * selection; `open` runs on Enter. True = handled.
    */
   readonly onItemKey: (event: KeyboardEvent, id: CardId, open: () => void) => boolean;
 }
@@ -94,7 +94,10 @@ export interface LayoutDropController extends Controller<string | null> {
   readonly end: () => void;
 }
 
-/** A target is lit while the dragged card may drop on it. A drop is one registry call; a refusal posts a notice. */
+/**
+ * A target is lit while the dragged card may drop on it. A drop is one registry call; a refusal
+ * posts a notice.
+ */
 export function createLayoutDrop(
   { registry, config }: Pick<ShellContext, "registry" | "config">,
   state: () => WorkspaceState | undefined,

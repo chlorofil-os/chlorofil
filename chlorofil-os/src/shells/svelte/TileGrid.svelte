@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * A grid of child tiles, each at the span and shape `tileSpansIn` resolves for the columns and breakpoint the grid
-   * has. The docked card's tile is its placeholder. A tile keeps keyboard focus when a reorder moves its node.
+   * A grid of child tiles, each at the span and shape `tileSpansIn` resolves for the columns and
+   * breakpoint the grid has. The docked card's tile is its placeholder. A tile keeps keyboard focus
+   * when a reorder moves its node.
    */
   import { type CardNode, DEFAULT_TILE_SPAN, type TileGrid } from "@/core";
   import { cn } from "@/lib/cn";

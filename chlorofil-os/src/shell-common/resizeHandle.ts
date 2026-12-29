@@ -1,9 +1,10 @@
 /**
- * Resize handles of the docks and the navigation panel (spec 05-shell §1.4, §2.3): one behaviour every shell attaches
- * to a `separator` on a frame's edge. On the `top` edge (the bottom dock) it resizes the height; "width" below is that
- * size. A pointer drag previews through `draft` and saves once on release (a press without a move, or a cancelled drag,
- * saves nothing); the arrows across the edge step it, Home and End go to the smallest and largest, a double click back
- * to the first size.
+ * Resize handles of the docks and the navigation panel (spec 05-shell §1.4, §2.3): one behaviour
+ * every shell attaches to a `separator` on a frame's edge. On the `top` edge (the bottom dock) it
+ * resizes the height; "width" below is that size. A pointer drag previews through `draft` and saves
+ * once on release (a press without a move, or a cancelled drag, saves nothing); the arrows across
+ * the edge step it, Home and End go to the smallest and largest, a double click back to the first
+ * size.
  */
 import { listen } from "@/lib/dom";
 
@@ -44,7 +45,9 @@ function clampToRange(range: WidthRange, width: number): number {
   return Math.min(range.max, Math.max(range.min, Math.round(width)));
 }
 
-/** The width the arrow, Home or End key `key` asks for from `width`; undefined for any other key. */
+/**
+ * The width the arrow, Home or End key `key` asks for from `width`; undefined for any other key.
+ */
 export function resizeKeyWidth(
   key: string,
   shift: boolean,
@@ -62,8 +65,8 @@ export function resizeKeyWidth(
 }
 
 /**
- * Wires `handle` (a child of the frame it resizes, or slotted into one); returns the function that removes the
- * listeners. A drag starts from the frame's shown size.
+ * Wires `handle` (a child of the frame it resizes, or slotted into one); returns the function that
+ * removes the listeners. A drag starts from the frame's shown size.
  */
 export function attachResizeHandle(handle: HTMLElement, options: ResizeHandleOptions): () => void {
   const { range, edge } = options;

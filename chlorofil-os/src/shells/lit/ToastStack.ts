@@ -1,7 +1,8 @@
 /**
- * The toast stack (spec 05-shell §5.1): a manual popover that joins the open modal dialog, so a toast stays usable
- * over it. The stack is a section the element owns and renders into itself, so a move into a dialog never leaves a Lit
- * part on a moved node; on disconnect it leaves wherever it is.
+ * The toast stack (spec 05-shell §5.1): a manual popover that joins the open modal dialog, so a
+ * toast stays usable over it. The stack is a section the element owns and renders into itself, so a
+ * move into a dialog never leaves a Lit part on a moved node; on disconnect it leaves wherever it
+ * is.
  */
 import { html, nothing, render, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

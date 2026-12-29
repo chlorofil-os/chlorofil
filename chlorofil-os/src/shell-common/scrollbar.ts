@@ -1,8 +1,8 @@
 /**
- * The scrollbar's width as a CSS custom property. The stage and dock bodies reserve the scrollbar gutter on both edges,
- * which adds the scrollbar's width to their left and right padding only. CSS cannot read that width (thin, 10–11px on
- * most desktops; 0 with overlay scrollbars), so a mount measures it once on a probe, and the bodies subtract it from
- * their side padding.
+ * The scrollbar's width as a CSS custom property. The stage and dock bodies reserve the scrollbar
+ * gutter on both edges, which adds the scrollbar's width to their left and right padding only. CSS
+ * cannot read that width (thin, 10–11px on most desktops; 0 with overlay scrollbars), so a mount
+ * measures it once on a probe, and the bodies subtract it from their side padding.
  */
 
 const SCROLLBAR_PROPERTY = "--chlorofil-scrollbar";

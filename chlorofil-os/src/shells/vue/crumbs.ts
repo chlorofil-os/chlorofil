@@ -1,6 +1,6 @@
 /**
- * The breadcrumb's state (spec 05-shell §2.2): the current path with this breadcrumb's own forward trail, and the
- * ancestors folded into the `…`, one more while the row overflows.
+ * The breadcrumb's state (spec 05-shell §2.2): the current path with this breadcrumb's own forward
+ * trail, and the ancestors folded into the `…`, one more while the row overflows.
  */
 import {
   computed,

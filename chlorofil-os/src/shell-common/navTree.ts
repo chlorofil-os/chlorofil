@@ -61,7 +61,10 @@ interface NavTreeOptions {
   /** Gives row `id` the tab stop. */
   readonly setActive: (id: CardId) => void;
   readonly activate: (id: CardId) => void;
-  /** Resolves once the shell has rendered: a moved pin is then focused again. Without it, that is on the next frame. */
+  /**
+   * Resolves once the shell has rendered: a moved pin is then focused again. Without it, that is on
+   * the next frame.
+   */
   readonly rendered?: () => Promise<unknown>;
 }
 

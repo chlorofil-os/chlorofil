@@ -1,7 +1,8 @@
 /**
- * A card's toolbar (spec 05-shell §4.1). A button the card cannot use now is disabled with its tool's reason; one it
- * can never use is left out with its divider (`toolbarModel`). Thumbnail: Add, one type entry, the menu, Open. Full:
- * Add, up to 3 type entries, Share, the menu, Zoom out. Dock: as full, without Zoom out.
+ * A card's toolbar (spec 05-shell §4.1). A button the card cannot use now is disabled with its
+ * tool's reason; one it can never use is left out with its divider (`toolbarModel`). Thumbnail:
+ * Add, one type entry, the menu, Open. Full: Add, up to 3 type entries, Share, the menu, Zoom out.
+ * Dock: as full, without Zoom out.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";

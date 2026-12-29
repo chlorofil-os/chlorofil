@@ -50,8 +50,9 @@ import { LitWorkspace } from "./Workspace";
 import { LitWorkspaceMenu } from "./WorkspaceMenu";
 
 /**
- * Defines every element of the Lit shell that is not defined yet. The Lit wrapper around the Web Components shell owns
- * `chlorofil-lit-workspace`, so the shell's workspace element is `chlorofil-lit-frame`.
+ * Defines every element of the Lit shell that is not defined yet. The Lit wrapper around the Web
+ * Components shell owns `chlorofil-lit-workspace`, so the shell's workspace element is
+ * `chlorofil-lit-frame`.
  */
 export function defineLitShellElements(): void {
   defineShellElement("chlorofil-lit-shell", LitShellRoot);

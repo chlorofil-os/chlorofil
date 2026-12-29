@@ -1,6 +1,6 @@
 /**
- * The notification UI's rules for every shell: the inbox model, server notifications into the toast stack, the channel
- * forms generated from a connector's `configSchema`, and the preferences matrix.
+ * The notification UI's rules for every shell: the inbox model, server notifications into the toast
+ * stack, the channel forms generated from a connector's `configSchema`, and the preferences matrix.
  */
 import {
   type CommandRegistry,
@@ -45,9 +45,9 @@ export interface InboxModel {
 }
 
 /**
- * The inbox of `api`'s user. While `connect`ed it reads the first page once the stream opens, and again when a
- * reconnect could not be replayed; `onCreated` hears each new notification. Requests that fail leave the state as it
- * was (warned).
+ * The inbox of `api`'s user. While `connect`ed it reads the first page once the stream opens, and
+ * again when a reconnect could not be replayed; `onCreated` hears each new notification. Requests
+ * that fail leave the state as it was (warned).
  */
 export function createInbox(
   api: NotificationsApi,
@@ -109,8 +109,9 @@ export function createInbox(
 }
 
 /**
- * A server notification as a toast (spec 05-shell §5), with its card only when that is of this workspace and here. The
- * `sync.*` kinds are skipped: the sync layer already shows them as its own toasts.
+ * A server notification as a toast (spec 05-shell §5), with its card only when that is of this
+ * workspace and here. The `sync.*` kinds are skipped: the sync layer already shows them as its own
+ * toasts.
  */
 export function postServerNotice(
   registry: CommandRegistry,
@@ -163,8 +164,8 @@ export interface ChannelField {
 }
 
 /**
- * The form of `connector`: one field per `configSchema` property (spec 07-commands §10 subset). A connector without a
- * schema has no fields.
+ * The form of `connector`: one field per `configSchema` property (spec 07-commands §10 subset). A
+ * connector without a schema has no fields.
  */
 export function channelFields(connector: Connector): ChannelField[] {
   const schema = connector.configSchema as JsonSchema | undefined;
@@ -194,8 +195,8 @@ export function channelFields(connector: Connector): ChannelField[] {
 export type ChannelFormValues = Readonly<Record<string, string | boolean>>;
 
 /**
- * The edit form of a channel of `connector`: its `secretFields` are optional, as the backend never lists them; left
- * empty they keep their value.
+ * The edit form of a channel of `connector`: its `secretFields` are optional, as the backend never
+ * lists them; left empty they keep their value.
  */
 export function channelEditFields(connector: Connector): ChannelField[] {
   const secrets = new Set(connector.secretFields ?? []);
@@ -256,7 +257,10 @@ export function channelConfig(
   return out;
 }
 
-/** The form's errors by field: `required` when a required field is empty, else `invalid`. Empty = valid. */
+/**
+ * The form's errors by field: `required` when a required field is empty, else `invalid`. Empty =
+ * valid.
+ */
 export function channelErrors(
   connector: Connector,
   fields: readonly ChannelField[],
@@ -299,8 +303,8 @@ export function preferenceChannels(
 }
 
 /**
- * Reads whether this browser gets Web Push: `unavailable` without a `vapid` key or browser support. A read the browser
- * refuses is `unavailable` too, its error to `fail`.
+ * Reads whether this browser gets Web Push: `unavailable` without a `vapid` key or browser support.
+ * A read the browser refuses is `unavailable` too, its error to `fail`.
  */
 export async function readPushState(
   vapid: string | null | undefined,
@@ -333,8 +337,8 @@ export function channelsRefused(error: unknown): boolean {
 }
 
 /**
- * The settings' draft with its quiet hours changed by `change`: an incomplete one stays, as the inputs show the draft;
- * `preferencesToSave` drops it. The zone defaults to `zone`.
+ * The settings' draft with its quiet hours changed by `change`: an incomplete one stays, as the
+ * inputs show the draft; `preferencesToSave` drops it. The zone defaults to `zone`.
  */
 export function quietHoursDraft(
   prefs: NotificationPreferences,
@@ -353,8 +357,8 @@ export function preferencesToSave(
 }
 
 /**
- * `prefs` with its quiet hours changed by `change`: kept only once start, end and time zone are all set (the contract
- * needs the three), else dropped.
+ * `prefs` with its quiet hours changed by `change`: kept only once start, end and time zone are all
+ * set (the contract needs the three), else dropped.
  */
 export function withQuietHours(
   prefs: NotificationPreferences,

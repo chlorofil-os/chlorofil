@@ -1,6 +1,6 @@
 /**
- * The model of a shell: what every shell renders from, built once per boot. The framework's part is the page
- * (`ShellPage`). There are no shell rules here; those are the controllers' and core's.
+ * The model of a shell: what every shell renders from, built once per boot. The framework's part is
+ * the page (`ShellPage`). There are no shell rules here; those are the controllers' and core's.
  */
 import { assistantFiles } from "./assistantFiles";
 import {
@@ -69,7 +69,10 @@ export interface ShellModelOptions extends ShellOptions, AppHostOptions {
   readonly assistant: AssistantSource;
   /** The mount's page holds. */
   readonly holds: PageHolds;
-  /** SVG markup for an icon name, in a shell that bundles no icon library; a name it does not resolve shows a glyph. */
+  /**
+   * SVG markup for an icon name, in a shell that bundles no icon library; a name it does not
+   * resolve shows a glyph.
+   */
   readonly iconResolver?: IconResolver | undefined;
 }
 
@@ -115,8 +118,8 @@ export interface ShellModel {
   /** The tools the shell registers while it is mounted; its snapshot gates the body. */
   readonly shellTools: ShellToolsController;
   /**
-   * Changes when the backend's capabilities arrive or change, or another workspace becomes active: the shell tools
-   * start again on it, re-reading their offers (share, blobs).
+   * Changes when the backend's capabilities arrive or change, or another workspace becomes active:
+   * the shell tools start again on it, re-reading their offers (share, blobs).
    */
   readonly capsVersion: Value<number>;
   /** The active workspace's card watches; empty without a backend. */
@@ -133,13 +136,16 @@ export interface ShellModel {
   readonly holds: PageHolds;
   /** Settles a listed conflict through the running persistence. */
   readonly resolveConflict: (id: CardId, keep: "mine" | "theirs") => void;
-  /** Why the `ui` tool call `tool` with `args` is refused now, in the shell's words; null = allowed. */
+  /**
+   * Why the `ui` tool call `tool` with `args` is refused now, in the shell's words; null = allowed.
+   */
   readonly reason: (tool: string, args: JsonObject) => string | null;
   /** Why Open on `node` is refused; null = allowed. */
   readonly openWhy: (node: CardNode) => string | null;
   /**
-   * Attaches the shell to its mounted workspace root, where inbound events are handled; returns the stop. Capabilities
-   * that arrive late start the hash sync again, so share links are redeemed once sharing is on.
+   * Attaches the shell to its mounted workspace root, where inbound events are handled; returns the
+   * stop. Capabilities that arrive late start the hash sync again, so share links are redeemed once
+   * sharing is on.
    */
   readonly start: (root: HTMLElement, options?: ShellStartOptions) => Stop;
 }
@@ -349,8 +355,8 @@ export function createShellModel(
     };
     let stopHash = hash ? syncHash() : null;
     /**
-     * The hash sync starts again only for URLs it does not handle yet: started again while a share link opens its
-     * workspace, it would drop the link.
+     * The hash sync starts again only for URLs it does not handle yet: started again while a share
+     * link opens its workspace, it would drop the link.
      */
     const offersChanged = () => {
       const gained =

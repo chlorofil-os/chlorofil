@@ -1,12 +1,13 @@
 /**
- * Snap-back of a cancelled card drag (spec 03-views §4): a copy of the source tile appears where the drag image was,
- * glides back onto the tile and goes; the tile fades back in from the drag opacity. The copy is a manual popover in the
- * top layer, so nothing clips it, in the tile's own tree (the document's body, or the shadow root the tile lives in, so
- * that root's adopted styles and inherited tokens apply). It carries no card ids, roles or drag attributes
- * (`inertCopy`), so no card motion, query or drop target takes it for a tile.
+ * Snap-back of a cancelled card drag (spec 03-views §4): a copy of the source tile appears where
+ * the drag image was, glides back onto the tile and goes; the tile fades back in from the drag
+ * opacity. The copy is a manual popover in the top layer, so nothing clips it, in the tile's own
+ * tree (the document's body, or the shadow root the tile lives in, so that root's adopted styles
+ * and inherited tokens apply). It carries no card ids, roles or drag attributes (`inertCopy`), so
+ * no card motion, query or drop target takes it for a tile.
  *
- * A drag that spring-zoomed first returns to the stage it started on (`returnFromSprings`); then the copy snaps onto
- * the tile there.
+ * A drag that spring-zoomed first returns to the stage it started on (`returnFromSprings`); then
+ * the copy snaps onto the tile there.
  */
 import { CARD_ATTR, type CardId, type CommandRegistry, type WorkspaceStore } from "@/core";
 import { goBack, type HistoryPosition, historyPosition } from "@/core/browser/history";
@@ -21,8 +22,8 @@ import { ZOOM_EASE, ZOOM_MS, zoomSettled } from "./zoomTransition";
 const DRAG_RETURN_ATTR = "data-drag-return";
 
 /**
- * The snap-back plus a margin, before the motion scale, for an animation whose `finish` never comes (its layer
- * removed).
+ * The snap-back plus a margin, before the motion scale, for an animation whose `finish` never comes
+ * (its layer removed).
  */
 const RETURN_LIMIT_MS = ZOOM_MS + 100;
 
@@ -40,10 +41,11 @@ function numberProp(el: Element, name: string, fallback: number): number {
 }
 
 /**
- * Plays the snap-back of the dragged `tile`: its copy starts with its top-left corner at viewport point (`x`, `y`),
- * where the drag image was, and glides to the tile's box; `landed` runs when it lands (the shell ends the tile's fade
- * there). Returns the function that lands it at once (a new drag starting), or null, `landed` not called, when there is
- * nothing to play: motion off, or the tile gone, hidden or off-screen.
+ * Plays the snap-back of the dragged `tile`: its copy starts with its top-left corner at viewport
+ * point (`x`, `y`), where the drag image was, and glides to the tile's box; `landed` runs when it
+ * lands (the shell ends the tile's fade there). Returns the function that lands it at once (a new
+ * drag starting), or null, `landed` not called, when there is nothing to play: motion off, or the
+ * tile gone, hidden or off-screen.
  */
 export function snapBack(
   tile: HTMLElement,
@@ -112,8 +114,9 @@ export function snapBack(
 }
 
 /**
- * The element now showing card `id` as `like` did, searched through the document and its open shadow roots; null when
- * none. After a return from a spring zoom the source tile is a new element on the origin stage.
+ * The element now showing card `id` as `like` did, searched through the document and its open
+ * shadow roots; null when none. After a return from a spring zoom the source tile is a new element
+ * on the origin stage.
  */
 function findTile(like: Element, id: string): HTMLElement | null {
   const selector = `${like.localName}[${CARD_ATTR}="${CSS.escape(id)}"]`;
@@ -149,8 +152,9 @@ export interface SpringHop {
 }
 
 /**
- * How many history entries the spring zooms `hops` pushed after `start`, when the history is still at the last of them.
- * Otherwise 0: the history moved meanwhile, or focus changes push no entries (no hash routing).
+ * How many history entries the spring zooms `hops` pushed after `start`, when the history is still
+ * at the last of them. Otherwise 0: the history moved meanwhile, or focus changes push no entries
+ * (no hash routing).
  */
 function springEntries(
   start: HistoryPosition,
@@ -211,10 +215,11 @@ interface SpringReturn {
 }
 
 /**
- * Takes the stage back to `origin` after a cancelled drag that spring-zoomed: back through the entries its zooms pushed
- * when the history is still at the last of them, else by `workspace.nav.focus`; either as the change of a zoom, so the
- * zoom view transition plays. Once it has finished and the source tile shows on the origin stage, the copy snaps onto
- * it. `landed` runs once, when the copy lands or when there is none. Returns the function that ends it at once (a new
+ * Takes the stage back to `origin` after a cancelled drag that spring-zoomed: back through the
+ * entries its zooms pushed when the history is still at the last of them, else by
+ * `workspace.nav.focus`; either as the change of a zoom, so the zoom view transition plays. Once it
+ * has finished and the source tile shows on the origin stage, the copy snaps onto it. `landed` runs
+ * once, when the copy lands or when there is none. Returns the function that ends it at once (a new
  * drag).
  */
 export function returnFromSprings(r: SpringReturn, landed: () => void): () => void {

@@ -20,8 +20,8 @@ import type { UiToolHooks } from "./ui";
 const NOT_ON_SCREEN = refuse("titleNotOnScreen", "The card's title is not on screen");
 
 /**
- * `canCall` of the pickers: the source side of a move or a copy (a copy only reads the card). Each destination's own
- * refusal shows on its row.
+ * `canCall` of the pickers: the source side of a move or a copy (a copy only reads the card). Each
+ * destination's own refusal shows on its row.
  */
 function placeable(state: WorkspaceState, id: CardId, move: boolean): true | Refusal {
   const node = cardOrReason(state, id);
@@ -41,7 +41,10 @@ export const CARD_ARG = {
 
 type CardTool = ToolDef<typeof CARD_ARG, null>;
 
-/** A read-only, client-only `ui` tool that opens shell UI for one card; `canCall` defaults to the card existing. */
+/**
+ * A read-only, client-only `ui` tool that opens shell UI for one card; `canCall` defaults to the
+ * card existing.
+ */
 function cardTool({
   canCall = ({ cardId }, { state }) => cardExists(state, cardId),
   ...def
@@ -66,7 +69,10 @@ const PICKER_ARG = {
   additionalProperties: false,
 } as const;
 
-/** `ui.movePicker.open` / `ui.copyPicker.open`: the picker for `cardId`, or with `cardIds` for those cards. */
+/**
+ * `ui.movePicker.open` / `ui.copyPicker.open`: the picker for `cardId`, or with `cardIds` for those
+ * cards.
+ */
 function pickerTool(
   mode: "move" | "copy",
   openPicker: UiToolHooks["openPicker"],

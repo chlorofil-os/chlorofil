@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The import's confirmation (spec 06-persistence-sync §3); with more than one workspace it asks where the file goes,
- * which `confirm` carries.
+ * The import's confirmation (spec 06-persistence-sync §3); with more than one workspace it asks
+ * where the file goes, which `confirm` carries.
  */
 import { computed, type PropType, useId } from "vue";
 import { importConfirm, type PendingImport } from "@/shell-common/dialogs";

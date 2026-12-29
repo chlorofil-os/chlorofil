@@ -1,6 +1,6 @@
 /**
- * Selection tools (spec 07-commands §5.3): the shell's multi-selection of sibling cards, kept in `ui.selection` (not
- * persisted). Bulk actions take it as `cardIds`.
+ * Selection tools (spec 07-commands §5.3): the shell's multi-selection of sibling cards, kept in
+ * `ui.selection` (not persisted). Bulk actions take it as `cardIds`.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { CardId, WorkspaceState } from "@/core/model";

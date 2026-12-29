@@ -64,8 +64,8 @@ interface DropTarget {
 }
 
 /**
- * The drop targets of a board or a calendar (layoutEvents.ts `createLayoutDrop`) over the `state` and `options` the
- * host last drew; the host updates when the lit target changes.
+ * The drop targets of a board or a calendar (layoutEvents.ts `createLayoutDrop`) over the `state`
+ * and `options` the host last drew; the host updates when the lit target changes.
  */
 export class LayoutDrop {
   state: WorkspaceState | undefined;

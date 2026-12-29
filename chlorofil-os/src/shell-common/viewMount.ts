@@ -1,6 +1,6 @@
 /**
- * The host side of the card view contract (spec 03-views §1) for every shell: which view a card shows at a size, the
- * lazy view cache, and the mount loop that owns a view's container.
+ * The host side of the card view contract (spec 03-views §1) for every shell: which view a card
+ * shows at a size, the lazy view cache, and the mount loop that owns a view's container.
  */
 import {
   BASE_BREAKPOINT,
@@ -36,8 +36,8 @@ export type MountSize = HostSize | "icon";
 export type SizedView<S extends HostSize> = Lazy<CardView<ContextBySize[S]>>;
 
 /**
- * What a card shows at a size: its type's view, or why it has none (its type is not registered, or its data is invalid
- * for it). Each shell draws the two fallbacks itself.
+ * What a card shows at a size: its type's view, or why it has none (its type is not registered, or
+ * its data is invalid for it). Each shell draws the two fallbacks itself.
  */
 export type ViewSource<S extends HostSize> =
   | { readonly kind: "view"; readonly lazy: SizedView<S> }
@@ -59,8 +59,8 @@ export function viewSourceOf<S extends HostSize>(
 }
 
 /**
- * The type's own icon view, or undefined: the shell then draws its default icon, also for an unknown type or invalid
- * data.
+ * The type's own icon view, or undefined: the shell then draws its default icon, also for an
+ * unknown type or invalid data.
  */
 export function iconViewOf(node: CardNode): Lazy<CardView<IconContext>> | undefined {
   if (cardTypeStatus(node) !== "ok") return undefined;
@@ -77,8 +77,8 @@ export function loadedView<C>(lazy: Lazy<CardView<C>>): CardView<C> | undefined 
 }
 
 /**
- * Loads a lazy view's module, kept per loader so every card of the type shares it. A failed load is not kept: the next
- * call tries again.
+ * Loads a lazy view's module, kept per loader so every card of the type shares it. A failed load is
+ * not kept: the next call tries again.
  */
 export function loadView<C>(lazy: Lazy<CardView<C>>): Promise<CardView<C>> {
   if (typeof lazy !== "function") return Promise.resolve(lazy);
@@ -119,24 +119,26 @@ interface ViewMount<S extends MountSize> {
   readonly box: HTMLElement;
   readonly className: string;
   /**
-   * The view threw while mounting or updating, or reported a later failure (`ctx.reportError`): the shell shows its
-   * render failure.
+   * The view threw while mounting or updating, or reported a later failure (`ctx.reportError`): the
+   * shell shows its render failure.
    */
   readonly onError: (error: unknown) => void;
   /** Each context the view was given. */
   readonly onContext?: (ctx: ContextBySize[S]) => void;
   /**
-   * A thumbnail in a tile frame: the tile's resolved span, shape and breakpoint. With it the context gets `tile`:
-   * those, the view container's measured box (`estimateTileBox` until measured) and the shape's safe box in the frame.
+   * A thumbnail in a tile frame: the tile's resolved span, shape and breakpoint. With it the
+   * context gets `tile`: those, the view container's measured box (`estimateTileBox` until
+   * measured) and the shape's safe box in the frame.
    */
   readonly tile?: ValueCell<ResolvedTile>;
 }
 
 /**
- * Mounts the view in a fresh container in `box`, and updates it when its context changes. `mount` and `update` run in a
- * microtask (coalesced per store change or card-type registration, which can change summaries and path contexts), never
- * inside a framework's render. A view's `ctx.reportError` fails the mount as a throw does (once; not after it stopped).
- * The returned function stops the updates; the view is unmounted in a microtask, then its `ctx` closed and the
+ * Mounts the view in a fresh container in `box`, and updates it when its context changes. `mount`
+ * and `update` run in a microtask (coalesced per store change or card-type registration, which can
+ * change summaries and path contexts), never inside a framework's render. A view's
+ * `ctx.reportError` fails the mount as a throw does (once; not after it stopped). The returned
+ * function stops the updates; the view is unmounted in a microtask, then its `ctx` closed and the
  * container removed.
  */
 export function mountCardView<S extends MountSize>({

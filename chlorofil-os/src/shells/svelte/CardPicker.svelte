@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The card picker's dialog (spec 05-shell §4.5): a Move / Copy radio group (none in link mode), a filter field (APG
-   * combobox) and the list of cards.
+   * The card picker's dialog (spec 05-shell §4.5): a Move / Copy radio group (none in link mode), a
+   * filter field (APG combobox) and the list of cards.
    */
   import { onMount, tick } from "svelte";
   import { controllerStart, controllerState } from "@/bindings/svelte";

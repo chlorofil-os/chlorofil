@@ -1,6 +1,7 @@
 /**
- * The Notifications settings sheet (spec 05-shell §5) and its parts: a channel list and the forms that edit and add a
- * channel. The workspace's channels show for an owner of the root, or below L4 (no roles) while the backend lists them.
+ * The Notifications settings sheet (spec 05-shell §5) and its parts: a channel list and the forms
+ * that edit and add a channel. The workspace's channels show for an owner of the root, or below L4
+ * (no roles) while the backend lists them.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -38,8 +39,8 @@ import { ShellElement, uniqueId } from "./element";
 import type { LitShell } from "./shell";
 
 /**
- * One generated input of a channel form: a checkbox, a select (an enum) or a typed input with its label, description
- * and error.
+ * One generated input of a channel form: a checkbox, a select (an enum) or a typed input with its
+ * label, description and error.
  */
 function channelFieldInput(
   field: ChannelField,
@@ -409,8 +410,8 @@ export class LitNotificationSettings extends ShellElement {
 }
 
 /**
- * One list of notification channels of a target: each row with Edit, Send test and Remove, then Add. `optional`: a list
- * refused for access hides the section.
+ * One list of notification channels of a target: each row with Edit, Send test and Remove, then
+ * Add. `optional`: a list refused for access hides the section.
  */
 export class LitChannelSection extends ShellElement {
   static override properties: PropertyDeclarations = {
@@ -559,8 +560,8 @@ export class LitChannelSection extends ShellElement {
 }
 
 /**
- * A channel's edit form: its title, Deliver to this channel and, for a `form` connector, its config fields; a secret
- * field shows empty and is sent only when typed.
+ * A channel's edit form: its title, Deliver to this channel and, for a `form` connector, its config
+ * fields; a secret field shows empty and is sent only when typed.
  */
 export class LitEditChannel extends ShellElement {
   static override properties: PropertyDeclarations = {
@@ -658,8 +659,8 @@ export class LitEditChannel extends ShellElement {
 }
 
 /**
- * Adds a channel: the connector, then its generated form, or Connect for an OAuth connector (the browser goes to the
- * backend's flow).
+ * Adds a channel: the connector, then its generated form, or Connect for an OAuth connector (the
+ * browser goes to the backend's flow).
  */
 export class LitAddChannel extends ShellElement {
   static override properties: PropertyDeclarations = {

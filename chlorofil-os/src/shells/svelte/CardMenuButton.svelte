@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * `⋮` "Card actions": the menu button of the card menu (spec 05-shell §3.1). Down opens it on its first item, Up
-   * on the last.
+   * `⋮` "Card actions": the menu button of the card menu (spec 05-shell §3.1). Down opens it on its
+   * first item, Up on the last.
    */
   import { controllerState } from "@/bindings/svelte";
   import { toolsCurrent } from "./reactive.svelte";

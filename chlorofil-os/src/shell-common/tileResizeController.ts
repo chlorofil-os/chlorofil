@@ -1,7 +1,7 @@
 /**
- * Where a tile shows its resize handle, and the one `setTile` a resize makes (spec 05-shell §1.6). The running session
- * lives on the handle (tileResize.ts), so the snapshot is always null. It reads only the context it is given, so a
- * `<chlorofil-card>` outside a workspace can make one.
+ * Where a tile shows its resize handle, and the one `setTile` a resize makes (spec 05-shell §1.6).
+ * The running session lives on the handle (tileResize.ts), so the snapshot is always null. It reads
+ * only the context it is given, so a `<chlorofil-card>` outside a workspace can make one.
  */
 import { gridBreakpoint, selectNode, type CardId, type TileGrid, type TileSpan } from "@/core";
 import { callUi, type Controller, createController, type ShellContext } from "./controller";
@@ -28,13 +28,19 @@ export interface TileResizeTile {
 }
 
 export interface TileResizeController extends Controller<null> {
-  /** The attributes of the handle of `id`'s tile at `span` in `grid`, or null where it has none (`tileHandleShown`). */
+  /**
+   * The attributes of the handle of `id`'s tile at `span` in `grid`, or null where it has none
+   * (`tileHandleShown`).
+   */
   readonly handle: (
     id: CardId,
     span: TileSpan,
     grid: TileGrid | undefined,
   ) => Record<string, string> | null;
-  /** What `attachTileResize` needs for `tile`; its limits are its own span alone while it has no grid or card. */
+  /**
+   * What `attachTileResize` needs for `tile`; its limits are its own span alone while it has no
+   * grid or card.
+   */
   readonly session: (tile: TileResizeTile) => TileResizeOptions;
 }
 

@@ -1,6 +1,6 @@
 /**
- * The inbox (spec 05-shell §5.3): the user's notifications across workspaces, newest first. A notification whose card
- * can be opened is a button that opens it and marks it read.
+ * The inbox (spec 05-shell §5.3): the user's notifications across workspaces, newest first. A
+ * notification whose card can be opened is a button that opens it and marks it read.
  *
  * @jsxImportSource solid-js
  */

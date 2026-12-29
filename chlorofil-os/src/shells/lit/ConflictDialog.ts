@@ -1,7 +1,7 @@
 /**
- * The conflict dialog (spec 06-persistence-sync §7): "Keep mine" replaces the server's values with the local ones.
- * Closing keeps theirs for every card still listed, since the losing local values are held only until the dialog is
- * closed; it closes itself once the list is empty.
+ * The conflict dialog (spec 06-persistence-sync §7): "Keep mine" replaces the server's values with
+ * the local ones. Closing keeps theirs for every card still listed, since the losing local values
+ * are held only until the dialog is closed; it closes itself once the list is empty.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

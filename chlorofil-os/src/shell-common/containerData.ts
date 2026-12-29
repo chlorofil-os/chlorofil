@@ -1,6 +1,6 @@
 /**
- * The built-in container type's framework-free half (spec 02-card-types §4): its data, and the definition without
- * views that each shell's built-ins complete.
+ * The built-in container type's framework-free half (spec 02-card-types §4): its data, and the
+ * definition without views that each shell's built-ins complete.
  */
 import {
   type CardLayoutOptions,
@@ -20,9 +20,9 @@ import { containerActions } from "./containerActions";
 import { numberedTitle } from "./numberedTitle";
 
 /**
- * `container` data: the field schemas it gives its children by type (`fieldsFor`), its full view's layout (default
- * `grid`) with its options, and how its thumbnail previews its children (default `icons`); all optional, so `{}` is a
- * container.
+ * `container` data: the field schemas it gives its children by type (`fieldsFor`), its full view's
+ * layout (default `grid`) with its options, and how its thumbnail previews its children (default
+ * `icons`); all optional, so `{}` is a container.
  */
 export type ContainerData = Readonly<{
   fieldsFor?: Readonly<Record<string, ObjectSchema>>;
@@ -61,15 +61,15 @@ function isContainerData(data: unknown): data is ContainerData {
 }
 
 /**
- * Children's facts rolled up key by key (spec 04-facts-query §1.2): summed by default, by `min` / `max` where a type's
- * `rollupFacts` says so.
+ * Children's facts rolled up key by key (spec 04-facts-query §1.2): summed by default, by `min` /
+ * `max` where a type's `rollupFacts` says so.
  */
 export const sumFacts = rollUpFacts;
 
 /**
- * The built-in `container` without its views: the plain card. It holds any type. Its recommended actions exist only
- * while it is empty, so a populated container has no strip. A new one is named "<parent title> <k>", under the root
- * "Card <k>" (spec 02-card-types §6).
+ * The built-in `container` without its views: the plain card. It holds any type. Its recommended
+ * actions exist only while it is empty, so a populated container has no strip. A new one is named
+ * "<parent title> <k>", under the root "Card <k>" (spec 02-card-types §6).
  */
 export const containerDefinition: Omit<CardTypeDef<ContainerData>, "views"> = {
   type: DEFAULT_CARD_TYPE,

@@ -1,7 +1,8 @@
 /**
- * The card menu (spec 05-shell §3), or the bulk menu of a selection the card heads. Closing without a choice returns
- * focus to the opener, else the stage heading. The request is taken once (Workspace.tsx keys the menu per request):
- * closing clears it before focus returns and the chosen item runs.
+ * The card menu (spec 05-shell §3), or the bulk menu of a selection the card heads. Closing without
+ * a choice returns focus to the opener, else the stage heading. The request is taken once
+ * (Workspace.tsx keys the menu per request): closing clears it before focus returns and the chosen
+ * item runs.
  *
  * @jsxImportSource solid-js
  */

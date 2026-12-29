@@ -1,6 +1,6 @@
 /**
- * Navigation panel tree rules every shell applies the same way (spec 05-shell §2.3, WAI-ARIA APG tree view): which row
- * holds the roving tab stop and what a plain key does on a row.
+ * Navigation panel tree rules every shell applies the same way (spec 05-shell §2.3, WAI-ARIA APG
+ * tree view): which row holds the roving tab stop and what a plain key does on a row.
  */
 import {
   type CardId,
@@ -42,8 +42,8 @@ export function binLabel(
 }
 
 /**
- * The row with the tab stop: the last active one, else its nearest shown ancestor (a collapsed branch hides it), else
- * the first row.
+ * The row with the tab stop: the last active one, else its nearest shown ancestor (a collapsed
+ * branch hides it), else the first row.
  */
 export function tabbableRowId(
   rows: readonly TreeRow[],
@@ -60,8 +60,8 @@ export function tabbableRowId(
 }
 
 /**
- * What a plain key (no modifier) does on a row. A move with `id` undefined: the key is consumed, nothing moves; null =
- * not a tree key.
+ * What a plain key (no modifier) does on a row. A move with `id` undefined: the key is consumed,
+ * nothing moves; null = not a tree key.
  */
 type TreeKeyAction =
   | { readonly kind: "move"; readonly id: CardId | undefined }
@@ -71,9 +71,9 @@ type TreeKeyAction =
   | null;
 
 /**
- * → expands a collapsed row, else enters its first child row; ← collapses an expanded row (never the root), else
- * goes to the parent; Space activates, or in a `multiselect` tree toggles the row's selection; a printable character
- * moves to the next row whose title starts with it (wrapping).
+ * → expands a collapsed row, else enters its first child row; ← collapses an expanded row (never
+ * the root), else goes to the parent; Space activates, or in a `multiselect` tree toggles the row's
+ * selection; a printable character moves to the next row whose title starts with it (wrapping).
  */
 export function treeKeyAction(
   rows: readonly TreeRow[],
@@ -117,8 +117,8 @@ export function treeKeyAction(
 }
 
 /**
- * The row Shift+↑/↓ extends the selection to: the previous or next row with the same parent, or undefined at either
- * end of that parent's rows.
+ * The row Shift+↑/↓ extends the selection to: the previous or next row with the same parent, or
+ * undefined at either end of that parent's rows.
  */
 export function siblingRow(
   rows: readonly TreeRow[],

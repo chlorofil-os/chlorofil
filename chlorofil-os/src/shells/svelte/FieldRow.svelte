@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * One control of the runtime field form (spec 03-views §3.4) labelled by its field: a select, checkbox or date
-   * commits at once, text and number on Enter or blur; a refusal shows under it.
+   * One control of the runtime field form (spec 03-views §3.4) labelled by its field: a select,
+   * checkbox or date commits at once, text and number on Enter or blur; a refusal shows under it.
    */
   import type { CardId } from "@/core";
   import { controllerState } from "@/bindings/svelte";

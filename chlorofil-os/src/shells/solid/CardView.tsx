@@ -1,9 +1,10 @@
 /**
- * The one component that owns a card view's container (spec 03-views §1): it resolves the view or the notice in its
- * place, runs the shared mount loop on its box, and shows "This card failed to render" when the view throws. What the
- * view mounts through its context (`layout` and `icons` are the parent's render props) is moved into the elements it
- * handed over (dom.tsx `MovedInto`). Full size with `recommended`: the type's recommended actions, centred under an
- * empty card, else a dismissable strip above it.
+ * The one component that owns a card view's container (spec 03-views §1): it resolves the view or
+ * the notice in its place, runs the shared mount loop on its box, and shows "This card failed to
+ * render" when the view throws. What the view mounts through its context (`layout` and `icons` are
+ * the parent's render props) is moved into the elements it handed over (dom.tsx `MovedInto`). Full
+ * size with `recommended`: the type's recommended actions, centred under an empty card, else a
+ * dismissable strip above it.
  *
  * @jsxImportSource solid-js
  */

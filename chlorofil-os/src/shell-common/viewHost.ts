@@ -38,8 +38,8 @@ export type LoadedView<C> = CardView<C> | "loading" | Error | undefined;
 
 export interface LazyViewController<C> extends Controller<LoadedView<C>> {
   /**
-   * Shows the view `lazy` names, loaded once per loader and shared by every card of the type; a failed load is reported
-   * as the view failure of `card()`, and loads again with the next call.
+   * Shows the view `lazy` names, loaded once per loader and shared by every card of the type; a
+   * failed load is reported as the view failure of `card()`, and loads again with the next call.
    */
   readonly follow: (
     lazy: Lazy<CardView<C>> | undefined,
@@ -152,8 +152,8 @@ export interface ViewHostController extends Controller<ViewHostSnapshot> {
 let keys = 0;
 
 /**
- * The host of one card's view: what the view mounts through its context is in the snapshot until the view lets it go;
- * `ctx.confirm` and `ctx.pick` are its open prompts.
+ * The host of one card's view: what the view mounts through its context is in the snapshot until
+ * the view lets it go; `ctx.confirm` and `ctx.pick` are its open prompts.
  */
 export function createViewHost(shell: ViewShell, options: ViewHostOptions): ViewHostController {
   const { controller, state } = createController<ViewHostSnapshot>({

@@ -1,4 +1,7 @@
-/** The Solid shell's toasts and inbox (spec 05-shell §5). The rules are the toasts' and the inbox's controllers'. */
+/**
+ * The Solid shell's toasts and inbox (spec 05-shell §5). The rules are the toasts' and the inbox's
+ * controllers'.
+ */
 import { type Accessor, createMemo, onCleanup, onMount } from "solid-js";
 import { useControllerSnapshot } from "@/bindings/solid";
 import type { InboxState } from "@/core/notifications";
@@ -8,8 +11,8 @@ import { fill, type ShellStrings } from "@/shell-common/strings";
 import type { ToastController } from "@/shell-common/toastController";
 
 /**
- * Keeps the stack `el` gives in the newest open modal dialog while the component is mounted; on cleanup a stack still
- * moved into a dialog leaves it too.
+ * Keeps the stack `el` gives in the newest open modal dialog while the component is mounted; on
+ * cleanup a stack still moved into a dialog leaves it too.
  */
 export function useJoinModals(el: () => HTMLElement | undefined): void {
   let stop: (() => void) | undefined;
@@ -27,8 +30,8 @@ export function useJoinModals(el: () => HTMLElement | undefined): void {
 }
 
 /**
- * The toast `id`'s hover and focus holds of its clear timer, as event attributes; the focus hold ends only when focus
- * leaves the toast.
+ * The toast `id`'s hover and focus holds of its clear timer, as event attributes; the focus hold
+ * ends only when focus leaves the toast.
  */
 export function toastHolds(controller: ToastController, id: string) {
   return {

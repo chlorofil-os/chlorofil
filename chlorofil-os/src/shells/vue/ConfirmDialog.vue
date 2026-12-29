@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * A confirmation, focused on Cancel; the default slot holds its details. Escape, the backdrop and Cancel emit `cancel`.
+ * A confirmation, focused on Cancel; the default slot holds its details. Escape, the backdrop and
+ * Cancel emit `cancel`.
  */
 import { ref, useId } from "vue";
 import { textButton } from "@/shell-common/dialogParts";

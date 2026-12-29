@@ -1,6 +1,6 @@
 /**
- * The `canvas` layout (spec 05-shell §1.7): each child's thumbnail at its cell, with a move handle where it can be
- * moved. Its model and behaviour are canvas.ts's.
+ * The `canvas` layout (spec 05-shell §1.7): each child's thumbnail at its cell, with a move handle
+ * where it can be moved. Its model and behaviour are canvas.ts's.
  */
 import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

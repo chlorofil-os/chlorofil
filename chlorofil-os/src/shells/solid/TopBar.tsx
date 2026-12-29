@@ -1,6 +1,6 @@
 /**
- * The `classic` top bar (spec 05-shell §1.2), each registry control disabled with its tool's reason, with the banners
- * under the bar row.
+ * The `classic` top bar (spec 05-shell §1.2), each registry control disabled with its tool's
+ * reason, with the banners under the bar row.
  *
  * @jsxImportSource solid-js
  */

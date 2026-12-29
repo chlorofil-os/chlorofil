@@ -9,8 +9,9 @@ interface NativeShellFramework {
 }
 
 /**
- * The shell model of a booted workspace. The framework renders a state change in its next flush, so a zoom's change
- * waits for `flush` (a caller's change also for one more task) before the zoom reads the landed element.
+ * The shell model of a booted workspace. The framework renders a state change in its next flush, so
+ * a zoom's change waits for `flush` (a caller's change also for one more task) before the zoom
+ * reads the landed element.
  */
 export function createNativeShell(
   boot: Boot,

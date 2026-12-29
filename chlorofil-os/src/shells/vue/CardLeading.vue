@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * A card's type icon, number and summary badge, leading its thumbnail bar (`subtle`) and its full title bar. `danger`:
- * the trash's drop highlight.
+ * A card's type icon, number and summary badge, leading its thumbnail bar (`subtle`) and its full
+ * title bar. `danger`: the trash's drop highlight.
  */
 import { computed, type PropType } from "vue";
 import type { CardNode } from "@/core";

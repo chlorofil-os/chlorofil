@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The overlay that shows where a drop beside a tile lands (reorderLine.ts), painted from the drag controller's `line`
- * whenever it changes, without re-rendering.
+ * The overlay that shows where a drop beside a tile lands (reorderLine.ts), painted from the drag
+ * controller's `line` whenever it changes, without re-rendering.
  */
 import { onBeforeUnmount, onMounted, type PropType, ref } from "vue";
 import { useControllerWatch } from "@/bindings/vue";

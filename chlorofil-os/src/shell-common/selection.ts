@@ -1,4 +1,6 @@
-/** Selection and bulk rules every shell applies the same way (spec 03-views §3.3, 05-shell §4.10). */
+/**
+ * Selection and bulk rules every shell applies the same way (spec 03-views §3.3, 05-shell §4.10).
+ */
 import {
   actionToolName,
   type CardId,
@@ -20,9 +22,10 @@ import type { PickerRequest } from "./tools/ui";
 export type SelectGesture = "toggle" | "range";
 
 /**
- * The selection after `gesture` on `id` among `ordered` (the layout's or parent's items in display order): `toggle`
- * adds or removes it; `range` selects from the anchor (the last selected, else `id`) to `id`, keeping the rest. The
- * selection never mixes parents: one from another set is replaced.
+ * The selection after `gesture` on `id` among `ordered` (the layout's or parent's items in display
+ * order): `toggle` adds or removes it; `range` selects from the anchor (the last selected, else
+ * `id`) to `id`, keeping the rest. The selection never mixes parents: one from another set is
+ * replaced.
  */
 export function selectionAfter(
   current: readonly CardId[],
@@ -89,8 +92,8 @@ function batchItems(
 }
 
 /**
- * The bulk bar's and bulk menu's items for `ids` (spec 05-shell §4.10). Each is one call with `cardIds`; any card's
- * refusal disables the item with its reason.
+ * The bulk bar's and bulk menu's items for `ids` (spec 05-shell §4.10). Each is one call with
+ * `cardIds`; any card's refusal disables the item with its reason.
  */
 export function bulkItems(
   registry: CommandRegistry,
@@ -157,18 +160,25 @@ export function selectedText(strings: ShellStrings, n: number): string {
   return fill(strings.selectedCount, { n });
 }
 
-/** Whether card `id` is in the multi-selection: its tile, wherever drawn, is marked `data-selected`. */
+/**
+ * Whether card `id` is in the multi-selection: its tile, wherever drawn, is marked `data-selected`.
+ */
 export function inSelection(state: WorkspaceState, id: CardId): boolean {
   return state.ui.selection?.includes(id) ?? false;
 }
 
-/** The selection when the card menu of `id` is the bulk menu: more than one card, `id` among them. */
+/**
+ * The selection when the card menu of `id` is the bulk menu: more than one card, `id` among them.
+ */
 export function bulkMenuFor(state: WorkspaceState, id: CardId): readonly CardId[] | undefined {
   const selection = state.ui.selection ?? [];
   return selection.length > 1 && selection.includes(id) ? selection : undefined;
 }
 
-/** The selection after `gesture` on the Cards tree row of `id`: among the shown rows of the same parent. */
+/**
+ * The selection after `gesture` on the Cards tree row of `id`: among the shown rows of the same
+ * parent.
+ */
 export function treeSelection(
   state: WorkspaceState,
   rows: readonly {
@@ -184,9 +194,9 @@ export function treeSelection(
 }
 
 /**
- * The layout item a click went to: the innermost element of the event's composed `path` inside the layout `root` that
- * is one of `ordered` (a tile through its shadow root in the Web Components shell). A card nested in a tile (its icon
- * grid) is not an item, so the tile is.
+ * The layout item a click went to: the innermost element of the event's composed `path` inside the
+ * layout `root` that is one of `ordered` (a tile through its shadow root in the Web Components
+ * shell). A card nested in a tile (its icon grid) is not an item, so the tile is.
  */
 export function layoutItemAt(
   path: readonly EventTarget[],

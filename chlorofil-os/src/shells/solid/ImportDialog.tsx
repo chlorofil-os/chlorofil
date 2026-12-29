@@ -1,6 +1,6 @@
 /**
- * The import's confirmation (spec 06-persistence-sync §3); with more than one workspace it asks where the file goes,
- * which `onConfirm` gets.
+ * The import's confirmation (spec 06-persistence-sync §3); with more than one workspace it asks
+ * where the file goes, which `onConfirm` gets.
  *
  * @jsxImportSource solid-js
  */

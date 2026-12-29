@@ -1,4 +1,7 @@
-/** The storage and page-hold banners and the conflict dialog. The rules are shell-common's and core's. */
+/**
+ * The storage and page-hold banners and the conflict dialog. The rules are shell-common's and
+ * core's.
+ */
 import { computed, type ComputedRef, onScopeDispose, type Ref, shallowRef, watch } from "vue";
 import { type CardId, selectOversize, selectSyncStatus, type SyncConflict } from "@/core";
 import { useWorkspace } from "@/bindings/vue";
@@ -35,9 +38,9 @@ interface ConflictsState {
 }
 
 /**
- * The conflicts listed (spec 06-persistence-sync §7) while the dialog is open: `close` runs once the list is empty,
- * and closing keeps theirs for every card still listed, since the losing local values are held only until the dialog is
- * closed.
+ * The conflicts listed (spec 06-persistence-sync §7) while the dialog is open: `close` runs once
+ * the list is empty, and closing keeps theirs for every card still listed, since the losing local
+ * values are held only until the dialog is closed.
  */
 export function useConflicts(shell: VueShell, close: () => void): ConflictsState {
   const status = useWorkspace(shell.context.store, selectSyncStatus);

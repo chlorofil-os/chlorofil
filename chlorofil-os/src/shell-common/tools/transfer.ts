@@ -1,6 +1,7 @@
 /**
- * Export and import tools (spec 06-persistence-sync §3). The exports return files, which the shell downloads for a
- * `ui` call; they and the import need the shell (the persistence loop, a file picker), so the shell registers them.
+ * Export and import tools (spec 06-persistence-sync §3). The exports return files, which the shell
+ * downloads for a `ui` call; they and the import need the shell (the persistence loop, a file
+ * picker), so the shell registers them.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import { isPlainObject } from "@/core/jsonSchema";
@@ -28,7 +29,8 @@ interface TransferToolHooks {
   /** Right after: the audit log of the replaced workspace is voided (no undo across an import). */
   readonly replaced: () => void;
   /**
-   * With more than one workspace: imports the tree as a new workspace and opens it, `into: "new"`, the default then.
+   * With more than one workspace: imports the tree as a new workspace and opens it, `into: "new"`,
+   * the default then.
    */
   readonly importAsNew?: (tree: CardNode) => Promise<void>;
   /** The types a new workspace's root may have; absent: the open workspace's. */
@@ -36,7 +38,8 @@ interface TransferToolHooks {
 }
 
 /**
- * An import file checked against `rootTypes`, the types its root may have: with another, the refusal names the first.
+ * An import file checked against `rootTypes`, the types its root may have: with another, the
+ * refusal names the first.
  */
 export function parseImport(file: unknown, rootTypes: readonly string[]): ImportResult {
   const tree = isPlainObject(file) ? file["tree"] : undefined;
@@ -46,8 +49,8 @@ export function parseImport(file: unknown, rootTypes: readonly string[]): Import
 }
 
 /**
- * Any JSON value: the shape is `canCall`'s check (`parseExportFile`), so a file that is not an object is refused as
- * `invalidImport` like any other invalid export, not as invalid arguments.
+ * Any JSON value: the shape is `canCall`'s check (`parseExportFile`), so a file that is not an
+ * object is refused as `invalidImport` like any other invalid export, not as invalid arguments.
  */
 const EXPORT_FILE = {
   description:
@@ -55,8 +58,9 @@ const EXPORT_FILE = {
 } as const;
 
 /**
- * `node` with every assistant card's data reset to its type's default, as `workspace.card.create` does for a caller
- * other than `ui`: a planted conversation would reach the model as the user's own turns (spec 08-assistant §6).
+ * `node` with every assistant card's data reset to its type's default, as `workspace.card.create`
+ * does for a caller other than `ui`: a planted conversation would reach the model as the user's own
+ * turns (spec 08-assistant §6).
  */
 function withoutConversations(node: CardNode): CardNode {
   const def = getCardType(node.type);
@@ -68,9 +72,9 @@ function withoutConversations(node: CardNode): CardNode {
 }
 
 /**
- * Registers the export and import tools; returns their unregister function. Import replaces the whole workspace (no
- * merge) with fresh UI state, or with `importAsNew` adds it as a new one; a `ui` caller without `file` opens the
- * shell's import instead.
+ * Registers the export and import tools; returns their unregister function. Import replaces the
+ * whole workspace (no merge) with fresh UI state, or with `importAsNew` adds it as a new one; a
+ * `ui` caller without `file` opens the shell's import instead.
  */
 export function registerTransferTools(
   registry: CommandRegistry,
@@ -131,7 +135,9 @@ export function registerTransferTools(
       },
       annotations: DESTRUCTIVE,
       exposedTo: ["ui", "assistant"],
-      /** An imported tree is gated like a created card (`assistant.htmlApps`, spec 08-assistant §4). */
+      /**
+       * An imported tree is gated like a created card (`assistant.htmlApps`, spec 08-assistant §4).
+       */
       canCall: ({ file, into }, env) => {
         if (file === undefined) {
           const reason = "Invalid arguments: file is required";

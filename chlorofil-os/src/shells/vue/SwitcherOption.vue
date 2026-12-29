@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * A quick switcher row (spec 05-shell §2.7): a card, its parent path truncated from the start, or a command with its
- * target.
+ * A quick switcher row (spec 05-shell §2.7): a card, its parent path truncated from the start, or a
+ * command with its target.
  */
 import { computed, type PropType } from "vue";
 import { useWorkspace } from "@/bindings/vue";

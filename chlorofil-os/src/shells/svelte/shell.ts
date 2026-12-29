@@ -1,4 +1,7 @@
-/** The Svelte shell's model: the one every native shell shares, with Svelte's `tick` as its render flush. */
+/**
+ * The Svelte shell's model: the one every native shell shares, with Svelte's `tick` as its render
+ * flush.
+ */
 import { tick } from "svelte";
 import type { Boot } from "@/shell-common/boot";
 import { createNativeShell } from "@/shell-common/nativeShell";

@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The bell (spec 05-shell §5.3), drawn while the backend offers notifications: it opens the inbox, with the unread
-   * count over it and in its label.
+   * The bell (spec 05-shell §5.3), drawn while the backend offers notifications: it opens the
+   * inbox, with the unread count over it and in its label.
    */
   import { bellCount } from "@/shell-common/classes";
   import { callUi } from "@/shell-common/controller";

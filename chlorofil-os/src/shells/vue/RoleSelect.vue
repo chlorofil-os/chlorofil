@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * A role `<select>` of the Share dialog; it shows `value` until that changes, so a refused role change leaves nothing
- * behind.
+ * A role `<select>` of the Share dialog; it shows `value` until that changes, so a refused role
+ * change leaves nothing behind.
  */
 import type { PropType } from "vue";
 import type { Role } from "@/core";

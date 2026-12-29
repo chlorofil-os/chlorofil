@@ -1,6 +1,6 @@
 /**
- * The card picker's dialog (spec 05-shell §4.5): a Move / Copy radio group (none in link mode), a filter field (APG
- * combobox) and the list of cards.
+ * The card picker's dialog (spec 05-shell §4.5): a Move / Copy radio group (none in link mode), a
+ * filter field (APG combobox) and the list of cards.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";

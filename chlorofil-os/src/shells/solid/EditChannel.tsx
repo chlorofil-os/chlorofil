@@ -1,6 +1,6 @@
 /**
- * A channel's edit form: its title, Deliver to this channel and, for a `form` connector, its config fields; a secret
- * field shows empty and is sent only when typed.
+ * A channel's edit form: its title, Deliver to this channel and, for a `form` connector, its config
+ * fields; a secret field shows empty and is sent only when typed.
  *
  * @jsxImportSource solid-js
  */

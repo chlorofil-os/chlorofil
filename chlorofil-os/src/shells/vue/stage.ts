@@ -1,6 +1,7 @@
 /**
- * The stage's state (spec 05-shell §2.1). The first render of a zoom mounts only the child tiles that paint, the rest
- * once that frame has painted. Which card shows and where focus goes are the controller's (stageController.ts).
+ * The stage's state (spec 05-shell §2.1). The first render of a zoom mounts only the child tiles
+ * that paint, the rest once that frame has painted. Which card shows and where focus goes are the
+ * controller's (stageController.ts).
  */
 import { computed, type ComputedRef, onScopeDispose, type Ref, ref, watch } from "vue";
 import { type CardNode, selectDisplayNumber, selectNode } from "@/core";

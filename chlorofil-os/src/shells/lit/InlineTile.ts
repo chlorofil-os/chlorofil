@@ -1,6 +1,7 @@
 /**
- * What `ctx.renderTile` renders for a reference token (spec 03-views §1.6): a button with the target's icon and live
- * title that focuses it; a target in a bin, gone or without a grant shows that state instead, not a button.
+ * What `ctx.renderTile` renders for a reference token (spec 03-views §1.6): a button with the
+ * target's icon and live title that focuses it; a target in a bin, gone or without a grant shows
+ * that state instead, not a button.
  */
 import { html, type PropertyDeclarations, type TemplateResult } from "lit";
 import { type CardId, resolveRef, selectNode, type WorkspaceState } from "@/core";

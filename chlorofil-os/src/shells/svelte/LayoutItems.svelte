@@ -1,8 +1,9 @@
 <script lang="ts">
   /**
-   * The items of a layout, or of one of its groups (spec 03-views §3.1). `grid` and `canvas` show the leaf cards as
-   * rows under the tiles; a bin's tiles are captioned with their facts. `hostGrid` is the card's own grid of its
-   * children, on the stage or `docked`; on the stage it mounts the first `tileLimit` tiles (a zoom's first render).
+   * The items of a layout, or of one of its groups (spec 03-views §3.1). `grid` and `canvas` show
+   * the leaf cards as rows under the tiles; a bin's tiles are captioned with their facts.
+   * `hostGrid` is the card's own grid of its children, on the stage or `docked`; on the stage it
+   * mounts the first `tileLimit` tiles (a zoom's first render).
    */
   import {
     type CardNode,

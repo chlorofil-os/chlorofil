@@ -65,7 +65,8 @@ class CardMenuTriggersDirective extends AsyncDirective {
 }
 
 /**
- * `cardMenuTriggers(shell, id, only?)`: opens a card's menu from right-click, keyboard and long-press (spec 05-shell
- * §3). `only: "contextmenu"` attaches the right-click alone (a title bar).
+ * `cardMenuTriggers(shell, id, only?)`: opens a card's menu from right-click, keyboard and
+ * long-press (spec 05-shell §3). `only: "contextmenu"` attaches the right-click alone (a title
+ * bar).
  */
 export const cardMenuTriggers = directive(CardMenuTriggersDirective);

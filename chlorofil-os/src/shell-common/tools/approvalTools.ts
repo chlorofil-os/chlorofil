@@ -1,6 +1,6 @@
 /**
- * Tool approval tools (spec 07-commands §5.3): the pre-approvals of the host policy, the session and this device, and
- * the tool permission matrix (§4.3).
+ * Tool approval tools (spec 07-commands §5.3): the pre-approvals of the host policy, the session
+ * and this device, and the tool permission matrix (§4.3).
  */
 import { type CommandRegistry, isApprovalKey, type JsonValue } from "@/core";
 import { refuse } from "@/core/refusal";

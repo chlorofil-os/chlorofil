@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * An icon button named by `label`, which is also its themed tooltip. With `reason` it stays focusable but does nothing,
- * and the reason shows in its tooltip. Other attributes go to the `<button>`.
+ * An icon button named by `label`, which is also its themed tooltip. With `reason` it stays
+ * focusable but does nothing, and the reason shows in its tooltip. Other attributes go to the
+ * `<button>`.
  */
 import { computed, type PropType } from "vue";
 import { type IconRef, TIP_ATTR } from "@/core";

@@ -102,8 +102,8 @@ interface WorkspaceMenuInput {
 }
 
 /**
- * The workspace menu's groups (spec 05-shell §1.2); Tenants only with more than one. An item is disabled with its
- * tool's refusal; choosing the current radio item does nothing.
+ * The workspace menu's groups (spec 05-shell §1.2); Tenants only with more than one. An item is
+ * disabled with its tool's refusal; choosing the current radio item does nothing.
  */
 export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGroup[] {
   const { registry, strings, workspaces } = input;

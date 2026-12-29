@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The `table` layout (spec 03-views §3.1, §3.2): a multi-selectable `grid` named by the layout's owner, with a header
- * button per column that cycles its sort.
+ * The `table` layout (spec 03-views §3.1, §3.2): a multi-selectable `grid` named by the layout's
+ * owner, with a header button per column that cycles its sort.
  */
 import { computed, type PropType } from "vue";
 import type { WorkspaceState } from "@/core";

@@ -1,8 +1,8 @@
 /**
- * Which of the shell's dialogs is open and with what request, one slot each; each shell draws the open slots and
- * reports a dialog it closed (`close`). While started, the controller is the command registry's confirm handler (spec
- * 07-commands §4): one request at a time, a newer one declines the open one, and a stop or the call's signal aborting
- * declines it too.
+ * Which of the shell's dialogs is open and with what request, one slot each; each shell draws the
+ * open slots and reports a dialog it closed (`close`). While started, the controller is the command
+ * registry's confirm handler (spec 07-commands §4): one request at a time, a newer one declines the
+ * open one, and a stop or the call's signal aborting declines it too.
  */
 import {
   type CallerKind,
@@ -64,8 +64,9 @@ export interface DialogController extends Controller<DialogSnapshot> {
   readonly showConflicts: () => void;
   readonly showSheet: (name: SheetName) => void;
   /**
-   * Closes `slot`; with `which`, only while the slot still holds it (a shell reporting a dialog it drew for an older
-   * request closes nothing newer). Closing the registry's confirmation declines it.
+   * Closes `slot`; with `which`, only while the slot still holds it (a shell reporting a dialog it
+   * drew for an older request closes nothing newer). Closing the registry's confirmation declines
+   * it.
    */
   readonly close: <K extends DialogSlot>(slot: K, which?: DialogSnapshot[K]) => void;
   readonly confirmDelete: (pending: PendingDelete) => void;
@@ -189,8 +190,8 @@ export interface DrawnDialog {
 }
 
 /**
- * How an imperative shell draws a slot: the open value in, the dialog out (null when it cannot be drawn, which closes
- * the slot).
+ * How an imperative shell draws a slot: the open value in, the dialog out (null when it cannot be
+ * drawn, which closes the slot).
  */
 export type DialogDrawers = {
   readonly [K in DialogSlot]?: (
@@ -199,9 +200,9 @@ export type DialogDrawers = {
 };
 
 /**
- * Keeps an imperative shell's dialogs in step with `dialogs`: a slot that opens or changes its request is drawn by its
- * drawer, a slot that closes takes its dialog down, and a dialog the user closed closes its slot. Returns the stop,
- * which takes every drawn dialog down.
+ * Keeps an imperative shell's dialogs in step with `dialogs`: a slot that opens or changes its
+ * request is drawn by its drawer, a slot that closes takes its dialog down, and a dialog the user
+ * closed closes its slot. Returns the stop, which takes every drawn dialog down.
  */
 export function drawDialogs(dialogs: DialogController, drawers: DialogDrawers): () => void {
   const drawn = new Map<DialogSlot, { readonly value: unknown; readonly dialog: DrawnDialog }>();

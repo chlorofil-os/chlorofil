@@ -1,6 +1,7 @@
 /**
- * The member clients behind `workspace.members.*` (spec 07-commands §5.1): a workspace's root grants through its share
- * API, a tenant's members through the directory, and without either the user alone.
+ * The member clients behind `workspace.members.*` (spec 07-commands §5.1): a workspace's root
+ * grants through its share API, a tenant's members through the directory, and without either the
+ * user alone.
  */
 import {
   type MemberClient,

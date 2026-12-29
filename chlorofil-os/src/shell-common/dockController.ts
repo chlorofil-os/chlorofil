@@ -1,6 +1,7 @@
 /**
- * A dock slot's controller (spec 05-shell §1.4) for every shell: one for the side slot, and in a shell with the bottom
- * slot a second for it (`position`). One of them also moves keyboard focus around both docks after a `ui` call.
+ * A dock slot's controller (spec 05-shell §1.4) for every shell: one for the side slot, and in a
+ * shell with the bottom slot a second for it (`position`). One of them also moves keyboard focus
+ * around both docks after a `ui` call.
  */
 import {
   type CardId,
@@ -22,11 +23,16 @@ export interface DockSnapshot {
   readonly cardId: CardId | undefined;
   /** The frame's width in px: the draft of a resize drag, else the device's `ui.dockWidth`. */
   readonly width: number;
-  /** Drawn over the stage card's body (below 1024px) instead of beside the stage; never at the bottom. */
+  /**
+   * Drawn over the stage card's body (below 1024px) instead of beside the stage; never at the
+   * bottom.
+   */
   readonly overlay: boolean;
   /** Where the frame sits: beside the stage, or under the navigation panel and the stage. */
   readonly position: DockPosition;
-  /** A bottom frame's height in px: the draft of a resize drag, else the device's `ui.dockHeight`. */
+  /**
+   * A bottom frame's height in px: the draft of a resize drag, else the device's `ui.dockHeight`.
+   */
   readonly height: number;
 }
 
@@ -70,8 +76,8 @@ export function dockFrameHeight(height: number): string {
 }
 
 /**
- * Every card docked in either slot, joined by a line break; "" while nothing is docked. A native shell's key for
- * redrawing the placeholder tiles (`selectDockSlot` on the state says which).
+ * Every card docked in either slot, joined by a line break; "" while nothing is docked. A native
+ * shell's key for redrawing the placeholder tiles (`selectDockSlot` on the state says which).
  */
 export function dockedKey(state: WorkspaceState): string {
   const targets = (["side", "bottom"] as const).flatMap((position) =>

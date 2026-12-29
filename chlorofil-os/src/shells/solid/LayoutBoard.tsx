@@ -1,7 +1,7 @@
 /**
- * The `board` layout (spec 03-views §3.1): a lane per value of `by`, each item a thumbnail one column wide. Dropping a
- * tile on another lane calls its type's `dropAction`; a refused call leaves the card where it was and posts a notice.
- * Reordering within a lane is not offered.
+ * The `board` layout (spec 03-views §3.1): a lane per value of `by`, each item a thumbnail one
+ * column wide. Dropping a tile on another lane calls its type's `dropAction`; a refused call leaves
+ * the card where it was and posts a notice. Reordering within a lane is not offered.
  *
  * @jsxImportSource solid-js
  */

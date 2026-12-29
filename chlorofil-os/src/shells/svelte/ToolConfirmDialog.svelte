@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
-   * The command registry's confirmation (spec 07-commands §4), with the call's arguments behind a "Details"
-   * disclosure. Closing in any other way than its buttons declines. Mounted once per request (keyed), so the disclosure
-   * starts closed for each.
+   * The command registry's confirmation (spec 07-commands §4), with the call's arguments behind a
+   * "Details" disclosure. Closing in any other way than its buttons declines. Mounted once per
+   * request (keyed), so the disclosure starts closed for each.
    */
   import type { ConfirmAnswer, ConfirmRequest } from "@/core";
   import { cn } from "@/lib/cn";

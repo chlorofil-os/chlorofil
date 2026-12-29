@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * The Vue shell on a booted workspace (spec 05-shell §1.2). The dock is right of the stage at ≥ 1024px, else over
- * the stage card's body. The shell model is made once per boot; the shell tools start last (and again on `capsVersion`,
- * when the backend's capabilities arrive late), and the body renders once they are registered, so no control paints
- * disabled for a tool that is not there yet. A layout switch that leaves nothing focused (its `[⋯]` went with the old
- * layout) focuses the new layout's `[⋯]`.
+ * The Vue shell on a booted workspace (spec 05-shell §1.2). The dock is right of the stage at ≥
+ * 1024px, else over the stage card's body. The shell model is made once per boot; the shell tools
+ * start last (and again on `capsVersion`, when the backend's capabilities arrive late), and the
+ * body renders once they are registered, so no control paints disabled for a tool that is not there
+ * yet. A layout switch that leaves nothing focused (its `[⋯]` went with the old layout) focuses the
+ * new layout's `[⋯]`.
  */
 import { onBeforeUnmount, onMounted, type PropType, ref, watch } from "vue";
 import { selectShellLayout } from "@/core";

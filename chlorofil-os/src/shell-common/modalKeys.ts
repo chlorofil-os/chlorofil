@@ -1,6 +1,6 @@
 /**
- * What a shell's modal `<dialog>` does with keys, focus and presses on its backdrop (spec 05-shell §2.4 rule 3). The
- * shells open and close the dialog themselves.
+ * What a shell's modal `<dialog>` does with keys, focus and presses on its backdrop (spec 05-shell
+ * §2.4 rule 3). The shells open and close the dialog themselves.
  */
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -28,8 +28,9 @@ type ModalKey = Pick<
 type ModalPress = Pick<MouseEvent, "target" | "clientX" | "clientY">;
 
 /**
- * A key inside the dialog: Escape is consumed, so the shell's key controller does not also zoom out, and runs
- * `dismiss`; Tab and Shift+Tab wrap; Ctrl/Cmd chords stop here with their default kept.
+ * A key inside the dialog: Escape is consumed, so the shell's key controller does not also zoom
+ * out, and runs `dismiss`; Tab and Shift+Tab wrap; Ctrl/Cmd chords stop here with their default
+ * kept.
  */
 export function modalKeydown(
   dialog: HTMLDialogElement | null | undefined,

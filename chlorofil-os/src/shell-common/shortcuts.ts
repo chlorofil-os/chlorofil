@@ -1,6 +1,6 @@
 /**
- * The shortcut list's rows (spec 05-shell §6.2) for every shell: one per binding of `KEYMAP` (generated from it, so
- * the list cannot drift) and the shell's own chords handled elsewhere.
+ * The shortcut list's rows (spec 05-shell §6.2) for every shell: one per binding of `KEYMAP`
+ * (generated from it, so the list cannot drift) and the shell's own chords handled elsewhere.
  */
 import {
   isApplePlatform,
@@ -91,8 +91,8 @@ export function shortcutSections(
 }
 
 /**
- * The keymap's rows of `group`, one per binding name: the chords of bindings sharing a name join with " / " on one row.
- * A printable character that needs Shift (`?`) shows alone.
+ * The keymap's rows of `group`, one per binding name: the chords of bindings sharing a name join
+ * with " / " on one row. A printable character that needs Shift (`?`) shows alone.
  */
 function keymapRows(group: ShortcutGroup, apple: boolean, strings: ShellStrings): ShortcutRow[] {
   const names = strings.keyNames;
@@ -119,8 +119,8 @@ function keymapRows(group: ShortcutGroup, apple: boolean, strings: ShellStrings)
 }
 
 /**
- * The key of the global Ctrl/Cmd chord of `KEYMAP` that calls `tool` with no arguments, as a menu hint shows it after
- * the modifier ("K", "\\", "/"), or `undefined` when there is none.
+ * The key of the global Ctrl/Cmd chord of `KEYMAP` that calls `tool` with no arguments, as a menu
+ * hint shows it after the modifier ("K", "\\", "/"), or `undefined` when there is none.
  */
 export function modKeyOf(tool: string): string | undefined {
   const binding = KEYMAP.find((b) => b.tool === tool && b.mod && b.global && !b.args);

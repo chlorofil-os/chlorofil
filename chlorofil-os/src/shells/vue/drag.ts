@@ -1,6 +1,7 @@
 /**
- * Drag and drop in the Vue shell (spec 03-views §4): the drag controller's handlers as Vue listener objects, and what
- * an element highlights from its snapshot. The session and the drop rules are the controller's (dragController.ts).
+ * Drag and drop in the Vue shell (spec 03-views §4): the drag controller's handlers as Vue listener
+ * objects, and what an element highlights from its snapshot. The session and the drop rules are the
+ * controller's (dragController.ts).
  */
 import { computed, type ComputedRef } from "vue";
 import { type CardId, selectDockSlot } from "@/core";
@@ -56,8 +57,8 @@ export function intoListeners(
 }
 
 /**
- * The crumb of `id` while `focusId` is on the stage: appends into it and, unless it is the stage's card, springs to it
- * after a rest through the shell's zoom.
+ * The crumb of `id` while `focusId` is on the stage: appends into it and, unless it is the stage's
+ * card, springs to it after a rest through the shell's zoom.
  */
 export function crumbListeners(
   shell: VueShell,
@@ -81,10 +82,11 @@ interface TileDrag {
 }
 
 /**
- * Card `id`'s thumbnail, icon cell or placeholder tile (spec 03-views §4): a drop target whose edges along `axis`
- * reorder and whose middle nests, and with `source` a drag source while the card may move or copy. A press that begins
- * on the title box or an input (`input, [data-no-drag]`) never starts a drag. The docked card's tile is a target only:
- * a drag started on it is stopped, so it drags no enclosing tile either.
+ * Card `id`'s thumbnail, icon cell or placeholder tile (spec 03-views §4): a drop target whose
+ * edges along `axis` reorder and whose middle nests, and with `source` a drag source while the card
+ * may move or copy. A press that begins on the title box or an input (`input, [data-no-drag]`)
+ * never starts a drag. The docked card's tile is a target only: a drag started on it is stopped, so
+ * it drags no enclosing tile either.
  */
 export function useTileDrag(
   shell: VueShell,

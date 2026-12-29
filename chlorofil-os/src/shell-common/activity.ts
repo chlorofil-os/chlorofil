@@ -1,7 +1,8 @@
 /**
- * The activity card's data source (spec 05-shell §5.2): this device's audit log or a backend's activity feed behind
- * one `ActivitySource`. Undo is always local: an entry offers it only while `workspace.undo` with its `auditId` would
- * run, so a server entry only when it is this device's own.
+ * The activity card's data source (spec 05-shell §5.2): this device's audit log or a backend's
+ * activity feed behind one `ActivitySource`. Undo is always local: an entry offers it only while
+ * `workspace.undo` with its `auditId` would run, so a server entry only when it is this device's
+ * own.
  */
 import {
   type ActivityEntry,
@@ -79,8 +80,8 @@ function historyEntries(result: ToolResult): ActivityEntry[] {
 }
 
 /**
- * This device's audit log as an activity source, refreshed after every call that recorded an audit entry (not after its
- * own reads).
+ * This device's audit log as an activity source, refreshed after every call that recorded an audit
+ * entry (not after its own reads).
  */
 function localActivity(registry: CommandRegistry): ActivitySource {
   return {
@@ -98,8 +99,8 @@ function localActivity(registry: CommandRegistry): ActivitySource {
 }
 
 /**
- * Undo of `entry`; refused when it is not this device's newest undoable change. Undefined for an entry without an audit
- * id (a remote change).
+ * Undo of `entry`; refused when it is not this device's newest undoable change. Undefined for an
+ * entry without an audit id (a remote change).
  */
 function undoEntry(
   registry: CommandRegistry,
@@ -119,9 +120,9 @@ function toolTitle(registry: CommandRegistry, name: string): string | undefined 
 }
 
 /**
- * The backend's activity feed as an activity source: the signed-in user's own entries as "You", the tool's title where
- * this client knows the tool (else the server's summary), and the cards as they are titled now (`gone` for a card no
- * longer here).
+ * The backend's activity feed as an activity source: the signed-in user's own entries as "You", the
+ * tool's title where this client knows the tool (else the server's summary), and the cards as they
+ * are titled now (`gone` for a card no longer here).
  */
 function serverActivity(
   services: BackendServices,
@@ -191,10 +192,10 @@ const TREE_SETTLE_MS = 150;
 const NO_AUDIT_ID: Refusal = refuse("nothingToUndo", "This change has no undo on this device");
 
 /**
- * The shell's `ctx.activity`: the backend's feed while it offers `features.activity` (checked on every read, so
- * capabilities that arrive later switch to it), else this device's audit log. A tree change is heard `TREE_SETTLE_MS`
- * after the last one: a remote change, or a call whose audit entry lands after its result. `gone` names a card the
- * backend's feed lists that is no longer here.
+ * The shell's `ctx.activity`: the backend's feed while it offers `features.activity` (checked on
+ * every read, so capabilities that arrive later switch to it), else this device's audit log. A tree
+ * change is heard `TREE_SETTLE_MS` after the last one: a remote change, or a call whose audit entry
+ * lands after its result. `gone` names a card the backend's feed lists that is no longer here.
  */
 export function activityFeed(
   registry: CommandRegistry,

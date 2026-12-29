@@ -1,6 +1,6 @@
 /**
- * The layout picker's model for all shells (spec 05-shell §4.4). Pure; each shell renders it in its own DOM and writes
- * the result with one `ctx.setData`.
+ * The layout picker's model for all shells (spec 05-shell §4.4). Pure; each shell renders it in its
+ * own DOM and writes the result with one `ctx.setData`.
  */
 import {
   type CardLayoutOptions,
@@ -39,7 +39,10 @@ export interface SourceOption {
   readonly kind: SourceKind;
   /** Its values are ISO dates. */
   readonly date: boolean;
-  /** The values known: a fact's or meta field's among the children, sorted; a runtime field's `enum`. */
+  /**
+   * The values known: a fact's or meta field's among the children, sorted; a runtime field's
+   * `enum`.
+   */
   readonly values: readonly JsonValue[];
 }
 
@@ -58,7 +61,10 @@ interface PickerInput {
 /** A layout setting that names a source. */
 export type SourceSetting = "by" | "date" | "start" | "end";
 
-/** The `<option>` value of "Custom…": never a `fieldText`, as `parseFieldText` refuses the meta field. */
+/**
+ * The `<option>` value of "Custom…": never a `fieldText`, as `parseFieldText` refuses the meta
+ * field.
+ */
 export const CUSTOM_SOURCE = "meta:custom";
 
 const META_SOURCES: readonly MetaField[] = [
@@ -87,8 +93,9 @@ function distinctValues(values: readonly (JsonValue | undefined)[]): JsonValue[]
 }
 
 /**
- * The sources the children offer, without empty groups: the facts their summaries publish, the meta fields, and the
- * fields of the `fieldsFor` schemas of their types (of every schema while there are no children).
+ * The sources the children offer, without empty groups: the facts their summaries publish, the meta
+ * fields, and the fields of the `fieldsFor` schemas of their types (of every schema while there are
+ * no children).
  */
 export function layoutSources(input: PickerInput, strings: ShellStrings): SourceGroup[] {
   const { children, fieldsFor } = input;
@@ -167,9 +174,9 @@ function filterSources(
 }
 
 /**
- * The select of `setting`: its groups (date-valued sources only, except for `by`) and the value it shows: "" while
- * unset, else the source's key, or `CUSTOM_SOURCE` when it is not listed (the text input then shows the set value, so
- * nothing written by hand is lost).
+ * The select of `setting`: its groups (date-valued sources only, except for `by`) and the value it
+ * shows: "" while unset, else the source's key, or `CUSTOM_SOURCE` when it is not listed (the text
+ * input then shows the set value, so nothing written by hand is lost).
  */
 export function sourceChoice(
   groups: readonly SourceGroup[],
@@ -185,8 +192,8 @@ export function sourceChoice(
 }
 
 /**
- * A custom source's text as the source it names: `{ ref: undefined }` for blank text (unset), undefined for an unknown
- * meta field.
+ * A custom source's text as the source it names: `{ ref: undefined }` for blank text (unset),
+ * undefined for an unknown meta field.
  */
 export function customSource(text: string): { readonly ref: LayoutField | undefined } | undefined {
   const t = text.trim();
@@ -211,8 +218,8 @@ export function withOption(
 }
 
 /**
- * `options` with `setting` reading `ref` (removed when undefined). A new `by` drops `lanes`: they named the old
- * source's values.
+ * `options` with `setting` reading `ref` (removed when undefined). A new `by` drops `lanes`: they
+ * named the old source's values.
  */
 export function withSource(
   options: CardLayoutOptions,
@@ -231,8 +238,8 @@ interface DropChoice {
 }
 
 /**
- * The actions a board or calendar drop can call: each child type's non-batch action that takes `{ value }` and the
- * shell may call. A `current` name none of them has is kept as its own choice.
+ * The actions a board or calendar drop can call: each child type's non-batch action that takes `{
+ * value }` and the shell may call. A `current` name none of them has is kept as its own choice.
  */
 export function dropChoices(
   children: readonly ChildSummary[],
@@ -278,8 +285,8 @@ export const GRID_NUMBERS: readonly {
 ];
 
 /**
- * `options` with number setting `key` from the field text `text`: removed for "" (the mount's `tiles` value applies);
- * undefined when the grid options refuse the number, so nothing is written.
+ * `options` with number setting `key` from the field text `text`: removed for "" (the mount's
+ * `tiles` value applies); undefined when the grid options refuse the number, so nothing is written.
  */
 export function withGridNumber(
   options: CardLayoutOptions,
@@ -292,7 +299,10 @@ export function withGridNumber(
   return withOption(options, key, value);
 }
 
-/** The board's lanes as the list editor shows them: `options.lanes`, else the values the `by` source has. */
+/**
+ * The board's lanes as the list editor shows them: `options.lanes`, else the values the `by` source
+ * has.
+ */
 export function laneList(options: CardLayoutOptions, groups: readonly SourceGroup[]): JsonValue[] {
   if (options.lanes) return [...options.lanes];
   if (!options.by) return [];
@@ -300,9 +310,9 @@ export function laneList(options: CardLayoutOptions, groups: readonly SourceGrou
 }
 
 /**
- * `lanes` with `text` added (`at` undefined) or as lane `at`. The value is the known one with that text, so a number
- * stays a number, else the text. Undefined for blank text (no change); the problem when another lane has that value
- * already.
+ * `lanes` with `text` added (`at` undefined) or as lane `at`. The value is the known one with that
+ * text, so a number stays a number, else the text. Undefined for blank text (no change); the
+ * problem when another lane has that value already.
  */
 export function setLane(
   lanes: readonly JsonValue[],
@@ -388,9 +398,9 @@ export function addableColumns(
 }
 
 /**
- * The `data-focus-key` that takes focus after `edit` of a list of `count` entries, so keyboard reordering follows the
- * entry: a moved one keeps its button (the other one at an end), a removal moves to the next entry's remove (the new
- * entry's input once the list is empty).
+ * The `data-focus-key` that takes focus after `edit` of a list of `count` entries, so keyboard
+ * reordering follows the entry: a moved one keeps its button (the other one at an end), a removal
+ * moves to the next entry's remove (the new entry's input once the list is empty).
  */
 export function focusAfter(list: "lane" | "column", edit: ListEdit, count: number): string {
   if (edit.op === "remove") {
