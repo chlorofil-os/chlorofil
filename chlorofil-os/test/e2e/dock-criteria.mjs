@@ -1,8 +1,8 @@
 /**
  * The dock (decisions 93, 94, 123, 239, 247; spec 05-shell §1.4, §2.4). Series: A the `canDock`
  * capability, S one state at a time, B layout and focus, R the resize handle, K drag and drop, BD the
- * bottom slot (`?dock=bottom`). After every K drop the card stays docked, the stage stays and keyboard
- * focus stays on the stage H1.
+ * bottom slot (`?dock=bottom`), H without placeholder tiles (`dock.placeholder` off). After every K drop
+ * the card stays docked, the stage stays and keyboard focus stays on the stage H1.
  */
 import {
   consoleCheck,
@@ -1587,6 +1587,110 @@ await R.run("BD5", async () => {
       closed.tiles[0] === false &&
       closed.tiles[1] === true,
     J({ two, activated, closed }),
+  );
+  await context.close();
+});
+
+/** `?dock=` with the placeholder tiles off. */
+const noPlaceholder = (more = {}) =>
+  `?dock=${encodeURIComponent(J({ placeholder: false, ...more }))}`;
+/** The ids of the cards with a tile (or a placeholder) under `root`, in tree order. */
+const tilesIn = (page, root = "main") =>
+  page
+    .locator(`${root} article[data-chlorofil-card]`)
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-chlorofil-card")));
+const ALL_DOCKED = "All cards here are docked.";
+
+await R.run("H1", async () => {
+  const { context, page } = await fresh({ query: noPlaceholder() });
+  const p = await create(page, "root", "Folder P");
+  const a = await create(page, p, "Ann");
+  const b = await create(page, p, "Bo");
+  await focus(page, p);
+  await settle(page);
+  const before = await tilesIn(page);
+  await page.locator(`main article[data-chlorofil-card="${a}"]`).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Dock to side" }).click();
+  const gone = await until(async () => J(await tilesIn(page)) === J([b]));
+  const inDock = await until(async () => (await active(page)).inDock);
+  await call(page, "ui.panel.toggle", { open: true });
+  await call(page, "ui.tree.setExpanded", { cardId: p, expanded: true });
+  const row = page.locator(`[role="tree"] [data-tree-id="${a}"]`);
+  const tree = await until(async () => (await row.count()) === 1);
+  R.record(
+    "H1a dock.placeholder off: docking a card from its menu takes its tile off the stage, the other tile stays; focus goes into the dock; the Cards tree still lists it (decision 322)",
+    J(before) === J([a, b]) &&
+      gone === true &&
+      (await docked(page)) === a &&
+      inDock === true &&
+      tree === true,
+    J({ before, tiles: await tilesIn(page), inDock, tree }),
+  );
+  await call(page, "ui.card.dock", { cardId: b });
+  const note = page.locator("main").getByText(ALL_DOCKED);
+  const noted = await until(async () => (await note.count()) === 1);
+  const none = await tilesIn(page);
+  await call(page, "ui.card.undock", { cardId: a });
+  const back = await until(async () => J(await tilesIn(page)) === J([a]));
+  const focused = await until(async () => (await active(page)).tile === a);
+  R.record(
+    "H1b with every card docked the stage says so instead of staying blank; Undock brings the tile back in place, focused",
+    noted === true &&
+      none.length === 0 &&
+      back === true &&
+      focused === true &&
+      (await note.count()) === 0,
+    J({ noted, none, tiles: await tilesIn(page), active: await active(page) }),
+  );
+  await context.close();
+});
+
+await R.run("H2", async () => {
+  const { context, page } = await fresh({
+    viewport: { width: 1600, height: 900 },
+    query: noPlaceholder({ bottom: true }),
+  });
+  const p = await create(page, "root", "Board", "container", { layout: "canvas" });
+  const a = await create(page, p, "Ann");
+  const b = await create(page, p, "Bo");
+  await focus(page, p);
+  await settle(page);
+  const cells = () =>
+    page
+      .locator("main [data-canvas-item]")
+      .evaluateAll((els) =>
+        els.map((el) =>
+          ["data-canvas-item", "data-canvas-x", "data-canvas-y"].map((k) => el.getAttribute(k)),
+        ),
+      );
+  const before = await cells();
+  await call(page, "ui.card.dock", { cardId: a });
+  const alone = await until(async () => (await cells()).length === 1);
+  const during = await cells();
+  await call(page, "ui.card.undock", { cardId: a });
+  await until(async () => (await cells()).length === 2);
+  const after = await cells();
+  R.record(
+    "H2 on a canvas the docked card's tile goes too, the other keeps its cell, and Undock puts it back at its own",
+    before.length === 2 &&
+      alone === true &&
+      J(during) === J(before.filter(([id]) => id === b)) &&
+      J(after) === J(before),
+    J({ before, during, after }),
+  );
+  const d = await create(page, "root", "Holder");
+  const k = await create(page, d, "Kid");
+  const m = await create(page, d, "Mate");
+  await call(page, "ui.card.dock", { cardId: d });
+  const SIDE = 'aside[data-dock-position="side"]';
+  await until(async () => (await tilesIn(page, SIDE)).length === 2);
+  const held = await tilesIn(page, SIDE);
+  await call(page, "ui.card.dock", { cardId: k, position: "bottom" });
+  const left = await until(async () => J(await tilesIn(page, SIDE)) === J([m]));
+  R.record(
+    "H2b a docked container's own grid leaves out a child docked in the other slot",
+    J(held) === J([k, m]) && left === true,
+    J({ held, now: await tilesIn(page, SIDE) }),
   );
   await context.close();
 });

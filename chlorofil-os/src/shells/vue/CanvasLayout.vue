@@ -32,7 +32,7 @@ const props = defineProps({
 });
 const { registry, config } = props.shell.context;
 const el = ref<HTMLElement | null>(null);
-const model = computed(() => canvasModel(props.nodes, config.tiles, props.options));
+const model = computed(() => canvasModel(props.state, props.nodes, config, props.options));
 const dockSlotOf = useDockSlots(props.shell);
 let off: (() => void) | undefined;
 onMounted(() => {

@@ -16,6 +16,7 @@ import {
   resolveTileShape,
   resolveTileSpan,
   sameResolvedTile,
+  selectDockSlot,
   spansHonoured,
   TILE_GEOMETRY,
   tileBreakpointAt,
@@ -25,9 +26,11 @@ import {
   type TilePacking,
   type TileBox,
   type TileSpan,
+  type WorkspaceState,
 } from "@/core";
 import { closestAcross, contentWidth, pxOf, queryDeep } from "@/lib/dom";
 import { setStyle } from "./dom";
+import type { ShellConfig } from "./strings";
 
 /** The custom properties of the grid geometry. */
 const TILE_COLUMN_PROPERTY = "--chlorofil-tile-column";
@@ -48,6 +51,11 @@ function geometryStyle(geometry: {
   if (geometry.row !== undefined) style[TILE_ROW_PROPERTY] = `${geometry.row}px`;
   if (geometry.gap !== undefined) style[TILE_GAP_PROPERTY] = `${geometry.gap}px`;
   return style;
+}
+
+/** Whether card `id` is docked and gets no placeholder tile (`dock.placeholder` off). */
+export function tileLeftOut(state: WorkspaceState, dock: ShellConfig["dock"], id: CardId): boolean {
+  return !dock.placeholder && selectDockSlot(state, id) !== undefined;
 }
 
 /** Puts the `tiles` option's geometry on `el`; returns the function that removes what it put. */

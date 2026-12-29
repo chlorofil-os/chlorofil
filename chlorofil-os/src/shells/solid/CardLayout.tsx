@@ -10,7 +10,12 @@ import { createMemo, type JSX, Match, Show, Switch } from "solid-js";
 import { type LayoutSpec, selectNode } from "@/core";
 import { useWorkspace } from "@/bindings/solid";
 import { cn } from "@/lib/cn";
-import { layoutFrame, layoutGroupHeading, tabsLayoutFrame } from "@/shell-common/classes";
+import {
+  allDockedNote,
+  layoutFrame,
+  layoutGroupHeading,
+  tabsLayoutFrame,
+} from "@/shell-common/classes";
 import { layoutOrder, layoutSource, tableColumns, valueText } from "@/shell-common/layouts";
 import { layoutItemAt } from "@/shell-common/selection";
 import { BulkBar } from "./BulkBar";
@@ -31,9 +36,9 @@ export function CardLayout(props: {
   tileLimit?: number | undefined;
 }): JSX.Element {
   const { shell } = props;
-  const { strings } = shell.context.config;
+  const { strings, dock } = shell.context.config;
   const state = useWorkspace(shell.context.store, (now) => now);
-  const source = createMemo(() => layoutSource(state(), props.ownerId, props.spec));
+  const source = createMemo(() => layoutSource(state(), props.ownerId, props.spec, dock));
   const table = useTableSort();
   const ordered = createMemo(() => layoutOrder(state(), source(), props.spec, strings, table.sort));
   const selection = useLayoutSelection(shell, ordered, table);
@@ -65,6 +70,9 @@ export function CardLayout(props: {
         <BulkBar shell={shell} state={state()} ids={selection.selected} />
       </Show>
       <Switch>
+        <Match when={source().allDocked}>
+          <p class={allDockedNote}>{strings.allDocked}</p>
+        </Match>
         <Match when={tabs()}>
           <TabsLayout
             shell={shell}

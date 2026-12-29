@@ -747,6 +747,8 @@ export const summaryBadgeTone = {
  */
 export const layoutFrame =
   "flex flex-col gap-3 pb-[var(--chlorofil-scroll-pad,0px)] mb-[calc(-1*var(--chlorofil-scroll-pad,0px))]";
+/** In place of a layout's tiles while every card in it is docked and gets no placeholder. */
+export const allDockedNote = "py-8 text-center text-sm text-muted-foreground";
 export const layoutGroupHeading =
   "text-xs font-semibold uppercase tracking-wide text-muted-foreground";
 

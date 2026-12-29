@@ -36,7 +36,7 @@
     options: CardLayoutOptions | undefined;
   } = $props();
   const { registry, config } = shell.context;
-  const model = $derived(canvasModel(nodes, config.tiles, options));
+  const model = $derived(canvasModel(workspace, nodes, config, options));
   const dockSlotOf = useDockSlots(shell);
   let el: HTMLElement | undefined = $state();
   $effect(() => (el ? attachCanvas(el, { registry, strings: config.strings }) : undefined));

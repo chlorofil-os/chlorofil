@@ -126,6 +126,7 @@ import {
   gridStyleOf,
   observeGridMeasure,
   tileGridFor,
+  tileLeftOut,
   tileShapeAttrsOf,
   tileSpanCell,
   tileSpansIn,
@@ -1658,10 +1659,16 @@ export class ChlorofilCard extends ElementBase {
     let gridSpec = tileGridFor(spec.layout, spec.options, docked);
     let columns: number | undefined;
     let spans = new Map<string, ResolvedTile>();
-    const fitSpans = () => {
-      const nodes = selectChildren(store.getState().tree, id)
-        .filter((child) => !isLeafType(child.type))
+    const shownTiles = () => {
+      const state = store.getState();
+      return selectChildren(state.tree, id)
+        .filter(
+          (child) => !isLeafType(child.type) && !tileLeftOut(state, this.#config.dock, child.id),
+        )
         .slice(0, limit);
+    };
+    const fitSpans = () => {
+      const nodes = shownTiles();
       const fitted = tileSpansIn(nodes, this.#config.tiles, gridSpec, columns);
       spans = new Map(nodes.map((child, n) => [child.id, fitted[n] ?? DEFAULT_TILE_SPAN]));
     };
@@ -1686,17 +1693,18 @@ export class ChlorofilCard extends ElementBase {
           )
         : Infinity;
     let shown: readonly CardNode[] | undefined;
+    let shownDocked = "";
     const sync = () => {
-      const children = selectChildren(store.getState().tree, id);
-      if (children === shown) return;
+      const state = store.getState();
+      const children = selectChildren(state.tree, id);
+      const inDock = this.#config.dock.placeholder ? "" : dockedKey(state);
+      if (children === shown && inDock === shownDocked) return;
       shown = children;
+      shownDocked = inDock;
       fitSpans();
       reconcile(
         grid,
-        children
-          .filter((child) => !isLeafType(child.type))
-          .slice(0, limit)
-          .map((child) => child.id),
+        shownTiles().map((child) => child.id),
         tiles,
         (key) => this.#tile(key, spanOf(key), gridSpec),
       );

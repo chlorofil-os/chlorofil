@@ -48,6 +48,7 @@ Only with `MountOptions.backend` (`HttpStorageConfig`,
 | Built-in card types | `true` on JS mounts (`mountChlorofil*`), **none** on `<chlorofil-workspace>` and wrappers (`src/wrappers/*`) | Pass `builtInTypes: false` on JS mounts to register none; on WC/wrappers, register types manually (e.g. `registerBuiltInCardTypes()`) or via `registry` before boot. |
 | AI Assistant | Off (`undefined`, not offered; `ui.assistant.open` unregistered) | Pass `assistant: { provider }`, `assistant: { endpoint }`, or a `backend` advertising `features.assistant` (`false` disables explicitly). |
 | Bottom dock slot | `false` (`dock.bottom` off; side slot only) | Pass `dock: { bottom: true }` (every shell with a dock, decision 247). |
+| Docked card's placeholder tile | `true` (a "Docked" tile stays in the card's place) | Pass `dock: { placeholder: false }` to leave docked cards out of their parent's grid and canvas (decision 322). |
 | Multi-workspace | Always on (decision 250): tenant `local`, the local directory | Pass `directory` (a `WorkspaceDirectory`; `createFixedWorkspaceDirectory(storage)` for one workspace on the app's own keys) and `maxLoaded` (default 5). WC: `directory` prop, `storage-prefix` attribute. |
 | Backend storage / sync | Off (local `localStorage`) | Pass `backend: { baseUrl, workspaceId, ... }`: the backend's directory (a `directory` option wins over `backend`). |
 | Initial seed | None (empty `root` container) | Pass `seed: (registry) => ...` (runs once on fresh boot, headless, not recorded in audit log). |

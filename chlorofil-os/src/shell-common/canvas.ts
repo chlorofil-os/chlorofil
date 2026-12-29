@@ -14,14 +14,13 @@ import {
   isPlainObject,
   type LayoutSpec,
   selectNode,
-  type TileConfig,
   type TileGrid,
   type WorkspaceState,
 } from "@/core";
 import { listen } from "@/lib/dom";
-import { fill, type ShellStrings } from "./strings";
+import { fill, type ShellConfig, type ShellStrings } from "./strings";
 import { ARROW_STEPS, gridGeometryOf } from "./tileResize";
-import { gridStyleOf, tileGridFor, tileSpanIn, tileSpanStyleOf } from "./tiles";
+import { gridStyleOf, tileGridFor, tileLeftOut, tileSpanIn, tileSpanStyleOf } from "./tiles";
 
 /** The tool a move calls. */
 const CANVAS_MOVE_TOOL = "workspace.card.setPosition";
@@ -49,11 +48,13 @@ interface CanvasModel {
 
 /**
  * The canvas of `nodes` (the container's live non-leaf children, in order) under `options`. The
- * frame's track counts are the content's extent plus the mount's `maxCols` / `maxRows`.
+ * frame's track counts are the content's extent plus the mount's `maxCols` / `maxRows`. A docked
+ * card without a placeholder keeps its cell, so no other card is placed there.
  */
 export function canvasModel(
+  state: WorkspaceState,
   nodes: readonly CardNode[],
-  config: TileConfig,
+  { tiles: config, dock }: Pick<ShellConfig, "tiles" | "dock">,
   options: CardLayoutOptions | undefined,
 ): CanvasModel {
   const grid = tileGridFor("canvas", options);
@@ -65,7 +66,7 @@ export function canvasModel(
   return {
     tiles: nodes.flatMap((node, i) => {
       const placement = placements[i];
-      return placement ? [{ node, placement }] : [];
+      return placement && !tileLeftOut(state, dock, node.id) ? [{ node, placement }] : [];
     }),
     grid,
     style: {

@@ -26,6 +26,7 @@ import { binDetails } from "@/shell-common/binFacts";
 import { canvasOptions } from "@/shell-common/canvas";
 import { childIconOf } from "@/shell-common/childIcons";
 import {
+  allDockedNote,
   binTileGrid,
   boardLane,
   boardLaneCount,
@@ -475,15 +476,16 @@ export class LitLayout extends ShellElement {
     if (!state || !selection) return nothing;
     const shell = this.shell;
     const spec = this.spec;
-    const { strings } = shell.context.config;
-    const source = layoutSource(state, this.ownerId, spec);
+    const { strings, dock } = shell.context.config;
+    const source = layoutSource(state, this.ownerId, spec, dock);
     selection.ordered = layoutOrder(state, source, spec, strings, selection.sort);
     const { selected } = selection.view();
     const label = selectNode(state.tree, this.ownerId)?.title ?? "";
     const query = spec.source !== "children";
     const tabs = spec.layout === "tabs";
     let body: unknown;
-    if (tabs) {
+    if (source.allDocked) body = html`<p class=${allDockedNote}>${strings.allDocked}</p>`;
+    else if (tabs) {
       body = html`<chlorofil-lit-tabs-layout
         .shell=${shell}
         .ownerId=${this.ownerId}

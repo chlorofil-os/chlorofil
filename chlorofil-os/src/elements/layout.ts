@@ -39,6 +39,7 @@ import {
   boardLane,
   boardLaneCount,
   boardLanes as boardLanesClass,
+  allDockedNote,
   canvasFrame,
   canvasItem,
   canvasMoveHandle,
@@ -495,8 +496,9 @@ export function mountLayout(
       return made;
     });
     const model = canvasModel(
+      state,
       items.filter((i) => !i.leaf).map((i) => i.node),
-      config.tiles,
+      config,
       canvasOptions(state, ownerId, spec),
     );
     setStyle(frame, model.style);
@@ -1009,7 +1011,7 @@ export function mountLayout(
 
   const draw = () => {
     const state = store.getState();
-    const source = layoutSource(state, ownerId, spec);
+    const source = layoutSource(state, ownerId, spec, config.dock);
     ordered = layoutOrder(state, source, spec, strings, sort);
     root.setAttribute("data-layout-count", String(source.items.length));
     const focused = focusedItem(root);
@@ -1017,7 +1019,10 @@ export function mountLayout(
     drawing = true;
     asked.clear();
     let parts: Element[];
-    switch (spec.layout) {
+    switch (source.allDocked ? "docked" : spec.layout) {
+      case "docked":
+        parts = [h("p", { class: allDockedNote }, strings.allDocked)];
+        break;
       case "grid":
         parts = groupsOf(state, source.groups, (items, group) =>
           drawGrid(

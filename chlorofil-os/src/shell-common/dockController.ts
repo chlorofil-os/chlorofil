@@ -117,7 +117,8 @@ export function createDockController(shell: ShellContext, options: DockOptions):
       panel.subscribe(refresh),
     ];
     if (!focus) return stops;
-    return [...stops, watchDockFocus(shell.registry, focus.intoDock, focus.toTile)];
+    const { placeholder } = shell.config.dock;
+    return [...stops, watchDockFocus(shell.registry, focus.intoDock, focus.toTile, !placeholder)];
   });
 
   function refresh(): void {

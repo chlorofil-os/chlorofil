@@ -33,12 +33,12 @@ interface CanvasLayoutProps {
 export function CanvasLayout({ state, nodes, options, actions }: CanvasLayoutProps) {
   const ref = useRef<HTMLDivElement>(null);
   const registry = useCommandRegistry();
-  const { strings, tiles } = actions.config;
+  const { strings } = actions.config;
   useEffect(() => {
     const el = ref.current;
     return el ? attachCanvas(el, { registry, strings }) : undefined;
   }, [registry, strings]);
-  const model = canvasModel(nodes, tiles, options);
+  const model = canvasModel(state, nodes, actions.config, options);
   return (
     <div ref={ref} data-canvas="" data-tile-grid="" className={canvasFrame} style={model.style}>
       {model.tiles.map(({ node, placement }) => (

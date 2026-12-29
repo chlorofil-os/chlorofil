@@ -6,10 +6,12 @@ import { describe, expect, it } from "vitest";
 import type { LayoutSpec } from "@/core";
 import { ROOT_ID, type WorkspaceState } from "@/core/model";
 import { layoutOrder, layoutSource, nextTableSort, type TableSort } from "@/shell-common/layouts";
-import { DEFAULT_SHELL_STRINGS as S } from "@/shell-common/strings";
+import { DEFAULT_SHELL_STRINGS as S, shellConfigOf } from "@/shell-common/strings";
 import { apply, build, registerTestTypes, STAMP } from "../core/fixtures";
 
 registerTestTypes();
+
+const DOCK = shellConfigOf().dock;
 
 const rename = (id: string, title: string) =>
   ({ type: "rename", id, title, stamp: STAMP }) as const;
@@ -23,18 +25,19 @@ const state: WorkspaceState = apply(
 );
 
 const order = (spec: LayoutSpec, sort: TableSort | null) =>
-  layoutOrder(state, layoutSource(state, ROOT_ID, spec), spec, S, sort);
+  layoutOrder(state, layoutSource(state, ROOT_ID, spec, DOCK), spec, S, sort);
 
 const TABLE: LayoutSpec = { layout: "table", source: "children" };
 
 describe("a sorted or grouped children layout (spec 03-views §3.1)", () => {
   const many = build(...Array.from({ length: 600 }, (_, i) => [`c${String(i)}`, ROOT_ID] as const));
   const shown = (options: LayoutSpec["options"]) =>
-    layoutSource(many, ROOT_ID, {
-      layout: "list",
-      source: "children",
-      ...(options && { options }),
-    });
+    layoutSource(
+      many,
+      ROOT_ID,
+      { layout: "list", source: "children", ...(options && { options }) },
+      DOCK,
+    );
 
   it("shows every child, sorted, however many there are", () => {
     const { items, total } = shown({ sort: [{ meta: "title", dir: "desc" }] });

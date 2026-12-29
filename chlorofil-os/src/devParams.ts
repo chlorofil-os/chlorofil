@@ -189,7 +189,8 @@ function confirmAsked(): AutoAllowPolicy | undefined {
 }
 
 const isDock = (value: unknown): value is ShellDock =>
-  isPlainObject(value) && ["undefined", "boolean"].includes(typeof value["bottom"]);
+  isPlainObject(value) &&
+  ["bottom", "placeholder"].every((key) => ["undefined", "boolean"].includes(typeof value[key]));
 
 /** `?dock=bottom` or `?dock=<json>`: the mount option `dock` (decision 239). */
 function dockAsked(): ShellDock | undefined {

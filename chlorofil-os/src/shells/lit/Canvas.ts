@@ -46,7 +46,7 @@ export class LitCanvas extends LitTileGrid {
     if (!state) return nothing;
     const { registry, config } = this.shell.context;
     const grid = this.gridNow();
-    const model = canvasModel(this.nodes, config.tiles, grid.options);
+    const model = canvasModel(state, this.nodes, config, grid.options);
     const drag = this.drag?.value;
     return html`<div
       data-canvas=""

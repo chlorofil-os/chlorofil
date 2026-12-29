@@ -93,7 +93,7 @@ menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their too
 
 ### 1.4 Dock
 
-Decisions 90, 93, 94, 123, 136, 239, 246, 247. A card with `canDock` (default true), not root, not a
+Decisions 90, 93, 94, 123, 136, 239, 246, 247, 322. A card with `canDock` (default true), not root, not a
 leaf, shows its full view in a side slot (toolbar, card menu, Undock).
 
 - The slot shows one docked card, `ui.dockedCardId` (persisted; dropped on delete, trash,
@@ -107,6 +107,12 @@ leaf, shows its full view in a side slot (toolbar, card menu, Undock).
   the dock (`data-dock-focus`, else its H2); Zoom out skips every docked ancestor; a URL naming it
   is put back. Its tile is a dimmed placeholder (`docked` badge, no view; activation `showInDock`;
   menu Undock). Undock puts the parent on the stage, focus on the tile.
+- `dock: { placeholder: false }` (decision 322; default true) draws no placeholder: a grid of a
+  card's children (on the stage or in the dock) and a canvas leave docked cards out, also of a
+  Shift-click range. On a canvas the card keeps its cell. With every card there docked, the text
+  `allDocked` ("All cards here are docked.") replaces the tiles. When `ui.card.dock` takes the
+  focused control away with the tile, focus goes into the dock. The other layouts, child previews,
+  a query's grid and the navigation panel list the card as before.
 - The dock body, a docked container's child tiles (also drag sources) and the placeholder are drop
   targets; the docked card is not a source. Escape and Alt+↑ inside do nothing.
 - Width 360px, 280–640 by the left-edge `separator` handle (`resizeDock`, `aria-valuenow`; ←/→
