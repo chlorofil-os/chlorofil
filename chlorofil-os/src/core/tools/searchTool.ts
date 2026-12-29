@@ -1,7 +1,4 @@
-/**
- * `workspace.search` (spec 07-commands §5, spec 05-shell §2.7, §7): cards by title, and with
- * `content: true` by describe text, ranked as the quick switcher shows them.
- */
+/** `workspace.search` (spec 07-commands §5): ranked as the quick switcher shows the results. */
 import type { CommandRegistry } from "../commandTypes";
 import type { CardNode } from "../model";
 import { SEARCH_LIMIT, searchContent, searchTitles } from "../search";
@@ -19,8 +16,8 @@ const SEARCH_HIT = {
 const HIT_FIELDS = ["id", "title", "location", "current", "matchStart", "matchLength"] as const;
 
 /**
- * `structuredContent` of `workspace.search`; the quick switcher reads it with `conforms`. `content`
- * only with `content: true`; its match offsets index into `snippet`.
+ * The quick switcher reads it with `conforms`. `content` only with `content: true`; its match
+ * offsets index into `snippet`.
  */
 export const SEARCH_OUTPUT = {
   type: "object",
@@ -41,7 +38,6 @@ export const SEARCH_OUTPUT = {
   required: ["results"],
 } as const;
 
-/** Registers the tool; returns its unregister function in a list. */
 export function registerSearchTool(registry: CommandRegistry): (() => void)[] {
   return [
     registry.register({

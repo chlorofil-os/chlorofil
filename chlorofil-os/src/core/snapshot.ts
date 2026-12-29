@@ -1,11 +1,9 @@
 /**
- * The subscribe / snapshot interface every framework binding reads (plan decisions 222, 229): the
- * shape of a headless shell controller (shell-common/controller.ts) as the bindings see it, so a
- * binding depends on core alone (spec 09-architecture §1) and serves any controller, not one per
- * feature.
+ * The subscribe / snapshot interface every framework binding reads: the shape of a headless shell
+ * controller, so a binding depends on core alone and serves any controller, not one per feature.
  */
 
-/** A value behind `snapshot()` (the same object until it changes) and `subscribe`. */
+/** `snapshot()` returns the same object until the value changes. */
 export interface SnapshotSource<S> {
   readonly snapshot: () => S;
   /** `listener` runs after every change of the snapshot. Returns the unsubscribe. */
@@ -19,7 +17,7 @@ export interface StartableSource<S> extends SnapshotSource<S> {
 
 /**
  * Calls `onChange(next, previous)` whenever `select(snapshot)` changes (by `===`) after a change of
- * `source`, not at once; the slice is taken when it is called. Returns the unsubscribe.
+ * `source`, not at once. Returns the unsubscribe.
  */
 export function watchSnapshot<S, U>(
   source: SnapshotSource<S>,

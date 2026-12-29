@@ -1,17 +1,15 @@
 /**
  * Search for the quick switcher and `workspace.search` (spec 05-shell §2.7, §7): case-insensitive
- * substring over every card's title, root included, and over its content (`describe(data)`).
- * Binned cards (trash, archives) and templates are skipped; the trash, archive owners and the
- * templates card themselves are searched.
- * Pure.
+ * substring over every card's title and content (`describe(data)`). Binned cards and templates are
+ * skipped; the trash, archive owners and the templates card themselves are searched. Pure.
  */
 import { type CardId, type CardNode, liveChildren, TEMPLATES_TYPE } from "./model";
 import { describeText } from "./registry";
 
-/** Results returned at most by default (spec 05-shell §2.7). */
+/** Default for the results returned. */
 export const SEARCH_LIMIT = 20;
 
-/** Content matches the palette lists at most (spec 05-shell §7). */
+/** Content matches the palette lists at most. */
 export const CONTENT_LIMIT = 10;
 
 const SNIPPET_LENGTH = 80;
@@ -40,7 +38,7 @@ export interface ContentMatch extends TextMatch {
 
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 
-/** The best occurrence of `query` (lower-case) in `text`, or undefined. */
+/** The best occurrence of `query` (lower-case) in `text`. */
 export function matchText(text: string, query: string): TextMatch | undefined {
   const lower = text.toLowerCase();
   const first = lower.indexOf(query);
@@ -53,8 +51,8 @@ export function matchText(text: string, query: string): TextMatch | undefined {
 }
 
 /**
- * Every card `match` accepts, ranked (spec 05-shell §2.7; an exact title first): by `rank`, then
- * position in `recent`, then shallower depth, then tree order. A blank query matches nothing.
+ * Every card `match` accepts, by `rank`, then position in `recent`, then shallower depth, then tree
+ * order. A blank query matches nothing.
  */
 function searchTree<M extends { readonly node: CardNode; readonly rank: number }>(
   tree: CardNode,
@@ -86,7 +84,6 @@ function searchTree<M extends { readonly node: CardNode; readonly rank: number }
   return hits.slice(0, limit).map((h) => h.match);
 }
 
-/** Cards whose title contains `query`, ranked (spec 05-shell §2.7). */
 export function searchTitles(
   tree: CardNode,
   query: string,
@@ -99,7 +96,7 @@ export function searchTitles(
   });
 }
 
-/** Up to 80 characters of `text` around `match`, whitespace collapsed (spec 05-shell §7). */
+/** Up to 80 characters of `text` around `match`, whitespace collapsed. */
 function snippetOf(text: string, { rank, start, length }: TextMatch): Omit<ContentMatch, "node"> {
   const room = SNIPPET_LENGTH - 2;
   const lead = Math.max(0, (room - length) >> 1);
@@ -117,9 +114,8 @@ function snippetOf(text: string, { rank, start, length }: TextMatch): Omit<Conte
 }
 
 /**
- * Cards whose `describe(data)` contains `query` and whose title does not (spec 05-shell §7: a title
- * match is not repeated), ranked like titles. Summaries are not searched: their text is often a
- * generated rollup ("3 cards"), not content.
+ * Cards whose `describe(data)` contains `query` and whose title does not, ranked like titles.
+ * Summaries are not searched: their text is often a generated rollup ("3 cards"), not content.
  */
 export function searchContent(
   tree: CardNode,

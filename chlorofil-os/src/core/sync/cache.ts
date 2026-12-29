@@ -1,33 +1,27 @@
 /**
- * The device cache of `HttpStorageAdapter` as records (spec 06-persistence-sync §1.1, decision
- * 268): a `CacheStore` holds one mode's records by key (IndexedDB in the browser,
- * core/browser/cacheDb.ts), and a `CacheMirror` writes only what changed between two images of the
- * mode's state, the changes of one turn in one batch, one batch in flight at a time. A failed write
- * is reported (`failed`) and the next image is written whole. Pure: no I/O of its own, no browser
- * globals.
+ * The device cache of `HttpStorageAdapter` as records (spec 06-persistence-sync §1.1): a
+ * `CacheStore` holds one mode's records by key, and a `CacheMirror` writes only what changed
+ * between two images of the mode's state. Pure: no I/O of its own, no browser globals.
  */
 
-/**
- * One write: the puts and deletes by record key, all or nothing; `clear` deletes every record of
- * the cache first.
- */
+/** One write, all or nothing; `clear` deletes every record of the cache first. */
 export interface CacheBatch {
   readonly clear: boolean;
   readonly put: ReadonlyMap<string, unknown>;
   readonly remove: ReadonlySet<string>;
 }
 
-/** Where a mode keeps its device cache (spec 06-persistence-sync §1.1). */
+/** Where a mode keeps its device cache. */
 export interface CacheStore {
-  /** Every record by key; empty when there is none. Rejects when the cache cannot be read. */
+  /** Empty when there is none. Rejects when the cache cannot be read. */
   readonly read: () => Promise<ReadonlyMap<string, unknown>>;
-  /** Whether the cache holds any record. Rejects when it cannot be read. */
+  /** Rejects when the cache cannot be read. */
   readonly exists: () => Promise<boolean>;
-  /** Applies `batch` in one transaction; rejects when it was not written. */
+  /** In one transaction; rejects when `batch` was not written. */
   readonly write: (batch: CacheBatch) => Promise<void>;
 }
 
-/** A `CacheStore` in memory over `records` (tests; a page without IndexedDB). */
+/** For tests and a page without IndexedDB. */
 export function createMemoryCacheStore(records = new Map<string, unknown>()): CacheStore {
   return {
     read: () => Promise.resolve(new Map(records)),
@@ -46,13 +40,12 @@ export interface CacheMirror<T> {
   readonly seed: (image: T | null) => void;
   /** Writes what changed from the last image to `next`. */
   readonly sync: (next: T) => void;
-  /** Whether the last write failed (none succeeded since). */
+  /** None succeeded since. */
   readonly failed: () => boolean;
   /** Resolves once every queued write settled. */
   readonly settled: () => Promise<void>;
 }
 
-/** A batch being gathered. */
 interface Gathered {
   clear: boolean;
   readonly put: Map<string, unknown>;
@@ -60,10 +53,10 @@ interface Gathered {
 }
 
 /**
- * The mirror of a mode's images in `store`: `diff(prev, next)` is the batch from `prev` to `next`
- * (`prev` null: `clear` and every record). `onFailed` runs when `failed()` changes. The batches of
- * one turn are merged and written together; a failure drops what was queued meanwhile (it was
- * diffed against the write that failed) and the next `sync` writes the image whole.
+ * The mirror of a mode's images in `store`; `prev` null in `diff` asks for `clear` and every
+ * record. `onFailed` runs when `failed()` changes. The batches of one turn are merged and written
+ * together, one write in flight at a time; a failure drops what was queued meanwhile (it was diffed
+ * against the write that failed) and the next `sync` writes the image whole.
  */
 export function createCacheMirror<T>(
   store: CacheStore,

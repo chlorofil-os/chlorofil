@@ -1,15 +1,13 @@
 /**
- * Per-card memo maps shared by the selectors (spec 01-model §2): each keeps, across tree versions,
- * the last value a selector derived for a card, so an equal value keeps its reference (spec
- * 03-views §1 rule 3). The tree index drops the ids of removed cards from every map. Its own
- * module, below the selectors, so those that import each other can create their maps at load.
+ * Per-card memo maps shared by the selectors: each keeps, across tree versions, the last value
+ * derived for a card, so an equal value keeps its reference. Its own module, below the selectors,
+ * so those that import each other can create their maps at load.
  */
 import { jsonEqual } from "./jsonSchema";
 import type { CardId } from "./model";
 
 const maps: Map<CardId, unknown>[] = [];
 
-/** A new map from card id to the last value a selector derived for that card. */
 export function lastValueMap<T>(): Map<CardId, T> {
   const map = new Map<CardId, T>();
   maps.push(map);

@@ -2,8 +2,7 @@
  * Inbound card → shell DOM events (spec 09-architecture §6): one delegated listener per event name
  * on the workspace root. The owning card is the nearest `[data-chlorofil-card]` on
  * `composedPath()`, never an id in `detail`, so a card cannot act on another card's data. Each
- * event becomes the matching registry call with caller `ui` (spec 07-commands §4), then stops
- * propagating.
+ * event becomes the matching registry call with caller `ui`, then stops propagating.
  */
 import type { CommandRegistry } from "../commandTypes";
 import {
@@ -31,7 +30,6 @@ function ownerOf(event: Event): Owner | undefined {
   return undefined;
 }
 
-/** The event's `detail` as an object, or undefined when it is not one. */
 function detailOf(event: Event): Readonly<Record<string, unknown>> | undefined {
   if (!(event instanceof CustomEvent)) return undefined;
   const detail: unknown = event.detail;
@@ -39,7 +37,7 @@ function detailOf(event: Event): Readonly<Record<string, unknown>> | undefined {
 }
 
 /**
- * Starts the listener on `root`; returns its disposer. Set-data and add-child act only when the
+ * Starts the listeners on `root`; returns their disposer. Set-data and add-child act only when the
  * event comes from the owning card's full view; an invalid detail is ignored.
  */
 export function createInboundEvents(root: HTMLElement, registry: CommandRegistry): () => void {

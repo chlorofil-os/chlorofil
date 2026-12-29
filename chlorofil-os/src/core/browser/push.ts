@@ -1,14 +1,11 @@
 /**
  * Web Push in the browser (spec 06-persistence-sync §4): the permission prompt and the
- * `PushManager` subscription with the backend's VAPID key, made only on a user action, and the
- * service worker's "open this card" message after a notification click. The subscription itself
- * is posted by the caller (`NotificationsApi.addPushSubscription`). Needs the host page's service
- * worker (spec 06-persistence-sync §4); the framework registers none. Browser module: nothing runs
- * at import time.
+ * `PushManager` subscription, made only on a user action, and the service worker's "open this card"
+ * message after a notification click. Needs the host page's service worker; the framework registers
+ * none. Browser module: nothing runs at import time.
  */
 import type { PushSubscriptionJson } from "../notifications";
 
-/** What subscribing ended in. */
 export type PushOutcome =
   | { readonly state: "subscribed"; readonly subscription: PushSubscriptionJson }
   | { readonly state: "denied" | "unavailable" };
@@ -16,12 +13,12 @@ export type PushOutcome =
 /** What the host page's service worker posts to the app's window after a notification click. */
 export const OPEN_MESSAGE = "chlorofil:open";
 
-/** Whether this browser can push at all (service worker, Push API, notifications). */
+/** Service worker, Push API and notifications. */
 export function pushSupported(): boolean {
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
-/** The page's service worker registration; null without one (dev server, unsupported). */
+/** Null without a service worker (dev server, unsupported). */
 async function registration(): Promise<ServiceWorkerRegistration | null> {
   if (!pushSupported()) return null;
   return (await navigator.serviceWorker.getRegistration()) ?? null;
@@ -38,8 +35,8 @@ function keyBytes(key: string): ArrayBuffer {
 }
 
 /**
- * Asks the notification permission, then subscribes (or reuses the subscription) with
- * `vapidPublicKey`. Call it from a user action only.
+ * Asks the notification permission, then subscribes (or reuses the subscription). Call it from a
+ * user action only.
  */
 export async function subscribePush(vapidPublicKey: string): Promise<PushOutcome> {
   const reg = await registration();
@@ -55,13 +52,12 @@ export async function subscribePush(vapidPublicKey: string): Promise<PushOutcome
   return { state: "subscribed", subscription: subscription.toJSON() as PushSubscriptionJson };
 }
 
-/** The current subscription's endpoint, or null. */
 export async function pushEndpoint(): Promise<string | null> {
   const reg = await registration();
   return (await reg?.pushManager.getSubscription())?.endpoint ?? null;
 }
 
-/** Unsubscribes this browser; the endpoint that was subscribed, or null. */
+/** Resolves the endpoint that was subscribed, or null. */
 export async function unsubscribePush(): Promise<string | null> {
   const reg = await registration();
   const subscription = await reg?.pushManager.getSubscription();
@@ -70,10 +66,7 @@ export async function unsubscribePush(): Promise<string | null> {
   return subscription.endpoint;
 }
 
-/**
- * Calls `listener` with the card a clicked notification names (the service worker posts
- * `{ type: "chlorofil:open", cardId?, workspaceId? }`); returns the unsubscribe.
- */
+/** Calls `listener` with the card a clicked notification names; returns the unsubscribe. */
 export function onNotificationOpen(
   listener: (target: { readonly cardId?: string; readonly workspaceId?: string }) => void,
 ): () => void {

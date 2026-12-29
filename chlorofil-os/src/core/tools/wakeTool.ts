@@ -1,16 +1,13 @@
 /**
- * `workspace.tick` (spec 04-facts-query §7, decision 163): the wake timer's call when a summary
- * `wakeAt` passes. It records the time in the store-only `tick`, so subscribers read the summaries
- * again (selectors recompute a summary whose `wakeAt` has passed); no card changes, nothing is
- * persisted or logged. The type's `onWake` action is a separate `card.<type>.<action>` call
- * (core/browser/wake.ts).
+ * `workspace.tick` (spec 04-facts-query §7): the wake timer's call when a summary `wakeAt` passes.
+ * It records the time in the store-only `tick`, so subscribers read the summaries again; no card
+ * changes, nothing is persisted or logged.
  */
 import type { CommandRegistry } from "../commandTypes";
 import { MUTATING } from "./common";
 
 export const TICK_TOOL = "workspace.tick";
 
-/** Registers the tool; returns its unregister function in a list. */
 export function registerWakeTool(registry: CommandRegistry): (() => void)[] {
   return [
     registry.register({

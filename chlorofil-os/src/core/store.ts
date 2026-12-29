@@ -1,7 +1,4 @@
-/**
- * Framework-neutral store (spec 09-architecture §3). Bindings read it through `subscribe` /
- * `getState`.
- */
+/** Framework-neutral store (spec 09-architecture §3). */
 
 export interface Store<S, A> {
   readonly getState: () => S;
@@ -30,8 +27,8 @@ export function createStore<S, A>(reducer: (s: S, a: A) => S, initial: S): Store
 
   /**
    * A dispatch from inside a listener is queued and applied after the current pass. Rejected
-   * actions return the same object and notify nobody (spec 01-model §3). A throwing listener does
-   * not stop the others or drop queued actions: it is reported asynchronously.
+   * actions return the same object and notify nobody. A throwing listener does not stop the others
+   * or drop queued actions: it is reported asynchronously.
    */
   const dispatch = (action: A): void => {
     queue.push(action);
@@ -62,8 +59,8 @@ export function createStore<S, A>(reducer: (s: S, a: A) => S, initial: S): Store
 }
 
 /**
- * Calls `onChange(next, previous, state)` whenever `select(state)` changes (by `===`) after a
- * dispatch. Returns the unsubscribe.
+ * Calls `onChange` whenever `select(state)` changes (by `===`) after a dispatch. Returns the
+ * unsubscribe.
  */
 export function watch<S, A, T>(
   store: Store<S, A>,
@@ -89,8 +86,8 @@ export interface Value<T> {
 }
 
 /**
- * Presentation state that is not workspace state and never persisted (the shell-local panel
- * state, the open card menu): the store's contract without a reducer of its own.
+ * Presentation state that is not workspace state and never persisted (the shell-local panel state,
+ * the open card menu).
  */
 export function createValue<T>(initial: T): Value<T> {
   const { getState, dispatch, subscribe } = createStore((_current: T, next: T) => next, initial);

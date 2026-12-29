@@ -1,11 +1,7 @@
 /**
- * Applies `ui.theme` to the document (spec 05-shell §6.3): the class `dark` on `<html>` selects the
- * dark token block. Before first paint an inline script in index.html does the same from the stored
- * workspace, or with more than one workspace from the device prefs on `chlorofil:device` (decision
- * 106; it cannot import this module), reading `prefers-color-scheme` for `system`; from boot on
- * this subscriber owns the class, so a stored theme the app discarded (invalid workspace) is
- * corrected here. `followSystemTheme` keeps the store's `systemTheme` equal to the device's colour
- * scheme, live, so `system` follows it without a reload.
+ * Applies `ui.theme` to the document (spec 05-shell §6.3). Before first paint an inline script in
+ * index.html does the same from what is stored (it cannot import this module); from boot on this
+ * subscriber owns the class, so a stored theme the app discarded is corrected here.
  */
 import type { ThemeMode } from "../model";
 import { selectThemeMode } from "../selectors";
@@ -14,22 +10,20 @@ import type { WorkspaceStore } from "../workspace";
 
 export const DARK_CLASS = "dark";
 
-/** The media query whose match is the device's dark colour scheme. */
 export const DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)";
 
 export interface ThemeSyncOptions {
   /**
-   * A class the shell's styles give "no transitions inside" (the reference shell: a Tailwind
-   * arbitrary variant). It is on `root` for the one frame a theme change takes, so colour
-   * transitions do not fade every control from one theme to the other.
+   * A class the shell's styles give "no transitions inside". It is on `root` for the one frame a
+   * theme change takes, so colour transitions do not fade every control from one theme to the
+   * other.
    */
   readonly quietClass?: string;
 }
 
 /**
- * Sets the store's `systemTheme` (`setSystemTheme`, store-only) from `prefers-color-scheme` now
- * and on every change. Without `matchMedia` it does nothing (`system` resolves to `dark`). Returns
- * a disposer.
+ * Sets the store's `systemTheme` from `prefers-color-scheme` now and on every change. Without
+ * `matchMedia` it does nothing (`system` resolves to `dark`). Returns a disposer.
  */
 export function followSystemTheme(store: WorkspaceStore): () => void {
   if (typeof matchMedia !== "function") return () => undefined;
@@ -42,8 +36,8 @@ export function followSystemTheme(store: WorkspaceStore): () => void {
 }
 
 /**
- * Keeps `root`'s `dark` class equal to the theme in effect (`selectThemeMode`), now and on every
- * change, the device's colour scheme followed (`followSystemTheme`). Returns a disposer.
+ * Keeps `root`'s `dark` class equal to the theme in effect, the device's colour scheme followed.
+ * Returns a disposer.
  */
 export function createThemeSync(
   store: WorkspaceStore,

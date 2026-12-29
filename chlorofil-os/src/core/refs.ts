@@ -1,9 +1,7 @@
 /**
- * References (spec 01-model §7, 04-facts-query §4, decision 151): a `{ ref: CardId }` value
- * anywhere in a card's data or summary facts names another card of the workspace. Ids are stable,
- * so a reference follows moves and needs no write; it resolves `inBin` while the target or an
- * ancestor is in a bin, `ok` again after a restore, `missing` once purged, and `noAccess` without a
- * grant on the target (L4). Backlinks list the holders. Pure selectors, memoised; no framework.
+ * References (spec 04-facts-query §4): a `{ ref: CardId }` value anywhere in a card's data or
+ * summary facts names another card. Ids are stable, so a reference follows moves and needs no
+ * write. Pure selectors, memoised; no framework.
  */
 import { selectRole } from "./access";
 import { isPlainObject, mapJson } from "./jsonSchema";
@@ -12,16 +10,17 @@ import type { CardId, CardNode, CardRef, WorkspaceState } from "./model";
 import { cardRead, type CardRead } from "./query";
 import { selectBinItem, selectBinOf, selectCardMeta, selectNode, selectSummary } from "./selectors";
 
-/** A reference resolved (spec 04-facts-query §4). */
+/**
+ * A reference resolved: `inBin` while the target or an ancestor is in a bin, `missing` once purged,
+ * `noAccess` without a grant on the target.
+ */
 export type RefRead =
   | { readonly state: "ok"; readonly card: CardRead }
   | { readonly state: "inBin"; readonly cardId: CardId; readonly bin: CardId }
   | { readonly state: "missing"; readonly cardId: CardId }
   | { readonly state: "noAccess"; readonly cardId: CardId };
 
-/**
- * Whether `value` is a reference: an object whose only key is `ref`, a string (spec 01-model §1.1).
- */
+/** Whether `value` is an object whose only key is `ref`, a string. */
 export function isCardRef(value: unknown): value is CardRef {
   return (
     isPlainObject(value) && typeof value["ref"] === "string" && Object.keys(value).length === 1
@@ -55,10 +54,7 @@ export function refsIn(value: unknown): readonly CardId[] {
   return refs;
 }
 
-/**
- * The references in a card's `data`, in document order, each once (spec 04-facts-query §4
- * `selectRefs`).
- */
+/** The references in a card's `data`, in document order, each once. */
 export function selectRefs(node: CardNode): readonly CardId[] {
   return refsIn(node.data);
 }
@@ -78,8 +74,8 @@ const lastRef = lastValueMap<RefRead>();
 const lastMissing = new Map<CardId, RefRead>();
 
 /**
- * Card `id` resolved in `tree` alone (no grants): what summaries see (`env.refs`, decision 152),
- * the same for every caller. A card absent from the tree is `missing`.
+ * Card `id` resolved in `tree` alone (no grants): what summaries see (`env.refs`), the same for
+ * every caller.
  */
 export function resolveRefIn(tree: CardNode, id: CardId): RefRead {
   const meta = selectCardMeta(tree, id);
@@ -98,9 +94,8 @@ export function resolveRefIn(tree: CardNode, id: CardId): RefRead {
 const noAccess = new Map<CardId, RefRead>();
 
 /**
- * A reference resolved for the session (spec 04-facts-query §4 `resolveRef`, `ctx.resolve`): as
- * `resolveRefIn`, and with roles (L4) `noAccess` for a target absent from the store or without a
- * grant (spec 06-persistence-sync §9.5). The read scope does not apply.
+ * A reference resolved for the session: as `resolveRefIn`, and with roles `noAccess` for a target
+ * absent from the store or without a grant. The read scope does not apply.
  */
 export function resolveRef(state: WorkspaceState, ref: CardRef): RefRead {
   const id = ref.ref;
@@ -114,9 +109,8 @@ const NO_BACKLINKS: readonly CardId[] = [];
 const backlinksCache = new WeakMap<CardNode, ReadonlyMap<CardId, readonly CardId[]>>();
 
 /**
- * Cards whose data or facts hold a reference to `id`, link cards included, in tree order (spec
- * 01-model §2): unscoped, for the shell (delete dialogs, Settings). One map per tree, built in a
- * single walk.
+ * Cards whose data or facts hold a reference to `id`, link cards included, in tree order. Unscoped,
+ * for the shell. One map per tree, built in a single walk.
  */
 export function selectBacklinks(tree: CardNode, id: CardId): readonly CardId[] {
   let byTarget = backlinksCache.get(tree);
@@ -137,10 +131,7 @@ export function selectBacklinks(tree: CardNode, id: CardId): readonly CardId[] {
   return byTarget.get(id) ?? NO_BACKLINKS;
 }
 
-/**
- * `value` with every reference whose target `to` maps re-pointed (spec 01-model §7 copy); the same
- * object when none is.
- */
+/** `value` with every reference whose target `to` maps re-pointed; the same object when none is. */
 export function repointRefs(value: unknown, to: (id: CardId) => CardId | undefined): unknown {
   return mapJson(value, (item) => {
     if (!isCardRef(item)) return undefined;

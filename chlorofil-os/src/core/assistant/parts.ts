@@ -1,4 +1,4 @@
-/** User content in stored conversations and provider requests (spec 08-assistant §1.1, §5). */
+/** User content in stored conversations and provider requests (spec 08-assistant §1.1). */
 import { isBlobInfo, type BlobInfo } from "../blobs";
 import { isPlainObject } from "../jsonSchema";
 import type { CardId } from "../model";
@@ -68,7 +68,10 @@ export function userText(content: UserContent): string {
     .join(" ");
 }
 
-/** Historical card links never trigger another lookup, even after a scope change. */
+/**
+ * Card parts of earlier messages become text links, so they never trigger another lookup, even
+ * after a scope change.
+ */
 export function providerHistory(messages: readonly AssistantMessage[]): AssistantMessage[] {
   const latest = messages.map((m) => m.role).lastIndexOf("user");
   return messages.map((m, i) =>

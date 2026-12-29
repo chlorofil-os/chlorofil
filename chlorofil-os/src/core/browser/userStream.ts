@@ -8,8 +8,8 @@ import { type HttpClient, jsonOf } from "./httpClient";
 export const STREAM_BACKOFF_MAX_MS = 30_000;
 
 /**
- * What `new EventSource` takes to follow `path` after `lastEventId`: `ticketed` (bearer auth, which
- * an `EventSource` cannot send) asks for a single-use ticket first.
+ * What `new EventSource` takes to follow `path` after `lastEventId`; `ticketed` asks for a
+ * single-use ticket first, for bearer auth, which an `EventSource` cannot send.
  */
 export async function eventSourceArgs(
   client: HttpClient,
@@ -29,9 +29,9 @@ export async function eventSourceArgs(
 }
 
 /**
- * Follows `GET /me/stream` (spec 06-persistence-sync §9.6): the events of `types` go to `onEvent`;
- * `onSynced` runs after a connect that did not resume. Reconnects with backoff after an error,
- * resuming after the last event id. Returns the close.
+ * Follows `GET /me/stream` (spec 06-persistence-sync §9.6): `onSynced` runs after a connect that
+ * did not resume. Reconnects with backoff after an error, resuming after the last event id. Returns
+ * the close.
  */
 export function followUserStream(
   client: HttpClient,

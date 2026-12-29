@@ -1,14 +1,13 @@
 /**
- * Plain-data views of a card for tools, resources and the audit log (spec 02-card-types §2.1
- * `CardMeta`, spec 01-model §3 `CardSnapshot`). Built per call from the memoised selectors, never
- * stored.
+ * Plain-data views of a card for tools, resources and the audit log, built per call from the
+ * memoised selectors.
  */
 import { isJsonValue, type JsonValue } from "./jsonSchema";
 import type { CardId, CardNode, CardSnapshot } from "./model";
 import { type CardMeta, cardMetaOf } from "./registry";
 import { selectCardMeta, selectDisplayNumber, selectNode, selectParent } from "./selectors";
 
-/** The card's meta (spec 02-card-types §2.1) as tools and resources return it. */
+/** The card's meta as tools and resources return it. */
 export function cardMeta(tree: CardNode, node: CardNode): CardMeta {
   return selectCardMeta(tree, node.id) ?? cardMetaOf(node, selectDisplayNumber(tree, node.id));
 }
@@ -26,10 +25,7 @@ export function cardLabel(tree: CardNode, ids: readonly CardId[]): CardLabel | u
   return node && { id: node.id, number: selectDisplayNumber(tree, node.id), title: node.title };
 }
 
-/**
- * The card as a snapshot (`index` among all its parent's children), or undefined if it does not
- * exist.
- */
+/** `index` counts all its parent's children. Undefined if the card does not exist. */
 export function snapshotOf(tree: CardNode, id: CardId): CardSnapshot | undefined {
   const node = selectNode(tree, id);
   if (!node) return undefined;
@@ -52,12 +48,12 @@ export function snapshotOf(tree: CardNode, id: CardId): CardSnapshot | undefined
   };
 }
 
-/** A card's data as a JSON value for tool results; null if it is not JSON (never stored so). */
+/** Null if the data is not JSON (never stored so). */
 export function dataAsJson(node: CardNode): JsonValue {
   return isJsonValue(node.data) ? node.data : null;
 }
 
-/** `id` and every descendant, parent first. */
+/** Parent first. */
 export function subtreeIds(tree: CardNode, id: CardId): CardId[] {
   const node = selectNode(tree, id);
   if (!node) return [];

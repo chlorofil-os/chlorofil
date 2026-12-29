@@ -1,15 +1,11 @@
-/**
- * Tool errors and result builders (spec 07-commands §2): the errors a handler or the registry
- * throws, and the MCP-shaped results the registry returns for text, refusals and failures.
- */
+/** Tool errors and result builders (spec 07-commands §2). */
 import type { ToolFile, ToolFileData, ToolResult } from "./commandTypes";
 import { isPlainObject, type JsonObject, type JsonValue } from "./jsonSchema";
 import { isRefusal, messageOf, type Refusal, refusalContent, refuse } from "./refusal";
 
 /**
- * Business-logic failure inside a handler: becomes `isError: true` with the reason as text and
- * the refusal's code and params in `structuredContent`. Internal to handlers: no caller of the
- * registry ever sees it thrown.
+ * Business-logic failure inside a handler: becomes an `isError` result with the reason as text and
+ * the refusal in `structuredContent`. No caller of the registry ever sees it thrown.
  */
 export class ToolError extends Error {
   override readonly name = "ToolError";
@@ -27,9 +23,9 @@ export function must<T>(value: T | Refusal): T {
 }
 
 /**
- * A mutating call made while the workspace store notifies its listeners (or runs its reducer).
- * The store would queue the tool's dispatches until the pass ends, so the call would look
- * rejected and then apply unlogged: a programming error, so it throws instead of returning.
+ * A mutating call made while the workspace store notifies its listeners (or runs its reducer). The
+ * store would queue the tool's dispatches until the pass ends, so the call would look rejected and
+ * then apply unlogged: a programming error, so it throws instead of returning.
  */
 export class ReentrantCallError extends Error {
   override readonly name = "ReentrantCall";
@@ -38,7 +34,7 @@ export class ReentrantCallError extends Error {
   }
 }
 
-/** Unknown tool: a protocol error (JSON-RPC -32602 at an edge), not a tool result. */
+/** A protocol error (JSON-RPC -32602 at an edge), not a tool result. */
 export class ToolNotFoundError extends Error {
   override readonly name = "ToolNotFound";
   constructor(tool: string) {
@@ -54,10 +50,7 @@ export function textResult(text: string, isError: boolean, structured?: JsonValu
   };
 }
 
-/**
- * Whether a handler's return value is a file (decision 167): exactly `{ file }`, the file with a
- * string `name` and `mime` and either `text` (a string) or `blob` (a `Blob`).
- */
+/** Exactly `{ file }`, the file with a string `name` and `mime` and either `text` or `blob`. */
 export function isToolFile(value: unknown): value is ToolFile {
   if (!isPlainObject(value) || Object.keys(value).length !== 1) return false;
   const file = value["file"];
@@ -67,14 +60,14 @@ export function isToolFile(value: unknown): value is ToolFile {
   return typeof Blob !== "undefined" && file["blob"] instanceof Blob;
 }
 
-/** The size of `file` in bytes (text as UTF-8). */
+/** In bytes (text as UTF-8). */
 export function fileSize(file: ToolFileData): number {
   return file.blob ? file.blob.size : new TextEncoder().encode(file.text).length;
 }
 
 /**
- * The result of a tool that returned `file` (decision 167): `structuredContent` `{ file: { name,
- * mime, size, text? } }` (the text of a text file, so a model reads it), its JSON as the content.
+ * The result of a tool that returned `file`: described as `structuredContent`, with the text of a
+ * text file, so a model reads it.
  */
 export function fileResult(file: ToolFileData): ToolResult {
   const { name, mime } = file;
@@ -90,8 +83,8 @@ export function fileResult(file: ToolFileData): ToolResult {
 }
 
 /**
- * Anything but a `ToolError` is a bug, not a business failure; still a tool result, so a model
- * can carry on.
+ * Anything but a `ToolError` is a bug, not a business failure; still a tool result, so a model can
+ * carry on.
  */
 export function errorResult(error: unknown): ToolResult {
   if (error instanceof ToolError) return refusalResult(error.refusal);
@@ -100,7 +93,7 @@ export function errorResult(error: unknown): ToolResult {
   return refusalResult(refuse("failed", message, { message }));
 }
 
-/** An error result for `refusal`; `extra` joins its `structuredContent`. */
+/** `extra` joins the refusal's `structuredContent`. */
 export function refusalResult(refusal: Refusal, extra?: JsonObject): ToolResult {
   return textResult(refusal.reason, true, { ...refusalContent(refusal), ...extra });
 }

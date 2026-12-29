@@ -1,6 +1,6 @@
 /**
  * Path context (spec 04-facts-query §2): what a card sees of its ancestors, root..parent, each with
- * the `provideContext` output of its type. Pure; no framework, no React context.
+ * its type's `provideContext` output. Pure.
  */
 import { isJsonValue, type JsonValue } from "./jsonSchema";
 import type { CardId, CardNode, WorkspaceState } from "./model";
@@ -36,8 +36,8 @@ const lastEntry = lastValueMap<EntryRecord>();
 const lastPath = lastValueMap<readonly PathEntry[]>();
 
 /**
- * The type's `provideContext(data)`; undefined when the type has none or the card is Unknown type
- * or Invalid data. A throw, a non-JSON value or one over 2KB serialised is logged and left out.
+ * Undefined when the type has no `provideContext` or the data is invalid. A throw, a non-JSON value
+ * or one over 2KB serialised is logged and left out.
  */
 function contextOf(node: CardNode): JsonValue | undefined {
   return callType<JsonValue | undefined>(
@@ -59,8 +59,8 @@ function contextOf(node: CardNode): JsonValue | undefined {
 }
 
 /**
- * The entry of `node`, the previous object while its id, title, type, number and context are
- * equal. `provideContext` runs again only when the card's data or the registry changed.
+ * The previous object while it is equal. `provideContext` runs again only when the card's data or
+ * the registry changed.
  */
 function entryOf(node: CardNode, number: string): PathEntry {
   const revision = cardTypesRevision();
@@ -80,9 +80,9 @@ function entryOf(node: CardNode, number: string): PathEntry {
 }
 
 /**
- * Root..parent of `id`, excluding the card itself (spec 04-facts-query §2); [] for the root or an
- * unknown id. Memoised by value per card: the same array while no ancestor's entry changed, so
- * edits elsewhere (a descendant's data, a sibling) do not replace a full view's `ctx.path`.
+ * Root..parent of `id`, excluding the card itself. The same array while no ancestor's entry
+ * changed, so edits elsewhere (a descendant's data, a sibling) do not replace a full view's
+ * `ctx.path`.
  */
 export function selectPathEntries(state: WorkspaceState, id: CardId): readonly PathEntry[] {
   const { tree } = state;
@@ -94,14 +94,14 @@ export function selectPathEntries(state: WorkspaceState, id: CardId): readonly P
   return kept(lastPath, id, entries);
 }
 
-/** Root..`id` including the card itself: what a new child of `id` sees (spec 02-card-types §6). */
+/** Root..`id` including the card itself: what a new child of `id` sees. */
 export function selectLineage(state: WorkspaceState, id: CardId): readonly PathEntry[] {
   const node = selectNode(state.tree, id);
   if (!node) return NO_PATH;
   return [...selectPathEntries(state, id), entryOf(node, selectDisplayNumber(state.tree, id))];
 }
 
-/** The closest ancestor of `type` in `path` (spec 04-facts-query §2), e.g. a sprint's client. */
+/** The closest ancestor of `type` in `path`, e.g. a sprint's client. */
 export function nearestAncestor(path: readonly PathEntry[], type: string): PathEntry | undefined {
   for (let i = path.length - 1; i >= 0; i -= 1) {
     const entry = path[i];

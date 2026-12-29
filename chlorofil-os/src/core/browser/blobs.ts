@@ -1,8 +1,7 @@
 /**
- * Contract level L5 Blobs over the HTTP client (spec 06-persistence-sync §10, decision 164):
- * `services.blobs` (`upload`, `read`, `url`, `remove`) and the `ctx.blobs` a full view gets
- * (`blobAccessOf`, refusals instead of rejections). Platform `fetch` only. Browser module: nothing
- * runs at import time.
+ * Contract level L5 Blobs over the HTTP client (spec 06-persistence-sync §10): `services.blobs`,
+ * and the `ctx.blobs` a full view gets (refusals instead of rejections). Platform `fetch` only.
+ * Browser module: nothing runs at import time.
  */
 import {
   BLOBS_UNAVAILABLE,
@@ -16,23 +15,23 @@ import { ProblemError } from "../sync/problem";
 import type { BlobAccess } from "../view";
 import { accepted, done, type HttpClient, jsonOf } from "./httpClient";
 
-/** `services.blobs`: the backend's blob store while it advertises L5. */
+/** The backend's blob store while it advertises L5. */
 export interface BlobsApi extends BlobStore {
   readonly attachments?: () =>
     | { mimes: readonly string[]; maxFiles: number; maxBytes: number }
     | undefined;
   /**
-   * `POST …/blobs` with the bytes of `file` (its type as `Content-Type`): the stored blob. Rejects
-   * with a ProblemError (413 over `limits.maxBlobBytes`), fetch's TypeError on the network.
+   * Stores the bytes of `file`. Rejects with a ProblemError (413 over `limits.maxBlobBytes`),
+   * fetch's TypeError on the network.
    */
   readonly upload: (file: Blob) => Promise<BlobInfo>;
-  /** `GET …/blobs/{id}`: the bytes; rejects as `upload` (404 for an unknown blob). */
+  /** Rejects as `upload` (404 for an unknown blob). */
   readonly read: (id: string) => Promise<Blob>;
-  /** The blob's URL (for a backend whose auth rides cookies; bearer auth needs `read`). */
+  /** For a backend whose auth rides cookies; bearer auth needs `read`. */
   readonly url: (id: string) => string;
 }
 
-/** The blob API of `client`'s workspace; `remove` treats an unknown blob (404) as removed. */
+/** `remove` treats an unknown blob (404) as removed. */
 export function createBlobsApi(client: HttpClient): BlobsApi {
   const path = (id: string) => `${client.wsPath}/blobs/${encodeURIComponent(id)}`;
   const available = () => client.caps()?.levels.includes("L5") === true;
@@ -73,7 +72,6 @@ export function createBlobsApi(client: HttpClient): BlobsApi {
   };
 }
 
-/** A failed blob request as a refusal: 413 `fileTooLarge`, 404 `notFound`, else `failed`. */
 function refusalOf(error: unknown, max: number | undefined, size: number): Refusal {
   if (error instanceof ProblemError) {
     if (error.problem.status === 413) return fileTooLarge(max ?? size);
@@ -83,17 +81,14 @@ function refusalOf(error: unknown, max: number | undefined, size: number): Refus
   return refuse("failed", message, { message });
 }
 
-/**
- * `ctx.blobs` over `api` (spec 03-views §1, decision 164): an upload over `maxBytes` is refused
- * before anything is sent, one while L5 is not advertised `blobsUnavailable`.
- */
+/** `ctx.blobs` over `api`: an upload over `maxBytes` is refused before anything is sent. */
 export function blobAccessOf(api: BlobsApi): BlobAccess {
   return blobAccessFor(() => api);
 }
 
 /**
- * `blobAccessOf` over the blob API `current` returns at each call (more than one workspace: the
- * active one's); none is `blobsUnavailable`.
+ * `blobAccessOf` over the blob API `current` returns at each call (the active workspace's); none is
+ * `blobsUnavailable`.
  */
 export function blobAccessFor(current: () => BlobsApi | undefined): BlobAccess {
   return {
