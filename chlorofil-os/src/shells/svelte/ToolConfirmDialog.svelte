@@ -1,12 +1,8 @@
 <script lang="ts">
   /**
-   * The command registry's confirmation (spec 07-commands §4), as the React shell's
-   * `ToolConfirmDialog`, what the dialog queue's `confirm` slot opens: tool title, caller, target
-   * card number (where the shell shows it) and title, and behind a "Details" disclosure the
-   * arguments as formatted JSON, strings cut at 200 characters with a "Show all" toggle. Cancel is
-   * the default button; closing in any other way declines. Mounted once per request (keyed), so
-   * the disclosure starts closed for each. Every word is the shell's `strings`
-   * (shell-common/confirm.ts through dialogParts.ts).
+   * The command registry's confirmation (spec 07-commands §4), with the call's arguments behind a "Details"
+   * disclosure. Closing in any other way than its buttons declines. Mounted once per request (keyed), so the disclosure
+   * starts closed for each.
    */
   import type { ConfirmAnswer, ConfirmRequest } from "@/core";
   import { cn } from "@/lib/cn";

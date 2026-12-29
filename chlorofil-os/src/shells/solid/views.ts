@@ -1,4 +1,4 @@
-/** Solid bindings for a card's view (spec 03-views §1); the rules are shell-common/viewHost.ts. */
+/** Solid bindings for a card's view (spec 03-views §1); the rules are viewHost.ts's. */
 import {
   type Accessor,
   createComputed,
@@ -21,7 +21,7 @@ import {
 import type { HostSize, MountSize } from "@/shell-common/viewMount";
 import type { SolidShell } from "./shell";
 
-/** The view `lazy()` names, loaded; again when `attempt` changes (Reload card, rule 5). */
+/** The view `lazy()` names, loaded; again when `attempt` changes (Reload card). */
 export function useLoadedView<C>(
   shell: SolidShell,
   lazy: () => Lazy<CardView<C>> | undefined,
@@ -39,7 +39,6 @@ export function useLoadedView<C>(
   return loaded;
 }
 
-/** What `useMountedView` mounts. */
 interface MountedViewOptions<S extends HostSize> {
   readonly shell: SolidShell;
   /** The element the view container goes in; mounted while it is set. */
@@ -47,11 +46,11 @@ interface MountedViewOptions<S extends HostSize> {
   readonly id: () => CardId;
   readonly size: S;
   readonly view: () => CardView<ContextBySize[S]> | undefined;
-  /** A thumbnail in a tile frame: its resolved span (decision 215). */
+  /** A thumbnail in a tile frame: its resolved span. */
   readonly tile?: () => TileSpan | undefined;
   /** Full size: the type's recommended actions are read from the view's context. */
   readonly recommended?: boolean;
-  /** The view failed (rule 5). */
+  /** The view failed. */
   readonly onError: (error: unknown) => void;
 }
 

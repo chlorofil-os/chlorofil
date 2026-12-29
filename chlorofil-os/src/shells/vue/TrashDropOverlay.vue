@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * The trash's drop highlight (DS §3.11), as the React shell's `TrashDropOverlay`: a `danger` @10%
- * tint over the tile or body, and `label` ("Drop to move to the trash") for assistive tech while it
- * shows. The parent is `relative` and carries the ring.
+ * The trash's drop highlight: a tint over the tile or body, and `label` for assistive tech while it shows. The parent
+ * is `relative` and carries the ring.
  */
 import { trashTint } from "@/shell-common/classes";
 

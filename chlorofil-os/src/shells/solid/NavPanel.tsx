@@ -1,7 +1,6 @@
 /**
- * The navigation panel (spec 05-shell §2.3): docked in the flow, or a non-modal overlay from the
- * left edge. Its frame stays while hidden as the toggles' `aria-controls` target; its contents are
- * mounted only while it shows.
+ * The navigation panel (spec 05-shell §2.3): docked in the flow, or a non-modal overlay from the left edge. Its frame
+ * stays while hidden as the toggles' `aria-controls` target; its contents are mounted only while it shows.
  *
  * @jsxImportSource solid-js
  */

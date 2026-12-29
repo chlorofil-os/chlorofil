@@ -1,8 +1,5 @@
 /**
- * The save and sync status in the `classic` top bar (spec 05-shell §1.2, 06-persistence-sync
- * §1.1), as the React shell's `SyncIndicator`: "Saved", "Syncing…", "Offline — N changes pending",
- * "N conflicts" or "Not saved", text with its icon; "N conflicts" is a button that opens the
- * conflict dialog.
+ * The save status in the `classic` top bar; with conflicts it is a button that opens their dialog.
  *
  * @jsxImportSource solid-js
  */

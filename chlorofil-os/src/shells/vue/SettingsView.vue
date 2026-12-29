@@ -1,9 +1,6 @@
 <script setup lang="ts">
 /**
- * A type's `views.settings` in the Settings dialog (spec 05-shell §4.4), as the React shell's
- * `CardViewHost` at size `settings`: the view loaded (views.ts `useLoadedView`) and mounted with a
- * full context in a `data-chlorofil-card` box (`useMountedView`); a view that fails shows its
- * message.
+ * A type's `views.settings` in the Settings dialog, mounted with a full context; a view that fails shows its message.
  */
 import { computed, type PropType, ref, shallowRef } from "vue";
 import { type CardId, type CardView, type FullContext, type Lazy, messageOf } from "@/core";

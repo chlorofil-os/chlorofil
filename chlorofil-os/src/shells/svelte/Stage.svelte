@@ -1,21 +1,11 @@
 <script lang="ts">
   /**
-   * The single stage (spec 05-shell §1.1, §2.1), as the React shell's `Stage`: the focused card,
-   * root included, in the one full-size card frame (spec 02-card-types §1), not a dialog but
-   * `<main>` (spec 05-shell §6.1) named by its H1. The title bar (type icon, number, the H1 the
-   * stage focuses after a zoom, editable in place, the UUID line with `chrome.cardIdLine`, the
-   * card toolbar) is swapped in one frame during a zoom (`data-zoom-swap`, decision 226); a
-   * right-click on it opens the card menu at the pointer (spec 05-shell §3), except on an edited
-   * title. Snippets `leading` and `trailing` take the layout's parts of the bar, `banner` what sits
-   * under it, `overlay` what is drawn over the body. The body is the focused card's full view with
-   * its recommended actions; a container's layout of its children is `CardLayout`. The body is a
-   * fresh element per focused card, so its zoom animation runs once per zoom. Which card shows and
-   * where focus goes are the stage controller's (stage.svelte.ts). The body is a drop target (spec
-   * 03-views §4): a card dropped on it outside any tile goes last into the focused card; the
-   * trash's body moves it to the trash, shown by the destructive ring and tint. Its tiles, icon
-   * cells, preview rows and layout items move, appear and leave with the card motion
-   * (motion.svelte.ts, decision 190), a zoom not being a move; the first render of a zoom mounts
-   * only the tiles that paint (spec 05-shell §10, stage.svelte.ts), the rest after the paint.
+   * The stage (spec 05-shell §1.1): the focused card in the full-size frame, a `<main>` named by its H1. Snippets
+   * `leading` and `trailing` take the layout's parts of the title bar, `banner` what sits under it, `overlay` what is
+   * drawn over the body. A right-click on the bar opens the card menu, except on an edited title. The body is a fresh
+   * element per focused card, so its zoom animation runs once per zoom. It is a drop target: a card dropped outside any
+   * tile goes last into the focused card, or on the trash's body to the trash. Its tiles and layout items move with the
+   * card motion, a zoom not being a move.
    */
   import type { Snippet } from "svelte";
   import { cn } from "@/lib/cn";

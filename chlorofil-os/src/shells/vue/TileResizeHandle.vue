@@ -1,10 +1,5 @@
 <script setup lang="ts">
-/**
- * A tile's resize handle (spec 05-shell §1.6, DS §2.4.2): the corner grip shell-common
- * `attachTileResize` drives, drawn where the tile resize controller gives it attributes, with the
- * controller's session (each resize one `workspace.card.setTile`). Focusable with Shift+arrow
- * steps only with `tiles.resize.keys`.
- */
+/** A tile's resize handle (spec 05-shell §1.6), drawn where the tile resize controller gives it attributes. */
 import { computed, type PropType, ref } from "vue";
 import type { CardNode, TileGrid, TileSpan } from "@/core";
 import { tileResizeHandle } from "@/shell-common/classes";

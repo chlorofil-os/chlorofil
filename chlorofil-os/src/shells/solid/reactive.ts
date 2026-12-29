@@ -1,12 +1,6 @@
 /**
- * The Solid shell's reactive reads (decision 241), on the Solid binding (decision 234): a value
- * that changes through a subscription as an accessor, tracked by Solid's effects, memos and JSX: a
- * core `Value`, the card type registry's revision and the tool list's; the workspace store and the
- * controllers' snapshots are the binding's own (`useWorkspace`, `useControllerSnapshot`,
- * `useControllerSelect`). `watch` and `watchPre` run their callback when a reactive source changes
- * (by `===`), not for its value at the call unless `immediate`, outside the effect's tracking:
- * `watch` after Solid has rendered the change, `watchPre` before. All of them must run under a
- * Solid owner (a component's setup).
+ * The Solid shell's reactive reads: a value that changes through a subscription as an accessor. All of them must run
+ * under a Solid owner (a component's setup).
  */
 import { type Accessor, createComputed, createEffect, from, untrack } from "solid-js";
 import { changeGate } from "@/shell-common/changeGate";
@@ -48,7 +42,10 @@ interface WatchOptions {
   readonly immediate?: boolean;
 }
 
-/** Runs `run` after Solid has rendered a change of `source` (and once mounted with `immediate`). */
+/**
+ * Runs `run` after Solid has rendered a change of `source` (by `===`), and once mounted with `immediate`; what `run`
+ * reads is not tracked.
+ */
 export function watch<T>(
   source: () => T,
   run: (next: T, previous: T | undefined) => void,
@@ -63,7 +60,7 @@ export function watch<T>(
   });
 }
 
-/** Runs `run` before Solid renders a change of `source` (and at once with `immediate`). */
+/** As `watch`, but before Solid renders the change, and at once with `immediate`. */
 export function watchPre<T>(
   source: () => T,
   run: (next: T, previous: T | undefined) => void,

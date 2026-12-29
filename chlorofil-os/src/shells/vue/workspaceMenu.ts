@@ -1,4 +1,4 @@
-/** The workspace menu (spec 05-shell §1.3) and the save status, kept current by Vue. */
+/** The workspace menu (spec 05-shell §1.3) and the save status, re-read on every change. */
 import { computed, type ComputedRef } from "vue";
 import { selectSyncStatus } from "@/core";
 import { useControllerSelect, useWorkspace } from "@/bindings/vue";
@@ -13,14 +13,12 @@ import type { VueShell } from "./shell";
 import { useWorkspacesState } from "./tenancy";
 import { useToolRevision } from "./toolbar";
 
-/** The save and sync status (spec 05-shell §1.3, 06-persistence-sync §1.1). */
 export function useSyncStatus(shell: VueShell): ComputedRef<SyncStatusView> {
   const { store, config } = shell.context;
   const status = useWorkspace(store, selectSyncStatus);
   return computed(() => syncStatusView(config.strings, status.value));
 }
 
-/** The workspace menu's entries (spec 05-shell §1.3). */
 export function useWorkspaceMenu(shell: VueShell): ComputedRef<WorkspaceMenuView> {
   const state = useWorkspace(shell.context.store, (now) => now);
   const revision = useToolRevision(shell);

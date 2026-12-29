@@ -1,8 +1,6 @@
 /**
- * The Notifications settings sheet (spec 05-shell §5, decision 126;
- * notificationSettingsController.ts): the user's channels; the workspace's for an owner of the
- * root, or below L4 (no roles) while the backend lists them; the preferences; the watched cards;
- * push on this device.
+ * The Notifications settings sheet (spec 05-shell §5). The workspace's channels show for an owner of the root, or
+ * below L4 (no roles) while the backend lists them.
  *
  * @jsxImportSource solid-js
  */

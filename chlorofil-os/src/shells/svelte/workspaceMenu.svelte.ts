@@ -1,4 +1,4 @@
-/** The workspace menu (spec 05-shell §1.3) and the save status, kept current by Svelte. */
+/** The workspace menu (spec 05-shell §1.3) and the save status, re-read on every change. */
 import { selectSyncStatus } from "@/core";
 import { controllerState } from "@/bindings/svelte";
 import {
@@ -11,7 +11,6 @@ import {
 import { type Current, toolsCurrent, workspaceCurrent, workspacesCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
-/** The save and sync status (spec 05-shell §1.3, 06-persistence-sync §1.1). */
 export function useSyncStatus(shell: SvelteShell): Current<SyncStatusView> {
   const { store, config } = shell.context;
   const status = workspaceCurrent(store, selectSyncStatus);
@@ -23,7 +22,6 @@ export function useSyncStatus(shell: SvelteShell): Current<SyncStatusView> {
   };
 }
 
-/** The workspace menu's entries (spec 05-shell §1.3). */
 export function useWorkspaceMenu(shell: SvelteShell): Current<WorkspaceMenuView> {
   const { store, registry } = shell.context;
   const state = workspaceCurrent(store, (now) => now);

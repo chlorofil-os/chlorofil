@@ -1,10 +1,4 @@
-/**
- * The Vue shell's tiles (decisions 211–215, DS §2.4.2, spec 05-shell §1.6), for `TileGrid.vue`,
- * `CardThumbnail.vue`, `TileResizeHandle.vue` and `IconGrid.vue`: the grid's measured columns and
- * the spans `tileSpansIn` resolves, a tile's frame attributes, its resize handle on the tile resize
- * controller, and a thumbnail's child icons or preview rows (`list`, `table`, decision 189) and
- * their Open. The rules are shell-common's and core's.
- */
+/** Vue bindings for the tiles; the rules are shell-common's and core's. */
 import {
   computed,
   type ComputedRef,
@@ -48,7 +42,7 @@ import {
 } from "@/shell-common/tiles";
 import type { VueShell } from "./shell";
 
-/** The registry's revision as a ref (card types registered or removed), for views and icons. */
+/** The registry's revision (card types registered or removed), for views and icons. */
 export function useCardTypesRevision(): Readonly<ShallowRef<number>> {
   const revision = shallowRef(cardTypesRevision());
   onScopeDispose(
@@ -60,8 +54,8 @@ export function useCardTypesRevision(): Readonly<ShallowRef<number>> {
 }
 
 /**
- * Card `id`'s summary (spec 04-facts-query §1.2) read live: again on a store change and when card
- * types are registered or removed (a type registered after the mount gives its cards their facts).
+ * Card `id`'s summary, read again on a store change and when card types are registered or removed (a type registered
+ * after the mount gives its cards their facts).
  */
 export function useSummary(shell: VueShell, id: CardId): ComputedRef<Summary> {
   const tree = useWorkspace(shell.context.store, (state) => state.tree);
@@ -72,22 +66,19 @@ export function useSummary(shell: VueShell, id: CardId): ComputedRef<Summary> {
   });
 }
 
-/** A tile grid's state: its attributes and inline style, and the span of each node. */
 interface TileGridState {
   readonly packing: ComputedRef<string>;
   readonly fit: ComputedRef<string>;
   readonly style: ComputedRef<Record<string, string>>;
   readonly spans: ComputedRef<readonly ResolvedTile[]>;
-  /**
-   * The grid as its tiles' resize handles see it (`tileGridFor`), the same object while it keeps.
-   */
+  /** The grid as its tiles' resize handles see it, the same object while it keeps. */
   readonly grid: ComputedRef<TileGrid>;
 }
 
 /**
- * Keeps keyboard focus on the element focused inside `el` across a re-render (spec 05-shell §2.6:
- * focus stays on a tile Alt+Shift+←/→ reorders): Vue's keyed diff may move the focused tile's own
- * node, which drops its focus, so it is focused again once the render is done.
+ * Keeps keyboard focus on the element focused inside `el` across a re-render (focus stays on a tile Alt+Shift+←/→
+ * reorders): Vue's keyed diff may move the focused tile's own node, which drops its focus, so it is focused again once
+ * the render is done.
  */
 export function useKeptFocus(el: Readonly<Ref<HTMLElement | null>>): void {
   let focused: HTMLElement | null = null;
@@ -105,9 +96,8 @@ export function useKeptFocus(el: Readonly<Ref<HTMLElement | null>>): void {
 }
 
 /**
- * A grid of child tiles (decisions 211, 212): the container's options over the mount's, each tile
- * at the span `tileSpansIn` resolves for the columns the grid has (measured on `el`, so `clamp` and
- * `fit: "row"` follow a resize).
+ * A grid of child tiles: the container's options over the mount's. The columns are measured on `el`, so `clamp` and
+ * `fit: "row"` follow a resize.
  */
 export function useTileGrid(
   shell: VueShell,
@@ -143,10 +133,7 @@ export function useTileGrid(
   };
 }
 
-/**
- * A tile frame's attributes from its span: its size class, span, the span's custom properties and
- * its shape and breakpoint (`tileShapeAttrsOf`, decisions 258, 260).
- */
+/** A tile frame's attributes from its span. */
 export function tileSpanAttrs(span: ResolvedTile): {
   readonly "data-tile-size": ThumbnailSize;
   readonly "data-tile-span": string;
@@ -193,7 +180,10 @@ export function useTileBar(
   };
 }
 
-/** The tile resize handle's attributes for `id` at `span` in `grid`, or null when it has none. */
+/**
+ * The tile resize handle's attributes for `id` at `span` in `grid`, or null when it has none; the handle element `el`
+ * gets the controller's session while it is rendered.
+ */
 export function useTileResizeHandle(
   shell: VueShell,
   el: Readonly<Ref<HTMLElement | null | undefined>>,
@@ -231,7 +221,7 @@ export function useTileResizeHandle(
   return handle;
 }
 
-/** A thumbnail's child icons or preview rows (shell-common/childIcons.ts `childIconGrid`). */
+/** A thumbnail's child icons or preview rows. */
 export function useIconGrid(
   shell: VueShell,
   parent: () => CardNode,

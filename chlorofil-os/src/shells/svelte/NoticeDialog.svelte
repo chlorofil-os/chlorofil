@@ -1,8 +1,5 @@
 <script lang="ts">
-  /**
-   * A message with a Close button (an import refused, spec 06-persistence-sync §3), as the React
-   * shell's `NoticeDialog`; Escape, the backdrop and Close call `onclose`.
-   */
+  /** A message with a Close button. */
   import { textButton } from "@/shell-common/dialogParts";
   import ModalDialog from "./ModalDialog.svelte";
 

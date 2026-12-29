@@ -1,23 +1,10 @@
 /**
- * The Solid shell on a booted workspace (spec 05-shell §1.2, 10-shell-conformance §3.1–3.2): the
- * workspace root (`data-chlorofil-workspace`, `data-shell-layout`, the drag opacities of
- * `chrome`), where the outbound events are dispatched and the inbound ones handled; the
- * navigation panel and the stage in the layout's frame (`cards`: the panel a card left of the
- * stage, the toggle and the breadcrumb leading the stage title bar, `[⋯]` ending it, with
- * the storage banner and the page-hold indicator (`Banners.tsx`, §1.3, §1.5) under the stage
- * card's title bar; `classic`: the top bar, then the panel beside the stage row, overlaying below
- * the top bar); the dock (spec 05-shell §1.4) right of the stage at ≥ 1024px, else over the stage
- * card's body (its `overlay` render function); the open card menu (afresh per request), the quick
- * switcher, the dialogs of the dialog queue and Manage workspaces (`Dialogs.tsx`), the toasts
- * (`ToastStack.tsx`, §5.1), and the live region of the announcements (§6.1). The keyboard
- * shortcuts' controller runs while it is mounted (§2.6, §6.2). The shell model (shell.ts) is made
- * once per boot; its controllers start once the component has rendered (decision 234
- * `useControllerStart`), the shell tools last (and again on `capsVersion`, when the backend's
- * capabilities arrive late), and the body renders once those are registered (no control paints
- * disabled for a tool that is not there yet); then the rest starts on the mounted root. A layout
- * switch (deferred to a microtask so controllers process the layout change before the new branch
- * mounts) that leaves nothing focused (its `[⋯]` went with the old layout) focuses the new layout's
- * `[⋯]`.
+ * The Solid shell on a booted workspace (spec 05-shell §1.2). The dock is right of the stage at ≥ 1024px, else over
+ * the stage card's body. The shell model is made once per boot; the shell tools start last (and again on `capsVersion`,
+ * when the backend's capabilities arrive late), and the body renders once they are registered, so no control paints
+ * disabled for a tool that is not there yet. A layout switch waits a microtask, so the controllers process it before
+ * the new branch mounts; one that leaves nothing focused (its `[⋯]` went with the old layout) focuses the new
+ * layout's `[⋯]`.
  *
  * @jsxImportSource solid-js
  */

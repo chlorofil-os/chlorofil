@@ -1,8 +1,5 @@
 <script setup lang="ts">
-/**
- * A card's summary badge (spec 05-shell §4.11), as the React shell's `SummaryBadge`: its text and
- * tone (`badgeOf`), the text also its tooltip; nothing without one.
- */
+/** A card's summary badge (spec 05-shell §4.11), its text also the tooltip; nothing without one. */
 import { computed, type PropType } from "vue";
 import type { Summary } from "@/core";
 import { cn } from "@/lib/cn";

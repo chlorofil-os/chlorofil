@@ -1,11 +1,4 @@
-/**
- * The Solid shell's card toolbar and card menu entry points (spec 05-shell §3.1, §4.1, §4.2), for
- * `CardToolbar.tsx`, `AddButton.tsx`, `CardMenuButton.tsx`, `CardMenu.tsx` and the tiles and
- * title bar: the toolbar's model (shell-common/controls.ts `toolbarModel`, the type's toolbar
- * entries), Plus's entries, the card's capabilities, a title bound for `ui.card.beginRename`, and
- * the context-menu triggers of a tile or bar (right-click, Shift+F10 / ContextMenu, long-press),
- * as the Vue shell's. The rules are shell-common's and the card actions' controller's.
- */
+/** Solid bindings for the card toolbar, Plus, the card menu and the editable titles; the rules are shell-common's. */
 import { type Accessor, createMemo, onCleanup } from "solid-js";
 import {
   type CardCapabilities,
@@ -32,17 +25,14 @@ import { accessorOf, cardTypesAccessor, toolsAccessor, watch } from "./reactive"
 import { useFlash } from "./dialogs";
 import type { SolidShell } from "./shell";
 
-/** What a card's toolbar shows. */
 interface ToolbarState {
   readonly model: Accessor<ReturnType<typeof toolbarModel>>;
   readonly typed: Accessor<ReturnType<typeof toolbarEntries>["shown"]>;
 }
 
 /**
- * The toolbar of `node` at `size` (spec 05-shell §4.1): Add, the type's toolbar entries, Share,
- * the last button (Open on a tile, Zoom out on the stage, none in the dock, §1.4), each shown,
- * disabled with its reason or left out by shell-common's rules; re-read on every workspace, tool
- * list and card type registry change (Plus offers a type registered later).
+ * The toolbar of `node` at `size`, re-read on every workspace, tool list and card type registry change (Plus offers a
+ * type registered later).
  */
 export function useToolbar(
   shell: SolidShell,
@@ -77,10 +67,7 @@ export function useToolbar(
   return { model, typed };
 }
 
-/**
- * Plus's menu entries on `node` (spec 05-shell §4.2): the types `workspace.card.create` accepts
- * now, then "New from template ▸ <title>"; each adds through the card actions.
- */
+/** Plus's menu entries on `node`; each adds through the card actions. */
 function addMenuEntries(
   shell: SolidShell,
   node: CardNode,
@@ -99,7 +86,6 @@ function addMenuEntries(
   }));
 }
 
-/** What Plus gives its component. */
 interface AddButtonState {
   readonly button: MenuButtonState;
   /** More than one entry may arrive: Plus is a menu button. */
@@ -108,8 +94,8 @@ interface AddButtonState {
 }
 
 /**
- * Plus on `node` (spec 05-shell §4.2): a menu button whose activation, with at most one entry the
- * card accepts now, adds it (or does nothing) without a menu; `many` follows the store.
+ * Plus on `node` (spec 05-shell §4.2): a menu button whose activation, with at most one entry the card accepts now,
+ * adds it (or does nothing) without a menu; `many` follows the store.
  */
 export function useAddButton(
   shell: SolidShell,
@@ -133,7 +119,7 @@ export function useAddButton(
   return { button, many, entries };
 }
 
-/** Share's label for 2s after a copy (spec 06-persistence-sync §9.3), and its click. */
+/** Share's "copied" label for 2s after a copy, and its click. */
 export function useShareButton(
   shell: SolidShell,
   id: () => CardId,
@@ -148,7 +134,6 @@ export function useShareButton(
   };
 }
 
-/** What the open card menu draws. */
 interface CardMenuState {
   readonly model: Accessor<CardMenuModel | null>;
   readonly entries: Accessor<MenuEntry[]>;
@@ -156,11 +141,7 @@ interface CardMenuState {
   readonly returnFocus: () => void;
 }
 
-/**
- * The card menu of `request` (spec 05-shell §3.1, §4.10): the shared model (`cardMenuModel`: the
- * card's items, or the bulk menu of a selection it heads), re-read on every workspace, tool list
- * and watch change.
- */
+/** The card menu of `request`, re-read on every workspace, tool list and watch change. */
 export function useCardMenu(
   shell: SolidShell,
   request: () => CardMenuRequest<HTMLElement>,
@@ -190,10 +171,7 @@ export function useCardMenu(
   };
 }
 
-/**
- * The card's capabilities now (spec 02-card-types §2.1): its type's, less what read-only takes
- * away.
- */
+/** The card's capabilities now: its type's, less what read-only takes away. */
 export function useCapabilities(
   shell: SolidShell,
   node: () => CardNode,
@@ -210,10 +188,7 @@ export interface TitleRef {
   readonly startEditing: () => unknown;
 }
 
-/**
- * Binds the editable title `title` gives of card `id` as a target of `ui.card.beginRename` (spec
- * 05-shell §4.3) while it is rendered.
- */
+/** Binds the editable title `title` gives of card `id` as a target of `ui.card.beginRename` while it is rendered. */
 export function useTitleBinding(
   shell: SolidShell,
   id: () => CardId,
@@ -231,7 +206,7 @@ export function useTitleBinding(
   onCleanup(() => unbind?.());
 }
 
-/** Every card-menu entry point of one element (shell-common/contextMenu.ts), to spread onto it. */
+/** Every card-menu entry point of one element (contextMenu.ts), to spread onto it. */
 export function contextMenuHandlers(shell: SolidShell, id: () => CardId) {
   const on = cardMenuEvents(shell.actions, id);
   return {

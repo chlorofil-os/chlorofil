@@ -1,7 +1,6 @@
 /**
- * The `tabs` layout (spec 03-views §3.1, 10-shell-conformance §3.6, plan decisions 245–247):
- * a tablist strip with roving tabindex, close buttons, Plus new-tab button and "+N" overflow,
- * and the active child's full view (or thumbnail if leaf) in the tabpanel.
+ * The `tabs` layout (spec 03-views §3.1): a tab strip with Plus and a "+N" overflow, and the active child's full view
+ * in the panel (a leaf's thumbnail).
  *
  * @jsxImportSource solid-js
  */

@@ -1,9 +1,5 @@
 <script lang="ts">
-  /**
-   * The tenant picker (spec 05-shell §1.3, decision 317), as the React shell's `TenantPicker`: a
-   * `select` of the tenants, the active one chosen, a choice a `workspace.tenant.open` call;
-   * nothing with one tenant.
-   */
+  /** The tenant picker (spec 05-shell §1.3); nothing with one tenant. */
   import { tenantPickerSelect } from "@/shell-common/classes";
   import { pickTenant, tenantChoices } from "@/shell-common/tenancy";
   import { workspacesCurrent } from "./reactive.svelte";

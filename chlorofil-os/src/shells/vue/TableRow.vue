@@ -1,11 +1,7 @@
 <script setup lang="ts">
 /**
- * One row of the `table` layout (spec 03-views §3.1, §3.2), as the React shell's `TableRow`: a
- * selectable row (`data-layout-item`, a shell frame `data-chlorofil-card`, the roving tab stop)
- * with a cell per column (`data-cell`): the title cell its Open button and summary badge, a cell
- * with an editor (`cellEditor`) an inline `CellInput` whose commit is one registry call (a refusal
- * posts a notice), a bin's fact columns (decision 198) and the rest read-only text. The card menu
- * opens from right-click, Shift+F10 and long-press.
+ * One row of the `table` layout (spec 03-views §3.2): a selectable row that holds the roving tab stop while active. A
+ * cell's commit is one registry call; a refusal posts a notice.
  */
 import { computed, type PropType } from "vue";
 import { type JsonValue, selectReadOnly, type WorkspaceState } from "@/core";

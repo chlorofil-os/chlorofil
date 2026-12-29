@@ -1,10 +1,6 @@
 /**
- * The workspace menu's button (spec 05-shell §1.3, 10-shell-conformance §3.9 "Workspace menu"), as
- * the React shell's `WorkspaceMenu` and `WorkspaceHeaderMenu`: `[⋯]` (`Ellipsis`) in the stage
- * title bar (`cards`) or the top bar (`classic`), or with `header` the panel's workspace header,
- * the root card's title as a menu button ("Workspace menu: {title}"). Either opens the same menu
- * (workspaceMenu.ts `useWorkspaceMenu`), end-aligned under `[⋯]`, as tall as the room below
- * allows, two columns wide from `sm`.
+ * The workspace menu's button (spec 05-shell §1.3): `[⋯]` in the title bar or top bar, or with `header` the panel's
+ * workspace header, the root card's title as a menu button. Both open the same menu.
  *
  * @jsxImportSource solid-js
  */

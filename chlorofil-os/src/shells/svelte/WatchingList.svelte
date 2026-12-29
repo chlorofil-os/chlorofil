@@ -1,9 +1,7 @@
 <script lang="ts">
   /**
-   * The "Watching" list of the Notifications settings (`data-section="watching"`), as the React
-   * shell's `Watching`: each watched card by its title here (else `watchingCardGone`), marked
-   * "and subtree" and "No access" (`data-watch`, `data-watch-subtree`, `data-watch-inaccessible`),
-   * with Stop watching (`data-watch-stop`), after which focus goes to the list's heading.
+   * The "Watching" list of the Notifications settings: the watched cards, each with Stop watching, after which focus
+   * goes to the list's heading.
    */
   import type { NotificationsApi } from "@/core/browser/services";
   import { toastAction } from "@/shell-common/classes";

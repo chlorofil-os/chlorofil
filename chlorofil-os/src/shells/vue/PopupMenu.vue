@@ -1,12 +1,8 @@
 <script setup lang="ts">
 /**
- * A menu (WAI-ARIA APG menu pattern, spec 05-shell §3.2, 10-shell-conformance §3.5), as the React
- * shell's `Menu`: the card, workspace, crumb, Plus and bulk menus. A `role="menu"` manual popover
- * in the top layer (decision 184), teleported to the shell root (or the modal dialog holding its
- * anchor), under its anchor by CSS anchor positioning or at the pointer, at most 60vh tall unless
- * `fitBelow`; it fades in and leaves an exit copy on close. An item with a submenu opens it as a
- * second `PopupMenu` beside the item. The session (keys, choosing, focus) is menu.ts `useMenu`'s;
- * the owner unmounts it on `close`.
+ * A menu (WAI-ARIA APG menu pattern, spec 05-shell §3.2): a manual popover in the top layer, teleported to the shell
+ * root or the modal dialog holding its anchor, under its anchor or at the pointer. An item with a submenu opens it as a
+ * second `PopupMenu` beside the item. The owner unmounts it on `close`.
  */
 import { type PropType, ref } from "vue";
 import type { MenuCloseReason } from "@/shell-common/menuController";

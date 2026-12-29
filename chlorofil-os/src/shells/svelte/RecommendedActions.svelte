@@ -1,10 +1,7 @@
 <script lang="ts">
   /**
-   * Recommended actions (DS §3.9) as buttons, the first primary unless it says otherwise,
-   * wrapping; each runs its `onClick`, or makes its `tool` call with caller `ui`
-   * (shell-common/recommended.ts). `empty`: centred under the view's empty-state copy. `strip`: at
-   * the top of a populated full view, with a dismiss button (`ui.actions.dismiss`, kept per card
-   * in `ui`). A refused action shows its reason in a polite live line under them.
+   * Recommended actions as buttons: `empty`, centred under the view's empty state, or `strip`, above a populated view
+   * with a dismiss button. A refused action shows its reason in a polite live line under them.
    */
   import { type FullContext, type RecommendedAction, TIP_ATTR } from "@/core";
   import { cn } from "@/lib/cn";

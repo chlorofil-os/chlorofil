@@ -1,6 +1,5 @@
 /**
- * A message with a Close button (an import refused, spec 06-persistence-sync §3), as the React
- * shell's `NoticeDialog`; Escape, the backdrop and Close call `onClose`.
+ * A message with a Close button.
  *
  * @jsxImportSource solid-js
  */
