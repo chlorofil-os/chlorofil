@@ -88,12 +88,12 @@ export function crumbsOverflow(ol: HTMLElement): boolean {
 
 /**
  * Calls `refit` when the width of the space around the breadcrumb `nav` changes (its parent and its
- * enclosing header). Returns the stop.
+ * enclosing header, through a slot in Web Components). Returns the stop.
  */
 export function watchCrumbSpace(nav: HTMLElement, refit: () => void): () => void {
-  const targets = [nav.parentElement, nav.closest("header")].filter(
-    (el): el is HTMLElement => !!el,
-  );
+  const parent = nav.parentElement;
+  const header = nav.closest("header") ?? parent?.assignedSlot?.closest("header");
+  const targets = [parent, header].filter((el): el is HTMLElement => !!el);
   const widths = new Map(targets.map((el) => [el, el.clientWidth]));
   const observer = new ResizeObserver(() => {
     let changed = false;

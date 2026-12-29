@@ -288,7 +288,7 @@ async function shell(name, hash) {
       `RL4 [${name}] C over B's centre: nest ring on B, no line`,
       l4.prevented &&
         l4.ring.includes("ring-primary") &&
-        (name === "wc" || l4.ring.includes("ring-2")) &&
+        l4.ring.includes("ring-2") &&
         l4.lines.length === 0,
       J({ l4 }),
     );

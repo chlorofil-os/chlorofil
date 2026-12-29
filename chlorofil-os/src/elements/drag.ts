@@ -34,7 +34,7 @@ export interface DropHighlight {
 
 /**
  * Shows the highlights of `id` from the drag's `dropMark`, redrawn only when the mark changes.
- * Returns the stop.
+ * The two rings share a class, so the one that goes is taken off first. Returns the stop.
  */
 function highlight(drag: DragController, id: CardId, where: DropHighlight): () => void {
   let tint: HTMLElement | null = null;
@@ -45,8 +45,9 @@ function highlight(drag: DragController, id: CardId, where: DropHighlight): () =
     drawn = mark;
     const nesting = mark === "nest";
     const trashing = mark === "trash";
+    if (!trashing) toggleClasses(where.trash, where.trashClasses, false);
     if (where.ring) toggleClasses(where.ring, where.ringClasses ?? nestRing, nesting);
-    toggleClasses(where.trash, where.trashClasses, trashing);
+    if (trashing) toggleClasses(where.trash, where.trashClasses, true);
     if (where.icon) toggleClasses(where.icon, dangerIcon, trashing);
     if (trashing && !tint) {
       tint = h("span", { role: "status", class: trashTint }, h("span", { class: "sr-only" }));
