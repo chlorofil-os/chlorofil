@@ -1,7 +1,7 @@
 /**
- * Card tools `workspace.card.*` and `workspace.share.copyLink` (spec 07-commands §5): read, create,
- * edit, move, copy and delete cards. Each validates through its schema and `canCall`, then
- * dispatches spec 01-model §3 actions; none edits state.
+ * Card tools `workspace.card.*` and `workspace.share.copyLink` (spec 07-commands §5). Each
+ * validates through its schema and `canCall`, then dispatches spec 01-model §3 actions; none edits
+ * state.
  */
 import type { AuditEntry } from "../audit";
 import { BLOBS_UNAVAILABLE, type BlobStore, orphanedBlobs, removeBlobs } from "../blobs";
@@ -80,10 +80,7 @@ import {
   titleProblem,
 } from "./common";
 
-/**
- * `structuredContent` of `workspace.card.delete` (spec 07-commands §5): the card, its title (the
- * card is gone, so the result names it), how many cards went, the card included.
- */
+/** Holds the title since the card is gone; `deleted` counts the card itself too. */
 export const DELETE_OUTPUT = {
   type: "object",
   properties: {
@@ -96,22 +93,20 @@ export const DELETE_OUTPUT = {
 
 /** What `workspace.share.copyLink` needs from the shell. */
 export interface CardToolHooks {
-  /** Copies the card's deep link (a browser module); `copied` false = the clipboard refused. */
+  /** `copied` false = the clipboard refused. */
   readonly copyLink: (id: CardId) => Promise<{ readonly url: string; readonly copied: boolean }>;
   /**
-   * The backend's blob store while the mount has one (spec 06-persistence-sync §10, decision 164):
-   * types made from a file are created only while it is advertised, and a permanent delete
-   * removes the blobs it orphans (decision 200).
+   * The backend's blob store while the mount has one: types made from a file are created only while
+   * it is advertised, and a permanent delete removes the blobs it orphans.
    */
   readonly blobs?: () => BlobStore | undefined;
-  /** The workspace's undo history, whose snapshots keep their blobs (decision 200). */
+  /** The workspace's undo history, whose snapshots keep their blobs. */
   readonly undoHistory?: () => readonly AuditEntry[];
 }
 
 /** The stamp of a plan `canCall` makes and never dispatches. */
 const NO_STAMP: Stamp = { at: "", by: "" };
 
-/** A `workspace.card.setTile` axis: whole tracks, 1–6. */
 const TILE_AXIS = {
   type: "integer",
   minimum: 1,
@@ -119,7 +114,6 @@ const TILE_AXIS = {
   description: "Grid tracks, 1-6.",
 } as const;
 
-/** A `workspace.card.setPosition` axis: grid cells, 0–999. */
 const CANVAS_AXIS = {
   type: "integer",
   minimum: 0,
@@ -128,8 +122,8 @@ const CANVAS_AXIS = {
 } as const;
 
 /**
- * Where `parent`'s live children draw on its canvas (core `canvasPlacements`, decision 254); leaf
- * cards have no cell, they are rows under it (decision 156).
+ * Where `parent`'s live children draw on its canvas; leaf cards have no cell, they are rows under
+ * it.
  */
 function placementsIn(
   parent: CardNode,
@@ -146,11 +140,8 @@ function placementsIn(
 }
 
 /**
- * `workspace.card.setPosition` worked out on `state` (decision 255): the parent's `setData` that
- * stores the cell (none when it is already so) and the drawn position after; or the refusal: the
- * card missing, the root, a leaf or a parent whose layout is not `canvas` (`layoutFixed`), the card or
- * the parent in a bin or locked, a parent whose data cannot take a `positions` entry
- * (`notEditable`).
+ * `workspace.card.setPosition` worked out on `state`: the parent's `setData` that stores the cell
+ * (none when it is already so) and the drawn position after; or the refusal.
  */
 function planPosition(
   state: WorkspaceState,
@@ -196,8 +187,8 @@ function planPosition(
 }
 
 /**
- * Why a `type` card made from an uploaded file (`fromFile`, decision 164) cannot be created with
- * `data` now: no blob store advertised, or no data (the upload comes first); else true.
+ * Why a `type` card made from an uploaded file (`fromFile`) cannot be created with `data` now: no
+ * blob store advertised, or no data (the upload comes first).
  */
 function fileTypeProblem(
   blobs: CardToolHooks["blobs"],
@@ -211,8 +202,8 @@ function fileTypeProblem(
 }
 
 /**
- * A title argument: its length is checked after trimming (`titleProblem`), so surrounding
- * whitespace never makes a valid title too long.
+ * Its length is checked after trimming (`titleProblem`), so surrounding whitespace never makes a
+ * valid title too long.
  */
 const TITLE = {
   type: "string",
@@ -226,14 +217,12 @@ const CARD_TYPE = {
   description: 'A registered card type: "container", "note", …',
 } as const;
 const DATA = { description: "Card data; must be valid for the card's type." } as const;
-/** `structuredContent` of `workspace.card.create` and `workspace.card.copy`: the new card. */
 export const CREATE_OUTPUT = {
   type: "object",
   properties: { id: { type: "string" }, number: { type: "string" } },
   required: ["id", "number"],
 } as const;
 
-/** `structuredContent` of `workspace.card.move`: the card, its parent and its new number. */
 export const MOVE_OUTPUT = {
   type: "object",
   properties: { id: { type: "string" }, parentId: { type: "string" }, number: { type: "string" } },
@@ -243,8 +232,8 @@ export const MOVE_OUTPUT = {
 const BLANK_TITLE = refuse("blankTitle", "The title is blank");
 
 /**
- * The arguments of `workspace.card.create` under `parentId`, each optional part left out when
- * undefined: the one builder for `ctx.addChild` and the inbound add-child event.
+ * The arguments of `workspace.card.create`: the one builder for `ctx.addChild` and the inbound
+ * add-child event.
  */
 export function createArgs(
   parentId: CardId,
@@ -264,7 +253,7 @@ function listed(tree: CardNode, node: CardNode) {
   return { meta: cardMeta(tree, node), summary: selectSummary(tree, node.id) };
 }
 
-/** Arguments of a copy: `workspace.card.copy`'s, also run by `workspace.template.use`. */
+/** Also used by `workspace.template.use`. */
 export interface CopyArgs {
   readonly cardId: CardId;
   readonly newParentId?: CardId | undefined;
@@ -272,12 +261,10 @@ export interface CopyArgs {
 }
 
 /**
- * `workspace.card.copy`'s precondition past the registry's scope step: the card exists, and the
- * destination (`newParentId`, else the card's own parent for a copy beside it) is in the caller's
- * scope and takes the copy. The source's scope is the registry's step, so a tool that copies a
- * card outside the scope as read-only input (`workspace.template.use`) calls this directly.
- * `state` defaults to the call's (a later step of an id list passes the state the steps before it
- * left).
+ * `workspace.card.copy`'s precondition past the registry's scope step. The source's scope is that
+ * step's, so a tool that copies a card outside the scope as read-only input
+ * (`workspace.template.use`) calls this directly. `state`: a later step of an id list passes the
+ * state the steps before it left.
  */
 export function copyProblem(
   env: ToolEnv,
@@ -294,9 +281,8 @@ export function copyProblem(
 }
 
 /**
- * The `copy` action of a copy (spec 05-shell §4.9) on `state`: new ids for the whole subtree, into
- * `newParentId` at `index` (last if omitted), or right after the card in its own parent; with the
- * new card's id.
+ * The `copy` action, with the new card's id: into `newParentId` at `index` (last if omitted), or
+ * right after the card in its own parent.
  */
 function copyAction(
   env: ToolEnv,
@@ -324,18 +310,13 @@ function copyAction(
   return { action, id: ids[cardId] ?? "" };
 }
 
-/**
- * Commits the copy (spec 05-shell §4.9): new ids for the whole subtree, into `newParentId` at
- * `index` (last if omitted), or right after the card in its own parent; returns the new card's id
- * and number.
- */
 export function copyCard(env: ToolEnv, args: CopyArgs): { id: CardId; number: string } {
   const { action, id } = copyAction(env, env.state, args);
   const state = commit(env, action, "The card could not be copied");
   return { id, number: selectDisplayNumber(state.tree, id) };
 }
 
-/** The ids of `ids` without those inside another of them (a subtree goes with its root). */
+/** The ids of `ids` without those inside another of them. */
 export function topmost(state: WorkspaceState, ids: readonly CardId[]): readonly CardId[] {
   const named = new Set(ids);
   return ids.filter((id) =>
@@ -346,9 +327,9 @@ export function topmost(state: WorkspaceState, ids: readonly CardId[]): readonly
 }
 
 /**
- * The place a card of an id-list move or copy takes in `newParentId` (spec 07-commands §5.2: the
- * ids keep their order on arrival): just before `anchor` (the child at the asked index when the
- * call began), else last. A move passes the card as `moved`: it leaves its own place.
+ * The place a card of an id-list move or copy takes in `newParentId`: just before `anchor` (the
+ * child at the asked index when the call began, so the ids keep their order), else last. A move
+ * passes the card as `moved`: it leaves its own place.
  */
 function arrivalIndex(
   state: WorkspaceState,
@@ -375,7 +356,7 @@ function anchorOf(
   return (parent ? liveChildren(parent) : []).slice(index).find((c) => !named.has(c.id))?.id;
 }
 
-/** The actions of an id-list move (spec 07-commands §5.2), each checked on the state before it. */
+/** Each move is checked on the state the ones before it leave. */
 function moveSteps(env: ToolEnv, ids: readonly CardId[], newParentId: CardId, index?: number) {
   const anchor = anchorOf(env.state, ids, newParentId, index);
   const stamp = env.stamp();
@@ -392,8 +373,8 @@ function moveSteps(env: ToolEnv, ids: readonly CardId[], newParentId: CardId, in
 }
 
 /**
- * The steps of an id-list copy (spec 07-commands §5.2): the topmost cards, each copied into
- * `newParentId` in order before the card at `index` (last without), or each right after itself.
+ * The topmost cards, each copied into `newParentId` in order before the card at `index` (last
+ * without), or each right after itself.
  */
 function copySteps(
   env: ToolEnv,
@@ -412,7 +393,6 @@ function copySteps(
   return { ids: topmost(env.state, ids), actionOf, check };
 }
 
-/** Registers the tools; returns their unregister functions. */
 export function registerCardTools(
   registry: CommandRegistry,
   { copyLink, blobs, undoHistory }: CardToolHooks,
@@ -514,10 +494,9 @@ export function registerCardTools(
       },
       /**
        * A blank title is refused before anything is added, or it would leave an auto-named card
-       * behind. An assistant-channel type (`assistant: true`) created by a caller other than `ui`
-       * starts with its default data, `data` ignored: a planted conversation would reach the model
-       * as the user's own turns (spec 08-assistant §6). `id` (decision 283) names the card instead
-       * of `newId`.
+       * behind. An assistant-channel type created by a caller other than `ui` starts with its
+       * default data: a planted conversation would reach the model as the user's own turns (spec
+       * 08-assistant §6).
        */
       handler: ({ parentId, type, title, data, index, id: given }, env) => {
         if (title !== undefined && !title.trim()) throw new ToolError(BLANK_TITLE);
@@ -673,11 +652,7 @@ export function registerCardTools(
         const long = titleProblem(title);
         return long === true ? renamable(state, cardId) : long;
       },
-      /**
-       * Committing the title the card already has changes nothing, unless it is still automatic:
-       * a commit is the user's choice, so it turns `autoTitle` off (spec 05-shell §4.3), one audit
-       * entry.
-       */
+      /** A commit is the user's choice, so committing even the same title turns `autoTitle` off. */
       handler: ({ cardId, title }, env) => {
         const next = normalizeTitle(title);
         if (!next) throw new ToolError(BLANK_TITLE);
@@ -826,10 +801,8 @@ export function registerCardTools(
         );
       },
       /**
-       * The types' `onDelete` hooks run after the commit (spec 02-card-types §2.1). With a trash
-       * the delete is a purge (not undoable), so the blobs it orphans are removed (spec
-       * 06-persistence-sync §10, decision 200); without one undo may bring the cards back, so they
-       * stay.
+       * With a trash the delete is a purge (not undoable), so the blobs it orphans are removed;
+       * without one undo may bring the cards back, so they stay.
        */
       handler: (args, env) => {
         const ids = must(idsOf(args));

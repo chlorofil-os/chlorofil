@@ -1,7 +1,7 @@
 /**
  * Storage adapter and the debounced persistence loop (spec 06-persistence-sync §1.1). Browser
  * module: nothing runs at import time; each function takes the store (or adapter) and returns a
- * disposer. One key, the workspace stored as-is in its current shape (0.x: no migrations).
+ * disposer. The workspace is stored as-is under one key (0.x: no migrations).
  */
 import { type AuditEntry, type AuditLog, mergeEntries, parseAuditLog } from "../audit";
 import { adoptDocked } from "../dock";
@@ -20,45 +20,40 @@ import { initialState, type WorkspaceStore } from "../workspace";
 import type { BackendServices } from "./services";
 import type { ShareApi } from "./shareClient";
 
-/**
- * What a storage adapter loads and saves (spec 06-persistence-sync §1.1): the workspace's persisted
- * fields.
- */
+/** The workspace's persisted fields. */
 export type PersistedState = Pick<WorkspaceState, "tree" | "ui">;
 
 export interface StorageAdapter {
   /** Null = nothing (valid) stored. */
   load(): Promise<PersistedState | null>;
   /**
-   * Resolves once the state is accepted: written (the local adapter), or queued by an adapter
-   * that reports the write's outcome through `onStatus` (`HttpStorageAdapter`: a refusal shows in
-   * the status, not here). Rejects when the state cannot be accepted.
+   * Resolves once the state is accepted: written, or queued by an adapter that reports the write's
+   * outcome through `onStatus` (a refusal shows in the status, not here). Rejects when the state
+   * cannot be accepted.
    */
   save(state: PersistedState): Promise<void>;
   /**
-   * Saves a state that replaces the whole workspace (an import, spec 06-persistence-sync §3, §8);
-   * absent = the persistence loop saves it as any other change.
+   * Saves a state that replaces the whole workspace (an import); absent = the persistence loop
+   * saves it as any other change.
    */
   replace?(state: PersistedState): Promise<void>;
   /** External changes. */
   subscribe?(listener: (state: PersistedState) => void): () => void;
   /**
-   * Save and sync status (spec 06-persistence-sync §1.1, §8). Absent (the local adapter): the
-   * persistence loop reports `saved` or `error` from `save` itself.
+   * Absent (the local adapter): the persistence loop reports `saved` or `error` from `save` itself.
    */
   onStatus?(listener: (status: SyncStatus) => void): () => void;
-  /** "Keep mine" or "Keep theirs" for a listed conflict (spec 06-persistence-sync §7). */
+  /** "Keep mine" or "Keep theirs" for a listed conflict. */
   resolveConflict?(id: CardId, keep: "mine" | "theirs"): void;
   /**
-   * Multi-workspace (decision 105): false stops the live connection (stream,
-   * poll, role re-checks) while saves are still pushed; true pulls from the checkpoint (document
-   * mode: one conditional GET), resolving once that pull is done, and reconnects. Absent (the
-   * local adapter, whose `storage` event costs nothing): always live.
+   * False stops the live connection (stream, poll, role re-checks) while saves are still pushed;
+   * true reconnects and pulls, resolving once that pull is done. Absent (the local adapter, whose
+   * `storage` event costs nothing): always live.
    */
   setLive?(live: boolean): Promise<void>;
   /**
-   * Grants and link tokens (spec 06-persistence-sync §9.3, §8): `HttpStorageAdapter` only, active
-   * at L4.
+   * Grants and link tokens (spec 06-persistence-sync §9.3): `HttpStorageAdapter` only, active at
+   * L4.
    */
   readonly share?: ShareApi;
   /** Identity, people, activity and notifications; a backend adapter only. */
@@ -71,8 +66,8 @@ function attempt<T>(fn: () => T): Promise<T> {
 }
 
 /**
- * What `key` holds as `parse` reads it: `none` when nothing is stored, an error message when that is
- * no JSON or not valid. Throws when storage itself cannot be read.
+ * What `key` holds as `parse` reads it: `none` when nothing is stored, an error message when it is
+ * not valid. Throws when storage itself cannot be read.
  */
 function readItem<T>(key: string, none: T, parse: (value: unknown) => T | string): T | string {
   const raw = localStorage.getItem(key);
@@ -87,11 +82,10 @@ function readItem<T>(key: string, none: T, parse: (value: unknown) => T | string
 }
 
 /**
- * localStorage adapter (spec 06-persistence-sync §1.1). `load` resolves a validated workspace, or
- * null when nothing is stored or the payload is invalid (spec 06-persistence-sync §2.1); it rejects
- * only when storage itself cannot be read (disabled, SecurityError). `save` writes synchronously
- * before its promise settles, so a flush from `pagehide` completes before the page goes away. `key`
- * is the workspace's (the local directory's `<prefix>:workspace:<id>`, or a fixed directory's own).
+ * localStorage adapter for the workspace stored under `key`. `load` resolves null when nothing is
+ * stored or the payload is invalid; it rejects only when storage itself cannot be read (disabled,
+ * SecurityError). `save` writes synchronously before its promise settles, so a flush from
+ * `pagehide` completes before the page goes away.
  */
 export function createLocalStorageAdapter(key: string): StorageAdapter {
   const readStored = () =>
@@ -114,9 +108,9 @@ export function createLocalStorageAdapter(key: string): StorageAdapter {
     },
     subscribe(listener) {
       /**
-       * Fired only in other tabs of the same origin; last write wins (spec 06-persistence-sync
-       * §2). Events are queued, so it applies what is stored now, never a stale value. An invalid
-       * write from elsewhere is ignored; this tab's next save replaces it.
+       * Fired only in other tabs of the same origin. Events are queued, so it applies what is
+       * stored now, never a stale value. An invalid write from elsewhere is ignored; this tab's
+       * next save replaces it.
        */
       const onStorage = (e: StorageEvent) => {
         if (e.storageArea !== localStorage || e.key !== key || e.newValue === null) return;
@@ -134,9 +128,7 @@ export function createLocalStorageAdapter(key: string): StorageAdapter {
   };
 }
 
-/**
- * Where the audit log (spec 07-commands §7) is kept. Synchronous, like the localStorage it wraps.
- */
+/** Where the audit log is kept. Synchronous, like the localStorage it wraps. */
 export interface AuditStorage {
   /** The stored log, oldest first; [] when nothing (valid) is stored. Throws if unreadable. */
   load(): readonly AuditEntry[];
@@ -147,9 +139,8 @@ export interface AuditStorage {
 }
 
 /**
- * localStorage-backed audit storage under `key` (spec 07-commands §7: per device, per workspace);
- * a function is asked on each access (a backend workspace's key depends on the principal resolved
- * on load).
+ * localStorage-backed audit storage. A function `key` is asked on each access: a backend
+ * workspace's key depends on the principal resolved on load.
  */
 export function createLocalAuditStorage(key: string | (() => string)): AuditStorage {
   const keyNow = typeof key === "string" ? () => key : key;
@@ -180,10 +171,7 @@ export interface LoadResult {
   readonly fresh: boolean;
 }
 
-/**
- * Loads the workspace. Nothing (valid) stored → the initial workspace. Storage that cannot be
- * read at all → the initial workspace, `unavailable` (spec 06-persistence-sync §1.1).
- */
+/** The initial workspace when nothing valid is stored or storage cannot be read (`unavailable`). */
 export async function loadWorkspace(adapter: StorageAdapter): Promise<LoadResult> {
   try {
     const stored = await adapter.load();
@@ -198,64 +186,52 @@ export const SAVE_ERROR_MESSAGE = "Not saved — storage full or unavailable. Ex
 
 export interface Persistence {
   /**
-   * Saves pending changes now (before import, export, or applying external state). The save
-   * starts synchronously; the promise resolves true only when there were pending changes and the
-   * save succeeded.
+   * Saves pending changes now (before import, export, or applying external state). The save starts
+   * synchronously; resolves true only when there were pending changes and the save succeeded.
    */
   readonly flush: () => Promise<boolean>;
-  /**
-   * The adapter's conflict resolution (spec 06-persistence-sync §7); nothing with an adapter
-   * without conflicts.
-   */
+  /** The adapter's conflict resolution; does nothing with an adapter without conflicts. */
   readonly resolveConflict: (id: CardId, keep: "mine" | "theirs") => void;
   /**
-   * The workspace was replaced (an import, spec 06-persistence-sync §3): the audit log is emptied,
-   * in memory and in storage, so undo cannot write its cards into the new one, and the state is
-   * handed to the adapter's `replace` now (when it has one) instead of a debounced save.
+   * The workspace was replaced (an import): the audit log is emptied, in memory and in storage, so
+   * undo cannot write its cards into the new one, and the state goes to the adapter's `replace` now
+   * (when it has one) instead of a debounced save.
    */
   readonly replaced: () => void;
   readonly dispose: () => void;
   /**
    * Whether anything is not stored yet: an unsaved change of the workspace or its audit log, or a
-   * save in flight (decision 105: such a slice is never unloaded).
+   * save in flight. Such a slice is never unloaded.
    */
   readonly isDirty: () => boolean;
-  /** Stops without saving: the workspace was deleted (decision 108), its keys must stay gone. */
+  /** Stops without saving: the workspace was deleted, its keys must stay gone. */
   readonly discard: () => void;
-  /** The adapter's `setLive` (decision 105); resolves at once without one. */
+  /** The adapter's `setLive`; resolves at once without one. */
   readonly setLive: (live: boolean) => Promise<void>;
 }
 
 export interface PersistenceOptions {
   /**
    * Storage could not be read on load: never write (what is stored is unknown, so it must not be
-   * replaced) and show the save failure from the start (spec 06-persistence-sync §1.1).
+   * replaced) and show the save failure from the start.
    */
   unavailable?: boolean;
   debounceMs?: number;
   maxWaitMs?: number;
-  /**
-   * The audit log, saved by the same debounced loop (spec 07-commands §7); not exported, not
-   * synced.
-   */
+  /** Saved by the same debounced loop; not exported, not synced. */
   audit?: { log: AuditLog; storage: AuditStorage };
   /** False: start with the adapter's live connection stopped (an inactive workspace). */
   live?: boolean;
 }
 
 /**
- * The debounced save loop (spec 06-persistence-sync §1.1): every change to `tree` or `ui`,
- * structural edits included, is saved 300ms after the last change, at most 2s after the first
- * unsaved one. Flushes on `visibilitychange` → hidden, `pagehide`, and before applying an external
- * state from `adapter.subscribe`. Only the latest state is written. The audit log, if given, is
- * written in the same flushes, after the adapter accepted the workspace state (`save` resolved: its
- * entries describe that state; a rejected save leaves the log pending), alone when only the log
- * changed. The status goes to the store as `setSyncStatus` (spec 06-persistence-sync §1.1): the
- * adapter's own (`onStatus`) when it has one, else `saved` or `error` from each save; a rejected
- * save is always `error`. The persisted size warning (spec 05-shell §10) goes to the store as
- * `setOversize`: measured at start, on every save attempt, after an import and after an external
- * state is applied; only for an adapter without `onStatus` (local storage: a backend adapter's
- * cache is in IndexedDB, decision 268).
+ * The debounced save loop (spec 06-persistence-sync §1.1): every change to `tree` or `ui` is saved
+ * `debounceMs` after the last change, at most `maxWaitMs` after the first unsaved one, and at once
+ * when the page hides or before an external state is applied. The audit log is written after the
+ * adapter accepted the workspace state, since its entries describe that state; alone when only the
+ * log changed. The status in the store is the adapter's own (`onStatus`) when it has one, else
+ * `saved` or `error` from each save; a rejected save is always `error`. The size warning is
+ * measured only for an adapter without `onStatus`: a backend adapter's cache is in IndexedDB.
  */
 export function createPersistence(
   store: WorkspaceStore,
@@ -338,9 +314,8 @@ export function createPersistence(
 
   let seen = store.getState();
   /**
-   * External states are already stored; writing them back would ping-pong between tabs. Only
-   * `tree` and `ui` without the selection are persisted: a status or selection change is not
-   * an edit.
+   * External states are already stored; writing them back would ping-pong between tabs. A status or
+   * selection change is not an edit.
    */
   const unsubscribeStore = store.subscribe((state) => {
     const edited = state.tree !== seen.tree || !samePersistedUi(state.ui, seen.ui);
@@ -356,11 +331,9 @@ export function createPersistence(
 
   /**
    * This tab's pending edits are written first. If that write succeeded it is the latest: keep it
-   * (the other tab adopts it from its own storage event), so the tabs converge (last write wins,
-   * spec 06-persistence-sync §2). Otherwise only the other tab's tree and theme are applied (the
-   * theme is one per workspace, spec 05-shell §6.3); this tab keeps its own focus, panel and
-   * expansion (the reducer repairs a focus that no longer exists). An unchanged tree keeps its
-   * identity.
+   * (the other tab adopts it from its own storage event), so the tabs converge. Otherwise only the
+   * other tab's tree, theme and tool approvals are applied; this tab keeps its own focus, panel and
+   * expansion. An unchanged tree keeps its identity.
    */
   const applyExternal = async (external: PersistedState) => {
     if (await flush()) return;

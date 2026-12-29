@@ -1,7 +1,7 @@
 /**
  * Audit log and undo (spec 07-commands §7). Pure: the registry records an entry for every mutating
  * tool call that changed cards; undo turns the newest entry back into an `applyRecords` action.
- * Persisted per device by core/browser/storage.ts through the debounced save loop.
+ * Persisted per device by core/browser/storage.ts.
  */
 import { isUiAction, type UiAction } from "./access";
 import { snapshotOf, subtreeIds } from "./cardInfo";
@@ -16,14 +16,11 @@ import { parseTileSpan } from "./tiles";
 import { cardFields, parseBinned, parseCapabilities } from "./validate";
 import type { WorkspaceAction } from "./workspace";
 
-/**
- * Source of a pre-approval that skipped the confirmation dialog (spec 07-commands §7.1, decision
- * 265).
- */
+/** Source of a pre-approval that skipped the confirmation dialog. */
 export type AuditApproval = "session" | "always" | "policy";
 
 export interface AuditEntry {
-  /** The call id (ToolEnv.callId). */
+  /** The call id. */
   readonly id: string;
   /** ISO time. */
   readonly at: string;
@@ -38,39 +35,26 @@ export interface AuditEntry {
   readonly undoneBy?: string;
   /** On a `workspace.undo` entry: id of the `workspace.redo` entry that reversed it. */
   readonly redoneBy?: string;
-  /** Pre-approval source when the confirmation dialog was skipped (decision 265). */
+  /** Set when the confirmation dialog was skipped. */
   readonly approval?: AuditApproval;
 }
 
 export const UNDO_TOOL = "workspace.undo";
 export const REDO_TOOL = "workspace.redo";
 export const MAX_AUDIT_ENTRIES = 200;
-/**
- * Serialised size limit, counted as `JSON.stringify(entries).length` (spec 07-commands §7: 1MB).
- */
+/** Limit of `JSON.stringify(entries).length`. */
 const MAX_AUDIT_LENGTH = 1_048_576;
 const COALESCE_MS = 1000;
-/**
- * Calls of these tools on the same card by the same caller within 1s are one entry (spec
- * 07-commands §7).
- */
+/** Calls of these tools on the same card by the same caller within `COALESCE_MS` are one entry. */
 const COALESCING_TOOLS: ReadonlySet<string> = new Set(["workspace.card.setData"]);
 
 export const CHANGED_SINCE = "Changed since; cannot undo";
 
-/* -------------------------------------------------------------------------- */
-/* What an action touched                                                     */
-/* -------------------------------------------------------------------------- */
-
 /**
- * Cards whose snapshots an accepted action changed (spec 07-commands §7): the renamed, created,
- * moved, trashed, archived or restored card (ids from the action); for `delete` the whole subtree;
- * for `copy` every copied card (the copy of the source and everything inside it); for `dock` and
- * `undock` the tab's link, created or deleted (§5.3, decision 247). A dock tab that goes with the
- * card it shows counts with it, so undo brings both back. UI-only actions
- * and `replaceWorkspace` (import, not undoable) touch no card and are not logged, nor are cards
- * that were in a bin when deleted, or the trash itself: a permanent delete is not undoable (spec
- * 02-card-types §4, 05-shell §4.6).
+ * Cards whose snapshots an accepted action changed. A dock tab that goes with the card it shows
+ * counts with it, so undo brings both back. UI-only actions and `replaceWorkspace` touch no card
+ * and are not logged, nor are cards that were in a bin when deleted, or the trash itself: a
+ * permanent delete is not undoable (spec 05-shell §4.6).
  */
 export function touchedBy(action: WorkspaceAction, before: CardNode, after: CardNode): CardId[] {
   if (isUiAction(action)) return [];
@@ -80,7 +64,6 @@ export function touchedBy(action: WorkspaceAction, before: CardNode, after: Card
   return cards.length === 0 ? [] : [...new Set([...cards, ...tabs])];
 }
 
-/** The cards themselves an action other than a UI or dock one changed (`touchedBy`). */
 function touchedCards(
   action: Exclude<WorkspaceAction, UiAction | { type: "dock" | "undock" }>,
   before: CardNode,
@@ -124,14 +107,7 @@ export function snapshotsOf(tree: CardNode, ids: Iterable<CardId>): CardSnapshot
   return [...ids].flatMap((id) => snapshotOf(tree, id) ?? []);
 }
 
-/* -------------------------------------------------------------------------- */
-/* Undo                                                                       */
-/* -------------------------------------------------------------------------- */
-
-/**
- * The newest entry that can still be undone: not undone, and not itself an undo or a redo (spec
- * 07-commands §7).
- */
+/** The newest entry that can still be undone: not undone, and not itself an undo or a redo. */
 export function newestUndoable(entries: readonly AuditEntry[]): AuditEntry | undefined {
   for (let i = entries.length - 1; i >= 0; i--) {
     const entry = entries[i];
@@ -148,9 +124,9 @@ interface Redoable {
 }
 
 /**
- * The newest undo that can still be redone, with the entry it undid (spec 07-commands §7.2,
- * decision 284): no change other than undos and redos was recorded after it, and it is not
- * redone. Undos are redone newest first, so the entries return in the order they were undone.
+ * The newest undo that can still be redone: no change other than undos and redos was recorded after
+ * it, and it is not redone. Undos are redone newest first, so the entries return in the order they
+ * were undone.
  */
 export function newestRedoable(entries: readonly AuditEntry[]): Redoable | undefined {
   for (let i = entries.length - 1; i >= 0; i--) {
@@ -165,9 +141,9 @@ export function newestRedoable(entries: readonly AuditEntry[]): Redoable | undef
 }
 
 /**
- * The action that reverses `entry`, or `CHANGED_SINCE` if any card it touched changed after it
- * (locally or by another tab): every `after` snapshot must still hold, cards it deleted must
- * still be gone, and cards it created must not have gained children since.
+ * The action that reverses `entry`, or `CHANGED_SINCE` if any card it touched changed after it,
+ * here or in another tab: every `after` snapshot must still hold, cards it deleted must still be
+ * gone, and cards it created must not have gained children since.
  */
 export function planUndo(entry: AuditEntry, tree: CardNode): WorkspaceAction | string {
   for (const record of entry.after) {
@@ -189,19 +165,14 @@ export function planUndo(entry: AuditEntry, tree: CardNode): WorkspaceAction | s
 }
 
 /**
- * The action that applies undone `entry` again (decision 284), or `CHANGED_SINCE`: the undo of
- * the entry read backwards, so every `before` snapshot must still hold, cards the entry created
- * must still be gone and cards it deleted must not have gained children since the undo.
+ * The action that applies undone `entry` again, or `CHANGED_SINCE`: the undo of the entry read
+ * backwards.
  */
 export function planRedo(entry: AuditEntry, tree: CardNode): WorkspaceAction | string {
   return planUndo({ ...entry, before: entry.after, after: entry.before }, tree);
 }
 
-/* -------------------------------------------------------------------------- */
-/* Card history                                                               */
-/* -------------------------------------------------------------------------- */
-
-/** One change of a card's history (spec 07-commands §7.3, decision 162). */
+/** One change of a card's history (spec 07-commands §7.3). */
 export interface CardHistoryEntry {
   /** The audit entry id, or a backend `CardVersion.rev`. */
   readonly id: string;
@@ -230,8 +201,8 @@ export function changedFields(
 }
 
 /**
- * The cards a history of `cardId` covers: the card, with `subtree` also every card now inside it
- * and any recorded card whose recorded parent is one of those (cards since deleted).
+ * With `subtree`, every card now inside `cardId` and any recorded card whose recorded parent is one
+ * of those (cards since deleted).
  */
 function coveredBy(
   tree: CardNode,
@@ -256,10 +227,8 @@ function coveredBy(
 }
 
 /**
- * Card `cardId`'s history from the local audit log (spec 07-commands §7.3): every entry that
- * touched it (with `subtree`, a card inside it), newest first, at most `limit`; who (`by`, the
- * principal of the change's stamp), when, the tool and caller, and what changed per card. Undone
- * entries and undos are listed too: they are versions.
+ * Card `cardId`'s history from the local audit log, newest first, at most `limit` entries. Undone
+ * entries and undos are listed too: they are versions. `by` is the principal of the change's stamp.
  */
 export function cardHistory(
   entries: readonly AuditEntry[],
@@ -294,13 +263,10 @@ export function cardHistory(
   return out;
 }
 
-/** The fields a history restore writes (spec 07-commands §7.3): not the place, not the bin. */
+/** The fields a history restore writes: not the place, not the bin. */
 export type VersionFields = Pick<CardSnapshot, "title" | "autoTitle" | "data" | "capabilities">;
 
-/**
- * Card `cardId`'s fields after audit entry `entryId` (spec 07-commands §7.3); a string naming why
- * there are none: the entry is unknown, did not touch the card, or deleted it.
- */
+/** Card `cardId`'s fields after audit entry `entryId`, or a string naming why there are none. */
 export function versionAfter(
   entries: readonly AuditEntry[],
   cardId: CardId,
@@ -316,9 +282,8 @@ export function versionAfter(
 }
 
 /**
- * The `applyRecords` that writes `version` to live card `cardId` as a new version (spec 07-commands
- * §7.3): its current snapshot with the version's title, `autoTitle`, data and capabilities; its
- * place and bin stay. Undefined when the card is gone or already holds those values.
+ * The snapshot that writes `version` to live card `cardId` as a new version; its place and bin
+ * stay. Undefined when the card is gone or already holds those values.
  */
 export function planRestore(
   tree: CardNode,
@@ -337,25 +302,20 @@ export function planRestore(
   return jsonEqual(next, current) ? undefined : next;
 }
 
-/* -------------------------------------------------------------------------- */
-/* The log                                                                    */
-/* -------------------------------------------------------------------------- */
-
 export interface AuditLog {
   /** Oldest first. A new array after every change. */
   readonly getEntries: () => readonly AuditEntry[];
-  /** `subscribe`-shaped; the listener gets no argument: read `getEntries()`. */
+  /** The listener gets no argument: read `getEntries()`. */
   readonly subscribe: (listener: () => void) => () => void;
   /**
-   * Appends `entry`, or merges it into the last entry (`setData` coalescing, spec 07-commands §7),
-   * and returns the id it is stored under: the last entry's when merged. Undefined if the size
-   * limit dropped it.
+   * Appends `entry`, or merges it into the last one (`setData` coalescing), and returns the id it
+   * is stored under. Undefined if the size limit dropped it.
    */
   readonly record: (entry: AuditEntry) => string | undefined;
   readonly markUndone: (id: string, by: string) => void;
   /** Marks undo entry `undoId` redone by `by`; the entry it undid is undoable again. */
   readonly markRedone: (undoId: string, by: string) => void;
-  /** Empties the log (the workspace it described was replaced). */
+  /** For when the workspace it described was replaced. */
   readonly clear: () => void;
 }
 
@@ -367,7 +327,7 @@ type AuditAction =
 
 /**
  * Coalescing keeps the first `before` and the last entry's id (other tabs may already have stored
- * it, `mergeEntries`); the 1s span rolls, so continuous typing is one step.
+ * it); the 1s span rolls, so continuous typing is one step.
  */
 function auditReducer(entries: readonly AuditEntry[], action: AuditAction): readonly AuditEntry[] {
   switch (action.type) {
@@ -415,7 +375,6 @@ function coalesces(last: AuditEntry, next: AuditEntry): boolean {
   );
 }
 
-/** Store-backed (core/store.ts): same snapshot/subscribe contract as the workspace store. */
 export function createAuditLog(initial: readonly AuditEntry[] = []): AuditLog {
   const store = createStore(auditReducer, limitEntries(initial));
   return {
@@ -433,11 +392,7 @@ export function createAuditLog(initial: readonly AuditEntry[] = []): AuditLog {
   };
 }
 
-/* -------------------------------------------------------------------------- */
-/* Size limits and merging                                                    */
-/* -------------------------------------------------------------------------- */
-
-/** Serialised length per entry object, so the 1MB check does not re-serialise the whole log. */
+/** Serialised length per entry object, so the size check does not re-serialise the whole log. */
 const lengths = new WeakMap<AuditEntry, number>();
 
 function serialisedLength(entry: AuditEntry): number {
@@ -450,8 +405,8 @@ function serialisedLength(entry: AuditEntry): number {
 }
 
 /**
- * Drops the oldest entries until ≤ 200 remain and `JSON.stringify(entries).length` ≤ 1MB
- * (`[`, `]`, and a comma between entries). A single entry over the limit is dropped too.
+ * Drops the oldest entries until both limits hold (the length counts `[`, `]` and a comma between
+ * entries). A single entry over the limit is dropped too.
  */
 export function limitEntries(entries: readonly AuditEntry[]): readonly AuditEntry[] {
   let start = Math.max(0, entries.length - MAX_AUDIT_ENTRIES);
@@ -469,11 +424,10 @@ export function limitEntries(entries: readonly AuditEntry[]): readonly AuditEntr
 }
 
 /**
- * Union of two logs of the same device (two tabs share one key), by id. An entry undone in
- * either copy stays undone, and an undo redone in either copy stays redone: the entry it undid
- * is then not undone, whichever copy it comes from. Ordered by time, then limited; entries with
- * the same time keep their recording order (stored first, then this tab's new ones; the sort is
- * stable).
+ * Union by id of two logs of the same device (two tabs share one key). An entry undone in either
+ * copy stays undone, and an undo redone in either stays redone: the entry it undid is then not
+ * undone. Ordered by time, then limited; entries with the same time keep their recording order (the
+ * sort is stable).
  */
 export function mergeEntries(
   stored: readonly AuditEntry[],
@@ -499,17 +453,13 @@ export function mergeEntries(
   return limitEntries(merged);
 }
 
-/* -------------------------------------------------------------------------- */
-/* Load-time validation                                                       */
-/* -------------------------------------------------------------------------- */
-
 const CALLER_PATTERN = /^(ui|assistant|external|iframe:.+|card:.+)$/;
 
 function isCaller(value: unknown): value is Caller {
   return typeof value === "string" && CALLER_PATTERN.test(value);
 }
 
-/** A stored snapshot; every field required, as on workspace load (`cardFields`). */
+/** Every field is required, as on workspace load. */
 function parseSnapshot(value: unknown): CardSnapshot | undefined {
   if (!isPlainObject(value)) return undefined;
   const { id, parentId, index, title, capabilities } = value;
@@ -545,7 +495,7 @@ function parseSnapshots(value: unknown): CardSnapshot[] | undefined {
 
 const APPROVALS: readonly unknown[] = ["session", "always", "policy"];
 
-/** Validates a parsed stored log; never throws. Every entry must be well-formed. */
+/** Every entry must be well-formed; a string says why the log is not. Never throws. */
 export function parseAuditLog(raw: unknown): AuditEntry[] | string {
   if (!Array.isArray(raw)) return "audit log is not an array";
   const entries: AuditEntry[] = [];

@@ -2,7 +2,7 @@
  * Shell key controller (spec 05-shell §2.4 rule 4): the shell's only `keydown` listener, on
  * `window`, bubble phase. Card views, editors, menus and modals see a key first and claim it with
  * `preventDefault()`; this controller acts only on what nobody claimed, and only through the
- * command registry (rule 5): every shortcut is a `callTool(name, args, "ui")`.
+ * command registry.
  */
 import type { CommandRegistry } from "../commandTypes";
 import type { JsonObject } from "../jsonSchema";
@@ -11,10 +11,9 @@ import type { Refusal } from "../refusal";
 import { selectParent } from "../selectors";
 import { CARD_ATTR, DOCK_ATTR, SIZE_ATTR } from "../view";
 
-/** The shortcut list's groups (spec 05-shell §6.2). */
 export type ShortcutGroup = "navigation" | "editing" | "panels";
 
-/** A binding's name: the shortcut list's label key (`ShellStrings.shortcutLabels`). */
+/** A binding's name: its label key in `ShellStrings.shortcutLabels`. */
 export type ShortcutName =
   | "togglePanel"
   | "switcher"
@@ -34,26 +33,24 @@ export type ShortcutName =
   | "shortcuts";
 
 export interface KeyBinding {
-  /** The shortcut list's row (spec 05-shell §6.2): its label and group. */
+  /** The shortcut list's row: its label and group. */
   readonly name: ShortcutName;
   readonly group: ShortcutGroup;
   /** `KeyboardEvent.key`, compared case-insensitively. */
   readonly key?: string;
-  /** `KeyboardEvent.code`: punctuation is matched by position, so macOS Option characters and
-   * non-US layouts still match (spec 05-shell §2.6). */
+  /**
+   * `KeyboardEvent.code`: punctuation is matched by position, so macOS Option characters and non-US
+   * layouts still match.
+   */
   readonly code?: string;
-  /** Ctrl/Cmd: Cmd on macOS and iOS, Ctrl elsewhere (spec 05-shell §2.6). */
+  /** Ctrl/Cmd: Cmd on macOS and iOS, Ctrl elsewhere. */
   readonly mod?: true;
   readonly alt?: true;
   readonly shift?: true;
-  /**
-   * Also acts when the key comes from an editable target (spec 05-shell §2.4 rule 4: the global
-   * chords).
-   */
+  /** Also acts when the key comes from an editable target. */
   readonly global?: true;
   /**
-   * A single printable character (`?`): acts only while single-key shortcuts are on
-   * (`ui.singleKeys`, spec 05-shell §6.2, WCAG 2.1.4).
+   * A single printable character (`?`): acts only while single-key shortcuts are on (WCAG 2.1.4).
    */
   readonly singleKey?: true;
   readonly tool: string;
@@ -62,23 +59,20 @@ export interface KeyBinding {
   readonly when?: (context: KeyContext) => boolean;
   /**
    * A `canCall` refusal the user must hear about: the key is consumed and the tool called anyway,
-   * so its refusal reaches the shell as a result (undo's "Changed since", spec 07-commands §7).
+   * so its refusal reaches the shell as a result (undo's "Changed since").
    */
   readonly reportRefusal?: (refusal: Refusal) => boolean;
-  /** A `canCall` refusal that consumes the key without a call (Ctrl/Cmd+D on a card not copied). */
+  /** A `canCall` refusal that consumes the key without a call. */
   readonly swallow?: (refusal: Refusal) => boolean;
   /**
-   * A tile key (spec 05-shell §6.2): acts only while keyboard focus is on or inside a tile (a
-   * thumbnail or icon tile, not the stage), with the arguments built for that tile's card;
-   * undefined = no action, null = the key is consumed without a call (its control is off for the
-   * card's type).
+   * A tile key: acts only while keyboard focus is on or inside a tile (not the stage), with the
+   * arguments built for that tile's card; undefined = no action, null = the key is consumed without
+   * a call (its control is off for the card's type).
    */
   readonly tile?: (cardId: CardId, state: WorkspaceState) => JsonObject | null | undefined;
 }
 
-/**
- * `workspace.card.move` one place along the card's siblings (spec 05-shell §4.5), if there is one.
- */
+/** `workspace.card.move` one place along the card's siblings, if there is one. */
 function stepArgs(state: WorkspaceState, cardId: CardId, offset: number): JsonObject | undefined {
   const parent = selectParent(state.tree, cardId);
   if (!parent) return undefined;
@@ -87,36 +81,26 @@ function stepArgs(state: WorkspaceState, cardId: CardId, offset: number): JsonOb
   return index < 0 || index >= live.length ? undefined : { cardId, newParentId: parent.id, index };
 }
 
-/**
- * A reorder refusal the user hears (spec 05-shell §4.5): the card or its parent is locked in place.
- */
+/** A reorder refusal the user hears: the card or its parent is locked in place. */
 const reorderRefused = (refusal: Refusal) =>
   refusal.code === "notMovable" || refusal.code === "childrenLocked";
 
 /** What a binding's guard may ask about the shell. */
 export interface KeyContext {
-  /** The navigation panel is an open or peeking overlay (spec 05-shell §2.3, §2.4 rule 4). */
+  /** The navigation panel is an open or peeking overlay. */
   readonly panelFloating: boolean;
-  /** The key comes from inside the dock (spec 05-shell §1.4): it never moves the stage. */
+  /** The key comes from inside the dock: it never moves the stage. */
   readonly inDock: boolean;
-  /** Cards are multi-selected (`ui.selection`, spec 03-views §3.3): Escape clears them first. */
+  /** Cards are multi-selected: Escape clears them first. */
   readonly selecting: boolean;
 }
 
 /**
- * The keymap is data (spec 05-shell §2.4 rule 5). Modifiers must match exactly: Alt+↑ is not ↑,
- * Ctrl+Z (undo) is not Ctrl+Shift+Z (redo, decision 284). Escape first clears a multi-selection (spec 05-shell §2.4, decision
- * 157), then closes the non-modal overlay panel (spec 05-shell §2.4); at root `zoomOut` cannot run,
- * so the key is not consumed; nor is it from inside the dock, where Escape and Alt+↑ do nothing
- * (spec 05-shell §1.4). Undo and redo run outside editable targets only; inside them the browser's own text
- * undo and redo run (spec 05-shell §6.2). On a focused tile, Ctrl/Cmd+D duplicates its card (and keeps the
- * browser's bookmark dialog away) and Alt+Shift+←/→ move it among its siblings (spec 05-shell
- * §4.5). A card that may not be copied (`notCopyable`: `canCopy` off or `controls.copy: "never"`,
- * spec 01-model §3) still consumes Ctrl/Cmd+D, so the bookmark dialog never opens from a tile; a
- * reorder refused `notMovable` or `childrenLocked` is called anyway, so the shell announces the
- * refusal. `?` (outside editable targets, while single-key shortcuts are on) and Ctrl/Cmd+/ focus
- * the shortcuts card, which lists this keymap by `name` and `group` (spec 05-shell §6.2), so the
- * list cannot drift from it.
+ * The keymap is data; the shortcuts card lists it by `name` and `group`, so the list cannot drift
+ * from it (spec 05-shell §6.2). Modifiers must match exactly: Alt+↑ is not ↑. Escape clears a
+ * multi-selection first, then closes the overlay panel, then zooms out. Undo and redo run outside
+ * editable targets only; inside them the browser's own text undo and redo run. A card that may not
+ * be copied still consumes Ctrl/Cmd+D, so the browser's bookmark dialog never opens from a tile.
  */
 export const KEYMAP: readonly KeyBinding[] = [
   {
@@ -254,10 +238,9 @@ export const KEYMAP: readonly KeyBinding[] = [
 ];
 
 /**
- * macOS and iOS, where "Ctrl/Cmd" is Cmd (spec 05-shell §2.6): the User-Agent Client Hints platform
- * ("macOS", "iOS") where the browser has it, otherwise the user agent string ("Macintosh",
- * "iPhone", "iPad"; iPadOS in desktop mode reports "Macintosh"). Client Hints win when present,
- * so a spoofed user agent (DevTools device mode, extensions) does not flip the modifier.
+ * macOS and iOS, where "Ctrl/Cmd" is Cmd. Client Hints ("macOS", "iOS") win where the browser has
+ * them, so a spoofed user agent (DevTools device mode, extensions) does not flip the modifier.
+ * iPadOS in desktop mode reports "Macintosh".
  */
 export function isApplePlatform(): boolean {
   const nav: Navigator & { userAgentData?: { platform?: string } } = navigator;
@@ -267,9 +250,9 @@ export function isApplePlatform(): boolean {
 }
 
 /**
- * Exact modifiers. "Ctrl/Cmd" is Cmd on Apple platforms and Ctrl elsewhere, never either: Ctrl+K
- * is "delete to end of line" in macOS text fields, and Win/Super chords belong to the OS on
- * Windows and Linux (spec 05-shell §2.6). The other one of the two must not be held.
+ * Exact modifiers. "Ctrl/Cmd" is Cmd on Apple platforms and Ctrl elsewhere, never either: Ctrl+K is
+ * "delete to end of line" in macOS text fields, and Win/Super chords belong to the OS on Windows
+ * and Linux.
  */
 function matches(binding: KeyBinding, event: KeyboardEvent, apple: boolean): boolean {
   const mod = apple ? event.metaKey : event.ctrlKey;
@@ -292,7 +275,7 @@ function isEditable(target: EventTarget | undefined): boolean {
 
 /**
  * The card of the tile the event comes from: the nearest card frame on its path (a view container,
- * which has a size, does not count), unless that frame is the stage's (the focused card).
+ * which has a size, does not count), unless that frame is the stage's.
  */
 function tileCard(event: KeyboardEvent, focusId: CardId): CardId | undefined {
   for (const target of event.composedPath()) {
@@ -304,23 +287,21 @@ function tileCard(event: KeyboardEvent, focusId: CardId): CardId | undefined {
 }
 
 export interface KeyControllerOptions {
-  /** The navigation panel is an open or peeking overlay (core/panel.ts `floating`). */
+  /** The navigation panel is an open or peeking overlay. */
   panelFloating?: () => boolean;
-  /** The workspace now; tile keys need it (without it they do nothing). */
+  /** Tile keys do nothing without it. */
   state?: () => WorkspaceState;
   /**
-   * Runs `workspace.nav.zoomOut` (Escape, Alt+Up) the shell's way, as its zoom view transition;
-   * without it the key calls the tool.
+   * Runs `workspace.nav.zoomOut` the shell's way, as its zoom view transition; without it the key
+   * calls the tool.
    */
   zoomOut?: () => void;
 }
 
 /**
- * Ignores keys while a modal is open (rule 3), even if focus slipped out of it, and held repeats
- * (a held Escape must not walk up to root). A `singleKey` binding is skipped while the device
- * turned single-key shortcuts off (`ui.singleKeys`, read from `state`). Reads `composedPath()[0]`,
- * not `target`: shadow-root events are retargeted to the host. A binding whose tool cannot run
- * leaves the key unclaimed (spec 05-shell §2.6).
+ * Ignores keys while a modal is open, even if focus slipped out of it, and held repeats (a held
+ * Escape must not walk up to root). Reads `composedPath()[0]`, not `target`: shadow-root events are
+ * retargeted to the host.
  */
 export function createKeyController(
   registry: CommandRegistry,
@@ -353,7 +334,7 @@ export function createKeyController(
       return;
     }
   };
-  /** A binding whose tool cannot run leaves the key unclaimed (spec 05-shell §2.6). */
+  /** A binding whose tool cannot run leaves the key unclaimed. */
   const run = (binding: KeyBinding, args: JsonObject, event: KeyboardEvent) => {
     const allowed = registry.checkCall(binding.tool, args, "ui");
     if (allowed !== true && binding.swallow?.(allowed)) {

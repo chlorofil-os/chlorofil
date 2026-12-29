@@ -1,11 +1,8 @@
 /**
- * The read provision (spec 04-facts-query §3, decisions 112, 137–140, 149, 153): other cards' metas
- * and summaries in a reader's scope, one card at a time or a query by type, id, references, filters
- * on facts and meta fields, sort and group; never a card's `data`, so types stay decoupled from
- * each other's data shapes. Pure selectors over the tree, memoised so an unchanged result keeps its
- * reference (spec 03-views §1 rule 3). Card views read through `ctx.read`, `ctx.query` and
- * `ctx.watch` (core/context.ts), registry callers through `workspace.card.query`
- * (core/tools/queryTool.ts).
+ * The read provision (spec 04-facts-query §3): other cards' metas and summaries in a reader's
+ * scope, never their `data`, so types stay decoupled from each other's data shapes. Pure selectors
+ * over the tree, memoised so an unchanged result keeps its reference. Card views read through
+ * `ctx.read`, `ctx.query` and `ctx.watch`, registry callers through `workspace.card.query`.
  */
 import { evaluate, type FunctionPolicy, isFnRef } from "./functions";
 import { isPlainObject, type JsonSchema, jsonEqual, type JsonValue, validate } from "./jsonSchema";
@@ -42,7 +39,7 @@ import {
   selectSummary,
 } from "./selectors";
 
-/** The meta fields a filter, sort or group may name (spec 04-facts-query §3.2, decision 150). */
+/** The meta fields a filter, sort or group may name. */
 export const META_FIELDS = [
   "id",
   "type",
@@ -60,7 +57,6 @@ export type MetaField = (typeof META_FIELDS)[number];
 /** A fact of the card's summary, or a meta field. */
 export type FieldRef = { readonly fact: string } | { readonly meta: MetaField };
 
-/** The filter operators (decision 149). */
 export const FILTER_OPS = ["eq", "ne", "in", "exists", "lt", "lte", "gt", "gte"] as const;
 
 export type FilterOp = (typeof FILTER_OPS)[number];
@@ -84,9 +80,9 @@ export type SortKey = FieldRef & { readonly dir?: "asc" | "desc" };
 /**
  * What a query matches (spec 04-facts-query §3.2): cards inside `under` (default: the reader's
  * scope root, which is never a result itself), of one of `types`, among `ids`, holding a reference
- * to `refersTo`, and passing every `where` filter; absent fields do not filter. Sorted by `sort`
- * (outline order without; `ids` in their order), grouped by `group`, at most `limit` items (default
- * `QUERY_LIMIT`) after skipping the first `offset` (default 0, decision 269).
+ * to `refersTo`, and passing every `where` filter; absent fields do not filter. In outline order
+ * without `sort`, `ids` in their order; at most `limit` items (default `QUERY_LIMIT`) after
+ * skipping the first `offset`.
  */
 export interface CardQuery {
   readonly types?: readonly string[];
@@ -100,7 +96,6 @@ export interface CardQuery {
   readonly offset?: number;
 }
 
-/** One card as a reader sees it: meta, summary (with `facts`) and root..parent titles. */
 export interface CardRead {
   readonly meta: CardMeta;
   readonly summary: Summary;
@@ -108,15 +103,15 @@ export interface CardRead {
   readonly location: string;
 }
 
-/** One group of a grouped result: the field's value (`null` for missing) and its items. */
+/** One group of a grouped result; `value` is `null` for missing. */
 export interface CardQueryGroup {
   readonly value: JsonValue;
   readonly items: readonly CardRead[];
 }
 
 /**
- * A query's matches in order, cut to [`offset`, `offset + limit`); `total` uncut; `groups` partition
- * `items`.
+ * A query's matches in order, cut to [`offset`, `offset + limit`); `total` uncut; `groups`
+ * partition `items`.
  */
 export interface CardQueryResult {
   readonly items: readonly CardRead[];
@@ -140,10 +135,7 @@ const FIELD = {
   additionalProperties: false,
 } as const;
 
-/**
- * The query fields as JSON Schema (spec 07-commands §10 subset): `ctx.query`'s check and the tool's
- * input.
- */
+/** The query fields as JSON Schema: `ctx.query`'s check and the tool's input. */
 export const QUERY_PROPERTIES = {
   types: {
     type: "array",
@@ -238,7 +230,6 @@ function operandProblem(filter: Readonly<Record<string, unknown>>, at: string): 
   }
 }
 
-/** The `invalidArguments` refusal for a query that does not match `QUERY_SCHEMA`, else true. */
 export function queryProblem(query: unknown): true | Refusal {
   const errors = validate(QUERY_SCHEMA, query);
   if (errors.length > 0) {
@@ -266,10 +257,8 @@ export function queryProblem(query: unknown): true | Refusal {
 }
 
 /**
- * The card whose subtree a view of card `id` reads (spec 04-facts-query §3.1, decisions 138, 153):
- * its own; its parent's (the root's own for the root) for a type with `readScope: "parent"` and for
- * assistant types (spec 08-assistant §3); for `{ ancestor: type }` the nearest proper ancestor of
- * that type (none: its own).
+ * The card whose subtree a view of card `id` reads: its own, unless its type has a `readScope`
+ * (none found: its own). Assistant types read their parent's.
  */
 export function readScopeOf(tree: CardNode, id: CardId): CardId {
   const node = selectNode(tree, id);
@@ -288,14 +277,13 @@ export function readScopeOf(tree: CardNode, id: CardId): CardId {
   return selectParent(tree, id)?.id ?? id;
 }
 
-/** Whether `id` is `scope` or lies inside it. */
 function within(tree: CardNode, id: CardId, scope: CardId): boolean {
   return selectPath(tree, id).some((n) => n.id === scope);
 }
 
 const lastRead = lastValueMap<CardRead>();
 
-/** Card `id` as a reader sees it; the same object while its meta, summary and location are. */
+/** The same object while the card's meta, summary and location are. */
 export function cardRead(tree: CardNode, id: CardId, meta: CardMeta): CardRead {
   const summary = selectSummary(tree, id);
   const location = selectLocation(tree, id);
@@ -307,11 +295,9 @@ export function cardRead(tree: CardNode, id: CardId, meta: CardMeta): CardRead {
 }
 
 /**
- * Card `id` read from `scope` (spec 04-facts-query §3.2): `notFound`, `outsideScope` for a card
- * outside it, `alreadyInTrash` / `alreadyArchived` for a card in a bin. `reach` says whether a card
- * outside the scope may be read through a reference (decision 153: the reader references it and the
- * session holds a grant on it); a card it reaches is never `notFound`, so absence and refusal look
- * alike.
+ * Card `id` read from `scope`, or why not. `reach` says whether a card outside the scope may be
+ * read through a reference (the reader references it and the session holds a grant on it); a card
+ * it reaches is never `notFound`, so absence and refusal look alike.
  */
 export function readCard(
   tree: CardNode,
@@ -332,7 +318,6 @@ export function readCard(
   return cardRead(tree, id, meta);
 }
 
-/** A field's value on card `node` of `tree`; undefined when missing. */
 export function fieldValue(tree: CardNode, node: CardNode, field: FieldRef): JsonValue | undefined {
   if ("fact" in field) return selectSummary(tree, node.id).facts?.[field.fact];
   switch (field.meta) {
@@ -345,12 +330,11 @@ export function fieldValue(tree: CardNode, node: CardNode, field: FieldRef): Jso
   }
 }
 
-/** Whether a value matches a reference `{ ref }` by id or anything else by deep equality. */
 function same(a: JsonValue | undefined, b: JsonValue): boolean {
   return a !== undefined && jsonEqual(a, b);
 }
 
-/** Whether `actual` passes `filter` (operand already evaluated), spec 04-facts-query §3.3. */
+/** Whether `actual` passes `filter`, whose operand is already evaluated. */
 function passes(actual: JsonValue | undefined, filter: Filter): boolean {
   switch (filter.op) {
     case "eq":
@@ -388,10 +372,10 @@ function passes(actual: JsonValue | undefined, filter: Filter): boolean {
 const PLACED: ReadonlySet<string> = new Set(["number", "parentId"]);
 
 /**
- * A query's type, reference and field filters with its per-node matches: an edit path-copies only
- * the edited card and its ancestors, so every other subtree's matches are reused, except where a
- * filter reads the card's place, and in subtrees whose summaries read outside themselves. Reset
- * when the card-type registry changes (a registration can change a summary).
+ * A query's filters with their per-node matches: an edit path-copies only the edited card and its
+ * ancestors, so every other subtree's matches are reused, except where a filter reads the card's
+ * place (`placed`) and in subtrees whose summaries read outside themselves. Reset when the
+ * card-type registry changes (a registration can change a summary).
  */
 interface Matcher {
   readonly types: ReadonlySet<string> | undefined;
@@ -436,9 +420,8 @@ function matches(matcher: Matcher, tree: CardNode, node: CardNode): boolean {
 }
 
 /**
- * Matching ids in `node`'s subtree, `node` first, in outline order. Bin items (trash, archives,
- * decision 159) and the templates card's descendants are skipped, as search skips them (spec
- * 05-shell §7).
+ * Matching ids in `node`'s subtree, `node` first, in outline order. Bin items, docks and the
+ * templates card's descendants are skipped, as search skips them.
  */
 function collect(matcher: Matcher, tree: CardNode, node: CardNode): readonly CardId[] {
   if (node.type === "dock") return NONE;
@@ -462,7 +445,6 @@ function skipped(tree: CardNode, id: CardId, rootId: CardId): boolean {
   return below.some((n) => n.type === DOCK_TYPE || (n.type === TEMPLATES_TYPE && n.id !== id));
 }
 
-/** JSON type rank for mixed-type sorting: boolean < number < string < other. */
 function rank(value: JsonValue): number {
   switch (typeof value) {
     case "boolean":
@@ -476,7 +458,7 @@ function rank(value: JsonValue): number {
   }
 }
 
-/** Compares two present values of a sort key, ascending (spec 04-facts-query §3.3). */
+/** Ascending: boolean < number < string < other; two others are equal. */
 function compareValues(a: JsonValue, b: JsonValue): number {
   const ra = rank(a);
   const rb = rank(b);
@@ -487,7 +469,7 @@ function compareValues(a: JsonValue, b: JsonValue): number {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-/** `ids` sorted by `keys`: missing values last in both directions, ties in the given order. */
+/** Missing values last in both directions, ties in the given order. */
 function sorted(tree: CardNode, ids: readonly CardId[], keys: readonly SortKey[]): CardId[] {
   const rows = ids.map((id, at) => {
     const node = selectNode(tree, id);
@@ -509,7 +491,7 @@ function sorted(tree: CardNode, ids: readonly CardId[], keys: readonly SortKey[]
   return rows.map((r) => r.id);
 }
 
-/** `items` grouped by `field`: first appearance order, the missing (`null`) group last. */
+/** Groups in first appearance order, the missing (`null`) group last. */
 function grouped(tree: CardNode, items: readonly CardRead[], field: FieldRef): CardQueryGroup[] {
   const groups: { value: JsonValue; items: CardRead[] }[] = [];
   const missing: CardRead[] = [];
@@ -527,7 +509,7 @@ function grouped(tree: CardNode, items: readonly CardRead[], field: FieldRef): C
   return missing.length > 0 ? [...groups, { value: null, items: missing }] : groups;
 }
 
-/** How a query run evaluates function references in filter operands (decision 160). */
+/** How a query run evaluates function references in filter operands. */
 interface QueryRun {
   /** The reading card's type policy. */
   readonly policy?: FunctionPolicy | undefined;
@@ -536,9 +518,8 @@ interface QueryRun {
 }
 
 /**
- * The cards inside `scope` (or inside `under`, which must lie in it) that match `query`, never
- * `scope` itself nor `exclude` (the reading card). `query` must already pass `queryProblem`.
- * Refusals: `notFound` for a missing `under` or scope, `outsideScope` for an `under` outside.
+ * The cards inside `scope` (or inside `under`, which must lie in it) that match `query`, never that
+ * card itself nor `exclude` (the reading card). `query` must already pass `queryProblem`.
  */
 export function queryCards(
   tree: CardNode,
@@ -587,8 +568,8 @@ export function queryCards(
 }
 
 /**
- * The matches of card `id`'s `queryOf` in its read scope, as child summaries (`env.matches`,
- * spec 02-card-types §3); none for a type without one or a query that does not pass `queryProblem`.
+ * The matches of card `id`'s `queryOf` in its read scope (`env.matches`); none for a type without
+ * one or an invalid query.
  */
 export function queryMatches(tree: CardNode, id: CardId): readonly ChildSummary[] {
   const node = selectNode(tree, id);
@@ -624,8 +605,8 @@ function sameResult(a: CardQueryResult | Refusal, b: CardQueryResult | Refusal):
 }
 
 /**
- * The query's JSON as a cache key; undefined for a value JSON cannot hold (a cycle, or no value
- * at all, which `JSON.stringify` returns as undefined despite its type).
+ * Undefined for a value JSON cannot hold: a cycle, or no value at all, which `JSON.stringify`
+ * returns as undefined despite its type.
  */
 function keyOf(query: unknown): string | undefined {
   try {
@@ -636,9 +617,8 @@ function keyOf(query: unknown): string | undefined {
 }
 
 /**
- * A reader's query function (one per view mount): `query` checked against the schema, then run
- * in `scope` without `exclude`; the previous result object (a refusal too) while nothing it shows
- * changed, so a caller may compare results by reference (`ctx.watch`, React's
+ * A reader's query function (one per view mount): the previous result object (a refusal too) while
+ * nothing it shows changed, so a caller may compare results by reference (`ctx.watch`, React's
  * `useSyncExternalStore`). A query reading outside the tree's own change (function references,
  * summaries that read references) runs again on every call, keeping the object while equal.
  */

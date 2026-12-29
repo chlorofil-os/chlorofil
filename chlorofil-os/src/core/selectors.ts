@@ -1,8 +1,7 @@
 /**
- * Selectors (spec 01-model §2): pure, and memoised so equal inputs return the same reference.
- * Bindings rely on this (React's useSyncExternalStore needs a cached snapshot; other frameworks
- * skip work on `===`). Updates are immutable and path-copying, so caches keyed on node objects stay
- * valid.
+ * Selectors (spec 01-model §2): pure, and memoised so equal inputs return the same reference, which
+ * bindings rely on (React's useSyncExternalStore needs a cached snapshot). Updates are immutable
+ * and path-copying, so caches keyed on node objects stay valid.
  */
 import {
   DOCK_BOTTOM_ID,
@@ -51,10 +50,7 @@ interface IndexEntry {
   readonly parentId: CardId | undefined;
 }
 
-/**
- * Card id → entry, as layers: `own` (null: removed) over `base`. An edit's index merges into or
- * stacks on the previous one; the tree is walked in full again only when the layers get deep.
- */
+/** Card id → entry, as layers: `own` (null: removed) over `base`. */
 interface Layers {
   readonly own: Map<CardId, IndexEntry | null>;
   readonly base: Layers | undefined;
@@ -63,9 +59,9 @@ interface Layers {
 
 interface TreeIndex {
   readonly entries: Layers;
-  /** Trash cards (spec 01-model §3: at most one). */
+  /** At most one in a valid tree. */
   readonly trashIds: ReadonlySet<CardId>;
-  /** Link cards (spec 04-facts-query §6) in tree order, built on first use after an edit. */
+  /** In tree order, built on first use after an edit. */
   links: readonly CardNode[] | undefined;
   readonly paths: Map<CardId, readonly CardNode[]>;
   /**
@@ -77,28 +73,24 @@ interface TreeIndex {
   readonly homes: Map<CardId, string>;
 }
 
-/** Display number of the child at `index` under a parent numbered `parent` ("" for root). */
+/** `parent` is the parent's number ("" for root). */
 export function childNumber(parent: string, index: number): string {
   return parent ? `${parent}.${index + 1}` : `${index + 1}`;
 }
 
-/**
- * One index per tree object: O(1) lookups; patched from the previous tree's index after an edit.
- */
 const indexCache = new WeakMap<CardNode, TreeIndex>();
 /** For a tree an edit made, the indexed tree it was path-copied from. */
 const bases = new WeakMap<CardNode, CardNode>();
 
 /**
- * Records that `next` was path-copied from `prev` (core/tree.ts): `next`'s index is then patched
- * from the index of `prev`, or of the tree `prev` came from, instead of rebuilt.
+ * Records that `next` was path-copied from `prev` (core/tree.ts), so its index is patched from the
+ * nearest indexed tree instead of rebuilt.
  */
 export function noteEdit(next: CardNode, prev: CardNode): void {
   const base = indexCache.has(prev) ? prev : bases.get(prev);
   if (base) bases.set(next, base);
 }
 
-/** `map`'s value for `id`, made and stored on first use. */
 function cached<T>(map: Map<CardId, T>, id: CardId, make: () => T): T {
   let value = map.get(id);
   if (value === undefined) map.set(id, (value = make()));
@@ -113,7 +105,6 @@ function entryOf(layers: Layers | undefined, id: CardId): IndexEntry | undefined
   return undefined;
 }
 
-/** An index over `entries` with `links` and `numbers` kept, the other caches empty. */
 function indexFrom(
   entries: Layers,
   trashIds: ReadonlySet<CardId>,
@@ -147,12 +138,12 @@ function buildIndex(tree: CardNode): TreeIndex {
 }
 
 /**
- * The index of `tree` from the index of a tree it was path-copied from: walks only the nodes that
- * are new objects (an unchanged node object means an unchanged subtree) and the removed subtrees.
- * The new layer is merged into the previous one while that holds under 256 entries, else stacked
- * on it; past 8 stacked layers the tree is indexed in full again.
- * When no card was added, removed, reordered, binned or restored, the numbers are shared with the
- * previous index, and so are the link cards when no link card was touched.
+ * The index of `tree` from that of a tree it was path-copied from: walks only the new node objects
+ * (an unchanged object means an unchanged subtree) and the removed subtrees. The new layer is
+ * merged into the previous one while that holds under 256 entries, else stacked on it; past 8
+ * layers the tree is indexed in full again. Numbers are shared with the previous index when no card
+ * was added, removed, reordered, binned or restored, and so are the link cards when no link card
+ * was touched.
  */
 function patchIndex(from: TreeIndex, tree: CardNode): TreeIndex {
   const base = from.entries;
@@ -230,7 +221,7 @@ function parentOf(index: TreeIndex, id: CardId): CardNode | undefined {
   return entry && parentEntry(index, entry)?.node;
 }
 
-/** root..id; [] if id is not found. Same array for the same (tree, id). */
+/** Root..id; [] if id is not found. Same array for the same (tree, id). */
 export function selectPath(tree: CardNode, id: CardId): readonly CardNode[] {
   const index = indexOf(tree);
   return cached(index.paths, id, () => {
@@ -245,9 +236,8 @@ export function selectCurrentPath(state: WorkspaceState): readonly CardNode[] {
 }
 
 /**
- * Every card of the link type (spec 04-facts-query §6), in tree order; the same array while no link
- * card changed and no card was added, removed or reordered, so it can key caches of link-derived
- * values.
+ * Every card of the link type, in tree order; the same array while no link card changed and no card
+ * was added, removed or reordered, so it can key caches of link-derived values.
  */
 export function selectLinkCards(tree: CardNode): readonly CardNode[] {
   const index = indexOf(tree);
@@ -263,24 +253,20 @@ export function selectLinkCards(tree: CardNode): readonly CardNode[] {
   return index.links;
 }
 
-/**
- * The trash card (spec 01-model §2), if the workspace has one. A tree with two (`selectTrashCount`)
- * is only ever refused, never shown.
- */
+/** The trash card, if there is one. A tree with two is only ever refused, never shown. */
 export function selectTrash(tree: CardNode): CardNode | undefined {
   const [id] = indexOf(tree).trashIds;
   return id === undefined ? undefined : selectNode(tree, id);
 }
 
-/** How many trash cards the tree holds: more than one breaks the spec 01-model §3 invariant. */
+/** More than one breaks the spec 01-model §3 invariant. */
 export function selectTrashCount(tree: CardNode): number {
   return indexOf(tree).trashIds.size;
 }
 
 /**
- * The bin card `id` or an ancestor is in (spec 01-model §2 `selectInBin`): the nearest bin item on
- * its path decides, `"trash"` for a direct child of the trash card too; undefined when it is live
- * or missing.
+ * The bin card `id` or an ancestor is in; the nearest bin item on its path decides. Undefined when
+ * it is live or missing.
  */
 export function selectInBin(tree: CardNode, id: CardId): BinKind | undefined {
   const index = indexOf(tree);
@@ -296,8 +282,8 @@ export function selectInBin(tree: CardNode, id: CardId): BinKind | undefined {
 }
 
 /**
- * The outermost bin item on `id`'s path (the one whose bin is live: an archive inside a trashed
- * card counts as the trash item), if `id` is in a bin.
+ * The outermost bin item on `id`'s path, the one whose bin is live: an archive inside a trashed
+ * card counts as the trash item.
  */
 export function selectBinItem(tree: CardNode, id: CardId): CardNode | undefined {
   if (!selectInBin(tree, id)) return undefined;
@@ -310,8 +296,8 @@ export function selectBinItem(tree: CardNode, id: CardId): CardNode | undefined 
 }
 
 /**
- * The card holding bin item `item` (spec 01-model §4): the trash card for a trash item, the
- * archive owner (its parent) for an archive item; undefined for a card that is no bin item.
+ * The card holding bin item `item`: the trash card, or the archive owner; undefined for a card that
+ * is no bin item.
  */
 export function selectBinOf(tree: CardNode, item: CardId): CardNode | undefined {
   const node = selectNode(tree, item);
@@ -321,8 +307,7 @@ export function selectBinOf(tree: CardNode, item: CardId): CardNode | undefined 
 }
 
 /**
- * The nearest proper ancestor of `id` whose type declares `archive: true` (spec 01-model §2): where
- * `archive` puts the card.
+ * The nearest proper ancestor whose type declares `archive: true`: where `archive` puts the card.
  */
 export function selectArchiveOwner(tree: CardNode, id: CardId): CardNode | undefined {
   const path = selectPath(tree, id);
@@ -336,10 +321,8 @@ export function selectArchiveOwner(tree: CardNode, id: CardId): CardNode | undef
 const firstOfTypeCache = new WeakMap<CardNode, Map<string, CardNode | null>>();
 
 /**
- * The first live card of `type` in tree order (spec 02-card-types §2.7 `from`, decision 293):
- * outside the trash and the archives, not a dock; undefined when there is none. Kept per tree
- * object and type, so a read per render costs one walk per workspace change at most, stopped at
- * the first match.
+ * The first live card of `type` in tree order. Kept per tree object and type, so a read per render
+ * costs at most one walk per workspace change.
  */
 export function selectFirstOfType(tree: CardNode, type: string): CardNode | undefined {
   let byType = firstOfTypeCache.get(tree);
@@ -363,8 +346,8 @@ export function selectFirstOfType(tree: CardNode, type: string): CardNode | unde
 const binItemsCache = new WeakMap<CardNode, readonly CardNode[]>();
 
 /**
- * The items of bin `binId` (spec 01-model §2), in child order: the trash card's children, an
- * archive owner's binned children; empty for any other card.
+ * The trash card's children or an archive owner's binned children, in child order; empty for any
+ * other card.
  */
 export function selectBinItems(tree: CardNode, binId: CardId): readonly CardNode[] {
   const bin = selectNode(tree, binId);
@@ -381,16 +364,14 @@ export function selectBinItems(tree: CardNode, binId: CardId): readonly CardNode
 
 const NO_NODES: readonly CardNode[] = [];
 
-/** Card `id`'s live children (spec 01-model §2): bin items excluded; empty when it is missing. */
 export function selectChildren(tree: CardNode, id: CardId): readonly CardNode[] {
   const node = selectNode(tree, id);
   return node ? liveChildren(node) : NO_NODES;
 }
 
 /**
- * The card that locks `id` (spec 01-model §5, decision 158): `id` itself when its type's
- * `locked` holds, else the nearest ancestor whose type has `lockSubtree` and whose `locked`
- * holds; undefined when nothing locks it.
+ * The card that locks `id`: `id` itself when its type's `locked` holds, else the nearest ancestor
+ * whose type has `lockSubtree` and whose `locked` holds.
  */
 export function selectLockedBy(tree: CardNode, id: CardId): CardId | undefined {
   const path = selectPath(tree, id);
@@ -404,7 +385,6 @@ export function selectLockedBy(tree: CardNode, id: CardId): CardId | undefined {
   return undefined;
 }
 
-/** Whether card `id` is locked, by its own type or a `lockSubtree` ancestor (spec 01-model §5). */
 export function selectLocked(tree: CardNode, id: CardId): boolean {
   return selectLockedBy(tree, id) !== undefined;
 }
@@ -442,13 +422,13 @@ function countDescendants(node: CardNode): number {
   return count;
 }
 
-/** A node's meta, and the numbers map (one per tree shape) it was last checked against. */
+/** `numbers`: the numbers map (one per tree shape) the meta was last checked against. */
 interface MetaRecord {
   readonly meta: CardMeta;
   numbers?: Map<CardId, string>;
 }
 
-/** One meta cache: records by node, and the last meta per card id. */
+/** Records by node, and the last meta per card id. */
 interface MetaCache {
   readonly records: WeakMap<CardNode, MetaRecord>;
   readonly last: Map<CardId, CardMeta>;
@@ -463,8 +443,8 @@ const publicMetas = newMetaCache();
 
 /**
  * Same object while the card's meta is equal: a new node with the same fields keeps it. Rollups
- * pass the card's own lock (a parent's summary cannot depend on its own lock), `selectCardMeta`
- * the lock `selectLocked` reports; each keeps its own cache, so neither replaces the other's.
+ * pass the card's own lock (a parent's summary cannot depend on its own lock), `selectCardMeta` the
+ * lock `selectLocked` reports; two caches, so neither replaces the other's.
  */
 function metaRecord(
   node: CardNode,
@@ -481,8 +461,8 @@ function metaRecord(
 }
 
 /**
- * A card's meta (spec 01-model §1.2), `locked` as `selectLocked` reports it. A tree with the same
- * numbers map has the same display numbers: no number to look up.
+ * A card's meta, `locked` as `selectLocked` reports it. A tree with the same numbers map has the
+ * same display numbers: no number to look up.
  */
 export function selectCardMeta(tree: CardNode, id: CardId): CardMeta | undefined {
   const index = indexOf(tree);
@@ -497,14 +477,13 @@ export function selectCardMeta(tree: CardNode, id: CardId): CardMeta | undefined
   return record.meta;
 }
 
-/** A card's summary with what it was computed from, and its entry in the parent's children. */
 interface Rollup {
-  /** Card-type registry revision: a registration can turn an Unknown type into a known one. */
+  /** A registration can turn an Unknown type into a known one. */
   readonly revision: number;
   readonly number: string;
   readonly data: unknown;
   readonly children: readonly ChildSummary[];
-  /** `env.refs` and `env.matches` it was computed with (`reads`, spec 02-card-types §3). */
+  /** `env.refs` and `env.matches` it was computed with. */
   readonly refs: ReadonlyMap<CardId, RefRead> | undefined;
   readonly matches: readonly ChildSummary[] | undefined;
   readonly summary: Summary;
@@ -514,7 +493,7 @@ interface Rollup {
    * again on every read, never trusted by node object alone.
    */
   readonly live: boolean;
-  /** The earliest `wakeAt` of the subtree's summaries (spec 04-facts-query §7). */
+  /** The earliest `wakeAt` of the subtree's summaries. */
   readonly wake: string | undefined;
 }
 
@@ -523,24 +502,20 @@ const lastRollup = lastValueMap<Rollup>();
 /** Cards whose rollup is being computed: a reference cycle reads their last summary. */
 const computing = new Set<CardId>();
 
-/** Whether an ISO time has passed by the summary clock. */
 function isDue(at: string | undefined): boolean {
   return at !== undefined && Date.parse(at) <= Date.parse(summaryNow());
 }
 
-/** The earlier of two ISO times (undefined = none). */
 function earlier(a: string | undefined, b: string | undefined): string | undefined {
   if (a === undefined) return b;
   if (b === undefined) return a;
   return Date.parse(b) < Date.parse(a) ? b : a;
 }
 
-/** `next`, or `last` while every entry holds the same object. */
 function sameList<T>(last: readonly T[] | undefined, next: readonly T[]): readonly T[] {
   return last?.length === next.length && next.every((item, i) => item === last[i]) ? last : next;
 }
 
-/** The references of `node`'s data resolved in `tree`; `last` while every one is the same. */
 function refMap(
   tree: CardNode,
   node: CardNode,
@@ -554,16 +529,9 @@ function refMap(
 }
 
 /**
- * A card's summary and its live children's (spec 02-card-types §3, 04-facts-query §1.2: bin items
- * are in no rollup), cached per node object and display
- * number (`summarize` sees the children's metas, numbers included). An edit replaces only the
- * edited node and its ancestors, so every other subtree is reused, except a subtree that reads
- * outside itself (`live`: references, queries) and one whose `wakeAt` has passed (spec
- * 04-facts-query §7), whose inputs are checked again. For a recomputed node the previous rollup of
- * the same card is the baseline: equal children keep their array, the same data, children and
- * inputs skip `summarize` (unless its `wakeAt` passed), and an equal summary keeps its object, so
- * ancestors above the last changed summary see no new reference. Children's summaries are passed
- * in; a parent never reads child `data`.
+ * Cached per node object and display number (`summarize` sees the children's numbers). `live` and
+ * due rollups are checked again on every read. Equal children, inputs and results keep their
+ * object, so ancestors above the last changed summary see no change (spec 04-facts-query §1.2).
  */
 function rollupOf(tree: CardNode, node: CardNode, number: string): Rollup {
   const revision = cardTypesRevision();
@@ -592,7 +560,7 @@ function rollupOf(tree: CardNode, node: CardNode, number: string): Rollup {
   }
 }
 
-/** A stand-in for a card on a reference cycle with no summary yet: an empty one. */
+/** A stand-in for a card on a reference cycle with no summary yet. */
 function bareRollup(node: CardNode, number: string, revision: number): Rollup {
   const item = { meta: metaRecord(node, number, false).meta, summary: EMPTY_SUMMARY };
   return {
@@ -667,9 +635,8 @@ function computeRollup(
 }
 
 /**
- * The children a card's summary reads (spec 04-facts-query §1.2): its live children; the trash
- * card's are its items, which it counts (its summary carries no facts, so they reach no rollup
- * above it).
+ * The children a card's summary reads; the trash card counts its items (its summary carries no
+ * facts, so they reach no rollup above it).
  */
 function rollupChildren(node: CardNode): readonly CardNode[] {
   return node.type === TRASH_TYPE ? node.children : liveChildren(node);
@@ -678,7 +645,6 @@ function rollupChildren(node: CardNode): readonly CardNode[] {
 const EMPTY_SUMMARY: Summary = {};
 const NO_CHILDREN: readonly ChildSummary[] = [];
 
-/** The rollup of card `id` in `tree`, if it exists. */
 function rollupIn(tree: CardNode, id: CardId): Rollup | undefined {
   const index = indexOf(tree);
   const entry = entryOf(index.entries, id);
@@ -689,26 +655,21 @@ export function selectSummary(tree: CardNode, id: CardId): Summary {
   return rollupIn(tree, id)?.summary ?? EMPTY_SUMMARY;
 }
 
-/**
- * The children's metas and summaries (spec 04-facts-query §1.2); the same array while none of them
- * changed.
- */
+/** The same array while no child's meta or summary changed. */
 export function selectChildSummaries(tree: CardNode, id: CardId): readonly ChildSummary[] {
   return rollupIn(tree, id)?.children ?? NO_CHILDREN;
 }
 
 /**
- * Whether card `id`'s subtree has summaries that can change without an edit inside it: a type
- * that reads cards outside itself (`reads`, spec 02-card-types §3) or a summary with a `wakeAt`
- * (spec 04-facts-query §7). Per-node caches of summary-derived values (query matches) must not
- * trust its node objects.
+ * Whether card `id`'s subtree has summaries that can change without an edit inside it (`reads`,
+ * `wakeAt`): per-node caches of summary-derived values must not trust its node objects.
  */
 export function selectVolatile(tree: CardNode, id: CardId): boolean {
   const rollup = rollupIn(tree, id);
   return !!rollup && (rollup.live || rollup.wake !== undefined);
 }
 
-/** A card whose summary asks to be recomputed (spec 04-facts-query §7): its id and `wakeAt`. */
+/** A card whose summary asks to be recomputed. */
 export interface Wakeup {
   readonly id: CardId;
   readonly at: string;
@@ -717,9 +678,8 @@ export interface Wakeup {
 const wakeupsCache = new WeakMap<CardNode, readonly Wakeup[]>();
 
 /**
- * Every card of `tree` whose summary has a `wakeAt`, earliest first (spec 04-facts-query §7); bin
- * items are not woken. Memoised per tree object until the earliest is due, since the summary then
- * recomputed may ask for a later one; only subtrees with a `wakeAt` are walked.
+ * Every card whose summary has a `wakeAt`, earliest first; bin items are not woken. Memoised per
+ * tree object until the earliest is due, since the summary then recomputed may ask for a later one.
  */
 export function selectWakeups(tree: CardNode): readonly Wakeup[] {
   const known = wakeupsCache.get(tree);
@@ -739,9 +699,8 @@ export function selectWakeups(tree: CardNode): readonly Wakeup[] {
 }
 
 /**
- * Where Zoom out (button or Escape) goes: the focused card's parent, if it may resize (spec
- * 05-shell §4.8); past every docked ancestor (in any slot) to the first that is not docked, since a
- * docked card is never the stage card (spec 05-shell §1.4).
+ * Where Zoom out goes: the focused card's parent, if the card may resize; past every docked
+ * ancestor, since a docked card is never the stage card (spec 05-shell §1.4).
  */
 export function selectZoomOutTarget(state: WorkspaceState): CardId | undefined {
   const node = selectNode(state.tree, state.ui.focusId);
@@ -753,10 +712,7 @@ export function selectZoomOutTarget(state: WorkspaceState): CardId | undefined {
   return parent?.id;
 }
 
-/**
- * Whether card `id` may be docked (spec 05-shell §1.4): it exists, is not root (which holds every
- * stage card), is not in a bin, is not a leaf (spec 05-shell §2.10) and has `canDock`.
- */
+/** Not root (which holds every stage card), not in a bin, not a leaf, and `canDock`. */
 export function selectDockable(tree: CardNode, id: CardId): boolean {
   const node = selectNode(tree, id);
   return (
@@ -769,8 +725,8 @@ export function selectDockable(tree: CardNode, id: CardId): boolean {
 }
 
 /**
- * The card a focus on `id` puts on the stage (spec 01-model §3, 05-shell §2.10): a leaf's parent (a
- * leaf is never the stage card, decision 156), else `id` itself.
+ * The card a focus on `id` puts on the stage: the parent of a leaf or a dock card, else `id`
+ * itself.
  */
 export function selectStageCard(tree: CardNode, id: CardId): CardId {
   const node = selectNode(tree, id);
@@ -782,9 +738,8 @@ export function selectStageCard(tree: CardNode, id: CardId): CardId {
 }
 
 /**
- * The dock slot card `id` is in (spec 05-shell §1.4, decisions 239, 247): `side` or `bottom` when
- * it is the card the slot shows (`ui.dockedCardId`, `ui.bottomDockedCardId`) or, given the tree, a
- * tab of that slot's dock card; undefined when it is not docked.
+ * The dock slot that shows card `id` or, given the tree, whose dock card has it as a tab; undefined
+ * when it is not docked.
  */
 export function selectDockSlot(
   uiOrState: WorkspaceState | Pick<UiState, "dockedCardId" | "bottomDockedCardId">,
@@ -808,7 +763,6 @@ export function selectDockSlot(
 /** The `ui` field that names the card in each dock slot. */
 export const DOCKED_KEY = { side: "dockedCardId", bottom: "bottomDockedCardId" } as const;
 
-/** The card in the dock slot `position`, if any. */
 export function selectDocked(
   ui: Pick<UiState, "dockedCardId" | "bottomDockedCardId">,
   position: DockPosition,
@@ -816,11 +770,7 @@ export function selectDocked(
   return ui[DOCKED_KEY[position]];
 }
 
-/**
- * Whether `ui` may keep the card docked in `position` (spec 05-shell §1.4): one is docked there, it
- * is not the focus and it is still dockable (`selectDockable`). Load and every tree change drop it
- * otherwise.
- */
+/** Whether `ui` may keep the card docked in `position`: it is not the focus and still dockable. */
 export function keepsDock(
   tree: CardNode,
   ui: Pick<UiState, "focusId" | "dockedCardId" | "bottomDockedCardId">,
@@ -831,24 +781,19 @@ export function keepsDock(
 }
 
 /**
- * Effective shell layout (spec 05-shell §1.2): the user's choice when the developer allows changing
- * it and one was made, else the developer's default. Shells never read `ui.shellLayout` directly.
+ * The user's choice when the developer allows changing it and one was made, else the developer's
+ * default. Shells never read `ui.shellLayout` directly.
  */
 export function selectShellLayout(state: WorkspaceState, layout: LayoutOptions): ShellLayout {
   return (layout.userCanChange ? state.ui.shellLayout : undefined) ?? layout.default;
 }
 
-/**
- * Save and sync status (spec 06-persistence-sync §1.1); `SAVED_STATUS` until the persistence loop
- * sets one.
- */
 export function selectSyncStatus(state: WorkspaceState): SyncStatus {
   return state.sync ?? SAVED_STATUS;
 }
 
 /**
- * The theme in effect (spec 05-shell §6.3): `ui.theme`, or for `system` the device's colour scheme
- * (`systemTheme`, unset = `dark`). What the `dark` class, `ctx.theme.mode` and
+ * The theme in effect, `system` resolved: what the `dark` class, `ctx.theme.mode` and
  * `chlorofil-theme-change` follow.
  */
 export function selectThemeMode(state: WorkspaceState): ThemeMode {
@@ -856,40 +801,31 @@ export function selectThemeMode(state: WorkspaceState): ThemeMode {
   return theme === "system" ? (state.systemTheme ?? "dark") : theme;
 }
 
-/**
- * Whether the persisted state was last measured over the size warning threshold (spec 05-shell
- * §10).
- */
+/** Whether the persisted state was last measured over the size warning threshold. */
 export function selectOversize(state: WorkspaceState): boolean {
   return state.oversize ?? false;
 }
 
 /**
- * The persisted navigation panel state (spec 05-shell §1.2): unset = closed in `cards`, open in
- * `classic`. The `classic` overlay below 1024px has its own, shell-local state (core/panel.ts).
+ * Unset = closed in `cards`, open in `classic`. The `classic` overlay below 1024px has its own,
+ * shell-local state (core/panel.ts).
  */
 export function selectPanelOpen(state: WorkspaceState, layout: LayoutOptions): boolean {
   return state.ui.panelVisible ?? selectShellLayout(state, layout) === "classic";
 }
 
-/**
- * Separator of a home path or location line ("Root › Clients › Acme", spec 05-shell §2.3, §2.7).
- */
+/** Separator of a home path or location line ("Root › Clients › Acme"). */
 export const PATH_SEPARATOR = " › ";
 
-/**
- * Titles of root..parent of `id`, joined ("" for root): the switcher's location line (spec 05-shell
- * §2.7).
- */
+/** Titles of root..parent of `id`, joined ("" for root). */
 export function selectLocation(tree: CardNode, id: CardId): string {
   const parent = selectParent(tree, id);
   return parent ? selectHomePath(tree, parent.id) : "";
 }
 
 /**
- * Titles of root..`id`, joined: the home path, a panel row's tooltip (spec 05-shell §2.3). Kept per
- * tree and built from the parent's, so many cards under one branch (the trash's "From …") share the
- * work.
+ * Titles of root..`id`, joined. Built from the parent's, so many cards under one branch (the
+ * trash's "From …") share the work.
  */
 export function selectHomePath(tree: CardNode, id: CardId): string {
   const index = indexOf(tree);
@@ -901,8 +837,8 @@ export function selectHomePath(tree: CardNode, id: CardId): string {
 }
 
 /**
- * The non-leaf sibling `offset` places from `id` in child order (spec 05-shell §2.6, §2.10), no
- * wrap: `undefined` for the root or past either end.
+ * The non-leaf sibling `offset` places from `id` in child order, no wrap: `undefined` for the root
+ * or past either end.
  */
 export function selectSibling(tree: CardNode, id: CardId, offset: number): CardNode | undefined {
   const parent = selectParent(tree, id);
@@ -912,7 +848,7 @@ export function selectSibling(tree: CardNode, id: CardId, offset: number): CardN
   return stops[at + offset];
 }
 
-/** One row of a navigation panel tree (spec 05-shell §2.3): the ARIA tree attributes it carries. */
+/** One row of a navigation panel tree: the ARIA tree attributes it carries. */
 export interface TreeRow {
   readonly node: CardNode;
   /** aria-level, 1 = root (Cards) or every row (Pinned, Recent). */
@@ -931,7 +867,7 @@ const rowsCache = new WeakMap<
   { expandedRows: readonly CardId[]; revision: number; rows: readonly TreeRow[] }
 >();
 
-/** A card's children that are tree rows: every live child but the leaves (decision 156). */
+/** Every live child but the leaves. */
 export function selectRowChildren(node: CardNode): readonly CardNode[] {
   const live = liveChildren(node).filter((c) => c.type !== "dock");
   return live.some((c) => isLeafType(c.type)) ? live.filter((c) => !isLeafType(c.type)) : live;
@@ -939,10 +875,8 @@ export function selectRowChildren(node: CardNode): readonly CardNode[] {
 
 /**
  * Rows of the Cards tree (spec 05-shell §2.3): the root (always expanded, no chevron) and every
- * child of an expanded row, in order. Only expanded rows are built (spec 05-shell §10). Bin items
- * are no rows: they show only in their bin's view (spec 05-shell §4.6, §4.7). Leaf cards are no
- * rows (spec 05-shell §2.10): a card whose children are all leaves has no chevron, and set sizes
- * count the rows only.
+ * child of an expanded row, in order. A card whose children are all leaves has no chevron, and set
+ * sizes count the rows only.
  */
 export function selectVisibleTreeRows(
   tree: CardNode,
@@ -981,10 +915,7 @@ export function selectVisibleTreeRows(
   return rows;
 }
 
-/**
- * Flat rows (level 1) of the first `limit` cards named by `ids` that exist, memoised on
- * (tree, ids).
- */
+/** Flat rows (level 1) of the first `limit` cards of `ids` that exist, memoised on (tree, ids). */
 function flatRows(
   limit = Infinity,
 ): (tree: CardNode, ids: readonly CardId[]) => readonly TreeRow[] {
@@ -1006,20 +937,16 @@ function flatRows(
   };
 }
 
-/** Recent cards the panel lists (spec 05-shell §2.3): the first 5 of `ui.recent`. */
+/** How many of `ui.recent` the panel lists. */
 export const PANEL_RECENT = 5;
 
 const pinnedRows = flatRows();
 const recentRows = flatRows(PANEL_RECENT);
 
-/** The Pinned section's rows, in the user's order (spec 05-shell §2.3). */
 export function selectPinnedRows(state: WorkspaceState): readonly TreeRow[] {
   return pinnedRows(state.tree, state.ui.pinned);
 }
 
-/**
- * The Recent section's rows: the first `PANEL_RECENT` of `ui.recent` (spec 05-shell §2.3, §2.9).
- */
 export function selectRecentRows(state: WorkspaceState): readonly TreeRow[] {
   return recentRows(state.tree, state.ui.recent);
 }
