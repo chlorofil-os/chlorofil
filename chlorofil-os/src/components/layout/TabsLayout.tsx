@@ -1,7 +1,6 @@
 /**
- * The `tabs` layout (spec 03-views §3.1, 10-shell-conformance §3.6, plan decisions 245–247):
- * a tablist strip with roving tabindex, close buttons and "+N" overflow, and the active
- * child's full view (or thumbnail if leaf) in the tabpanel.
+ * The `tabs` layout (spec 03-views §3.1): a tablist strip with a roving tabindex and "+N" overflow,
+ * and the active child's full view (a leaf's thumbnail) in the tabpanel.
  */
 import { type KeyboardEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
@@ -60,8 +59,8 @@ interface TabsLayoutProps {
 const selectTree = (state: WorkspaceState) => state.tree;
 
 /**
- * The tabs layout component: on the stage a card-framed strip and panel; in a dock card the
- * dock's frame holds it, and one docked card shows without a strip.
+ * On the stage a card-framed strip and panel; in a dock card the dock's frame holds it, and one
+ * docked card shows without a strip.
  */
 export function TabsLayout({ ownerId, spec, actions }: TabsLayoutProps) {
   const tree = useWorkspace(selectTree);
@@ -294,10 +293,8 @@ interface TabTileProps {
 }
 
 /**
- * One tab tile (DS §3.12): its card menu is the shown card's (spec 05-shell §3.1: right-click,
- * Shift+F10 / ContextMenu, long-press), the docked card X for a dock tab. A drag source and drop
- * target for the child (the dock: the link) as a thumbnail is (spec 03-views §3.1, §4): its edges
- * reorder the strip by `orderKey`.
+ * One tab: its card menu is the shown card's (the docked card's for a dock tab). A drag source and
+ * drop target for the child (in the dock: the link), as a thumbnail is.
  */
 function TabTile({ tab, id, panelId, number, actions, onActivate, onClose }: TabTileProps) {
   const Icon = typeIconFor(tab.targetNode);

@@ -51,24 +51,16 @@ interface CardLayoutProps {
   readonly spec: LayoutSpec;
   readonly actions: CardActions;
   /**
-   * The tiles of a grid (the non-leaf items), drawn by the host (the stage's or the dock's grid);
-   * absent = a plain grid of thumbnails.
+   * The tiles of a grid (the non-leaf items), drawn by the host; absent = a plain grid of
+   * thumbnails.
    */
   readonly renderTiles?: (nodes: readonly CardNode[]) => ReactNode;
 }
 
 /**
- * A shell-owned layout of a set of cards (spec 03-views §3, decision 154), what `ctx.mountLayout`
- * renders in the React shell: the items of the spec (`layoutSource`), as a grid of thumbnails
- * (leaf cards as rows under it, decision 156; a bin's items captioned with their facts, decision
- * 198), every item as an icon cell (decision 209), list rows, a table, a board, a calendar, a
- * timeline or a canvas (decision 254). Above them, while some of its items are selected, the bulk
- * bar (spec 03-views §3.3).
- * Ctrl/Cmd- and Shift-clicks on any item — row, tile, icon cell, board tile, calendar item,
- * timeline bar — select before the item sees them (decision 201), in the layout's drawn order
- * (`layoutOrder`).
- * Rules and models are shell-common's (`layouts.ts`, `selection.ts`), shared with the Web
- * Components shell.
+ * A shell-owned layout of a set of cards (spec 03-views §3), what `ctx.mountLayout` renders in the
+ * React shell. While some of its items are selected, the bulk bar shows above them. Ctrl/Cmd- and
+ * Shift-clicks on any item select before the item sees them, in the layout's drawn order.
  */
 export function CardLayout({ ownerId, spec, actions, renderTiles }: CardLayoutProps) {
   const state = useWorkspace(selectState);
@@ -253,8 +245,8 @@ export function CardLayout({ ownerId, spec, actions, renderTiles }: CardLayoutPr
 }
 
 /**
- * A bin item's tile in a grid (decision 198): the thumbnail at 1×2 (bins keep uniform tiles), with
- * the item's facts (`binDetails`) as a caption under it, its full text the tooltip.
+ * A bin item's tile in a grid: the thumbnail with the item's facts as a caption under it, its full
+ * text the tooltip. Bins keep uniform tiles.
  */
 function BinTile({
   state,
@@ -282,7 +274,6 @@ function BinTile({
   );
 }
 
-/** A group header and its items (spec 03-views §3.1 `group`). */
 function Group({
   state,
   group,
@@ -301,8 +292,8 @@ function Group({
 }
 
 /**
- * The bulk bar (spec 03-views §3.3, 05-shell §4.10): the count (a polite live line) and the bulk
- * items, each one registry call with the selection; a refused item is disabled with its reason.
+ * The count (a polite live line) and the bulk items, each one registry call with the selection; a
+ * refused item is disabled with its reason.
  */
 function BulkBar({
   state,

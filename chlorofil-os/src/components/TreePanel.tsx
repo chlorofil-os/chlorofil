@@ -40,7 +40,7 @@ export type RowMenuHandler = (id: CardId, row: HTMLElement, at?: { x: number; y:
 
 interface NavTreeProps {
   readonly id: string;
-  /** "Pinned", "Recent" or "Cards": the tree's accessible name (spec 05-shell §2.3). */
+  /** The tree's accessible name. */
   readonly label: string;
   readonly rows: readonly TreeRow[];
   /** The whole workspace tree, for the rows' home-path tooltips. */
@@ -48,21 +48,16 @@ interface NavTreeProps {
   readonly focusId: CardId;
   readonly onActivate: (id: CardId) => void;
   readonly onMenu: RowMenuHandler;
-  /** Cards only: chevron and Right / Left (`ui.tree.setExpanded`). */
+  /** Cards only: chevron and Right / Left. */
   readonly onToggle?: (id: CardId, expanded: boolean) => void;
-  /** Pinned only: Alt+Shift+↑/↓ (`ui.pins.move`). */
+  /** Pinned only: Alt+Shift+↑/↓. */
   readonly onMovePin?: (id: CardId, offset: -1 | 1) => void;
-  /**
-   * Pinned only: the suffix of a row whose card is in a bin ("In trash" / "Archived", spec 05-shell
-   * §2.3, §4.7).
-   */
+  /** Pinned only: the suffix of a row whose card is in a bin. */
   readonly inTrashLabel?: string;
   readonly inArchiveLabel?: string;
   /**
-   * Cards only (spec 05-shell §2.3, decision 157): the tree is multi-selectable; `selection` is the
-   * shell selection, `onSelect` toggles (Ctrl/Cmd+click, Space) or extends (Shift+click) it among
-   * the siblings of one parent, and `onExtend` extends it to the sibling `step` away (Shift+↑/↓),
-   * calling `moveTo` with that row first.
+   * Cards only: makes the tree multi-selectable among the siblings of one parent. `onExtend`
+   * extends the selection to the sibling `step` away, calling `moveTo` with that row first.
    */
   readonly selection?: readonly CardId[];
   readonly onSelect?: (id: CardId, gesture: SelectGesture) => void;
@@ -76,13 +71,10 @@ function rowElement(list: HTMLElement | null, id: CardId): HTMLElement | null {
 const plain = (e: KeyboardEvent) => !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
 
 /**
- * One navigation panel tree (spec 05-shell §2.3, WAI-ARIA APG tree view, single-select): Pinned,
- * Recent (flat) or Cards (the hierarchy). One tab stop with a roving tabindex: the last active row,
- * initially the focused card's row, else the first. The highlight (`aria-current="page"`) is
- * derived from `focusId` only. Rows show the type icon and title, never a display number. A row not
- * shown hands the tab stop to its nearest shown ancestor; the focused card's row auto-reveals (spec
- * 05-shell §2.3). Plain keys are consumed (spec 05-shell §2.4 rule 1); other chords are left to the
- * shell (spec 05-shell §2.6).
+ * One navigation panel tree (spec 05-shell §2.3, WAI-ARIA APG tree view): Pinned, Recent (flat) or
+ * Cards (the hierarchy). One tab stop with a roving tabindex, initially the focused card's row; a
+ * row not shown hands it to its nearest shown ancestor. The keys it handles are consumed; other
+ * chords are left to the shell.
  */
 export function NavTree({
   id,
@@ -178,7 +170,7 @@ export function NavTree({
 interface NavRowProps {
   row: TreeRow;
   homePath: string;
-  /** The "In trash" suffix of a pinned card in trash: its row is muted. */
+  /** The bin suffix of a pinned card in the trash or the archive: its row is muted. */
   inTrash: string | undefined;
   current: boolean;
   tabbable: boolean;
@@ -192,11 +184,7 @@ interface NavRowProps {
   onMenu: RowMenuHandler;
 }
 
-/**
- * 32px rows, 44px on coarse pointers (spec 05-shell §2.3, §2.8). The chevron and the `⋮` card-menu
- * affordance are pointer-only and hidden from the accessibility tree; the `⋮` shows on hover,
- * never on devices without hover (spec 05-shell §2.3).
- */
+/** The chevron and the `⋮` are pointer-only and hidden from the accessibility tree. */
 const NavRow = memo(function NavRow({
   row,
   homePath,
@@ -285,7 +273,6 @@ const NavRow = memo(function NavRow({
   );
 });
 
-/** A row's summary badge (spec 05-shell §4.11), at the end of the row. */
 function RowBadge({ cardId }: { cardId: CardId }) {
   const summary = useWorkspace((state: WorkspaceState) => selectSummary(state.tree, cardId));
   return <SummaryBadge summary={summary} />;

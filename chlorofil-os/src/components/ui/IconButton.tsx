@@ -4,13 +4,9 @@ import { TIP_ATTR } from "@/core";
 import { cn } from "@/lib/cn";
 import { iconButton, iconButtonPad } from "@/shell-common/classes";
 
-/** The icon set is lucide-react (the only icon dependency). */
 export type IconComponent = LucideIcon;
 
-/**
- * `xs` (24px) is the thumbnail-header toolbar only: 288px tiles cannot fit 28px buttons (spec
- * 02-card-types §1).
- */
+/** `xs` (24px) is for thumbnail headers: 288px tiles cannot fit 28px buttons. */
 type Size = "xs" | "sm" | "md";
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
@@ -18,8 +14,8 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   label: string;
   size?: Size;
   /**
-   * Set: the button is disabled for now, and this is why (a `canCall` string). It is the themed
-   * tooltip after the label and the `aria-description` (decision 67).
+   * Set: the button is disabled for now, and this is why. It shows in the tooltip after the label
+   * and is the `aria-description`.
    */
   disabledReason?: string | null | undefined;
 }
@@ -32,9 +28,7 @@ const ICON_PX: Record<Size, number> = {
 
 /**
  * Disabled is `aria-disabled`, not the native attribute: the button stays in the tab order, so
- * keyboard and screen-reader users reach it and its reason (decision 67), and clicks and keys do
- * nothing (as disabled menu items, `Menu.tsx`). Its tooltip is the shell's themed one
- * (`data-chlorofil-tip`, spec 05-shell §6.4), not a native `title`.
+ * keyboard and screen-reader users reach it and its reason, and clicks and keys do nothing.
  */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   {

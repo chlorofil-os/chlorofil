@@ -10,10 +10,9 @@ import { createPickerController } from "@/shell-common/pickerController";
 import type { PickerRequest } from "@/shell-common/tools/ui";
 
 /**
- * The Move picker (spec 05-shell §4.5; pickerController.ts), the touch and keyboard path for
- * moving, copying and linking a card: the Move / Copy toggle (a radio group; none in link mode), a
- * filter field (APG combobox, which keeps the focus) and every card as an indented tree. A lit
- * disabled row shows its reason inline, and choosing it puts the reason in the dialog's live line.
+ * The Move picker (spec 05-shell §4.5), the touch and keyboard path for moving, copying and linking
+ * a card. The filter keeps the focus; a lit disabled row shows its reason, and choosing it puts the
+ * reason in the dialog's live line.
  */
 export function MovePicker({
   shell,

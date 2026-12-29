@@ -70,8 +70,7 @@ import { tileSpanCell } from "@/shell-common/tiles";
 
 /**
  * A lazy view's module, awaited once per loader and shared by every card of the type; a failed load
- * is reported as card `id`'s at `size`, and starts again when `attempt` changes (Reload card,
- * rule 5).
+ * is reported as card `id`'s at `size`, and starts again when `attempt` changes.
  */
 function useView<C>(
   lazy: Lazy<CardView<C>> | undefined,
@@ -118,36 +117,30 @@ function useView<C>(
 
 interface CardViewHostProps {
   readonly node: CardNode;
-  /**
-   * `settings` mounts the type's `views.settings` (its worded one, if any) with a full context
-   * (spec 05-shell §4.4).
-   */
+  /** `settings` mounts the type's `views.settings` with a full context. */
   readonly size: HostSize | "settings";
   /**
-   * The shell's layout of a set of cards (spec 03-views §3), for `ctx.mountLayout` and
-   * `ctx.mountChildGrid` (a grid of the children); absent = the view's layouts render nothing.
+   * The shell's layout of a set of cards, for `ctx.mountLayout` and `ctx.mountChildGrid`; absent =
+   * the view's layouts render nothing.
    */
   readonly renderLayout?: (spec: LayoutSpec) => ReactNode;
   /** The shell's child icons, for `ctx.mountChildIcons`; `tile` the view's latest `ctx.tile`. */
   readonly renderChildIcons?: (tile: TileBox | undefined) => ReactNode;
   /**
-   * A thumbnail in a tile frame: its resolved span (decision 215); the view's `ctx.tile` carries
-   * it with the measured view box. Absent = no `ctx.tile`.
+   * A thumbnail in a tile frame: its resolved span, which the view's `ctx.tile` carries with the
+   * measured view box. Absent = no `ctx.tile`.
    */
   readonly tile?: ResolvedTile;
-  /** Full size: the type's `recommendedActions` above the view, unless it opts out (DS §3.9). */
+  /** Full size: the type's `recommendedActions` with the view, unless it opts out. */
   readonly recommended?: boolean;
-  /** The render-failure wording (spec 05-shell §1.2 `strings`). */
   readonly strings: ShellStrings;
 }
 
 /**
- * The one component that owns a card view's container (spec 03-views §1): resolves the view (or
- * shows why there is none, `ViewNotice`), runs the shared mount loop (`mountCardView`) from a
- * layout effect and shows "This card failed to render" with Reload card when it throws (rule 5).
- * The loop mounts, updates and unmounts in microtasks after React's commits, never during one, so
- * a view's own framework (a `fromReact` root) can render synchronously. What the view asks the
- * shell to draw is portalled into the element it hands over.
+ * The one component that owns a card view's container (spec 03-views §1). The shared mount loop
+ * mounts, updates and unmounts in microtasks after React's commits, never during one, so a view's
+ * own framework (a `fromReact` root) can render synchronously. What the view asks the shell to draw
+ * is portalled into the element it hands over.
  */
 export function CardViewHost({ node, size, recommended, ...rest }: CardViewHostProps) {
   const { strings } = rest;
@@ -181,12 +174,9 @@ export function CardViewHost({ node, size, recommended, ...rest }: CardViewHostP
 const NO_CHILDREN: Disposable = { unmount: () => undefined };
 
 /**
- * A type's own icon view (spec 02-card-types §2.1 `views.icon`, spec 03-views §1) inside the icon
- * tile, through the same mount loop as the other sizes, into a container `data-size="icon"` with
- * the classes of the shell's default icon (`className`). `fallback`, the shell's default icon,
- * shows instead when the type has no icon view, while a lazy one loads, and in place of one that
- * fails: the 72px cell has no room for the render-failure message (rule 5); the failure still
- * reaches `onError`.
+ * A type's own icon view inside the icon tile. `fallback`, the shell's default icon, shows instead
+ * when the type has no icon view, while a lazy one loads, and in place of one that fails: the 72px
+ * cell has no room for the render-failure message; the failure still reaches `onError`.
  */
 export function IconViewHost({
   node,
@@ -439,11 +429,9 @@ function MountedView<S extends HostSize>({
 }
 
 /**
- * Recommended actions (DS §3.9) as buttons, the first primary unless it says otherwise, wrapping;
- * each runs its `onClick`, or makes its `tool` call with caller `ui`. `empty`: centred under the
- * view's empty-state copy. `strip`: at the top of a populated full view, with a dismiss button
- * (`ui.actions.dismiss`, kept per card in `ui`). A refused action shows its reason (in the app's
- * words, `strings.refusals`) in a polite live line under them.
+ * Recommended actions as buttons. `empty`: centred under the view's empty-state copy. `strip`: at
+ * the top of a populated full view, with a dismiss button (kept per card in `ui`). A refused action
+ * shows its reason in a polite live line under them.
  */
 function RecommendedActions({
   ctx,
@@ -510,7 +498,6 @@ function RecommendedActions({
   );
 }
 
-/** `strings.renderFailed`, the message, and `strings.reload` (a fresh mount). */
 function RenderFailure({
   error,
   strings,

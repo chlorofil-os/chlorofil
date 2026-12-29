@@ -68,14 +68,14 @@ interface MenuProps {
   /** Element placement: under the anchor, start- or end-aligned. */
   readonly align?: "start" | "end" | undefined;
   readonly initialFocus?: "first" | "last";
-  /** Focused on open instead: the item with this key (the picked value, spec 03-views §1.7). */
+  /** Focused on open instead: the item with this key (the picked value). */
   readonly initialKey?: string | undefined;
   readonly describedBy?: string | undefined;
-  /** The popup's max-height utility; default 60vh (spec 05-shell §3). */
+  /** The popup's max-height utility; default 60vh. */
   readonly heightClass?: string | undefined;
   /**
-   * Under an element: as tall as the room below it allows (`menuFitBelow`) instead of
-   * `heightClass`, so a long menu opens whole (the workspace menu, spec 05-shell §1.2).
+   * Under an element: as tall as the room below it allows instead of `heightClass`, so a long menu
+   * opens whole.
    */
   readonly fitBelow?: boolean | undefined;
   /** Never "outside": the opener, whose own click toggles the menu. */
@@ -83,28 +83,21 @@ interface MenuProps {
   /** Called with the reason; the menu is unmounted by its owner. */
   readonly onClose: (reason: MenuCloseReason) => void;
   /**
-   * Focus after Escape, and before a chosen item runs (so the item can move it on): the opener
-   * by default (spec 05-shell §3 "Focus return").
+   * Focus after Escape, and before a chosen item runs (so the item can move it on); default the
+   * opener.
    */
   readonly returnFocus?: () => void;
-  /** Appended last to the popup's classes (spec 05-shell §9; precedence: `cn`). */
+  /** Appended last to the popup's classes. */
   readonly className?: string | undefined;
   /** Set on a submenu: its parent menu's id; placed beside `anchor` (the item), Left closes it. */
   readonly submenuOf?: string | undefined;
 }
 
 /**
- * A menu (WAI-ARIA APG menu pattern, spec 05-shell §3.2): the card menu, the workspace menu and
- * the crumb menus. A manual popover in the top layer (decision 184), portalled to `<body>`, or into
- * the open modal dialog holding its anchor (`modalOf`): under an element by CSS anchor positioning
- * (`menuAnchored`: flips above near the viewport's bottom and to the other side near its edge),
- * at a pointer by coordinates clamped 8px inside the viewport; at most 60vh tall, then scrolls. It
- * fades in, and on close leaves an exit copy that fades out (shell-common/overlays.ts); opening
- * removes any copy still fading.
- * Up/Down wrap, Home/End, type-ahead, Enter/Space choose and close, Escape closes and is consumed
- * (spec 05-shell §2.4 rule 3), Tab closes and moves on, a pointer-down outside closes and is not
- * swallowed. An item with a `submenu` opens it as a nested `Menu` beside the item (Enter, Space,
- * Right, a click); a pointer move onto another item or a keyboard move in this menu closes it.
+ * A menu (WAI-ARIA APG menu pattern, spec 05-shell §3.2). A manual popover in the top layer,
+ * portalled to `<body>`, or into the open modal dialog holding its anchor. On close it leaves an
+ * exit copy that fades out; opening removes any copy still fading. Escape is consumed, so the shell
+ * does not also act on it; a pointer-down outside closes the menu and is not swallowed.
  */
 export function Menu({
   id,
@@ -365,7 +358,6 @@ function MenuItem({
   );
 }
 
-/** What a menu button's trigger element must carry (APG menu button). */
 interface MenuTriggerProps {
   readonly ref: RefObject<HTMLButtonElement>;
   readonly "aria-haspopup": "menu";
@@ -383,13 +375,12 @@ interface MenuButtonProps {
   readonly align?: "start" | "end";
   readonly describedBy?: string | undefined;
   readonly heightClass?: string;
-  /** The popup's `fitBelow`. */
   readonly fitBelow?: boolean;
   /** Appended last to the popup's classes. */
   readonly className?: string;
   /**
    * Runs when a click or Down / Up would open the menu; true = it acted instead and the menu stays
-   * closed (Plus with one addable type adds it directly, spec 05-shell §4.2).
+   * closed (Plus with one addable type).
    */
   readonly activate?: () => boolean;
   /** Renders the trigger; spread the props onto a `<button>` (or `IconButton`). */
@@ -397,9 +388,8 @@ interface MenuButtonProps {
 }
 
 /**
- * Menu button (APG): Enter, Space or Down opens the menu on its first item, Up on its last; a
- * click toggles it, unless `activate` acts instead. Closing without choosing returns focus to the
- * button.
+ * Menu button (APG): Enter, Space or Down opens the menu on its first item, Up on its last; a click
+ * toggles it.
  */
 export function MenuButton({
   menuLabel,

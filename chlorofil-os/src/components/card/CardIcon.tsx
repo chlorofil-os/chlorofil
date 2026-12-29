@@ -37,10 +37,8 @@ import { useChildOpener } from "./useChildOpener";
 const ICON_VIEW_BOX = "flex w-full flex-col items-center gap-1.5";
 
 /**
- * The icons of a thumbnail's children: grandchildren of the focused card (spec 02-card-types §1);
- * leaf cards are no icon tiles (decision 156). The cells that fit the tile (`iconGridFit` of its
- * `ctx.tile`; without one, two rows for the tile's `size`); or, as the parent's type's
- * `childPreview` says (decision 189), the `list` rows or `table` rows that fit.
+ * The icons of a thumbnail's children, leaf cards left out: as many as fit the tile, or the `list`
+ * or `table` rows the type's `childPreview` asks for.
  */
 export function IconGrid({
   parent,
@@ -87,9 +85,8 @@ export function IconGrid({
 }
 
 /**
- * An item of the `icons` layout (spec 03-views §3.1, decision 209): the child icon of a thumbnail,
- * drawn on the stage, its Open button the layout item (`data-layout-item`, so a reveal finds it),
- * its cell `data-selected` while its card is in the multi-selection (decision 201).
+ * An item of the `icons` layout (spec 03-views §3.1): its Open button is the layout item, so a
+ * reveal finds it.
  */
 export function LayoutIcon({
   node,
@@ -104,12 +101,7 @@ export function LayoutIcon({
   return <CardIcon node={node} number={number} actions={actions} selected={selected} />;
 }
 
-/**
- * The whole tile is the one Open button (spec 05-shell §6.1), a single tab stop; the corner glyph
- * (`chrome.openGlyph`) is decorative. Inside it the type's own icon view or the shell's default
- * icon. The docked card's icon is a drop target only: a drag started on it is cancelled rather than
- * dragging the parent's tile (spec 03-views §4).
- */
+/** The whole tile is the one Open button, a single tab stop; the corner glyph is decorative. */
 function CardIcon({
   node,
   number,

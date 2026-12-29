@@ -5,8 +5,7 @@ import { cn } from "@/lib/cn";
 import { tileNumber } from "@/shell-common/classes";
 
 /**
- * A card's type icon, number and summary badge (spec 05-shell §4.11), leading its thumbnail bar and
- * its full title bar: the outline number, or on a tile the subtle one (`tileNumber`, decision 181).
+ * A card's type icon, number and summary badge, leading its thumbnail bar and its full title bar.
  */
 export function CardLeading({
   Icon,
@@ -27,7 +26,7 @@ export function CardLeading({
   uid?: string | undefined;
   /** The tile's subtle, tabular number instead of the outline badge. */
   subtle?: boolean;
-  /** The icon in the `danger` tone (the trash's drop highlight, DS §3.11). */
+  /** The icon in the `danger` tone (the trash's drop highlight). */
   danger?: boolean;
 }) {
   return (

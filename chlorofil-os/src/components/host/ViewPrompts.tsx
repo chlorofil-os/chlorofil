@@ -1,8 +1,4 @@
-/**
- * The React shell's `ctx.confirm` and `ctx.pick` for one view mount (spec 03-views §1.7, decision
- * 195): the shared prompt slots (shell-common/viewPrompts.ts) drawn with the shell's own
- * `ConfirmDialog` and `Menu`.
- */
+/** `ctx.confirm` and `ctx.pick` for one view mount (spec 03-views §1.7). */
 import { type ReactNode, useCallback, useId, useMemo, useState } from "react";
 import type { ConfirmOptions, PickOptions, PickValue } from "@/core";
 import { ConfirmDialog, Menu } from "@/components/ui";
@@ -38,9 +34,8 @@ interface ViewPrompts {
 }
 
 /**
- * The view mount's confirmation (a `ConfirmDialog`: Cancel focused, Escape and the backdrop
- * cancel) and picker (a `Menu` of `menuitemradio` items under the anchor, the selected one checked
- * and focused; Escape, a press outside and Tab answer null). Stable functions for the mount.
+ * The view mount's confirmation and picker. Its functions are stable, so they do not remount the
+ * view.
  */
 export function useViewPrompts(strings: ShellStrings): ViewPrompts {
   const [confirmAsk, setConfirmAsk] = useState<ConfirmAsk | null>(null);

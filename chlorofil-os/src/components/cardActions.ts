@@ -2,13 +2,10 @@ import type { CardActions as SharedCardActions } from "@/shell-common/cardAction
 import type { CardMenuRequest as SharedCardMenuRequest } from "@/shell-common/menuController";
 
 /**
- * The interface between a card's tiles and the shell (spec 05-shell §4.1, §3): the card actions'
- * controller (shell-common/cardActionsController.ts) with the React shell's elements as openers. A
+ * The interface between a card's tiles and the shell, with the React shell's elements as openers. A
  * `.ts` module, so components/card/*.tsx export components only (fast refresh).
  */
 
-/** An open card menu (spec 05-shell §3) whose opener is an element of the page. */
 export type CardMenuRequest = SharedCardMenuRequest<HTMLElement>;
 
-/** What a card can ask the shell to do (shell-common/cardActionsController.ts `CardActions`). */
 export type CardActions = SharedCardActions<HTMLElement>;

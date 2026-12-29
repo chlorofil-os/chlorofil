@@ -107,8 +107,8 @@ function useDropTarget(state: WorkspaceState, options: CardLayoutOptions | undef
 }
 
 /**
- * A board item's tile (decision 211): one column (a lane is one tile wide) of the rows the board
- * gives it, 2 unless the mount's `tiles.scope.layouts` names `board`.
+ * A board item's tile, one column wide as a lane is: 2 rows unless the mount's
+ * `tiles.scope.layouts` names `board`.
  */
 function BoardTile({
   state,
@@ -134,11 +134,10 @@ function BoardTile({
 }
 
 /**
- * The `board` layout (spec 03-views §3.1, §3.2): a lane per value of `by` (the `lanes` order, else
- * the values found), the cards without one in "None"; each item a thumbnail tile. Dropping a tile
- * on another lane calls its type's `dropAction` with `{ value }` (no-drop while `checkCall`
- * refuses); a refusal at the call leaves the card where it was and posts a notice. Reordering
- * within a lane is not offered: drops inside the board never reach the tiles' own reorder.
+ * The `board` layout (spec 03-views §3.1, §3.2). Dropping a tile on another lane calls its type's
+ * `dropAction` with `{ value }`; a refusal at the call leaves the card where it was and posts a
+ * notice. Reordering within a lane is not offered: drops inside the board never reach the tiles'
+ * own reorder.
  */
 export function LayoutBoard({
   state,
@@ -187,10 +186,9 @@ export function LayoutBoard({
 }
 
 /**
- * The `calendar` layout (spec 03-views §3.1): a row of weekday column headers, then the month
- * (Monday first) with each card's icon tile on the day of its `date`, three a day then "+N more";
- * today's date filled; previous and next month; cards without a date are counted under it. A
- * day is a drop target calling `dropAction` with the ISO date.
+ * The `calendar` layout (spec 03-views §3.1): the month, Monday first, each card on the day of its
+ * `date`, three a day then "+N more". A day is a drop target calling `dropAction` with the ISO
+ * date.
  */
 export function LayoutCalendar({
   state,
@@ -201,7 +199,6 @@ export function LayoutCalendar({
 }: {
   state: WorkspaceState;
   items: readonly LayoutItem[];
-  /** The selected items (spec 03-views §3.3): drawn `data-selected`. */
   selected: readonly CardId[];
   options: CardLayoutOptions | undefined;
   actions: CardActions;
@@ -291,9 +288,8 @@ export function LayoutCalendar({
 }
 
 /**
- * The `timeline` layout (spec 03-views §3.1): a row per card with a `start`, its bar from `start`
- * to `end` (one day without an `end`) placed in the range of all bars; cards without a start are
- * counted under it.
+ * The `timeline` layout (spec 03-views §3.1): a bar per card from `start` to `end` (one day without
+ * an `end`), placed in the range of all bars; cards without a start are counted under it.
  */
 export function LayoutTimeline({
   state,
@@ -304,7 +300,6 @@ export function LayoutTimeline({
 }: {
   state: WorkspaceState;
   items: readonly LayoutItem[];
-  /** The selected items (spec 03-views §3.3): drawn `data-selected`. */
   selected: readonly CardId[];
   options: CardLayoutOptions | undefined;
   actions: CardActions;

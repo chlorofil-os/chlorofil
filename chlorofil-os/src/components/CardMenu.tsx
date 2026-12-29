@@ -16,7 +16,7 @@ interface CardMenuProps {
   readonly request: CardMenuRequest;
   readonly actions: CardActions;
   readonly onClose: () => void;
-  /** Focus when the opener is gone or cannot take focus (the stage H1, spec 05-shell §3). */
+  /** Focus when the opener is gone or cannot take focus (the stage H1). */
   readonly fallbackFocus: () => void;
 }
 
@@ -25,11 +25,7 @@ const selectDocked = (state: WorkspaceState) => state.ui.dockedCardId ?? null;
 const selectBottomDocked = (state: WorkspaceState) => state.ui.bottomDockedCardId ?? null;
 const selectSelection = (state: WorkspaceState) => state.ui.selection;
 
-/**
- * The card menu (spec 05-shell §3): its model from the menus' controller
- * (shell-common/menuController.ts `cardMenuModel`, shared with the Web Components shell), drawn by
- * the shared `Menu`.
- */
+/** The card menu (spec 05-shell §3). */
 export function CardMenu({ request, actions, onClose, fallbackFocus }: CardMenuProps) {
   useWorkspaceTree();
   useFocusId();

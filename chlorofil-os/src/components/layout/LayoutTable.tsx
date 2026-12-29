@@ -36,12 +36,9 @@ import { cn } from "@/lib/cn";
 import type { LayoutSelection } from "./selection";
 
 /**
- * The `table` layout (spec 03-views §3.1, §3.2): a header button per column sorts by it (ascending,
- * then descending, then the source's order); a row per item, the title cell its Open button; a
- * cell with an editor (a column's `edit` action, or a runtime field) edits inline and commits on
- * change (select, checkbox) or Enter / blur, one registry call; a refusal posts a notice. A bin's
- * fact columns (decision 198) are read-only text. Rows
- * are multi-selectable (spec 03-views §3.3) and carry the card menu.
+ * The `table` layout (spec 03-views §3.1, §3.2). A cell with an editor (a column's `edit` action,
+ * or a runtime field) edits inline, each commit one registry call; a refusal posts a notice. A
+ * bin's fact columns are read-only text.
  */
 export function LayoutTable({
   state,
@@ -203,7 +200,7 @@ function TableRow({
   );
 }
 
-/** A cell's inline editor: commits only a value that differs from the cell's. */
+/** Commits only a value that differs from the cell's. */
 function CellInput({
   editor,
   value,

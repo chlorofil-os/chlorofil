@@ -13,12 +13,8 @@ import type { LayoutItem } from "@/shell-common/layouts";
 import type { LayoutSelection } from "./selection";
 
 /**
- * `list` rows and leaf rows (spec 03-views §3.1, decision 156): one row per item — type icon, title
- * (its Open button, `workspace.nav.focus`), badge, the summary line, or for a leaf its thumbnail
- * view embedded in the row frame, the location for a query's matches and a bin item's facts
- * (`binDetails`, decision 198) — in a multi-selectable
- * listbox (spec 03-views §3.3). Each row is a shell frame (`data-chlorofil-card`) with the card
- * menu (`⋮`, right-click, Shift+F10, long-press).
+ * `list` rows and leaf rows (spec 03-views §3.1) in a multi-selectable listbox. A leaf's row embeds
+ * its thumbnail view in place of the summary line.
  */
 export function LayoutRows({
   items,
@@ -31,7 +27,7 @@ export function LayoutRows({
   label: string;
   actions: CardActions;
   selection: LayoutSelection;
-  /** The items are a query's matches: rows show their location and carry `data-query-item`. */
+  /** The items are a query's matches: rows show their location. */
   query: boolean;
 }) {
   return (
