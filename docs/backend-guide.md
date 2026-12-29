@@ -12,23 +12,9 @@ client (`HttpStorageAdapter` in the core), but no production backend.
 
 ## Levels
 
-A backend implements a subset and advertises it in `GET /capabilities`. Operations of a level it
-does not advertise answer 501. Every operation in `openapi.yaml` carries its level as
-`x-chlorofil-level`.
-
-| Level | Needs | Operations | What the client does with it |
-| --- | --- | --- | --- |
-| L0 Document | | `GET /capabilities`; `GET` / `PUT /workspaces/{ws}/document` with `ETag`, `If-Match`, 412 | loads and saves the whole workspace; polls with `If-None-Match` |
-| L1 Tree | L0 | workspaces list, create, get, delete; card get, create, merge-patch, delete, move; `GET /workspaces/{ws}/schemas` | per-card REST for tools and partial reads; more than one workspace |
-| L2 Sync | L1 | `GET /workspaces/{ws}/sync/pull`, `POST /workspaces/{ws}/sync/push` | outbox, checkpoint pull, per-card conflicts |
-| L3 Stream | L2 | `GET /workspaces/{ws}/sync/stream` (SSE) | live updates, resume by `Last-Event-ID` |
-| L4 Share | L1 | grants, link tokens, `GET /workspaces/{ws}/cards/{id}/permissions` | the Share dialog; roles |
-| L5 Blobs | L0 | `POST /workspaces/{ws}/blobs`; `GET` / `DELETE /workspaces/{ws}/blobs/{blobId}` | `file` cards: upload, download, delete on purge |
-
-Optional features at any level, each a flag under `features` in the capabilities: `schemasWrite`,
-`export`, `import`, `importAsync`, `streamTicket`, `assistant`, `activity`, `notifications`,
-`history`, `directoryEvents`, `tenantCreate`. What each needs is in
-[contract/README.md](../contract/README.md#levels).
+A backend implements a subset of the levels L0 Document, L1 Tree, L2 Sync, L3 Stream, L4 Share and
+L5 Blobs, and optional features, and advertises them in `GET /capabilities`. What each needs and what
+the client does with it: [contract/README.md](../contract/README.md#levels).
 
 ## The smallest backend: L0
 
@@ -98,13 +84,6 @@ generators and the implementation notes the schema cannot express (sibling sort 
 `checkpoint` rules, mutation replay, SSE under PHP-FPM) are in
 [contract/README.md](../contract/README.md#conformance-backend-implementers).
 
-## Work on the client without a backend
-
-The contract fake keeps state in memory and implements every level and feature:
-`node contract/fake/server.mjs --port 4011 --levels L0,L1,L2,L3` (its header comment lists the
-options: `--levels`, `--features`, `--auth bearer`, limits). The browser suites run against it.
-It is a test double, not a reference backend.
-
 ## Iframe app cards
 
 Third-party app cards run in a sandboxed iframe. With the mount option `sandboxOrigin`, they run
@@ -112,12 +91,6 @@ in the sandbox proxy served from that origin at `/sandbox-proxy.html` (the file 
 `@chlorofil-os/core/sandbox-proxy.html`); without it, in an opaque-origin
 `sandbox="allow-scripts"` frame ([02-card-types §5.3](../specs/spec/02-card-types.md)). Serve the
 proxy from an origin other than the application's.
-
-## Versioning
-
-The contract is unversioned: no version in the path, headers or bodies, and `info.version` is a
-placeholder. Clients use only the levels and features a backend advertises and ignore unknown
-fields, events and features ([contract/README.md](../contract/README.md#no-versioning)).
 
 ## Assistant attachments
 

@@ -328,7 +328,7 @@ files and names, not line numbers. Paths are relative to `chlorofil-os/src/`.
 - **Where:** `core/audit.ts` (`touchedBy`, `planUndo`, `newestUndoable`, `limitEntries`,
   `mergeEntries`, `parseAuditLog`, `createAuditLog`); `applyRecords` in the reducer
   (`core/tree.ts`); `CardSnapshot` (`core/model.ts`); snapshot builders `core/cardInfo.ts`;
-  persistence `localAuditStorage` and the `audit` option of `createPersistence`
+  persistence `createLocalAuditStorage` and the `audit` option of `createPersistence`
   (`core/browser/storage.ts`).
 - **Why:** [07-commands §7](../specs/spec/07-commands.md). Undo must refuse when a card changed
   since (another tab, sync); comparing current snapshots with `after` is the check. One generic

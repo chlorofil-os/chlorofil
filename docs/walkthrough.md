@@ -36,10 +36,10 @@ card the URL hash names.
 
 1. Dev only: `?reset` deletes every `chlorofil:*` localStorage key; `?workspace=<name>` loads
    `/test/e2e/out/workspaces/<name>.json`, checks it as an import, saves it with an import's UI state and
-   clears the audit log. Both strip the parameter and the hash — `main.tsx` `resetIfAsked`,
+   clears the audit log. Both strip the parameter and the hash — `devParams.ts` `resetIfAsked`,
    `loadWorkspaceIfAsked` ([06-persistence-sync §2.1](../specs/spec/06-persistence-sync.md))
-2. Dev builds: `?maxLoaded=<n>` becomes the mount option `maxLoaded`; the e2e fixture types
-   register after the mount — `main.tsx`, `devParams.ts` `maxLoadedAsked`
+2. Dev builds: the other URL parameters become mount options, e.g. `?maxLoaded=<n>`; the e2e fixture
+   types register after the mount — `main.tsx`, `devParams.ts` `optionsAsked`
 3. Built-in types registered, root type checked (throws if unregistered), `createBoot` made, React
    root rendered in StrictMode — `mount.tsx` `mountChlorofil`, `builtins/register.ts`
    `registerTypesFor` ([09-architecture §5](../specs/spec/09-architecture.md))
@@ -53,12 +53,13 @@ card the URL hash names.
    `shell-common/workspacesBoot.ts` `bootWorkspaces`, `core/browser/storage.ts` `loadWorkspace`,
    `core/browser/workspaces.ts` `createLocalWorkspaceDirectory` ([06-persistence-sync §2.2](../specs/spec/06-persistence-sync.md))
 6. Store, audit log and command registry created; `workspace.*`, template and `card.<type>.*` tools
-   registered; trash purged now and hourly — `shell-common/boot.ts` `createBoot`, `registerTools`,
-   `purgeTrash` ([07-commands](../specs/spec/07-commands.md),
-   [05-shell §4.6](../specs/spec/05-shell.md))
-7. Persistence loop starts (debounced save of workspace + audit log; never writes when
-   `unavailable`) — `state/WorkspaceProvider.tsx` `WorkspaceProvider` → `core/browser/storage.ts`
-   `createPersistence` ([06-persistence-sync §1.1](../specs/spec/06-persistence-sync.md),
+   registered; trash purged now and hourly — `shell-common/workspacesBoot.ts` `bootWorkspaces`,
+   `shell-common/bootParts.ts` `registerTools`, `purgeTrash`
+   ([07-commands](../specs/spec/07-commands.md), [05-shell §4.6](../specs/spec/05-shell.md))
+7. The boot starts the persistence loop before it resolves (debounced save of workspace + audit log;
+   never writes when `unavailable`; decision 267) — `shell-common/workspacesBoot.ts`
+   `bootWorkspaces` → `core/browser/storage.ts` `createPersistence`
+   ([06-persistence-sync §1.1](../specs/spec/06-persistence-sync.md),
    [07-commands §7](../specs/spec/07-commands.md))
 8. Shell starts theme sync and hash sync before first paint (URL hash wins over stored `focusId`),
    registers `ui.*` tools, key controller, inbound/outbound events — `shell/Shell.tsx` `Shell`,
@@ -145,7 +146,8 @@ title is in edit mode.
 6. Reducer builds the node: type from `childTypeOf`, `defaultData()`, `defaultCapabilities`,
    `autoTitle: true`, title from `suggestedTitle`; inserted last unless `index` —
    `core/workspace.ts` `reduce` case `"addChild"`, `core/naming.ts` `suggestedTitle`,
-   `builtins/types.ts` `numberedTitle` ([02-card-types §6](../specs/spec/02-card-types.md))
+   `shell-common/numberedTitle.ts` `numberedTitle`
+   ([02-card-types §6](../specs/spec/02-card-types.md))
 7. Registry records one audit entry and fires `onToolCalled` — `core/commands.ts` `finish`
    ([07-commands §7](../specs/spec/07-commands.md))
 8. Next frame: the new tile is focused and its title enters edit mode (icon, else H1, if no tile);
@@ -288,7 +290,7 @@ view they restore it, delete it for good or empty the trash; expired items vanis
    [07-commands §7](../specs/spec/07-commands.md))
 8. Auto-purge: boot calls `workspace.trash.purge` once after load (saves if it removed anything),
    then every hour via `setInterval`; purge removes trash items whose `binned.at` + `retentionDays`
-   ≤ now (archives never purge) — `shell-common/boot.ts` `purgeTrash` / `PURGE_INTERVAL_MS`,
+   ≤ now (archives never purge) — `shell-common/bootParts.ts` `purgeTrash` / `PURGE_INTERVAL_MS`,
    `core/trash.ts` `expiredItems` ([05-shell §4.6](../specs/spec/05-shell.md))
 9. Announcements: the boot purge via `purgedAnnouncement`, hourly purges, restores and permanent
    deletes via `trashText` in the live region — `shell-common/announceController.ts`
@@ -387,7 +389,7 @@ or "In trash", or "Target deleted" with a "Delete link" action.
    `LinkTarget` ([04-facts-query §6](../specs/spec/04-facts-query.md))
 6. Thumbnail and full view render the three states: target heading + summary + "Open target"; "In
    trash" ("Archived" in an archive) `warning` + `inTrashBody`; "Target deleted" `danger` —
-   `builtins/link.ts` `LinkThumbnail`, `LinkFull`
+   `builtins/link.ts` `linkThumbnail`, `linkFull`
    ([04-facts-query §6](../specs/spec/04-facts-query.md))
 7. Open (tile Maximize2 / Enter / "Open target") focuses the resolved target; for a binned target
    `focus` lands on its bin with `ui.binItem` highlighting it —
@@ -408,7 +410,7 @@ or "In trash", or "Target deleted" with a "Delete link" action.
 **Check:**
 
 - The broken-link Delete lives in the recommended-actions strip above the full view, not inside
-  `LinkFull` itself.
+  `linkFull` itself.
 - A link targeting a link is silently flattened to the final target; `retarget` does not check the
   target exists (shown as broken instead).
 
@@ -448,7 +450,7 @@ shortcut.
 8. The card's rows are generated from `KEYMAP` plus the shell's own chords (Enter/Space, Shift+F10,
    Alt+Shift+↑/↓), grouped Navigation / Editing / Panels, with ⌘ ⌥ ⇧ on Apple; the single-key
    shortcuts checkbox sits above them (`ctx.singleKeys`) — `shell-common/shortcuts.ts`
-   `shortcutSections`, `builtins/shortcuts.ts` `ShortcutsFull`
+   `shortcutSections`, `builtins/shortcuts.ts` `shortcutsFull`
    ([05-shell §5.4](../specs/spec/05-shell.md))
 
 **Check:**
@@ -572,7 +574,7 @@ offer Undo.
    [02-card-types §5.2](../specs/spec/02-card-types.md))
 2. Scope: the card's parent, set as the registry's assistant scope for the turn —
    `core/assistant/loop.ts` `scopeRoot`, `host.setScope` → `builtins/assistantView.ts` `holderFor` →
-   `shell-common/boot.ts` `assistantScope` → `core/callerPolicy.ts` `scopeOf`, `inScope`
+   `shell-common/workspacesBoot.ts` `assistantScope` → `core/callerPolicy.ts` `scopeOf`, `inScope`
    ([08-assistant §3](../specs/spec/08-assistant.md))
 3. Context ≤ 16KB is built from the scope root (describe, path, ≤ 50 children, the stage card when
    it lies inside the scope, the card types) plus `apps`: the app model contexts (`contexts`), then
@@ -849,7 +851,7 @@ good, and exports a query as CSV.
    `core/naming.ts` `suggestedTitle`, `builtins/file.ts` `fileType`
 4. The leaf row shows "name · size"; Settings mounts the full view, which reads the blob through
    `ctx.blobs` for the image preview and Download, and Replace uploads and `setData`s —
-   `core/context.ts` (`blobs`), `builtins/file.ts` `FileFull`
+   `core/context.ts` (`blobs`), `builtins/file.ts` `fileFull`
    ([03-views §1.1](../specs/spec/03-views.md))
 5. Delete for good from the trash: after the commit the purge tools collect the deleted cards' blobs
    (`blobs(data)`, also those their undo entries recorded) that no card left and no other undo entry
