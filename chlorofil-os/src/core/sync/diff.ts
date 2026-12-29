@@ -1,8 +1,8 @@
 /**
- * Card records of sync mode (spec 06-persistence-sync §6) and the tree diff to mutations (spec
- * 06-persistence-sync §7 step 2), pure: no I/O, no browser globals. A record is a card without its
- * children, placed by `parentId` and `orderKey`; the order keys of a tree come from the last
- * records the client knows (`view`), so a single move or insert changes one record.
+ * Card records of sync mode (spec 06-persistence-sync §6) and the tree diff to mutations, pure. A
+ * record is a card without its children, placed by `parentId` and `orderKey`; the order keys of a
+ * tree come from the last records the client knows (`view`), so a single move or insert changes one
+ * record.
  */
 import { isPlainObject } from "../jsonSchema";
 import type { CardCapabilities, CardId, CardNode, CardStamps, BinnedInfo } from "../model";
@@ -12,9 +12,9 @@ import { type CardRecordFlat, sameCard, unflatten } from "./flatten";
 import { orderKeys } from "./orderKey";
 
 /**
- * A live card on the wire (contract `CardRecord` without `rev` and `deleted`). The meta stamps
- * (decision 150) are read-only on the wire: pulled values replace the local ones, a mutation never
- * sends them (`mutationOf`) and they never make a record differ (`sameRecord`).
+ * A live card on the wire (contract `CardRecord` without `rev` and `deleted`). The meta stamps are
+ * read-only on the wire: pulled values replace the local ones, a mutation never sends them and they
+ * never make a record differ.
  */
 export interface WireCard extends CardStamps {
   readonly id: CardId;
@@ -29,9 +29,7 @@ export interface WireCard extends CardStamps {
   readonly binned?: BinnedInfo;
 }
 
-/**
- * A deleted card: the whole subtree goes on the server (spec 06-persistence-sync §6 tombstones).
- */
+/** A deleted card: the whole subtree goes on the server. */
 export interface Tombstone {
   readonly id: CardId;
   readonly deleted: true;
@@ -49,13 +47,13 @@ const cardOf = (record: WireCard) => {
   return { id, parentId, orderKey, type, title, autoTitle, data, capabilities };
 };
 
-/** The optional fields `record` has: never one that is set to undefined. */
+/** Leaves out a field set to undefined. */
 const optionalsOf = ({ tile, binned }: WireCard) => ({
   ...(tile ? { tile } : {}),
   ...(binned ? { binned } : {}),
 });
 
-/** `record` without its `rev`: the live card or tombstone as the client keeps it. */
+/** The live card or tombstone as the client keeps it, without its `rev`. */
 export function wireOf(record: WireWrite): WireWrite {
   if (isTombstone(record)) return { id: record.id, deleted: true };
   const { createdAt, createdBy, updatedAt, updatedBy } = record;
@@ -63,7 +61,7 @@ export function wireOf(record: WireWrite): WireWrite {
   return { ...cardOf(record), ...stamps, ...optionalsOf(record) };
 }
 
-/** What a mutation sends for `record` (contract `CardWrite`): no `rev`, no meta stamps. */
+/** What a mutation sends (contract `CardWrite`): no `rev`, no meta stamps. */
 export function mutationOf(record: WireWrite): Readonly<Record<string, unknown>> {
   if (isTombstone(record)) return { id: record.id, deleted: true };
   return { ...cardOf(record), ...optionalsOf(record) };
@@ -76,7 +74,7 @@ const isBinned = (value: unknown): value is BinnedInfo =>
   Number.isInteger(value["index"]) &&
   typeof value["at"] === "string";
 
-/** A server record (pull, stream, push conflict; contract `CardRecord`), or null when not one. */
+/** A server record (contract `CardRecord`), or null when `raw` is not one. */
 export function parseRecord(raw: unknown): ServerRecord | null {
   if (!isPlainObject(raw)) return null;
   const { id, rev } = raw;
@@ -122,8 +120,8 @@ export function sameRecord(a: WireCard, b: WireCard): boolean {
 
 /**
  * Every card of `tree` as a record, depth-first. A child keeps the order key it has in `view` under
- * the same parent while that key still fits its place; others get new keys (core/sync/orderKey.ts).
- * A record equal to its `view` entry is that entry.
+ * the same parent while that key still fits its place. A record equal to its `view` entry is that
+ * entry.
  */
 export function recordsOf(
   tree: CardNode,
@@ -150,8 +148,8 @@ export function recordsOf(
 
 /**
  * What turns `view` into `next`: created and changed records in tree order (a parent before its
- * children), then a tombstone for each topmost card that is gone (the server deletes its subtree;
- * a card whose parent is not in `view` either, under a synthetic root, counts as topmost).
+ * children), then a tombstone for each topmost card that is gone, since the server deletes its
+ * subtree. A card whose parent is not in `view` either, under a synthetic root, counts as topmost.
  */
 export function changesBetween(
   view: ReadonlyMap<CardId, WireCard>,
@@ -174,7 +172,7 @@ export function changesBetween(
 
 /**
  * The tree of `records` from `"root"`, siblings by (orderKey, id); records whose parent is missing
- * are dropped. Unchanged nodes of `previous` are reused (core/sync/flatten.ts `unflatten`).
+ * are dropped. Unchanged nodes of `previous` are reused.
  */
 export function treeOf(records: Iterable<WireCard>, previous?: CardNode): CardNode | null {
   const groups = new Map<CardId | null, WireCard[]>();

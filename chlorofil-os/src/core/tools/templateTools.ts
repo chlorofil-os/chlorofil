@@ -1,14 +1,7 @@
 /**
- * `workspace.template.use` (spec 07-commands §5, spec 02-card-types §4 `templates`): copies a
- * template, a direct child of the workspace's `templates` card, with everything inside it into a
- * card, as `workspace.card.copy` does (auto-naming, `copyData` and the copy rules apply). The
- * template is read-only input, so a scoped caller's scope covers only the destination (spec
- * 07-commands §4); the registry's scope step sees `parentId` alone, and `workspace.card.copy` keeps
- * its scope check on the source. `workspace.template.list` lists the templates for every caller
- * that may use them: it names no card, so no scope applies (plan decision 121). A template may be
- * scoped to a subtree or to parent types (decision 303): `workspace.template.setScope` stores it in
- * the templates card's data, `use` refuses elsewhere (`templateOutOfScope`), `list { parentId }`
- * keeps the ones offered there.
+ * The template tools (spec 07-commands §5, 02-card-types §4 `templates`). `workspace.template.use`
+ * takes the template as read-only input, so a scoped caller's scope covers only the destination;
+ * `workspace.template.list` names no card, so no scope applies.
  */
 import { readOnlyProblem } from "../access";
 import { cardMeta } from "../cardInfo";
@@ -23,17 +16,14 @@ import { isPlainObject, jsonEqual, type JsonValue } from "../jsonSchema";
 import { editProblem } from "../rules";
 import type { WorkspaceAction } from "../workspace";
 
-/**
- * The templates card of `tree` (spec 02-card-types §4): the root's child of the `templates` type,
- * if any.
- */
+/** The root's child of the `templates` type, if any. */
 export function selectTemplates(tree: CardNode): CardNode | undefined {
   return tree.children.find((c) => c.type === TEMPLATES_TYPE);
 }
 
 /**
- * Where a template is offered (spec 02-card-types §4, decision 303): inside one of the `under`
- * cards, into a parent of one of the `parentTypes`; both when both are set.
+ * Where a template is offered: inside one of the `under` cards, into a parent of one of the
+ * `parentTypes`; both when both are set.
  */
 export interface TemplateScope {
   readonly under?: readonly CardId[];
@@ -43,7 +33,7 @@ export interface TemplateScope {
 const isNameList = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.length > 0 && value.every((v) => typeof v === "string" && v);
 
-/** Whether `value` is a `TemplateScope` with at least one field. */
+/** A `TemplateScope` needs at least one field. */
 export function isTemplateScope(value: unknown): value is TemplateScope {
   if (!isPlainObject(value)) return false;
   const { under, parentTypes, ...rest } = value;
@@ -60,22 +50,17 @@ export function isTemplateScopes(value: unknown): value is Readonly<Record<CardI
   return isPlainObject(value) && Object.values(value).every(isTemplateScope);
 }
 
-/** The templates card's `scopes` (decision 303); `{}` when it has none. */
 function scopesOf(templates: CardNode | undefined): Readonly<Record<CardId, TemplateScope>> {
   const scopes = isPlainObject(templates?.data) ? templates.data["scopes"] : undefined;
   return isTemplateScopes(scopes) ? scopes : {};
 }
 
-/** The scope of template `id` (decision 303), if it has one. */
 export function selectTemplateScope(tree: CardNode, id: CardId): TemplateScope | undefined {
   const scopes = scopesOf(selectTemplates(tree));
   return Object.hasOwn(scopes, id) ? scopes[id] : undefined;
 }
 
-/**
- * Whether template `id` is offered under `parentId` (spec 02-card-types §4, decision 303), or
- * `templateOutOfScope`.
- */
+/** Whether template `id` is offered under `parentId`. */
 export function templateScopeProblem(tree: CardNode, id: CardId, parentId: CardId): true | Refusal {
   const scope = selectTemplateScope(tree, id);
   if (!scope) return true;
@@ -116,15 +101,11 @@ function listedTemplate(tree: CardNode, node: CardNode, depth: number) {
   };
 }
 
-/**
- * A viewer-role destination (spec 06-persistence-sync §9.3), as `workspace.card.copy`'s registry
- * step reports it.
- */
+/** A destination the caller may only view, as `workspace.card.copy`'s registry step reports it. */
 function destinationLocked(state: WorkspaceState, templateId: CardId, parentId: CardId) {
   return readOnlyProblem(state, "copy", { cardId: templateId, newParentId: parentId });
 }
 
-/** Registers the tools; returns their unregister functions. */
 export function registerTemplateTools(registry: CommandRegistry): (() => void)[] {
   return [
     registry.register({

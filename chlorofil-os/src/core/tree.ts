@@ -1,8 +1,7 @@
 /**
- * Path-copying edits of the card tree (spec 01-model §3), shared by the reducer: every function
- * returns a new tree that keeps the identity of each untouched subtree (selector caches stay
- * valid), or the same tree when nothing changed. Batched: one walk per edit, however many cards it
- * changes. Pure, no framework.
+ * Path-copying edits of the card tree: every function returns a new tree that keeps the identity of
+ * each untouched subtree (selector caches stay valid), or the same tree when nothing changed. One
+ * walk per edit, however many cards it changes. Pure, no framework.
  */
 import {
   type CardId,
@@ -19,13 +18,12 @@ import { repointRefs } from "./refs";
 import { dataValid, getCardType } from "./registry";
 import { noteEdit, selectNode, selectParent, selectPath } from "./selectors";
 
-/** A change of one card: its new node from the current one. */
 export type NodeChange = (node: CardNode) => CardNode;
 
 /**
  * Applies every change in one walk that copies only the paths to the changed cards, found with the
  * index of `tree` itself (never of an intermediate tree). A change gets its node with any changed
- * descendants already in place. Returns `tree` if nothing changed.
+ * descendants already in place.
  */
 export function updateNodes(tree: CardNode, changes: ReadonlyMap<CardId, NodeChange>): CardNode {
   const onPath = new Set<CardNode>();
@@ -44,19 +42,15 @@ export function updateNodes(tree: CardNode, changes: ReadonlyMap<CardId, NodeCha
   return next;
 }
 
-/**
- * Replaces the node `id` with `fn(node)` and copies only its ancestors. Returns `tree` if nothing
- * changed.
- */
 export function updateNode(tree: CardNode, id: CardId, fn: NodeChange): CardNode {
   return updateNodes(tree, new Map([[id, fn]]));
 }
 
 /**
- * `tree` with card `id`, as `fn` makes it, taken from its parent and put at `index` among
- * `parentId`'s children (`insertAt`; with `raw` the position in the whole child list, as a
- * snapshot records it), counted after the removal, in one walk: remove and insert without
- * indexing the tree in between. `tree` itself when `id` has no parent.
+ * `tree` with card `id`, as `fn` makes it, put at `index` among `parentId`'s children (with `raw`
+ * the position in the whole child list, as a snapshot records it), counted after the removal. One
+ * walk: remove and insert without indexing the tree in between. `tree` itself when `id` has no
+ * parent.
  */
 export function moveNode(
   tree: CardNode,
@@ -88,9 +82,9 @@ export function placeAt(ids: readonly CardId[], id: CardId, index: number): read
 }
 
 /**
- * `children` with `node` inserted (spec 01-model §4): a bin item at the end; a live card at
- * `index` among the live children (clamped; dock cards are not counted, as in `liveChildren`), so
- * it lands before the bin items.
+ * `children` with `node` inserted: a bin item at the end; a live card at `index` among the live
+ * children (clamped; dock cards are not counted, as in `liveChildren`), so it lands before the bin
+ * items.
  */
 export function insertAt(children: readonly CardNode[], index: number, node: CardNode): CardNode[] {
   if (node.binned) return [...children, node];
@@ -105,25 +99,24 @@ export function insertAt(children: readonly CardNode[], index: number, node: Car
   return insertRaw(children, at, node);
 }
 
-/** `children` with `node` inserted at raw position `index` (clamped to the end). */
+/** Clamped to the end. */
 function insertRaw(children: readonly CardNode[], index: number, node: CardNode): CardNode[] {
   const next = [...children];
   next.splice(Math.min(index, next.length), 0, node);
   return next;
 }
 
-/** The change that takes child `id` out of a card's children. */
 const removeChild =
   (id: CardId): NodeChange =>
   (p) => ({ ...p, children: p.children.filter((c) => c.id !== id) });
 
-/** `tree` without the subtree `id`; undefined if `id` is the root or does not exist. */
+/** Undefined if `id` is the root or does not exist. */
 export function removeSubtree(tree: CardNode, id: CardId): CardNode | undefined {
   const parent = selectParent(tree, id);
   return parent && updateNode(tree, parent.id, removeChild(id));
 }
 
-/** Ancestors of `id` (root first), excluding `id` itself. */
+/** Root first, without `id` itself. */
 export function ancestorIds(tree: CardNode, id: CardId): CardId[] {
   return selectPath(tree, id)
     .slice(0, -1)
@@ -131,13 +124,11 @@ export function ancestorIds(tree: CardNode, id: CardId): CardId[] {
 }
 
 /**
- * Writes one snapshot: updates an existing card (moving it if its parent or index differ) or
- * inserts a new childless card. With `stamp` the card's `updatedAt` / `updatedBy` are the stamp's
- * (undo and history restore change the card now); without it the snapshot's (sync, which writes
- * what the server recorded). Undefined when it would break a spec 01-model §3 invariant: only the
- * root has no parent and it never moves; a move follows `move`'s rules (never into itself or a
- * descendant, never if `canMove` is off, except into or out of a bin, which is a trash, an archive
- * or a restore). `index` is the raw position among all children, bin items included.
+ * Writes one snapshot: updates an existing card (moving it if its place differs) or inserts a new
+ * childless card. The stamp is `stamp` (undo and history restore change the card now), else the
+ * snapshot's (sync writes what the server recorded). Undefined when it would break an invariant:
+ * only the root has no parent and it never moves; no card moves into itself or a descendant, nor
+ * with `canMove` off, except into or out of a bin (a trash, an archive or a restore).
  */
 function applySnapshot(tree: CardNode, record: CardSnapshot, stamp?: Stamp): CardNode | undefined {
   const existing = selectNode(tree, record.id);
@@ -181,8 +172,8 @@ function applySnapshot(tree: CardNode, record: CardSnapshot, stamp?: Stamp): Car
 }
 
 /**
- * `applyRecords` (spec 01-model §3): removes `deletes` with their subtrees, then writes `upserts`
- * parent first, each parent's children in ascending index. Undefined (reject all) on any violation.
+ * Removes `deletes` with their subtrees, then writes `upserts` parent first, each parent's children
+ * in ascending index. Undefined (reject all) on any violation.
  */
 export function applyRecords(
   tree: CardNode,
@@ -210,9 +201,8 @@ export function applyRecords(
 }
 
 /**
- * The data a copy of `node` gets (spec 05-shell §4.9): for a registered type with valid data, its
- * `copyData` (which must return valid data) else a structural clone; other data cloned as is.
- * Undefined when `copyData` throws or returns invalid data.
+ * The data a copy of `node` gets: its type's `copyData`, else a structural clone. Undefined when
+ * `copyData` throws or returns invalid data.
  */
 function copiedData(node: CardNode): { readonly data: unknown } | undefined {
   const def = getCardType(node.type);
@@ -227,11 +217,9 @@ function copiedData(node: CardNode): { readonly data: unknown } | undefined {
 }
 
 /**
- * A deep copy of `source` (spec 05-shell §4.9, 01-model §7): same nesting, order, types, titles,
- * `autoTitle` and capabilities, bin items left out (a copied archive owner starts with an empty
- * archive, spec 01-model §4), the id `ids` maps each card to, new meta stamps, data from
- * `copiedData` with every reference whose target lies inside the subtree pointed at that target's
- * copy (links included). Undefined (copy nothing) when any data fails or a card has no new id.
+ * A deep copy of `source` (spec 05-shell §4.9), bin items left out: ids from `ids`, new meta
+ * stamps, and every reference whose target lies inside the subtree pointed at that target's copy.
+ * Undefined (copy nothing) when any data fails or a card has no new id.
  */
 export function copySubtree(
   source: CardNode,

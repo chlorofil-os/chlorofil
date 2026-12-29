@@ -1,10 +1,6 @@
 /**
- * The directory tools (spec 07-commands §5, decision 108): `workspace.directory.list`,
- * `.create`, `.rename`, `.open` and `.delete`, registered by every boot with a directory; `list` and
- * `create` take `tenantId` (decision 315, a tenant outside `me.tenants` is `notMember`). They
- * change the root store and the storage through the boot's `WorkspaceLifecycle`, need no shell,
- * write no audit entry and are not undoable (a workspace delete is hard). A request the backend
- * refuses is named as the member tools name it (`memberRefusal`).
+ * The directory tools (spec 07-commands §5). They work through the boot's `WorkspaceLifecycle`,
+ * need no shell, write no audit entry and are not undoable (a workspace delete is hard).
  */
 import type { CommandRegistry } from "../commandTypes";
 import { DEFAULT_CARD_TYPE, type WorkspaceId } from "../model";
@@ -22,12 +18,11 @@ import { via } from "./requestRefusal";
 
 /**
  * What the tools change, implemented by the boot (shell-common/workspacesBoot.ts). `open`: the
- * switch (flush the active workspace, load the target, activate it); `rename`: through the slice
- * when loaded, else the directory; `remove`: the hard delete, opening the most recently opened
- * other first when it is the active one; `listed`: the directory's listing into the root store;
- * `openTenant`: the tenant switch (decision 313), before opening a workspace created in another
- * tenant; `rootTypes`: the types a workspace's root may have, default `[container]`, `rootType` the
- * one of a new workspace that names none (decision 298; absent = the directory's default).
+ * switch, saving the active workspace first; `rename`: through the slice when loaded, else the
+ * directory; `remove`: the hard delete, opening the most recently opened other first when it is the
+ * active one; `listed`: reads the directory's listing into the root store; `openTenant`: the tenant
+ * switch; `rootTypes`: the types a workspace's root may have, default `[container]`; `rootType`:
+ * the one of a new workspace that names none (absent = the directory's default).
  */
 export interface WorkspaceLifecycle {
   readonly root: WorkspacesStore;
@@ -80,7 +75,6 @@ const ENTRY = {
   required: ["id", "title"],
 } as const;
 
-/** Registers the directory tools; returns the unregister. */
 export function registerDirectoryTools(
   registry: CommandRegistry,
   lifecycle: WorkspaceLifecycle,
@@ -99,9 +93,9 @@ export function registerDirectoryTools(
           details: `/rootType must be one of ${rootTypes.join(", ")}`,
         });
   /**
-   * Whether the user may delete `id` (decision 249): root `owner` or tenant `admin`. An entry
-   * without a role (locally, below L4) says nothing against it; the implicit tenant `local` of a
-   * backend without tenants makes nobody an admin.
+   * Whether the user may delete `id`: root `owner` or tenant `admin`. An entry without a role
+   * (locally, below L4) says nothing against it; the implicit tenant `local` of a backend without
+   * tenants makes nobody an admin.
    */
   const owns = (id: WorkspaceId): boolean => {
     const { directory: entries, tenants, activeTenant } = root.getState();

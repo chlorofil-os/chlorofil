@@ -1,8 +1,7 @@
 /**
- * The sync engine's device cache as records (spec 06-persistence-sync §1.1, decision 268): one
- * record per shadow card (`s:<id>`), per outbox entry (`o:<mutationId>`, with its place in the
- * outbox), and the `checkpoint`, workspace `title` and this device's `ui`. A change writes only the
- * records it touched (`syncBatch`); `cachedSync` rebuilds the state from the records. Pure.
+ * The sync engine's device cache as records (spec 06-persistence-sync §1.1): one per shadow card
+ * (`s:<id>`), one per outbox entry (`o:<mutationId>`, with its place), and `checkpoint`, `title`
+ * and this device's `ui`. A change writes only the records it touched. Pure.
  */
 import { isPlainObject } from "../jsonSchema";
 import type { CardId } from "../model";
@@ -17,7 +16,7 @@ export interface SyncImage {
   readonly ui: unknown;
   readonly shadow: ReadonlyMap<CardId, ServerRecord>;
   readonly outbox: readonly Pending[];
-  /** Each outbox entry's place: `mutationId` → a number rising in outbox order (`outboxOrder`). */
+  /** Each outbox entry's place: `mutationId` → a number rising in outbox order. */
   readonly order: ReadonlyMap<string, number>;
 }
 
@@ -25,9 +24,9 @@ const SHADOW = "s:";
 const OUTBOX = "o:";
 
 /**
- * The places of `outbox`'s entries: an entry keeps its number from `order` while it still rises
- * in outbox order, else (new, or moved before an earlier one) takes the next number above every
- * number used, so a write renumbers only the entries that moved.
+ * The places of `outbox`'s entries: an entry keeps its number from `order` while it still rises in
+ * outbox order, else takes the next number above every number used, so a write renumbers only the
+ * entries that moved.
  */
 export function outboxOrder(
   order: ReadonlyMap<string, number>,
@@ -47,8 +46,8 @@ export function outboxOrder(
 }
 
 /**
- * The batch from `prev` to `next`: records compared by identity (the engine never changes a
- * record in place). Without `prev`, every record after a `clear`.
+ * Records are compared by identity (the engine never changes a record in place). Without `prev`,
+ * every record after a `clear`.
  */
 export function syncBatch(prev: SyncImage | null, next: SyncImage): CacheBatch {
   const put = new Map<string, unknown>();
@@ -85,7 +84,7 @@ function cachedCard(raw: unknown): WireCard | null {
   return record && !("deleted" in record) ? (wireOf(record) as WireCard) : null;
 }
 
-/** An outbox entry from the cache, or null when it is not one. */
+/** Null when `raw` is not an outbox entry. */
 function cachedPending(raw: unknown): Pending | null {
   if (!isPlainObject(raw) || typeof raw["mutationId"] !== "string") return null;
   const { mutationId, baseRev, base, record, sent } = raw;
@@ -104,7 +103,6 @@ function cachedPending(raw: unknown): Pending | null {
   };
 }
 
-/** What the cache holds: the sync state, this device's `ui` and the workspace title. */
 interface CachedSync {
   readonly state: SyncState;
   readonly ui: unknown;
@@ -113,7 +111,7 @@ interface CachedSync {
   readonly image: SyncImage | null;
 }
 
-/** The cached sync state of `records`, or null when there is none. */
+/** Null when the cache is empty. */
 export function cachedSync(records: ReadonlyMap<string, unknown>): CachedSync | null {
   if (records.size === 0) return null;
   const shadow = new Map<CardId, ServerRecord>();

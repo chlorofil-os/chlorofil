@@ -1,12 +1,9 @@
 /**
- * Other origins' WebMCP tools (spec 07-commands §9, decision 308): the consumer side of WebMCP,
- * behind the mount option `webmcpTools: { fromOrigins, source? }`. The tools other origins expose
- * to this page come from the page model context's `getTools({ fromOrigins })` (Chrome), else its
- * `tools` array (a WebMCP `ToolSource`), else the host's `source`; only tools of a listed, secure
- * origin other than the page's own count. `workspace.webmcp.list` lists them and
- * `workspace.webmcp.call` runs one, the first call to an origin in a session behind the user's
- * consent (`registry.confirm`). Browser module: it reads `document`, `navigator` and `location`
- * only when called.
+ * Other origins' WebMCP tools (spec 07-commands §9): the consumer side of WebMCP, behind the mount
+ * option `webmcpTools`. The tools come from the page model context's `getTools` (Chrome), else its
+ * `tools` array, else the host's `source`; only tools of a listed, secure origin other than the
+ * page's own count. The first call to an origin in a session needs the user's consent. Browser
+ * module: it reads `document`, `navigator` and `location` only when called.
  */
 import type { CommandRegistry, ToolEnv } from "../commandTypes";
 import { isPlainObject, type JsonObject, type JsonValue } from "../jsonSchema";
@@ -14,7 +11,7 @@ import { messageOf, refuse } from "../refusal";
 import { ToolError } from "../toolResults";
 import { MUTATING, READ_ONLY } from "../tools/common";
 
-/** A tool another origin exposes, as the WebMCP `Tool` interface gives it. */
+/** As the WebMCP `Tool` interface gives it. */
 export interface RemoteTool {
   readonly name: string;
   readonly origin: string;
@@ -41,9 +38,9 @@ export interface RemoteToolSource {
   ) => Promise<unknown>;
 }
 
-/** The mount option `webmcpTools` (decision 308). */
+/** The mount option `webmcpTools`. */
 export interface WebMcpToolsOptions {
-  /** The origins whose tools this page uses (WebMCP `fromOrigins`); secure origins only. */
+  /** The origins whose tools this page uses; secure origins only. */
   readonly fromOrigins: readonly string[];
   /** A source to read instead of the page model context. */
   readonly source?: RemoteToolSource;
@@ -61,7 +58,7 @@ export function pageToolSource(): RemoteToolSource | undefined {
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** Whether `origin` is a serialized secure origin (`https:`, or `http:` on a loopback host). */
+/** Secure: `https:`, or `http:` on a loopback host. */
 export function isSecureOrigin(origin: string): boolean {
   let url: URL;
   try {
@@ -73,7 +70,7 @@ export function isSecureOrigin(origin: string): boolean {
   return url.protocol === "https:" || (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname));
 }
 
-/** A remote result as JSON: MCP-shaped results by their parts, anything else cloned. */
+/** MCP-shaped results by their parts, anything else cloned. */
 function remoteOutcome(raw: unknown): { readonly error?: string; readonly value: JsonValue } {
   if (isPlainObject(raw) && Array.isArray(raw["content"])) {
     const text = (raw["content"] as unknown[])
@@ -90,7 +87,7 @@ function remoteOutcome(raw: unknown): { readonly error?: string; readonly value:
   return { value: asJson(raw) };
 }
 
-/** `value` as JSON (a value JSON cannot hold becomes its string form). */
+/** A value JSON cannot hold becomes null. */
 function asJson(value: unknown): JsonValue {
   if (value === undefined) return null;
   try {
@@ -103,9 +100,8 @@ function asJson(value: unknown): JsonValue {
 const ORIGIN = { type: "string", minLength: 1, maxLength: 200 } as const;
 
 /**
- * Registers `workspace.webmcp.list` and `.call` over `options` (decision 308); returns the
- * function that unregisters them and aborts the calls still running. Origins that are not secure
- * are dropped with one console warning.
+ * Returns the function that unregisters the tools and aborts the calls still running. Origins that
+ * are not secure are dropped with one console warning.
  */
 export function registerWebMcpTools(
   registry: CommandRegistry,

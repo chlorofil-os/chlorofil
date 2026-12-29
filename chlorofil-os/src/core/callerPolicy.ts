@@ -1,7 +1,6 @@
 /**
- * Caller access policy (spec 07-commands §4): which tools a caller sees, which calls need
- * confirmation, the card arguments a scope check covers, and each caller's scope root. Pure
- * functions of the caller, the tool's descriptor and the state.
+ * Caller access policy (spec 07-commands §4). Pure functions of the caller, the tool's descriptor
+ * and the state.
  */
 import type { AutoAllowPolicy, Caller, CallerKind, ToolDescriptor } from "./commandTypes";
 import { isPlainObject } from "./jsonSchema";
@@ -10,21 +9,17 @@ import { selectPath } from "./selectors";
 
 const APPROVAL_KEY_PATTERN = /^(external|assistant|iframe|card):.+$/;
 
-/** Whether `value` is a valid `<CallerKind>:<tool>` approval key for a non-`ui` caller. */
 export function isApprovalKey(value: unknown): value is string {
   return typeof value === "string" && APPROVAL_KEY_PATTERN.test(value);
 }
 
-/**
- * Key identifying a caller kind and tool for pre-approvals (spec 07-commands §4.1, decision 265).
- */
+/** Key identifying a caller kind and tool for pre-approvals. */
 export function approvalKey(caller: Caller, tool: string): string {
   return `${callerKind(caller)}:${tool}`;
 }
 
 const NON_UI_CALLERS = new Set<string>(["external", "assistant", "iframe", "card"]);
 
-/** Whether `rule` is a well-formed non-`ui` host auto-allow entry. */
 function isAutoAllowRule(
   rule: unknown,
 ): rule is { readonly caller: CallerKind; readonly tools: readonly string[] | "*" } {
@@ -35,14 +30,13 @@ function isAutoAllowRule(
   return tools === "*" || (Array.isArray(tools) && tools.every((t) => typeof t === "string"));
 }
 
-/** Whether `value` has a valid `AutoAllowPolicy` shape (decision 265). */
 export function isAutoAllowPolicy(value: unknown): value is AutoAllowPolicy {
   if (!isPlainObject(value)) return false;
   const allow = value["allow"];
   return allow === undefined || (Array.isArray(allow) && allow.every(isAutoAllowRule));
 }
 
-/** Whether the host's `autoAllow` policy permits `caller` to run `tool` without prompting. */
+/** Whether the host's `autoAllow` policy lets `caller` run `tool` without prompting. */
 export function policyAllows(
   policy: AutoAllowPolicy | undefined,
   caller: Caller,
@@ -71,13 +65,12 @@ export function policyKeys(policy: AutoAllowPolicy | undefined): string[] {
   return [...keys].sort();
 }
 
-/** Arguments that name a card; the scope check applies to each (and to every id of `cardIds`). */
+/** Arguments that name a card; the scope check applies to each. */
 const CARD_ARGS = ["cardId", "cardIds", "parentId", "newParentId"] as const;
 
 /**
- * The provision tools a card type reaches (decisions 111, 306): a view's `ctx.call` (caller
- * `card:<id>`) and an app frame through the `appHost` bridge (caller `iframe:<id>`), scoped to
- * the card.
+ * The provision tools a card type reaches: a view's `ctx.call` (caller `card:<id>`) and an app
+ * frame (caller `iframe:<id>`), scoped to the card.
  */
 export const PROVISION_TOOLS: ReadonlySet<string> = new Set([
   "workspace.notify",
@@ -87,8 +80,8 @@ export const PROVISION_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * A provision call's arguments from a card (decision 111): `cardId` set to the card itself when
- * the tool takes one and the call names none.
+ * A provision call's arguments: `cardId` set to the card itself when the tool takes one and the
+ * call names none.
  */
 export function withOwnCard(
   tool: ToolDescriptor | undefined,
@@ -105,9 +98,8 @@ export function callerKind(caller: Caller): CallerKind {
 }
 
 /**
- * An app frame sees its card type's tools exposed to `iframe` and the provision allow-list; a
- * card view's `ctx.call` only the allow-list (spec 07-commands §4, decision 111); the others what
- * `exposedTo` names.
+ * An app frame sees its card type's tools exposed to `iframe` and the provision allow-list; a card
+ * view's `ctx.call` only the allow-list; the others what `exposedTo` names.
  */
 export function visibleTo(tool: ToolDescriptor, caller: Caller): boolean {
   const kind = callerKind(caller);
@@ -122,9 +114,8 @@ export function visibleTo(tool: ToolDescriptor, caller: Caller): boolean {
 }
 
 /**
- * Decided by caller and annotations, not per tool (spec 07-commands §4 decision); the UI's own
- * dialogs run before the call. A tool's `confirmWhen` adds calls every other caller confirms
- * (`needed`).
+ * Decided by caller and annotations, not per tool; the UI's own dialogs run before the call.
+ * `needed` is the tool's `confirmWhen` for this call.
  */
 export function needsConfirmation(tool: ToolDescriptor, caller: Caller, needed = false): boolean {
   switch (callerKind(caller)) {
@@ -139,10 +130,7 @@ export function needsConfirmation(tool: ToolDescriptor, caller: Caller, needed =
   }
 }
 
-/**
- * The card ids `args` names, in argument order: `cardId`, each of `cardIds`, `parentId`,
- * `newParentId`.
- */
+/** The card ids `args` names, in argument order. */
 export function cardArgs(args: unknown): CardId[] {
   if (!isPlainObject(args)) return [];
   return CARD_ARGS.flatMap((key) => {
@@ -152,7 +140,7 @@ export function cardArgs(args: unknown): CardId[] {
   });
 }
 
-/** Whether `id` lies in `caller`'s scope: its own card for a frame or a view, else the subtree. */
+/** Its own card for a frame or a view, else the scope's subtree. */
 export function inScope(state: WorkspaceState, id: CardId, caller: Caller, scope: CardId): boolean {
   const kind = callerKind(caller);
   return kind === "iframe" || kind === "card"
@@ -160,10 +148,7 @@ export function inScope(state: WorkspaceState, id: CardId, caller: Caller, scope
     : selectPath(state.tree, id).some((n) => n.id === scope);
 }
 
-/**
- * The caller's scope root: `assistantScope` of the state for the assistant, its own card for an
- * app frame or a card view, none for the UI and external callers.
- */
+/** The caller's scope root; none for the UI and external callers. */
 export function scopeOf(
   caller: Caller,
   state: WorkspaceState,

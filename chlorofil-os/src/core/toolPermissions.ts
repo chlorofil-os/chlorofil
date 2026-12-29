@@ -1,8 +1,7 @@
 /**
- * The tool permission matrix (spec 07-commands §4.3, decision 273): for every tool and every
- * non-`ui` caller kind, whether the caller sees the tool and what a call does, derived from the
- * same rules the registry applies (`visibleTo`, `needsConfirmation`, `confirmWhen`, the
- * pre-approval order of §4.1). Pure; the registry supplies its tools and approval sets.
+ * The tool permission matrix (spec 07-commands §4.3): for every tool and every non-`ui` caller
+ * kind, whether the caller sees the tool and what a call does, derived from the same rules the
+ * registry applies. Pure; the registry supplies its tools and approval sets.
  */
 import { approvalKey, needsConfirmation, policyAllows, visibleTo } from "./callerPolicy";
 import type { AutoAllowPolicy, Caller, ToolDescriptor } from "./commandTypes";
@@ -10,7 +9,6 @@ import type { AutoAllowPolicy, Caller, ToolDescriptor } from "./commandTypes";
 /** The caller kinds the matrix covers: every one but `ui`, which never confirms. */
 export const AGENT_CALLERS = ["external", "assistant", "iframe", "card"] as const;
 
-/** A non-`ui` caller kind. */
 export type AgentCaller = (typeof AGENT_CALLERS)[number];
 
 /** A caller per kind for the visibility and confirmation rules, which read only the kind. */
@@ -23,8 +21,8 @@ const SAMPLE_CALLER: Readonly<Record<AgentCaller, Caller>> = {
 
 /**
  * One cell. `hidden`: not offered. `runs`: no dialog. `asks`: the dialog, and its answer may be
- * remembered (`key`). `asksSometimes`: runs unless the arguments trigger `confirmWhen`, then the
- * dialog without remembering. `asksEveryTime`: the dialog on every call (destructive). `policy`,
+ * remembered. `asksSometimes`: runs unless the arguments trigger `confirmWhen`, then the dialog
+ * without remembering. `asksEveryTime`: the dialog on every call (destructive). `policy`,
  * `session`, `always`: would ask, but that pre-approval runs it.
  */
 export type ToolPermissionState =
@@ -37,13 +35,12 @@ export type ToolPermissionState =
   | "session"
   | "always";
 
-/** A matrix cell; `key` (`<CallerKind>:<tool>`) is set where `ui.toolApprovals.set` applies. */
+/** `key` (`<CallerKind>:<tool>`) is set where `ui.toolApprovals.set` applies. */
 export interface ToolPermissionCell {
   readonly state: ToolPermissionState;
   readonly key?: string;
 }
 
-/** A tool's row: label first for the user, the tool name, its group, kind and one cell per caller. */
 export interface ToolPermissionRow {
   readonly title: string;
   readonly tool: string;
@@ -53,13 +50,12 @@ export interface ToolPermissionRow {
   readonly cells: Readonly<Record<AgentCaller, ToolPermissionCell>>;
 }
 
-/** A registered tool as the matrix reads it: its descriptor and whether it has `confirmWhen`. */
 export interface PermissionTool {
   readonly descriptor: ToolDescriptor;
   readonly confirmWhen: boolean;
 }
 
-/** What the matrix reads besides the tools: the three pre-approval sources of §4.1. */
+/** The three pre-approval sources of spec 07-commands §4.1. */
 export interface PermissionApprovals {
   readonly policy: AutoAllowPolicy | undefined;
   readonly session: ReadonlySet<string>;
@@ -87,8 +83,8 @@ function cellOf(
 }
 
 /**
- * Group ids in display order. A card type's own actions (`card.<type>.*`) group as
- * `type:<type>`, placed at `types`; a tool no prefix matches falls into `other`.
+ * Group ids in display order. A card type's own actions group as `type:<type>`, placed at `types`;
+ * a tool no prefix matches falls into `other`.
  */
 export const TOOL_GROUPS = [
   "find",
@@ -135,14 +131,14 @@ const GROUP_PREFIXES: readonly (readonly [string, string])[] = [
   ["workspace.directory.", "workspaces"],
 ];
 
-/** The group of a tool: a `TOOL_GROUPS` id, or `type:<type>` for a card type's own actions. */
+/** A `TOOL_GROUPS` id, or `type:<type>` for a card type's own actions. */
 export function toolGroup(tool: string): string {
   for (const [prefix, group] of GROUP_PREFIXES) if (tool.startsWith(prefix)) return group;
   const own = /^card\.([^.]+)\./.exec(tool);
   return own?.[1] ? `type:${own[1]}` : "other";
 }
 
-/** A group's place in `TOOL_GROUPS`; every `type:` group shares the `types` place. */
+/** Every `type:` group shares the `types` place. */
 export function toolGroupRank(group: string): number {
   const at = (TOOL_GROUPS as readonly string[]).indexOf(
     group.startsWith("type:") ? "types" : group,
@@ -150,15 +146,14 @@ export function toolGroupRank(group: string): number {
   return at === -1 ? TOOL_GROUPS.length - 1 : at;
 }
 
-/** The row kind from the annotations. */
 function kindOf(descriptor: ToolDescriptor): ToolPermissionRow["kind"] {
   if (descriptor.annotations.readOnlyHint) return "read";
   return descriptor.annotations.destructiveHint ? "destructive" : "write";
 }
 
 /**
- * Rows for every tool at least one non-`ui` caller sees, sorted by group (`toolGroupRank`, then
- * group id), then title, then tool name.
+ * Rows for every tool at least one non-`ui` caller sees, sorted by group, then title, then tool
+ * name.
  */
 export function toolPermissionRows(
   tools: Iterable<PermissionTool>,

@@ -1,13 +1,8 @@
 /**
- * The HTTP model provider (spec 08-assistant §5): `POST {baseUrl}/workspaces/{ws}/assistant/turns`
- * (contract/openapi.yaml `createAssistantTurn`) with the backend's auth, the whole conversation,
- * the tools and the context; the `text/event-stream` answer is read through `fetch` streaming
- * (not `EventSource`, which cannot POST) and its `AssistantEvent`s become provider
- * events. The turn ends at `RUN_FINISHED` or `RUN_ERROR`, and the response body is cancelled
- * there (plan decision 115): a stream the backend keeps open never holds the connection. A
- * Problem answer (a 429 `rate-limited` included) ends the turn with its `title`. The backend
- * never runs tools. Also `providerFor`, which turns the mount option into a provider.
- * Browser module: nothing runs at import time; loaded only with the assistant card's full view.
+ * The HTTP model provider (spec 08-assistant §5): `POST …/assistant/turns` with the backend's auth;
+ * the `text/event-stream` answer is read through `fetch` streaming, since `EventSource` cannot
+ * POST. A Problem answer ends the turn with its `title`. The backend never runs tools. Browser
+ * module: nothing runs at import time; loaded only with the assistant card's full view.
  */
 import type {
   AssistantEndpoint,
@@ -61,8 +56,8 @@ function wireMessage(message: AssistantMessage, titles: TurnRequest["cardTitles"
 }
 
 /**
- * Each SSE event's `data` (lines joined), parsed as JSON; unparsable events are skipped. Ending
- * the iteration early (or the stream ending) cancels the body's reader.
+ * Each SSE event's `data`, parsed as JSON; unparsable events are skipped. Ending the iteration
+ * early cancels the body's reader.
  */
 async function* sseData(body: ReadableStream<Uint8Array>): AsyncGenerator {
   const reader = body.getReader();
@@ -98,7 +93,7 @@ async function* sseData(body: ReadableStream<Uint8Array>): AsyncGenerator {
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
-/** Parsed tool arguments; text that is not JSON goes to the registry as is (and is refused). */
+/** Text that is not JSON goes to the registry as is (and is refused). */
 function argsOf(text: string): JsonValue {
   if (text.trim() === "") return {};
   try {
@@ -109,8 +104,8 @@ function argsOf(text: string): JsonValue {
 }
 
 /**
- * The provider events of one SSE answer. It returns at `RUN_FINISHED` / `RUN_ERROR`, which ends
- * `sseData` and so cancels the body (decision 115); nothing after them is read.
+ * The provider events of one SSE answer. It returns at `RUN_FINISHED` / `RUN_ERROR`, which cancels
+ * the body: a stream the backend keeps open never holds the connection.
  */
 async function* eventsOf(body: ReadableStream<Uint8Array>): AsyncGenerator<AssistantEvent> {
   const calls = new Map<string, { name: string; args: string }>();
@@ -154,7 +149,6 @@ async function* eventsOf(body: ReadableStream<Uint8Array>): AsyncGenerator<Assis
   yield { type: "end", reason: "error", message: "The answer ended early" };
 }
 
-/** The provider for an endpoint that serves `createAssistantTurn`. */
 export function createHttpProvider(endpoint: AssistantEndpoint): ModelProvider {
   const client = createHttpClient(endpoint);
   return {
@@ -192,9 +186,8 @@ export function createHttpProvider(endpoint: AssistantEndpoint): ModelProvider {
 }
 
 /**
- * The provider of the mount option `assistant` (spec 08-assistant §5), or null: none configured, or
- * `requireFeature` and the backend does not advertise `features.assistant` (or cannot be asked;
- * `providerResolves`, the same answer the shell's offer of the assistant uses).
+ * The provider of the mount option `assistant`, or null: none configured, or the backend does not
+ * offer it (`providerResolves`, the same answer the shell's offer of the assistant uses).
  */
 export async function providerFor(
   options: AssistantOptions | undefined,

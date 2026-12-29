@@ -1,8 +1,6 @@
 /**
- * Notifications and activity on the client (decisions 101, 103, 110): the contract's
- * shapes under client names, the inbox state and its reducer (the per-user stream's events and
- * pages of `GET /me/notifications`), the card watches of a workspace and their reducer, and the
- * preferences matrix (kind × channel, `*` the default kind). Pure: no I/O, no framework;
+ * Notifications and activity on the client: the contract's shapes under client names, the inbox and
+ * watch states with their reducers, and the preferences matrix (kind × channel). Pure:
  * core/browser/services.ts does the requests.
  */
 import type { components } from "./contract/openapi";
@@ -11,13 +9,13 @@ type Schemas = components["schemas"];
 export type Me = Schemas["Me"];
 export type Person = Schemas["Person"];
 export type ServerActivityEntry = Schemas["ActivityEntry"];
-/** One version of a card (feature `history`, spec 06-persistence-sync §11). */
+/** One version of a card (feature `history`). */
 export type CardVersion = Schemas["CardVersion"];
 export type WriteMeta = Schemas["WriteMeta"];
 export type ServerNotification = Schemas["Notification"];
 export type NotificationCreate = Schemas["NotificationCreate"];
 export type NotificationReceipt = Schemas["NotificationReceipt"];
-/** One item's outcome in a batch (decision 306): its receipt or its RFC 9457 problem. */
+/** One item's outcome in a batch: its receipt or its RFC 9457 problem. */
 export type NotificationBatchResult = Schemas["NotificationBatchResult"];
 export type ScheduledNotification = Schemas["ScheduledNotification"];
 export type Connector = Schemas["Connector"];
@@ -29,10 +27,7 @@ export type PreferenceState = Schemas["PreferenceState"];
 export type PushSubscriptionJson = Schemas["PushSubscription"];
 export type Watch = Schemas["Watch"];
 
-/**
- * Kinds the backend itself sends (spec 06-persistence-sync §5.2); every other kind is an
- * application's.
- */
+/** Kinds the backend itself sends; every other kind is an application's. */
 export const SERVER_KINDS = [
   "share.granted",
   "link.redeemed",
@@ -45,7 +40,7 @@ export const SERVER_KINDS = [
 /** The matrix row that holds the default of every kind not listed. */
 export const ANY_KIND = "*";
 
-/** The built-in channels of the matrix: the inbox and every Web Push subscription. */
+/** The inbox and every Web Push subscription. */
 export const IN_APP_CHANNEL = "inApp";
 export const WEB_PUSH_CHANNEL = "webPush";
 
@@ -65,7 +60,7 @@ export interface InboxState {
 
 export const EMPTY_INBOX: InboxState = { items: [], unread: 0, next: null, loaded: false };
 
-/** What changes the inbox: a page (first or `more`), and the per-user stream's events. */
+/** A page (first or `more`), or an event of the per-user stream. */
 export type InboxEvent =
   | {
       readonly type: "page";
@@ -79,10 +74,9 @@ export type InboxEvent =
   | { readonly type: "deleted"; readonly id: string };
 
 /**
- * The inbox after `event`. Idempotent per notification: a created one already listed, a read of
- * a read one or a delete of one not listed changes nothing, so a request's own answer and the
- * stream's echo of it may both arrive. The unread count follows the listed notifications that
- * changed; a first page resets it to the backend's.
+ * Idempotent per notification, so a request's own answer and the stream's echo of it may both
+ * arrive. The unread count follows the listed notifications that changed; a page resets it to the
+ * backend's.
  */
 export function inboxReducer(state: InboxState, event: InboxEvent): InboxState {
   switch (event.type) {
@@ -132,7 +126,6 @@ export function preferenceOf(
   return prefs.matrix[kind]?.[channel] ?? prefs.matrix[ANY_KIND]?.[channel] ?? "on";
 }
 
-/** `prefs` with the cell `kind` × `channel` set to `state`. */
 export function withPreference(
   prefs: NotificationPreferences,
   kind: string,
@@ -144,8 +137,8 @@ export function withPreference(
 }
 
 /**
- * The matrix rows: the backend's own kinds, the kinds the matrix or `seen` (e.g. the inbox)
- * name, in that order, each once, and `*` last.
+ * The matrix rows: the backend's own kinds, the kinds the matrix or `seen` (e.g. the inbox) name,
+ * each once, and `*` last.
  */
 export function preferenceKinds(
   prefs: NotificationPreferences,
@@ -166,16 +159,15 @@ export interface WatchState {
 
 export const EMPTY_WATCHES: WatchState = { items: [], loaded: false };
 
-/** What changes the watches: a list read, a watch the backend stored, one removed. */
+/** A list read, a watch the backend stored, one removed. */
 export type WatchEvent =
   | { readonly type: "list"; readonly items: readonly Watch[] }
   | { readonly type: "put"; readonly watch: Watch }
   | { readonly type: "removed"; readonly id: string };
 
 /**
- * The watches after `event`: a list replaces them; a stored watch replaces the one with its id or
- * card (a second post updates `subtree`), else goes first; a removal of one not listed changes
- * nothing.
+ * A stored watch replaces the one with its id or card (a second post updates `subtree`), else goes
+ * first.
  */
 export function watchesReducer(state: WatchState, event: WatchEvent): WatchState {
   switch (event.type) {
@@ -195,7 +187,6 @@ export function watchesReducer(state: WatchState, event: WatchEvent): WatchState
   }
 }
 
-/** The watch on `cardId`, else undefined. */
 export function watchOf(state: WatchState, cardId: string): Watch | undefined {
   return state.items.find((w) => w.cardId === cardId);
 }

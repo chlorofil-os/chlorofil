@@ -1,9 +1,7 @@
 /**
- * Bin tools (spec 05-shell §4.6, §4.7, 07-commands §5, decision 159): `workspace.card.trash`,
- * `workspace.card.archive` and `workspace.card.restore` (into a bin and back, from either bin,
- * logged and undoable like a move), `workspace.trash.empty` and `workspace.trash.purge`
- * (permanent deletes of trash items: not logged, not undoable, the types' `onDelete` hooks run
- * after the commit). Purge reads the call's clock (`env.now`).
+ * Bin tools (spec 05-shell §4.6, §4.7, 07-commands §5). Moves into a bin and back are logged and
+ * undoable like any move; `workspace.trash.empty` and `workspace.trash.purge` are permanent
+ * deletes: not logged, not undoable, and the types' `onDelete` hooks run after the commit.
  */
 import { selectReadOnly } from "../access";
 import type { AuditEntry } from "../audit";
@@ -35,7 +33,6 @@ import {
   planSteps,
 } from "./common";
 
-/** `structuredContent` of `workspace.trash.empty` and `workspace.trash.purge`: items removed. */
 export const DELETED_OUTPUT = {
   type: "object",
   properties: { deleted: { type: "integer", minimum: 0 } },
@@ -44,7 +41,6 @@ export const DELETED_OUTPUT = {
 
 const TRASH_EMPTY = refuse("refused", "The trash is empty");
 
-/** `cardId` or `cardIds` (spec 07-commands §5.2). */
 const CARD_ARGS = {
   type: "object",
   properties: { cardId: CARD_ID, cardIds: CARD_IDS },
@@ -52,8 +48,8 @@ const CARD_ARGS = {
 } as const;
 
 /**
- * An id-list trash tool's call (spec 07-commands §5.2): every card checked by `problem` on the
- * state the ones before it left, then each dispatched by `actionOf`; the first card's place.
+ * An id-list trash tool's call: every card checked by `problem` on the state the ones before it
+ * left, then each dispatched by `actionOf`; the first card's place.
  */
 function eachCard(
   problem: (state: WorkspaceState, id: CardId) => true | Refusal,
@@ -86,7 +82,6 @@ function eachCard(
   };
 }
 
-/** The card's place in `state`, as `MOVE_OUTPUT`. */
 function placeOf({ tree }: WorkspaceState, id: CardId) {
   return {
     id,
@@ -97,10 +92,8 @@ function placeOf({ tree }: WorkspaceState, id: CardId) {
 
 /**
  * Deletes the trash items `ids` for good in one `applyRecords`, then runs their `onDelete` hooks
- * and removes from `blobs` the blobs they orphan, no card and no other card's undo entry of
- * `history` holding them (spec 06-persistence-sync §10, decision 200);
- * items the caller may only view (spec 06-persistence-sync §9.3) are skipped, not refused. Returns
- * how many items it removed (the count `purged` and the Empty trash dialog word).
+ * and removes from `blobs` the blobs they orphan. Items the caller may only view are skipped, not
+ * refused. `deleted` counts items, not the cards inside them.
  */
 function removeItems(
   env: ToolEnv,
@@ -121,10 +114,7 @@ function removeItems(
   return { deleted: ids.length };
 }
 
-/**
- * Registers the tools; `blobs` the backend's blob store, `history` the workspace's undo history
- * (decision 200). Returns their unregister functions.
- */
+/** `blobs` is the backend's blob store, `history` the workspace's undo history. */
 export function registerTrashTools(
   registry: CommandRegistry,
   blobs: () => BlobStore | undefined = () => undefined,

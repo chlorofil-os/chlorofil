@@ -1,8 +1,8 @@
 /**
- * Roles on cards (spec 06-persistence-sync §9.3, §5.2 L4): which cards the caller may only view,
- * the capabilities the shell shows for them, and the refusal a change to one gets. The roles come
- * from the storage adapter through `SyncStatus.access`; without them (the local adapter, a backend
- * without L4) every card is editable. Pure, no framework.
+ * Roles on cards (spec 06-persistence-sync §9.3): which cards the caller may only view, the
+ * capabilities the shell shows for them, and the refusal a change to one gets. The roles come from
+ * the storage adapter through `SyncStatus.access`; without them every card is editable. Pure, no
+ * framework.
  */
 import { cardArgs } from "./callerPolicy";
 import { isPlainObject } from "./jsonSchema";
@@ -20,7 +20,10 @@ import { getCardType } from "./registry";
 import { selectNode, selectParent, selectPath } from "./selectors";
 import type { WorkspaceAction } from "./workspace";
 
-/** The spec 01-model §3 actions that change only this device's UI state, never a card. */
+/**
+ * The actions that change only this device's UI state; `activateDockTab` also writes the active tab
+ * on its dock card.
+ */
 const UI_ACTIONS = [
   "focus",
   "select",
@@ -50,21 +53,18 @@ const UI_ACTIONS = [
 
 const UI_ACTION_SET: ReadonlySet<string> = new Set(UI_ACTIONS);
 
-/** The actions that change a slot's dock card (decision 247). */
+/** The actions that change a slot's dock card. */
 const DOCK_ACTIONS: ReadonlySet<string> = new Set(["dock", "undock", "activateDockTab"]);
 
-/** An action that changes only this device's UI state. */
 export type UiAction = Extract<WorkspaceAction, { type: (typeof UI_ACTIONS)[number] }>;
 
-/** Whether `action` changes only this device's UI state, never a card (spec 01-model §3). */
 export function isUiAction(action: WorkspaceAction): action is UiAction {
   return UI_ACTION_SET.has(action.type);
 }
 
 /**
- * The caller's effective role on card `id` (spec 06-persistence-sync §5.2): the highest role listed
- * in `access.roles` for the card and its ancestors, null when none is (or the card is not in the
- * tree); undefined without access control.
+ * The caller's effective role on card `id`: the highest listed for the card and its ancestors, null
+ * when none is (or the card is not in the tree); undefined without access control.
  */
 export function selectRole(state: WorkspaceState, id: CardId): Role | null | undefined {
   const roles = state.sync?.access?.roles;
@@ -78,35 +78,29 @@ export function selectRole(state: WorkspaceState, id: CardId): Role | null | und
 }
 
 /**
- * Whether the caller's role on the root is known (decision 267): always without access control,
- * else once the adapter has answered one for the root, none included (spec 06-persistence-sync
- * §9.1: until then every card is read-only).
+ * Whether the caller's role on the root is known: always without access control, else once the
+ * adapter has answered one for the root, none included. Until then every card is read-only.
  */
 export function selectRootRoleKnown(state: WorkspaceState): boolean {
   const roles = state.sync?.access?.roles;
   return !roles || Object.hasOwn(roles, state.tree.id);
 }
 
-/**
- * Whether the caller may only view card `id` (role `viewer` or none, spec 06-persistence-sync
- * §9.3).
- */
+/** Whether the caller may only view card `id` (role `viewer` or none). */
 export function selectReadOnly(state: WorkspaceState, id: CardId): boolean {
   const role = selectRole(state, id);
   return role !== undefined && role !== "owner" && role !== "editor";
 }
 
 /**
- * The capabilities the shell honours for `node`: its own (spec 01-model §1), with rename, move and
- * delete off when the caller may only view it. The one source for editable titles, drag and the
- * rename and move paths.
+ * The capabilities the shell honours for `node`: rename, move and delete are off when the caller
+ * may only view it. The one source for editable titles, drag and the rename and move paths.
  */
 export function effectiveCapabilities(node: CardNode, readOnly: boolean): CardCapabilities {
   const caps = capabilitiesOf(node);
   return readOnly ? { ...caps, canRename: false, canMove: false, canDelete: false } : caps;
 }
 
-/** `effectiveCapabilities` of card `id` in `state`; undefined when it is not in the tree. */
 export function selectCapabilities(
   state: WorkspaceState,
   id: CardId,
@@ -115,18 +109,16 @@ export function selectCapabilities(
   return node ? effectiveCapabilities(node, selectReadOnly(state, id)) : undefined;
 }
 
-/** The refusal of a change to card `id`, which the caller may only view. */
 export function readOnlyRefusal(id: CardId): Refusal {
   return refuse("readOnly", "You can only view this card", { cardId: id });
 }
 
 /**
- * Why a tool dispatching `action` with `args` will be refused for a card the caller may only
- * view, or true: the check before `canCall`, so the controls show disabled. Every action but the
- * UI-state ones counts; the card arguments are checked (a copy's sources are only read, so for
- * `copy` the destination: `newParentId`, else each source's parent). The dock actions change the
- * dock card, a child of the root (decision 247), not the card they name, so they need the root. The
- * dispatch itself is checked again on every card it changes (`writeProblem`).
+ * Why a tool dispatching `action` with `args` will be refused for a card the caller may only view,
+ * or true: the check before `canCall`, so the controls show disabled. A copy only reads its
+ * sources, so its destination is checked. The dock actions change the dock card, a child of the
+ * root, so they need the root. The dispatch itself is checked again on every card it changes
+ * (`writeProblem`).
  */
 export function readOnlyProblem(
   state: WorkspaceState,
@@ -152,7 +144,6 @@ export function readOnlyProblem(
   return true;
 }
 
-/** A card's place and fields, for `changedCards`. */
 interface Seen {
   readonly node: CardNode;
   readonly parentId: CardId | null;
@@ -168,7 +159,6 @@ function indexTree(tree: CardNode): Map<CardId, Seen> {
   return out;
 }
 
-/** The cards `after` adds, removes, re-parents or changes a field of, against `before`. */
 function changedCards(before: CardNode, after: CardNode): CardId[] {
   const a = indexTree(before);
   const b = indexTree(after);
@@ -197,8 +187,8 @@ function changedCards(before: CardNode, after: CardNode): CardId[] {
 }
 
 /**
- * Why `after` writes a private path of card `id` the caller may not see (spec 01-model §8,
- * decision 165): `privatePath` naming the path, else undefined. Without roles nothing is hidden.
+ * Why `after` writes a private path of card `id` the caller may not see (spec 01-model §8). Without
+ * roles nothing is hidden.
  */
 function privateWrite(
   before: WorkspaceState,
@@ -220,10 +210,10 @@ function privateWrite(
 }
 
 /**
- * Why the dispatch that turns `before` into `after` is refused (spec 06-persistence-sync §9.3), or
- * true: it changes a card the caller may only view, where it was or where it is now (a new card by
- * its parent), or one of `touched` (a reorder), or writes a private path below the caller's grant
- * (§9.4). Every tool's dispatch passes here, whatever its arguments.
+ * Why the dispatch that turns `before` into `after` is refused, or true: it changes a card the
+ * caller may only view, where it was or where it is now (a new card by its parent), or one of
+ * `touched` (a reorder), or writes a private path below the caller's grant. Every tool's dispatch
+ * passes here, whatever its arguments.
  */
 export function writeProblem(
   before: WorkspaceState,

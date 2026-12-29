@@ -1,9 +1,7 @@
 /**
- * Navigation tools `workspace.nav.*` (spec 07-commands §5, spec 05-shell §2.1, §2.5, §2.6): focus,
- * zoom out, siblings, and browser history back and forward. Open (`workspace.nav.focus` with
- * `open`) and Zoom out are refused `notResizable` for a card with `canResize` off (spec 05-shell
- * §4.8). Opening the docked card (focus, sibling) leaves the stage where it is and answers `{ id,
- * docked: true }`: the shell moves keyboard focus into the dock (spec 05-shell §1.4).
+ * Navigation tools `workspace.nav.*` (spec 07-commands §5, 05-shell §2.6). Opening the docked card
+ * leaves the stage where it is and answers `{ id, docked: true }`: the shell moves keyboard focus
+ * into the dock.
  */
 import type { CommandRegistry } from "../commandTypes";
 import { must, ToolError } from "../toolResults";
@@ -20,8 +18,8 @@ import {
 import { CARD_ID, cardExists, commit, IDEMPOTENT, MUTATING, NO_ARGS } from "./common";
 
 /**
- * `history.back()` / `history.forward()` (a browser module); focus follows via the hash. The
- * `can*` checks say whether there is an entry to go to.
+ * Focus follows `back()` / `forward()` via the hash. The `can*` checks say whether there is an
+ * entry to go to.
  */
 export interface HistoryHooks {
   readonly back: () => void;
@@ -33,8 +31,8 @@ export interface HistoryHooks {
 const AT_TOP = refuse("atTop", "Already at the top");
 
 /**
- * Card `id` may not change size (spec 05-shell §4.8: `canResize` off): Open (`direction` `in`) and
- * Zoom out (`out`) are refused `notResizable`.
+ * Card `id` may not change size (`canResize` off): the refusal of Open (`in`) and of Zoom out
+ * (`out`).
  */
 function notResizable(id: CardId, direction: "in" | "out"): Refusal {
   const reason =
@@ -42,7 +40,7 @@ function notResizable(id: CardId, direction: "in" | "out"): Refusal {
   return refuse("notResizable", reason, { cardId: id, direction });
 }
 
-/** Zoom out from the focused card (spec 05-shell §2.1, §4.8): its target, or why there is none. */
+/** Zoom out's target from the focused card, or why there is none. */
 function zoomOutCheck(state: WorkspaceState): CardId | Refusal {
   const { focusId } = state.ui;
   const node = selectNode(state.tree, focusId);
@@ -52,7 +50,6 @@ function zoomOutCheck(state: WorkspaceState): CardId | Refusal {
 }
 const NO_SIBLINGS = refuse("noSiblings", "The root has no siblings");
 
-/** Registers the tools; returns their unregister functions. */
 export function registerNavTools(registry: CommandRegistry, history: HistoryHooks): (() => void)[] {
   return [
     registry.register({
@@ -69,10 +66,6 @@ export function registerNavTools(registry: CommandRegistry, history: HistoryHook
       annotations: IDEMPOTENT,
       exposedTo: ["ui", "assistant", "external"],
       sync: true,
-      /**
-       * `open`: the Open control (spec 05-shell §4.8), refused `notResizable` when `canResize` is
-       * off.
-       */
       canCall: ({ cardId, open }, { state }) => {
         const exists = cardExists(state, cardId);
         if (exists !== true || open !== true) return exists;
@@ -80,9 +73,9 @@ export function registerNavTools(registry: CommandRegistry, history: HistoryHook
         return node && !capabilitiesOf(node).canResize ? notResizable(cardId, "in") : true;
       },
       /**
-       * A leaf is never the stage card (spec 05-shell §2.10, decision 156): its parent is focused
-       * and the result names the leaf to reveal (`reveal`), which the shell scrolls to and focuses.
-       * A docked card keeps the stage and becomes its slot's active tab (spec 05-shell §1.4).
+       * A leaf is never the stage card: its parent is focused and the result names the leaf
+       * (`reveal`), which the shell scrolls to and focuses. A docked card keeps the stage and
+       * becomes its slot's active tab.
        */
       handler: ({ cardId }, env) => {
         const stage = selectStageCard(env.state.tree, cardId);
@@ -105,10 +98,7 @@ export function registerNavTools(registry: CommandRegistry, history: HistoryHook
       annotations: MUTATING,
       exposedTo: ["ui", "assistant"],
       sync: true,
-      /**
-       * A focus-derived scope (the assistant's) never widens past its own root. Root is `atTop`; a
-       * focused card with `canResize` off is `notResizable` (spec 05-shell §4.8).
-       */
+      /** A focus-derived scope (the assistant's) never widens past its own root. */
       canCall: (_args, env) => {
         const target = zoomOutCheck(env.state);
         if (isRefusal(target)) return target;
@@ -138,10 +128,7 @@ export function registerNavTools(registry: CommandRegistry, history: HistoryHook
       sync: true,
       canCall: (_args, { state }) =>
         selectParent(state.tree, state.ui.focusId) ? true : NO_SIBLINGS,
-      /**
-       * The no-sibling error is the spec 05-shell §2.6 live-region wording, so the shell can
-       * announce it as is.
-       */
+      /** The no-sibling reason is the live-region wording, so the shell can announce it as is. */
       handler: ({ offset }, env) => {
         const { tree, ui } = env.state;
         const parent = selectParent(tree, ui.focusId);

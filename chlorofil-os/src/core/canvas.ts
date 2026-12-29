@@ -1,27 +1,23 @@
 /**
- * The `canvas` layout (decisions 254, 255; spec 03-views §3.1): each child tile at a stored cell
- * in its parent's `layoutOptions.positions`, overlap allowed and stacked by `z`. Pure, no DOM.
- * `canvasPlacements` is the one resolution of every shell and `workspace.card.setPosition`: the
- * stored cells, and for the children without one an auto-placed cell (drawn only).
+ * The `canvas` layout (spec 03-views §3.1): each child tile at a stored cell in its parent's
+ * `layoutOptions.positions`, overlap allowed and stacked by `z`. Pure, no DOM.
  */
 import { isPlainObject } from "./jsonSchema";
 import type { CardId } from "./model";
 import { type TileSpan, withOption } from "./tiles";
 
-/** A stored canvas position: grid cells from the top-left, and the stacking order. */
+/** Grid cells from the top-left, and the stacking order. */
 export interface CanvasPosition {
   readonly x: number;
   readonly y: number;
   readonly z?: number;
 }
 
-/** The largest `x` or `y` a position may have. */
 export const CANVAS_MAX = 999;
 
 /** How many columns wide auto-placement fills a row before it starts the next one. */
 export const CANVAS_AUTO_COLUMNS = 4;
 
-/** A child's drawn place on a canvas. */
 export interface CanvasPlacement {
   readonly id: CardId;
   readonly x: number;
@@ -35,14 +31,12 @@ export interface CanvasPlacement {
 const isCell = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= CANVAS_MAX;
 
-/** Whether `value` is a stored position: integer `x`, `y` 0–999, `z` an integer ≥ 0 when given. */
 export function isCanvasPosition(value: unknown): value is CanvasPosition {
   if (!isPlainObject(value) || !isCell(value["x"]) || !isCell(value["y"])) return false;
   const z = value["z"];
   return z === undefined || (typeof z === "number" && Number.isInteger(z) && z >= 0);
 }
 
-/** Why a layout's `positions` option is invalid, or undefined. */
 export function canvasOptionsProblem(
   options: Readonly<Record<string, unknown>>,
 ): string | undefined {
@@ -56,7 +50,7 @@ export function canvasOptionsProblem(
   return undefined;
 }
 
-/** The `positions` of a layout's options, `{}` when it has none or they are of the wrong shape. */
+/** `{}` when the options have none; entries of the wrong shape are left out. */
 export function canvasPositionsOf(options: unknown): Readonly<Record<string, CanvasPosition>> {
   const positions = isPlainObject(options) ? options["positions"] : undefined;
   if (!isPlainObject(positions)) return {};
@@ -68,9 +62,10 @@ export function canvasPositionsOf(options: unknown): Readonly<Record<string, Can
 }
 
 /**
- * Where `items` draw (decision 254), in their order: a stored position as stored; then each item
- * without one at the first free cell, row by row and `CANVAS_AUTO_COLUMNS` wide (its own width
- * when wider), whose span covers no stored tile and no earlier auto-placed one, at `z` 0.
+ * Where `items` draw, the one resolution of every shell and `workspace.card.setPosition`: a stored
+ * position as stored; each item without one at the first free cell, row by row,
+ * `CANVAS_AUTO_COLUMNS` wide (its own width when wider), at `z` 0. Auto-placed cells are drawn
+ * only, not stored.
  */
 export function canvasPlacements(
   items: readonly { readonly id: CardId; readonly span: TileSpan }[],
@@ -107,7 +102,7 @@ export function canvasPlacements(
   });
 }
 
-/** The cells `placements` cover: the right-most column edge and the bottom row edge. */
+/** The right-most column edge and the bottom row edge `placements` cover. */
 export function canvasExtent(placements: readonly CanvasPlacement[]): {
   readonly cols: number;
   readonly rows: number;
@@ -122,8 +117,8 @@ export function canvasExtent(placements: readonly CanvasPlacement[]): {
 }
 
 /**
- * The `z` a move gives `id` (decision 255): one above the highest other stored `z`; its own when
- * it is already above every other one.
+ * The `z` a move gives `id`: one above the highest other stored `z`; its own when it is already
+ * above every other one.
  */
 export function raisedZ(
   positions: Readonly<Record<string, CanvasPosition>>,
@@ -139,9 +134,8 @@ export function raisedZ(
 }
 
 /**
- * `data` (a parent's, `{ layoutOptions? }`) with child `id`'s `positions` entry set to `at`, or
- * removed when `at` is undefined; entries of ids not in `live` dropped, an empty map and empty
- * options removed.
+ * `data` with child `id`'s `positions` entry set to `at`, or removed when undefined; entries of ids
+ * not in `live` are dropped.
  */
 export function withChildPosition(
   data: unknown,

@@ -1,10 +1,9 @@
 /**
  * Why a tool call is refused or failed (spec 07-commands §2): a stable `code` with `params`, beside
  * the default English `reason`. A shell words it in the app's language from the code
- * (`strings.refusals`) and falls back to `reason`; `byType` marks a reason a card type wrote itself
- * (`messages`, spec 02-card-types §2.1), which takes precedence. One error model: an expected
- * outcome (a refused call, a failed tool) is a `Refusal` value, branded `kind: "refusal"`, never a
- * throw; only programming errors throw. Pure data, no framework.
+ * (`strings.refusals`) and falls back to `reason`; `byType` marks a reason a card type wrote
+ * itself, which takes precedence. An expected outcome is a `Refusal` value, never a throw; only
+ * programming errors throw.
  */
 import { isPlainObject, type JsonObject, type JsonValue } from "./jsonSchema";
 
@@ -94,26 +93,24 @@ export const REFUSAL_CODES = [
 ] as const;
 
 /**
- * `readOnly`: the caller may only view the card (spec 06-persistence-sync §9.3); `rejected`: the
- * reducer refused the change the tool made (state unchanged); `unmounted`: a view called `ctx`
- * after its unmount; `failed`: an unexpected error; `refused`: a tool refused without a more
- * specific code; `intoTrash`: an add, move or copy into the trash (only `trash` puts cards there);
- * `trashNotEmpty`: a permanent delete of the trash while it holds items; `alreadyArchived` /
- * `intoArchive` / `noArchive`: a card in an archive, a destination in one, an archive with no
- * archive owner above the card (decision 159); `locked`: the locked card or the locking ancestor
- * (decision 158); `privatePath`: a write of a private path below its grant level (decision 165).
- * The placement codes (spec 01-model §6): `cannotLeave` (a `canMoveOut: false` card leaving its
- * parent), `childrenLocked` / `childrenKept` (the parent's `canMoveChildren` /
- * `canMoveChildrenOut`), `childrenClosed` (an arrival in a `canAddChildren: false` card),
- * `parentNotAllowed` (the child type's `allowedParents`), `parentFull` (`maxChildren`,
- * `maxPerParent`), `singletonExists`. Multi-workspace (decision 108): `lastWorkspace` (a delete of
- * the only workspace), `notSaved` (a switch whose flush of the current workspace failed). Tenants
- * and members (decisions 253, 316): `notAllowed` (the caller's tenant or root role does not allow
- * it), `lastOwner` / `lastAdmin` (a root's last owner, a tenant's last admin), `notMember` (a
- * tenant the user is not in, a member who is not there). Files
- * (decision 164): `blobsUnavailable` (a type made from an uploaded file while no blob store is
- * advertised), `fileTooLarge` `{ max, limit }` (a file over `limits.maxBlobBytes`). Templates:
- * `templateOutOfScope` (a destination outside the template's scope, decision 303).
+ * The codes whose name does not say it all:
+ * - `readOnly`: the caller may only view the card. `rejected`: the reducer refused the change the
+ *   tool made. `unmounted`: a view called `ctx` after its unmount. `failed`: an unexpected error.
+ *   `refused`: a tool refused without a more specific code.
+ * - Bins: `intoTrash` / `intoArchive` (an add, move or copy into one), `alreadyInTrash` /
+ *   `alreadyArchived` (a card in one), `trashNotEmpty` (a permanent delete of the trash while it
+ *   holds items), `noArchive` (no archive owner above the card).
+ * - `locked` names the locked card or the locking ancestor; `privatePath` is a write of a private
+ *   path below its grant level.
+ * - Placement (spec 01-model §6): `cannotLeave` (the card's `canMoveOut`), `childrenLocked` /
+ *   `childrenKept` (the parent's `canMoveChildren` / `canMoveChildrenOut`), `childrenClosed`
+ *   (`canAddChildren`), `parentNotAllowed` (the child type's `allowedParents`), `parentFull`
+ *   (`maxChildren`, `maxPerParent`).
+ * - Workspaces and members: `notSaved` (a switch whose save of the current workspace failed),
+ *   `notAllowed` (the caller's tenant or root role does not allow it), `lastOwner` / `lastAdmin`
+ *   (of a root, of a tenant), `notMember` (a tenant the user is not in, a member who is not there).
+ * - Files: `blobsUnavailable` (no blob store is advertised), `fileTooLarge` `{ max, limit }`.
+ * - `templateOutOfScope`: a destination outside the template's scope.
  */
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
@@ -138,43 +135,34 @@ export function refuse(
 }
 
 /**
- * Refusals more than one module gives (spec 07-commands §2), so each code has one default English
- * reason. Single-use refusals stay beside their check.
+ * Refusals more than one module gives, so each code has one default English reason. Single-use
+ * refusals stay beside their check.
  */
 export const NOT_FOUND = refuse("notFound", "Card not found");
 export const NOT_MOVABLE = refuse("notMovable", "This card cannot be moved");
 export const NOT_DELETABLE = refuse("notDeletable", "This card cannot be deleted");
 export const NOT_COPYABLE = refuse("notCopyable", "The workspace root cannot be copied");
 
-/** The caller aborted the call. */
 export const CANCELLED = refuse("declined", "cancelled by the caller");
 
-/** Arguments a tool cannot take: `details` says why. */
 export function invalidArguments(details: string, params: RefusalParams = {}): Refusal {
   return refuse("invalidArguments", `Invalid arguments: ${details}`, { details, ...params });
 }
 
-/** A create naming an id a card of the workspace, a binned one included, has (decision 283). */
+/** Binned cards count too. */
 export function idTaken(cardId: string): Refusal {
   return refuse("idTaken", "A card with this id already exists", { cardId });
 }
 
-/** A card in trash is read-only and stays there until restored or deleted (spec 01-model §4). */
 export function alreadyInTrash(cardId: string): Refusal {
   return refuse("alreadyInTrash", "This card is in the trash", { cardId });
 }
 
-/**
- * A card in an archive is read-only and stays there until restored or deleted (spec 01-model §4).
- */
 export function alreadyArchived(cardId: string): Refusal {
   return refuse("alreadyArchived", "This card is archived", { cardId });
 }
 
-/**
- * A change refused by a lock (spec 01-model §5): `cardId` is the locked card or the locking
- * ancestor.
- */
+/** `cardId` is the locked card or the locking ancestor. */
 export function lockedRefusal(cardId: string): Refusal {
   return refuse("locked", "This card is locked", { cardId });
 }
@@ -189,25 +177,20 @@ export function unknownParentType(type: string): Refusal {
   });
 }
 
-/**
- * An export file refused on import (spec 06-persistence-sync §3): `details` is the first validation
- * error.
- */
+/** `details` is the first validation error of the import file. */
 export function invalidImport(details: string): Refusal {
   return refuse("invalidImport", details, { details });
 }
 
-/** A thrown value's message: an `Error`'s, else the value as a string. */
 export function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Whether `value` is a refusal (by its brand; a card, a JSON result or an id never is one). */
 export function isRefusal(value: unknown): value is Refusal {
   return isPlainObject(value) && value["kind"] === "refusal";
 }
 
-/** What a `canCall` answers for a plan it made only to see whether it can be: the refusal or true. */
+/** What a `canCall` answers for a plan it made only to see whether it can be. */
 export function allowed(plan: unknown): true | Refusal {
   return isRefusal(plan) ? plan : true;
 }
@@ -227,7 +210,6 @@ function isRefusalCode(value: unknown): value is RefusalCode {
   return typeof value === "string" && CODES.has(value);
 }
 
-/** The refusal of an error result (`isError` with `refusalContent`), else undefined. */
 export function refusalOfResult(result: {
   readonly content: readonly { readonly text: string }[];
   readonly structuredContent?: JsonValue;
@@ -247,8 +229,8 @@ export function refusalOfResult(result: {
 }
 
 /**
- * A tool result as an outcome: true for a success, else its refusal (`failed` with the result's
- * text when it carries no refusal code).
+ * A tool result as an outcome: true for a success, else its refusal (`failed` when it carries no
+ * refusal code).
  */
 export function resultOutcome(result: {
   readonly content: readonly { readonly text: string }[];

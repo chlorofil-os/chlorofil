@@ -1,9 +1,7 @@
 /**
- * WebMCP edge (spec 07-commands §9, flag `external.webmcp`, decision 264): every
- * tool exposed to `external` is registered with Chrome's imperative WebMCP model context
- * (`document.modelContext`, else `navigator.modelContext`), removed by `AbortSignal`, with Chrome
- * annotations and `outputSchema`. Calls run as caller `external` (so every mutating call confirms,
- * spec 07-commands §4) and pass `client.signal` through to `callTool`. Browser module: it reads
+ * WebMCP edge (spec 07-commands §9, flag `external.webmcp`): every tool exposed to `external` is
+ * registered with the page's model context (Chrome's imperative API) and removed by `AbortSignal`.
+ * Calls run as caller `external`, so every mutating call confirms. Browser module: it reads
  * `document` and `navigator`.
  */
 import type { CommandRegistry, ToolDescriptor, ToolResult } from "../commandTypes";
@@ -11,7 +9,7 @@ import type { Flags } from "../flags";
 import { isPlainObject, type JsonObject, type JsonValue } from "../jsonSchema";
 import { messageOf } from "../refusal";
 
-/** A tool as `registerTool` takes it (Chrome WebMCP imperative API, decision 264). */
+/** A tool as `registerTool` takes it. */
 export interface ModelContextTool {
   readonly name: string;
   readonly description: string;
@@ -28,14 +26,14 @@ export interface ModelContextTool {
   ) => Promise<ModelContextResult>;
 }
 
-/** What a tool's `execute` resolves to: the MCP tool result. */
+/** The MCP tool result a tool's `execute` resolves to. */
 export interface ModelContextResult {
   readonly content: readonly { readonly type: "text"; readonly text: string }[];
   readonly structuredContent?: JsonValue;
   readonly isError?: boolean;
 }
 
-/** The part of the page's model context the edge uses (decision 264). */
+/** The part of the page's model context the edge uses. */
 export interface ModelContextLike {
   readonly registerTool: (
     tool: ModelContextTool,
@@ -43,7 +41,7 @@ export interface ModelContextLike {
   ) => unknown;
 }
 
-/** The page's model context, when the browser has one (`document` first, then `navigator`). */
+/** The page's model context, when the browser has one (`document` first). */
 export function pageModelContext(): ModelContextLike | undefined {
   const holder = (target: object) => (target as { modelContext?: ModelContextLike }).modelContext;
   const found =
@@ -52,7 +50,7 @@ export function pageModelContext(): ModelContextLike | undefined {
   return typeof found?.registerTool === "function" ? found : undefined;
 }
 
-/** A finished call as the MCP tool result (a file result keeps its description only). */
+/** A finished call as the MCP tool result; a file result keeps its description only. */
 function asResult(result: ToolResult): ModelContextResult {
   return {
     content: result.content,
@@ -69,7 +67,7 @@ function keyOf(tool: ToolDescriptor): string {
   return JSON.stringify([description, inputSchema, outputSchema ?? null, annotations.readOnlyHint]);
 }
 
-/** Parses string input from older Chrome builds; non-objects fall back to `{}` (decision 264). */
+/** Older Chrome builds send the input as a string; non-objects fall back to `{}`. */
 function parseInput(input: unknown): JsonValue {
   if (typeof input === "string") {
     try {
@@ -82,7 +80,7 @@ function parseInput(input: unknown): JsonValue {
   return isPlainObject(input) ? (input as JsonValue) : {};
 }
 
-/** Whether a rejection is a Permissions Policy `NotAllowedError` (decision 264). */
+/** A Permissions Policy rejection. */
 function isNotAllowedError(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -91,7 +89,7 @@ function isNotAllowedError(error: unknown): boolean {
   );
 }
 
-/** Executes one WebMCP tool call as `external`, mapping any throw to an error result. */
+/** Runs one WebMCP tool call as `external`; any throw becomes an error result. */
 async function executeTool(
   registry: CommandRegistry,
   name: string,
@@ -111,7 +109,6 @@ async function executeTool(
   }
 }
 
-/** Builds the Chrome `ModelContextTool` view of a registry descriptor (decision 264). */
 function toModelContextTool(registry: CommandRegistry, tool: ToolDescriptor): ModelContextTool {
   return {
     name: tool.name,
@@ -130,9 +127,9 @@ function toModelContextTool(registry: CommandRegistry, tool: ToolDescriptor): Mo
 }
 
 /**
- * Starts the WebMCP edge for `registry` when `flags["external.webmcp"]` is on (off: nothing, no
- * call to the model context). Without a model context it is a no-op after one console info line.
- * Returns the function that aborts every registration and stops following the list.
+ * Starts the WebMCP edge when `flags["external.webmcp"]` is on. Without a model context it does
+ * nothing but one console info line. Returns the function that aborts every registration and stops
+ * following the list.
  */
 export function startWebMcp(
   registry: CommandRegistry,

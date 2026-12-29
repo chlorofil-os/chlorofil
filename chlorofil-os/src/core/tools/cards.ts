@@ -1,11 +1,9 @@
 /**
- * Card-type tools `card.<type>.<name>` (spec 07-commands §5, spec 07-commands §6): one per action
- * of every registered card type, with `cardId` added to the action's input schema (`cardIds` for a
- * batch action, §6.2, decision 157). The handler runs the type's pure action on the call's state to
- * read its `result` and the cards it creates (the registry's side channel), then dispatches
- * `runCardAction`, whose reducer case applies the same pure run's data, and one `addChild` per new
- * card: one call, one audit entry, one undo step. No view runs. An action with `load` (decision
- * 304) is async: its handler awaits the load, then does the same on the state of that moment.
+ * Card-type tools `card.<type>.<name>` (spec 07-commands §6), one per action of every registered
+ * card type. The handler runs the type's pure action on the call's state to read its `result` and
+ * the cards it creates, then dispatches `runCardAction`, whose reducer case applies the same pure
+ * run's data, and one `addChild` per new card: one call, one audit entry, one undo step. An action
+ * with `load` awaits it first, then does the same on the state of that moment.
  */
 import type { CommandRegistry, ToolEnv } from "../commandTypes";
 import { htmlAppProblem } from "../flags";
@@ -36,7 +34,7 @@ import { addChildProblem, editProblem, linkDataProblem, runCardAction } from "..
 import { reducer, type WorkspaceAction } from "../workspace";
 import { CARD_ID, CARD_IDS, cardOrReason, commit, titleProblem, withCard } from "./common";
 
-/** The action's schema with the required `cardId` the registry adds (spec 07-commands §3). */
+/** The action's schema with the required `cardId` the registry adds. */
 function withCardId(schema: JsonSchema): ObjectSchema {
   if (schema.properties && Object.hasOwn(schema.properties, "cardId")) {
     throw new Error("an action's inputSchema must not declare cardId");
@@ -49,9 +47,7 @@ function withCardId(schema: JsonSchema): ObjectSchema {
   };
 }
 
-/**
- * A batch action's schema with the required `cardIds` the registry adds (spec 07-commands §6.2).
- */
+/** A batch action's schema with the required `cardIds` the registry adds. */
 function withCardIds(schema: JsonSchema): ObjectSchema {
   if (schema.properties && Object.hasOwn(schema.properties, "cardIds")) {
     throw new Error("a batch action's inputSchema must not declare cardIds");
@@ -64,12 +60,10 @@ function withCardIds(schema: JsonSchema): ObjectSchema {
   };
 }
 
-/** An action's tool input schema: with `cardIds` for a batch action, else `cardId`. */
 export function actionInputSchema(action: AnyCardAction<unknown>): ObjectSchema {
   return isBatchAction(action) ? withCardIds(action.inputSchema) : withCardId(action.inputSchema);
 }
 
-/** The cards an action call names: `cardIds` of a batch action, else `[cardId]`. */
 function idsOfArgs(args: unknown): readonly string[] {
   if (isPlainObject(args) && Array.isArray(args["cardIds"])) {
     return args["cardIds"].filter((id): id is string => typeof id === "string");
@@ -88,11 +82,7 @@ function runArgs(args: Readonly<Record<string, unknown>>): JsonObject {
   );
 }
 
-/**
- * Why card `id` does not take `def`'s action now (its own checks, before the run): missing, of
- * another type, in a bin, locked (unless the action runs `whileLocked`, spec 01-model §5), or with
- * data its type does not accept.
- */
+/** Why card `id` does not take `def`'s action now, before the run. */
 function cardProblem(
   state: WorkspaceState,
   def: CardTypeDef,
@@ -113,9 +103,8 @@ function cardProblem(
 }
 
 /**
- * The actions of one call (spec 07-commands §6, decision 157): `runCardAction` on the named cards
- * when the run changed any, then for a batch action each card it creates (`addChild`, with its
- * title), new ids from the call; or the run's refusal.
+ * The actions of one call: `runCardAction` when the run changed any card, then an `addChild` for
+ * each card it creates; or the run's refusal.
  */
 function callActions(
   env: ToolEnv,
@@ -162,9 +151,8 @@ function callActions(
 }
 
 /**
- * Whether `actions` apply to `state` one after the other (all or nothing, spec 07-commands §6.2):
- * each created card passes `workspace.card.create`'s checks in the caller's scope; the first
- * refusal.
+ * Whether `actions` apply to `state` one after the other (all or nothing): each created card passes
+ * `workspace.card.create`'s checks in the caller's scope.
  */
 function applies(
   env: ToolEnv,
@@ -188,8 +176,8 @@ function applies(
 }
 
 /**
- * An async action's `load` (decision 304): its JSON result, or the refusal of an abort
- * (`declined`), a throw or a non-JSON value (`actionFailed`).
+ * An async action's `load`: its JSON result, or the refusal of an abort (`declined`), a throw or a
+ * non-JSON value (`actionFailed`).
  */
 async function loadFor(
   env: ToolEnv,
@@ -213,8 +201,8 @@ async function loadFor(
 }
 
 /**
- * The handler of an async action (spec 07-commands §6.1, decision 304): awaits `load`, checks the
- * card again on the state then (`env.current()`), and runs the pure action on it with `loaded`.
+ * The handler of an async action: awaits `load`, checks the card again on the state then, and runs
+ * the pure action on it with `loaded`.
  */
 async function runLoaded(
   env: ToolEnv,
@@ -268,7 +256,7 @@ function registerAction(
       if (isRefusal(planned)) return planned;
       return applies(env, state, planned.actions);
     },
-    /** A refusal names its reason; an action that changed nothing is a success. */
+    /** An action that changed nothing is a success. */
     handler: (args, env) => {
       if (loads && !isBatchAction(action)) return runLoaded(env, def, name, action, args);
       const ids = idsOfArgs(args);
@@ -287,7 +275,7 @@ function registerAction(
   });
 }
 
-/** Registers every action of `def`; all or none (a schema error unregisters the ones before). */
+/** All or none: a schema error unregisters the ones before. */
 function registerType(registry: CommandRegistry, def: CardTypeDef): () => void {
   const offs: (() => void)[] = [];
   const off = () => {
@@ -305,10 +293,9 @@ function registerType(registry: CommandRegistry, def: CardTypeDef): () => void {
 }
 
 /**
- * Registers the actions of every card type now registered, and of every type registered later
- * (spec 02-card-types §2.1: registering a type registers its actions; a schema outside the spec
- * 07-commands §10 subset fails the type's registration, `registerCardType` rethrows). A removed
- * type takes its tools with it. Returns one function that unregisters them all.
+ * Registers the actions of every card type registered now or later; a removed type takes its tools
+ * with it. A schema outside the spec 07-commands §10 subset fails the type's registration
+ * (`registerCardType` rethrows). Returns one function that unregisters them all.
  */
 export function registerCardTypeTools(registry: CommandRegistry): () => void {
   const byType = new Map<CardTypeDef, () => void>();

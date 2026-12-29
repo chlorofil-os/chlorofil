@@ -1,8 +1,6 @@
 /**
- * Three-way merge per card, per field (spec 06-persistence-sync §7), pure. Document mode (L0/L1)
- * runs it on a 412 or a changed poll result over the flattened base (last server state the local
- * edits started from), local and current (server) trees. `repairTrash` keeps one trash after any
- * merge or sync.
+ * Three-way merge per card, per field (spec 06-persistence-sync §7), pure. Document mode runs it on
+ * a 412 or a changed poll result: the base is the last server state the local edits started from.
  */
 import { jsonEqual } from "../jsonSchema";
 import { type CardId, type CardNode, ROOT_ID, type SyncConflict, TRASH_TYPE } from "../model";
@@ -26,14 +24,12 @@ interface MergeResult {
   /** The local values that lost, per conflicting card, for "Keep mine". */
   readonly held: ReadonlyMap<CardId, HeldValues>;
   /**
-   * Local edits the server's deletes overrode (spec 06-persistence-sync §7 "dropped with a
-   * notice"): cards changed or moved here but deleted there, and cards added here under a card
-   * deleted there.
+   * Local edits the server's deletes overrode: cards changed or moved here but deleted there, and
+   * cards added here under a card deleted there.
    */
   readonly dropped: readonly { readonly id: CardId; readonly title: string }[];
 }
 
-/** `record` without a `tile` or `binned` that is set to undefined. */
 function withoutUnset<T extends object>(record: T): T {
   const set = Object.entries(record).filter(
     ([key, value]) => value !== undefined || !["tile", "binned"].includes(key),
@@ -42,10 +38,9 @@ function withoutUnset<T extends object>(record: T): T {
 }
 
 /**
- * Three-way merge of one card (spec 06-persistence-sync §7), per field of `MERGE_FIELDS` and with
- * the fields of `place` as one. Changed on one side → that side; on both to different values → the
- * server's, listed in `fields` with the local value `held` for "Keep mine". Without a `base` every
- * difference is a conflict.
+ * Three-way merge of one card, per field of `MERGE_FIELDS` and with the fields of `place` as one.
+ * Changed on one side → that side; on both to different values → the server's, listed in `fields`
+ * with the local value `held`. Without a `base` every difference is a conflict.
  */
 export function mergeFields<T extends CardFields>(
   base: T | null | undefined,
@@ -73,7 +68,6 @@ const byIndex = (records: Map<CardId, CardRecordFlat>, parentId: CardId): CardId
     .sort((a, b) => a.index - b.index)
     .map((r) => r.id);
 
-/** Ids both lists hold, in `list`'s order. */
 const common = (list: readonly CardId[], other: readonly CardId[]) =>
   list.filter((id) => other.includes(id));
 
@@ -105,14 +99,14 @@ function siblingOrder(
 }
 
 /**
- * Merges `local` and `current` over `base` (null: no common state). Meta stamps are not merge
- * fields: a card takes the server's, or the local `updated*` when a local change won. A field
- * changed on one side takes that side's value; changed on both to different values, the server's,
- * and the card is a conflict. A card deleted on either side stays deleted (delete wins), and so do
- * the cards whose parent is gone; local edits lost that way are listed in `dropped`. A move that
- * would leave a card unreachable (a cycle) takes the server's parent. Trash consistency: `binned`
- * with bin `"trash"` only on direct children of the trash; one moved into it gets `{ bin: "trash",
- * from: root, index: 0, at: now }`; archive items keep theirs.
+ * Merges `local` and `current` over `base` (null: no common state).
+ * - Meta stamps are not merge fields: a card takes the server's, or the local `updated*` when a
+ *   local change won.
+ * - A card deleted on either side stays deleted, and so do the cards whose parent is gone; local
+ *   edits lost that way are listed in `dropped`.
+ * - A move that would leave a card unreachable (a cycle) takes the server's parent.
+ * - `binned` with bin `"trash"` is kept only on direct children of the trash; one moved into it
+ *   gets a new one. Archive items keep theirs.
  */
 export function mergeTrees(
   base: CardNode | null,
@@ -194,21 +188,16 @@ export function mergeTrees(
   return { tree: unflatten(merged.values(), local) ?? current, conflicts, held, dropped };
 }
 
-/**
- * `binned.at` of a repaired item when no card in the tree has one (spec 06-persistence-sync §7 step
- * 7).
- */
+/** `binned.at` of a repaired item when no card in the tree has one. */
 const TRASH_EPOCH = "1970-01-01T00:00:00.000Z";
 
 /**
- * One trash after sync (spec 06-persistence-sync §7): when two trash cards meet (each client placed
- * one, then merged or synced), the one with the smallest id stays and the others' items move to
- * its end, in order, keeping their `binned`; the other trash cards go. Then a trash `binned` is set
- * only on direct children of the trash: a child without one gets `{ bin: "trash", from: root,
- * index: 0, at }`, a card elsewhere loses it (archive items keep theirs). `at` is the latest
- * `binned.at` in `tree`, the Unix epoch when there is
- * none (`TRASH_EPOCH`; no clock), so clients repairing the same tree produce the same records.
- * Returns `tree` itself when nothing changes.
+ * One trash after sync (spec 06-persistence-sync §7): when two clients each placed one, the one
+ * with the smallest id stays and the others' items move to its end, in order, keeping their
+ * `binned`. Then a trash `binned` is set only on direct children of the trash: a child without one
+ * gets one, a card elsewhere loses it. No clock (`at` is the latest `binned.at` in `tree`), so
+ * clients repairing the same tree produce the same records. Returns `tree` itself when nothing
+ * changes.
  */
 export function repairTrash(tree: CardNode): CardNode {
   const trashes: CardNode[] = [];
@@ -245,9 +234,9 @@ export function repairTrash(tree: CardNode): CardNode {
 }
 
 /**
- * Whether card `id`, now under `current`, can take its held parent `parentId` ("Keep mine", spec
- * 06-persistence-sync §7): another parent that exists (`parentOf` answers undefined for a missing
- * card) and is neither `id` nor below it.
+ * Whether card `id`, now under `current`, can take its held parent `parentId` ("Keep mine"):
+ * another parent that exists (`parentOf` answers undefined for a missing card) and is neither `id`
+ * nor below it.
  */
 export function heldParentFits(
   id: CardId,
@@ -263,9 +252,8 @@ export function heldParentFits(
 }
 
 /**
- * `tree` with card `id` given its held local values ("Keep mine", spec 06-persistence-sync §7). A
- * held parent that is gone, or would make a cycle, is not applied; a moved card goes last among its
- * new siblings.
+ * `tree` with card `id` given its held local values ("Keep mine"). A held parent that is gone, or
+ * would make a cycle, is not applied; a moved card goes last among its new siblings.
  */
 export function applyHeld(tree: CardNode, id: CardId, values: HeldValues): CardNode {
   const records = flatten(tree);
