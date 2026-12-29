@@ -427,7 +427,7 @@ shortcut.
    `shell-common/switcher.ts` `switcherGroups` ([05-shell §2.7](../specs/spec/05-shell.md))
 3. Typed query: `workspace.search { content: true, limit: 20 }` as `ui`; titles ranked by match
    rank, Recent position, depth, tree order; trash and templates subtrees skipped; content matches
-   use `describe(data)` with snippets — `shell/QuickSwitcher.tsx` `search`,
+   use `describe(data)` with snippets — `shell-common/switcherController.ts` `search`,
    `core/tools/searchTool.ts` `workspace.search`, `core/search.ts` `searchTitles` / `searchContent`
    ([05-shell §2.7, §7](../specs/spec/05-shell.md))
 4. Commands: every `ui` tool not `UNLISTED`, `checkCall`-passing with the focused card as
@@ -436,12 +436,13 @@ shortcut.
    `switcherCommands`, `core/palette.ts` `paletteCommands`, `UNLISTED`
    ([05-shell §7](../specs/spec/05-shell.md))
 5. Groups: "Cards", "In content", "Commands"; Up/Down wrap, Enter chooses, "N results" announced 500
-   ms after typing — `shell-common/switcher.ts` `switcherGroups`, `shell/QuickSwitcher.tsx`
-   `onKeyDown`, `ANNOUNCE_MS` ([05-shell §2.7](../specs/spec/05-shell.md))
+   ms after typing — `shell-common/switcher.ts` `switcherGroups`, `shell-common/switcherController.ts`
+   `ANNOUNCE_MS` ([05-shell §2.7](../specs/spec/05-shell.md))
 6. Choosing a card closes and calls `workspace.nav.focus`, then focuses the stage H1; a command with
    extra required fields opens `CommandForm`; Delete, Empty trash and Rename go through
    `requestDelete` / `requestEmptyTrash` / `beginRename` so their dialogs and inline edit run —
-   `shell/QuickSwitcher.tsx` `choose`, `runCommand` ([05-shell §7, §4.6](../specs/spec/05-shell.md))
+   `shell-common/switcherController.ts` `choose`, `runCommand`
+   ([05-shell §7, §4.6](../specs/spec/05-shell.md))
 7. Shortcuts card: `?` (Shift, not in editable targets) and Ctrl/Cmd+/ (global) call
    `ui.shortcuts.open`, as do the workspace menu and palette; it focuses the singleton `shortcuts`
    card, creating it under the root first when none is live — `core/browser/keys.ts` `KEYMAP`
@@ -521,7 +522,7 @@ from template ▸ `<title>`" in Plus or the palette, and downloads the workspace
    `templateChoices`, `addEntries`; `components/card/CardToolbar.tsx` `AddButton`
    ([05-shell §4.2](../specs/spec/05-shell.md))
 4. The palette appends the same entries after the matching tools — `shell-common/switcher.ts`
-   `switcherCommands`, `templateCommands`; run by `shell/QuickSwitcher.tsx` `QuickSwitcher`
+   `switcherCommands`, `templateCommands`; run by `shell-common/switcherController.ts`
    `runCommand` through `useTemplate`, so the copy takes focus and title edit as Plus's does
    ([02-card-types §4](../specs/spec/02-card-types.md),
    [05-shell §7, §4.2](../specs/spec/05-shell.md))
