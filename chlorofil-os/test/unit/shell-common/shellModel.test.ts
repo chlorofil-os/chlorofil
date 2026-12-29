@@ -58,7 +58,10 @@ beforeEach(() => {
     documentElement: { toggleAttribute: () => undefined, removeAttribute: () => undefined },
   });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 /** A backend whose capabilities (sharing, notifications) are not known until `arrive()`. */
 function lateBackend() {
@@ -184,6 +187,21 @@ describe("the shell model's start", () => {
     await flush();
     expect(redeem).toHaveBeenCalledTimes(1);
     expect(focusId()).toBe("b");
+    stop();
+  });
+
+  it("moves focus to the stage once the last conflict is settled", () => {
+    const lost = vi.spyOn(page.actions, "focusLost").mockReturnValue(true);
+    const focusHeading = vi.spyOn(page.actions, "focusHeading");
+    const { shell, stop } = startShell("#/c/a");
+    shell.dialogs.showConflicts();
+    expect(focusHeading).not.toHaveBeenCalled();
+    shell.dialogs.close("conflicts");
+    expect(focusHeading).toHaveBeenCalledTimes(1);
+    lost.mockReturnValue(false);
+    shell.dialogs.showConflicts();
+    shell.dialogs.close("conflicts");
+    expect(focusHeading).toHaveBeenCalledTimes(1);
     stop();
   });
 });

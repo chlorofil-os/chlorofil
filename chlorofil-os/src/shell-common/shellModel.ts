@@ -185,6 +185,25 @@ function layoutOf(layout: Partial<LayoutOptions> | undefined): LayoutOptions {
   };
 }
 
+/**
+ * Moves focus to the stage once the conflict dialog has closed: the top bar's "N conflicts" button,
+ * which opened it, is gone with the last conflict.
+ */
+function focusAfterConflicts(
+  dialogs: DialogController,
+  { frame, focusLost, focusHeading }: CardActionsPage,
+): Stop {
+  let open = false;
+  return dialogs.subscribe(() => {
+    const was = open;
+    open = dialogs.snapshot().conflicts;
+    if (!was || open) return;
+    frame(() => {
+      if (focusLost()) focusHeading();
+    });
+  });
+}
+
 /** The shell model of a booted workspace. Nothing runs until its controllers and `start` do. */
 export function createShellModel(
   boot: Boot,
@@ -377,6 +396,7 @@ export function createShellModel(
         workspaces: handle.root,
       }),
       createInboundEvents(root, registry),
+      focusAfterConflicts(dialogs, page.actions),
       offerAssistant(registry, options.assistant, ASSISTANT_TYPE),
       followCapabilities(handle, offersChanged),
     ];

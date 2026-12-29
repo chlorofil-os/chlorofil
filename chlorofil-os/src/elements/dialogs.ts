@@ -3,7 +3,6 @@
  * `<dialog>` in the shell's frame.
  */
 import { selectTrashItems } from "@/core";
-import { nothingFocused } from "@/lib/dom";
 import { type DialogDrawers, drawDialogs } from "@/shell-common/dialogController";
 import { deleteConfirm, importConfirm } from "@/shell-common/dialogs";
 import {
@@ -38,22 +37,11 @@ type DialogShell = Pick<
 export function drawShellDialogs(
   shell: DialogShell,
   host: Element,
-  stage: Pick<ChlorofilCard, "viewHost" | "focusHeading">,
+  stage: Pick<ChlorofilCard, "viewHost">,
 ): () => void {
   const { context, dialogs, iconResolver, inbox, share } = shell;
   const { store, config } = context;
   const { strings } = config;
-
-  /** The top bar's "N conflicts" button is gone with the last conflict: focus goes to the stage. */
-  const openConflicts = () => {
-    const modal = openConflictDialog(host, store, strings, shell.resolveConflict);
-    modal?.whenClosed(() =>
-      requestAnimationFrame(() => {
-        if (nothingFocused()) stage.focusHeading();
-      }),
-    );
-    return modal;
-  };
 
   const drawers: DialogDrawers = {
     delete: (request) =>
@@ -89,7 +77,7 @@ export function drawShellDialogs(
       ),
     history: (id) => openHistoryDialog(host, context, id),
     picker: (request) => openPicker(host, context, iconResolver, request),
-    conflicts: openConflicts,
+    conflicts: () => openConflictDialog(host, store, strings, shell.resolveConflict),
     sheet: (name) => {
       const { model } = inbox.snapshot();
       if (name === "inbox") return model ? openInboxSheet(host, strings, model, inbox) : null;
