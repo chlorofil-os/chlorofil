@@ -6,25 +6,15 @@
  * nothing; the confirm handler gets the signal and an abort stops the wait (decision 307).
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog } from "@/core/audit";
-import { createCommandRegistry } from "@/core/commands";
 import type { ConfirmHandler, PendingCall } from "@/core/commandTypes";
 import { ROOT_ID } from "@/core/model";
-import { createStore } from "@/core/store";
-import { registerCardTools } from "@/core/tools/cardTools";
-import { reducer } from "@/core/workspace";
-import { build, card, registerTestTypes } from "./fixtures";
+import { build, card, registerTestTypes, harness } from "./fixtures";
 
 registerTestTypes();
 
 /** A registry with the card tools over card `a`; `pending` collects the announced calls. */
 function setup(confirm: ConfirmHandler) {
-  const store = createStore(reducer, build(["a", ROOT_ID]));
-  const audit = createAuditLog();
-  const registry = createCommandRegistry(store, { audit });
-  registerCardTools(registry, {
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-  });
+  const { store, audit, registry } = harness(build(["a", ROOT_ID]));
   const pending: PendingCall[] = [];
   const seenAtDialog: number[] = [];
   registry.setConfirmHandler((request) => {

@@ -4,23 +4,10 @@
  * after the moves out of the card, and a move after the create or move it depends on.
  */
 import { describe, expect, it } from "vitest";
-import { createdStamps, ROOT_ID, UNSTAMPED } from "@/core/model";
+import { ROOT_ID } from "@/core/model";
 import { changesBetween, isTombstone, type WireCard } from "@/core/sync/diff";
 import { EMPTY_SYNC, enqueue, type SyncState, viewOf } from "@/core/sync/outbox";
-
-/** A live wire record of card `id` under root, with `fields` on top. */
-const wire = (id: string, fields: Partial<WireCard> = {}): WireCard => ({
-  id,
-  parentId: ROOT_ID,
-  orderKey: "V",
-  type: "container",
-  title: id,
-  autoTitle: false,
-  data: {},
-  capabilities: {},
-  ...createdStamps(UNSTAMPED),
-  ...fields,
-});
+import { wire } from "./engineRig";
 
 const ROOT = wire(ROOT_ID, { parentId: null });
 

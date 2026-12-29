@@ -4,8 +4,8 @@
  * and `viewOf`.
  */
 import { describe, expect, it } from "vitest";
-import { createdStamps, ROOT_ID, UNSTAMPED } from "@/core/model";
-import type { ServerRecord, WireCard, WireWrite } from "@/core/sync/diff";
+import { ROOT_ID } from "@/core/model";
+import type { ServerRecord, WireWrite } from "@/core/sync/diff";
 import {
   EMPTY_SYNC,
   enqueue,
@@ -17,22 +17,7 @@ import {
   type SyncState,
   viewOf,
 } from "@/core/sync/outbox";
-
-/** A live wire record of card `id` under root, with `fields` on top. */
-function wire(id: string, fields: Partial<WireCard> = {}): WireCard {
-  return {
-    id,
-    parentId: ROOT_ID,
-    orderKey: "V",
-    type: "container",
-    title: id,
-    autoTitle: false,
-    data: {},
-    capabilities: {},
-    ...createdStamps(UNSTAMPED),
-    ...fields,
-  };
-}
+import { wire } from "./engineRig";
 
 /** `record` as the server acknowledged it at `rev`. */
 const at = (record: WireWrite, rev: string): ServerRecord => ({ ...record, rev });

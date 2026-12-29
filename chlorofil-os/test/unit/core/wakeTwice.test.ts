@@ -8,15 +8,13 @@ import { isPlainObject } from "@/core/jsonSchema";
 import { ROOT_ID } from "@/core/model";
 import { type CardTypeDef, registerCardType, setSummaryClock } from "@/core/registry";
 import { selectSummary, selectWakeups } from "@/core/selectors";
-import { build, harness, registerTestTypes } from "./fixtures";
+import { build, harness, registerTestTypes, VIEW } from "./fixtures";
 
 registerTestTypes();
 
 const START = "2026-10-14T12:00:00.000Z";
 const DUE = "2026-10-14T12:01:00.000Z";
 const LATE = "2026-10-14T12:02:00.000Z";
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
-
 /** "open", "due" from `DUE` on, "late" from `LATE` on. */
 const slaType: CardTypeDef<Readonly<Record<string, unknown>>> = {
   type: "sla",

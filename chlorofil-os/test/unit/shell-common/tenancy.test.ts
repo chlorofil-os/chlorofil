@@ -27,21 +27,13 @@ import {
   tenantChoices,
 } from "@/shell-common/tenancy";
 import { workspaceMenuGroups } from "@/shell-common/workspaceMenu";
-import { build, memoryStorage, registerTestTypes } from "../core/fixtures";
+import { build, registerTestTypes, stubPage } from "../core/fixtures";
 
 registerTestTypes();
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-/** The page the save loop and the device prefs listen to, as no-ops (Node has no DOM). */
-function stubPage(): void {
-  const target = { addEventListener: () => undefined, removeEventListener: () => undefined };
-  vi.stubGlobal("document", { ...target, visibilityState: "visible" });
-  vi.stubGlobal("window", target);
-  vi.stubGlobal("localStorage", memoryStorage());
-}
 
 /** An adapter that loads `start` and saves nowhere. */
 function adapter(start: WorkspaceState): StorageAdapter {

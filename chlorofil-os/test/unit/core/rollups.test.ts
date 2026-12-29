@@ -15,7 +15,7 @@ import {
   selectVolatile,
   selectWakeups,
 } from "@/core/selectors";
-import { apply, build, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, registerTestTypes, STAMP, VIEW } from "./fixtures";
 
 registerTestTypes();
 
@@ -24,8 +24,6 @@ const previous = setSummaryClock(() => new Date(clock));
 afterAll(() => {
   setSummaryClock(previous);
 });
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 type Bag = Readonly<Record<string, unknown>>;
 

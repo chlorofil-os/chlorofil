@@ -17,11 +17,9 @@ import {
   type CardTypeDef,
   registerCardType,
 } from "@/core/registry";
-import { build, card, harness, registerTestTypes } from "./fixtures";
+import { build, card, harness, registerTestTypes, VIEW } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 type Bag = Readonly<Record<string, unknown>>;
 

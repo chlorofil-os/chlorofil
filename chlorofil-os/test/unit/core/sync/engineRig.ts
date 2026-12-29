@@ -7,8 +7,8 @@ import type { ServerRecord, WireCard } from "@/core/sync/diff";
 import type { StreamHandlers, SyncTransport } from "@/core/sync/engine";
 import type { Persisted } from "@/core/sync/persisted";
 
-/** A live wire record of card `id` under root at `rev`. */
-export function record(id: string, rev: string, fields: Partial<WireCard> = {}): ServerRecord {
+/** A live wire record of card `id` under root, with `fields` on top. */
+export function wire(id: string, fields: Partial<WireCard> = {}): WireCard {
   return {
     id,
     parentId: ROOT_ID,
@@ -20,9 +20,14 @@ export function record(id: string, rev: string, fields: Partial<WireCard> = {}):
     capabilities: {},
     ...createdStamps(UNSTAMPED),
     ...fields,
-    rev,
   };
 }
+
+/** `wire(id, fields)` as the server keeps it, at `rev`. */
+export const record = (id: string, rev: string, fields: Partial<WireCard> = {}): ServerRecord => ({
+  ...wire(id, fields),
+  rev,
+});
 
 export const ROOT = record(ROOT_ID, "r0", { parentId: null, title: "Workspace" });
 

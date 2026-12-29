@@ -7,13 +7,10 @@
  * `fitTileRows` (decision 217).
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog } from "@/core/audit";
 import type { JsonObject } from "@/core/jsonSchema";
 import { snapshotOf } from "@/core/cardInfo";
-import { createCommandRegistry } from "@/core/commands";
 import { exportFile, parseExportFile } from "@/core/exportImport";
 import { registerCardType, type CardTypeDef } from "@/core/registry";
-import { createStore } from "@/core/store";
 import { flatten, sameFields, unflatten } from "@/core/sync/flatten";
 import { parseRecord, recordsOf, wireOf } from "@/core/sync/diff";
 import {
@@ -29,15 +26,11 @@ import {
   typeTileSpan,
   withChildSpan,
 } from "@/core/tiles";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
 import { parseWorkspace } from "@/core/validate";
 import { layoutSpecProblem } from "@/core/view";
-import { reducer } from "@/core/workspace";
-import { apply, build, card, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, card, registerTestTypes, STAMP, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 /** A container-like type of `{ layout?, layoutOptions? }` data with `fields` on top. */
 function tileType(type: string, fields: Partial<CardTypeDef<object>> = {}): CardTypeDef<object> {
@@ -82,24 +75,7 @@ const GRID = { layout: "grid" } as const;
 
 /** A registry over `state` with the workspace tools, an audit log and `tiles`. */
 function setup(state: ReturnType<typeof build>, tiles?: TileOptions) {
-  const store = createStore(reducer, state);
-  const audit = createAuditLog();
-  const registry = createCommandRegistry(store, {
-    audit,
-    now: () => new Date("2026-11-06T08:00:00.000Z"),
-    ...(tiles ? { tiles } : {}),
-  });
-  registerWorkspaceTools(registry, {
-    audit,
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
-  });
-  return { store, audit, registry };
+  return harness(state, tiles ? { tiles } : {});
 }
 
 /** The refusal code of `checkCall`, or true. */

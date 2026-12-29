@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type CardNode, ROOT_ID } from "@/core/model";
 import { createBoot, NO_HISTORY } from "@/shell-common/boot";
-import { build, memoryStorage, registerTestTypes } from "../core/fixtures";
+import { build, registerTestTypes, stubPage } from "../core/fixtures";
 
 registerTestTypes();
 
@@ -24,10 +24,7 @@ beforeEach(() => {
   release = undefined;
   puts = [];
   workspaceId = crypto.randomUUID();
-  const target = { addEventListener: () => undefined, removeEventListener: () => undefined };
-  vi.stubGlobal("document", { ...target, visibilityState: "visible" });
-  vi.stubGlobal("window", target);
-  vi.stubGlobal("localStorage", memoryStorage());
+  stubPage();
   const { tree, ui } = build(["card", ROOT_ID]);
   const caps = {
     levels: ["L0", "L1"],

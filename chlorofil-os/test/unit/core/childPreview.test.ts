@@ -7,11 +7,9 @@ import { describe, expect, it, vi } from "vitest";
 import { ROOT_ID } from "@/core/model";
 import { registerCardType } from "@/core/registry";
 import { childPreviewOf } from "@/core/rules";
-import { apply, build, card, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, card, registerTestTypes, STAMP, VIEW } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 registerCardType({
   type: "shelf",

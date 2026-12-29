@@ -10,11 +10,9 @@ import { selectLineage } from "@/core/pathContext";
 import { queryMatches } from "@/core/query";
 import { type CardTypeDef, describeText, registerCardType } from "@/core/registry";
 import { childPreviewOf, fieldSchemasOf } from "@/core/rules";
-import { apply, build, card, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, card, registerTestTypes, STAMP, VIEW } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 /** The data each function of `vault` got last. */
 const got: Record<string, unknown> = {};

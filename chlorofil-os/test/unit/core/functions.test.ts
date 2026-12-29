@@ -22,7 +22,7 @@ import { createStore } from "@/core/store";
 import { isRefusal } from "@/core/refusal";
 import { type CardTypeDef, registerCardType, setSummaryClock } from "@/core/registry";
 import { selectNode, selectSummary } from "@/core/selectors";
-import { apply, build, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, registerTestTypes, STAMP, VIEW } from "./fixtures";
 
 registerTestTypes();
 
@@ -58,8 +58,6 @@ const offs = [
     },
   }),
 ];
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 type Bag = Readonly<Record<string, unknown>>;
 

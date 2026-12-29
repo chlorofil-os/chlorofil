@@ -4,10 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { type CardTypeDef, registerCardType } from "@/core/registry";
-
-const VIEW = {
-  mount: () => ({ update: () => undefined, unmount: () => undefined }),
-};
+import { VIEW } from "./fixtures";
 
 const VALID: CardTypeDef<object> = {
   type: "checked",

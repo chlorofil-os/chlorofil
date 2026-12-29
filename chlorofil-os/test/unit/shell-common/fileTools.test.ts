@@ -10,15 +10,12 @@ import { ROOT_ID } from "@/core/model";
 import { refusalOfResult } from "@/core/refusal";
 import { registerCardType } from "@/core/registry";
 import { createStore } from "@/core/store";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
 import type { BlobAccess } from "@/core/view";
 import { createActiveProjection, createCallBinding, workspacesReducer } from "@/core/workspaces";
 import { registerFileTools } from "@/shell-common/tools/fileTools";
-import { build, registerTestTypes } from "../core/fixtures";
+import { build, registerTestTypes, VIEW, registerTools } from "../core/fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 registerCardType({
   type: "upload",
@@ -71,17 +68,7 @@ function setup(during: (open: (id: string) => void, unload: (id: string) => void
       return Promise.resolve(BLOB);
     },
   } as unknown as BlobAccess & BlobStore;
-  registerWorkspaceTools(registry, {
-    audit: createAuditLog(),
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
-    blobs: () => blobs,
-  });
+  registerTools(registry, createAuditLog(), () => blobs);
   registerFileTools(registry, {
     pick: () => Promise.resolve(new File(["x"], "x.txt")),
     blobs: () => blobs,

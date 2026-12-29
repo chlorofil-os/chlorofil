@@ -12,7 +12,7 @@ import { registerCardTools } from "@/core/tools/cardTools";
 import { reducer } from "@/core/workspace";
 import { createBoot, NO_HISTORY } from "@/shell-common/boot";
 import { registerUiTools } from "@/shell-common/tools/ui";
-import { build, card, memoryStorage, registerTestTypes } from "../core/fixtures";
+import { build, card, registerTestTypes, stubPage } from "../core/fixtures";
 import { createFixedWorkspaceDirectory } from "@/core/browser/workspaces";
 
 registerTestTypes();
@@ -114,10 +114,7 @@ describe("BootOptions.confirm (decision 265)", () => {
   });
 
   it("createBoot with confirm allows matching external calls without a confirm handler", async () => {
-    vi.stubGlobal("localStorage", memoryStorage());
-    const page = { addEventListener: () => undefined, removeEventListener: () => undefined };
-    vi.stubGlobal("document", { ...page, visibilityState: "visible" });
-    vi.stubGlobal("window", page);
+    stubPage();
     const start = build(["a", ROOT_ID]);
     const boot = await createBoot(
       {
