@@ -274,6 +274,7 @@ for (const shell of Object.keys(SHELLS)) {
     const held = {
       banner: await bannerText(page),
       role: await holdBanner(page).getAttribute("role"),
+      underBar: await page.locator("main > header ~ [data-page-hold]").count(),
       unload: await unloadCancelled(page),
     };
     await page.evaluate((m) => {
@@ -307,6 +308,7 @@ for (const shell of Object.keys(SHELLS)) {
           !before.unload &&
           held.banner === "Probe upload running — keep this tab open" &&
           held.role === "status" &&
+          held.underBar === 1 &&
           held.unload &&
           two === "Mount upload (+1 more)" &&
           mountOnly === "Mount upload" &&

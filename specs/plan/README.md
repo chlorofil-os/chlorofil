@@ -56,8 +56,4 @@ Phase IDs are permanent. Exit criteria live in each suite.
 | F5 | Svelte, Solid and Lit shells: `src/shells/{svelte,solid,lit}/` | `svelte-shell-criteria`, `solid-shell-criteria`, `lit-shell-criteria` |
 | F6 | Shell CI on every native host, size budgets, per-package framework check (244) | `scripts/size-budget.mjs`, `scripts/package-frameworks.mjs` |
 
-Cross-phase suites: `architecture-fixes-criteria`, `shell-fixes-criteria`, `walkthrough-criteria`, `dock-criteria`, `dock-tabs-criteria`, `tabs-layout-criteria`, `tool-approvals-criteria`, `web-components-criteria`,
-`web-components-parity-a-criteria`, `web-components-parity-b-criteria`, `activity-bin-criteria`,
-`history-backend-criteria`, `tiles-criteria`, `tile-preview-criteria`, `icons-layout-criteria`,
-`motion-criteria`, `motion-scale-criteria`, `drag-drop-criteria`, `highlight-criteria`, `view-ui-criteria`, `shortcuts-card-criteria`,
-`panel-resize-criteria`, `breadcrumb-overflow`, `contrast`, `prod-visual`.
+Every other suite of `SUITES` in `chlorofil-os/test/e2e/suites.mjs` is cross-phase.

@@ -261,15 +261,27 @@ async function runSuite(tag, kind) {
       const rememberCount = await page
         .locator('button[data-confirm-answer="session"], button[data-confirm-answer="always"]')
         .count();
-      await page
+      const cancel = page
         .locator("dialog button, [role=dialog] button", { hasText: "Cancel" })
-        .first()
-        .click();
+        .first();
+      const onCancel = await cancel.evaluate((el) => el.getRootNode().activeElement === el);
+      await cancel.click();
       const declined = await until(() => page.evaluate(() => window.__extResult));
+      const kept = !(await call(page, "workspace.card.get", { cardId: "c1" })).isError;
+      await startExternalCall(page, "workspace.card.delete", { cardId: "c1" });
+      await page.locator('button[data-confirm-answer="once"]').click({ timeout: 5000 });
+      const allowed = await until(() => page.evaluate(() => window.__extResult));
+      const gone = (await call(page, "workspace.card.get", { cardId: "c1" })).isError;
       R.record(
-        `${tag} TA3 destructive external call offers exactly Cancel and Allow`,
-        count === 2 && rememberCount === 0 && declined?.isError === true,
-        JSON.stringify({ count, rememberCount, declined }),
+        `${tag} TA3 destructive external call offers exactly Cancel (focused) and Allow: Cancel declines it and keeps the card, Allow runs it`,
+        count === 2 &&
+          rememberCount === 0 &&
+          onCancel &&
+          declined?.isError === true &&
+          kept &&
+          allowed?.isError === false &&
+          gone,
+        JSON.stringify({ count, rememberCount, onCancel, declined, kept, allowed, gone }),
       );
     } finally {
       await context.close();

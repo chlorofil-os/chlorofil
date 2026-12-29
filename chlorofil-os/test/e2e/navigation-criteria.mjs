@@ -444,6 +444,10 @@ await block("C2", { hash: `#/c/${C2a.id}` }, async ({ page }) => {
       detail: J({ order: o2 }),
     }),
   );
+  await jumpButton.click();
+  const jumped = await visible(switcher(page));
+  await page.keyboard.press("Escape");
+  await R.check('C2c "Jump to…" opens the quick switcher', () => ({ ok: jumped, detail: "" }));
 });
 
 await block("C3", { hash: `#/c/${C2a.id}` }, async ({ page }) => {
@@ -732,6 +736,12 @@ await block("C5", { hash: `#/c/${C.id}` }, async ({ page }) => {
       detail: J({ rows, pinned: st2?.ui.pinned }),
     }),
   );
+  await row(page, "Pinned", "C1").click();
+  const opened = await waitStage(page, C1.id);
+  await R.check("C5e a Pinned row opens its card", () => ({
+    ok: opened === C1.id,
+    detail: short(opened),
+  }));
 });
 
 /* ================================================================== C6 card menu */
@@ -808,7 +818,32 @@ await block(
         detail: J({ contextMenuKey: ctxItems, titleBar: tbItems, panelRow: rowItems }),
       }),
     );
-    await thumb(page, C2.id).getByRole("button", { name: "Card actions", exact: true }).click();
+    const dots = thumb(page, C2.id).getByRole("button", { name: "Card actions", exact: true });
+    await dots.click();
+    await waitMenu(page);
+    const opener = {
+      menu: [await menu(page).getAttribute("id"), await menu(page).getAttribute("aria-label")],
+      controls: await dots.getAttribute("aria-controls"),
+      expanded: await dots.getAttribute("aria-expanded"),
+    };
+    await page.keyboard.press("End");
+    const last = (await active(page)).label;
+    await page.keyboard.press("Escape");
+    await visible(menu(page), "hidden");
+    const back = await dots.evaluate((el) => el === document.activeElement);
+    await R.check(
+      'X6e the tile\'s ⋮ opens #chlorofil-card-menu "Actions for C2" (aria-expanded, aria-controls); End → "Delete"; Escape closes it, focus back on the ⋮',
+      () => ({
+        ok:
+          opener.menu.join("|") === "chlorofil-card-menu|Actions for C2" &&
+          opener.controls === "chlorofil-card-menu" &&
+          opener.expanded === "true" &&
+          last === "Delete" &&
+          back,
+        detail: J({ opener, last, back }),
+      }),
+    );
+    await dots.click();
     await waitMenu(page);
     await menu(page).getByRole("menuitem", { name: "Rename", exact: true }).click();
     await frames(page, 2);
@@ -926,19 +961,25 @@ await block("C8", { hash: `#/c/${deepest.id}` }, async ({ page }) => {
   await crumbs.getByRole("button", { name: "Cards in C", exact: true }).click();
   await waitMenu(page);
   const els = await menuItems(page);
+  const at = await active(page);
   await menu(page).getByRole("menuitem", { name: "C3", exact: true }).click();
   const s2 = await waitStage(page, C3.id);
   await R.check(
-    'C8b on C2a: button "Cards in C" opens a menu listing C1, C2, C3 with C2 aria-current="true"; choosing C3 shows C3 on the stage',
+    'C8b on C2a: the separators are the buttons "Cards in Workspace", "Cards in C", "Cards in C2"; "Cards in C" opens a menu listing C1, C2, C3 with C2 aria-current="true" and focused; choosing C3 shows C3 on the stage',
     () => ({
       ok:
+        seps.filter((s) => s.startsWith("Cards in ")).join() ===
+          "Cards in Workspace,Cards in C,Cards in C2" &&
+        at.label === "C2" &&
+        at.current === "true" &&
         JSON.stringify(els.map((e) => [e.name, e.current])) ===
           JSON.stringify([
             ["C1", null],
             ["C2", "true"],
             ["C3", null],
-          ]) && s2 === C3.id,
-      detail: J({ buttons: seps, items: els.map((e) => [e.name, e.current]) }),
+          ]) &&
+        s2 === C3.id,
+      detail: J({ buttons: seps, items: els.map((e) => [e.name, e.current]), at }),
     }),
   );
   const order = ["E6", "Workspace", "E5", "E4", "E3", "E2", "E1", "E"];
@@ -966,8 +1007,7 @@ await block("C8", { hash: `#/c/${deepest.id}` }, async ({ page }) => {
         crumbs: [...nav.querySelectorAll("[data-crumb]")].map((b) => b.textContent),
         more: !!nav.querySelector('[aria-label="Show hidden path"]'),
         navH: nav.getBoundingClientRect().height,
-        sw: nav.scrollWidth,
-        cw: nav.clientWidth,
+        over: nav.querySelector("ol").scrollWidth > nav.querySelector("ol").clientWidth + 1,
       };
     });
     const kept = new Set(m.crumbs);
@@ -976,13 +1016,21 @@ await block("C8", { hash: `#/c/${deepest.id}` }, async ({ page }) => {
     results.push({ w, ...m, prefix });
   }
   await R.check(
-    "C8c 360px (and 400/480/640/1280) on the depth-8 card: the fold order holds (kept ancestors = prefix of parent, root, then nearest outwards: parent kept longest, root last of the rest to fold); breadcrumb on one line (all item centres within 1px)",
+    "C8c 360px (and 400/480/640/1280) on the depth-8 card: the fold order holds (kept ancestors = prefix of parent, root, then nearest outwards: parent kept longest, root last of the rest to fold); widening brings crumbs back; breadcrumb on one line (all item centres within 1px), no overflow",
     () => ({
-      ok: results.every(
-        (r) => r.prefix && Math.max(...r.centres) - Math.min(...r.centres) <= 1 && r.more,
-      ),
+      ok:
+        results.every(
+          (r) =>
+            r.prefix && Math.max(...r.centres) - Math.min(...r.centres) <= 1 && r.more && !r.over,
+        ) && results.at(-1).crumbs.length > results[0].crumbs.length,
       detail: J(
-        results.map((r) => ({ w: r.w, crumbs: r.crumbs, centres: r.centres, prefix: r.prefix })),
+        results.map(({ w, crumbs, centres, prefix, over }) => ({
+          w,
+          crumbs,
+          centres,
+          prefix,
+          over,
+        })),
       ),
     }),
   );
@@ -1224,6 +1272,19 @@ await block(
     await row(page, "Cards", "A").click();
     const s2 = await waitStage(page, A.id);
     const m2 = await panelState(page);
+    await row(page, "Cards", "A").focus();
+    await page.keyboard.press("ArrowDown");
+    const next = (await active(page)).label;
+    await page.keyboard.press("Enter");
+    const s3 = await waitStage(page, B.id);
+    const kept = await panelState(page);
+    await R.check(
+      "X11d in the Cards tree ↓ moves focus to the next row, Enter opens its card, the docked panel stays",
+      () => ({
+        ok: next === "B" && s3 === B.id && !kept.hidden && kept.mode === "docked",
+        detail: J({ next, s3, kept }),
+      }),
+    );
     await page.setViewportSize({ width: 900, height: 800 });
     await until(async () => (await panelState(page)).mode === "overlay", 2000);
     const m3 = await panelState(page);
@@ -1304,6 +1365,19 @@ await block("C12", {}, async ({ page }) => {
     ok: !far,
     detail: `visible=${far}`,
   }));
+  await page.mouse.move(2, 400);
+  await navPanel(page).getByRole("button", { name: "Keep panel open", exact: true }).click();
+  await page.mouse.move(700, 400);
+  await sleep(600);
+  const kept = await panelState(page);
+  const keptOpen = await waitStored(page, (s) => s.ui.panelVisible === true);
+  await R.check(
+    'X12f "Keep panel open" on the peeked panel opens it for real: it stays after the pointer leaves, ui.panelVisible true',
+    () => ({
+      ok: !kept.hidden && !kept.peek && !!keptOpen,
+      detail: J({ kept, stored: !!keptOpen }),
+    }),
+  );
 });
 await block("C12", { hasTouch: true }, async ({ page }) => {
   await page.touchscreen.tap(2, 400);

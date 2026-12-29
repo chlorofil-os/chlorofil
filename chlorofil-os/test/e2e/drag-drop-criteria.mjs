@@ -286,7 +286,9 @@ async function shell(name, hash) {
     const l4 = await drag(page, tile(C.id), tile(B.id), { xFrac: 0.5, end: "cancel" });
     R.record(
       `RL4 [${name}] C over B's centre: nest ring on B, no line`,
-      l4.prevented && l4.ring.includes("ring-primary") && l4.lines.length === 0,
+      l4.prevented &&
+        ["ring-2", "ring-primary"].every((c) => l4.ring.includes(c)) &&
+        l4.lines.length === 0,
       J({ l4 }),
     );
 
@@ -362,6 +364,18 @@ async function shell(name, hash) {
         !l8c.prevented &&
         l8c.lines.length === 0,
       J({ l8a, l8b, l8c }),
+    );
+
+    const draggable = await page.evaluate(
+      (spec) => window.__rl.el(spec).getAttribute("draggable"),
+      row(F1.id),
+    );
+    const l9 = await drag(page, tile(C.id), row(F1.id), { end: "drop" });
+    const nested = await kids(page, F1.id);
+    R.record(
+      `RL9 [${name}] a list preview row is draggable; a tile dropped on its middle nests into that child, no line`,
+      draggable === "true" && l9.prevented && l9.lines.length === 0 && J(nested) === J(["C"]),
+      J({ draggable, l9, nested }),
     );
   } catch (e) {
     R.record(`${name} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);

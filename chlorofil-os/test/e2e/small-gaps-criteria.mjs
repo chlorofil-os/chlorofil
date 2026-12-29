@@ -162,6 +162,18 @@ for (const [shell, hash, expr] of SHELLS) {
       .locator(`${TOAST}`, { hasText: "Hello from the card" })
       .count()
       .catch(() => 0);
+    const info = page.locator(TOAST, { hasText: "From the console" });
+    const polite = await info.evaluate((el) => {
+      const stack = el.closest("[data-toast-stack]");
+      return (
+        el.dataset.level === "info" &&
+        !el.hasAttribute("role") &&
+        stack?.getAttribute("aria-live") === "polite" &&
+        stack.matches(":popover-open")
+      );
+    });
+    await info.getByRole("button", { name: "Dismiss", exact: true }).click();
+    const dismissed = await until(async () => (await info.count()) === 0);
     for (const t of await page
       .locator(TOAST)
       .evaluateAll((els) => els.map((e) => e.dataset.chlorofilToast)))
@@ -176,14 +188,16 @@ for (const [shell, hash, expr] of SHELLS) {
     await frames(page, 2);
     const rapid = await toastTexts(page);
     R.record(
-      `E1 ${shell}: ui.notify from the console and ctx.notify from a card show toasts; an error toast is role=alert; four rapid notices show three`,
+      `E1 ${shell}: ui.notify from the console and ctx.notify from a card show toasts (an info toast in the polite, open stack, no role; Dismiss removes it); an error toast is role=alert; four rapid notices show three`,
       !posted.isError &&
         !!fromConsole &&
         !!fromCard &&
         cardToast === 1 &&
+        polite &&
+        !!dismissed &&
         !!alert &&
         J(rapid) === J(["Rapid 2", "Rapid 3", "Rapid 4"]),
-      J({ posted: posted.isError, fromConsole, fromCard, alert, rapid }),
+      J({ posted: posted.isError, fromConsole, fromCard, polite, dismissed, alert, rapid }),
     );
 
     for (const t of await page

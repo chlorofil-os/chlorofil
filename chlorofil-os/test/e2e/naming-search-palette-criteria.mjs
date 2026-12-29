@@ -416,11 +416,12 @@ async function chooseOption(page, pred) {
         }),
       );
       await R.check(
-        'C2b "Overdue" (title and content match) is listed once, under the title matches, not under "In content"',
+        'C2b "Overdue" (title and content match) is listed once, under the title matches (the match bold), not under "In content"',
         () => ({
           ok:
             titleHits.length === 1 &&
             titleHits[0].name.startsWith("Overdue") &&
+            titleHits[0].bold.join() === "Overdue" &&
             !content.some((o) => o.name?.startsWith("Overdue")),
           detail: J({
             titleHits: titleHits.map((o) => o.name),

@@ -186,22 +186,39 @@ const layoutData = (layout, more = {}) => ({
 const setLayout = (page, P, layout, more) =>
   call(page, "workspace.card.setData", { cardId: P, data: layoutData(layout, more) });
 
+/** Each layout's own part (spec 10-shell-conformance §3.3), besides the grid's tiles. */
+const LAYOUT_PARTS = {
+  icons: "[data-layout-icons]",
+  list: '[role="listbox"][aria-multiselectable="true"]',
+  table: "table[data-layout-table]",
+  board: "[data-lane]",
+  calendar: "[data-layout-calendar]",
+  timeline: "[data-layout-timeline]",
+};
+
 async function layoutsCheck(id, page) {
   const t = await seed(page);
   await focus(page, t.P);
   const seen = {};
+  const marks = {};
   for (const layout of LAYOUTS) {
     await setLayout(page, t.P, layout);
     seen[layout] = await until(async () => {
       const ids = await layoutIds(page, layout);
       return t.items.every((i) => ids.includes(i)) ? ids : null;
     });
+    const drawn = page.locator(`main [data-layout="${layout}"]`).first();
+    const part = LAYOUT_PARTS[layout];
+    marks[layout] = {
+      count: await drawn.getAttribute("data-layout-count"),
+      part: !part || (await drawn.locator(part).count()) > 0,
+    };
   }
   await R.check(
-    `${id}a a container's full view shows its children as grid, icons, list, table, board, calendar and timeline (ctx.mountLayout); the same items in each`,
+    `${id}a a container's full view shows its children as grid, icons, list, table, board, calendar and timeline (ctx.mountLayout); the same items in each, each root with its data-layout-count and its own part`,
     () => ({
-      ok: LAYOUTS.every((l) => Array.isArray(seen[l])),
-      detail: J(Object.fromEntries(LAYOUTS.map((l) => [l, seen[l]?.length ?? null]))),
+      ok: LAYOUTS.every((l) => Array.isArray(seen[l]) && marks[l].count === "6" && marks[l].part),
+      detail: J(Object.fromEntries(LAYOUTS.map((l) => [l, [seen[l]?.length ?? null, marks[l]]]))),
     }),
   );
   await call(page, "ui.settings.open", { cardId: t.P });
@@ -566,11 +583,14 @@ async function selectionCheck(id, page) {
     return s.length === 4 ? s : null;
   });
   const stillOnP = (await stageOf(page)) === t.P;
+  const multi = await page
+    .getByRole("tree", { name: "Cards", exact: true })
+    .getAttribute("aria-multiselectable");
   await R.check(
-    `${id}a multi-select in the panel: Ctrl/Cmd+click toggles rows, Space toggles and Shift+↓ extends (aria-selected), the focus stays`,
+    `${id}a multi-select in the panel (aria-multiselectable): Ctrl/Cmd+click toggles rows, Space toggles and Shift+↓ extends (aria-selected), the focus stays`,
     () => ({
-      ok: J(byPointer) === J([t.I1, t.I2]) && byKeys?.length === 4 && stillOnP,
-      detail: J({ byPointer, byKeys, stillOnP }),
+      ok: J(byPointer) === J([t.I1, t.I2]) && byKeys?.length === 4 && stillOnP && multi === "true",
+      detail: J({ byPointer, byKeys, stillOnP, multi }),
     }),
   );
   await page.keyboard.press("Escape");
@@ -585,12 +605,10 @@ async function selectionCheck(id, page) {
     const s = await selectedRows(page, "main [data-layout='list']");
     return s.length === 3 ? s : null;
   });
-  const bar = await page
-    .locator("main [data-bulk-bar]")
-    .innerText()
-    .catch(() => "");
+  const bulkBar = page.locator('main [data-bulk-bar][role="toolbar"][aria-label="Selected cards"]');
+  const bar = await bulkBar.innerText({ timeout: 4000 }).catch(() => "");
   await R.check(
-    `${id}b multi-select in a layout (Ctrl/Cmd+click, Shift+↓), the bulk bar counts it; Escape cleared the panel's`,
+    `${id}b multi-select in a layout (Ctrl/Cmd+click, Shift+↓), the bulk bar "Selected cards" counts it; Escape cleared the panel's`,
     () => ({
       ok: !!cleared && inLayout?.length === 3 && bar.includes("3 selected"),
       detail: J({ cleared, inLayout, bar: bar.slice(0, 80) }),

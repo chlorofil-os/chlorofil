@@ -432,8 +432,9 @@ await criterion("S", async () => {
     page.locator(`button[data-crumb][title="Dock C"]`).first().click(),
   );
   R.record(
-    "S3 opening the docked card — its tile, workspace.nav.focus ({docked:true}), the tree, the switcher, a link card, a crumb — keeps the stage and the dock and moves focus into the dock; its children still open on the stage",
+    "S3 opening the docked card — its tile, workspace.nav.focus ({docked:true}), the tree, the switcher, a link card, a crumb — keeps the stage and the dock and moves focus into the dock (its H2); its children still open on the stage",
     viaTile.ok &&
+      viaTile.a.tag === "H2" &&
       viaTool.ok &&
       viaTree.ok &&
       viaSwitcher.ok &&
@@ -515,14 +516,18 @@ await criterion("B3", async () => {
   const labels = await page
     .locator(`${DOCK} > header button`)
     .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  const named = await page
+    .locator(DOCK)
+    .evaluate((el) => el.getAttribute("aria-labelledby") === el.querySelector("h2")?.id);
   R.record(
-    "B3 the dock's title bar has no stage navigation (no Zoom out); Add, Share, Card actions and Undock are there",
-    !labels.includes("Zoom out") &&
+    "B3 the dock's title bar has no stage navigation (no Zoom out); Add, Share, Card actions and Undock are there; the dock is named by its H2",
+    named &&
+      !labels.includes("Zoom out") &&
       labels.includes("Add card") &&
       labels.includes("Card actions") &&
       labels.includes("Share") &&
       labels.at(-1) === "Undock",
-    J({ labels }),
+    J({ labels, named }),
   );
   await context.close();
 });
@@ -1140,7 +1145,9 @@ await block("K4", D.id, async (page) => {
   const grid = await drag(page, dockTile(D2.id), STAGE_BODY);
   const d2 = await parentOf(page, D2.id);
   const d2Last = (await kids(page, S.id)).at(-1) === D2.id;
-  const crumb = await drag(page, dockTile(D3.id), ROOT_CRUMB);
+  const crumb = await over(page, dockTile(D3.id), ROOT_CRUMB);
+  const crumbRing = hasRing(await classOf(page, ROOT_CRUMB), "primary");
+  await release(page);
   const d3 = await parentOf(page, D3.id);
   const trash = await over(page, dockTile(D1.id), stageTile(T.id));
   const danger = hasRing(await classOf(page, stageTile(T.id)), "destructive");
@@ -1148,17 +1155,18 @@ await block("K4", D.id, async (page) => {
   const d1 = await parentOf(page, D1.id);
   const s = await steady(page);
   R.record(
-    "K4 a dock child dragged out: onto the stage grid (last child of the stage card), onto the root crumb (top level), onto the trash tile (soft delete, destructive ring); dock, stage and focus unchanged",
+    "K4 a dock child dragged out: onto the stage grid (last child of the stage card), onto the root crumb (top level, accent ring on the crumb), onto the trash tile (soft delete, destructive ring); dock, stage and focus unchanged",
     grid.prevented &&
       d2 === S.id &&
       d2Last &&
       crumb.prevented &&
+      crumbRing &&
       d3 === "root" &&
       trash.prevented &&
       danger &&
       d1 === T.id &&
       steadyOk(s),
-    J({ grid, d2, d2Last, crumb, d3, trash, danger, d1, s }),
+    J({ grid, d2, d2Last, crumb, crumbRing, d3, trash, danger, d1, s }),
   );
 });
 

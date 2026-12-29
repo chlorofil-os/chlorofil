@@ -39,41 +39,27 @@ host page. Every host page:
    `store`, `options` and `focusCard` plus `window.__chlorofil.assistant`. A native shell's host
    page gives `window.__chlorofil` as `react` does.
 
-Suites that open the `wc` host page by default, through the registry (`hostPage("wc")`; others run
-on `react` unless `E2E_SHELL` names a host): the four `backend-*`, `trash`, `activity-bin`,
-`lifecycle`, `history-backend`, `canvas`, `dock-tabs`, `drag-drop`, `files-blobs`, `highlight`,
-`icons-layout`, `layouts-selection`, `motion`, `motion-scale`, `multi-workspace`, `panel-resize`,
-`placement-rules`, `read-provision`, `shell-fixes`, `shortcuts-card`, `small-gaps`, `tabs-layout`,
-`tenancy`, `tile-preview`, `tile-shapes`, `tiles`, `tiles-responsive`, `tool-approvals`,
-`tool-registry`, `top-layer`, `ui-defects`, `ui-polish`, `view-ui`, `walkthrough`, the three
-`web-components*`.
-
-The shell-generic suites (`E2E_SUITES=shell-suites`) run on the hosts `E2E_SHELL=<name>[,<name>…]`
-names, any registered shell (others are refused); unset, each keeps its default (`react`, or `react`
-and `wc`). A suite whose default hosts leave `wc` out reaches it through the harness
-(`test/e2e/wcBridge.mjs`): its in-page DOM reads walk the open shadow roots and slots as drawn, and
+The shell-generic suites (`SHELL_SUITES` in `test/e2e/suites.mjs`, `E2E_SUITES=shell-suites`) run on
+the hosts `E2E_SHELL=<name>[,<name>…]` names, any registered shell (others are refused); unset, each
+keeps its default (`react`, or `react` and `wc`; on CI always `react`). A suite whose default hosts
+leave `wc` out reaches it through the harness (`test/e2e/wcBridge.mjs`): its in-page DOM reads walk
+the open shadow roots and slots as drawn, and
 `window.__chlorofil` is made from the element's `commands` and `store` (rule 5). CI also runs them
-with `E2E_SHELL=wc`, `vue`, `svelte`, `solid` and `lit`:
-`assistant-composer`, `assistant-dock`, `canvas`, `card-toolbar`, `card-types`, `core-performance`,
-`dock`, `dock-tabs`, `drag-drop`, `highlight`, `icons-layout`, `layouts-selection`, `motion`,
-`motion-scale`, `move-copy-link-export`, `naming-search-palette`, `navigation`, `panel-resize`,
-`placement-rules`, `shell-basics`, `shell-fixes`, `shortcuts-card`, `small-gaps`, `styling-tokens`,
-`tabs-layout`, `tenancy`, `theme`, `tile-preview`, `tile-shapes`, `tiles`, `tiles-responsive`,
-`tool-approvals`, `top-layer`, `ui-defects`, `ui-polish`, `view-ui`, and `multi-workspace`'s M5
-checks (U3; its other checks stay on `react` and `wc`). Checks of the React mount API, the backend
+with `E2E_SHELL=wc`, `vue`, `svelte`, `solid` and `lit`. Checks of the React mount API, the backend
 builds and the `wc` element API stay on their host.
 
 ## 2 Feature × shell matrix
 
 Rows are the sections of 05-shell. `yes`: implemented, at full parity; no row is optional. Suites:
 the ones whose checks touch the feature (name without `-criteria`); `*` marks a suite that also
-opens the `wc` host page; `web-components` stands for the three `web-components*` suites. A native
-shell's column (decisions 237, 240, 241, 242) is proved by the shared suites and
+opens the `wc` host page without `E2E_SHELL`; `web-components` stands for the two `web-components*`
+suites, which check only what that shell does its own way. A native shell's column (decisions 237, 240,
+241, 242) is proved by the shared suites and
 `<shell>-shell-criteria` on CI with `E2E_SHELL=<shell>`.
 
 | 05-shell | Feature | React | WC | Vue | Svelte | Solid | Lit | Suites |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| §1.1 | Single stage, root rules | yes | yes | yes | yes | yes | yes | shell-basics, web-components\* |
+| §1.1 | Single stage, root rules | yes | yes | yes | yes | yes | yes | shell-basics |
 | §1.2 | Layouts `cards` / `classic`, option `layout`, `chrome`, `strings`, `locale` | yes | yes | yes | yes | yes | yes | shell-basics, shell-customisation, navigation, web-components\* |
 | §1.3 | Workspace menu, save-failure banner, Manage workspaces, tenants, members, empty tenant | yes | yes | yes | yes | yes | yes | navigation, shell-basics, theme, multi-workspace\*, tenancy\*, web-components\* |
 | §1.4 | Dock: slot, placeholder tile, resize, drop targets | yes | yes (`<chlorofil-card dock>`) | yes | yes | yes | yes | dock, assistant-dock, tiles\*, web-components\* |
@@ -85,8 +71,8 @@ shell's column (decisions 237, 240, 241, 242) is proved by the shared suites and
 | §2.3 | Navigation panel: modes, peek, sections, tree, pins, selection, width | yes | yes | yes | yes | yes | yes | navigation, panel-resize\*, ui-defects\*, ui-polish\*, web-components\* |
 | §2.4, §2.6, §6.2 | Key ownership, navigation keys, keyboard map | yes | yes | yes | yes | yes | yes | navigation, card-toolbar, shell-fixes\*, web-components\* |
 | §2.5 | Deep links and history (`createHashSync`) | yes | yes | yes | yes | yes | yes | shell-basics, navigation, multi-workspace\*, web-components\* |
-| §2.7, §7 | Quick switcher and command palette | yes | yes | yes | yes | yes | yes | navigation, naming-search-palette, web-components\* |
-| §2.8 | Narrow widths and touch | yes | yes | yes | yes | yes | yes | navigation, web-components\* |
+| §2.7, §7 | Quick switcher and command palette | yes | yes | yes | yes | yes | yes | navigation, naming-search-palette |
+| §2.8 | Narrow widths and touch | yes | yes | yes | yes | yes | yes | navigation |
 | §2.9 | Recent cards | yes | yes | yes | yes | yes | yes | navigation |
 | §2.10 | Leaf cards: reveal, rows | yes | yes | yes | yes | yes | yes | layouts-selection\* |
 | §3.1 | Card menu, every entry point, Size submenu | yes | yes | yes | yes | yes | yes | navigation, tiles\*, top-layer\*, web-components\* |
@@ -96,13 +82,13 @@ shell's column (decisions 237, 240, 241, 242) is proved by the shared suites and
 | §4.3 | Rename in place, F2 | yes | yes | yes | yes | yes | yes | card-toolbar, navigation, web-components\* |
 | §4.4 | Settings dialog, layout picker, tile preview | yes | yes | yes | yes | yes | yes | card-types, layouts-selection\*, tile-preview\*, ui-defects\* |
 | §4.5 | Move: drag, keys, picker Move / Copy | yes | yes | yes | yes | yes | yes | move-copy-link-export, placement-rules\*, drag-drop\* |
-| §4.6 | Delete, trash view and layouts, permanent delete, purge | yes | yes | yes | yes | yes | yes | trash\*, web-components\* |
+| §4.6 | Delete, trash view and layouts, permanent delete, purge | yes | yes | yes | yes | yes | yes | trash\* |
 | §4.7 | Archive, the owner's archive list | yes | yes, no own list component (an owner type renders `ctx.bin`) | yes | yes | yes | yes | lifecycle\* |
 | §4.8 | Open and Zoom out refusals | yes | yes | yes | yes | yes | yes | card-types, tool-registry\* |
 | §4.9 | Copy and duplicate | yes | yes | yes | yes | yes | yes | move-copy-link-export, placement-rules\* |
 | §4.10 | Selection and bulk actions | yes | yes | yes | yes | yes | yes | layouts-selection\*, icons-layout\* |
 | §4.11 | Type entries and badges | yes | yes | yes | yes | yes | yes | layouts-selection\*, web-components\* |
-| §5.1 | Notices: toast stack over dialogs, actions | yes | yes | yes | yes | yes | yes | small-gaps\*, top-layer\*, ui-defects\*, web-components\* |
+| §5.1 | Notices: toast stack over dialogs, actions | yes | yes | yes | yes | yes | yes | small-gaps\*, top-layer\*, ui-defects\* |
 | §5.2 | Activity card feed (`ctx.activity`) | yes | yes | yes | yes | yes | yes | activity-bin\*, small-gaps\*, backend-notify\* |
 | §5.3 | Inbox, notification settings, watches | yes | yes | yes | yes | yes | yes | backend-notify\*, backend-watch\* |
 | §5.4 | Shortcuts card, `ui.shortcuts.open` | yes | yes | yes | yes | yes | yes | shortcuts-card\*, small-gaps\* |
@@ -111,7 +97,7 @@ shell's column (decisions 237, 240, 241, 242) is proved by the shared suites and
 | §6.1 | Structure, live region | yes | yes | yes | yes | yes | yes | navigation, shell-fixes\*, top-layer\* |
 | §6.3 | Theme class, motion scale, card moves and exits | yes | yes | yes | yes | yes | yes | theme, motion\*, motion-scale\*, styling-tokens |
 | §6.4 | Tooltips (`installTooltips`) | yes | yes | yes | yes | yes | yes | view-ui\*, shell-fixes\*, styling-tokens |
-| §8, §9 | Theme tokens, styling rules, the classes of `shell-common/classes.ts` | yes | yes (shadow-root stylesheet, 09-architecture §5.4) | yes | yes | yes | yes | styling-tokens, theme, contrast |
+| §8, §9 | Theme tokens, styling rules, the classes of `shell-common/classes.ts` | yes | yes (shadow-root stylesheet, 09-architecture §5.4) | yes | yes | yes | yes | styling-tokens, theme |
 | §10 | Rendering limits | yes | yes | yes | yes | yes | yes | core-performance, shell-basics |
 | §11 | Shell strings, plural blocks | yes | yes | yes | yes | yes | yes | shell-customisation, shell-fixes\* |
 | 03-views §3 | The layouts and layout selection | yes | yes | yes | yes | yes | yes | layouts-selection\*, icons-layout\*, tiles\* |

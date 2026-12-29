@@ -66,7 +66,7 @@ const UI = (ui = {}) => ({
 });
 const seedOf = (children, ui) => JSON.stringify({ tree: ROOT(children), ui: UI(ui) });
 
-await suiteShell();
+const SHELL = await suiteShell();
 const R = createReporter("move-copy-link-export-criteria");
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const want = (id) => !ONLY || ONLY.has(id);
@@ -333,14 +333,18 @@ await block("M2", { seedJson: moveSeed() }, async ({ page }) => {
   const t = await tree(page);
   const r2 = await drag(page, tileSel(m.one.id), tileSel(m.three.id), { xFrac: 0.9 });
   const t2 = await tree(page);
+  const r3 = await drag(page, tileSel(m.four.id), "main > div.relative > div.bg-chlorofil-desktop");
+  const t3 = await tree(page);
   R.record(
-    "M2 drag a tile onto the left edge of a sibling: order changes, no nest (Four before Two; then One onto Three's right edge: after Three)",
+    "M2 drag a tile onto the left edge of a sibling: order changes, no nest (Four before Two; then One onto Three's right edge: after Three); onto the stage body outside the tiles: last (Four)",
     r.prevented &&
       J(titlesOf(t)) === J(["One", "Four", "Two", "Three", "Five"]) &&
       byTitle(t, "Two").children.length === 1 &&
       r2.prevented &&
-      J(titlesOf(t2)) === J(["Four", "Two", "Three", "One", "Five"]),
-    J({ order: titlesOf(t), order2: titlesOf(t2) }),
+      J(titlesOf(t2)) === J(["Four", "Two", "Three", "One", "Five"]) &&
+      r3.prevented &&
+      J(titlesOf(t3)) === J(["Two", "Three", "One", "Five", "Four"]),
+    J({ order: titlesOf(t), order2: titlesOf(t2), order3: titlesOf(t3) }),
   );
 });
 
@@ -424,14 +428,15 @@ await block("M5", { seedJson: moveSeed() }, async ({ page }) => {
   const t = await tree(page);
   const said = await until(async () => /Moved Four to Two/.test(await toasts(page)), 1500);
   R.record(
-    'M5 keyboard only: Tab to the tile, Shift+F10, "Move to…", Enter, arrow to the destination, Enter → moved (Four is now Two\'s last child; a success toast "Moved Four to Two")',
+    'M5 keyboard only: Tab to the tile, Shift+F10, "Move to…", Enter, arrow to the destination, Enter → moved (Four is now Two\'s last child; a success toast "Moved Four to Two"); the stage stays',
     inTile &&
       found &&
       listFocused === "combobox" &&
       reached &&
       J(titlesOf(byTitle(t, "Two"))) === J(["Two A", "Four"]) &&
       !!said &&
-      /Move “Four” to…/.test(name),
+      /Move “Four” to…/.test(name) &&
+      (await focusOf(page)) === "root",
     J({ inTile, items, name, listFocused, reached, two: titlesOf(byTitle(t, "Two")) }),
   );
 });
@@ -548,13 +553,21 @@ await block("M8", { seedJson: moveSeed() }, async ({ page }) => {
   const json = JSON.parse(readFileSync(file, "utf8"));
   for (const c of before.children) await call(page, "workspace.card.delete", { cardId: c.id });
   const emptied = (await tree(page)).children.length;
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser", { timeout: 5000 }),
-    workspaceMenuItem(page, "Import…"),
-  ]);
-  await chooser.setFiles(file);
   const dialog = page.getByRole("dialog");
-  await dialog.waitFor({ timeout: 3000 });
+  const chooseFile = async () => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser", { timeout: 5000 }),
+      workspaceMenuItem(page, "Import…"),
+    ]);
+    await chooser.setFiles(file);
+    await dialog.waitFor({ timeout: 3000 });
+  };
+  await chooseFile();
+  const focused = await page.evaluate(() => document.activeElement?.textContent.trim());
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached", timeout: 2000 });
+  const kept = (await tree(page)).children.length;
+  await chooseFile();
   const message = await dialog.innerText();
   await dialog.getByRole("button", { name: "Replace" }).click();
   await dialog.waitFor({ state: "detached", timeout: 2000 });
@@ -563,12 +576,15 @@ await block("M8", { seedJson: moveSeed() }, async ({ page }) => {
   const deep = await waitStage(page, m.y.id);
   const undo = await canCall(page, "workspace.undo", {});
   R.record(
-    "M8 Export downloads the file; delete everything; Import it → the confirm dialog shows counts → identical titles, order and UUIDs (#/c/<uuid> of a card opens it again); history voided",
+    "M8 Export downloads the file; delete everything; Import it → the confirm dialog (Cancel focused, on wc Import as new workspace; Escape keeps the workspace) shows counts → identical titles, order and UUIDs (#/c/<uuid> of a card opens it again); history voided",
     /^chlorofil-workspace-\d{4}-\d{2}-\d{2}\.json$/.test(name) &&
       json.format === "chlorofil.workspace" &&
       typeof json.exportedAt === "string" &&
       !("ui" in json) &&
       emptied === 0 &&
+      focused === (SHELL.id === "wc" ? "Import as new workspace" : "Cancel") &&
+      kept === 0 &&
+      /Replace the workspace\?/.test(message) &&
       /Replace the current workspace \(0 cards\) with the imported one \(10 cards\)\?/.test(
         message,
       ) &&
@@ -578,6 +594,8 @@ await block("M8", { seedJson: moveSeed() }, async ({ page }) => {
     J({
       name,
       keys: Object.keys(json),
+      focused,
+      kept,
       emptied,
       message: message.replace(/\n/g, " | "),
       same: J(after) === J(before),
@@ -876,14 +894,17 @@ await block(
     await page.keyboard.press("Enter");
     await picker(page).waitFor({ timeout: 2000 });
     const checked = await picker(page).getByRole("radio", { checked: true }).innerText();
+    await picker(page).getByRole("radio", { name: "Move" }).click();
+    const clicked = await picker(page).getByRole("radio", { checked: true }).innerText();
     R.record(
-      'N2 on "Finances 1" (beside "Rent"): Ctrl+K >duplicate lists "Duplicate card"; Enter adds "Finances 3" right after "Finances 1"; the stage stays; >copy to opens the Move picker with Copy selected',
+      'N2 on "Finances 1" (beside "Rent"): Ctrl+K >duplicate lists "Duplicate card"; Enter adds "Finances 3" right after "Finances 1"; the stage stays; >copy to opens the Move picker with Copy selected, a click on Move selects it',
       opts.some((o) => o.startsWith("Duplicate card")) &&
         J(fin) === J(["Finances 1", "Finances 3", "Rent"]) &&
         stay === c.f1.id &&
         opts2.some((o) => o.startsWith("Copy to…")) &&
-        checked === "Copy",
-      J({ opts, fin, stay: stay === c.f1.id, opts2, checked }),
+        checked === "Copy" &&
+        clicked === "Move",
+      J({ opts, fin, stay: stay === c.f1.id, opts2, checked, clicked }),
     );
   },
 );
@@ -958,18 +979,22 @@ await block("S2", { seedJson: moveSeed() }, async ({ page }) => {
   const at = (label) => order.indexOf(label);
   const mv = rootItems.find((i) => i.t === "Move to…");
   const dup = rootItems.find((i) => i.t.startsWith("Duplicate"));
+  await page.locator(tileSel(m.two.id)).getByRole("button", { name: "Card actions" }).click();
+  await menu(page).getByRole("menuitem", { name: "Duplicate" }).click();
+  const copied = await until(async () => titlesOf(await tree(page))[2] === "Two (copy)");
   R.record(
-    "S2 card menu: Move to… and Duplicate (hint Ctrl D, aria-keyshortcuts Control+D) between Copy link and Settings; on root both disabled with their reasons",
+    "S2 card menu: Move to… and Duplicate (hint Ctrl D, aria-keyshortcuts Control+D) between Copy link and Settings, Duplicate copies the card beside it; on root both disabled with their reasons",
     at("Copy link") >= 0 &&
       at("Copy link") < at("Move to…") &&
       at("Move to…") < at("Duplicate Ctrl D") &&
       at("Duplicate Ctrl D") < at("Settings") &&
       items.find((i) => i.t.startsWith("Duplicate"))?.ks === "Control+D" &&
+      copied &&
       mv?.d === "true" &&
       /cannot be moved/.test(mv.why ?? "") &&
       dup?.d === "true" &&
       /root cannot be copied/.test(dup.why ?? ""),
-    J({ order, mv, dup }),
+    J({ order, copied, mv, dup }),
   );
 });
 
@@ -1032,6 +1057,21 @@ await block("S4", { seedJson: moveSeed() }, async ({ page }) => {
     .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   const items = await page.locator('[data-menu-popup] [role="menuitem"]').allInnerTexts();
   await page.keyboard.press("Escape");
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 5000 }),
+    workspaceMenuItem(page, "Export as Markdown"),
+  ]);
+  const md = readFileSync(await download.path(), "utf8");
+  const { file } = (await call(page, "workspace.export.markdown", {})).structured;
+  R.record(
+    "S4b Export as Markdown downloads chlorofil-<workspace title slug>-YYYY-MM-DD.md (decision 250), the outline workspace.export.markdown returns (# root, ## cards) as text/markdown",
+    /^chlorofil-workspace-\d{4}-\d{2}-\d{2}\.md$/.test(download.suggestedFilename()) &&
+      md.startsWith("# Workspace") &&
+      md.includes("## Two") &&
+      file.text === md &&
+      file.mime === "text/markdown",
+    J({ name: download.suggestedFilename(), mime: file.mime, md: md.slice(0, 80) }),
+  );
   await call(page, "ui.layout.set", { layout: "classic" });
   await frames(page, 3);
   const bar = page.locator("header").first();
@@ -1039,8 +1079,9 @@ await block("S4", { seedJson: moveSeed() }, async ({ page }) => {
     .getByRole("button")
     .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   R.record(
-    "S4 workspace menu has a Data group with Export and Import…; layout classic: the top bar has Export and Import buttons",
+    'S4 workspace menu has a Data group with Export and Import…, no "This card" group; layout classic: the top bar has Export and Import buttons',
     groups.includes("Data") &&
+      !groups.includes("This card") &&
       items.map((s) => s.trim()).includes("Export") &&
       items.map((s) => s.trim()).includes("Import…") &&
       buttons.includes("Export") &&

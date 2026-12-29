@@ -625,17 +625,21 @@ await block("C2", { seedJson: null }, async ({ page }) => {
       await dialog.waitFor({ state: "visible", timeout: 2000 });
       const text = await dialog.innerText();
       const uuid = await dialog.locator("[data-settings-uuid]").innerText();
+      const heading = await dialog.locator("h2").innerText();
+      const focused = await page.evaluate(() => document.activeElement?.textContent.trim());
       await R.check(
-        'C5b Settings shows type "Card", the UUID, number 2, home path, counts (2 direct, 3 in all), links 0',
+        'C5b "Settings: Alpha" (Close focused) shows type "Card", the UUID, number 2, home path, counts (2 direct, 3 in all), links 0',
         () => ({
           ok:
+            heading === "Settings: Alpha" &&
+            focused === "Close" &&
             /Type\s+Card/.test(text) &&
             uuid === A.id &&
             /Number\s+2\b/.test(text) &&
             /Home path\s+Workspace › Alpha/.test(text) &&
             /2 direct, 3 in all/.test(text) &&
             /Links to this card\s+0/.test(text),
-          detail: text.replace(/\n/g, " | "),
+          detail: J({ heading, focused, text: text.replace(/\n/g, " | ") }),
         }),
       );
       await dialog.getByRole("button", { name: "Copy card ID" }).click();
