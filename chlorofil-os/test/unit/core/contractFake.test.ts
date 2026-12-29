@@ -300,6 +300,16 @@ describe("capabilities in a card patch (openapi CardPatch)", () => {
     expect(patched.status).toBe(200);
     expect(patched.body["capabilities"]).toEqual({ canMove: false });
   });
+
+  it("takes them only on a create too, the placement flags included", async () => {
+    await start("--levels", "L0,L1");
+    await createWorkspace();
+    const create = async (capabilities: unknown) =>
+      (await api("a", "POST", `/workspaces/${WS}/cards`, { ...card(CARD), capabilities })).status;
+    expect(await create({ canFly: true })).toBe(400);
+    expect(await create({ canCopy: "no" })).toBe(400);
+    expect(await create({ canCopy: false, canMoveOut: false })).toBe(201);
+  });
 });
 
 describe("deleting a workspace (spec 06-persistence-sync §5.5)", () => {
@@ -431,10 +441,10 @@ describe("a dock card's tabs (spec 06-persistence-sync, parent-closed)", () => {
 /** Pushes one record as user "a" (L2), tracking each card's rev; the result is "applied" or the problem's slug. */
 function pusher() {
   const revs = new Map<string, string>();
-  return async (record: Record<string, unknown>): Promise<string> => {
+  return async (record: Record<string, unknown>, baseRev?: unknown): Promise<string> => {
     const id = record["id"] as string;
     const res = await api("a", "POST", `/workspaces/${WS}/sync/push`, {
-      mutations: [{ mutationId: randomUUID(), baseRev: revs.get(id) ?? null, record }],
+      mutations: [{ mutationId: randomUUID(), baseRev: baseRev ?? revs.get(id) ?? null, record }],
     });
     const applied = res.body["applied"] as { id: string; rev: string }[] | undefined;
     const rejected = res.body["rejected"] as { problem: { type: string } }[] | undefined;
@@ -473,6 +483,80 @@ async function publish(types: Record<string, unknown>): Promise<void> {
   );
   expect(put.status).toBe(200);
 }
+
+describe("placement refusals are the same over REST and on a push (01-model §6)", () => {
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const node = (n: number, children: unknown[] = [], extra: Record<string, unknown> = {}) => ({
+    id: id(n),
+    title: `Card ${n}`,
+    type: "container",
+    data: {},
+    autoTitle: false,
+    capabilities: {},
+    children,
+    ...extra,
+  });
+  const root = (children: unknown[]) => ({ tree: { ...node(0, children), id: "root" } });
+  const problem = (type: unknown) =>
+    typeof type === "string" ? type.replace("urn:chlorofil:problem:", "") : "none";
+
+  /** What a move of card `n` answers, over REST and on a push. */
+  async function move(n: number, parentId: string, orderKey = "zV"): Promise<string[]> {
+    const path = `/workspaces/${WS}/cards/${id(n)}`;
+    const read = await api("a", "GET", path);
+    const to = { newParentId: parentId, orderKey };
+    const rest = await api("a", "POST", `${path}/move`, to, { "If-Match": read.etag });
+    const [stored = {}] = read.body["records"] as Record<string, unknown>[];
+    const { rev, updatedAt: _at, deleted: _deleted, ...fields } = stored;
+    return [problem(rest.body["type"]), await pusher()({ ...fields, parentId, orderKey }, rev)];
+  }
+
+  /** What a new card of `type` under `parentId` answers, over REST and on a push. */
+  async function create(parentId: string, type: string): Promise<string[]> {
+    const made = (cardId: string) => ({ ...card(cardId), parentId, type, orderKey: "zV" });
+    const rest = await api("a", "POST", `/workspaces/${WS}/cards`, made(randomUUID()));
+    return [problem(rest.body["type"]), await pusher()(made(randomUUID()))];
+  }
+
+  it("for kept, locked and closed parents and for the type limits", async () => {
+    await start("--levels", "L0,L1,L2");
+    const caps = (capabilities: Record<string, boolean>) => ({ capabilities });
+    const columns = [21, 22, 23].map((n) => node(n, [], { type: "column" }));
+    const document = root([
+      node(1, [node(11, [], caps({ canMoveOut: false })), node(12)]),
+      node(2, [node(13)], caps({ canMoveChildrenOut: false })),
+      node(3, [node(14), node(15)], caps({ canMoveChildren: false })),
+      node(4, [], caps({ canAddChildren: false })),
+      node(5, columns, { type: "board" }),
+      node(6, [node(16, [], { type: "cover" })]),
+      node(7, [], { type: "prefs" }),
+      node(8),
+    ]);
+    const seeded = await api("a", "PUT", `/workspaces/${WS}/document`, document, {
+      "If-None-Match": "*",
+    });
+    expect(seeded.status).toBe(201);
+    await publish({
+      container: { acceptsChildren: "any" },
+      board: { acceptsChildren: ["column"], maxChildren: 3 },
+      column: { acceptsChildren: ["task", "note"], allowedParents: ["board"] },
+      cover: { acceptsChildren: false, maxPerParent: 1 },
+      prefs: { acceptsChildren: false, singleton: true },
+    });
+
+    const both = (slug: string) => [slug, slug];
+    expect(await move(11, id(8))).toEqual(both("card-kept"));
+    expect(await move(13, id(8))).toEqual(both("card-kept"));
+    expect(await move(14, id(3), "zzV")).toEqual(both("card-immovable"));
+    expect(await move(14, id(8))).toEqual(both("card-immovable"));
+    expect(await create(id(4), "container")).toEqual(both("parent-closed"));
+    expect(await move(12, id(4))).toEqual(both("parent-closed"));
+    expect(await create(id(5), "column")).toEqual(both("parent-full"));
+    expect(await create(id(6), "cover")).toEqual(both("parent-full"));
+    expect(await create(id(8), "prefs")).toEqual(both("singleton-exists"));
+    expect(await create(id(8), "column")).toEqual(both("type-not-accepted"));
+  });
+});
 
 describe("the dock card itself (#31; 02-card-types §4)", () => {
   const DOCK = "44444444-4444-4444-8444-444444444444";

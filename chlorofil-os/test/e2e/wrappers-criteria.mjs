@@ -1,44 +1,22 @@
 /**
- * The native wrappers around the Web Components shell (decision 222, phase F4; decisions 238, 280):
- * each wrapper's demo page (`hostPage("wc-react")`, `wc-vue`, `wc-svelte`, `wc-solid`, `wc-lit`;
- * test/e2e/fixtures/host/wrappers/) mounts `<chlorofil-workspace>` through `<ChlorofilWorkspace>`
- * (React, under `StrictMode`; Vue, Svelte, Solid) or `<chlorofil-lit-workspace>`. Per page, the check ids end in the host name
- * (`W1 wc-vue`): W1 the page boots: one `<chlorofil-workspace>` (for Lit inside the Lit element),
- * its stage `<main data-chlorofil-card="root">` drawn, its `iconResolver` property a function and
- * `commands` there, the page's framework recorded. W2 the attribute inputs reach the element:
- * with `?layout=classic&routing=none&motion=0.5` it carries `layout="classic"`, `routing="none"`
- * and `motion-scale="0.5"`, its frame `data-shell-layout="classic"`, and
- * `--chlorofil-motion-scale: 0.5` on it. W3 the events reach the framework's handlers with their
- * `detail`: `ui.theme.set light` gives a theme change `{ mode: "light" }` (the page then drops
- * `html.dark`) and a tool-called `{ tool: "ui.theme.set" }`. W4 `workspace.nav.focus` on a new card
- * gives a focus change with its id, its path ending in it. W5 the element starts once with its
- * inputs: an init script counts every stage `<main>` added to a shadow root from before the page's
- * scripts run, and one was drawn and is shown (a property set after the first start would restart
- * the shell and draw a second), read before W3/W4 since W4's focus moves the stage to another card
- * (spec 05-shell §1.1). W6 `options.cardStyleSheets` (decision 278, spec 09-architecture §5.4):
- * with `?cardSheet` the element's shadow root and every `<chlorofil-card>`'s adopt the shell sheet,
- * then the page's sheet, the same object in each, and the stage `<main>` reads the custom property
- * it sets. Plus no console errors.
- * Usage: npm run test:e2e -- wrappers-criteria   (env: ONLY="W1 wc-vue,W3 wc-lit,...", DEBUG=1)
+ * The framework wrappers around the Web Components shell (decisions 222, 238, 278, 280), each on its
+ * own demo page (test/e2e/fixtures/host/wrappers/). Check ids end in the host name: ONLY="W1 wc-vue".
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
   J,
   launch,
-  registryCall,
   untilWith,
+  openStage,
+  call,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";
 
 const R = createReporter("wrappers-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const until = untilWith({ timeout: 5000 });
-const call = registryCall({ registry: 'document.querySelector("chlorofil-workspace").commands' });
 const HOSTS = ["wc-react", "wc-vue", "wc-svelte", "wc-solid", "wc-lit"];
 
 const log = [];
@@ -71,27 +49,17 @@ const COUNT_STAGES = () => {
   };
 };
 
-/** A fresh context (empty storage) on host `name` with `query`, the stage and commands up. */
+/** The stage of host `name` with `query`. */
 async function fresh(name, query = "") {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await context.addInitScript(() => {
-    if (window.name === "__wrappers_cleared__") return;
-    localStorage.clear();
-    window.name = "__wrappers_cleared__";
+  const opened = await openStage(browser, {
+    hash: hostPage(name) + query,
+    viewport: { width: 1440, height: 900 },
+    consoleLog: log,
+    tag: name,
+    initScripts: [COUNT_STAGES],
   });
-  await context.addInitScript(COUNT_STAGES);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${name}] `);
-  if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-  await page.goto(new URL(hostPage(name) + query, BASE_URL).href, { waitUntil: "load" });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await page.waitForFunction(
-    () => !!document.querySelector("chlorofil-workspace")?.commands,
-    null,
-    { timeout: 15000 },
-  );
-  await frames(page, 4);
-  return { context, page };
+  await frames(opened.page, 4);
+  return opened;
 }
 
 /** The events the page's wrapper handed it so far. */

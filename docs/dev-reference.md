@@ -122,7 +122,7 @@ npm run test:e2e:fast                             # the same without recording
 
 | Variable | Effect |
 | --- | --- |
-| `ONLY=<id>,…` | only these checks; ids that several suites of a family share carry the suite's tag, e.g. `ONLY="SHARE E3"` in `backend-share-criteria`; ids that match no check fail the run |
+| `ONLY=<id>,…` | only these checks; ids that match no check fail the run |
 | `E2E_JOBS=<n>` | suites run at a time (default 2 locally, 1 on CI; CI sets 3); the timing and packaging suites then run alone (`SERIAL` in suites.mjs) |
 | `E2E_SUITES=shell-suites` | only the shell-generic suites |
 | `E2E_SHARD=<i>/<n>` | one part of an n-way split (CI) |
@@ -137,11 +137,15 @@ npm run test:e2e:fast                             # the same without recording
 suite (a static scan). A new suite is `test/e2e/<feature>-criteria.mjs`, added to `SUITES`; fixtures
 go in `test/e2e/fixtures/`.
 
+**Shared parts.** A suite takes `run` and `block` from `createReporter` and opens pages with
+`openStage` (lib.mjs); every page has `window.__e2e` (registry, store, queries through shadow roots).
+`seed.mjs` builds workspaces, `fake.mjs` runs the contract fake, `drag.mjs` makes synthetic drags.
+
 **Shell hosts.** Host pages are registered by name in `test/e2e/hosts.mjs` (name → page path, page
 file, mount entry; [10-shell-conformance §1](../specs/spec/10-shell-conformance.md)): `react`,
 `wc`, `vue`, `svelte`, `solid`, `lit`, and the wrapper demo pages `wc-react`, `wc-vue`, `wc-svelte`,
 `wc-solid`, `wc-lit`. An unregistered name in `E2E_SHELL` fails the run before any suite starts. A
-suite opens `BASE_URL + hostPage("<name>")`, and a new shell's host page is one entry there.
+suite opens `hostPage("<name>")` (`openStage({ hash })`), and a new shell's host page is one entry there.
 
 - The shell-generic suites are `SHELL_SUITES` in suites.mjs; `E2E_SUITES=shell-suites` runs all
   of them.

@@ -1,30 +1,9 @@
 /**
- * Phase 14c — UI refresh, polish tier. Exit criteria of
- * plan phase 14c, in each shell (`react` at `/`, `wc` at test/e2e/fixtures/host/elements.html): C1
- * number badges in the UI sans with tabular figures, the full-view number a subtle chip before the
- * title; C2 the font token hook (`--chlorofil-font-sans` / `--chlorofil-font-mono`); C3 the focus
- * ring with offset on tiles, icon buttons and calendar items; C4 the receding navigation panel; C5
- * the `system` theme (follows an emulated `prefers-color-scheme` change without reload, no flash at
- * boot); C6 the container-query icon grid (a wide tile shows six columns). C7 icon captions two
- * lines in two rows, never a hyphen before the ellipsis; C8 the rollup count at the bar's right end
- * at rest; C9 Escape, the breadcrumb and the quick switcher zoom through the view transition
- * (fallback keyframes without it, none under reduced motion); C10b the tool confirmation dialog
- * returns focus to its opener (the Settings dialog's is top-layer-criteria C3); C11 breadcrumb forward trail and
- * ?chrome=-crumbTrail (decision 186): C11a zoom out keeps visited cards dimmed after current, C11b
- * trail crumb focus preserves deeper trail, C11c focus off path resets trail, C11d
- * ?chrome=-crumbTrail disables forward trail; C12 a toast's Undo stays clickable over an open modal
- * dialog (decision 196); C13 a pasted card URL, Back and Forward zoom like in-app navigation
- * (decision 205).
- *
- * Runs on the dev server. Tool calls go through the page's registry (`window.__chlorofil.registry`,
- * or the element's `commands`). The shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else
- * `react` and `wc`.
- * Usage: npm run test:e2e -- ui-polish-criteria   (env: ONLY=react,wc,react-system,react-no-trail,
- * ..., DEBUG=1, E2E_SHELL=<host>[,<host>…])
+ * Number badges, fonts, focus rings, the `system` theme, zoom routes and the breadcrumb trail (plan
+ * phase 14c; decisions 186, 196, 205). ONLY names a block: a shell, or `<shell>-fallback` (without
+ * `startViewTransition`), `-reduced`, `-system`, `-no-trail`.
  */
 import {
-  BASE_URL,
-  captureConsole,
   cardHash,
   consoleCheck,
   createReporter,
@@ -33,13 +12,17 @@ import {
   J,
   sleep,
   until,
-  registryCall,
-  stageOf,
+  stageId,
+  openStage,
+  settleStage,
+  registryReady,
+  call,
+  create,
+  focus,
 } from "./lib.mjs";
 import { hostPage, shellHosts } from "./hosts.mjs";
 
 const R = createReporter("ui-polish-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const LONG_TITLES = [
   "Website relaunch",
   "Brand guidelines",
@@ -52,25 +35,10 @@ const log = [];
 const browser = await launch();
 
 /**
- * In-page helpers (`window.__fxup`): either shell's registry, queries through shadow roots, the
- * deep active element, token colours, a recorder of view transitions and of the theme-change
- * events.
+ * In-page helpers (`window.__fxup`): token colours, a recorder of view transitions and of the
+ * theme-change events.
  */
 const PAGE_HELPERS = () => {
-  const registry = () =>
-    window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
-  const all = (selector, root = document) => {
-    const out = [...root.querySelectorAll(selector)];
-    for (const el of root.querySelectorAll("*")) {
-      if (el.shadowRoot) out.push(...all(selector, el.shadowRoot));
-    }
-    return out;
-  };
-  const active = () => {
-    let a = document.activeElement;
-    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
-    return a;
-  };
   /** The computed colour of `hsl(var(--name) / alpha)` on a probe in the document. */
   const token = (name, alpha = 1) => {
     const probe = document.createElement("span");
@@ -104,7 +72,7 @@ const PAGE_HELPERS = () => {
       boot.dark = document.documentElement.classList.contains("dark");
     }
   });
-  window.__fxup = { registry, all, active, token, vt, themes, boot };
+  window.__fxup = { token, vt, themes, boot };
 };
 
 /** Removes `startViewTransition` (document and element), the fallback case. */
@@ -112,20 +80,6 @@ const NO_VIEW_TRANSITIONS = () => {
   delete Document.prototype.startViewTransition;
   delete Element.prototype.startViewTransition;
 };
-
-const call = registryCall({ registry: "window.__fxup.registry()" });
-
-async function create(page, parentId, type, extra = {}) {
-  const r = await call(page, "workspace.card.create", { parentId, type, ...extra });
-  if (r.isError) throw new Error(`create ${type}: ${r.text}`);
-  return r.data.id;
-}
-
-async function focus(page, id) {
-  await call(page, "workspace.nav.focus", { cardId: id });
-  await until(async () => (await stageOf(page)) === id);
-  await frames(page, 3);
-}
 
 /**
  * Registers, through the dev server's modules, the Phase 13b fixture types (dated items for the
@@ -164,38 +118,19 @@ const registerFixtures = (page) =>
     });
   });
 
-let pageN = 0;
-
-/** A fresh context on `kind` with empty storage and the fixtures; `init` adds init scripts. */
-async function openShell(kind, extra = {}) {
-  const { init = [], query, ...contextOptions } = extra;
-  const context = await browser.newContext({
+/** The stage of `kind` with the fixtures; `init` adds init scripts, `query` URL parameters. */
+async function openShell(kind, { init = [], query = "", ...extra } = {}) {
+  const opened = await openStage(browser, {
+    hash: hostPage(kind) + query,
     viewport: { width: 1400, height: 900 },
-    ...contextOptions,
+    consoleLog: log,
+    tag: kind,
+    initScripts: [...init, PAGE_HELPERS],
+    ...extra,
   });
-  await context.addInitScript(() => {
-    if (window.name === "__fxup_cleared__") return;
-    localStorage.clear();
-    window.name = "__fxup_cleared__";
-  });
-  for (const script of init) await context.addInitScript(script);
-  await context.addInitScript(PAGE_HELPERS);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${kind}${++pageN}] `);
-  const base = `${BASE_URL}${hostPage(kind)}`;
-  const url = query ? `${base}${base.includes("?") ? "&" : "?"}${query.replace(/^\?/, "")}` : base;
-  await page.goto(url, { waitUntil: "load" });
-  await ready(page);
-  await registerFixtures(page);
-  await frames(page, 2);
-  return { context, page };
-}
-
-/** Waits for the shell's registry and stage. */
-async function ready(page) {
-  await page.waitForFunction(() => !!window.__fxup?.registry(), null, { timeout: 15000 });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await frames(page, 2);
+  await registerFixtures(opened.page);
+  await frames(opened.page, 2);
+  return opened;
 }
 
 /** `YYYY-MM-DD` of the page's local today. */
@@ -240,7 +175,7 @@ const leads = (family, first) => (family ?? "").replace(/"/g, "").startsWith(fir
 async function numbersCheck(tag, page, t) {
   await focus(page, "root");
   const tile = await page.evaluate((sel) => {
-    const el = window.__fxup.all(sel)[0];
+    const el = window.__e2e.all(sel)[0];
     const number = el?.querySelector(":scope > header [data-card-number]");
     const count = el?.querySelector(":scope > header [data-tile-count]");
     if (!number || !count) return null;
@@ -254,7 +189,7 @@ async function numbersCheck(tag, page, t) {
   }, tileSel(t.F));
   await focus(page, t.F);
   const chip = await page.evaluate(() => {
-    const header = window.__fxup.all("main[data-chlorofil-card] > header, main header")[0];
+    const header = window.__e2e.all("main[data-chlorofil-card] > header, main header")[0];
     const number = header?.querySelector("[data-card-number]");
     const h1 = header?.querySelector("h1");
     if (!number || !h1) return null;
@@ -299,7 +234,7 @@ async function fontAndSheetCheck(tag, page, t) {
   const titleFont = () =>
     page.evaluate(
       (sel) =>
-        getComputedStyle(window.__fxup.all(`${sel} header [data-tile-title] button`)[0]).fontFamily,
+        getComputedStyle(window.__e2e.all(`${sel} header [data-tile-title] button`)[0]).fontFamily,
       tileSel(t.F),
     );
   const before = await titleFont();
@@ -311,7 +246,7 @@ async function fontAndSheetCheck(tag, page, t) {
   await call(page, "ui.settings.open", { cardId: "root" });
   const capFont = () =>
     page.evaluate(() => {
-      const dialog = window.__fxup.all("dialog[open]")[0];
+      const dialog = window.__e2e.all("dialog[open]")[0];
       if (!dialog) return null;
       let cap = dialog.querySelector("[data-fxup-mono]");
       if (!cap) {
@@ -337,7 +272,7 @@ async function fontAndSheetCheck(tag, page, t) {
     J({ before, after, monoBefore, monoAfter }),
   );
   await page.keyboard.press("Escape");
-  await until(() => page.evaluate(() => window.__fxup.all("dialog[open]").length === 0));
+  await until(() => page.evaluate(() => window.__e2e.all("dialog[open]").length === 0));
 }
 
 /**
@@ -350,20 +285,20 @@ async function confirmCheck(tag, page, t) {
   await opener.focus();
   await page.evaluate(
     (id) =>
-      void window.__fxup.registry().callTool("workspace.card.delete", { cardId: id }, "assistant"),
+      void window.__e2e.registry().callTool("workspace.card.delete", { cardId: id }, "assistant"),
     t.kids[4],
   );
   const shown = await until(() =>
     page.evaluate(() => {
-      const d = window.__fxup.all("dialog[open]")[0];
-      return d ? d.contains(window.__fxup.active()) : null;
+      const d = window.__e2e.all("dialog[open]")[0];
+      return d ? d.contains(window.__e2e.active()) : null;
     }),
   );
   await page.keyboard.press("Escape");
   const back = await until(() =>
     page.evaluate(() =>
-      window.__fxup.all("dialog[open]").length === 0
-        ? (window.__fxup.active()?.getAttribute("aria-label") ?? "none")
+      window.__e2e.all("dialog[open]").length === 0
+        ? (window.__e2e.active()?.getAttribute("aria-label") ?? "none")
         : null,
     ),
   );
@@ -389,8 +324,8 @@ async function toastOverModalCheck(tag, page, t) {
   await call(page, "ui.settings.open", { cardId: "root" });
   const focused = await until(() =>
     page.evaluate(() => {
-      const d = window.__fxup.all("dialog[open]")[0];
-      const a = window.__fxup.active();
+      const d = window.__e2e.all("dialog[open]")[0];
+      const a = window.__e2e.active();
       return d
         ? { inDialog: d.contains(a), onToast: !!a?.closest("[data-chlorofil-toast]") }
         : null;
@@ -403,16 +338,16 @@ async function toastOverModalCheck(tag, page, t) {
       (c) => c.meta.id,
     );
   const back = await until(async () => (await listed()).includes(t.kids[3]));
-  const open = await page.evaluate(() => window.__fxup.all("dialog[open]").length);
+  const open = await page.evaluate(() => window.__e2e.all("dialog[open]").length);
   const activeAfterUndo = await page.evaluate(() => {
-    const a = window.__fxup.active();
+    const a = window.__e2e.active();
     return a ? `${a.tagName}${a.closest("dialog") ? " in dialog" : ""}` : null;
   });
   await page.keyboard.press("Escape");
   const after = await until(() =>
     page.evaluate(() => {
-      if (window.__fxup.all("dialog[open]").length > 0) return null;
-      const stack = window.__fxup.all("[data-toast-stack]")[0];
+      if (window.__e2e.all("dialog[open]").length > 0) return null;
+      const stack = window.__e2e.all("[data-toast-stack]")[0];
       return stack
         ? { inDialog: !!stack.closest("dialog"), shown: stack.matches(":popover-open") }
         : null;
@@ -436,7 +371,7 @@ async function toastOverModalCheck(tag, page, t) {
 /** The ring of the focused element: its box shadow and ring offset width. */
 const ringOf = (page) =>
   page.evaluate(() => {
-    const el = window.__fxup.active();
+    const el = window.__e2e.active();
     if (!el) return null;
     const s = getComputedStyle(el);
     return {
@@ -456,12 +391,12 @@ async function focusRingCheck(tag, page, t) {
   await focus(page, "root");
   await park(page);
   await page.keyboard.press("Shift");
-  await page.evaluate((sel) => window.__fxup.all(sel)[0]?.focus(), tileSel(t.F));
+  await page.evaluate((sel) => window.__e2e.all(sel)[0]?.focus(), tileSel(t.F));
   await sleep(300);
   const tileRing = await ringOf(page);
   await page.evaluate(
     ([sel, id]) =>
-      window.__fxup
+      window.__e2e
         .all(`${sel} button[data-chlorofil-card="${id}"]`)
         .find((b) => b.querySelector('[data-size="icon"]'))
         ?.focus(),
@@ -473,7 +408,7 @@ async function focusRingCheck(tag, page, t) {
   await park(page);
   const item = await until(() =>
     page.evaluate((id) => {
-      const el = window.__fxup
+      const el = window.__e2e
         .all(`[data-layout-calendar] [data-chlorofil-card="${id}"]`)
         .find((e) => e.tagName === "BUTTON");
       el?.focus();
@@ -499,9 +434,9 @@ async function panelCheck(tag, page, t) {
   await call(page, "ui.layout.set", { layout: "classic" });
   const docked = await until(() =>
     page.evaluate((current) => {
-      const frame = window.__fxup.all('[data-panel-mode="docked"]')[0];
+      const frame = window.__e2e.all('[data-panel-mode="docked"]')[0];
       if (!frame || frame.hidden) return null;
-      const rows = window.__fxup.all('[role="treeitem"]');
+      const rows = window.__e2e.all('[role="treeitem"]');
       const rest = rows.find((r) => r.getAttribute("aria-current") !== "page");
       const cur = rows.find((r) => r.getAttribute("data-tree-id") === current);
       if (!rest || !cur) return null;
@@ -531,7 +466,7 @@ async function panelCheck(tag, page, t) {
     until(() =>
       page.evaluate(
         ([m, t]) => {
-          const frame = window.__fxup.all(`[data-panel-mode="${m}"]`)[0];
+          const frame = window.__e2e.all(`[data-panel-mode="${m}"]`)[0];
           if (!frame || frame.hidden) return null;
           return { bg: getComputedStyle(frame).backgroundColor, want: window.__fxup.token(t) };
         },
@@ -567,7 +502,7 @@ async function iconGridCheck(tag, page, t) {
   await sleep(400);
   const grid = (id) =>
     page.evaluate((sel) => {
-      const tile = window.__fxup.all(sel)[0];
+      const tile = window.__e2e.all(sel)[0];
       const icons = tile
         ? [...tile.querySelectorAll("button[data-chlorofil-card]")].filter((b) =>
             b.querySelector('[data-size="icon"]'),
@@ -610,7 +545,7 @@ async function iconGridCheck(tag, page, t) {
   const captions = await page.evaluate(
     ([sel, ids]) =>
       ids.map((id) => {
-        const button = window.__fxup
+        const button = window.__e2e
           .all(`${sel} button[data-chlorofil-card="${id}"]`)
           .find((b) => b.querySelector('[data-size="icon"]'));
         const clamp = button?.querySelector('[data-size="icon"] [class*="line-clamp"]');
@@ -654,12 +589,12 @@ async function iconGridCheck(tag, page, t) {
 /** C8: the rollup count at the bar's right end at rest, covered by the shown toolbar. */
 async function countCheck(tag, page, t) {
   await focus(page, "root");
-  await page.evaluate(() => window.__fxup.active()?.blur());
+  await page.evaluate(() => window.__e2e.active()?.blur());
   await park(page);
   await frames(page, 3);
   const read = () =>
     page.evaluate((sel) => {
-      const tile = window.__fxup.all(sel)[0];
+      const tile = window.__e2e.all(sel)[0];
       const bar = tile?.querySelector(":scope > header");
       const count = bar?.querySelector("[data-tile-count]");
       const toolbar = bar?.querySelector('[role="group"]');
@@ -713,7 +648,7 @@ const watchZoom = (page) =>
     const seen = window.__fxup.anim;
     let n = 0;
     const step = () => {
-      for (const body of window.__fxup.all("main > div > div")) {
+      for (const body of window.__e2e.all("main > div > div")) {
         for (const a of body.getAnimations()) if (a.animationName) seen.push(a.animationName);
       }
       if (++n < 30) requestAnimationFrame(step);
@@ -736,13 +671,13 @@ const zoomResult = async (page) => {
 async function zoomRoutes(page, t) {
   await focus(page, t.kids[0]);
   await park(page);
-  await page.evaluate(() => window.__fxup.active()?.blur());
+  await page.evaluate(() => window.__e2e.active()?.blur());
   await sleep(400);
   await watchZoom(page);
   await page.keyboard.press("Escape");
-  await until(async () => (await stageOf(page)) === t.F, 3000);
+  await until(async () => (await stageId(page)) === t.F, 3000);
   const escape = await zoomResult(page);
-  const escapeStage = await stageOf(page);
+  const escapeStage = await stageId(page);
   await focus(page, t.kids[0]);
   await park(page);
   await sleep(400);
@@ -752,20 +687,20 @@ async function zoomRoutes(page, t) {
     .first()
     .getByRole("button", { name: "Folder", exact: true })
     .click();
-  await until(async () => (await stageOf(page)) === t.F, 3000);
+  await until(async () => (await stageId(page)) === t.F, 3000);
   const crumb = await zoomResult(page);
-  const crumbStage = await stageOf(page);
+  const crumbStage = await stageId(page);
   await park(page);
   await call(page, "ui.switcher.open", { query: "Brand guidelines" });
   await until(() =>
-    page.evaluate(() => window.__fxup.all('dialog[open] [role="option"]').length > 0),
+    page.evaluate(() => window.__e2e.all('dialog[open] [role="option"]').length > 0),
   );
   await sleep(400);
   await watchZoom(page);
   await page.keyboard.press("Enter");
-  await until(async () => (await stageOf(page)) === t.kids[1], 3000);
+  await until(async () => (await stageId(page)) === t.kids[1], 3000);
   const switcher = await zoomResult(page);
-  const switcherStage = await stageOf(page);
+  const switcherStage = await stageId(page);
   return { escape, escapeStage, crumb, crumbStage, switcher, switcherStage };
 }
 
@@ -777,23 +712,23 @@ async function hashRoutes(page, t) {
   const kid = t.kids[0];
   await focus(page, t.F);
   await park(page);
-  await page.evaluate(() => window.__fxup.active()?.blur());
+  await page.evaluate(() => window.__e2e.active()?.blur());
   await sleep(400);
   await watchZoom(page);
   await page.evaluate((id) => (location.hash = `#/c/${id}`), kid);
-  await until(async () => (await stageOf(page)) === kid, 3000);
+  await until(async () => (await stageId(page)) === kid, 3000);
   const pasted = await zoomResult(page);
-  const pastedStage = await stageOf(page);
+  const pastedStage = await stageId(page);
   await watchZoom(page);
   await page.evaluate(() => history.back());
-  await until(async () => (await stageOf(page)) === t.F, 3000);
+  await until(async () => (await stageId(page)) === t.F, 3000);
   const back = await zoomResult(page);
-  const backStage = await stageOf(page);
+  const backStage = await stageId(page);
   await watchZoom(page);
   await page.evaluate(() => history.forward());
-  await until(async () => (await stageOf(page)) === kid, 3000);
+  await until(async () => (await stageId(page)) === kid, 3000);
   const forward = await zoomResult(page);
-  const forwardStage = await stageOf(page);
+  const forwardStage = await stageId(page);
   const hash = await page.evaluate(() => location.hash);
   return { pasted, pastedStage, back, backStage, forward, forwardStage, hash, kid };
 }
@@ -804,7 +739,7 @@ async function hashRoutes(page, t) {
  */
 const readCrumbs = (page) =>
   page.evaluate(() => {
-    const nav = window.__fxup.all('nav[aria-label="Card path"]')[0];
+    const nav = window.__e2e.all('nav[aria-label="Card path"]')[0];
     if (!nav) return null;
     const current = nav.querySelector('[aria-current="page"]');
     const trail = [];
@@ -833,7 +768,7 @@ async function trailCheck(tag, page) {
     .first()
     .getByRole("button", { name: "Trail-A", exact: true })
     .click();
-  await until(async () => (await stageOf(page)) === A, 3000);
+  await until(async () => (await stageId(page)) === A, 3000);
   await frames(page, 2);
   const c11a = await until(async () => {
     const c = await readCrumbs(page);
@@ -852,7 +787,7 @@ async function trailCheck(tag, page) {
     .first()
     .getByRole("button", { name: "Trail-B", exact: true })
     .click();
-  await until(async () => (await stageOf(page)) === B, 3000);
+  await until(async () => (await stageId(page)) === B, 3000);
   await frames(page, 2);
   const c11b = await until(async () => {
     const c = await readCrumbs(page);
@@ -877,20 +812,12 @@ async function trailCheck(tag, page) {
 }
 
 /** A fresh context per block; `body` gets the page and the seed. */
-async function block(tag, kind, extra, body, { seeded = true } = {}) {
-  if (ONLY && !ONLY.has(tag)) return;
-  let c;
-  try {
-    c = await openShell(kind, extra);
-    const t = seeded ? await seed(c.page) : null;
-    await body(c.page, t);
-  } catch (e) {
-    R.record(`${tag} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const block = (tag, kind, extra, body, { seeded = true } = {}) =>
+  R.block(
+    tag,
+    () => openShell(kind, extra),
+    async ({ page }) => body(page, seeded ? await seed(page) : null),
+  );
 
 for (const { id: kind } of shellHosts()) {
   await block(kind, kind, {}, async (page, t) => {
@@ -1012,7 +939,8 @@ for (const { id: kind } of shellHosts()) {
       await sleep(1200);
       await page.emulateMedia({ colorScheme: "light" });
       await page.reload({ waitUntil: "load" });
-      await ready(page);
+      await settleStage(page);
+      await registryReady(page);
       const boot = await page.evaluate(() => ({
         atParse: window.__fxup.boot.dark ?? null,
         now: document.documentElement.classList.contains("dark"),
@@ -1028,7 +956,7 @@ for (const { id: kind } of shellHosts()) {
   await block(
     `${kind}-no-trail`,
     kind,
-    { query: "chrome=-crumbTrail" },
+    { query: "?chrome=-crumbTrail" },
     async (page) => {
       const A = await create(page, "root", "container", { title: "NoTrail-A" });
       const B = await create(page, A, "container", { title: "NoTrail-B" });
@@ -1039,7 +967,7 @@ for (const { id: kind } of shellHosts()) {
         .first()
         .getByRole("button", { name: "NoTrail-A", exact: true })
         .click();
-      await until(async () => (await stageOf(page)) === A, 3000);
+      await until(async () => (await stageId(page)) === A, 3000);
       await frames(page, 2);
       const c11d = await until(async () => {
         const c = await readCrumbs(page);

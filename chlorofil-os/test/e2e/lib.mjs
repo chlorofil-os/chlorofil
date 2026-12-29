@@ -16,12 +16,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
-import { createServer } from "node:net";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "vitest";
 import { shellHosts } from "./hosts.mjs";
 import { parkPointer } from "./pointer.mjs";
+export { freePort } from "./ports.mjs";
 import { bridgeContext, bridgePage } from "./wcBridge.mjs";
 import { PASS, RUN_DIR, RUN_KEY, STARTED, say } from "./worker.mjs";
 
@@ -126,8 +126,12 @@ function keepScreenshots() {
  * noted check becomes a Vitest test under `suite` (its detail the failure message; `suite (host)`
  * when the suite runs once per host); the result line also goes to the run folder as
  * `<suite>.json` for the run's summary (setup.mjs).
+ *
+ * `want`, `run` and `block` leave out what ONLY (a comma-separated list) does not name;
+ * `match(asked, id)` says whether its entry `asked` names `id`.
  */
-export function createReporter(suite) {
+export function createReporter(suite, { match = (asked, id) => asked === id } = {}) {
+  const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
   const results = [];
   const record = (id, ok, detail = "") => {
     results.push({ id, ok, detail });
@@ -152,6 +156,36 @@ export function createReporter(suite) {
     return record(id, ok, detail);
   };
   const info = (msg) => console.log(`INFO  ${msg}`);
+  /** Whether the run includes one of `ids`. */
+  const want = (...ids) => !only || ids.some((id) => only.some((asked) => match(asked, id)));
+  /** Runs `body` when the run includes `id` (or one of a list); a throw fails `<tag> setup/flow`. */
+  const run = async (id, body, tag = id) => {
+    if (!want(...[id].flat())) return;
+    try {
+      await body();
+    } catch (e) {
+      const stack = String(e?.stack ?? e)
+        .split("\n")
+        .slice(0, 3)
+        .join(" | ");
+      record(`${tag} setup/flow`, false, `threw: ${stack}`);
+      if (process.env.DEBUG) console.log(e);
+    }
+  };
+  /** `run` with what `open` gives (`{ context, … }`), closing that context after `body`. */
+  const block = (id, open, body, tag) =>
+    run(
+      id,
+      async () => {
+        const opened = await open();
+        try {
+          await body(opened);
+        } finally {
+          await opened.context.close().catch(() => {});
+        }
+      },
+      tag,
+    );
   const finish = () => {
     const failed = results.filter((r) => !r.ok);
     const summary =
@@ -181,12 +215,11 @@ export function createReporter(suite) {
       const none = !PASS.pending.length && PASS.rows.every((row) => row.count === 0);
       it(none ? "no check ran" : "no check selected", () => {
         if (!none) return;
-        const only = process.env.ONLY;
         throw new Error(only ? `ONLY=${only} matches no check` : "the suite recorded no check");
       });
     });
   };
-  return { check, record, info, finish, results };
+  return { check, record, info, want, run, block, finish, results };
 }
 
 /* ------------------------------------------------------------------ browser */
@@ -195,18 +228,19 @@ export function createReporter(suite) {
  * Headless Chromium, headed with `E2E_HEADED=1` (needs a display: `xvfb-run -a`, or a VNC desktop,
  * whose pointer is parked first so it takes no part in the run, pointer.mjs).
  * `channel: "chromium"` runs full Chromium in new-headless mode instead of the headless shell, for
- * APIs the shell lacks (notification permission, so `showNotification`). Every context lists
- * `E2E_WORKSPACE` first (`prepareE2eStorage`) unless `e2eWorkspace: false` (a suite that checks the
- * directory from empty).
+ * APIs the shell lacks (notification permission, so `showNotification`). Every page has
+ * `window.__e2e` (`pageHelpers`); every context lists `E2E_WORKSPACE` first (`prepareE2eStorage`)
+ * unless `e2eWorkspace: false` (a suite that checks the directory from empty).
  */
 export async function launch({ e2eWorkspace = true, ...options } = {}) {
   const headless = process.env.E2E_HEADED !== "1";
   if (!headless) await parkPointer();
   const browser = await chromium.launch({ headless, ...options });
-  if (!e2eWorkspace) return browser;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (...args) => {
     const context = await newContext(...args);
+    await context.addInitScript(pageHelpers);
+    if (!e2eWorkspace) return context;
     const newPage = context.newPage.bind(context);
     let listed = false;
     context.newPage = async (...pageArgs) => {
@@ -230,6 +264,33 @@ export async function launch({ e2eWorkspace = true, ...options } = {}) {
   };
   return browser;
 }
+
+/**
+ * In every page as `window.__e2e`, on any shell: the first mount's `registry()` and `store()`,
+ * `all(selector, root)` and `active()` (the focused element) through open shadow roots.
+ */
+function pageHelpers() {
+  const element = () => document.querySelector("chlorofil-workspace");
+  const registry = () => element()?.commands ?? window.__chlorofil?.registry;
+  const store = () => element()?.store ?? window.__chlorofil?.mount?.store;
+  const all = (selector, root = document) => {
+    const out = [...root.querySelectorAll(selector)];
+    for (const el of root.querySelectorAll("*")) {
+      if (el.shadowRoot) out.push(...all(selector, el.shadowRoot));
+    }
+    return out;
+  };
+  const active = () => {
+    let a = document.activeElement;
+    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+    return a;
+  };
+  window.__e2e = { registry, store, all, active };
+}
+
+/** Waits until the page's registry answers (development builds, any shell). */
+export const registryReady = (page) =>
+  page.waitForFunction(() => !!window.__e2e.registry(), null, { timeout: 15000 });
 
 /**
  * The init script every context `launch` makes adds before its first page, so after the suite's
@@ -387,9 +448,10 @@ export const DEVICE_FIELDS = [
 ];
 const SEED_MARK = "__pw_seeded__";
 
-/** Attaches console/pageerror capture (errors + warnings) to a page. */
+/** Collects a page's console errors, warnings and pageerrors in `log`; DEBUG=1 prints every message. */
 export function captureConsole(page, log, tag = "") {
   page.on("console", (m) => {
+    if (process.env.DEBUG) console.log(`${tag}${m.type()} ${m.text()}`);
     if (m.type() === "error" || m.type() === "warning")
       log.push({ kind: `console.${m.type()}`, text: `${tag}${consoleText(m)}`, url: page.url() });
   });
@@ -399,45 +461,67 @@ export function captureConsole(page, log, tag = "") {
 }
 
 /**
- * Stage context: `seeds` ({ key: string }) are written to localStorage once per *context*
- * (guarded by a localStorage marker, so reloads and second pages in the same context do not
- * re-seed — unlike openApp's per-tab window.name guard). Returns { context, page, newPage }.
- * `hash` is appended to the shell host's page URL (`appUrl`) for the first page.
+ * A new context with a page on the shell host (`appUrl`) or on `url`, `hash` appended; the page has
+ * its stage drawn and its registry there. `dist` serves that build directory in place of the dev server
+ * (`dev: false`: a production build, without a registry). The rest of the options go to
+ * `browser.newContext`. Returns { context, page, newPage, log }.
+ *
+ * `seed` is the workspace stored first (`V3_KEY`), `seeds` ({ key: string }) any other keys; both are
+ * written to localStorage once per *context* (guarded by a localStorage marker), so reloads and
+ * second pages do not re-seed. `setup(context)` runs before the page opens.
  */
 export async function openStage(
   browser,
-  { seeds = {}, consoleLog, permissions, initScripts = [], hash = "", viewport, setup } = {},
+  {
+    seed = null,
+    seeds = {},
+    consoleLog: log = [],
+    permissions,
+    initScripts = [],
+    url,
+    hash = "",
+    viewport = { width: 1280, height: 800 },
+    setup,
+    dist,
+    dev = !dist,
+    tag = "page",
+    ...options
+  } = {},
 ) {
-  const context = await browser.newContext({ viewport: viewport ?? { width: 1280, height: 800 } });
+  const context = await browser.newContext({ viewport, ...options });
   if (setup) await setup(context);
+  if (dist) await serveDist(context, dist);
   if (permissions)
-    await context.grantPermissions(permissions, { origin: new URL(BASE_URL).origin });
-  await context.addInitScript(
-    ({ seeds, origin, mark }) => {
-      if (location.origin !== origin) return;
-      if (localStorage.getItem(mark) !== null) return;
-      for (const [k, v] of Object.entries(seeds)) localStorage.setItem(k, v);
-      localStorage.setItem(mark, "1");
-    },
-    { seeds, origin: new URL(BASE_URL).origin, mark: SEED_MARK },
-  );
+    await context.grantPermissions(permissions, { origin: new URL(url ?? BASE_URL).origin });
+  const stored = { ...(seed === null ? {} : { [V3_KEY]: seed }), ...seeds };
+  if (Object.keys(stored).length > 0) {
+    await context.addInitScript(
+      ({ stored, origin, mark }) => {
+        if (location.origin !== origin) return;
+        if (localStorage.getItem(mark) !== null) return;
+        for (const [k, v] of Object.entries(stored)) localStorage.setItem(k, v);
+        localStorage.setItem(mark, "1");
+      },
+      { stored, origin: new URL(BASE_URL).origin, mark: SEED_MARK },
+    );
+  }
   for (const s of initScripts) await context.addInitScript(s);
-  const log = consoleLog ?? [];
   let n = 0;
   const newPage = async (h = "") => {
     const p = await context.newPage();
-    captureConsole(p, log, `[page${++n}] `);
-    await p.goto(appUrl(h), { waitUntil: "load" });
+    captureConsole(p, log, `[${tag}${++n}] `);
+    await p.goto((url ?? appUrl()) + h, { waitUntil: "load" });
     await settleStage(p);
+    if (dev) await registryReady(p);
     return p;
   };
   const page = await newPage(hash);
   return { context, page, newPage, log };
 }
 
-/** Stage is up: exactly the <main> rendered, two frames passed. */
+/** Stage is up: a stage <main> rendered, two frames passed. */
 export async function settleStage(page) {
-  await page.locator("main[data-chlorofil-card]").waitFor({ state: "visible", timeout: 15000 });
+  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
   await frames(page, 2);
 }
 
@@ -446,19 +530,14 @@ export async function reloadStage(page) {
   await settleStage(page);
 }
 
-/** id of the card on the stage. */
-export const stageId = (page) => page.locator("main").getAttribute("data-chlorofil-card");
+/** The id of the card on the stage. */
+export const stageId = (page) =>
+  page.locator("main[data-chlorofil-card]").first().getAttribute("data-chlorofil-card");
 
 /** Waits until the stage shows `id`; returns the id actually shown. */
 export async function waitStage(page, id, timeout = 3000) {
-  try {
-    await page.waitForFunction(
-      (id) => document.querySelector("main")?.getAttribute("data-chlorofil-card") === id,
-      id,
-      { timeout },
-    );
-  } catch {}
-  await frames(page, 2);
+  await until(async () => (await stageId(page)) === id, timeout, 25);
+  await frames(page, 3);
   return stageId(page);
 }
 
@@ -500,8 +579,8 @@ const DIST_TYPES = {
   ".png": "image/png",
 };
 
-/** openStage `setup`: serves a built dist directory for BASE_URL's origin via context.route. */
-export const serveDist = (dir) => async (context) => {
+/** Serves a built dist directory for BASE_URL's origin in `context`. */
+export async function serveDist(context, dir) {
   if (!existsSync(join(dir, "index.html")))
     throw new Error(`no build at ${dir} (run the suite through npm run test:e2e)`);
   await context.route(`${new URL(BASE_URL).origin}/**`, (route) => {
@@ -513,7 +592,26 @@ export const serveDist = (dir) => async (context) => {
       body: readFileSync(join(dir, p)),
     });
   });
-};
+}
+
+/**
+ * openStage `setup`: the React host runs `module` instead of src/main.tsx; its `{{MOUNT}}`, `{{CORE}}`
+ * and `{{CSS}}` become the dev server's own import URLs, so it shares the app's module graph.
+ */
+export const replaceMain = (module) => (context) =>
+  context.route(/\/src\/main\.tsx(\?.*)?$/, async (route) => {
+    const main = await (await route.fetch()).text();
+    const mount = main.match(/from "(\/src\/mount\.tsx[^"]*)"/)?.[1];
+    const css = main.match(/import "(\/src\/index\.css[^"]*)"/)?.[1];
+    const mountSrc = await (await fetch(new URL(mount, BASE_URL))).text();
+    const core = mountSrc.match(/from "(\/src\/core\/index\.ts[^"]*)"/)?.[1];
+    if (!mount || !css || !core) throw new Error(`module URLs not found: ${mount} ${css} ${core}`);
+    const body = module
+      .replace("{{MOUNT}}", mount)
+      .replace("{{CORE}}", core)
+      .replace("{{CSS}}", css);
+    await route.fulfill({ status: 200, contentType: "application/javascript", body });
+  });
 
 /* ================================================================== Plus menu */
 
@@ -595,67 +693,87 @@ export const untilWith =
 export const until = untilWith({ timeout: 4000 });
 
 /**
- * Builds a suite's registry-call wrapper `call(page, name, args, caller = "ui")`: runs `callTool`
- * on the registry the page expression `registry` evaluates to and returns `{ isError, text }`,
- * then `code` (the structured content's code, when `code` is set), then the structured content
- * under `key` (none when `key` is null; `?? null` unless `raw`). `args` defaults to `{}`, or to
- * `undefined` with `argsDefault: false`.
+ * Builds a registry call `call(page, name, args = {}, caller = "ui")`: runs `callTool` on the registry the
+ * page expression `registry` evaluates to and returns `{ isError, code, text }` (`code` of a refusal,
+ * else null), the structured content under `key` (null without one; undefined with `raw`) and the
+ * `file` of a tool that answers with one.
  */
 export function registryCall({
-  registry = "window.__chlorofil.registry",
+  registry = "window.__e2e.registry()",
   key = "data",
   raw = false,
-  code = false,
-  argsDefault = true,
 } = {}) {
-  return (page, name, args = argsDefault ? {} : undefined, caller = "ui") =>
+  return (page, name, args = {}, caller = "ui") =>
     page.evaluate(
-      async ([n, a, c, expr, k, rawContent, withCode]) => {
+      async ([n, a, c, expr, k, rawContent]) => {
         const r = await (0, eval)(expr).callTool(n, a, c);
-        const out = { isError: !!r.isError, text: r.content[0]?.text ?? "" };
-        if (withCode) out.code = r.structuredContent?.code ?? null;
-        if (k) out[k] = rawContent ? r.structuredContent : (r.structuredContent ?? null);
-        return out;
+        const { file, structuredContent: content } = r;
+        return {
+          isError: !!r.isError,
+          code: r.isError ? (content?.code ?? null) : null,
+          text: r.content[0]?.text ?? "",
+          [k]: rawContent ? content : (content ?? null),
+          ...(file ? { file: { name: file.name, mime: file.mime, text: file.text ?? null } } : {}),
+        };
       },
-      [name, args, caller, registry, key, raw, code],
+      [name, args, caller, registry, key, raw],
     );
 }
 
-/** id of the card on the stage (the first `main[data-chlorofil-card]`). */
-export const stageOf = (page) =>
-  page.locator("main[data-chlorofil-card]").first().getAttribute("data-chlorofil-card");
+/** A tool call on the page's registry: `{ isError, code, text, data }` (`registryCall`). */
+export const call = registryCall();
 
-/** A free TCP port on 127.0.0.1. */
-export function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
-    });
-  });
+/** Whether `caller` may call the tool now: true, or the refusal's code. */
+export const check = (page, name, args, caller = "ui") =>
+  page.evaluate(
+    ([n, a, c]) => {
+      const r = window.__e2e.registry().checkCall(n, a, c);
+      return r === true ? true : r.code;
+    },
+    [name, args, caller],
+  );
+
+/** Creates a card with `extra` (title, data, …); returns its id. */
+export async function create(page, parentId, type = "container", extra = {}) {
+  const r = await call(page, "workspace.card.create", { parentId, type, ...extra });
+  if (r.isError) throw new Error(`create ${extra.title ?? type}: ${r.text}`);
+  return r.data.id;
 }
 
-const BUILD_TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+/** `create` with the title first. */
+export const createTitled = (page, parentId, title, type, data) =>
+  create(page, parentId, type, {
+    ...(title === undefined ? {} : { title }),
+    ...(data === undefined ? {} : { data }),
+  });
+
+/** Card `id` as `workspace.card.get` answers: `{ meta, summary, data, path }`. */
+export const getCard = async (page, id) =>
+  (await call(page, "workspace.card.get", { cardId: id })).data;
+
+/** Puts card `id` on the stage; returns the id shown then. */
+export async function focus(page, id) {
+  await call(page, "workspace.nav.focus", { cardId: id });
+  return waitStage(page, id, 4000);
+}
 
 /**
- * Serves the build in `dir` on a free 127.0.0.1 port (unknown paths fall back to index.html);
- * returns `{ url, close }`.
+ * Serves the build in `dir` on a free 127.0.0.1 port (unknown paths fall back to index.html, `files`
+ * adds paths: `{ "/sw.js": file }`); returns `{ url, close }`.
  */
-export async function serveBuild(dir) {
+export async function serveBuild(dir, { files = {} } = {}) {
   if (!existsSync(join(dir, "index.html"))) {
     throw new Error(`no build at ${dir} (run the suite through npm run test:e2e)`);
   }
   const server = createHttpServer((req, res) => {
-    let path = new URL(req.url ?? "/", "http://x").pathname;
-    if (path === "/" || !existsSync(join(dir, path))) path = "/index.html";
+    const { pathname } = new URL(req.url ?? "/", "http://x");
+    let file = files[pathname] ?? join(dir, pathname);
+    if (pathname === "/" || !existsSync(file)) file = join(dir, "index.html");
     res.writeHead(200, {
-      "Content-Type": BUILD_TYPES[extname(path)] ?? "application/octet-stream",
+      "Content-Type": DIST_TYPES[extname(file)] ?? "application/octet-stream",
     });
-    res.end(readFileSync(join(dir, path)));
+    res.end(readFileSync(file));
   });
-  const at = await freePort();
-  await new Promise((resolve) => server.listen(at, "127.0.0.1", resolve));
-  return { url: `http://127.0.0.1:${at}/`, close: () => server.close() };
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return { url: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() };
 }

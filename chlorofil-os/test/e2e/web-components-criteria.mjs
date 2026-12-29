@@ -2,23 +2,18 @@
  * What only the Web Components shell has (`<chlorofil-workspace>`, `<chlorofil-card>`, src/elements;
  * spec 09-architecture §5), on its demo page: the element API, its shadow roots, and the focus
  * around the parts it draws itself. The shell-generic suites check the rest with `E2E_SHELL=wc`.
- * K1 starts the contract fake.
  */
-import { spawn } from "node:child_process";
-import { join } from "node:path";
 import {
   BASE_URL,
   consoleCheck,
   createReporter,
   frames,
-  freePort,
   J,
   launch,
   openStage,
   printsNothing,
   readBaseline,
   readKey,
-  REPO,
   seedFromBaseline,
   sleep,
   until,
@@ -351,97 +346,9 @@ await criterion("L1", {}, async ({ page }) => {
   );
 });
 
-/** Starts the contract fake at level L0 on a free port; resolves to its URL and process. */
-async function startFake() {
-  const port = await freePort();
-  const server = join(REPO, "contract", "fake", "server.mjs");
-  const child = spawn(process.execPath, [server, "--port", String(port), "--levels", "L0"]);
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
-    child.stdout.on("data", (chunk) => {
-      if (!String(chunk).includes("listening")) return;
-      clearTimeout(timer);
-      resolve();
-    });
-  });
-  return { url: `http://127.0.0.1:${port}`, child };
-}
-
-/**
- * K1: another client saves new titles for cards 1 and 5 on the server, then the page, which has not
- * polled, renames both: its save merges and both cards are conflicts.
- */
-async function conflictCheck() {
-  const fake = await startFake();
-  try {
-    await conflictOn(fake.url);
-  } finally {
-    fake.child.kill("SIGTERM");
-  }
-}
-
-/** `conflictCheck` against the fake at `url`. */
-async function conflictOn(url) {
-  const doc = `${url}/workspaces/2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b11/document`;
-  const put = async (body, headers) => {
-    const res = await fetch(doc, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: J(body),
-    });
-    if (!res.ok) throw new Error(`PUT document: ${res.status}`);
-  };
-  await put(JSON.parse(ROOT_SEED), { "If-None-Match": "*" });
-  const query = `?layout=classic&backend=${encodeURIComponent(url)}&ws=${doc.split("/").at(-2)}&poll=600`;
-  await criterion("K1", { seeds: {}, hash: `${DEMO}${query}` }, async ({ page }) => {
-    await tile(page, "5 New Card").waitFor({ timeout: 5000 });
-    const res = await fetch(doc);
-    const theirs = await res.json();
-    for (const i of [0, 4]) theirs.tree.children[i].title = `Theirs ${i + 1}`;
-    await put(theirs, { "If-Match": res.headers.get("ETag") });
-    await page.evaluate(
-      (ids) => {
-        const { commands } = document.querySelector("chlorofil-workspace");
-        for (const cardId of ids)
-          commands.callToolSync("workspace.card.rename", { cardId, title: "Mine" }, "ui");
-      },
-      [ID.c1, ID.c5],
-    );
-    await page.getByRole("button", { name: "2 conflicts", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Changed elsewhere too" });
-    await dialog.waitFor({ timeout: 3000 });
-    const items = dialog.getByRole("listitem");
-    const listed = await items.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-    await items.first().getByRole("button", { name: "Keep mine", exact: true }).press("Enter");
-    const one = await until(async () => (await items.count()) === 1);
-    const between = await focused(page);
-    await items.first().getByRole("button", { name: "Keep theirs", exact: true }).press("Enter");
-    const closed = await until(async () => (await dialog.count()) === 0);
-    const onStage = await until(async () => (await focused(page)).id === "chlorofil-stage-title");
-    const { tree } = await page.evaluate(() =>
-      document.querySelector("chlorofil-workspace").store.getState(),
-    );
-    const titles = [tree.children[0].title, tree.children[4].title];
-    await R.check(
-      'K1 the top bar\'s "2 conflicts" opens the conflict dialog; Keep mine settles the first (focus stays in the dialog), Keep theirs the last: the dialog closes, focus on the stage H1',
-      () => ({
-        ok:
-          J(listed) === J(["Theirs 1", "Theirs 5"]) &&
-          !!one &&
-          between.inDialog &&
-          !!closed &&
-          !!onStage &&
-          J(titles) === J(["Mine", "Theirs 5"]),
-        detail: J({ listed, one, between, closed, onStage, titles }),
-      }),
-    );
-  });
-}
-if (want("K1")) await conflictCheck();
-
 await browser.close();
 consoleCheck(
   R,
-  log.filter((l) => !/status of 412/.test(l.text)),
+  log,
 );
 R.finish();

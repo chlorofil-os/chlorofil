@@ -1,16 +1,11 @@
 /**
- * Phase 9c — one `counter` demo card type per framework (Vue, Svelte, Solid, Lit). Exit criteria
- * 3–6 of plan phase 9 (Angular dropped, decision 88).
- * IDs: C3* = criterion 3 on the dev server (the demo types are registered only in dev builds);
- * C4*–C6* = criteria 4–6 on the `demo` build setup.mjs makes (test/e2e/out/builds/demo: the production
- * build with the dev-only demo registration switched on, served from disk via context.route), so
- * chunks are production ones; C4a also reads chlorofil-os/dist (the plain
- * production build); S1 = the Vue adapter's error and container rules on that build. C5's heap
- * check is a proxy for a heap snapshot: after a forced GC, CDP
- * `Runtime.queryObjects` lists every live HTMLElement (and the element prototypes, skipped), and
- * none may be a detached demo view container or an element a demo view rendered (template
- * content, in its inert document, is not counted: Lit and Svelte cache parsed templates by design).
- * Usage: npm run test:e2e -- framework-counters-criteria   (env: ONLY=C3,C4,S1,C5,C6, DEBUG=1)
+ * One `counter` demo card type per framework, Vue, Svelte, Solid and Lit (plan phase 9c). C3 runs on
+ * the dev server; C4–C6 and S1 on the `demo` build (setup.mjs), the production build with the demo
+ * types registered, so its chunks are production ones.
+ *
+ * C5 stands for a heap snapshot: after a forced GC, CDP `Runtime.queryObjects` lists every live
+ * HTMLElement, and none may be a detached view container or an element a demo view rendered. Template
+ * content is not counted: Lit and Svelte cache parsed templates by design.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,50 +19,28 @@ import {
   launch,
   openStage,
   reloadStage,
-  serveDist,
   waitStage,
   J,
   sleep,
 } from "./lib.mjs";
+import { cards, seedOf } from "./seed.mjs";
 
 const R = createReporter("framework-counters-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const log = [];
 const browser = await launch();
 const DEMO_BUILD = join(BUILDS, "demo");
 const DIST = join(APP, "dist");
 
 /* ------------------------------------------------------------------ seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, type, data, children = []) => ({
-  id: uid(),
-  title,
-  type,
-  data,
-  autoTitle: false,
-  capabilities: {},
-  children,
-});
+const { typed } = cards();
 const FRAMEWORKS = ["vue", "svelte", "solid", "lit"];
 const DEMOS = Object.fromEntries(
-  FRAMEWORKS.map((f) => [f, card(`${f} demo`, `demo-${f}`, { count: 0 })]),
+  FRAMEWORKS.map((f) => [f, typed(`${f} demo`, `demo-${f}`, { count: 0 })]),
 );
-const BOX = card("Framework demos", "container", {}, Object.values(DEMOS));
-const NOTE = card("Plain note", "note", { text: "React only" });
-const SEED = JSON.stringify({
-  tree: {
-    id: "root",
-    title: "Workspace",
-    type: "container",
-    data: {},
-    autoTitle: false,
-    capabilities: { canDelete: false, canResize: false, canMove: false },
-    children: [NOTE, BOX],
-  },
-  ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
-});
+const BOX = typed("Framework demos", "container", {}, Object.values(DEMOS));
+const NOTE = typed("Plain note", "note", { text: "React only" });
+const SEED = seedOf([NOTE, BOX]);
 /** Root..parent of a demo card: root, "Framework demos". */
 const DEMO_PATH_LENGTH = 2;
 
@@ -82,19 +55,12 @@ const mountedViews = (page) =>
     frames: document.querySelectorAll("[data-chlorofil-card]:not([data-size])").length,
   }));
 
-async function criterion(name, opts, body) {
-  if (!want(name)) return;
-  let c;
-  try {
-    c = await openStage(browser, { seeds: { [V3_KEY]: SEED }, consoleLog: log, ...opts });
-    await body(c);
-  } catch (e) {
-    R.record(`${name} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const criterion = (name, opts, body) =>
+  R.block(
+    name,
+    () => openStage(browser, { seeds: { [V3_KEY]: SEED }, consoleLog: log, ...opts }),
+    body,
+  );
 
 /** Opens `id`'s thumbnail on the stage and waits until the stage shows it. */
 async function open(page, id) {
@@ -346,10 +312,8 @@ if (want("C4")) {
 }
 
 const requests = [];
-const demoBuild = async (context) => {
+const recordRequests = (context) =>
   context.on("request", (r) => requests.push(new URL(r.url()).pathname));
-  await serveDist(DEMO_BUILD)(context);
-};
 const frameworkRequests = () =>
   Object.fromEntries(
     FRAMEWORKS.map((f) => [
@@ -358,7 +322,7 @@ const frameworkRequests = () =>
     ]),
   );
 
-await criterion("C4", { setup: demoBuild }, async ({ page }) => {
+await criterion("C4", { dist: DEMO_BUILD, setup: recordRequests }, async ({ page }) => {
   await page.waitForLoadState("networkidle");
   await frames(page, 4);
   const fresh = frameworkRequests();
@@ -433,15 +397,12 @@ async function detached(cdp, demoIds) {
 }
 
 {
-  const BROKEN = card("Broken Vue", "demo-vue", { count: -1 });
-  const VUE = card("Healthy Vue", "demo-vue", { count: 0 });
-  const seed = JSON.stringify({
-    ...JSON.parse(SEED),
-    tree: { ...JSON.parse(SEED).tree, children: [BROKEN, VUE] },
-  });
+  const BROKEN = typed("Broken Vue", "demo-vue", { count: -1 });
+  const VUE = typed("Healthy Vue", "demo-vue", { count: 0 });
+  const seed = seedOf([BROKEN, VUE]);
   await criterion(
     "S1",
-    { setup: serveDist(DEMO_BUILD), seeds: { [V3_KEY]: seed }, consoleLog: [] },
+    { dist: DEMO_BUILD, seeds: { [V3_KEY]: seed }, consoleLog: [] },
     async ({ page }) => {
       await open(page, BROKEN.id);
       const failed = await page
@@ -476,7 +437,7 @@ async function detached(cdp, demoIds) {
   );
 }
 
-await criterion("C5", { setup: serveDist(DEMO_BUILD) }, async ({ page, context }) => {
+await criterion("C5", { dist: DEMO_BUILD }, async ({ page, context }) => {
   const cdp = await context.newCDPSession(page);
   await cdp.send("HeapProfiler.enable");
   const ids = Object.values(DEMOS).map((d) => d.id);

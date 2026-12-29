@@ -1,87 +1,46 @@
 /**
- * Navigation panel resize (plan decision 206; spec 05-shell §2.3), in both shells: the React host
- * page (`/`) and the Web Components host page (test/e2e/fixtures/host/elements.html). P1 the docked
- * panel (`classic`, ≥ 1024px) is 288px at first, its right-edge handle a vertical `separator`
- * "Resize navigation panel" valued 288 within 240–480; P2 →/←, Shift, Home and End through
- * `ui.panel.setWidth`, stored as `ui.panelWidth`, no history entry; P3 a pointer drag previews
- * live (the stage reflows, nothing stored yet), stores once on release, kept after a reload; P4 a
- * double click back to 288px, the tool refuses a width outside the range; P5 the overlay panel
- * (`cards` at 900px, below the 1024px dock, decision 223) takes the stored width, and below 640px
- * (the sheet) the handle is gone. Runs on the dev server (BASE_URL).
- * Usage: npm run test:e2e -- panel-resize-criteria   (env: ONLY=P1,P2,...,
- * E2E_SHELL=<host name of test/e2e/hosts.mjs>, DEBUG=1)
+ * The navigation panel's resize handle (decision 206; spec 05-shell §2.3).
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
   launch,
   J,
   untilWith,
-  registryCall,
+  openStage,
+  call,
+  registryReady,
 } from "./lib.mjs";
 import { shellHosts } from "./hosts.mjs";
 
 const R = createReporter("panel-resize-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const HANDLE = "[data-panel-resize]";
 const SHELLS = shellHosts();
 
 const log = [];
 const browser = await launch();
 
-/** In-page lookups across open shadow roots (`window.__pr`), and the shell's registry. */
-const HELPERS = () => {
-  const roots = () => {
-    const out = [document];
-    const walk = (root) => {
-      for (const el of root.querySelectorAll("*")) {
-        if (el.shadowRoot) {
-          out.push(el.shadowRoot);
-          walk(el.shadowRoot);
-        }
-      }
-    };
-    walk(document);
-    return out;
-  };
-  const one = (sel) => {
-    for (const root of roots()) {
-      const hit = root.querySelector(sel);
-      if (hit) return hit;
-    }
-    return null;
-  };
-  const registry = () =>
-    document.querySelector("chlorofil-workspace")?.commands ?? window.__chlorofil?.registry;
-  window.__pr = { one, registry };
-};
-
 const until = untilWith({ timeout: 5000, swallow: false });
 
 /** Waits for the stage and the shell's registry. */
 async function ready(page) {
   await page.locator("main[data-chlorofil-card]").waitFor({ state: "visible", timeout: 15000 });
-  await page.waitForFunction(() => !!window.__pr?.registry(), null, { timeout: 15000 });
+  await registryReady(page);
   await frames(page, 4);
 }
 
-/** A fresh context (empty storage) on `shell`'s host page at `viewport`. */
-async function fresh(shell, viewport = { width: 1440, height: 900 }) {
-  const context = await browser.newContext({ viewport });
-  await context.addInitScript(HELPERS);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${shell.id}] `);
-  if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-  await page.goto(new URL(shell.path, BASE_URL).href, { waitUntil: "load" });
-  await ready(page);
-  return { context, page };
+/** The stage of `shell` at 1440px, settled. */
+async function fresh(shell) {
+  const opened = await openStage(browser, {
+    hash: shell.path,
+    viewport: { width: 1440, height: 900 },
+    consoleLog: log,
+    tag: shell.id,
+  });
+  await frames(opened.page, 4);
+  return opened;
 }
-
-const call = registryCall({ registry: "window.__pr.registry()", key: "s" });
 
 /** Layout `classic` (the panel docked at ≥ 1024px), settled. */
 async function classic(page) {
@@ -104,9 +63,9 @@ const storedAs = async (page, want) => {
 /** The panel's rendered width, its mode, its handle's ARIA and the stage's left edge. */
 const panelFrame = (page) =>
   page.evaluate(() => {
-    const panel = window.__pr.one("#chlorofil-nav-panel");
+    const panel = window.__e2e.all("#chlorofil-nav-panel")[0];
     const handle = panel?.querySelector("[data-panel-resize]");
-    const main = window.__pr.one("main[data-chlorofil-card]");
+    const main = window.__e2e.all("main[data-chlorofil-card]")[0];
     const r = panel?.getBoundingClientRect();
     const shown = handle ? getComputedStyle(handle).display !== "none" : false;
     return {
@@ -124,26 +83,13 @@ const panelFrame = (page) =>
   });
 const near = (a, b) => typeof a === "number" && Math.abs(a - b) <= 1;
 
-async function criterion(id, shell, body) {
-  if (!want(id)) return;
-  let context;
-  try {
-    const opened = await fresh(shell);
-    context = opened.context;
-    await body(opened.page, opened.context);
-  } catch (e) {
-    R.record(
-      `${id} [${shell.id}] (threw)`,
-      false,
-      String(e?.stack ?? e)
-        .split("\n")
-        .slice(0, 3)
-        .join(" | "),
-    );
-  } finally {
-    await context?.close().catch(() => {});
-  }
-}
+const criterion = (id, shell, body) =>
+  R.block(
+    id,
+    () => fresh(shell),
+    ({ page, context }) => body(page, context),
+    `${id} [${shell.id}]`,
+  );
 
 for (const shell of SHELLS) {
   const tag = `[${shell.id}]`;
@@ -182,7 +128,7 @@ for (const shell of SHELLS) {
     steps.left = await step("ArrowLeft", 352);
     steps.end = await step("End", 480);
     steps.home = await step("Home", 240);
-    const history = (await call(page, "workspace.history.list", {})).s?.entries ?? [];
+    const history = (await call(page, "workspace.history.list", {})).data?.entries ?? [];
     const ok = (s, w) => s.stored === w && near(s.width, w) && s.now === w;
     R.record(
       `P2 ${tag} → widens by 16, Shift+→ by 64, ← narrows by 16, End 480, Home 240: stored as ui.panelWidth, the panel and its value follow`,

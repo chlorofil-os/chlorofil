@@ -1,69 +1,31 @@
 /**
- * Phase 7 — Intelligence: auto-naming, content search, command palette. Exit criteria of
- * plan phase 7, plus scope checks.
- * IDs: C<n><letter> = plan criterion n; S* = scope checks (search tool output, describe beyond 2KB,
- * form errors, `>` via ui.switcher.open, card-type commands per focused type, layout entries and
- * the locked layout, naming fallbacks).
- * Criterion 6 (Phase 1c criteria 4 and 10) is navigation-criteria.
- * Target: BASE_URL, the dev server started by setup.mjs (dev-only window.__chlorofil).
- * The locked-layout check serves the lock-cards variant build that setup.mjs makes.
- * Usage: npm run test:e2e -- naming-search-palette-criteria   (env: ONLY=C1,C2,..., E2E_SHELL=<host>)
+ * Auto-naming, content search and the command palette (plan phase 7). Criterion 6 is
+ * navigation-criteria. The locked-layout check serves the lock-cards variant build.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
-  BASE_URL,
   BUILDS,
   V3_KEY,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
   launch,
-  serveDist,
   settleStage,
   waitStage,
   J,
   sleep,
-  registryCall,
   untilWith,
-  appUrl,
   cardHash,
   suiteShell,
+  openStage,
+  call,
+  registryReady,
 } from "./lib.mjs";
+import { cards, seedOf } from "./seed.mjs";
 
 /* ------------------------------------------------------------------ seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = [], extra = {}) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...extra,
-});
-const note = (title, text) => card(title, [], { type: "note", data: { text } });
-const ROOT = (children) => ({
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children,
-});
-const UI = (ui = {}) => ({
-  focusId: "root",
-  expandedRows: ["root"],
-  recent: [],
-  pinned: [],
-  theme: "dark",
-  ...ui,
-});
-const seedOf = (children, ui) => JSON.stringify({ tree: ROOT(children), ui: UI(ui) });
+const { card, note } = cards();
 /**
  * The built-in "Add card" entries in Plus order: Link, Trash (5b), App (8a), Filtered
  * view (12), then the dev types: Probe and the framework counters (9c). Assistant (6b) only while a
@@ -86,49 +48,12 @@ const BUILT_IN_PLUS = [
 
 await suiteShell();
 const R = createReporter("naming-search-palette-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const log = [];
 const browser = await launch();
 /* ------------------------------------------------------------------ helpers */
-let pageN = 0;
-async function open({ seedJson = null, hash = "", setup, dev = true } = {}) {
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 1,
-  });
-  if (setup) await setup(context);
-  await context.addInitScript(
-    ({ key, value, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      if (value !== null) localStorage.setItem(key, value);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { key: V3_KEY, value: seedJson, origin: new URL(BASE_URL).origin },
-  );
-  const page = await context.newPage();
-  captureConsole(page, log, `[p${++pageN}] `);
-  await page.goto(appUrl(hash), { waitUntil: "load" });
-  await settleStage(page);
-  if (dev)
-    await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-  await frames(page, 2);
-  return { context, page };
-}
-async function block(id, opts, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(opts);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
-const call = registryCall({ key: "structured", argsDefault: false });
+const open = (opts) => openStage(browser, { consoleLog: log, ...opts });
+const block = (id, opts, body) => R.block(id, () => open(opts), body);
 const stored = (page) =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), V3_KEY);
 const findIn = (node, id) =>
@@ -223,7 +148,7 @@ async function chooseOption(page, pred) {
   const F = card("Finances");
   await block(
     "C1",
-    { seedJson: seedOf([F], { focusId: F.id }), hash: `#/c/${F.id}` },
+    { seed: seedOf([F], { focusId: F.id }), hash: `#/c/${F.id}` },
     async ({ page }) => {
       await waitStage(page, F.id);
       await page.getByRole("button", { name: "Add note", exact: true }).click();
@@ -272,7 +197,7 @@ async function chooseOption(page, pred) {
       }, 3000);
       await page.reload({ waitUntil: "load" });
       await settleStage(page);
-      await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
+      await registryReady(page);
       const after = findIn((await stored(page)).tree, f2.id);
       const shown = await page
         .locator(`main article[data-chlorofil-card="${f2.id}"] [data-tile-title]`)
@@ -385,7 +310,7 @@ async function chooseOption(page, pred) {
   const Other = card("Other");
   await block(
     "C2",
-    { seedJson: seedOf([A, Ov, Other], { focusId: Other.id }), hash: `#/c/${Other.id}` },
+    { seed: seedOf([A, Ov, Other], { focusId: Other.id }), hash: `#/c/${Other.id}` },
     async ({ page }) => {
       await waitStage(page, Other.id);
       await openPalette(page);
@@ -440,26 +365,26 @@ async function chooseOption(page, pred) {
 
       const r = await call(page, "workspace.search", { query: "overdue", content: true });
       const rOff = await call(page, "workspace.search", { query: "overdue" });
-      const c0 = r.structured?.content?.[0];
+      const c0 = r.data?.content?.[0];
       await R.check(
         "S2a workspace.search content:true returns `content` (snippet ≤ 80 chars, match offsets into the snippet, title matches excluded); without it there is no `content`",
         () => ({
           ok:
             !r.isError &&
-            r.structured.results.length === 1 &&
-            r.structured.content.length === 1 &&
+            r.data.results.length === 1 &&
+            r.data.content.length === 1 &&
             c0.id === Misc.id &&
             c0.snippet.length <= 80 &&
             c0.snippet.slice(c0.matchStart, c0.matchStart + c0.matchLength).toLowerCase() ===
               "overdue" &&
-            !("content" in rOff.structured),
-          detail: J({ r: r.structured, off: rOff.structured }),
+            !("content" in rOff.data),
+          detail: J({ r: r.data, off: rOff.data }),
         }),
       );
       const long = `${"lorem ipsum dolor ".repeat(200)}zebra crossing ${"tail text ".repeat(20)}`;
       await call(page, "workspace.card.setData", { cardId: Misc.id, data: { text: long } });
       const z = await call(page, "workspace.search", { query: "zebra", content: true });
-      const zc = z.structured?.content?.[0];
+      const zc = z.data?.content?.[0];
       await R.check(
         'S2b content past describe()\'s 2KB cut (char 3600 of a note) is found; the snippet is cut on both sides with "…" and stays ≤ 80',
         () => ({
@@ -489,12 +414,12 @@ async function chooseOption(page, pred) {
         () => ({
           ok:
             !scoped.isError &&
-            scoped.structured.content.length === 0 &&
-            scoped.structured.results.length === 0 &&
+            scoped.data.content.length === 0 &&
+            scoped.data.results.length === 0 &&
             !inside.isError &&
-            inside.structured.content.length === 1 &&
-            inside.structured.content[0].id === Misc.id,
-          detail: J({ outside: scoped.structured, inside: inside.structured }),
+            inside.data.content.length === 1 &&
+            inside.data.content[0].id === Misc.id,
+          detail: J({ outside: scoped.data, inside: inside.data }),
         }),
       );
     },
@@ -507,7 +432,7 @@ async function chooseOption(page, pred) {
   const A = card("A", [B]);
   await block(
     "C3",
-    { seedJson: seedOf([A], { focusId: Misc.id }), hash: `#/c/${Misc.id}` },
+    { seed: seedOf([A], { focusId: Misc.id }), hash: `#/c/${Misc.id}` },
     async ({ page }) => {
       await waitStage(page, Misc.id);
       await openPalette(page);
@@ -635,7 +560,7 @@ async function chooseOption(page, pred) {
   const L = card("Leaf");
   await block(
     "C4",
-    { seedJson: seedOf([A, L], { focusId: A.id }), hash: `#/c/${A.id}` },
+    { seed: seedOf([A, L], { focusId: A.id }), hash: `#/c/${A.id}` },
     async ({ page }) => {
       await waitStage(page, A.id);
       await titleBar(page).getByRole("button", { name: "Card actions", exact: true }).click();
@@ -717,7 +642,7 @@ async function chooseOption(page, pred) {
 {
   const Rn = card("Rename plans");
   const N = note("Notes", "we should rename the project");
-  await block("C5", { seedJson: seedOf([Rn, N]) }, async ({ page }) => {
+  await block("C5", { seed: seedOf([Rn, N]) }, async ({ page }) => {
     await openPalette(page);
     const opts = await typeQuery(
       page,
@@ -770,7 +695,7 @@ async function chooseOption(page, pred) {
   const Empty = card("Empty");
   await block(
     "F",
-    { seedJson: seedOf([P, Fin3, Fin, N, Empty], { focusId: B2.id }), hash: `#/c/${B2.id}` },
+    { seed: seedOf([P, Fin3, Fin, N, Empty], { focusId: B2.id }), hash: `#/c/${B2.id}` },
     async ({ page }) => {
       await waitStage(page, B2.id);
       await openPalette(page);
@@ -927,9 +852,9 @@ async function chooseOption(page, pred) {
         parentId: Empty.id,
         type: "fxns-notes",
       });
-      const nbTile = page.locator(`main article[data-chlorofil-card="${nb.structured.id}"]`);
+      const nbTile = page.locator(`main article[data-chlorofil-card="${nb.data.id}"]`);
       const direct = await plus(page, nbTile, "Card", "Add note");
-      const nbKids = await nodeOf(page, nb.structured.id);
+      const nbKids = await nodeOf(page, nb.data.id);
       await page.keyboard.press("Escape");
       await waitStage(page, "root");
       await until(
@@ -989,7 +914,7 @@ async function chooseOption(page, pred) {
 
       const ap = await call(page, "card.note.append", { cardId: N.id, text: "Appended" });
       const ap2 = await call(page, "card.note.append", { cardId: N.id, text: " tail" });
-      const txt = (await call(page, "workspace.card.get", { cardId: N.id })).structured.data.text;
+      const txt = (await call(page, "workspace.card.get", { cardId: N.id })).data.data.text;
       await R.check(
         'F8 card.note.append: "client." + "Appended" → "client.\\nAppended"; text starting with whitespace is joined as is',
         () => ({
@@ -1021,7 +946,7 @@ async function chooseOption(page, pred) {
 {
   const X = card("X");
   const Y = card("Y");
-  await block("F5", { seedJson: seedOf([X, Y]) }, async ({ page }) => {
+  await block("F5", { seed: seedOf([X, Y]) }, async ({ page }) => {
     const names = async () => {
       await call(page, "ui.switcher.open", { query: ">" });
       await switcher(page).waitFor({ timeout: 2000 });
@@ -1067,7 +992,7 @@ async function chooseOption(page, pred) {
       [V3_KEY, Y.id],
     );
     const titleOfY = async () =>
-      (await call(page, "workspace.card.get", { cardId: Y.id })).structured.meta.title;
+      (await call(page, "workspace.card.get", { cardId: Y.id })).data.meta.title;
     await until(async () => (await titleOfY()) === "Y3", 3000);
     const changed = await titleOfY();
     const n4 = await names();
@@ -1106,7 +1031,7 @@ async function chooseOption(page, pred) {
       Array.from({ length: n }, (_, i) => card(`c${n}.${i + 1} with a longer title`)),
     ),
   );
-  await block("F10", { seedJson: seedOf(cards) }, async ({ page }) => {
+  await block("F10", { seed: seedOf(cards) }, async ({ page }) => {
     const r = [];
     for (const [i, c] of cards.entries()) {
       await page.locator(`main article[data-chlorofil-card="${c.id}"]`).scrollIntoViewIfNeeded();
@@ -1155,7 +1080,7 @@ for (const [label, hash] of [
   ["unknown", "#/c/00000000-0000-4000-8000-00000000abcd"],
   ["bad escape", "#/c/%E0%A4%A"],
 ]) {
-  await block(`F12 ${label}`, { seedJson: seedOf([card("Z")]), hash }, async ({ page }) => {
+  await block(`F12 ${label}`, { seed: seedOf([card("Z")]), hash }, async ({ page }) => {
     await frames(page, 3);
     const r = await page.evaluate(() => ({
       hash: location.hash,
@@ -1168,45 +1093,37 @@ for (const [label, hash] of [
     );
   });
 }
-await block(
-  "F12 root alias",
-  { seedJson: seedOf([card("Z")]), hash: "#/c/root" },
-  async ({ page }) => {
-    const r = await page.evaluate(() => ({
-      hash: location.hash,
-      notice: document.body.innerText.includes("Card not found"),
-    }));
-    await R.check(
-      "F12 #/c/root opens the root without a notice and is rewritten to #/w/<ws>",
-      () => ({
-        ok: r.hash === cardHash("root") && !r.notice,
-        detail: J(r),
-      }),
-    );
-  },
-);
+await block("F12 root alias", { seed: seedOf([card("Z")]), hash: "#/c/root" }, async ({ page }) => {
+  const r = await page.evaluate(() => ({
+    hash: location.hash,
+    notice: document.body.innerText.includes("Card not found"),
+  }));
+  await R.check(
+    "F12 #/c/root opens the root without a notice and is rewritten to #/w/<ws>",
+    () => ({
+      ok: r.hash === cardHash("root") && !r.notice,
+      detail: J(r),
+    }),
+  );
+});
 
 {
   const dist = join(BUILDS, "variants", "lock-cards");
   if (want("S6") && existsSync(join(dist, "index.html"))) {
-    await block(
-      "S6",
-      { seedJson: seedOf([card("X")]), setup: serveDist(dist), dev: false },
-      async ({ page }) => {
-        await openPalette(page);
-        const opts = await typeQuery(page, ">", (o) => o.length > 0);
-        await sleep(200);
-        const names = (await optionsOf(page)).map((o) => o.name);
-        await R.check(
-          'S6 production build, layout locked (userCanChange false): ">" lists commands, none of them a "Layout: …" entry',
-          () => ({
-            ok: names.length > 0 && !names.some((n) => n.startsWith("Layout")),
-            detail: J({ names, n: opts.length }),
-          }),
-        );
-        await page.keyboard.press("Escape");
-      },
-    );
+    await block("S6", { seed: seedOf([card("X")]), dist }, async ({ page }) => {
+      await openPalette(page);
+      const opts = await typeQuery(page, ">", (o) => o.length > 0);
+      await sleep(200);
+      const names = (await optionsOf(page)).map((o) => o.name);
+      await R.check(
+        'S6 production build, layout locked (userCanChange false): ">" lists commands, none of them a "Layout: …" entry',
+        () => ({
+          ok: names.length > 0 && !names.some((n) => n.startsWith("Layout")),
+          detail: J({ names, n: opts.length }),
+        }),
+      );
+      await page.keyboard.press("Escape");
+    });
   } else if (want("S6")) {
     R.record(
       "S6 locked layout",

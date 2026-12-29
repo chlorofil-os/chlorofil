@@ -1,22 +1,6 @@
 /**
- * Responsive spans (decisions 259–260; spec 02-card-types §1, 05-shell §1.6.2 and §3.1,
- * 07-commands) on every shell of `shellHosts()` (E2E_SHELL, else `react` and `wc`), the mount
- * option `tiles.breakpoints` set to `{ sm: 300, lg: 900 }` (`fit: "none"`), with the fixture type
- * `fxts-shape` (fixtures/tiles/types.ts: 1×2, 2×2 at `lg`) and a container tile. A wide viewport
- * (1500) puts the stage grid at `lg`, a narrow one (760) at `sm`. [RESP] checks:
- * B1 the grid carries `data-tile-breakpoint` `lg` when wide and `sm` after the window narrows;
- * without the option it carries none and calls carry no breakpoint (B1b).
- * B2 a window resize switches spans: the type's `lg` span 2×2 when wide, its base 1×2 when narrow;
- * `ctx.tile.breakpoint` follows.
- * B3 `workspace.card.setTile` without a breakpoint lands on the active one: wide, 3×1 goes to
- * `tile.bp.lg` (result `breakpoint: "lg"`); narrowed, the tile is still 1×2.
- * B4 the Size item reads "For this width"; at `sm` choosing Wide makes one setTile with
- * `breakpoint: "sm"`, stored in `tile.bp.sm`, while the `lg` entry stays.
- * B5 the resize handle's Shift+→ makes one setTile with the active `breakpoint`.
- * B6 a breakpoint's `maxCols` caps the span there: `sm` with `maxCols: 1` draws a 2-column tile
- * one column wide.
- *
- * Usage: npm run test:e2e -- tiles-responsive-criteria   (env: ONLY=B1,B4,...; E2E_SHELL; DEBUG=1)
+ * Spans per breakpoint (decisions 259–260; spec 05-shell §1.6.2) with `tiles.breakpoints` at `{ sm:
+ * 300, lg: 900 }`: a 1500px viewport puts the stage grid at `lg`, a 760px one at `sm`.
  */
 import { consoleCheck, createReporter, frames, J, launch } from "./lib.mjs";
 import { shellHosts } from "./hosts.mjs";
@@ -36,8 +20,6 @@ import {
 } from "./tileFixture.mjs";
 
 const R = createReporter("tiles-responsive-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const SHELLS = shellHosts();
 const log = [];
 const browser = await launch();
@@ -47,28 +29,21 @@ const NARROW = 760;
 const BREAKPOINTS = { sm: 300, lg: 900 };
 const TILES = { fit: "none", breakpoints: BREAKPOINTS };
 
-/** Runs `body` on a fresh seeded wide page of `shell`; a throw is a failed `<id> setup/flow`. */
-async function block(id, shell, body, tiles = TILES) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await openTiles(browser, log, shell, { tiles, width: WIDE });
-    const seeded = await seedBento(c.page, [
-      ["S", "fxts-shape"],
-      ["A", "container"],
-    ]);
-    await body(c.page, seeded);
-  } catch (e) {
-    R.record(
-      `${shell.id} ${id} setup/flow`,
-      false,
-      `threw: ${String(e?.message ?? e).split("\n")[0]}`,
-    );
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+/** Runs `body` on a fresh seeded wide page of `shell`. */
+const block = (id, shell, body, tiles = TILES) =>
+  R.block(
+    id,
+    () => openTiles(browser, log, shell, { tiles, width: WIDE }),
+    async ({ page }) =>
+      body(
+        page,
+        await seedBento(page, [
+          ["S", "fxts-shape"],
+          ["A", "container"],
+        ]),
+      ),
+    `${shell.id} ${id}`,
+  );
 
 /** Sets the viewport's width and waits two frames. */
 async function widthTo(page, width) {

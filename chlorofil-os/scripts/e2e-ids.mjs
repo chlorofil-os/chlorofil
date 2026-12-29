@@ -2,8 +2,7 @@
 /**
  * Lists every check id of the browser suites by a static scan: the first argument of each
  * `R.record(…)` / `R.check(…)` call (also `REPORT.` and `reporter.`) in `test/e2e/<suite>.mjs`, as
- * written in the source (template literals keep their `${…}`; a tag a suite adds at run time, such
- * as lifecycle-criteria's `tagged()` view, is not applied; a call whose first argument is not a
+ * written in the source (template literals keep their `${…}`; a call whose first argument is not a
  * literal is a reporter wrapper and is skipped). Lines are `<suite>\t<id>`, then one
  * `<suite>: <n>` count per suite and the total, so two runs can be diffed.
  *
@@ -23,7 +22,7 @@ const E2E = join(import.meta.dirname, "..", "test", "e2e");
 const REPO = join(import.meta.dirname, "..", "..");
 
 /** test/e2e/*.mjs files that are not suites. */
-const NOT_SUITES = new Set(["lib", "native", "record", "setup", "suites", "worker"]);
+const NOT_SUITES = new Set(["drag", "fake", "lib", "native", "ports", "record", "seed", "setup", "suites", "worker"]);
 
 /** A reporter call whose first argument is the check id. */
 const CALL = /\b(?:R|REPORT|reporter)\.(?:record|check)\(/g;

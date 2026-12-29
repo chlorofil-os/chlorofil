@@ -1,30 +1,9 @@
 /**
- * Phase 13b — layouts and selection (plan decisions 154–157, 161, 166, 168). Exit criteria of
- * plan phase 13b. IDs: C<n> =
- * exit criterion n; C11 repeats 1, 6, 7 and 8 in the Web Components shell (W1, W6, W7, W8). C12
- * (W12 in the Web Components shell) is decision 201: grid tiles, board tiles, calendar items and
- * timeline bars are selectable as list rows are. C13 / W13 the layout picker's structured controls
- * in each shell (decision 202). W14–W16 a redraw keeps the Web Components
- * shell's controls and tiles: a table cell's draft, mounted tiles, keyboard focus. C14 / W17 a board
- * or calendar drop acts on the card it carries. C15 / W18 Settings mounts no settings view of the
- * type on invalid data. C16 the form of `ctx.mountFields` is disabled on a card the caller may only
- * view; C19 it speaks the app's strings. The unit
- * side is test/unit/core/{workspace,audit,rules,jsonSchema,navTools}.test.ts (in `npm run check`).
- *
- * Runs on the dev server: the React shell at `/` and `<chlorofil-workspace>` at
- * test/e2e/fixtures/host/elements.html, each with the fixture types of test/e2e/fixtures/layouts/types.ts
- * registered in the page through its own `@/core` (`fxls-item` with facts, runtime fields,
- * actions, a batch action and command entries; `fxls-entry`, a leaf). Tool calls go through the
- * page's registry (`window.__chlorofil.registry`, or the element's `commands`); the UI is driven
- * with clicks, keys and synthetic HTML5 drag events (a constructed DataTransfer). The shells are
- * `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react` and `wc`; the W checks run on `wc`, the
- * C checks on each other shell.
- * Usage: npm run test:e2e -- layouts-selection-criteria   (env: ONLY=C1,W1,..., DEBUG=1,
- * E2E_SHELL=<host>[,<host>…])
+ * Layouts and selection (plan phase 13b; decisions 154–157, 161, 166, 168, 201, 202). The C checks
+ * run on every shell but `wc`, the W checks on `wc`. The fixture types
+ * (test/e2e/fixtures/layouts/types.ts) are registered in the page through its own `@/core`.
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
@@ -33,14 +12,18 @@ import {
   J,
   sleep,
   until,
-  registryCall,
-  stageOf,
+  stageId,
+  openStage,
+  call,
+  create,
+  focus,
+  getCard as get,
+  registryReady,
 } from "./lib.mjs";
 import { hostPage, shellHosts } from "./hosts.mjs";
+import { drag } from "./drag.mjs";
 
 const R = createReporter("layouts-selection-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 /** The shells of this run: E2E_SHELL, else `react` and `wc` (test/e2e/hosts.mjs). */
 const SHELLS = shellHosts();
 const MONTH = new Date().toISOString().slice(0, 7);
@@ -50,37 +33,10 @@ const LAYOUTS = ["grid", "icons", "list", "table", "board", "calendar", "timelin
 const log = [];
 const browser = await launch();
 
-/** In-page: the registry of either shell and the fixture registration (`window.__fxls`). */
-const PAGE_HELPERS = () => {
-  const registry = () =>
-    window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
-  const active = () => {
-    let a = document.activeElement;
-    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
-    return a;
-  };
-  window.__fxls = { registry, active };
-};
-
-const call = registryCall({ registry: "window.__fxls.registry()" });
-
 const check = (page, name, args) =>
-  page.evaluate(([n, a]) => window.__fxls.registry().checkCall(n, a, "ui"), [name, args]);
+  page.evaluate(([n, a]) => window.__e2e.registry().checkCall(n, a, "ui"), [name, args]);
 
-async function create(page, parentId, type, extra = {}) {
-  const r = await call(page, "workspace.card.create", { parentId, type, ...extra });
-  if (r.isError) throw new Error(`create ${type}: ${r.text}`);
-  return r.data.id;
-}
-
-const get = async (page, id) => (await call(page, "workspace.card.get", { cardId: id })).data;
 const history = async (page) => (await call(page, "workspace.history.list", { limit: 50 })).data;
-
-async function focus(page, id) {
-  await call(page, "workspace.nav.focus", { cardId: id });
-  await until(async () => (await stageOf(page)) === id);
-  await frames(page, 3);
-}
 
 /** Registers the fixture types in the page through its dev-server modules. */
 const registerFixtures = (page) =>
@@ -90,25 +46,17 @@ const registerFixtures = (page) =>
     for (const def of P13B_TYPES) if (!core.getCardType(def.type)) core.registerCardType(def);
   });
 
-let pageN = 0;
-
-/** A fresh context on shell `kind`'s host page with empty storage and the fixtures. */
+/** The stage of shell `kind` with the fixture types. */
 async function openShell(kind) {
-  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await context.addInitScript(() => {
-    if (window.name === "__fxls_cleared__") return;
-    localStorage.clear();
-    window.name = "__fxls_cleared__";
+  const opened = await openStage(browser, {
+    hash: hostPage(kind),
+    viewport: { width: 1400, height: 900 },
+    consoleLog: log,
+    tag: kind,
   });
-  await context.addInitScript(PAGE_HELPERS);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${kind}${++pageN}] `);
-  await page.goto(`${BASE_URL}${hostPage(kind)}`, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__fxls?.registry(), null, { timeout: 15000 });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await registerFixtures(page);
-  await frames(page, 2);
-  return { context, page };
+  await registerFixtures(opened.page);
+  await frames(opened.page, 2);
+  return opened;
 }
 
 /**
@@ -116,20 +64,14 @@ async function openShell(kind) {
  * C series) on every other shell of `SHELLS`, each when the run includes it.
  */
 async function block(id, kind, body) {
-  if (!want(id)) return;
-  for (const { id: shell } of SHELLS.filter((h) => (h.id === "wc") === (kind === "wc"))) {
-    let c;
-    try {
-      c = await openShell(shell);
-      await body(c);
-    } catch (e) {
-      const tag = shell === kind ? id : `${id} [${shell}]`;
-      R.record(`${tag} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-      if (process.env.DEBUG) console.log(e);
-    } finally {
-      await c?.context.close().catch(() => {});
-    }
-  }
+  for (const { id: shell } of SHELLS.filter((h) => (h.id === "wc") === (kind === "wc")))
+    await R.block(id, () => openShell(shell), body, shell === kind ? id : `${id} [${shell}]`);
+}
+
+/** Runs a check that every shell has: as `c` on the shells of the C series, as `w` on `wc`. */
+async function onEach(c, w, check) {
+  await block(c, "react", ({ page }) => check(c, page, "react"));
+  await block(w, "wc", ({ page }) => check(w, page, "wc"));
 }
 
 /** The ids of the layout items (or tiles) inside `[data-layout="<layout>"]` on the stage. */
@@ -236,9 +178,7 @@ async function layoutsCheck(id, page) {
   return t;
 }
 
-await block("C1", "react", async ({ page }) => {
-  await layoutsCheck("C1", page);
-});
+await onEach("C1", "W1", layoutsCheck);
 
 await block("C2", "react", async ({ page }) => {
   const t = await seed(page);
@@ -282,40 +222,6 @@ await block("C2", "react", async ({ page }) => {
   );
 });
 
-/** A synthetic HTML5 drag of the tile or item `fromSel` onto `toSel`. */
-const drag = (page, fromSel, toSel) =>
-  page.evaluate(
-    ([from, to]) => {
-      const deep = (sel) => {
-        const roots = [document];
-        for (let i = 0; i < roots.length; i++) {
-          for (const el of roots[i].querySelectorAll("*"))
-            if (el.shadowRoot) roots.push(el.shadowRoot);
-        }
-        for (const r of roots) {
-          const found = r.querySelector(sel);
-          if (found) return found;
-        }
-        return null;
-      };
-      const src = deep(from);
-      const dst = deep(to);
-      if (!src || !dst) return { src: !!src, dst: !!dst };
-      const dt = new DataTransfer();
-      const opts = { bubbles: true, cancelable: true, composed: true, dataTransfer: dt };
-      src.dispatchEvent(new DragEvent("dragstart", opts));
-      const rect = dst.getBoundingClientRect();
-      const at = { clientX: rect.left + 10, clientY: rect.top + 10 };
-      dst.dispatchEvent(new DragEvent("dragenter", { ...opts, ...at }));
-      const over = new DragEvent("dragover", { ...opts, ...at });
-      dst.dispatchEvent(over);
-      dst.dispatchEvent(new DragEvent("drop", { ...opts, ...at }));
-      src.dispatchEvent(new DragEvent("dragend", opts));
-      return { src: true, dst: true, allowed: over.defaultPrevented };
-    },
-    [fromSel, toSel],
-  );
-
 const laneOf = (page, id) =>
   page
     .locator(`main [data-lane] [data-layout-item="${id}"]`)
@@ -341,7 +247,7 @@ await block("C3", "react", async ({ page }) => {
   });
   await R.check(
     "C3a a board drop into another lane calls the type's dropAction and the card's fact changes",
-    () => ({ ok: !!moved.allowed && !!status && !!lane, detail: J({ moved, status, lane }) }),
+    () => ({ ok: !!moved.prevented && !!status && !!lane, detail: J({ moved, status, lane }) }),
   );
   const refused = await drag(
     page,
@@ -428,7 +334,7 @@ await block("C5", "react", async ({ page }) => {
   });
   await sleep(700);
   await page.reload({ waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__fxls?.registry(), null, { timeout: 15000 });
+  await registryReady(page);
   await registerFixtures(page);
   const data = (await get(page, Q))?.data;
   const shown = await until(async () => {
@@ -506,10 +412,10 @@ async function leafCheck(id, page, kind) {
   const option = page.getByRole("option", { name: /Entry one/ }).first();
   await option.waitFor({ timeout: 4000 });
   await page.keyboard.press("Enter");
-  const stage = await until(async () => ((await stageOf(page)) === t.P ? t.P : null));
+  const stage = await until(async () => ((await stageId(page)) === t.P ? t.P : null));
   const revealed = await until(() =>
     page
-      .evaluate(() => window.__fxls.active()?.getAttribute?.("data-layout-item") ?? null)
+      .evaluate(() => window.__e2e.active()?.getAttribute?.("data-layout-item") ?? null)
       .then((a) => (a === t.E1 ? a : null)),
   );
   await R.check(
@@ -536,9 +442,9 @@ async function leafCheck(id, page, kind) {
     const now = await page.evaluate(() => ({
       hash: window.location.hash,
       length: window.history.length,
-      row: window.__fxls.active()?.getAttribute?.("data-layout-item") ?? null,
+      row: window.__e2e.active()?.getAttribute?.("data-layout-item") ?? null,
     }));
-    return now.row === t.E2 && (await stageOf(page)) === t.P ? now : null;
+    return now.row === t.E2 && (await stageId(page)) === t.P ? now : null;
   });
   await R.check(
     `${id}e a pasted URL of the leaf puts its parent on the stage, in the URL too, and focuses its row, with no further history entry`,
@@ -550,9 +456,7 @@ async function leafCheck(id, page, kind) {
   return t;
 }
 
-await block("C6", "react", async ({ page }) => {
-  await leafCheck("C6", page, "react");
-});
+await onEach("C6", "W6", leafCheck);
 
 const selectedRows = (page, scope) =>
   page
@@ -582,7 +486,7 @@ async function selectionCheck(id, page) {
     const s = await selectedRows(page, "[role='tree']");
     return s.length === 4 ? s : null;
   });
-  const stillOnP = (await stageOf(page)) === t.P;
+  const stillOnP = (await stageId(page)) === t.P;
   const multi = await page
     .getByRole("tree", { name: "Cards", exact: true })
     .getAttribute("aria-multiselectable");
@@ -700,9 +604,7 @@ async function selectionCheck(id, page) {
   return t;
 }
 
-await block("C7", "react", async ({ page }) => {
-  await selectionCheck("C7", page);
-});
+await onEach("C7", "W7", selectionCheck);
 
 /** The ids marked `data-selected="true"` inside `[data-layout="<layout>"]` on the stage. */
 const selectedItems = (page, layout) =>
@@ -745,7 +647,7 @@ async function layoutSelectionCheck(id, page) {
   await tile(t.I3).click({ modifiers: ["ControlOrMeta"] });
   const two = await selectedAre(page, "grid", [t.I1, t.I3]);
   const twoBar = await bulkText(page);
-  const stayed = (await stageOf(page)) === t.P;
+  const stayed = (await stageId(page)) === t.P;
   await R.check(
     `${id}a Ctrl/Cmd+click on two grid tiles selects both (data-selected), the bulk bar shows 2; the stage stays`,
     () => ({
@@ -756,7 +658,7 @@ async function layoutSelectionCheck(id, page) {
   await page.keyboard.press("Escape");
   const cleared = await selectedAre(page, "grid", []);
   const clearedBar = await bulkText(page);
-  const notZoomed = (await stageOf(page)) === t.P;
+  const notZoomed = (await stageId(page)) === t.P;
   await tile(t.I1).click({ modifiers: ["ControlOrMeta"] });
   await selectedAre(page, "grid", [t.I1]);
   await tile(t.I3).click({ modifiers: ["Shift"] });
@@ -797,7 +699,7 @@ async function layoutSelectionCheck(id, page) {
   await settleAnimations(page);
   await bar(t.I4).click({ modifiers: ["ControlOrMeta"] });
   const timeline = await selectedAre(page, "timeline", [t.I4]);
-  const onP = (await stageOf(page)) === t.P;
+  const onP = (await stageId(page)) === t.P;
   await R.check(
     `${id}c Ctrl/Cmd+click selects board tiles, calendar items and timeline bars (data-selected, bulk bar), without opening them`,
     () => ({
@@ -823,16 +725,14 @@ async function layoutSelectionCheck(id, page) {
   await calItem(12, t.I2).waitFor({ timeout: 4000 });
   await settleAnimations(page);
   await calItem(12, t.I2).click();
-  const opened = await until(async () => ((await stageOf(page)) === t.I2 ? t.I2 : null));
+  const opened = await until(async () => ((await stageId(page)) === t.I2 ? t.I2 : null));
   await R.check(`${id}d a plain click on a calendar item still opens its card`, () => ({
     ok: !!opened,
     detail: J({ opened }),
   }));
 }
 
-await block("C12", "react", async ({ page }) => {
-  await layoutSelectionCheck("C12", page);
-});
+await onEach("C12", "W12", layoutSelectionCheck);
 
 async function commandsCheck(id, page) {
   const t = await seed(page);
@@ -897,9 +797,7 @@ async function commandsCheck(id, page) {
   }));
 }
 
-await block("C8", "react", async ({ page }) => {
-  await commandsCheck("C8", page);
-});
+await onEach("C8", "W8", commandsCheck);
 
 const FIELDS = {
   type: "object",
@@ -963,27 +861,11 @@ await block("C10", "react", async ({ page }) => {
     return text.includes("Item uno") ? text : null;
   });
   await tile.click();
-  const opened = await until(async () => ((await stageOf(page)) === t.I1 ? t.I1 : null));
+  const opened = await until(async () => ((await stageId(page)) === t.I1 ? t.I1 : null));
   await R.check(
     "C10 a note with a reference token renders the target's tile inline (ctx.renderTile) and follows its rename",
     () => ({ ok: !!first && !!renamed && !!opened, detail: J({ first, renamed, opened }) }),
   );
-});
-
-await block("W1", "wc", async ({ page }) => {
-  await layoutsCheck("W1", page);
-});
-await block("W6", "wc", async ({ page }) => {
-  await leafCheck("W6", page, "wc");
-});
-await block("W7", "wc", async ({ page }) => {
-  await selectionCheck("W7", page);
-});
-await block("W8", "wc", async ({ page }) => {
-  await commandsCheck("W8", page);
-});
-await block("W12", "wc", async ({ page }) => {
-  await layoutSelectionCheck("W12", page);
 });
 
 /** The `data-lane` values of the stage's board, in order. */
@@ -994,7 +876,7 @@ const laneOrder = (page) =>
 
 /** The `aria-label` of the focused element (through shadow roots). */
 const focusedLabel = (page) =>
-  page.evaluate(() => window.__fxls.active()?.getAttribute("aria-label"));
+  page.evaluate(() => window.__e2e.active()?.getAttribute("aria-label"));
 
 /**
  * The layout picker's controls (decision 202): `by` picked from the select of sources, the lanes
@@ -1117,12 +999,7 @@ async function pickerControlsCheck(id, page) {
   );
 }
 
-await block("C13", "react", async ({ page }) => {
-  await pickerControlsCheck("C13", page);
-});
-await block("W13", "wc", async ({ page }) => {
-  await pickerControlsCheck("W13", page);
-});
+await onEach("C13", "W13", pickerControlsCheck);
 
 /** Marks the first element of `selector` in the page, so that `isMarked` can tell a new one. */
 const mark = (page, selector) =>
@@ -1222,7 +1099,7 @@ await block("W16", "wc", async ({ page }) => {
       (await page
         .locator(selector)
         .first()
-        .evaluate((el) => window.__fxls.active() === el));
+        .evaluate((el) => window.__e2e.active() === el));
   };
   await setLayout(page, t.P, "table");
   await press("sort", "main th button[data-column]");
@@ -1337,12 +1214,7 @@ async function carriedDropCheck(id, page) {
   }
 }
 
-await block("C14", "react", async ({ page }) => {
-  await carriedDropCheck("C14", page);
-});
-await block("W17", "wc", async ({ page }) => {
-  await carriedDropCheck("W17", page);
-});
+await onEach("C14", "W17", carriedDropCheck);
 
 async function invalidSettingsCheck(id, page) {
   await page.evaluate(async () => {
@@ -1389,12 +1261,7 @@ async function invalidSettingsCheck(id, page) {
   );
 }
 
-await block("C15", "react", async ({ page }) => {
-  await invalidSettingsCheck("C15", page);
-});
-await block("W18", "wc", async ({ page }) => {
-  await invalidSettingsCheck("W18", page);
-});
+await onEach("C15", "W18", invalidSettingsCheck);
 
 /**
  * Focuses a new card whose full view hands an element to `ctx.mountFields`, its schema one text
@@ -1467,7 +1334,7 @@ await block("C19", "react", async ({ page }) => {
   const url = new URL(page.url());
   url.searchParams.set("strings", J({ fieldsHeading: "Angaben" }));
   await page.goto(url.href, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__fxls?.registry(), null, { timeout: 15000 });
+  await registryReady(page);
   await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
   await formedStage(page);
   const heading = await page.locator("main [data-form-place] [data-fields-form] h3").innerText();

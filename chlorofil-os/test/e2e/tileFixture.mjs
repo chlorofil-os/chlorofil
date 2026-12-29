@@ -6,20 +6,14 @@
  * tool calls through the page's registry; a tile's frame, box, shape attributes and `ctx.tile`;
  * the `workspace.card.setTile` calls made; the card menu's Size submenu.
  */
-import { BASE_URL, captureConsole, frames, J, settleAnimations, untilWith } from "./lib.mjs";
+import { frames, J, settleAnimations, untilWith, openStage, call } from "./lib.mjs";
 
-/** In-page helpers (`window.__ts`): the registry and store, deep queries, a tile's info. */
+/**
+ * In-page helpers (`window.__ts`): a tile's info, a hit test and the `workspace.card.setTile`
+ * calls.
+ */
 const HELPERS = () => {
-  const ws = () => document.querySelector("chlorofil-workspace");
-  const registry = () => ws()?.commands ?? window.__chlorofil?.registry;
-  const store = () => ws()?.store ?? window.__chlorofil?.mount?.store;
-  const all = (selector, root = document) => {
-    const out = [...root.querySelectorAll(selector)];
-    for (const el of root.querySelectorAll("*")) {
-      if (el.shadowRoot) out.push(...all(selector, el.shadowRoot));
-    }
-    return out;
-  };
+  const { registry, all } = window.__e2e;
   const tile = (id) => all(`[data-chlorofil-card="${id}"][data-tile-span]`)[0] ?? null;
   const gridOf = (el) =>
     el.closest("[data-tile-grid]") ?? el.getRootNode().host?.closest("[data-tile-grid]") ?? null;
@@ -84,26 +78,13 @@ const HELPERS = () => {
     }
     calls.length = 0;
   };
-  window.__ts = { registry, store, all, tile, info, hits, watchSetTile, calls };
+  window.__ts = { tile, info, hits, watchSetTile, calls };
 };
 
 /** Polls up to 5s. */
 export const until = untilWith({ timeout: 5000 });
 
-/** A tool call through the page's registry as `ui`: its error flag, code, text and result. */
-export const call = (page, name, args = {}) =>
-  page.evaluate(
-    async ([n, a]) => {
-      const r = await window.__ts.registry().callTool(n, a, "ui");
-      return {
-        isError: !!r.isError,
-        code: r.structuredContent?.code ?? null,
-        text: r.content[0]?.text ?? "",
-        data: r.structuredContent,
-      };
-    },
-    [name, args],
-  );
+export { call };
 
 /** Card `id`'s tile info once animations settled, or null. */
 export const info = async (page, id) => {
@@ -122,7 +103,7 @@ export const tileWhen = (page, id, ok) =>
 export const nodeOf = (page, id) =>
   page.evaluate((i) => {
     const find = (n) => (n.id === i ? n : n.children.map(find).find(Boolean));
-    return find(window.__ts.store().getState().tree) ?? null;
+    return find(window.__e2e.store().getState().tree) ?? null;
   }, id);
 
 /** Starts counting `workspace.card.setTile` calls; `setTileCalls` reads their arguments. */
@@ -133,32 +114,24 @@ export const setTileCalls = (page) => page.evaluate(() => [...window.__ts.calls]
 export const tileLoc = (page, id) =>
   page.locator(`[data-chlorofil-card="${id}"][data-tile-span]`).first();
 
-/**
- * A fresh context on `shell` with empty storage, the mount option `tiles` and the fixture types;
- * `width` the viewport.
- */
+/** The stage of `shell` with the mount option `tiles` and the fixture types; `width` the viewport. */
 export async function openTiles(browser, log, shell, { tiles, width = 1400 } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: 900 } });
-  await context.addInitScript(() => {
-    if (window.name === "__ts_cleared__") return;
-    localStorage.clear();
-    window.name = "__ts_cleared__";
-  });
-  await context.addInitScript(HELPERS);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${shell.id}] `);
   const query = tiles ? `?tiles=${encodeURIComponent(J(tiles))}` : "";
-  await page.goto(`${BASE_URL}${shell.path}${query}`, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__ts?.registry(), null, { timeout: 15000 });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await page.evaluate(async () => {
+  const opened = await openStage(browser, {
+    hash: shell.path + query,
+    viewport: { width, height: 900 },
+    consoleLog: log,
+    tag: shell.id,
+    initScripts: [HELPERS],
+  });
+  await opened.page.evaluate(async () => {
     const core = await import("/src/core/index.ts");
     const { TILE_FIXTURE_TYPES } = await import("/test/e2e/fixtures/tiles/types.ts");
     for (const def of TILE_FIXTURE_TYPES)
       if (!core.getCardType(def.type)) core.registerCardType(def);
   });
-  await frames(page, 2);
-  return { context, page };
+  await frames(opened.page, 2);
+  return opened;
 }
 
 /**
@@ -186,19 +159,19 @@ export async function seedBento(page, children) {
  * second line.
  */
 export async function sizeMenu(page, id, name) {
-  await until(() => page.evaluate(() => window.__ts.all("[data-menu-item]").length === 0));
+  await until(() => page.evaluate(() => window.__e2e.all("[data-menu-item]").length === 0));
   await tileLoc(page, id).locator(":scope > header + div").click({ button: "right" });
   const size = await until(() =>
     page.evaluate(() => {
-      const el = window.__ts.all('[data-menu-item][data-label="Size"]')[0];
+      const el = window.__e2e.all('[data-menu-item][data-label="Size"]')[0];
       return el ? (el.textContent ?? "") : undefined;
     }),
   );
-  await page.evaluate(() => window.__ts.all('[data-menu-item][data-label="Size"]')[0]?.click());
+  await page.evaluate(() => window.__e2e.all('[data-menu-item][data-label="Size"]')[0]?.click());
   const items =
     (await until(() =>
       page.evaluate((n) => {
-        const menu = window.__ts.all(`[role="menu"][aria-label="${n}"]`)[0];
+        const menu = window.__e2e.all(`[role="menu"][aria-label="${n}"]`)[0];
         if (!menu) return undefined;
         return [...menu.querySelectorAll("[data-menu-item]")].map((el) => ({
           label: el.getAttribute("data-label"),
@@ -213,6 +186,6 @@ export async function sizeMenu(page, id, name) {
 /** Clicks the open menu item labelled `label` (a submenu's item closes both menus). */
 export const chooseItem = (page, label) =>
   page.evaluate(
-    (l) => window.__ts.all(`[data-menu-item][data-label="${l}"]`).at(-1)?.click(),
+    (l) => window.__e2e.all(`[data-menu-item][data-label="${l}"]`).at(-1)?.click(),
     label,
   );

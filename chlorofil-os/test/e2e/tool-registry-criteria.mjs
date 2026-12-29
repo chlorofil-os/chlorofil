@@ -1,67 +1,36 @@
 /**
- * Phase 5d — quality pass (plan decision 99). Exit criteria of
- * plan phase 5d: E<n> = exit criterion n (E10 is `npm run check` and the
- * other suites; `contract:fuzz` is not run here). Scenarios that need their own mount route the
- * dev server's /src/main.tsx to a module built on its own import URLs (as
- * shell-customisation-criteria): the fixture types of test/e2e/fixtures/tool-registry/types.ts (served
- * and compiled by the dev server, Svelte included) are registered before `mountChlorofil`, with
- * in-memory storage and a seed. E2 starts the contract fake (contract/fake/server.mjs) at L0–L3 and
- * mounts against it; the suite never sends `PUT …/schemas` itself. E5 compares `listTools("ui")` of
- * the React shell with the Web Components shell's. There is no E4.
- * Usage: npm run test:e2e -- tool-registry-criteria   (env: ONLY=E1,E2,..., DEBUG=1)
+ * One source for each tool rule, and view errors (plan phase 5d, decision 99). Scenarios run a module
+ * in place of src/main.tsx (`replaceMain`) with in-memory storage and the types of
+ * test/e2e/fixtures/tool-registry/types.ts. E2 mounts against the contract fake, which the suite never
+ * sends schemas itself.
  */
-import { spawn } from "node:child_process";
-import { join } from "node:path";
 import {
-  BASE_URL,
   consoleCheck,
   createReporter,
   frames,
-  freePort,
   J,
   launch,
   openStage,
-  registryCall,
-  REPO,
   sleep,
   untilWith,
   V3_KEY,
   waitStage,
+  replaceMain,
+  call,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";
+import { cards, rootNode, seedOf } from "./seed.mjs";
+import { contractFake } from "./fake.mjs";
 
 const R = createReporter("tool-registry-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const log = [];
 const browser = await launch();
 const DEMO = hostPage("wc");
 
 /* ------------------------------------------------------------------ seeds */
 
-let k = 0;
-const uid = () => `00000000-0000-4000-8d5d-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = [], extra = {}) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...extra,
-});
-const ROOT = (children) => ({
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children,
-});
-const UI = { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" };
-const seedOf = (children, ui = {}) => J({ tree: ROOT(children), ui: { ...UI, ...ui } });
+const { card } = cards("00000000-0000-4000-8d5d");
 
 /* ------------------------------------------------------------------ scenario module */
 
@@ -94,66 +63,37 @@ mountChlorofil(document.getElementById("root"), {
 });
 `;
 
-/** Routes /src/main.tsx to the scenario module, on the dev server's own import URLs. */
-async function routeScenario(context, scenario) {
-  await context.addInitScript((s) => {
-    window.__fxtrScenario = s;
-  }, scenario);
-  await context.route(/\/src\/main\.tsx(\?.*)?$/, async (route) => {
-    const main = await (await route.fetch()).text();
-    const mount = main.match(/from "(\/src\/mount\.tsx[^"]*)"/)?.[1];
-    const css = main.match(/import "(\/src\/index\.css[^"]*)"/)?.[1];
-    const mountSrc = await (await fetch(new URL(mount, BASE_URL))).text();
-    const core = mountSrc.match(/from "(\/src\/core\/index\.ts[^"]*)"/)?.[1];
-    if (!mount || !css || !core) throw new Error(`module URLs not found: ${mount} ${css} ${core}`);
-    const body = SCENARIO.replace("{{MOUNT}}", mount)
-      .replace("{{CORE}}", core)
-      .replace("{{CSS}}", css);
-    await route.fulfill({ status: 200, contentType: "application/javascript", body });
-  });
-}
+/** openStage options that run `SCENARIO` with `scenario`. */
+const runs = (scenario) => ({
+  setup: replaceMain(SCENARIO),
+  initScripts: [{ content: `window.__fxtrScenario = ${J(scenario)};` }],
+});
 
 /* ------------------------------------------------------------------ helpers */
 
-const registryExpr = `(window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace").commands)`;
-const call = registryCall({ registry: registryExpr, key: "structured", code: true });
 const kids = async (page, id) =>
-  (await call(page, "workspace.card.list", { parentId: id })).structured.cards.map((c) => c.meta);
+  (await call(page, "workspace.card.list", { parentId: id })).data.cards.map((c) => c.meta);
 const idOf = async (page, title, parent = "root") =>
   (await kids(page, parent)).find((m) => m.title === title)?.id ?? null;
 const until = untilWith({ timeout: 3000 });
-const waitRegistry = (page) =>
-  page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 15000 });
 
 /**
  * A context on the React app, optionally on a scenario module, with `seeds` in localStorage.
- * `opts.part` names the block in its `setup/flow` id when a criterion has more than one.
+ * `part` names the block in its `setup/flow` id when a criterion has more than one.
  */
-async function block(id, opts, body) {
-  if (!want(id)) return;
-  const flow = `${id}${opts.part ? ` ${opts.part}` : ""} setup/flow`;
-  let c;
-  try {
-    c = await openStage(browser, {
-      consoleLog: log,
-      ...(opts.scenario ? { setup: (context) => routeScenario(context, opts.scenario) } : {}),
-      ...(opts.seeds ? { seeds: opts.seeds } : {}),
-      ...(opts.hash ? { hash: opts.hash } : {}),
-    });
-    await body(c);
-  } catch (e) {
-    R.record(flow, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const block = (id, { scenario, part, ...opts }, body) => {
+  return R.block(
+    id,
+    () => openStage(browser, { consoleLog: log, ...(scenario ? runs(scenario) : {}), ...opts }),
+    body,
+    part ? `${id} ${part}` : id,
+  );
+};
 
 await block(
   "E1",
   { scenario: { children: [{ type: "fxtr-fixed", title: "Fixed" }, { title: "Plain" }] } },
   async ({ page }) => {
-    await waitRegistry(page);
     const fixed = await until(() => idOf(page, "Fixed"), 5000);
     const codes = [];
     for (const caller of ["ui", "assistant", "external"]) {
@@ -190,31 +130,15 @@ await block(
 
 /* ================================================================== E2 L2 publishes schemas */
 
-const FAKE = join(REPO, "contract", "fake", "server.mjs");
 const WSID = "5d5d5d5d-5d5d-4d5d-8d5d-5d5d5d5d5d5d";
-if (want("E2")) {
-  const port = await freePort();
-  const FAKE_URL = `http://127.0.0.1:${port}`;
-  const fake = spawn(process.execPath, [FAKE, "--port", String(port), "--levels", "L0,L1,L2,L3"]);
+await R.run("E2", async () => {
+  const fake = await contractFake();
   try {
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
-      fake.stdout.on("data", (chunk) => {
-        if (String(chunk).includes("listening")) {
-          clearTimeout(timer);
-          resolve();
-        }
-      });
-    });
-    const put = await fetch(`${FAKE_URL}/workspaces/${WSID}/document`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "If-None-Match": "*" },
-      body: J({ tree: ROOT([card("Home")]) }),
-    });
-    if (put.status !== 201) throw new Error(`seeding the fake: ${put.status}`);
+    await fake.start("L0,L1,L2,L3");
+    await fake.seed(WSID, { tree: rootNode([card("Home")]) });
     await block(
       "E2",
-      { scenario: { backend: { baseUrl: FAKE_URL, workspaceId: WSID, pollSeconds: 1 } } },
+      { scenario: { backend: { baseUrl: fake.url, workspaceId: WSID, pollSeconds: 1 } } },
       async ({ page }) => {
         const puts = [];
         page.on("request", (req) => {
@@ -223,9 +147,9 @@ if (want("E2")) {
         await page.reload({ waitUntil: "load" });
         await page.locator("main").waitFor({ timeout: 15000 });
         await sleep(4000);
-        const schemas = await (await fetch(`${FAKE_URL}/workspaces/${WSID}/schemas`)).json();
+        const schemas = await fake.json("GET", `/workspaces/${WSID}/schemas`);
         const types = Object.keys(schemas?.types ?? {});
-        const caps = await (await fetch(`${FAKE_URL}/capabilities`)).json();
+        const caps = await fake.json("GET", "/capabilities");
         R.record(
           "E2 L2 (sync mode) against the contract fake, no PUT …/schemas from the suite: the app publishes the card-type schemas once after boot (one PUT over 4s of 1s polls); the fake holds container and note",
           caps.levels.includes("L2") &&
@@ -236,15 +160,12 @@ if (want("E2")) {
         );
       },
     );
-  } catch (e) {
-    R.record("E2 fake setup/flow", false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
   } finally {
-    fake.kill("SIGTERM");
+    await fake.stop();
   }
-}
+});
 
 if (want("E3")) {
-  k = 300;
   const item = card("Gone", [card("Inside")], {
     binned: { bin: "trash", from: "", index: 0, at: new Date().toISOString() },
   });
@@ -283,9 +204,9 @@ if (want("E3")) {
 /* ================================================================== E5 ui tools of both shells */
 
 /** The `ui` tools of the page's registry, by name. */
-const uiTools = (page, expr) =>
-  page.evaluate((e) => {
-    const list = (0, eval)(e).listTools("ui");
+const uiTools = (page) =>
+  page.evaluate(() => {
+    const list = window.__e2e.registry().listTools("ui");
     return list
       .map((t) => ({
         name: t.name,
@@ -296,16 +217,15 @@ const uiTools = (page, expr) =>
         annotations: t.annotations ?? null,
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, expr);
+  });
 
 if (want("E5")) {
   const now = {};
   await block("E5", { part: "react" }, async ({ page }) => {
-    await waitRegistry(page);
-    now.react = await uiTools(page, "window.__chlorofil.registry");
+    now.react = await uiTools(page);
   });
   await block("E5", { hash: DEMO, part: "elements" }, async ({ page }) => {
-    now.elements = await uiTools(page, `document.querySelector("chlorofil-workspace").commands`);
+    now.elements = await uiTools(page);
   });
   const react = now.react ?? [];
   const elements = now.elements ?? [];
@@ -351,7 +271,6 @@ if (want("E6")) {
       part: "menus",
     },
     async ({ page }) => {
-      await waitRegistry(page);
       const empty = await until(() => idOf(page, "Empty"), 5000);
       const other = await idOf(page, "Other");
       await page
@@ -422,7 +341,6 @@ if (want("E6")) {
 }
 
 if (want("E7")) {
-  k = 700;
   const parent = card("Parent");
   const seed = seedOf([parent]);
   const entries = {};
@@ -477,7 +395,6 @@ if (want("E8")) {
       page.on("console", (m) => {
         if (/uncaught|unhandled/i.test(m.text())) pageErrors.push(m.text());
       });
-      await waitRegistry(page);
       const failed = async () =>
         page.locator("main [role=alert]").filter({ hasText: "This card failed to render" });
       const results = {};
@@ -516,7 +433,6 @@ if (want("E8")) {
 }
 
 if (want("E9")) {
-  k = 900;
   const a = card("Alpha");
   const b = card("Beta");
   const trash = card("Trash", [], { type: "trash", data: { retentionDays: 30 }, autoTitle: true });

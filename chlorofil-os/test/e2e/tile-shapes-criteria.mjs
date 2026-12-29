@@ -1,23 +1,7 @@
 /**
- * Tile shapes (decisions 257–258; spec 02-card-types §1, 05-shell §1.6.1 and §3.1, 03-views §1.1,
- * DS §2.4.2) on every shell of `shellHosts()` (E2E_SHELL, else `react` and `wc`), with the fixture
- * type `fxts-shape` (fixtures/tiles/types.ts: every shape, default `circle`) beside a plain
- * container tile. [SHAPE] checks:
- * H1 the type's default shape: the frame carries `data-tile-shape="circle"`, its `::before`
- * draws the ellipse (`border-radius: 50%`), its padding insets the content, `ctx.tile` gives
- * `shape: "circle"` and a safe box with every inset above 0; the container tile is `rect` with
- * no surface layer and no padding.
- * H2 the view box lies inside the safe box `ctx.tile.safe` (within 1px).
- * H3 hit area: a point at the frame's corner, outside the ellipse, is not the tile; its centre is.
- * H4 `workspace.card.setTile {shape: "hexagon"}` draws a `clip-path` polygon, stores
- * `CardNode.tile.shape`, which survives a reload.
- * H5 the Size submenu lists the presets then Circle, Rectangle, Pill, Hexagon as radios, Circle
- * checked; choosing Pill makes one setTile `{cardId, shape: "pill"}` and draws the pill.
- * H6 a shape outside the type's `tileShapes` is refused `invalidArguments` (the container).
- * H7 keyboard focus on a shaped tile shows its ring along the shape (`::after` displayed).
- * H8 a screenshot of the four shapes side by side, `out/tile-shapes-<shell>.png`.
- *
- * Usage: npm run test:e2e -- tile-shapes-criteria   (env: ONLY=H1,H5,...; E2E_SHELL; DEBUG=1)
+ * Tile shapes (decisions 257–258; spec 02-card-types §1, 05-shell §1.6.1, DS §2.4.2) with the
+ * fixture type `fxts-shape` (fixtures/tiles/types.ts: every shape, default `circle`). H8 writes
+ * out/tile-shapes-<shell>.png.
  */
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -39,8 +23,6 @@ import {
 } from "./tileFixture.mjs";
 
 const R = createReporter("tile-shapes-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const SHELLS = shellHosts();
 const log = [];
 const browser = await launch();
@@ -51,24 +33,14 @@ const CHILDREN = [
   ["A", "container"],
 ];
 
-/** Runs `body` on a fresh seeded page of `shell`; a throw is a failed `<id> setup/flow`. */
-async function block(id, shell, body, { tiles, children = CHILDREN } = {}) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await openTiles(browser, log, shell, { tiles });
-    await body(c.page, await seedBento(c.page, children), c);
-  } catch (e) {
-    R.record(
-      `${shell.id} ${id} setup/flow`,
-      false,
-      `threw: ${String(e?.message ?? e).split("\n")[0]}`,
-    );
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+/** Runs `body` on a fresh seeded page of `shell`. */
+const block = (id, shell, body, { tiles, children = CHILDREN } = {}) =>
+  R.block(
+    id,
+    () => openTiles(browser, log, shell, { tiles }),
+    async (c) => body(c.page, await seedBento(c.page, children), c),
+    `${shell.id} ${id}`,
+  );
 
 /** Whether every inset of a safe box is above 0. */
 const insetAll = (safe) =>
@@ -133,7 +105,7 @@ for (const shell of SHELLS) {
     const stored = (await nodeOf(page, ids.S))?.tile ?? null;
     await sleep(800);
     await page.reload({ waitUntil: "load" });
-    await page.waitForFunction(() => !!window.__ts?.store()?.getState(), null, { timeout: 15000 });
+    await page.waitForFunction(() => !!window.__e2e.store()?.getState(), null, { timeout: 15000 });
     const again = await until(async () => (await nodeOf(page, ids.S))?.tile ?? undefined);
     R.record(
       `${tag} H4 setTile {shape: hexagon} draws a clip-path polygon, stores tile.shape and survives a reload`,

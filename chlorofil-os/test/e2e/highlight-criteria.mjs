@@ -1,61 +1,29 @@
 /**
- * One-highlight rule suite (spec 05-shell §3.2, §4.5):
- * menus and the Move/Copy picker.
- *
- * Exit criteria in each shell (`react` at `/`, `wc` at `test/e2e/fixtures/host/elements.html`):
- * - H1 menu: open a card menu, press Down twice (keyboard focus on item 2), move the pointer onto
- *   item 4. Exactly one item is lit: item 4 is document.activeElement (inside the shadow root for
- *   wc) and item 2 no longer shows a highlight (compare computed background-color of every item:
- *   exactly one differs from the rest).
- * - H2 menu: after H1, press Down: focus moves to item 5, still exactly one lit.
- * - H3 picker: open Move to… on a card with several valid destinations, arrow to row 2, hover row
- *   4: exactly one row lit and it is row 4; then press Down: row 5 is lit and the only one.
- * - H4 picker: hovering a disabled row (the current parent, refused alreadyThere) lights that row
- *   without moving the active row; with the pointer off the list the active row is lit again.
- *
- * Runs on the dev server, in the shells of `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react`
- * and `wc`.
- * Usage: npm run test:e2e -- highlight-criteria   (env: ONLY=react,wc, DEBUG=1,
- * E2E_SHELL=<host>[,<host>…])
+ * One highlighted row at a time in menus and the Move/Copy picker (spec 05-shell §3.2, §4.5). ONLY
+ * names a shell. A row is lit when its background differs from the others'.
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
-  frames,
   launch,
   settleAnimations,
   J,
-  registryCall,
+  openStage,
+  call,
+  create,
 } from "./lib.mjs";
 import { hostPage, shellHosts } from "./hosts.mjs";
 
 const R = createReporter("highlight-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 
 const log = [];
 const browser = await launch();
 
 /**
- * In-page helpers (`window.__thighlight`): shell registry, query through shadow roots,
- * deep active element, and background-color lit analysis across elements.
+ * In-page helpers (`window.__thighlight`): which elements are lit: their background differs from
+ * the most common one.
  */
 const PAGE_HELPERS = () => {
-  const registry = () =>
-    window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
-  const all = (selector, root = document) => {
-    const out = [...root.querySelectorAll(selector)];
-    for (const el of root.querySelectorAll("*")) {
-      if (el.shadowRoot) out.push(...all(selector, el.shadowRoot));
-    }
-    return out;
-  };
-  const active = () => {
-    let a = document.activeElement;
-    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
-    return a;
-  };
   const litState = (elements) => {
     const bgs = elements.map((el) => getComputedStyle(el).backgroundColor);
     const counts = new Map();
@@ -80,52 +48,20 @@ const PAGE_HELPERS = () => {
       singleLit: litIndices.length === 1 ? litIndices[0] : null,
     };
   };
-  window.__thighlight = { registry, all, active, litState };
+  window.__thighlight = { litState };
 };
-
-/** Calls a tool on the page's registry as caller "ui". */
-const call = registryCall({ registry: "window.__thighlight.registry()" });
-
-/** Creates a card of `type` under `parentId`. */
-async function create(page, parentId, type, extra = {}) {
-  const r = await call(page, "workspace.card.create", { parentId, type, ...extra });
-  if (r.isError) throw new Error(`create ${type}: ${r.text}`);
-  return r.data.id;
-}
 
 /** Selector for a card's thumbnail tile article. */
 const tileSel = (id) => `article[data-chlorofil-card="${id}"]`;
 
-let pageN = 0;
-
-/** Opens a browser context on `kind` with cleared localStorage and in-page helpers. */
-async function openShell(kind, extra = {}) {
-  const { init = [], ...contextOptions } = extra;
-  const context = await browser.newContext({
+const openShell = (kind) =>
+  openStage(browser, {
+    hash: hostPage(kind),
     viewport: { width: 1400, height: 900 },
-    ...contextOptions,
+    consoleLog: log,
+    tag: kind,
+    initScripts: [PAGE_HELPERS],
   });
-  await context.addInitScript(() => {
-    if (window.name === "__thighlight_cleared__") return;
-    localStorage.clear();
-    window.name = "__thighlight_cleared__";
-  });
-  for (const script of init) await context.addInitScript(script);
-  await context.addInitScript(PAGE_HELPERS);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${kind}${++pageN}] `);
-  await page.goto(`${BASE_URL}${hostPage(kind)}`, { waitUntil: "load" });
-  await ready(page);
-  await frames(page, 2);
-  return { context, page };
-}
-
-/** Waits for the shell's registry and stage frame. */
-async function ready(page) {
-  await page.waitForFunction(() => !!window.__thighlight?.registry(), null, { timeout: 15000 });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await frames(page, 2);
-}
 
 /**
  * Seeds cards: five destinations D0-D4 under root, a Parent container, and a Moving Card inside
@@ -166,8 +102,8 @@ async function menuChecks(kind, page, t) {
   await settleAnimations(page);
 
   const h1 = await page.evaluate(() => {
-    const items = window.__thighlight.all("[data-menu-item]");
-    const active = window.__thighlight.active();
+    const items = window.__e2e.all("[data-menu-item]");
+    const active = window.__e2e.active();
     const lit = window.__thighlight.litState(items);
     return {
       isItem4Active: active === items[4],
@@ -187,8 +123,8 @@ async function menuChecks(kind, page, t) {
   await settleAnimations(page);
 
   const h2 = await page.evaluate(() => {
-    const items = window.__thighlight.all("[data-menu-item]");
-    const active = window.__thighlight.active();
+    const items = window.__e2e.all("[data-menu-item]");
+    const active = window.__e2e.active();
     const lit = window.__thighlight.litState(items);
     return {
       isItem5Active: active === items[5],
@@ -229,7 +165,7 @@ async function pickerChecks(kind, page, t) {
   await settleAnimations(page);
 
   const h3Hover = await page.evaluate(() => {
-    const rows = window.__thighlight.all('[role="listbox"] [role="option"]');
+    const rows = window.__e2e.all('[role="listbox"] [role="option"]');
     const lit = window.__thighlight.litState(rows);
     return {
       litCount: lit.litCount,
@@ -241,7 +177,7 @@ async function pickerChecks(kind, page, t) {
   await settleAnimations(page);
 
   const h3Down = await page.evaluate(() => {
-    const rows = window.__thighlight.all('[role="listbox"] [role="option"]');
+    const rows = window.__e2e.all('[role="listbox"] [role="option"]');
     const lit = window.__thighlight.litState(rows);
     return {
       litCount: lit.litCount,
@@ -260,9 +196,9 @@ async function pickerChecks(kind, page, t) {
 
   const pickerState = () =>
     page.evaluate(() => {
-      const rows = window.__thighlight.all('[role="listbox"] [role="option"]');
+      const rows = window.__e2e.all('[role="listbox"] [role="option"]');
       const lit = window.__thighlight.litState(rows);
-      const input = window.__thighlight.all('input[role="combobox"]')[0];
+      const input = window.__e2e.all('input[role="combobox"]')[0];
       const activeDescendant = input?.getAttribute("aria-activedescendant") ?? null;
       return {
         litCount: lit.litCount,
@@ -295,27 +231,16 @@ async function pickerChecks(kind, page, t) {
   await settleAnimations(page);
 }
 
-/** Runs `body` within a fresh shell context; records setup failure if it throws. */
-async function block(tag, kind, extra, body) {
-  if (ONLY && !ONLY.has(tag)) return;
-  let c;
-  try {
-    c = await openShell(kind, extra);
-    const t = await seed(c.page);
-    await body(c.page, t);
-  } catch (e) {
-    R.record(`${tag} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
-
 for (const { id: kind } of shellHosts()) {
-  await block(kind, kind, {}, async (page, t) => {
-    await menuChecks(kind, page, t);
-    await pickerChecks(kind, page, t);
-  });
+  await R.block(
+    kind,
+    () => openShell(kind),
+    async ({ page }) => {
+      const t = await seed(page);
+      await menuChecks(kind, page, t);
+      await pickerChecks(kind, page, t);
+    },
+  );
 }
 
 consoleCheck(

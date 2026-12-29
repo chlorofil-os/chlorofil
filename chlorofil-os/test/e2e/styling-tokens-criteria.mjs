@@ -1,55 +1,32 @@
 /**
- * Phase 1d — Tailwind-only styling and the shadcn token contract: exit criteria of
- * plan phase 1d, plus decision
- * 67(a) (a control disabled for now shows its `canCall` reason as tooltip and aria-description).
- * IDs: C<n><letter> = plan criterion n; D67* = decision 67(a). Criterion 9's other suites run
- * through setup.mjs; 9's overflow part is here. Criteria 7 (the Tailwind preset's shape), 10 (real
- * browser) and 11 (built CSS, implied by C2) have no check here.
- *
- * Target: BASE_URL, the dev server started by setup.mjs, for everything except C6, which serves the
- * Rose build from disk (setup.mjs: the app with the token blocks of index.css replaced by
- * fixtures/rose-theme.css). C8 renders the className story (setup.mjs bundles
- * fixtures/classname-story.tsx) on a blank page. Screenshots → test/e2e/out/1d-*.png.
- * Usage: npm run test:e2e -- styling-tokens-criteria   (env: ONLY=C4,C5,C6,..., E2E_SHELL=<host>)
+ * Tailwind-only styling and the shadcn token contract (plan phase 1d, decision 67(a)). C6 serves the
+ * Rose build (setup.mjs); C8 renders the className story on a blank page.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   APP,
-  BASE_URL,
   BUILDS,
   FIXTURES,
   OUT,
-  V3_KEY,
   captureConsole,
   consoleCheck,
   createReporter,
   frames,
   launch,
   printsNothing,
-  serveDist,
-  settleStage,
   J,
-  appUrl,
   suiteShell,
+  openStage,
 } from "./lib.mjs";
+import { cards, seedOf } from "./seed.mjs";
 
 const ROSE = join(BUILDS, "rose");
 const STORY = join(BUILDS, "story.js");
 
 /* ------------------------------------------------------------------ seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = []) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-});
+const { card } = cards();
 const C1 = card("C1"),
   C2 = card("C2"),
   C3 = card("C3");
@@ -57,67 +34,17 @@ const A = card("A"),
   B = card("B"),
   C = card("C", [C1, C2, C3]),
   D = card("D");
-const TREE = {
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children: [A, B, C, D],
-};
-const seed = (ui = {}) =>
-  JSON.stringify({
-    tree: TREE,
-    ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark", ...ui },
-  });
+const seed = (ui) => seedOf([A, B, C, D], ui);
 
 await suiteShell();
 const R = createReporter("styling-tokens-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const log = [];
 const browser = await launch();
 /* ------------------------------------------------------------------ helpers */
-let pageN = 0;
-async function open({
-  ui = {},
-  hash = "",
-  viewport = { width: 1280, height: 800 },
-  seedJson,
-  dist,
-} = {}) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  if (dist) await serveDist(dist)(context);
-  const value = seedJson === undefined ? seed(ui) : seedJson;
-  await context.addInitScript(
-    ({ key, value, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      if (value !== null) localStorage.setItem(key, value);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { key: V3_KEY, value, origin: new URL(BASE_URL).origin },
-  );
-  const page = await context.newPage();
-  captureConsole(page, log, `[p${++pageN}] `);
-  await page.goto(appUrl(hash), { waitUntil: "load" });
-  await settleStage(page);
-  await frames(page, 2);
-  return { context, page };
-}
-async function block(id, opts, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(opts);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const open = ({ ui, ...opts } = {}) =>
+  openStage(browser, { seed: seed(ui), consoleLog: log, ...opts });
+const block = (id, opts, body) => R.block(id, () => open(opts), body);
 const STAGE_BODY = "main > div.relative > div";
 const thumbSel = (id) => `main article[data-chlorofil-card="${id}"]`;
 const styles = (page, id) =>

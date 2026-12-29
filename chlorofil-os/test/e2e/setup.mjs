@@ -28,13 +28,13 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer as createNetServer } from "node:net";
 import { join, relative } from "node:path";
 import { build as esbuild } from "esbuild";
 import { build, createServer } from "vite";
 import { chromium } from "@playwright/test";
 import { demoBuildPlugins } from "./fixtures/host/demoBuild.mjs";
 import { HOST_NAMES, host, requestedShells, unknownShells } from "./hosts.mjs";
+import { freePort } from "./ports.mjs";
 import { SUITE_BUILDS, selectedSuites, shardLine, suiteFile } from "./suites.mjs";
 
 const HERE = import.meta.dirname;
@@ -176,18 +176,6 @@ async function buildStory() {
     alias: { "@": join(APP, "src") },
     define: { "process.env.NODE_ENV": '"development"', "import.meta.env.DEV": "true" },
     logLevel: "warning",
-  });
-}
-
-/** A port nothing listens on right now. */
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = createNetServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
-    });
   });
 }
 

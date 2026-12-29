@@ -1,34 +1,25 @@
 /**
- * Phase 12 — read provision and query views (plan decisions 112, 137–142). Exit criteria of
- * plan phase 12. IDs:
- * C<n> = exit criterion n. C1 is the unit suite (test/unit/core/query.test.ts, in `npm run check`);
- * C8 is `npm run check` and the other suites.
- *
- * C2–C5 run on the dev server's app (`window.__chlorofil.registry`, `registerCardType`): a
- * "Filtered view" card (built-in `query`) over notes and dev probes, in-page reader types whose
- * views hand their `ctx` to the page (`window.__ctxr`), and `workspace.card.query` per caller.
- * C6 drives `<chlorofil-workspace>` on test/e2e/fixtures/host/elements.html. (C3b and C4c cover a
- * fact filter and a live watch.)
- * Usage: npm run test:e2e -- read-provision-criteria   (env: ONLY=C2,C3,..., DEBUG=1)
+ * `ctx.read`, `ctx.query` and `ctx.watch`, and the Filtered view card (plan phase 12; decisions 112,
+ * 137–142). In-page reader types hand their `ctx` to `window.__ctxr`. C6 runs on the Web Components
+ * host page.
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
-  frames,
   launch,
-  settleStage,
   waitStage,
   J,
   sleep,
   untilWith,
+  openStage,
+  call,
+  create,
+  focus,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";
 
 const R = createReporter("read-provision-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const DEMO = hostPage("wc");
 const SECRET = "ctxr-secret-7f3a";
 
@@ -39,75 +30,16 @@ const browser = await launch();
 
 const until = untilWith({ timeout: 3000, step: 25, swallow: false });
 
-let pageN = 0;
+/** The stage on `path`, a host page. */
+const open = (path) =>
+  openStage(browser, { hash: path, viewport: { width: 1280, height: 900 }, consoleLog: log });
 
-/** A fresh context on `path` (relative to BASE_URL) with empty storage; waits for the stage. */
-async function open(path = "") {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await context.addInitScript(() => {
-    if (window.name === "__ctxr_cleared__") return;
-    localStorage.clear();
-    window.name = "__ctxr_cleared__";
-  });
-  const page = await context.newPage();
-  captureConsole(page, log, `[c${++pageN}] `);
-  await page.goto(new URL(path, BASE_URL).href, { waitUntil: "load" });
-  await settleStage(page);
-  return { context, page };
-}
-
-async function block(id, path, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(path);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
-
-/** The registry of the app (`window.__chlorofil`) or of the Web Components shell. */
-const REGISTRY = {
-  app: "window.__chlorofil.registry",
-  wc: 'document.querySelector("chlorofil-workspace").commands',
-};
-
-const call = (page, name, args = {}, caller = "ui", where = REGISTRY.app) =>
-  page.evaluate(
-    async ([n, a, c, w]) => {
-      const registry = (0, eval)(w);
-      const r = await registry.callTool(n, a, c);
-      return {
-        isError: !!r.isError,
-        text: r.content[0]?.text ?? "",
-        code: r.structuredContent?.code ?? null,
-        structured: r.structuredContent ?? null,
-      };
-    },
-    [name, args, caller, where],
-  );
-
-/** Creates a card; returns its id. */
-async function create(page, parentId, type, extra = {}, where = REGISTRY.app) {
-  const r = await call(page, "workspace.card.create", { parentId, type, ...extra }, "ui", where);
-  if (r.isError) throw new Error(`create ${type}: ${r.text}`);
-  return r.structured.id;
-}
+const block = (id, path, body) => R.block(id, () => open(path), body);
 
 /** Deletes a card: into the trash when the workspace has one, else for good. */
 async function remove(page, id) {
   const trashed = await call(page, "workspace.card.trash", { cardId: id });
   if (trashed.isError) await call(page, "workspace.card.delete", { cardId: id });
-}
-
-async function focus(page, id, where = REGISTRY.app) {
-  await call(page, "workspace.nav.focus", { cardId: id }, "ui", where);
-  await waitStage(page, id);
-  await frames(page, 2);
 }
 
 /** Ids of the rows a query view lists, in order. */
@@ -172,7 +104,7 @@ await block("C2", "", async ({ page }) => {
     ok: shown === t.B1,
     detail: J({ shown }),
   }));
-  const data = (await call(page, "workspace.card.get", { cardId: t.F })).structured;
+  const data = (await call(page, "workspace.card.get", { cardId: t.F })).data;
   await R.check(
     "C2d the view's summary names its filters and has no facts (its parents do not count matches)",
     () => ({
@@ -196,7 +128,7 @@ await block("C3", "", async ({ page }) => {
     const r = await rows(page);
     return J(r) === J([t.P1, t.P2]) ? r : null;
   });
-  const types = (await call(page, "workspace.card.get", { cardId: F2 })).structured.data.types;
+  const types = (await call(page, "workspace.card.get", { cardId: F2 })).data.data.types;
   await R.check(
     "C3a default data lists every card beside it; ticking a type saves it (setData) and narrows the list",
     () => ({
@@ -407,39 +339,31 @@ await block("C5", "", async ({ page }) => {
   const mine = await call(page, "workspace.card.query", { types: ["note"] }, "assistant");
   const outside = await call(page, "workspace.card.query", { cardId: t.B }, "assistant");
   const all = await call(page, "workspace.card.query", { types: ["note"] }, "ui");
-  const noData = !J(all.structured).includes('"data"');
+  const noData = !J(all.data).includes('"data"');
   await R.check(
     "C5b the assistant queries its scope only (focus Alpha: A1, A2), a cardId outside is outsideScope; ui sees every note; no item carries data",
     () => ({
       ok:
-        J(mine.structured?.items.map((i) => i.meta.id)) === J([t.A1, t.A2]) &&
+        J(mine.data?.items.map((i) => i.meta.id)) === J([t.A1, t.A2]) &&
         outside.code === "outsideScope" &&
-        all.structured?.total === 3 &&
+        all.data?.total === 3 &&
         noData,
       detail: J({
-        mine: mine.structured?.total,
+        mine: mine.data?.total,
         outside: outside.code,
-        all: all.structured?.total,
+        all: all.data?.total,
       }),
     }),
   );
 });
 
 await block("C6", DEMO, async ({ page }) => {
-  await page.waitForFunction(
-    () => !!document.querySelector("chlorofil-workspace")?.commands,
-    null,
-    {
-      timeout: 10000,
-    },
-  );
-  const ws = REGISTRY.wc;
-  const A = await create(page, "root", "container", { title: "Alpha" }, ws);
-  await create(page, A, "note", { title: "WC note 1" }, ws);
-  const F = await create(page, "root", "query", { data: { types: ["note"], where: [] } }, ws);
-  await call(page, "workspace.nav.focus", { cardId: F }, "ui", ws);
+  const A = await create(page, "root", "container", { title: "Alpha" });
+  await create(page, A, "note", { title: "WC note 1" });
+  const F = await create(page, "root", "query", { data: { types: ["note"], where: [] } });
+  await call(page, "workspace.nav.focus", { cardId: F });
   const one = await until(async () => (await wcRows(page)) >= 1, 5000);
-  await create(page, A, "note", { title: "WC note 2" }, ws);
+  await create(page, A, "note", { title: "WC note 2" });
   const two = await until(async () => (await wcRows(page)) === 2, 5000);
   await R.check(
     "C6 <chlorofil-workspace>: a Filtered view lists the notes and follows a new one live",
@@ -447,7 +371,7 @@ await block("C6", DEMO, async ({ page }) => {
   );
 });
 
-if (want("C2") || want("C3") || want("C4") || want("C5") || want("C6")) {
+if (want("C2", "C3", "C4", "C5", "C6")) {
   consoleCheck(R, log);
 }
 await browser.close();

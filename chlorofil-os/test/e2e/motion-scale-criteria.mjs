@@ -1,45 +1,21 @@
 /**
- * The motion scale (plan decision 207) and the zoom chrome swap (decision 226), in each shell
- * (`react` at `/`, `wc` at test/e2e/fixtures/host/elements.html).
- *
- * Motion scale (IDs `SCALE M1`–`SCALE M4`; `?motion=<n>` the React `motionScale` mount option,
- * the Web Components `motion-scale` attribute): SCALE M1 at scale 2 an Escape zoom runs as a view
- * transition whose animations last 440ms (220ms `transition-state` doubled), and the CSS tokens
- * compute doubled (`animate-zoom-in` 0.44s, `duration-enter` 0.3s); SCALE M2 at scale 2 without
- * `startViewTransition` the stage body's zoom keyframes last 440ms; SCALE M3 at scale 0 an Escape
- * zoom runs no view transition and no stage keyframes, and the tokens compute 0s; SCALE M4 the
- * property set from page CSS on `<html>` (no option) doubles the zoom's view transition.
- *
- * Zoom chrome swap (ID `SWAP Z1`, decision 226): at the motion scale 10 a zoom in opened from a
- * tile carries the stage title bar as its own layer (`chlorofil-swap-stage-bar`), old card shown
- * at 5% and the new one at 50% (pseudo-element opacities with the animations set to that time),
- * and the transition is neither aborted nor cut short (ready to finished at least 90% of 3200ms, `ZOOM_IN_MS` 320ms times 10, decision 292).
- *
- * Runs on the dev server (BASE_URL). Tool calls go through the page's registry
- * (`window.__chlorofil.registry`, or the element's `commands`). One browser; every block opens a
- * fresh context with its own seed.
- * Usage: npm run test:e2e -- motion-scale-criteria   (env: ONLY=<block>,... where a block is "SCALE M1" … "SCALE M4" or
- * "SWAP Z1";
- * E2E_SHELL=<host name of test/e2e/hosts.mjs>[,<name>…] picks the shells of every block, `react`
- * and `wc` when unset; DEBUG=1)
+ * The motion scale (decision 207; `?motion=<n>`) and the zoom chrome swap (decision 226). ONLY names a
+ * block: `SCALE M1` … `SCALE M4`, `SWAP Z1`.
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
-  frames,
   launch,
   J,
   sleep,
   untilWith,
-  registryCall,
-  stageOf,
+  stageId,
+  openStage,
+  call,
 } from "./lib.mjs";
 import { shellHosts } from "./hosts.mjs";
 
 const R = createReporter("motion-scale-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 
 const log = [];
 const browser = await launch();
@@ -47,20 +23,11 @@ const browser = await launch();
 const SHELLS = shellHosts();
 
 /**
- * In-page helpers (`window.__ms`): either shell's registry, queries through shadow roots, the
- * element the CSS probes go in (inside the mount), a recorder of view transitions and their
- * animations' durations, and a sampler of the stage body's animations.
+ * In-page helpers (`window.__ms`): a probe of the CSS tokens inside the mount, a recorder of view
+ * transitions and their animations' durations, and a sampler of the stage body's animations.
  */
 const HELPERS = () => {
-  const registry = () =>
-    document.querySelector("chlorofil-workspace")?.commands ?? window.__chlorofil?.registry;
-  const all = (selector, root = document) => {
-    const out = [...root.querySelectorAll(selector)];
-    for (const el of root.querySelectorAll("*")) {
-      if (el.shadowRoot) out.push(...all(selector, el.shadowRoot));
-    }
-    return out;
-  };
+  const { all } = window.__e2e;
   const probeHost = () =>
     document
       .querySelector("chlorofil-workspace")
@@ -156,12 +123,7 @@ const HELPERS = () => {
     };
     requestAnimationFrame(step);
   };
-  const active = () => {
-    let a = document.activeElement;
-    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
-    return a;
-  };
-  window.__ms = { registry, all, probe, vt, stage, watch, active, swapAt, lastRun };
+  window.__ms = { probe, vt, stage, watch, swapAt, lastRun };
 };
 
 /** Removes `startViewTransition` (document and element): the keyframe fallback. */
@@ -172,31 +134,20 @@ const NO_VIEW_TRANSITIONS = () => {
 
 const untilScale = untilWith({ timeout: 5000 });
 
-const scaleCall = registryCall({ registry: "window.__ms.registry()", raw: true });
-
-/** A fresh context on `shell` with empty storage; `query` adds URL parameters, `init` scripts. */
-async function openScale(shell, { query = "", init = [] } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await context.addInitScript(() => {
-    if (window.name === "__ms_cleared__") return;
-    localStorage.clear();
-    window.name = "__ms_cleared__";
+/** The stage of `shell`; `query` adds URL parameters, `init` scripts. */
+const openScale = (shell, { query = "", init = [] } = {}) =>
+  openStage(browser, {
+    hash: `${shell.path}?${query}`,
+    viewport: { width: 1400, height: 900 },
+    consoleLog: log,
+    tag: shell.id,
+    initScripts: [...init, HELPERS],
   });
-  for (const script of init) await context.addInitScript(script);
-  await context.addInitScript(HELPERS);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${shell.id}] `);
-  await page.goto(`${BASE_URL}${shell.path}${query ? `?${query}` : ""}`, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__ms?.registry(), null, { timeout: 15000 });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await frames(page, 2);
-  return { context, page };
-}
 
 /** A container "Motion" under root with one child "Inner"; returns both ids. */
 async function seedScale(page) {
   const create = async (parentId, title) => {
-    const r = await scaleCall(page, "workspace.card.create", {
+    const r = await call(page, "workspace.card.create", {
       parentId,
       type: "container",
       title,
@@ -214,14 +165,14 @@ async function seedScale(page) {
  * returns what the recorder and the stage sampler saw.
  */
 async function escapeZoom(page, { outer, inner }) {
-  await scaleCall(page, "workspace.nav.focus", { cardId: inner });
-  await untilScale(async () => (await stageOf(page)) === inner);
+  await call(page, "workspace.nav.focus", { cardId: inner });
+  await untilScale(async () => (await stageId(page)) === inner);
   await page.mouse.move(700, 885);
-  await page.evaluate(() => window.__ms.active()?.blur());
+  await page.evaluate(() => window.__e2e.active()?.blur());
   await sleep(600);
   await page.evaluate(() => window.__ms.watch());
   await page.keyboard.press("Escape");
-  const arrived = await untilScale(async () => (await stageOf(page)) === outer, 3000);
+  const arrived = await untilScale(async () => (await stageId(page)) === outer, 3000);
   await sleep(900);
   return page.evaluate((ok) => {
     const { vt, stage } = window.__ms;
@@ -242,24 +193,14 @@ const scaleTokens = (page) =>
     enter: window.__ms.probe("motion-safe:duration-enter").transition,
   }));
 
-/** Runs `body` on a fresh page of `shell`; a throw is a failed `<id> setup/flow`. */
-async function scaleBlock(id, shell, options, body) {
-  if (ONLY && !ONLY.has(id)) return;
-  let c;
-  try {
-    c = await openScale(shell, options);
-    await body(c.page, await seedScale(c.page));
-  } catch (e) {
-    R.record(
-      `${shell.id} ${id} setup/flow`,
-      false,
-      `threw: ${String(e?.message ?? e).split("\n")[0]}`,
-    );
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+/** Runs `body` on a fresh seeded page of `shell`. */
+const scaleBlock = (id, shell, options, body) =>
+  R.block(
+    id,
+    () => openScale(shell, options),
+    async ({ page }) => body(page, await seedScale(page)),
+    `${shell.id} ${id}`,
+  );
 
 for (const shell of SHELLS) {
   const tag = shell.id;
@@ -323,11 +264,11 @@ for (const shell of SHELLS) {
  * samples the stage title bar's layer at 5% and 50% of the transition, then waits for its end.
  */
 async function zoomInSwap(page, { outer, inner }) {
-  await scaleCall(page, "workspace.nav.focus", { cardId: outer });
-  await untilScale(async () => (await stageOf(page)) === outer);
+  await call(page, "workspace.nav.focus", { cardId: outer });
+  await untilScale(async () => (await stageId(page)) === outer);
   await sleep(600);
   const clicked = await page.evaluate((id) => {
-    const open = window.__ms
+    const open = window.__e2e
       .all(`article[data-chlorofil-card="${id}"] button[aria-label="Open"]`)
       .at(0);
     open?.click();
@@ -347,7 +288,7 @@ async function zoomInSwap(page, { outer, inner }) {
     mid,
     error: run?.error ?? null,
     played: run && run.finished != null && run.ready != null ? run.finished - run.ready : null,
-    arrived: (await stageOf(page)) === inner,
+    arrived: (await stageId(page)) === inner,
   };
 }
 

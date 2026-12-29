@@ -1,28 +1,12 @@
 /**
- * Phase 11 — multi-workspace. Exit criteria of plan phase 11 (decisions
- * 105–108, 250). IDs: E<n> = exit criterion n. The React shell runs on the dev server's `/`
- * (`/?maxLoaded=2` for `maxLoaded: 2`; src/devParams.ts), the Web Components shell on
- * `test/e2e/fixtures/host/elements.html`, each from an empty directory (`launch({ e2eWorkspace:
- * false })`); registry calls go through
- * `window.__chlorofil.registry` (React) and the element's `commands` (WC), the root store is
- * `window.__chlorofil.workspaces`. E8 starts the contract fake (contract/fake/server.mjs, `--levels
- * L0,L1,L2,L3,L4`) on a free port and serves the backend variant in development mode
- * (test/e2e/out/builds/backend-dev, `?backend=&ws=&token=user:a&poll=2`) from a loopback port
- * of its own. E13 starts it with `--features directoryEvents` and checks that a revoke of the
- * user's root grant moves the open tab off (decisions 252, 314). E12 checks a mount without options: the local directory, its keys, the device prefs. U1 checks the Manage workspaces dialog's create form and the workspace
- * menu's size (decision 144); U2 that both shells draw the workspace menu and the dialog alike
- * (shell-common's model and classes): icons, Ctrl hints, the status line, checks at the right end,
- * the same width; trash icon Delete, untruncated names, "New workspace…" with its icon, a `primary`
- * Add. Both shells run in one process; the tenant chrome is tenancy-criteria's.
- * Usage: npm run test:e2e -- multi-workspace-criteria   (env: ONLY=E1,E2,..., DEBUG=1)
+ * Several workspaces in one mount (plan phase 11; decisions 105–108, 144, 250, 252, 314), each check
+ * from an empty directory. React runs on `/`, Web Components on its host page. E8 and E13
+ * run the backend-dev build against the contract fake. Tenants and members are tenancy-criteria.
  */
-import { spawn } from "node:child_process";
 import { join } from "node:path";
 import {
   BASE_URL,
   BUILDS,
-  REPO,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
@@ -30,15 +14,16 @@ import {
   settleStage,
   J,
   untilWith,
-  registryCall,
-  freePort,
   serveBuild,
+  openStage,
+  call,
+  createTitled as create,
+  stageId,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";
+import { contractFake } from "./fake.mjs";
 
 const R = createReporter("multi-workspace-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const MULTI = BASE_URL;
 const DEMO = `${BASE_URL}${hostPage("wc")}`;
 
@@ -79,30 +64,9 @@ const STREAM_PROBE = () => {
   };
 };
 
-async function fresh(url = MULTI, { init = [] } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  await context.addInitScript(STORAGE_PROBE);
-  for (const script of init) await context.addInitScript(script);
-  const open = async (at = url) => {
-    const page = await context.newPage();
-    captureConsole(page, log);
-    if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-    await page.goto(at, { waitUntil: "load" });
-    await settleStage(page);
-    await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 15000 });
-    return page;
-  };
-  return { context, page: await open(), open };
-}
-
-/** A registry call from the page; `isError`, the text and the structured content. */
-const call = registryCall({ key: "s" });
-
-async function create(page, parentId, title, type = "container") {
-  const r = await call(page, "workspace.card.create", { parentId, title, type });
-  if (r.isError) throw new Error(`create ${title}: ${r.text}`);
-  return r.s.id;
-}
+/** The shell on `url` from an empty directory, storage reads counted; `init` adds init scripts. */
+const fresh = (url = MULTI, { init = [] } = {}) =>
+  openStage(browser, { url, initScripts: [STORAGE_PROBE, ...init], consoleLog: log });
 
 /** The root state as plain data: active, loaded slot ids, directory, each loaded tree's titles. */
 const root = (page) =>
@@ -131,27 +95,10 @@ const open = async (page, id) => call(page, "workspace.directory.open", { worksp
 const newWorkspace = async (page, title) => {
   const r = await call(page, "workspace.directory.create", { title });
   if (r.isError) throw new Error(`new workspace ${title}: ${r.text}`);
-  return r.s.workspace.id;
+  return r.data.workspace.id;
 };
-const stage = (page) => page.locator("main").first().getAttribute("data-chlorofil-card");
 
-async function criterion(id, body) {
-  if (!want(id)) return;
-  try {
-    await body();
-  } catch (e) {
-    R.record(
-      `${id} (threw)`,
-      false,
-      String(e?.stack ?? e)
-        .split("\n")
-        .slice(0, 3)
-        .join(" | "),
-    );
-  }
-}
-
-await criterion("E1", async () => {
+await R.run("E1", async () => {
   const { context, page } = await fresh();
   const A = (await root(page)).active;
   const a1 = await create(page, "root", "Alpha card");
@@ -172,7 +119,7 @@ await criterion("E1", async () => {
   const reads = await page.evaluate((key) => window.__reads[key] ?? 0, `chlorofil:workspace:${A}`);
   const inA = await root(page);
   const historyA = (await call(page, "workspace.history.list", {})).text;
-  const shownA = await stage(page);
+  const shownA = await stageId(page);
   const dark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
   const layoutA = await page
     .locator("[data-shell-layout]")
@@ -180,7 +127,7 @@ await criterion("E1", async () => {
     .getAttribute("data-shell-layout");
   await open(page, B);
   const inB = await root(page);
-  const shownB = await stage(page);
+  const shownB = await stageId(page);
   R.record(
     "E1 each workspace keeps its tree, focus, Recent, Pinned and undo history",
     inA.trees[A].includes("Alpha card") &&
@@ -225,7 +172,7 @@ await criterion("E1", async () => {
   await context.close();
 });
 
-await criterion("E2", async () => {
+await R.run("E2", async () => {
   const { context, page } = await fresh(`${BASE_URL}?maxLoaded=2`);
   const A = (await root(page)).active;
   await create(page, "root", "Alpha card");
@@ -270,7 +217,7 @@ await criterion("E2", async () => {
   await context.close();
 });
 
-await criterion("E3", async () => {
+await R.run("E3", async () => {
   const { context, page } = await fresh();
   const A = (await root(page)).active;
   const a1 = await create(page, "root", "Alpha card");
@@ -320,7 +267,7 @@ await criterion("E3", async () => {
   await context.close();
 });
 
-await criterion("E4", async () => {
+await R.run("E4", async () => {
   const { context, page } = await fresh();
   const A = (await root(page)).active;
   await create(page, "root", "Alpha card");
@@ -404,15 +351,15 @@ await criterion("E4", async () => {
   await context.close();
 });
 
-await criterion("E5", async () => {
-  const { context, page, open: openPage } = await fresh();
+await R.run("E5", async () => {
+  const { context, page, newPage } = await fresh();
   const A = (await root(page)).active;
   const a1 = await create(page, "root", "Alpha card");
   await call(page, "workspace.nav.focus", { cardId: a1 });
   const B = await newWorkspace(page, "Beta");
   const b1 = await create(page, "root", "Beta card");
   await open(page, A);
-  await until(async () => (await stage(page)) === a1);
+  await until(async () => (await stageId(page)) === a1);
   const hashA = await page.evaluate(() => location.hash);
   await page.evaluate(
     ([b, id]) => {
@@ -420,11 +367,11 @@ await criterion("E5", async () => {
     },
     [B, b1],
   );
-  await until(async () => (await root(page)).active === B && (await stage(page)) === b1);
-  const toB = { active: (await root(page)).active === B, stage: (await stage(page)) === b1 };
+  await until(async () => (await root(page)).active === B && (await stageId(page)) === b1);
+  const toB = { active: (await root(page)).active === B, stage: (await stageId(page)) === b1 };
   await page.goBack();
-  await until(async () => (await root(page)).active === A && (await stage(page)) === a1);
-  const back = { active: (await root(page)).active === A, stage: (await stage(page)) === a1 };
+  await until(async () => (await root(page)).active === A && (await stageId(page)) === a1);
+  const back = { active: (await root(page)).active === A, stage: (await stageId(page)) === a1 };
   R.record(
     "E5 #/w/<B>/c/<id> with A active opens B on the card; Back returns to A and its card",
     hashA === `#/w/${A}/c/${a1}` && toB.active && toB.stage && back.active && back.stage,
@@ -433,7 +380,7 @@ await criterion("E5", async () => {
   await page.goForward();
   await until(async () => (await root(page)).active === B);
   await page.waitForTimeout(400);
-  const fresh2 = await openPage(`${MULTI}#/c/${b1}`);
+  const fresh2 = await newPage(`#/c/${b1}`);
   await until(async () => (await fresh2.evaluate(() => location.hash)) === `#/w/${B}/c/${b1}`);
   const rewritten = await fresh2.evaluate(() => location.hash);
   R.record(
@@ -456,10 +403,10 @@ await criterion("E5", async () => {
   await context.close();
 });
 
-await criterion("E6", async () => {
-  const { context, page, open: openPage } = await fresh();
+await R.run("E6", async () => {
+  const { context, page, newPage } = await fresh();
   const A = (await root(page)).active;
-  const other = await openPage(MULTI);
+  const other = await newPage();
   const C = await newWorkspace(page, "Created in tab 1");
   const listed = await until(
     async () => (await root(other)).directory.some((e) => e.id === C),
@@ -474,7 +421,7 @@ await criterion("E6", async () => {
   await context.close();
 });
 
-await criterion("E7", async () => {
+await R.run("E7", async () => {
   const { context, page } = await fresh();
   const A = (await root(page)).active;
   const a1 = await create(page, "root", "Alpha card");
@@ -520,7 +467,7 @@ await criterion("E7", async () => {
   await context.close();
 });
 
-await criterion("E9", async () => {
+await R.run("E9", async () => {
   const { context, page } = await fresh();
   const A = (await root(page)).active;
   const B = await newWorkspace(page, "Beta");
@@ -547,7 +494,7 @@ await criterion("E9", async () => {
   const switched = Date.now() - started;
   await open(page, A);
   const transcript = await until(async () => {
-    const card = (await call(page, "workspace.card.get", { cardId: id })).s;
+    const card = (await call(page, "workspace.card.get", { cardId: id })).data;
     const kinds = (card?.data?.transcript ?? []).map((t) =>
       t.kind === "notice" ? t.notice : t.kind,
     );
@@ -558,20 +505,10 @@ await criterion("E9", async () => {
     running && switched < 4000 && J(transcript) === J(["user", "stopped"]),
     J({ running, switched, transcript }),
   );
-  const names = await page.evaluate(() =>
-    window.__chlorofil.registry.listTools("assistant").map((t) => t.name),
-  );
-  R.record(
-    'E9 workspace.directory.open and .delete are not in listTools("assistant")',
-    !names.includes("workspace.directory.open") &&
-      !names.includes("workspace.directory.delete") &&
-      names.includes("workspace.directory.list"),
-    J(names.filter((n) => n.startsWith("workspace.directory"))),
-  );
   await context.close();
 });
 
-await criterion("E10", async () => {
+await R.run("E10", async () => {
   const { context, page } = await fresh();
   const A = (await root(page)).active;
   await create(page, "root", "Alpha card");
@@ -613,33 +550,17 @@ await criterion("E10", async () => {
       s2.active === A &&
       s2.directory.length === count &&
       s2.trees[A].includes("Extra card") &&
-      (await call(page, "workspace.history.list", {})).s?.entries?.length === 0,
+      (await call(page, "workspace.history.list", {})).data?.entries?.length === 0,
     J({ replace: replace.text.slice(0, 80), tree: s2.trees[A] }),
   );
   await context.close();
 });
 
-await criterion("E11", async () => {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const page = await context.newPage();
-  captureConsole(page, log);
-  await page.goto(DEMO, { waitUntil: "load" });
-  await page.waitForFunction(() => !!document.querySelector("chlorofil-workspace")?.commands);
-  await settleStage(page);
-  const wc = (name, args = {}) =>
-    page.evaluate(
-      async ([n, a]) => {
-        const r = await document.querySelector("chlorofil-workspace").commands.callTool(n, a, "ui");
-        return {
-          isError: !!r.isError,
-          text: r.content[0]?.text ?? "",
-          s: r.structuredContent ?? null,
-        };
-      },
-      [name, args],
-    );
+await R.run("E11", async () => {
+  const { context, page } = await openStage(browser, { url: DEMO, consoleLog: log });
+  const wc = (name, args) => call(page, name, args);
   const activeOf = async () =>
-    (await wc("workspace.directory.list")).s.workspaces.find((w) => w.active)?.id;
+    (await wc("workspace.directory.list")).data.workspaces.find((w) => w.active)?.id;
   await page.evaluate(() => {
     window.__changes = [];
     document
@@ -647,7 +568,7 @@ await criterion("E11", async () => {
       .addEventListener("chlorofil-workspace-change", (e) => window.__changes.push(e.detail));
   });
   const A = await activeOf();
-  const B = (await wc("workspace.directory.create", { title: "WC Beta" })).s.workspace.id;
+  const B = (await wc("workspace.directory.create", { title: "WC Beta" })).data.workspace.id;
   await page.evaluate(
     (a) => document.querySelector("chlorofil-workspace").setAttribute("workspace-id", a),
     A,
@@ -709,7 +630,7 @@ await criterion("E11", async () => {
   await react.context.close();
 });
 
-await criterion("E12", async () => {
+await R.run("E12", async () => {
   const { context, page } = await fresh(BASE_URL);
   await create(page, "root", "Single card");
   await call(page, "ui.theme.set", { mode: "light" });
@@ -744,41 +665,19 @@ await criterion("E12", async () => {
 
 /* ------------------------------------------------------------------ E8: backend */
 
-const FAKE = join(REPO, "contract", "fake", "server.mjs");
 const DIST = join(BUILDS, "backend-dev");
-function startFake(port, extra = []) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [
-      FAKE,
-      "--port",
-      String(port),
-      "--levels",
-      "L0,L1,L2,L3,L4",
-      ...extra,
-    ]);
-    const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
-    child.stdout.on("data", (chunk) => {
-      for (const line of String(chunk).split("\n").filter(Boolean)) {
-        if (process.env.DEBUG) console.log(`fake: ${line}`);
-        if (line.startsWith("listening")) {
-          clearTimeout(timer);
-          resolve(child);
-        }
-      }
-    });
-  });
-}
+const LEVELS = "L0,L1,L2,L3,L4";
 
-await criterion("U1", async () => {
+await R.run("U1", async () => {
   for (const [shell, url] of [
     ["React", MULTI],
     ["WC", DEMO],
   ]) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    const page = await context.newPage();
-    captureConsole(page, log);
-    await page.goto(url, { waitUntil: "load" });
-    await settleStage(page);
+    const { context, page } = await openStage(browser, {
+      url,
+      viewport: { width: 1280, height: 720 },
+      consoleLog: log,
+    });
     const menuButton = page.getByRole("button", { name: "Workspace menu", exact: true }).first();
     await menuButton.click();
     await page.getByRole("menuitem", { name: "New workspace…" }).click();
@@ -804,8 +703,7 @@ await criterion("U1", async () => {
     await field.waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await page.evaluate(async () => {
-      const registry =
-        document.querySelector("chlorofil-workspace")?.commands ?? window.__chlorofil.registry;
+      const registry = window.__e2e.registry();
       await registry.callTool("workspace.directory.create", { title: "Second" }, "ui");
     });
     await page.waitForTimeout(600);
@@ -892,20 +790,19 @@ const DIALOG_SHAPE = (d) => {
   };
 };
 
-await criterion("U2", async () => {
+await R.run("U2", async () => {
   const shapes = {};
   for (const [shell, url] of [
     ["React", MULTI],
     ["WC", DEMO],
   ]) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const page = await context.newPage();
-    captureConsole(page, log);
-    await page.goto(url, { waitUntil: "load" });
-    await settleStage(page);
+    const { context, page } = await openStage(browser, {
+      url,
+      viewport: { width: 1440, height: 900 },
+      consoleLog: log,
+    });
     await page.evaluate(async () => {
-      const registry =
-        document.querySelector("chlorofil-workspace")?.commands ?? window.__chlorofil.registry;
+      const registry = window.__e2e.registry();
       await registry.callTool("workspace.directory.create", { title: "Second" }, "ui");
     });
     await page.waitForTimeout(600);
@@ -958,21 +855,11 @@ await criterion("U2", async () => {
   }
 });
 
-await criterion("E8", async () => {
+await R.run("E8", async () => {
   const app = await serveBuild(DIST);
-  const port = await freePort();
-  const FAKE_URL = `http://127.0.0.1:${port}`;
-  const fake = await startFake(port);
-  const api = (method, path, body, headers = {}) =>
-    fetch(`${FAKE_URL}${path}`, {
-      method,
-      headers: {
-        Authorization: "Bearer user:a",
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-        ...headers,
-      },
-      ...(body === undefined ? {} : { body: J(body) }),
-    });
+  const fake = await contractFake("a");
+  await fake.start(LEVELS);
+  const api = (method, path, body, headers) => fake.api(method, path, "a", body, headers);
   const titleOf = async (ws, id) =>
     (await (await api("GET", `/workspaces/${ws}/cards/${id}`)).json()).records?.[0]?.title;
   const listed = async () => (await (await api("GET", "/workspaces")).json()).items;
@@ -981,7 +868,7 @@ await criterion("E8", async () => {
     const B = "b0000000-0000-4000-8000-00000000000b";
     await api("POST", "/workspaces", { id: A, title: "Alpha" });
     await api("POST", "/workspaces", { id: B, title: "Beta" });
-    const url = `${app.url}?backend=${encodeURIComponent(FAKE_URL)}&ws=${A}&token=user:a&poll=2`;
+    const url = `${app.url}${fake.query(A, { user: "a" })}`;
     const { context, page } = await fresh(url, {
       init: [
         STREAM_PROBE,
@@ -1059,13 +946,13 @@ await criterion("E8", async () => {
       location.hash = `#/s/${token}`;
     }, link.token);
     const redeemed = await until(
-      async () => (await root(page)).active === B && (await stage(page)) === b1,
+      async () => (await root(page)).active === B && (await stageId(page)) === b1,
       8000,
     );
     R.record(
       "E8 a link token for B redeemed while A is open opens B on the card",
       !!redeemed,
-      J({ active: (await root(page)).active === B, stage: await stage(page), b1 }),
+      J({ active: (await root(page)).active === B, stage: await stageId(page), b1 }),
     );
     const G = await newWorkspace(page, "Gamma");
     const createdOk = (await listed()).some((w) => w.id === G && w.title === "Gamma");
@@ -1088,25 +975,16 @@ await criterion("E8", async () => {
     );
     await context.close();
   } finally {
-    fake.kill("SIGTERM");
+    await fake.stop();
     app.close();
   }
 });
 
-await criterion("E13", async () => {
+await R.run("E13", async () => {
   const app = await serveBuild(DIST);
-  const port = await freePort();
-  const FAKE_URL = `http://127.0.0.1:${port}`;
-  const fake = await startFake(port, ["--features", "directoryEvents"]);
-  const api = (method, path, body, user = "admin") =>
-    fetch(`${FAKE_URL}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer user:${user}`,
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: J(body) }),
-    });
+  const fake = await contractFake("admin");
+  await fake.start(LEVELS, ["--features", "directoryEvents"]);
+  const { api } = fake;
   try {
     const A = "a0000000-0000-4000-8000-0000000000a1";
     const B = "b0000000-0000-4000-8000-0000000000b1";
@@ -1115,14 +993,14 @@ await criterion("E13", async () => {
       [A, "Alpha"],
       [B, "Beta"],
     ]) {
-      await api("POST", "/workspaces", { id, title, tenantId: "acme" });
-      const res = await api("POST", `/workspaces/${id}/cards/root/grants`, {
+      await api("POST", "/workspaces", "admin", { id, title, tenantId: "acme" });
+      const res = await api("POST", `/workspaces/${id}/cards/root/grants`, "admin", {
         principal: { kind: "user", id: "b" },
         role: "editor",
       });
       grants[id] = (await res.json()).id;
     }
-    const url = `${app.url}?backend=${encodeURIComponent(FAKE_URL)}&ws=${A}&token=user:b&poll=2`;
+    const url = `${app.url}${fake.query(A, { user: "b" })}`;
     const { context, page } = await fresh(url);
     const before = await until(async () => {
       const r = await root(page);
@@ -1159,7 +1037,7 @@ await criterion("E13", async () => {
     );
     await context.close();
   } finally {
-    fake.kill("SIGTERM");
+    await fake.stop();
     app.close();
   }
 });

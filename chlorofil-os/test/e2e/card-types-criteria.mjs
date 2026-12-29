@@ -1,25 +1,13 @@
 /**
- * Phase 3 — Content model, card-type registry, card actions: exit criteria of
- * plan phase 3, plus scope checks.
- * IDs: C<n><letter> = plan criterion n; S* = scope checks (decision 67 b/c hide/disable, inbound
- * DOM events, Invalid data, render failure, lazy views, tools and resources).
- * C6 is checked against plan decision 67(b) ("never usable for the type → hidden").
- * Target: BASE_URL, the dev server started by setup.mjs (dev-only
- * window.__chlorofil and the dev-probe type). C10 runs a separate Vite build
- * into test/e2e/out/builds/card-types (chlorofil-os/dist is left alone). Screenshots →
- * test/e2e/out/fxct-*.png.
- * Usage: npm run test:e2e -- card-types-criteria   (env: ONLY=C1,C2,..., E2E_SHELL=<host>)
+ * The content model, the card-type registry and card actions (plan phase 3). C6 follows decision
+ * 67(b): "never usable for the type" means hidden. C10 reads the production build (chlorofil-os/dist).
  */
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   APP,
-  BASE_URL,
-  BUILDS,
   OUT,
   V3_KEY,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
@@ -28,92 +16,23 @@ import {
   waitStage,
   plusAdd,
   J,
-  registryCall,
-  appUrl,
   suiteShell,
+  openStage,
+  call,
 } from "./lib.mjs";
+import { cards, seedOf, workspaceOf } from "./seed.mjs";
 
 /* ------------------------------------------------------------------ seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = [], extra = {}) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...extra,
-});
-const typed = (title, type, data, children = []) =>
-  card(title, children, { type, data, autoTitle: false });
-const ROOT = (children) => ({
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children,
-});
-const UI = (ui = {}) => ({
-  focusId: "root",
-  expandedRows: ["root"],
-  recent: [],
-  pinned: [],
-  theme: "dark",
-  ...ui,
-});
-const seedOf = (children, ui) => JSON.stringify({ tree: ROOT(children), ui: UI(ui) });
+const { card, typed, uid } = cards();
 
 await suiteShell();
 const R = createReporter("card-types-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const log = [];
 const browser = await launch();
 /* ------------------------------------------------------------------ helpers */
-let pageN = 0;
-/** `seedJson`: a string stored as-is; null = empty storage (fresh profile). */
-async function open({
-  seedJson = null,
-  hash = "",
-  viewport = { width: 1280, height: 800 },
-  permissions,
-} = {}) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  if (permissions)
-    await context.grantPermissions(permissions, { origin: new URL(BASE_URL).origin });
-  await context.addInitScript(
-    ({ key, value, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      if (value !== null) localStorage.setItem(key, value);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { key: V3_KEY, value: seedJson, origin: new URL(BASE_URL).origin },
-  );
-  const page = await context.newPage();
-  captureConsole(page, log, `[p${++pageN}] `);
-  await page.goto(appUrl(hash), { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-  await frames(page, 2);
-  return { context, page };
-}
-async function block(id, opts, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(opts);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const open = (opts) => openStage(browser, { consoleLog: log, ...opts });
+const block = (id, opts, body) => R.block(id, () => open(opts), body);
 const stored = (page) =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), V3_KEY);
 const findIn = (node, id) =>
@@ -138,7 +57,6 @@ async function waitStoredNode(page, id, pred, timeout = 4000) {
   const s = await stored(page);
   return s ? findIn(s.tree, id) : null;
 }
-const call = registryCall({ key: "structured", argsDefault: false });
 const canCall = (page, name, args, caller = "ui") =>
   page.evaluate(
     ([n, a, c]) => {
@@ -281,7 +199,7 @@ const addAndCancelTitle = async (page) => {
   await page.keyboard.press("Escape");
 };
 
-await block("C1", { seedJson: null }, async ({ page }) => {
+await block("C1", { seed: null }, async ({ page }) => {
   await addAndCancelTitle(page);
   await addAndCancelTitle(page);
   await frames(page, 3);
@@ -367,7 +285,7 @@ await block("C1", { seedJson: null }, async ({ page }) => {
     }),
   );
 });
-await block("C1", { seedJson: null }, async ({ page }) => {
+await block("C1", { seed: null }, async ({ page }) => {
   const actions = await page.evaluate(() =>
     [
       ...document.querySelectorAll('main [role="group"][aria-label="Suggested actions"] button'),
@@ -397,10 +315,10 @@ await block("C1", { seedJson: null }, async ({ page }) => {
       capabilities: {},
       children: [old("Old A", [old("Old A1")]), old("Old B")],
     },
-    ui: UI(),
+    ui: workspaceOf([]).ui,
   });
   const warnAt = log.length;
-  await block("C1", { seedJson: OLD }, async ({ page }) => {
+  await block("C1", { seed: OLD }, async ({ page }) => {
     const tiles = await page.locator("main article").count();
     const warns = log
       .slice(warnAt)
@@ -417,7 +335,7 @@ await block("C1", { seedJson: null }, async ({ page }) => {
   const warnAt2 = log.length;
   await block(
     "C1",
-    { seedJson: seedOf([typed("From a plugin", "not-installed", { x: 1 })]) },
+    { seed: seedOf([typed("From a plugin", "not-installed", { x: 1 })]) },
     async ({ page }) => {
       const tiles = await page.locator("main article").count();
       const warns = log.slice(warnAt2).filter((l) => l.kind === "console.warning");
@@ -435,7 +353,7 @@ await block("C1", { seedJson: null }, async ({ page }) => {
   );
 }
 
-await block("C2", { seedJson: null }, async ({ page }) => {
+await block("C2", { seed: null }, async ({ page }) => {
   await page.getByRole("button", { name: "Add note", exact: true }).click();
   await frames(page, 3);
   const id = await page.locator("main article").first().getAttribute("data-chlorofil-card");
@@ -532,7 +450,7 @@ await block("C2", { seedJson: null }, async ({ page }) => {
   await page.keyboard.press("Escape");
   await waitStage(page, "root");
   const textNow = async () =>
-    (await call(page, "workspace.card.get", { cardId: id })).structured.data.text;
+    (await call(page, "workspace.card.get", { cardId: id })).data.data.text;
   const typed5 = await textNow();
   await page.locator("main > header h1").focus();
   await page.keyboard.press("Control+z");
@@ -547,7 +465,7 @@ await block("C2", { seedJson: null }, async ({ page }) => {
 {
   const B = typed("Bogus card", "bogus", { keep: [1, "two", { three: true }] });
   const A = card("Plain");
-  await block("C4", { seedJson: seedOf([A, B]) }, async ({ page }) => {
+  await block("C4", { seed: seedOf([A, B]) }, async ({ page }) => {
     const body = await thumbBody(page, B.id).innerText();
     await R.check('C4a type "bogus": the thumbnail shows "Unknown type bogus"', () => ({
       ok: /Unknown type bogus/.test(body),
@@ -617,7 +535,7 @@ await block("C2", { seedJson: null }, async ({ page }) => {
   const A = card("Alpha", [card("A1", [card("A1a")]), card("A2")]);
   await block(
     "C5",
-    { seedJson: seedOf([card("Zero"), A]), permissions: ["clipboard-read", "clipboard-write"] },
+    { seed: seedOf([card("Zero"), A]), permissions: ["clipboard-read", "clipboard-write"] },
     async ({ page }) => {
       await openMenuOn(page, A.id);
       await page.getByRole("menuitem", { name: "Settings" }).click();
@@ -688,7 +606,7 @@ await block("C2", { seedJson: null }, async ({ page }) => {
 
 {
   const N = typed("Note N", "note", { text: "hello" });
-  await block("C6", { seedJson: seedOf([card("C"), N]) }, async ({ page }) => {
+  await block("C6", { seed: seedOf([card("C"), N]) }, async ({ page }) => {
     const tb = await toolbarLabels(page.locator(thumbSel(N.id)));
     const why = await canCall(page, "workspace.card.create", { parentId: N.id });
     await R.check(
@@ -724,7 +642,7 @@ await block("C2", { seedJson: null }, async ({ page }) => {
   });
 }
 
-await block("C7", { seedJson: null }, async ({ page }) => {
+await block("C7", { seed: null }, async ({ page }) => {
   await page
     .locator("main > header")
     .getByRole("button", { name: "Add card", exact: true })
@@ -742,14 +660,14 @@ await block("C7", { seedJson: null }, async ({ page }) => {
 await block(
   "C7",
   {
-    seedJson: seedOf([
+    seed: seedOf([
       card("Box", [card("B1"), card("B2")]),
       typed("Some note", "note", { text: "x" }),
     ]),
   },
   async ({ page }) => {
     const id = (await call(page, "workspace.card.create", { parentId: "root", type: "dev-probe" }))
-      .structured?.id;
+      .data?.id;
     await frames(page, 3);
     await page.locator(`${thumbSel(id)} button[aria-label="Open"]`).click();
     await waitStage(page, id);
@@ -852,7 +770,7 @@ await block(
       );
     }, id);
     await frames(page, 2);
-    const s3 = (await call(page, "workspace.card.get", { cardId: id })).structured;
+    const s3 = (await call(page, "workspace.card.get", { cardId: id })).data;
     await R.check(
       "S1a chlorofil-set-data from a thumbnail view is ignored (only the full view may set data)",
       () => ({ ok: s3.data.count === 2, detail: J(s3.data) }),
@@ -893,7 +811,7 @@ await block(
       ),
     );
     await frames(page, 2);
-    const s5 = (await call(page, "workspace.card.get", { cardId: id })).structured;
+    const s5 = (await call(page, "workspace.card.get", { cardId: id })).data;
     await R.check(
       "S1c set-data with data invalid for the type is refused (data unchanged)",
       () => ({ ok: s5.data.count === 42, detail: J(s5.data) }),
@@ -931,31 +849,21 @@ await block(
 );
 
 if (want("C10")) {
-  const outDir = join(BUILDS, "card-types");
-  const b = spawnSync(
-    process.execPath,
-    [join(APP, "node_modules/vite/bin/vite.js"), "build", "--outDir", outDir, "--emptyOutDir"],
-    {
-      cwd: APP,
-      encoding: "utf8",
-    },
-  );
-  const g = spawnSync("grep", ["-rn", "dev-probe", outDir], { encoding: "utf8" });
-  const files = b.status === 0 ? readdirSync(join(outDir, "assets")) : [];
-  const consume = files.some((f) =>
-    readFileSync(join(outDir, "assets", f), "utf8").includes("Consume Escape"),
-  );
+  const dist = join(APP, "dist");
+  const probes = spawnSync("grep", ["-rnE", "dev-probe|Consume Escape", dist], {
+    encoding: "utf8",
+  });
   R.record(
-    "C10 production build (test/e2e/out/builds/card-types): grep -rn dev-probe prints nothing (nor the probe's UI strings)",
-    b.status === 0 && g.stdout.trim() === "" && !consume,
-    b.status === 0 ? g.stdout.trim().slice(0, 200) : b.stderr.slice(0, 300),
+    "C10 production build (chlorofil-os/dist): grep prints neither dev-probe nor the probe's UI strings",
+    probes.status === 1,
+    `${probes.stdout}${probes.stderr}`.slice(0, 300),
   );
 }
 
 {
   const N = typed("Shopping", "note", { text: "milk" });
   const BOX = card("Box");
-  await block("C11", { seedJson: seedOf([BOX, N]) }, async ({ page }) => {
+  await block("C11", { seed: seedOf([BOX, N]) }, async ({ page }) => {
     const r = await call(page, "card.note.append", { cardId: N.id, text: " more" }, "assistant");
     await frames(page, 3);
     const body = await thumbBody(page, N.id).innerText();
@@ -963,7 +871,7 @@ if (want("C10")) {
     await R.check(
       'C11a assistant card.note.append on a note thumbnail: success, the thumbnail reads "milk more", no <textarea> in the DOM',
       () => ({
-        ok: !r.isError && body.trim() === "milk more" && ta === 0 && r.structured?.length === 9,
+        ok: !r.isError && body.trim() === "milk more" && ta === 0 && r.data?.length === 9,
         detail: J({ r, body, ta }),
       }),
     );
@@ -993,7 +901,7 @@ if (want("C10")) {
     const cards = async () => {
       const read = [];
       for (const cardId of ["root", BOX.id, N.id])
-        read.push((await call(page, "workspace.card.get", { cardId })).structured);
+        read.push((await call(page, "workspace.card.get", { cardId })).data);
       return J(read);
     };
     const before = await cards();
@@ -1063,10 +971,10 @@ if (want("C10")) {
       "S2d workspace.card.get: data for ui only; describe and summary for both",
       () => ({
         ok:
-          J(getUi.structured.data) === J({ text: "eggs" }) &&
-          !("data" in getAs.structured) &&
-          getAs.structured.describe === "eggs",
-        detail: J({ ui: getUi.structured, as: getAs.structured }),
+          J(getUi.data.data) === J({ text: "eggs" }) &&
+          !("data" in getAs.data) &&
+          getAs.data.describe === "eggs",
+        detail: J({ ui: getUi.data, as: getAs.data }),
       }),
     );
     const tools = await page.evaluate(() =>
@@ -1104,7 +1012,7 @@ if (want("C10")) {
     );
   });
 }
-await block("C13", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
+await block("C13", { seed: seedOf([card("A")]) }, async ({ page }) => {
   const r = await registerTestType(page, { type: "fxct-ref", accepts: false, refAction: true });
   const listed = await page.evaluate(() =>
     window.__chlorofil.registry.listTools("ui").some((t) => t.name.startsWith("card.fxct-ref.")),
@@ -1115,7 +1023,7 @@ await block("C13", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
   );
 });
 
-await block("S3", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
+await block("S3", { seed: seedOf([card("A")]) }, async ({ page }) => {
   const regs = await Promise.all([
     registerTestType(page, { type: "fxct-leaf", accepts: false, controls: { add: "disable" } }),
     registerTestType(page, {
@@ -1132,9 +1040,7 @@ await block("S3", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
   ]);
   const ids = {};
   for (const type of ["fxct-leaf", "fxct-mixed", "fxct-mixed-hide"])
-    ids[type] = (
-      await call(page, "workspace.card.create", { parentId: "root", type })
-    ).structured?.id;
+    ids[type] = (await call(page, "workspace.card.create", { parentId: "root", type })).data?.id;
   await frames(page, 3);
   const tb = {};
   for (const [type, id] of Object.entries(ids))
@@ -1170,7 +1076,7 @@ await block("S3", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
 
 {
   const BAD = typed("Broken note", "note", { text: 5 });
-  await block("S4", { seedJson: seedOf([card("A"), BAD]) }, async ({ page }) => {
+  await block("S4", { seed: seedOf([card("A"), BAD]) }, async ({ page }) => {
     const body = await thumbBody(page, BAD.id).innerText();
     await R.check('S4a note with invalid data: the thumbnail shows "Invalid data"', () => ({
       ok: /Invalid data/.test(body),
@@ -1208,13 +1114,13 @@ await block("S3", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
     );
   });
 }
-await block("S5", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
+await block("S5", { seed: seedOf([card("A")]) }, async ({ page }) => {
   await registerTestType(page, { type: "fxct-throw", accepts: false, full: "throw" });
   await registerTestType(page, { type: "fxct-lazy", accepts: false, full: "lazy" });
   const t = (await call(page, "workspace.card.create", { parentId: "root", type: "fxct-throw" }))
-    .structured.id;
+    .data.id;
   const l = (await call(page, "workspace.card.create", { parentId: "root", type: "fxct-lazy" }))
-    .structured.id;
+    .data.id;
   await frames(page, 2);
   await page.locator(`${thumbSel(t)} button[aria-label="Open"]`).click();
   await waitStage(page, t);
@@ -1251,7 +1157,7 @@ await block("S5", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
   }));
   await registerTestType(page, { type: "fxct-flaky", accepts: false, full: "flaky" });
   const f = (await call(page, "workspace.card.create", { parentId: "root", type: "fxct-flaky" }))
-    .structured.id;
+    .data.id;
   await call(page, "workspace.nav.focus", { cardId: f });
   await waitStage(page, f);
   const reload = page.getByRole("alert").getByRole("button", { name: "Reload card" });
@@ -1271,25 +1177,25 @@ await block("S5", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
   );
 });
 
-await block("S8", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
+await block("S8", { seed: seedOf([card("A")]) }, async ({ page }) => {
   await registerTestType(page, { type: "fxct-final", accepts: false, full: "final" });
   const id = (await call(page, "workspace.card.create", { parentId: "root", type: "fxct-final" }))
-    .structured.id;
+    .data.id;
   await call(page, "workspace.nav.focus", { cardId: id });
   await waitStage(page, id);
   await call(page, "workspace.nav.zoomOut", {});
   await waitStage(page, "root");
   await page.waitForTimeout(300);
-  const data = (await call(page, "workspace.card.get", { cardId: id })).structured.data;
+  const data = (await call(page, "workspace.card.get", { cardId: id })).data.data;
   await R.check(
     "S8 rule 4: a setData made during unmount() takes effect; one made after it returns is a no-op",
     () => ({ ok: J(data) === J({ saved: "during unmount" }), detail: J(data) }),
   );
 });
 
-await block("S6", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
-  const id = (await call(page, "workspace.card.create", { parentId: "root", type: "note" }))
-    .structured.id;
+await block("S6", { seed: seedOf([card("A")]) }, async ({ page }) => {
+  const id = (await call(page, "workspace.card.create", { parentId: "root", type: "note" })).data
+    .id;
   const s0 = await waitStoredNode(page, id, (n) => !!n);
   await call(page, "workspace.card.rename", { cardId: id, title: "Named" });
   const s1 = await waitStoredNode(page, id, (n) => n.title === "Named");
@@ -1307,7 +1213,7 @@ await block("S6", { seedJson: seedOf([card("A")]) }, async ({ page }) => {
     T6 = card("Six", kids(6)),
     T7 = card("Seven", kids(7)),
     E = card("Empty");
-  await block("S7", { seedJson: seedOf([T12, T9, T6, T7, E]) }, async ({ page }) => {
+  await block("S7", { seed: seedOf([T12, T9, T6, T7, E]) }, async ({ page }) => {
     const rows = await page.evaluate(
       (ids) =>
         ids.map((id) => {

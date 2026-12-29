@@ -1,14 +1,7 @@
 /**
- * Phase 8a — public plugin API and iframe app card. Exit criteria of
- * plan phase 8a 1, 1b and 24–32, plus scope checks.
- * IDs: C1, C1b, E24–E32 = exit criteria; S* = scope checks (definition validation, the frame's
- * tool list, "App not responding", tool-input, the Settings paste, the focus ring, the inline SVG
- * icon sanitiser). The sample MCP
- * Apps document is test/e2e/fixtures/mcp-app-sample.html; the vanilla plugin is
- * test/e2e/fixtures/host/tally.ts. E31 (conformant mode) serves the app's main module with
- * `sandboxOrigin` set to this dev server under the other loopback name (the app on 127.0.0.1, the
- * proxy page on localhost).
- * Usage: npm run test:e2e -- plugin-api-apps-criteria   (env: ONLY=C1,E24,..., DEBUG=1)
+ * The public plugin API and the iframe app card (plan phase 8a). The sample MCP Apps document is
+ * test/e2e/fixtures/mcp-app-sample.html, the vanilla plugin test/e2e/fixtures/host/tally.ts. E31
+ * (conformant mode) sets `sandboxOrigin` to this dev server under the other loopback name.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,8 +9,6 @@ import {
   BASE_URL,
   FIXTURES,
   OUT,
-  V3_KEY,
-  captureConsole,
   consoleCheck,
   createReporter,
   launch,
@@ -25,45 +16,25 @@ import {
   waitStage,
   J,
   sleep,
-  registryCall,
   untilWith,
+  openStage,
+  call,
+  focus,
+  check,
 } from "./lib.mjs";
+import { cards, seedOf } from "./seed.mjs";
 
 const SAMPLE = readFileSync(join(FIXTURES, "mcp-app-sample.html"), "utf8");
 
 /* ------------------------------------------------------------------ seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = [], extra = {}) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...extra,
-});
+const { card, typed } = cards();
 const appData = (extra = {}) => ({
   html: SAMPLE,
   connectDomains: [],
   resourceDomains: [],
   ...extra,
 });
-const app = (title, extra) => card(title, [], { type: "app", data: appData(extra) });
-const seedOf = (children) =>
-  JSON.stringify({
-    tree: {
-      id: "root",
-      title: "Workspace",
-      type: "container",
-      data: {},
-      autoTitle: false,
-      capabilities: { canDelete: false, canResize: false, canMove: false },
-      children,
-    },
-    ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
-  });
+const app = (title, extra) => typed(title, "app", appData(extra));
 
 /** The provision tools an iframe app may call besides its own type's (decisions 111, 306). */
 const PROVISION_TOOLS = [
@@ -73,77 +44,38 @@ const PROVISION_TOOLS = [
   "workspace.people.list",
 ];
 const R = createReporter("plugin-api-apps-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const log = [];
 const browser = await launch();
 /* ------------------------------------------------------------------ helpers */
-let pageN = 0;
 /** The sandbox origin of E31: this dev server under the other loopback name. */
 const SANDBOX_ORIGIN = BASE_URL.replace("127.0.0.1", "localhost").replace(/\/$/, "");
 
-async function open({ seedJson = null, hash = "", sandbox = false, flags = null } = {}) {
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    acceptDownloads: true,
-  });
-  if (sandbox || flags) {
+/**
+ * The app with `sandbox` (E31: the frames on `SANDBOX_ORIGIN`) and `flags` as mount options;
+ * https://example.com answers with a page of its own.
+ */
+const open = ({ sandbox = false, flags = null, ...opts }) => {
+  const setup = async (context) => {
+    await context.route("https://example.com/**", (route) =>
+      route.fulfill({ status: 200, contentType: "text/html", body: "<title>Example</title>" }),
+    );
+    if (!sandbox && !flags) return;
     const options = {
       ...(sandbox ? { sandboxOrigin: SANDBOX_ORIGIN } : {}),
       ...(flags ? { flags } : {}),
     };
     await context.route(`${new URL(BASE_URL).origin}/src/main.tsx*`, async (route) => {
       const response = await route.fetch();
-      const code = await response.text();
-      const body = code.replace(
-        /mountChlorofil\(container, options\)/,
-        `mountChlorofil(container, ${JSON.stringify(options)})`,
-      );
+      const mount = `mountChlorofil(container, ${J(options)})`;
+      const body = (await response.text()).replace("mountChlorofil(container, options)", mount);
       await route.fulfill({ response, body });
     });
-  }
-  await context.route("https://example.com/**", (route) =>
-    route.fulfill({ status: 200, contentType: "text/html", body: "<title>Example</title>" }),
-  );
-  await context.addInitScript(
-    ({ key, value, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      if (value !== null) localStorage.setItem(key, value);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { key: V3_KEY, value: seedJson, origin: new URL(BASE_URL).origin },
-  );
-  const page = await context.newPage();
-  captureConsole(page, log, `[p${++pageN}] `);
-  await page.goto(BASE_URL + hash, { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-  return { context, page };
-}
+  };
+  return openStage(browser, { consoleLog: log, setup, ...opts });
+};
 
-async function block(id, opts, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(opts);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const block = (id, opts, body) => R.block(id, () => open(opts), body);
 
-const call = registryCall({ key: "structured", argsDefault: false });
-const checkCall = (page, name, args, caller) =>
-  page.evaluate(
-    ([n, a, c]) => {
-      const r = window.__chlorofil.registry.checkCall(n, a, c);
-      return r === true ? true : r.code;
-    },
-    [name, args, caller],
-  );
 /** An export file whose tree holds an app card with inline html. */
 const htmlExport = () => ({
   format: "chlorofil.workspace",
@@ -153,7 +85,7 @@ const htmlExport = () => ({
 const toolNames = (page, caller = "ui") =>
   page.evaluate((c) => window.__chlorofil.registry.listTools(c).map((t) => t.name), caller);
 const dataOf = async (page, id) =>
-  (await call(page, "workspace.card.get", { cardId: id })).structured?.data;
+  (await call(page, "workspace.card.get", { cardId: id })).data?.data;
 const shapeOf = (page) =>
   page.evaluate(() => {
     const walk = (n) => ({ id: n.id, type: n.type, children: n.children.map(walk) });
@@ -161,10 +93,6 @@ const shapeOf = (page) =>
       walk(JSON.parse(localStorage.getItem("chlorofil:workspace:e2e-ws")).tree),
     );
   });
-const focus = async (page, id) => {
-  await call(page, "workspace.nav.focus", { cardId: id });
-  return waitStage(page, id);
-};
 const tileSel = (id) => `main article[data-chlorofil-card="${id}"]`;
 const FRAME = "main iframe[data-chlorofil-app]";
 /** The sample's document: the frame, or the proxy's inner frame in conformant mode. */
@@ -187,9 +115,9 @@ const registerFrom = (page, url, name) =>
   );
 
 {
-  const tally = card("Tally one", [], { type: "tally", data: { count: 2 } });
+  const tally = typed("Tally one", "tally", { count: 2 });
   const box = card("Box", [tally]);
-  await block("C1", { seedJson: seedOf([box]) }, async ({ page }) => {
+  await block("C1", { seed: seedOf([box]) }, async ({ page }) => {
     await registerFrom(page, "/test/e2e/fixtures/host/tally.ts", "tallyType");
     await focus(page, box.id);
     const thumb = await page
@@ -226,7 +154,7 @@ const registerFrom = (page, url, name) =>
   });
 }
 
-await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
+await block("C1b", { seed: seedOf([]) }, async ({ page }) => {
   await page.evaluate(async (html) => {
     const api = await import("/src/core/pluginApi.ts");
     api.registerCardType(
@@ -249,7 +177,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
     parentId: "root",
     type: "sample-counter",
   });
-  const id = created.structured.id;
+  const id = created.data.id;
   const toolsBefore = (await toolNames(page)).filter((n) => n.startsWith("card.sample-counter."));
   const framesBefore = await frameCount(page);
   await focus(page, id);
@@ -275,7 +203,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
       sandbox === "allow-scripts" &&
       toolsMounted.includes("card.sample-counter.reset") &&
       !reset.isError &&
-      J(reset.structured) === J({ count: 0 }) &&
+      J(reset.data) === J({ count: 0 }) &&
       zero &&
       /Count 1/.test(thumb) &&
       (await frameCount(page)) === 0 &&
@@ -289,7 +217,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
   const b = app("App B");
   const seed = seedOf([a, b]);
 
-  await block("E24", { seedJson: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
+  await block("E24", { seed: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
     const doc = sample(page);
     await ready(doc);
     const first = await text(doc, "theme");
@@ -304,7 +232,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
     );
   });
 
-  await block("E25", { seedJson: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
+  await block("E25", { seed: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
     await ready(sample(page));
     const sandbox = await page.locator(FRAME).getAttribute("sandbox");
     const access = await page.evaluate(() => {
@@ -322,7 +250,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
     );
   });
 
-  await block("E26", { seedJson: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
+  await block("E26", { seed: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
     const doc = sample(page);
     await ready(doc);
     for (let i = 0; i < 3; i++) await doc.locator("#inc").click();
@@ -346,7 +274,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
     );
   });
 
-  await block("E27", { seedJson: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
+  await block("E27", { seed: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
     const doc = sample(page);
     await ready(doc);
     const shape = await shapeOf(page);
@@ -370,7 +298,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
     );
   });
 
-  await block("E28", { seedJson: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
+  await block("E28", { seed: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
     const doc = sample(page);
     await ready(doc);
     const mark = log.length;
@@ -388,7 +316,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
     );
   });
 
-  await block("E29", { seedJson: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
+  await block("E29", { seed: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
     let doc = sample(page);
     await ready(doc);
     await doc.locator("#count").click();
@@ -409,7 +337,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
     );
   });
 
-  await block("E30", { seedJson: seed, hash: `#/c/${a.id}` }, async ({ page, context }) => {
+  await block("E30", { seed: seed, hash: `#/c/${a.id}` }, async ({ page, context }) => {
     const doc = sample(page);
     await ready(doc);
     await doc.locator("#link").click();
@@ -432,7 +360,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
     );
   });
 
-  await block("E32", { seedJson: seed }, async ({ page }) => {
+  await block("E32", { seed: seed }, async ({ page }) => {
     await call(page, "card.app.setState", {
       cardId: a.id,
       state: { count: 3 },
@@ -466,7 +394,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
     );
   });
 
-  await block("S2", { seedJson: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
+  await block("S2", { seed: seed, hash: `#/c/${a.id}` }, async ({ page }) => {
     const doc = sample(page);
     await ready(doc);
     const tools = (await text(doc, "tools")).split(" ");
@@ -511,7 +439,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
   const b = app("Proxied B");
   await block(
     "E31",
-    { seedJson: seedOf([a, b]), hash: `#/c/${a.id}`, sandbox: true },
+    { seed: seedOf([a, b]), hash: `#/c/${a.id}`, sandbox: true },
     async ({ page }) => {
       const doc = sample(page, true);
       await ready(doc);
@@ -549,7 +477,7 @@ await block("C1b", { seedJson: seedOf([]) }, async ({ page }) => {
   );
 }
 
-await block("S1", { seedJson: seedOf([]) }, async ({ page }) => {
+await block("S1", { seed: seedOf([]) }, async ({ page }) => {
   const problems = await page.evaluate(async () => {
     const api = await import("/src/core/pluginApi.ts");
     const base = {
@@ -603,7 +531,7 @@ await block("S1", { seedJson: seedOf([]) }, async ({ page }) => {
 
 {
   const silent = app("Silent", { html: "<p>no handshake</p>" });
-  await block("S3", { seedJson: seedOf([silent]), hash: `#/c/${silent.id}` }, async ({ page }) => {
+  await block("S3", { seed: seedOf([silent]), hash: `#/c/${silent.id}` }, async ({ page }) => {
     const alert = page.locator("main [role=alert]", { hasText: "App not responding" });
     const early = await alert.isVisible();
     await alert.waitFor({ state: "visible", timeout: 8000 });
@@ -616,9 +544,9 @@ await block("S1", { seedJson: seedOf([]) }, async ({ page }) => {
   });
 }
 
-await block("S5", { seedJson: seedOf([]) }, async ({ page }) => {
+await block("S5", { seed: seedOf([]) }, async ({ page }) => {
   const created = await call(page, "workspace.card.create", { parentId: "root", type: "app" });
-  const id = created.structured.id;
+  const id = created.data.id;
   await focus(page, id);
   const form = await page
     .locator("main")
@@ -651,7 +579,7 @@ await block("S5", { seedJson: seedOf([]) }, async ({ page }) => {
       'await new Promise((r) => setTimeout(r, 1500));\n        notify("ui/notifications/initialized");',
     ),
   });
-  await block("S6", { seedJson: seedOf([late]), hash: `#/c/${late.id}` }, async ({ page }) => {
+  await block("S6", { seed: seedOf([late]), hash: `#/c/${late.id}` }, async ({ page }) => {
     const doc = sample(page);
     const handshook = await until(async () => (await text(doc, "theme")) !== "?", 8000);
     await call(page, "card.app.setState", { cardId: late.id, state: { count: 7 } });
@@ -668,7 +596,7 @@ await block("S5", { seedJson: seedOf([]) }, async ({ page }) => {
 
 {
   const ringed = app("Ringed");
-  await block("S7", { seedJson: seedOf([ringed]), hash: `#/c/${ringed.id}` }, async ({ page }) => {
+  await block("S7", { seed: seedOf([ringed]), hash: `#/c/${ringed.id}` }, async ({ page }) => {
     const doc = sample(page);
     await ready(doc);
     const outline = () =>
@@ -688,7 +616,7 @@ await block("S5", { seedJson: seedOf([]) }, async ({ page }) => {
   });
 }
 
-await block("S8", { seedJson: seedOf([]) }, async ({ page }) => {
+await block("S8", { seed: seedOf([]) }, async ({ page }) => {
   const html = { html: "<p>hi</p>", connectDomains: [], resourceDomains: [] };
   const create = (caller) =>
     call(page, "workspace.card.create", { parentId: "root", type: "app", data: html }, caller);
@@ -704,12 +632,12 @@ await block("S8", { seedJson: seedOf([]) }, async ({ page }) => {
   const setSource = await call(
     page,
     "card.app.setSource",
-    { cardId: plain.structured?.id ?? "", ...html },
+    { cardId: plain.data?.id ?? "", ...html },
     "assistant",
   );
-  const code = (r) => r.structured?.code ?? null;
+  const code = (r) => r.data?.code ?? null;
   const imported = await call(page, "workspace.import", { file: htmlExport() }, "assistant");
-  const importUi = await checkCall(page, "workspace.import", { file: htmlExport() }, "ui");
+  const importUi = await check(page, "workspace.import", { file: htmlExport() }, "ui");
   R.record(
     "S8b flag off: workspace.import (assistant) of a tree holding an html app card is refused notExposed; from ui it passes the checks",
     code(imported) === "notExposed" && importUi === true,
@@ -732,33 +660,29 @@ await block("S8", { seedJson: seedOf([]) }, async ({ page }) => {
   );
 });
 
-await block(
-  "S9",
-  { seedJson: seedOf([]), flags: { "assistant.htmlApps": true } },
-  async ({ page }) => {
-    const made = await call(
-      page,
-      "workspace.card.create",
-      {
-        parentId: "root",
-        type: "app",
-        data: { html: "<p>hi</p>", connectDomains: [], resourceDomains: [] },
-      },
-      "assistant",
-    );
-    const imported = await checkCall(page, "workspace.import", { file: htmlExport() }, "assistant");
-    R.record(
-      "S9b flag on: workspace.import (assistant) of a tree holding an html app card passes the checks",
-      imported === true,
-      J({ imported }),
-    );
-    R.record(
-      "S9 flag assistant.htmlApps on (BootOptions.flags): the assistant creates an app card with inline html",
-      !made.isError && typeof made.structured?.id === "string",
-      J(made),
-    );
-  },
-);
+await block("S9", { seed: seedOf([]), flags: { "assistant.htmlApps": true } }, async ({ page }) => {
+  const made = await call(
+    page,
+    "workspace.card.create",
+    {
+      parentId: "root",
+      type: "app",
+      data: { html: "<p>hi</p>", connectDomains: [], resourceDomains: [] },
+    },
+    "assistant",
+  );
+  const imported = await check(page, "workspace.import", { file: htmlExport() }, "assistant");
+  R.record(
+    "S9b flag on: workspace.import (assistant) of a tree holding an html app card passes the checks",
+    imported === true,
+    J({ imported }),
+  );
+  R.record(
+    "S9 flag assistant.htmlApps on (BootOptions.flags): the assistant creates an app card with inline html",
+    !made.isError && typeof made.data?.id === "string",
+    J(made),
+  );
+});
 
 /** Inline SVG icon markup carrying every kind of active content the sanitiser must drop. */
 const HOSTILE_SVG = [
@@ -775,7 +699,7 @@ const HOSTILE_SVG = [
   "</svg>",
 ].join("");
 
-await block("S10", { seedJson: seedOf([]) }, async ({ page }) => {
+await block("S10", { seed: seedOf([]) }, async ({ page }) => {
   const checked = await page.evaluate(async (markup) => {
     const { sanitizeSvg } = await import("/src/shell-common/svg.ts");
     const out = sanitizeSvg(markup);

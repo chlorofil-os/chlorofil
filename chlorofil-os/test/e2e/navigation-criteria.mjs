@@ -1,24 +1,12 @@
 /**
- * Phase 1c — Navigation: exit criteria 1–14 and 16 of
- * plan phase 1c, plus extra checks (Meta chords, peek timing
- * edges, touch long-press via real CDP touch, Recent cap in storage, layout/width boundaries).
- * IDs: C<n><letter> = plan criterion n; X* = extra checks beyond the criterion text.
- * F* = extra checks: macOS Ctrl/Cmd (open({ mac: true }) reports macOS through
- * userAgentData, navigator.platform and the user agent), rename under the overlay, docked-hide
- * focus.
- *
- * Target: the shell host page of `suiteShell` (`react` unless E2E_SHELL names one) on BASE_URL,
- * the dev server started by setup.mjs.
- * Setup (plan): root "Workspace" with A–E; C has C1–C3; C2 has C2a; a depth-8 chain under E
- * (E › E1 › … › E7; E7 is the 9th path item counting root). Each block runs in a fresh context.
- * Proxies are tagged [PROXY: …] in the check names. Screenshots → test/e2e/out/1c-*.png.
- * Usage: npm run test:e2e -- navigation-criteria   (env: ONLY=C1,C5,...)
+ * The navigation panel, crumbs, card menu and quick switcher (plan phase 1c). Seed: root with A to E,
+ * C1 to C3 under C, C2a under C2 and a chain E › E1 › … › E7. `[PROXY: …]` in a check name
+ * says what stands for the real thing. Screenshots: test/e2e/out/1c-*.png.
  */
 import { join } from "node:path";
 import {
   appUrl,
   BASE_URL,
-  captureConsole,
   cardHash,
   consoleCheck,
   createReporter,
@@ -30,21 +18,15 @@ import {
   sleep,
   suiteShell,
   untilWith,
-  V3_KEY,
+  openStage,
+  stageId,
+  waitStage,
+  call,
 } from "./lib.mjs";
+import { cards, seedOf } from "./seed.mjs";
 
 /* ------------------------------------------------------------------ seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = []) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-});
+const { card } = cards();
 const C2a = card("C2a");
 const C1 = card("C1"),
   C2 = card("C2", [C2a]),
@@ -61,20 +43,7 @@ for (let i = 6; i >= 1; i--) {
 }
 const E = card("E", [chain]);
 const CHAIN = [E, ...chainCards];
-const TREE = {
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children: [A, B, C, D, E],
-};
-const seed = (ui = {}) =>
-  JSON.stringify({
-    tree: TREE,
-    ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark", ...ui },
-  });
+const seed = (ui) => seedOf([A, B, C, D, E], ui);
 const TITLE = Object.fromEntries([
   ["root", "Workspace"],
   ...[A, B, C, C1, C2, C2a, C3, D, ...CHAIN].map((n) => [n.id, n.title]),
@@ -87,14 +56,11 @@ const short = (s) =>
 const SHELL = await suiteShell();
 const R = createReporter("navigation-criteria");
 R.info(`target: dev server ${BASE_URL}`);
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const log = [];
 const browser = await launch();
 /** The `cards` blocks' default viewport width: the panel overlays below 1024px (decision 223). */
 const CARDS_WIDTH = 1000;
 /* ------------------------------------------------------------------ helpers */
-let pageN = 0;
 /**
  * mac: simulates macOS (User-Agent Client Hints platform "macOS", navigator.platform "MacIntel",
  * a Macintosh user agent) before any app script runs, so "Ctrl/Cmd" means Cmd (spec 05-shell §2.6).
@@ -103,73 +69,24 @@ let pageN = 0;
  */
 const MAC_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
-async function open({
-  ui = {},
-  hash = "",
-  viewport = { width: ui.shellLayout === "classic" ? 1280 : CARDS_WIDTH, height: 800 },
-  hasTouch = false,
-  isMobile = false,
-  permissions,
-  seedJson,
-  mac = false,
-} = {}) {
-  const context = await browser.newContext({
-    viewport,
-    hasTouch,
-    isMobile,
-    deviceScaleFactor: 1,
-    ...(mac ? { userAgent: MAC_UA } : {}),
-  });
-  if (mac) {
-    await context.addInitScript(() => {
-      Object.defineProperty(Navigator.prototype, "platform", {
-        configurable: true,
-        get: () => "MacIntel",
-      });
-      Object.defineProperty(Navigator.prototype, "userAgentData", {
-        configurable: true,
-        get: () => ({ platform: "macOS", mobile: false, brands: [] }),
-      });
-    });
-  }
-  if (permissions)
-    await context.grantPermissions(permissions, { origin: new URL(BASE_URL).origin });
-  const value = seedJson === undefined ? seed(ui) : seedJson;
-  await context.addInitScript(
-    ({ key, value, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      if (value !== null) localStorage.setItem(key, value);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { key: V3_KEY, value, origin: new URL(BASE_URL).origin },
-  );
-  const page = await context.newPage();
-  captureConsole(page, log, `[p${++pageN}] `);
-  await page.goto(appUrl(hash), { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 5000 });
-  return { context, page };
-}
-async function block(id, opts, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(opts);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${short(String(e?.message ?? e).split("\n")[0])}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
-const until = untilWith({ timeout: 3000, step: 25, swallow: false });
-const stage = (page) => page.locator("main").getAttribute("data-chlorofil-card");
-const waitStage = async (page, id) => {
-  await until(async () => (await stage(page)) === id, 3000);
-  await frames(page, 2);
-  return stage(page);
+const MAC_PLATFORM = () => {
+  const report = (name, get) =>
+    Object.defineProperty(Navigator.prototype, name, { configurable: true, get });
+  report("platform", () => "MacIntel");
+  report("userAgentData", () => ({ platform: "macOS", mobile: false, brands: [] }));
 };
+
+/** The app with `seed(ui)` stored; `mac` makes the page report macOS before any app script runs. */
+const open = ({ ui = {}, mac = false, ...opts } = {}) =>
+  openStage(browser, {
+    seed: seed(ui),
+    viewport: { width: ui.shellLayout === "classic" ? 1280 : CARDS_WIDTH, height: 800 },
+    consoleLog: log,
+    ...(mac ? { userAgent: MAC_UA, initScripts: [MAC_PLATFORM] } : {}),
+    ...opts,
+  });
+const block = (id, opts, body) => R.block(id, () => open(opts), body);
+const until = untilWith({ timeout: 3000, step: 25, swallow: false });
 const navPanel = (page) => page.getByRole("navigation", { name: "Workspace" });
 const panelEl = (page) => page.locator("#chlorofil-nav-panel");
 const panelState = (page) =>
@@ -238,8 +155,6 @@ const waitStored = async (page, pred) =>
     const s = await stored(page);
     return s && pred(s) ? s : null;
   }, 4000);
-const call = (page, name, args = {}, caller = "ui") =>
-  page.evaluate(([n, a, c]) => window.__chlorofil.registry.callTool(n, a, c), [name, args, caller]);
 const go = async (page, id) => {
   await call(page, "workspace.nav.focus", { cardId: id });
   return waitStage(page, id);
@@ -499,7 +414,7 @@ await block("C3", { hash: `#/c/${C2a.id}` }, async ({ page }) => {
     recentTreeVisible: await tree(page, "Recent")
       .isVisible()
       .catch(() => false),
-    stage: short(await stage(page)),
+    stage: short(await stageId(page)),
   };
   await R.check(
     'C3b collapse row "C" (ArrowLeft) and section "Recent" (heading button); reload: both still collapsed',
@@ -1062,11 +977,11 @@ await block("C9", { hash: `#/c/${C2.id}` }, async ({ page }) => {
   await go(page, C1.id);
   await page.keyboard.press("Alt+Comma");
   const first = await waitLive(page, "First card in C");
-  const sFirst = await stage(page);
+  const sFirst = await stageId(page);
   await page.keyboard.press("Meta+BracketLeft");
   await frames(page, 3);
   await sleep(150);
-  const m1 = await stage(page);
+  const m1 = await stageId(page);
   await page.keyboard.press("Control+BracketLeft");
   const m2 = await waitStage(page, C.id);
   await R.check(
@@ -1082,7 +997,7 @@ await block("C9", { hash: `#/c/${C2.id}` }, async ({ page }) => {
   await page.keyboard.press("Alt+ArrowUp");
   await frames(page, 3);
   await sleep(100);
-  const s = await stage(page);
+  const s = await stageId(page);
   await page.keyboard.press("Control+k");
   const dlg = await visible(switcher(page));
   await page.keyboard.press("Escape");
@@ -1416,7 +1331,7 @@ await block(
     await page.screenshot({ path: join(OUT, "1c-overlay-375.png") });
     await page.touchscreen.tap(365, 300);
     const closed = await visible(navPanel(page), "hidden");
-    const s = await stage(page);
+    const s = await stageId(page);
     await R.check(
       "C13a 375×667 hasTouch on C: the open panel has a scrim; a tap on the scrim closes it (stage unchanged)",
       () => ({ ok: scrim && closed && s === C.id, detail: J({ scrim, panelBox: box, closed }) }),
@@ -1450,12 +1365,12 @@ await block(
     const body = thumb(page, C3.id).locator(":scope > header + div");
     await press(body, 150);
     const shortOpen = await menu(page).count();
-    const s1 = await stage(page);
+    const s1 = await stageId(page);
     if (shortOpen) await page.keyboard.press("Escape");
     await press(body, 600);
     const longOpen = await menu(page).count();
     const mname = longOpen ? await menu(page).getAttribute("aria-label") : null;
-    const s2 = await stage(page);
+    const s2 = await stageId(page);
     if (longOpen) await page.screenshot({ path: join(OUT, "1c-card-menu-touch.png") });
     await R.check(
       'X13e hasTouch+isMobile, real CDP touch on C3\'s tile: 150ms press → no card menu; 600ms (≥500ms) long-press → "Actions for C3" menu, C3 not opened',
@@ -1828,7 +1743,7 @@ await block(
     const a2 = await active(page);
     const sane2 = await focusSane(page);
     const saved = await waitStored(page, (s) => JSON.stringify(s.tree).includes('"C1 renamed"'));
-    const s2 = await stage(page);
+    const s2 = await stageId(page);
     await R.check(
       'F2a cards 1000, overlay open, C1 row → Shift+F10 → Enter on "Rename": panel closes, menu gone, focus in the C1 tile title input, not covered; Enter commits (saved), stage unchanged, focus on the visible title',
       () => ({
@@ -1859,7 +1774,7 @@ await block(
     await frames(page, 3);
     await sleep(150);
     const a4 = await active(page);
-    const s4 = await stage(page);
+    const s4 = await stageId(page);
     const p4 = await navPanel(page).isVisible();
     const t4 = await thumb(page, C2.id).locator("[data-tile-title] button").textContent();
     await R.check(
@@ -1962,7 +1877,7 @@ await block(
     await page.keyboard.press("Escape");
     await frames(page, 3);
     const a2 = await active(page);
-    const s2 = await stage(page);
+    const s2 = await stageId(page);
     await row(page, "Cards", "C2").focus();
     await page.keyboard.press("Shift+F10");
     await waitMenu(page);
