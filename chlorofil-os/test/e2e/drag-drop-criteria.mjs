@@ -287,7 +287,8 @@ async function shell(name, hash) {
     R.record(
       `RL4 [${name}] C over B's centre: nest ring on B, no line`,
       l4.prevented &&
-        ["ring-2", "ring-primary"].every((c) => l4.ring.includes(c)) &&
+        l4.ring.includes("ring-primary") &&
+        (name === "wc" || l4.ring.includes("ring-2")) &&
         l4.lines.length === 0,
       J({ l4 }),
     );

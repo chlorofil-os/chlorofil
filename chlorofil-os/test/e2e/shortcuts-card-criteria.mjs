@@ -20,6 +20,7 @@ import {
   captureConsole,
   consoleCheck,
   createReporter,
+  DEVICE_KEY,
   frames,
   launch,
   J,
@@ -184,10 +185,17 @@ async function shortcutsChecks(tag, page) {
   );
   const singleKeys = page.locator("main input[data-single-keys]");
   const checkbox = (await singleKeys.count()) === 1 && (await singleKeys.isChecked());
+  await singleKeys.uncheck();
+  const off = await until(() =>
+    page.evaluate(
+      (k) => JSON.parse(localStorage.getItem(k) ?? "{}").singleKeys === false,
+      DEVICE_KEY,
+    ),
+  );
   R.record(
-    `${tag} K3 the full view holds the single-key shortcuts checkbox (checked) and lists every group of shortcutSections (${want.sections.map((s) => s.label).join(", ")}) with all their rows, in order`,
-    checkbox && J(shown) === J(want.sections),
-    J({ checkbox, shown, want: want.sections }),
+    `${tag} K3 the full view holds the single-key shortcuts checkbox (checked; unchecking it stores singleKeys false) and lists every group of shortcutSections (${want.sections.map((s) => s.label).join(", ")}) with all their rows, in order`,
+    checkbox && !!off && J(shown) === J(want.sections),
+    J({ checkbox, off, shown, want: want.sections }),
   );
 
   await page.setViewportSize({ width: 1400, height: 400 });

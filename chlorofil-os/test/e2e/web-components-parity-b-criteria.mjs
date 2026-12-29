@@ -219,6 +219,33 @@ async function parityB() {
     );
   });
 
+  await criterion("B2", { viewport: { width: 700, height: 800 } }, async ({ page }) => {
+    const titles = ["Kappa", "Lambda", "Mu", "Nu"].map((t) => `${t} long title here`);
+    let parent = ID.c5_2;
+    for (const title of titles) {
+      const r = await call(page, "workspace.card.create", { parentId: parent, title });
+      parent = r.s.id;
+    }
+    await call(page, "workspace.nav.focus", { cardId: parent });
+    await waitStage(page, parent);
+    const read = async () => {
+      await sleep(300);
+      return page.locator('nav[aria-label="Card path"] [data-crumb]').allInnerTexts();
+    };
+    const narrow = await read();
+    await page.setViewportSize({ width: 1600, height: 800 });
+    const wide = await read();
+    await R.check(
+      "B2 widening from 700px to 1600px unfolds the breadcrumb to root, … and the last 2 ancestors",
+      () => ({
+        ok:
+          narrow.length < 3 &&
+          J(wide) === J(["ChloroFilOS Workspace", "Lambda long title here", "Mu long title here"]),
+        detail: J({ narrow, wide }),
+      }),
+    );
+  });
+
   await criterion("K2", { viewport: { width: 900, height: 800 } }, async ({ page }) => {
     await call(page, "ui.card.dock", { cardId: ID.c3 });
     await frames(page, 4);

@@ -274,7 +274,9 @@ for (const shell of Object.keys(SHELLS)) {
     const held = {
       banner: await bannerText(page),
       role: await holdBanner(page).getAttribute("role"),
-      underBar: await page.locator("main > header ~ [data-page-hold]").count(),
+      underBar: await holdBanner(page).evaluate((el) =>
+        (el.assignedSlot ?? el).previousElementSibling?.matches("main > header"),
+      ),
       unload: await unloadCancelled(page),
     };
     await page.evaluate((m) => {
@@ -301,14 +303,14 @@ for (const shell of Object.keys(SHELLS)) {
     const unmounted = await until(async () => !(await holdBanner(page).isVisible()));
     const afterUnmount = await unloadCancelled(page);
     await R.check(
-      `V3.${shell} holds: ctx.holdPage shows its reason in the shell's status strip and cancels beforeunload; with a mount hold "+1 more"; release and the view's unmount remove both`,
+      `V3.${shell} holds: ctx.holdPage shows its reason in the shell's status strip under the stage title bar and cancels beforeunload; with a mount hold "+1 more"; release and the view's unmount remove both`,
       () => ({
         ok:
           before.banner === "" &&
           !before.unload &&
           held.banner === "Probe upload running — keep this tab open" &&
           held.role === "status" &&
-          held.underBar === 1 &&
+          held.underBar === true &&
           held.unload &&
           two === "Mount upload (+1 more)" &&
           mountOnly === "Mount upload" &&
