@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * One list of notification channels of a target (channelsController.ts): each row with Edit, Send
- * test and Remove, then Add. `optional`: a list refused for access hides the section.
+ * One list of notification channels of a target: each row with Edit, Send test and Remove, then Add. `optional`: a list
+ * refused for access hides the section.
  */
 import type { PropType } from "vue";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";

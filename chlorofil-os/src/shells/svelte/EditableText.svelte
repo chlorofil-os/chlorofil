@@ -1,13 +1,9 @@
 <script lang="ts">
   /**
-   * A card title that can be renamed in place (spec 05-shell §4.3), as the React shell's
-   * `EditableText`: a button showing the title (`hint` its tooltip) that turns into an input on a
-   * click or `startEditing` (exported, the target of `ui.card.beginRename`). Enter or blur commits
-   * the trimmed draft through `onchange`, an unchanged one too; a whitespace-only draft reverts
-   * (DS §2.2); until something is typed the input follows `value`, a typed draft stays when it
-   * changes; the draft is capped at `maxLength` after trimming. Enter and Escape are consumed
-   * (the shell must not also zoom out, spec 05-shell §2.4), and focus returns where the edit
-   * started, else to the title. Not editable: plain text.
+   * A card title that can be renamed in place (spec 05-shell §4.3): a button that turns into an input on a click or
+   * `startEditing`. Enter or blur commits the trimmed draft, an unchanged one too; a whitespace-only draft reverts.
+   * Until something is typed the input follows `value`. Enter and Escape are consumed (the shell must not also zoom
+   * out), and focus returns where the edit started, else to the title.
    */
   import { tick } from "svelte";
   import { capTitleDraft, MAX_TITLE_LENGTH } from "@/core";

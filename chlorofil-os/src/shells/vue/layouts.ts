@@ -14,7 +14,7 @@ import { createSelectionController, selectionView } from "@/shell-common/selecti
 import type { VueShell } from "./shell";
 import { contextMenuHandlers } from "./toolbar";
 
-/** What a layout's items share for selection and keyboard moves (spec 03-views §3.3). */
+/** What a layout's items share for selection and keyboard moves. */
 export interface LayoutSelection extends SelectionEvents {
   readonly selected: ComputedRef<readonly CardId[]>;
   /** The item holding the roving tab stop. */
@@ -65,7 +65,6 @@ interface LayoutDrop extends Pick<LayoutDropController, "dragstart" | "capture" 
   readonly target: (key: string, value: JsonValue) => Record<string, unknown>;
 }
 
-/** The drop targets of the layout's items (shell-common/layoutEvents.ts `createLayoutDrop`). */
 export function useLayoutDrop(
   shell: VueShell,
   state: () => WorkspaceState,
@@ -87,13 +86,12 @@ export function useLayoutDrop(
   };
 }
 
-/** A layout's table sort (spec 03-views §3.2): `cycle` is a header button's press. */
+/** A layout's table sort; `cycle` is a header button's press. */
 export interface TableSortState {
   readonly sort: Readonly<Ref<TableSort | null>>;
   readonly cycle: (key: string) => void;
 }
 
-/** The table sort of one layout (shell-common `nextTableSort`). */
 export function useTableSort(): TableSortState {
   const sort = shallowRef<TableSort | null>(null);
   return {

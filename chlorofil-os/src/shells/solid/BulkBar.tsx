@@ -1,8 +1,6 @@
 /**
- * The bulk bar (spec 03-views §3.3, 05-shell §4.10), as the React shell's `BulkBar`: a `toolbar`
- * named "Selected cards" (`data-bulk-bar`) with the count (a polite live line) and the bulk
- * items (`data-bulk`, shell-common `bulkItems`), each one registry call with the selection; a
- * refused item is `aria-disabled` with its reason.
+ * The bulk bar (spec 05-shell §4.10): the count of selected cards and the bulk items, each one registry call with the
+ * selection.
  *
  * @jsxImportSource solid-js
  */

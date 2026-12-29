@@ -1,4 +1,4 @@
-/** Svelte bindings for the menus and menu buttons; the rules are shell-common/menuSession.ts. */
+/** Svelte bindings for the menus and menu buttons; the rules are menuSession.ts's. */
 import { onDestroy, onMount } from "svelte";
 import type { TransitionConfig } from "svelte/transition";
 import { controllerState } from "@/bindings/svelte";
@@ -16,9 +16,8 @@ import { captureExit } from "@/shell-common/overlays";
 const exits = new WeakMap<Element, () => void>();
 
 /**
- * An `out:` transition (`|global`) that takes the exit copy of an overlay (a menu, a modal dialog)
- * while it is still shown and closes it (hides the popover, closes the dialog); `playExit` shows
- * the copy once Svelte has removed the overlay.
+ * An `out:` transition (`|global`) that takes the exit copy of an overlay (a menu, a modal dialog) while it is still
+ * shown and closes it; `playExit` shows the copy once Svelte has removed the overlay.
  */
 export function overlayExit(node: HTMLElement): TransitionConfig {
   const play = captureExit(node, true);
@@ -41,7 +40,6 @@ export function playExit(node: HTMLElement | undefined): void {
   });
 }
 
-/** What `useMenu` gives the template. */
 interface MenuState extends MenuSession {
   /** The key of the item whose submenu is open. */
   readonly submenu: string | null;
@@ -49,9 +47,9 @@ interface MenuState extends MenuSession {
 }
 
 /**
- * The menu open on `popup` while the component is mounted. `source` is taken once (an owner
- * re-keys a menu whose anchor changes): closing clears the state an owner draws the menu from
- * before focus returns, so its props may be gone by then.
+ * The menu open on `popup` while the component is mounted. `source` is taken once (an owner re-keys a menu whose anchor
+ * changes): closing clears the state an owner draws the menu from before focus returns, so its props may be gone by
+ * then.
  */
 export function useMenu(source: MenuSource, popup: () => HTMLElement | undefined): MenuState {
   const session = createMenuSession(() => source, popup);
@@ -78,7 +76,6 @@ export function useMenu(source: MenuSource, popup: () => HTMLElement | undefined
   };
 }
 
-/** What a menu button's state gives its template. */
 export interface MenuButtonState extends MenuButtonController {
   /** The opened menu's initial focus, or null while it is closed. */
   readonly open: "first" | "last" | null;
@@ -88,7 +85,6 @@ export interface MenuButtonState extends MenuButtonController {
   readonly aria: Record<string, string | undefined>;
 }
 
-/** A menu button (shell-common/menuSession.ts `createMenuButton`). */
 export function useMenuButton(activate?: () => boolean): MenuButtonState {
   const button = createMenuButton(activate);
   const open = controllerState(button, (now) => now.open);

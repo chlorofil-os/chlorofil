@@ -1,8 +1,6 @@
 /**
- * The system cards' open tools (spec 05-shell §5.2, §6.2; decisions 187, 204): `ui.activity.open`
- * (the workspace menu's "Activity") and `ui.shortcuts.open` (its "Keyboard shortcuts", `?`,
- * Ctrl/Cmd+/) and `ui.debug.open` (its "Debug", decision 216) focus the singleton card of their
- * type, creating it under the root first when the workspace has none.
+ * The system cards' open tools (spec 05-shell §5.2, §6.2): each focuses the singleton card of its type, creating it
+ * under the root first when the workspace has none.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import { conforms } from "@/core/jsonSchema";
@@ -21,9 +19,8 @@ import { CREATE_OUTPUT } from "@/core/tools/cardTools";
 import { IDEMPOTENT, NO_ARGS } from "@/core/tools/common";
 
 /**
- * Focuses the card of `type`, creating it under the root first when there is none (caller `ui`).
- * Both are synchronous calls of their own, audited as such. Returns true, or the refusal of the
- * call that failed.
+ * Focuses the card of `type`, creating it first when there is none. Both are synchronous calls of their own, audited as
+ * such. Returns true, or the refusal of the call that failed.
  */
 function openSystemCard(registry: CommandRegistry, tree: CardNode, type: string): true | Refusal {
   let id = selectFirstOfType(tree, type)?.id;
@@ -40,10 +37,8 @@ function openSystemCard(registry: CommandRegistry, tree: CardNode, type: string)
 }
 
 /**
- * Registers `name`: a client-only `ui` tool that runs `openSystemCard` for `type`. Refused
- * `unknownType` while no card type `type` is registered, and with the create's refusal while the
- * workspace has no card of `type` and the caller may not create one under the root; a failed
- * create or focus is the call's error.
+ * A client-only `ui` tool that runs `openSystemCard` for `type`. Refused while no card type `type` is registered, and
+ * with the create's refusal while the workspace has no card of `type` and the caller may not create one.
  */
 function systemCardTool(
   registry: CommandRegistry,
@@ -74,10 +69,7 @@ function systemCardTool(
   });
 }
 
-/**
- * Registers `ui.activity.open`, `ui.shortcuts.open`, `ui.approvals.open` and `ui.debug.open`;
- * returns their unregister functions.
- */
+/** Returns the tools' unregister functions. */
 export function registerSystemCardTools(registry: CommandRegistry): (() => void)[] {
   return [
     systemCardTool(

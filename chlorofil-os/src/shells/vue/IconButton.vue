@@ -1,10 +1,7 @@
 <script setup lang="ts">
 /**
- * An icon button (spec 05-shell §4.1), as the React shell's `IconButton`: named by `label`, which
- * is also its themed tooltip (`data-chlorofil-tip`, §6.4). With `reason` it is disabled for now
- * (`aria-disabled`, still in the tab order, decision 67): the reason follows the label in the
- * tooltip and is its `aria-description`, and a click does nothing. Other attributes fall through
- * to the `<button>`. `icon` is an icon name or an `IconRef` (a type entry's own icon).
+ * An icon button named by `label`, which is also its themed tooltip. With `reason` it stays focusable but does nothing,
+ * and the reason shows in its tooltip. Other attributes go to the `<button>`.
  */
 import { computed, type PropType } from "vue";
 import { type IconRef, TIP_ATTR } from "@/core";

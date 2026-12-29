@@ -1,20 +1,15 @@
-/**
- * Breadcrumb folding (spec 05-shell §2.2) every shell applies the same way: which ancestors stay
- * visible and which fold into one "…" item, the width fit that folds one more while the row
- * overflows, and the forward trail after the current card.
- */
+/** Breadcrumb folding every shell applies the same way (spec 05-shell §2.2). */
 import { type CardNode, selectPath } from "@/core";
 import { remPx } from "@/lib/dom";
 
-/** The deepest card of a shell's forward trail (decision 186); `null` before the first focus. */
+/** The deepest card of a shell's forward trail; `null` before the first focus. */
 export interface CrumbTrail {
   end: string | null;
 }
 
 /**
- * The forward trail (spec 05-shell §2.2, decision 186): the cards after `focusId` on the path to
- * the deepest card visited while the focus stayed on that path. A focus off the path (or a trail
- * end no longer in `tree`) starts a new trail at `focusId`.
+ * The forward trail: the cards after `focusId` on the path to the deepest card visited while the focus stayed on that
+ * path. A focus off the path (or a trail end no longer in `tree`) starts a new trail at `focusId`.
  */
 export function forwardTrail(
   trail: CrumbTrail,
@@ -30,9 +25,7 @@ export function forwardTrail(
   return path.slice(at + 1);
 }
 
-/**
- * Above this many items: root, "…", the last 2 ancestors and the current card (spec 05-shell §2.2).
- */
+/** Above this many items: root, "…", the last 2 ancestors and the current card. */
 const BREADCRUMB_MAX_ITEMS = 5;
 
 /** An ancestor crumb, or the `…` holding the hidden ancestors; `at` = first path index shown. */
@@ -46,8 +39,8 @@ export function crumbBase(length: number): number {
 }
 
 /**
- * Indices of the `count` ancestors kept visible, by priority: parent, root, then the remaining
- * ancestors from the nearest outwards. The rest fold into one "…" item.
+ * Indices of the `count` ancestors kept visible, by priority: parent, root, then the remaining ancestors from the
+ * nearest outwards.
  */
 function keptAncestors(n: number, count: number): Set<number> {
   const order = n > 0 ? [n - 1, ...(n > 1 ? [0] : [])] : [];
@@ -69,21 +62,16 @@ export function crumbItems<T>(path: readonly T[], keep: number): CrumbItem<T>[] 
   return items;
 }
 
-/**
- * An ancestor crumb never renders narrower than this (or its text, if shorter); more fold instead.
- * The current crumb has the same floor as a class.
- */
+/** A crumb never renders narrower than this (or its text, if shorter); more fold instead. */
 const CRUMB_MIN_REM = 3;
 
-/** More than 12 entries scroll inside a crumb menu (spec 05-shell §2.2); 2rem rows plus padding. */
+/** More than 12 entries scroll inside a crumb menu; 2rem rows plus padding. */
 export const CRUMB_MENU_HEIGHT = "max-h-[min(60vh,24.5rem)]";
 
 /**
- * One width-fit pass over a rendered crumb list `ol` (spec 05-shell §2.2 "Narrow widths"): each
- * ancestor crumb's item (`[data-crumb]` in an `<li>`) and the current card's (`aria-current`) gets
- * a minimum width of the smaller of its text and 3rem, plus what precedes it in the item (its
- * separator); true when the row still overflows, so the shell folds one more ancestor into the "…"
- * and fits again.
+ * One width-fit pass over a rendered crumb list `ol`: each crumb's item gets a minimum width of the smaller of its text
+ * and `CRUMB_MIN_REM`, plus what precedes it in the item (its separator). True when the row still overflows, so the
+ * shell folds one more ancestor into the "…" and fits again.
  */
 export function crumbsOverflow(ol: HTMLElement): boolean {
   const rem = remPx();
@@ -98,8 +86,8 @@ export function crumbsOverflow(ol: HTMLElement): boolean {
 }
 
 /**
- * Calls `refit` when the width of the space around the breadcrumb `nav` changes (its parent and
- * its enclosing header), so the shell re-fits from the 5-item collapse. Returns the stop.
+ * Calls `refit` when the width of the space around the breadcrumb `nav` changes (its parent and its enclosing header).
+ * Returns the stop.
  */
 export function watchCrumbSpace(nav: HTMLElement, refit: () => void): () => void {
   const targets = [nav.parentElement, nav.closest("header")].filter(

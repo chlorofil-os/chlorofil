@@ -1,10 +1,6 @@
 /**
- * The Vue shell's breadcrumb (spec 05-shell §2.2), for `Breadcrumb.vue` and `CrumbMenu.vue`: the
- * current path and, with `chrome.crumbTrail`, its forward trail (decision 186, this breadcrumb's
- * own), the ancestors kept and folded into the `…` (shell-common/breadcrumb.ts: five items at most,
- * then one more folded while the row overflows, re-fitted when the space around it changes), the
- * owner of each separator's crumb menu, and the menus' entries. Navigating is a zoom (the card
- * actions' `navigate`).
+ * The breadcrumb's state (spec 05-shell §2.2): the current path with this breadcrumb's own forward trail, and the
+ * ancestors folded into the `…`, one more while the row overflows.
  */
 import {
   computed,
@@ -34,7 +30,6 @@ import {
 import type { MenuEntry } from "./menu";
 import type { VueShell } from "./shell";
 
-/** What `useBreadcrumb` gives the template. */
 interface BreadcrumbState {
   readonly crumbs: ComputedRef<readonly Crumb[]>;
   readonly current: ComputedRef<Crumb | undefined>;

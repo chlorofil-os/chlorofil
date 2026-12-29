@@ -1,9 +1,6 @@
 /**
- * The `timeline` layout (spec 03-views §3.1), as the React shell's `LayoutTimeline`
- * (`data-layout-timeline`): the range's first and last day, then a row per card with a `start`,
- * its title and its bar (`data-start`, `data-end`) from `start` to `end` (one day without an
- * `end`) placed in the range of all bars, opening its card; a selected one is `data-selected`.
- * The cards without a start are counted under it.
+ * The `timeline` layout (spec 03-views §3.1): a row per card with a `start`, its bar placed in the range of all bars,
+ * and the count of cards without a start under them.
  *
  * @jsxImportSource solid-js
  */

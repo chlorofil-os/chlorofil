@@ -1,12 +1,8 @@
 <script setup lang="ts">
 /**
- * The `calendar` layout (spec 03-views §3.1), as the React shell's `LayoutCalendar`
- * (`data-layout-calendar` its month): previous and next month around the month's name, a row of
- * weekday column headers, then the month (Monday first) with each card's item on the day of its
- * `date` (`data-day`), three a day then "+N more" (`data-day-more`); today's date filled
- * (`data-today`, `aria-current="date"`); the cards without a date counted under it. An item is a
- * drag source and opens its card; a selected one is `data-selected`. A day is a drop target
- * calling `dropAction` with the ISO date (layouts.ts `useLayoutDrop`).
+ * The `calendar` layout (spec 03-views §3.1): a month with each card on the day of its `date`, and the count of cards
+ * without one under it. An item is a drag source; a day is a drop target calling the type's `dropAction` with the ISO
+ * date.
  */
 import { computed, type PropType, shallowRef } from "vue";
 import { type CardId, type CardLayoutOptions, summaryNow, type WorkspaceState } from "@/core";

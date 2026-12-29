@@ -1,8 +1,6 @@
 /**
- * The `canvas` layout (decisions 254–256, spec 05-shell §1.7), as the React shell's
- * `CanvasLayout`: each child's thumbnail in a `data-canvas-item` frame at its cell, with a move
- * handle where it can be moved; the docked card's is its placeholder, `DockedTile` (§1.4). Model
- * and behaviour are shell-common's (`canvas.ts`).
+ * The `canvas` layout (spec 05-shell §1.7): each child's thumbnail at its cell, with a move handle where it can be
+ * moved. Its model and behaviour are canvas.ts's.
  *
  * @jsxImportSource solid-js
  */

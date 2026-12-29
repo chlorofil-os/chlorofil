@@ -1,4 +1,4 @@
-/** Vue bindings for the menus and menu buttons; the rules are shell-common/menuSession.ts. */
+/** Vue bindings for the menus and menu buttons; the rules are menuSession.ts's. */
 import { computed, type ComputedRef, onBeforeUnmount, onMounted, type Ref } from "vue";
 import { useControllerSelect } from "@/bindings/vue";
 import type { Stop } from "@/shell-common/controller";
@@ -21,7 +21,6 @@ export {
 } from "@/shell-common/menuEntries";
 export type { MenuAnchor, MenuEntry, MenuItemEntry } from "@/shell-common/menuEntries";
 
-/** What `useMenu` gives the template. */
 interface MenuState extends MenuSession {
   /** The key of the item whose submenu is open. */
   readonly submenu: Readonly<Ref<string | null>>;
@@ -49,7 +48,6 @@ export function useMenu(source: () => MenuSource, popup: Ref<HTMLElement | null>
   return { ...session, submenu, open: computed(() => session.submenuOf(submenu.value)) };
 }
 
-/** What a menu button's state gives its template. */
 export interface MenuButtonState extends MenuButtonController {
   /** The opened menu's initial focus, or null while it is closed. */
   readonly open: Readonly<Ref<"first" | "last" | null>>;
@@ -59,7 +57,6 @@ export interface MenuButtonState extends MenuButtonController {
   readonly aria: Readonly<Ref<Record<string, string | undefined>>>;
 }
 
-/** A menu button (shell-common/menuSession.ts `createMenuButton`). */
 export function useMenuButton(activate?: () => boolean): MenuButtonState {
   const button = createMenuButton(activate);
   return {

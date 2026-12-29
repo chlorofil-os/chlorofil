@@ -1,11 +1,6 @@
 /**
- * A menu's entries (spec 05-shell §3.2, 10-shell-conformance §3.5) as `PopupMenu` draws them:
- * items (`data-menu-item`, `data-label`, their role, `aria-checked`, `aria-current`,
- * `aria-disabled` with the reason as `aria-description` and tooltip, `aria-keyshortcuts`, a
- * submenu's `aria-haspopup` and `aria-expanded`), separators, labelled groups, the workspace
- * menu's columns and its save status line, each kept by its key while the entries are read anew.
- * Items are buttons out of the tab order; the menu's keys and clicks are its own (menu.ts
- * `useMenu`).
+ * A menu's entries as `PopupMenu` draws them (spec 05-shell §3.2), each kept by its key while the entries are read
+ * anew. Items are buttons out of the tab order; the menu's keys and clicks are its own.
  *
  * @jsxImportSource solid-js
  */
@@ -32,7 +27,6 @@ import { isDisabled, type MenuEntry, type MenuItemEntry } from "@/shell-common/m
 import { KeyedFor } from "./dom";
 import { Icon } from "./Icon";
 
-/** One kind of menu entry. */
 type EntryOf<K extends MenuEntry["kind"]> = Extract<MenuEntry, { kind: K }>;
 
 const checkable = (entry: MenuItemEntry) => (entry.role ?? "menuitem") !== "menuitem";

@@ -1,9 +1,6 @@
 /**
- * The keyboard shortcuts' controller (spec 05-shell §2.6, plan decisions 222, 229), for every
- * shell: while started, the window's key controller (core/browser/keys.ts) runs the keymap
- * against the shell's workspace, with the panel's floating state for Escape and the stage's zoom
- * for `workspace.nav.zoomOut`, so no shell wires those three callbacks itself. It keeps no
- * presentation state: its snapshot is always null.
+ * The keyboard shortcuts' controller (spec 05-shell §2.6) for every shell: while started, the window's key controller
+ * (core/browser/keys.ts) runs the keymap against the shell's workspace. Its snapshot is always null.
  */
 import { createKeyController } from "@/core/browser/keys";
 import { type Controller, createController, type ShellContext } from "./controller";
@@ -11,9 +8,9 @@ import type { PanelController } from "./panelController";
 import type { StageController } from "./stageController";
 
 interface KeyOptions {
-  /** The panel: an open or peeking overlay takes Escape first. */
+  /** An open or peeking overlay panel takes Escape first. */
   readonly panel: Pick<PanelController, "state">;
-  /** The stage: Escape and Alt+Up zoom out its way, as a zoom transition. */
+  /** Escape and Alt+Up zoom out the stage's way, as a zoom transition. */
   readonly stage: Pick<StageController, "zoomOut">;
 }
 

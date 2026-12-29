@@ -1,8 +1,6 @@
 /**
- * What all shells do with more than one workspace (decisions 107, 108): the hash
- * sync's workspaces, opening a card in its workspace (inbox items, push targets), the "Opened
- * <title>" announcement, and the Manage workspaces dialog's rows. Every switch is the registry's
- * `workspace.directory.open` with caller `ui`.
+ * What all shells do with more than one workspace: the hash sync's workspaces, opening a card in its workspace, the
+ * "Opened <title>" announcement, and the Manage workspaces dialog's rows.
  */
 import {
   type CardId,
@@ -17,15 +15,13 @@ import type { ShareApi } from "@/core/browser/shareClient";
 import { toolReason } from "./controls";
 import { fill, type ShellStrings, typeNameOf } from "./strings";
 
-/** Opens workspace `id` (a registry call); true once it is the active one. */
+/** Opens workspace `id`; true once it is the active one. */
 async function openWorkspace(registry: CommandRegistry, id: WorkspaceId): Promise<boolean> {
   const result = await registry.callTool("workspace.directory.open", { workspaceId: id }, "ui");
   return !result.isError;
 }
 
-/**
- * The hash sync's workspaces (core/browser/history.ts): `onNotFound` says "Workspace not found".
- */
+/** The hash sync's workspaces; `onNotFound` says "Workspace not found". */
 export function hashWorkspaces(
   handle: WorkspacesHandle,
   registry: CommandRegistry,
@@ -40,9 +36,8 @@ export function hashWorkspaces(
 }
 
 /**
- * Focuses `cardId` in workspace `workspaceId` (an inbox item, a push target; spec 05-shell
- * §5): that workspace is opened first when it is another listed one; an unlisted one, or
- * without workspaces one other than `current`, is ignored.
+ * Focuses `cardId` in workspace `workspaceId` (an inbox item, a push target), opening that workspace first when it is
+ * another listed one; an unlisted one, or without workspaces one other than `current`, is ignored.
  */
 export async function focusIn(
   registry: CommandRegistry,
@@ -61,9 +56,8 @@ export async function focusIn(
 }
 
 /**
- * Calls `announce` with "Opened <title>" after each switch (decision 108), "Opened <tenant>:
- * <title>" after a tenant switch (decision 317); nothing for the empty state (decision 319). Returns
- * the unsubscribe.
+ * Calls `announce` with "Opened <title>" after each switch, "Opened <tenant>: <title>" after a tenant switch; nothing
+ * for the empty state. Returns the unsubscribe.
  */
 export function announceSwitches(
   handle: WorkspacesHandle,
@@ -86,18 +80,17 @@ export function announceSwitches(
   );
 }
 
-/** One row of the Manage workspaces dialog. */
 export interface WorkspaceRow {
   readonly id: WorkspaceId;
   readonly title: string;
   readonly active: boolean;
-  /** Changes not taken by the backend yet (decision 105). */
+  /** Changes not taken by the backend yet. */
   readonly pending: boolean;
-  /** Why Delete is disabled ("The last workspace cannot be deleted"), else null. */
+  /** Why Delete is disabled, else null. */
   readonly deleteReason: string | null;
 }
 
-/** The Manage workspaces dialog's rows (decision 108), in the directory's order. */
+/** The Manage workspaces dialog's rows, in the directory's order. */
 export function workspaceRows(
   handle: WorkspacesHandle,
   registry: CommandRegistry,
@@ -122,8 +115,7 @@ interface RootTypeChoices {
 }
 
 /**
- * The root types a new workspace may have (spec 05-shell §1.3, decision 298), the mount's
- * `rootType` chosen; null with one, so the form shows no select.
+ * The root types a new workspace may have, the mount's `rootType` chosen; null with one, so the form shows no select.
  */
 export function rootTypeChoices(
   handle: Pick<WorkspacesHandle, "rootType" | "rootTypes"> | null | undefined,
@@ -137,8 +129,8 @@ export function rootTypeChoices(
 }
 
 /**
- * The New workspace form's `workspace.directory.create` arguments: the title unless blank and,
- * when `form` has the root type select (named `rootType`), its value.
+ * The New workspace form's `workspace.directory.create` arguments: the title unless blank and, when `form` has the root
+ * type select (named `rootType`), its value.
  */
 export function newWorkspaceArgs(title: string, form: HTMLFormElement): Record<string, string> {
   const trimmed = title.trim();
@@ -150,9 +142,8 @@ export function newWorkspaceArgs(title: string, form: HTMLFormElement): Record<s
 }
 
 /**
- * The share API of whichever workspace is active (spec 06-persistence-sync §9.3): each call goes to
- * its adapter, so a shell that wires share once follows a switch. Not available in a workspace
- * without one; its requests reject there.
+ * The share API of whichever workspace is active: each call goes to its adapter, so a shell that wires share once
+ * follows a switch. In a workspace without one it is not available and its requests reject.
  */
 export function activeShare(handle: WorkspacesHandle): ShareApi {
   const current = () => handle.storage.get().workspace.share;
@@ -175,9 +166,8 @@ export function activeShare(handle: WorkspacesHandle): ShareApi {
 }
 
 /**
- * Calls `changed` when what the active workspace's backend offers may have changed (decision 129):
- * its capabilities arrived or changed, or another workspace, with its own services, became active.
- * Returns the stop.
+ * Calls `changed` when what the active workspace's backend offers may have changed: its capabilities arrived or
+ * changed, or another workspace became active. Returns the stop.
  */
 export function followCapabilities(handle: WorkspacesHandle, changed: () => void): () => void {
   const follow = () => handle.storage.get().workspace.services?.onCapabilities(changed);
@@ -194,8 +184,8 @@ export function followCapabilities(handle: WorkspacesHandle, changed: () => void
 }
 
 /**
- * The app inbox (spec 02-card-types §5.2) of the active workspace: one per workspace, since card
- * ids are unique per workspace only (decision 108); without workspaces, one.
+ * The app inbox (spec 02-card-types §5.2) of the active workspace: one per workspace, since card ids are unique per
+ * workspace only.
  */
 export function workspaceAppInbox(handle: WorkspacesHandle | null | undefined): AppInbox {
   if (!handle) return createAppInbox();

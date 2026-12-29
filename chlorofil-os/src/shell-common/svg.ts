@@ -1,10 +1,8 @@
 /**
- * Inline SVG icons (spec 02-card-types §2.1 `IconRef` `{ svg }`), reduced to drawing elements and
- * presentation attributes before any shell draws them; shared by the React shell and the Web
- * Components shell.
+ * Inline SVG icons (`IconRef` `{ svg }`), reduced to drawing elements and presentation attributes before any shell
+ * draws them.
  */
 
-/** The SVG namespace. */
 export const SVG_NS = "http://www.w3.org/2000/svg";
 const ELEMENTS = new Set(["g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect"]);
 const ATTRIBUTES = new Set([
@@ -36,9 +34,8 @@ const ATTRIBUTES = new Set([
 const UNSAFE_VALUE = /url\s*\(|javascript:|data:|expression\s*\(/i;
 
 /**
- * The children of an `<svg>` root, keeping only drawing elements and presentation attributes
- * (no scripts, links, styles, event handlers, `url()` references or foreign content). "" if the
- * markup is not an SVG document.
+ * The children of an `<svg>` root, keeping only drawing elements and presentation attributes (no scripts, links,
+ * styles, event handlers, `url()` references or foreign content). "" if the markup is not an SVG document.
  */
 export function sanitizeSvg(markup: string): string {
   const doc = new DOMParser().parseFromString(markup, "image/svg+xml");

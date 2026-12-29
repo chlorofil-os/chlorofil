@@ -1,9 +1,6 @@
 /**
- * The shortcut list's rows (spec 05-shell §6.2), framework-free for every shell: one row per
- * binding of the key controller's `KEYMAP` (generated from it, so the list cannot drift) and the
- * shell's own chords handled elsewhere (tile Open, the card menu, pin reorder), grouped and worded
- * by the shell's `strings` (key-cap names included), with the platform's modifier names (⌘ ⌥ ⇧ on
- * macOS and iOS).
+ * The shortcut list's rows (spec 05-shell §6.2) for every shell: one per binding of `KEYMAP` (generated from it, so
+ * the list cannot drift) and the shell's own chords handled elsewhere.
  */
 import {
   isApplePlatform,
@@ -59,11 +56,7 @@ function chord(
   return parts.join(apple ? "" : "+");
 }
 
-/**
- * The list's sections in order (Navigation, Editing, Panels): every `KEYMAP` binding, then the
- * shell chords of the group. A binding of a printable character that needs Shift (`?`) shows the
- * character alone.
- */
+/** The list's sections in order: the `KEYMAP` bindings of the group, then its shell chords. */
 export function shortcutSections(
   strings: ShellStrings,
   apple: boolean = isApplePlatform(),
@@ -98,8 +91,8 @@ export function shortcutSections(
 }
 
 /**
- * The keymap's rows of `group`, one per binding name: the chords of bindings sharing a name
- * (Ctrl+/ and ? both show the list) join with " / " on one row.
+ * The keymap's rows of `group`, one per binding name: the chords of bindings sharing a name join with " / " on one row.
+ * A printable character that needs Shift (`?`) shows alone.
  */
 function keymapRows(group: ShortcutGroup, apple: boolean, strings: ShellStrings): ShortcutRow[] {
   const names = strings.keyNames;
@@ -126,8 +119,8 @@ function keymapRows(group: ShortcutGroup, apple: boolean, strings: ShellStrings)
 }
 
 /**
- * The key of the global Ctrl/Cmd chord of `KEYMAP` that calls `tool` with no arguments, as a menu
- * hint shows it after the modifier ("K", "\\", "/"), or `undefined` when there is none.
+ * The key of the global Ctrl/Cmd chord of `KEYMAP` that calls `tool` with no arguments, as a menu hint shows it after
+ * the modifier ("K", "\\", "/"), or `undefined` when there is none.
  */
 export function modKeyOf(tool: string): string | undefined {
   const binding = KEYMAP.find((b) => b.tool === tool && b.mod && b.global && !b.args);

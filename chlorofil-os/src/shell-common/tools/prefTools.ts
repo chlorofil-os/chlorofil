@@ -1,8 +1,4 @@
-/**
- * Preference tools (spec 07-commands §5, spec 05-shell §1.2, §6.2, §6.3, DS §3.9): layout, theme,
- * single-key shortcuts on or off, debug modes on or off (decision 216), and dismissing a card's
- * recommended actions; kept in `ui` state.
- */
+/** Preference tools (spec 07-commands §5), kept in `ui` state. */
 import type { CommandRegistry } from "@/core/commandTypes";
 import { DEBUG_MODES, type LayoutOptions } from "@/core/model";
 import { refuse } from "@/core/refusal";
@@ -10,7 +6,7 @@ import { selectShellLayout } from "@/core/selectors";
 import { cardExists, IDEMPOTENT } from "@/core/tools/common";
 import { CARD_ARG } from "./openTools";
 
-/** Registers the tools; returns their unregister functions. */
+/** Returns the tools' unregister functions. */
 export function registerPrefTools(
   registry: CommandRegistry,
   layout: LayoutOptions,

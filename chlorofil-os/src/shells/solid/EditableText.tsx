@@ -1,13 +1,9 @@
 /**
- * A card title that can be renamed in place (spec 05-shell §4.3), as the React shell's
- * `EditableText`: a button showing the title (`hint` its tooltip) that turns into an input on a
- * click or `startEditing` (handed to `ref`, the target of `ui.card.beginRename`). Enter or blur
- * commits the trimmed draft through `onChange` (blur in a microtask: a re-render inside a store
- * listener that removes the input blurs it), an unchanged one too; a whitespace-only draft reverts
- * (DS §2.2); until something is typed the input follows `value`, a typed draft stays when it
- * changes; the draft is capped at `maxLength` after trimming. Enter and Escape are consumed (the
- * shell must not also zoom out, spec 05-shell §2.4). Focus then returns where the edit started
- * (`returnTarget`), else to the title. Not editable: plain text.
+ * A card title that can be renamed in place (spec 05-shell §4.3): a button that turns into an input on a click or
+ * `startEditing` (handed to `ref`). Enter or blur commits the trimmed draft, an unchanged one too (blur in a microtask:
+ * a re-render inside a store listener that removes the input blurs it); a whitespace-only draft reverts. Until
+ * something is typed the input follows `value`. Enter and Escape are consumed (the shell must not also zoom out), and
+ * focus returns to `returnTarget`, else to the title.
  *
  * @jsxImportSource solid-js
  */
@@ -18,7 +14,7 @@ import { activeFocusTarget, type FocusTarget } from "@/lib/dom";
 import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
 import { watch } from "./reactive";
 
-/** What an editable title offers its owner: the rename in place. */
+/** What an editable title offers its owner. */
 interface TitleRef {
   /** Starts the rename in place (`ui.card.beginRename`); false when the title is not editable. */
   readonly startEditing: () => boolean;
@@ -28,10 +24,9 @@ const CARD = "[data-chlorofil-card]";
 const BASE = "block w-full truncate text-left text-sm";
 
 /**
- * Where focus goes back after a rename that started on `from`: `from` inside the title's own card,
- * or a visible control outside every card (a docked panel's row) other than the stage heading;
- * else null (the title). A closing overlay panel leaves focus on the stage heading or on another
- * card's title, neither where the rename started.
+ * Where focus goes back after a rename that started on `from`: `from` inside the title's own card, or a visible control
+ * outside every card (a docked panel's row) other than the stage heading; else null (the title). A closing overlay
+ * panel leaves focus on the stage heading or on another card's title, neither where the rename started.
  */
 function returnTarget(
   from: FocusTarget | null,

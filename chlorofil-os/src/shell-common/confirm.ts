@@ -1,10 +1,4 @@
-/**
- * The wording of the command registry's confirmation (spec 07-commands §4) every shell shows, in
- * the shell's `strings` (`confirmTitle`, `confirmCallers`, `confirmRun`, `confirmRunOn`,
- * `confirmOpenLink`): the title, the sentence naming caller, tool and target card (its number where
- * the shell shows numbers), and the arguments as formatted JSON, in full and with strings cut at
- * 200 characters.
- */
+/** The wording of the command registry's confirmation (spec 07-commands §4) every shell shows. */
 import {
   callerKind,
   type CardId,
@@ -16,7 +10,7 @@ import { fill, type ShellStrings } from "./strings";
 
 const MAX_SHOWN = 200;
 
-/** `value` with every string longer than 200 characters cut, for the default view. */
+/** `value` with its long strings cut, for the default view. */
 function truncateStrings(value: JsonValue): JsonValue {
   if (typeof value === "string") {
     return value.length > MAX_SHOWN ? `${value.slice(0, MAX_SHOWN)}…` : value;
@@ -27,8 +21,8 @@ function truncateStrings(value: JsonValue): JsonValue {
 }
 
 /**
- * The readable sentence: caller, tool and target card (`card`, its number and title, or "" for
- * none); an open-link request names its URL instead.
+ * The readable sentence: caller, tool and target card (`card`, or "" for none); an open-link request names its URL
+ * instead.
  */
 function sentence(strings: ShellStrings, request: ConfirmRequest, card: string): string {
   const who = strings.confirmCallers[callerKind(request.caller)];
@@ -42,13 +36,12 @@ function sentence(strings: ShellStrings, request: ConfirmRequest, card: string):
     : fill(strings.confirmRun, { who, tool });
 }
 
-/** What a confirmation shows. */
 export interface ConfirmText {
   readonly title: string;
   readonly message: string;
   /** The arguments as formatted JSON. */
   readonly full: string;
-  /** The same with strings cut at 200 characters; `full` when nothing was cut. */
+  /** The same with long strings cut; `full` when nothing was cut. */
   readonly short: string;
 }
 

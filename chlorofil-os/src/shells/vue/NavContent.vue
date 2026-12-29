@@ -1,11 +1,8 @@
 <script setup lang="ts">
 /**
- * The navigation panel's contents (spec 05-shell §2.3), as the React shell's `PanelContent`: a
- * `<nav>` named `workspaceNav` with the workspace header (the root's title opening the workspace
- * menu), Hide ("Keep panel open" during a peek), "Jump to…"
- * (`ui.switcher.open`), then the Pinned and Recent sections (hidden while empty) and Cards, each a
- * collapsible tree. Choosing a row is the panel controller's `activate`, a zoom through the stage
- * controller's `navigate`. Cards follows the registered types too (leaf types are no rows).
+ * The navigation panel's contents (spec 05-shell §2.3): the workspace header, Hide ("Keep panel open" during a peek),
+ * "Jump to…", then Pinned and Recent (hidden while empty) and Cards. Choosing a row zooms to its card. Cards follows
+ * the registered types too, as leaf types are no rows.
  */
 import { computed, type PropType } from "vue";
 import {

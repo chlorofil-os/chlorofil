@@ -1,8 +1,6 @@
 /**
- * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3): one card's permissions, grants
- * and links, read from the adapter's share API on start and after every change. Changes are the
- * registry's share tools, link revocation the API's; a refusal stays as `error` until the next
- * action.
+ * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3): one card's permissions, grants and links, read on
+ * start and after every change. A refusal stays as `error` until the next action.
  */
 import {
   type CardId,
@@ -53,7 +51,7 @@ export interface ShareSnapshot {
   readonly error: string | null;
   /** The link just made, shown once, and whether it was copied. */
   readonly created: { readonly url: string; readonly copied: boolean } | null;
-  /** "Link copied" shows, for 2 s after a copy. */
+  /** "Link copied" shows. */
   readonly copied: boolean;
   /** The Add form. */
   readonly email: string;

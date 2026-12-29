@@ -1,7 +1,4 @@
-/**
- * One control of the runtime field form (spec 03-views §3.4, decision 166): what is typed, and its
- * commit, checked against the schema and then the card's `workspace.card.setData`.
- */
+/** One control of the runtime field form (spec 03-views §3.4): what is typed, and its commit. */
 import { type CardId, selectNode } from "@/core";
 import { callUi, type Controller, createController, type ShellContext } from "./controller";
 import { type FieldControl, fieldsCall, parseFieldInput } from "./fields";

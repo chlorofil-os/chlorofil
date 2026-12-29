@@ -1,10 +1,6 @@
 /**
- * Share tools (spec 06-persistence-sync §9.3, 07-commands §5; L4 only): `workspace.share.grant`,
- * `.revoke` and `.createLink`, made by the adapter's share API, and `ui.share.open`, the Share
- * dialog. They need the shell (the dialog) and an L4 backend, so the shell registers them while one
- * is active. A request the backend refuses is the refusal `refused` with the Problem `type` in
- * `problem` and its title as reason (clients branch on the type, spec 06-persistence-sync §5.1); a
- * network failure is `failed`.
+ * Share tools (spec 06-persistence-sync §9.3), made by the adapter's share API. They need the shell (the dialog) and
+ * an L4 backend, so the shell registers them while one is active.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { JsonObject } from "@/core/jsonSchema";
@@ -22,14 +18,14 @@ type SharePrincipal =
 /** What the share tools need from the shell: the dialog, and the adapter's share requests. */
 interface ShareToolHooks {
   readonly open: (cardId: CardId) => void;
-  /** `POST …/grants` (upsert): the grant's id and role. */
+  /** Upserts: the grant's id and role. */
   readonly grant: (
     cardId: CardId,
     principal: SharePrincipal,
     role: Role,
   ) => Promise<{ readonly id: string; readonly role: Role }>;
   readonly revoke: (cardId: CardId, grantId: string) => Promise<void>;
-  /** `POST …/links`: the link's id, role, expiry and its `#/s/<token>` URL (shown once). */
+  /** The link's id, role, expiry and its `#/s/<token>` URL (shown once). */
   readonly createLink: (
     cardId: CardId,
     role: "viewer" | "editor",
@@ -48,7 +44,7 @@ const ONE_PRINCIPAL = refuse("invalidArguments", "Give exactly one of email and 
   details: "Give exactly one of email and userId",
 });
 
-/** Registers the tools; returns one function that unregisters them all. */
+/** Returns one function that unregisters the tools. */
 export function registerShareTools(
   registry: CommandRegistry,
   { open, grant, revoke, createLink }: ShareToolHooks,

@@ -1,11 +1,6 @@
 /**
- * Type-defined entries (spec 02-card-types §2.7, 05-shell §4.11, decision 161) as every shell shows
- * them: the card-menu (group 5), toolbar and palette entries a card's type and the app declare,
- * each bound to a type action (`cardId` filled; label default the action's title) or a tool (its
- * `args` may be a function of the card's id, decision 199), shown
- * while its `when` holds and disabled with the `canCall` reason; `icon` and `label` may be read
- * like `when`, from the card or from its `from` card (decision 293); and the summary `badge`.
- * Framework-free: each shell draws the entries and the badge in its own DOM.
+ * Type-defined entries (spec 02-card-types §2.7, 05-shell §4.11) as every shell shows them: the card-menu, toolbar
+ * and palette entries a card's type and the app declare, and the summary `badge`.
  */
 import {
   type CardNode,
@@ -53,7 +48,7 @@ function readOf<T>(value: T | CommandEntryRead<T>, source: EntrySource, node: Ca
     : value;
 }
 
-/** The label of `entry`: its own (read from `source`), else its action's title, else its tool's. */
+/** The label of `entry`: its own, else its action's title, else its tool's. */
 function labelOf(
   registry: CommandRegistry,
   node: CardNode,
@@ -70,8 +65,8 @@ function labelOf(
 }
 
 /**
- * The source of `entry` shown on `node` in `tree` (decision 293): the first live card of its
- * `from` type with that card's summary, undefined while there is none; else `node` with `summary`.
+ * The source of `entry` shown on `node`: the first live card of its `from` type, undefined while there is none; else
+ * `node` with `summary`.
  */
 function sourceOf(
   tree: CardNode,
@@ -85,11 +80,8 @@ function sourceOf(
 }
 
 /**
- * The entries of `place` for `node` in `tree` (spec 05-shell §4.11): the type's then the app's,
- * those whose `when` holds for its data, summary and id and type (decision 270) or its `from`
- * card's data and summary (decision 293, hidden while there is no such card), and whose tool is
- * registered (decision 199), each with its call, its read `icon` and `label` and its `canCall`
- * reason. A `when`, `icon` or `label` that throws hides its entry.
+ * The entries of `place` for `node` (spec 05-shell §4.11): the type's then the app's, those whose `when` holds, whose
+ * `from` card exists and whose tool is registered. A `when`, `icon` or `label` that throws hides its entry.
  */
 export function typeEntries(
   registry: CommandRegistry,
@@ -136,9 +128,9 @@ export function typeEntries(
 const lastSources = new Map<string, readonly (CardNode | undefined)[]>();
 
 /**
- * The `from` cards the entries of `place` on a card of `type` read in `tree` (decision 293), the
- * same array while none of them changed: a shell that redraws its entries only on its own card's
- * changes subscribes to this as well (React: a `useWorkspace` selector). Empty without `from`.
+ * The `from` cards the entries of `place` on a card of `type` read in `tree`, the same array while none of them
+ * changed: a shell that redraws its entries only on its own card's changes subscribes to this as well. Empty without
+ * `from`.
  */
 export function entrySources(
   tree: CardNode,
@@ -156,8 +148,8 @@ export function entrySources(
 }
 
 /**
- * The toolbar's type entries (spec 05-shell §4.11): at most 3 on a full frame, the first on a tile;
- * `rest` go to the card menu after its own type entries.
+ * The toolbar's type entries: at most 3 on a full frame, the first on a tile; `rest` go to the card menu after its own
+ * type entries.
  */
 export function toolbarEntries(
   registry: CommandRegistry,
@@ -173,8 +165,8 @@ export function toolbarEntries(
 }
 
 /**
- * The card menu's group 5 (spec 05-shell §3.1): the menu entries, then toolbar entries past the
- * cap, less those whose call a menu entry already makes.
+ * The card menu's type entries: the menu entries, then toolbar entries past the cap, less those whose call a menu entry
+ * already makes.
  */
 export function menuEntries(
   registry: CommandRegistry,
@@ -190,8 +182,7 @@ export function menuEntries(
 }
 
 /**
- * The palette's type entries for the focused card (spec 05-shell §7, §4.11), enabled only: a
- * command the palette lists is one `canCall` takes.
+ * The palette's type entries for the focused card, enabled only: a command the palette lists is one `canCall` takes.
  */
 export function paletteEntries(
   registry: CommandRegistry,
@@ -212,7 +203,7 @@ export function paletteEntries(
     }));
 }
 
-/** A summary badge as shown (spec 05-shell §4.11): its text and tone, or undefined without one. */
+/** A summary badge as shown, or undefined without one. */
 export function badgeOf(
   summary: Summary,
 ): { readonly text: string; readonly tone: SummaryTone } | undefined {

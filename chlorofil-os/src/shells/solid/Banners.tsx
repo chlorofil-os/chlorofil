@@ -1,11 +1,6 @@
 /**
- * The storage banner and the page-hold indicator (spec 06-persistence-sync §1.1, 05-shell §1.5,
- * §10), as the React shell's `SaveFailureBanner` and `PageHoldBanner`: "Not saved" (`role="alert"`,
- * the backend's Problem title, Sign in after a 401) while the status is `error`, else
- * (`role="status"`) the failed cache write (decision 268) or the size warning while the workspace
- * is over 4MB; then, while the mount's page holds have any, the newest hold's reason (and how many
- * more) as a polite status strip (`data-page-hold`). Neither is dismissable. Under the stage card's
- * title bar in layout `cards`, in the top bar in `classic`.
+ * The storage banner (a failed save, else a failed cache write or the size warning) and the page-hold strip (spec
+ * 05-shell §1.5, §10). Neither is dismissable.
  *
  * @jsxImportSource solid-js
  */

@@ -1,20 +1,12 @@
-/**
- * The save and sync status signals every shell gives (spec 05-shell §1.2, 06-persistence-sync
- * §1.1): `<html data-save-failed>` while the save-failure banner shows, and the polite live
- * region's wording of the transitions into `offline`, `conflict` and `error`.
- */
+/** The save and sync status signals every shell gives (spec 06-persistence-sync §1.1). */
 import { selectSyncStatus, watch, type WorkspaceStore } from "@/core";
 import { type ShellStrings, syncStatusText } from "./strings";
 
-/**
- * The attribute on `<html>` while the save status is `error` (spec 05-shell §1.2,
- * 06-persistence-sync §1.1).
- */
+/** The attribute on `<html>` while the save status is `error`. */
 const SAVE_FAILED_ATTR = "data-save-failed";
 
 /**
- * Keeps `root`'s `data-save-failed` equal to "the save status is `error`", now and on every
- * change. Returns the disposer, which removes the attribute.
+ * Keeps `root`'s `data-save-failed` in step with the save status. Returns the disposer, which removes the attribute.
  */
 export function markSaveFailed(
   store: WorkspaceStore,
@@ -31,9 +23,8 @@ export function markSaveFailed(
 }
 
 /**
- * Announces every transition of the sync status into `offline`, `conflict` or `error` with the
- * indicator's text (spec 06-persistence-sync §1.1 "The polite live region"). Returns the
- * unsubscribe.
+ * Announces every transition of the sync status into `offline`, `conflict` or `error` with the indicator's text.
+ * Returns the unsubscribe.
  */
 export function announceSyncStatus(
   store: WorkspaceStore,

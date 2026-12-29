@@ -1,7 +1,4 @@
-/**
- * Pin tools `ui.pins.*` (spec 07-commands §5, spec 05-shell §2.3): the navigation panel's Pinned
- * section.
- */
+/** Pin tools `ui.pins.*` (spec 07-commands §5): the navigation panel's Pinned section. */
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { CardId, WorkspaceState } from "@/core/model";
 import { type Refusal, refuse } from "@/core/refusal";
@@ -26,7 +23,7 @@ function pinnedCard(state: WorkspaceState, id: CardId): true | Refusal {
 
 const pinResult = (id: CardId, state: WorkspaceState) => ({ id, pinned: [...state.ui.pinned] });
 
-/** Registers the tools; returns their unregister functions. */
+/** Returns the tools' unregister functions. */
 export function registerPinTools(registry: CommandRegistry): (() => void)[] {
   return [
     registry.register({
@@ -95,7 +92,7 @@ export function registerPinTools(registry: CommandRegistry): (() => void)[] {
         if (index < 0) return refuse("firstPin", "Already the first pin");
         return index < state.ui.pinned.length ? true : refuse("lastPin", "Already the last pin");
       },
-      /** Idempotent: the same position again changes nothing and is not an error. */
+      /** The same position again changes nothing and is not an error. */
       handler: ({ cardId, index }, env) => {
         const state = env.dispatch({ type: "movePin", id: cardId, index });
         return pinResult(cardId, state);

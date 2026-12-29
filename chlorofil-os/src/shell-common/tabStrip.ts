@@ -2,8 +2,8 @@
 import { nextTabId, TAB_KEYS, type TabItem, tabsThatFit } from "./tabsLayout";
 
 /**
- * How many tabs fit in `strip` beside its Plus (`add`), by the widths in the hidden `row`: every
- * tab, then the "+N" button.
+ * How many tabs fit in `strip` beside its Plus (`add`), by the widths in the hidden `row`: every tab, then the "+N"
+ * button.
  */
 export function fitTabs(
   strip: HTMLElement,

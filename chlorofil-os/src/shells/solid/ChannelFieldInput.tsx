@@ -1,8 +1,6 @@
 /**
- * One generated input of a channel form (spec 07-commands §10 subset), as the React shell's
- * `FieldInput`: a checkbox, a select (an enum) or a typed input with its label (" *" when
- * required), description and error (`data-field`, `data-field-error`, `aria-invalid`,
- * `aria-describedby`).
+ * One generated input of a channel form: a checkbox, a select (an enum) or a typed input with its label, description
+ * and error.
  *
  * @jsxImportSource solid-js
  */

@@ -1,9 +1,7 @@
 <script lang="ts">
   /**
-   * A reference token's inline tile (spec 03-views §1.6, decision 168), what `ctx.renderTile`
-   * renders in the Svelte shell, as the React shell's `InlineTile`: the target's type icon and
-   * live title in a shell frame (`data-chlorofil-card`), a button that focuses it; a target in a
-   * bin, gone or without a grant shows that state instead, not a button (inlineTile.svelte.ts).
+   * What `ctx.renderTile` renders for a reference token (spec 03-views §1.6): a button with the target's icon and live
+   * title that focuses it; a target in a bin, gone or without a grant shows that state instead, not a button.
    */
   import { inlineTile, inlineTileState } from "@/shell-common/classes";
   import { useInlineTile } from "./inlineTile.svelte";

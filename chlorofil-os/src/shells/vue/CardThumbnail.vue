@@ -1,17 +1,8 @@
 <script setup lang="ts">
 /**
- * A child of the focused card as a tile (spec 02-card-types §1: thumbnail size, from depth), as the
- * React shell's `CardThumbnail`: one bar (decision 181: type icon, subtle number, summary badge,
- * the title, editable in place, the rollup count, the card toolbar on demand), the type's thumbnail
- * view as its body with `ctx.tile` its span and view box (decision 215) and the shell's child icons
- * when the view asks, and the corner resize handle in a grid that allows it (spec 05-shell §1.6).
- * Its box follows its span (`data-tile-span`, `data-tile-size`, decision 211); a card in the
- * multi-selection is `data-selected`. It is the focus target when zooming out of this card (spec
- * 05-shell §2.1). Right-click, Shift+F10 or the ContextMenu key and long-press open its card menu
- * (spec 05-shell §3). It is a drag source while the card may move or copy and a drop target (spec
- * 03-views §4, drag.ts `useTileDrag`): faded while dragged (`data-dragging`), ringed while a drop
- * would nest into it, the trash highlight while a drop would move the card to it, the trash.
- * Leaving, it holds its exit copy (motion.ts).
+ * A child of the focused card as a tile (spec 02-card-types §1): its bar, the type's thumbnail view and the resize
+ * handle. It is a drop target, a drag source while the card may move or copy, and the focus target when zooming out of
+ * this card. Leaving, it holds its exit copy.
  */
 import { computed, type PropType, ref } from "vue";
 import {

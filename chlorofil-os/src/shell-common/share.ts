@@ -1,8 +1,4 @@
-/**
- * The Share dialog's rules (spec 06-persistence-sync §9.3, L4) as every shell draws them: the roles
- * offered, their labels, a principal's name and the `workspace.share.grant` arguments naming it, a
- * refusal in the app's words, and the arguments and result of Create link. Framework-free.
- */
+/** The Share dialog's rules (spec 06-persistence-sync §9.3) as every shell draws them. */
 import { type JsonObject, refusalOfResult, type Role, type ToolResult } from "@/core";
 import type { LinkToken, Principal } from "@/core/browser/shareClient";
 import { fill, resultText, type ShellStrings } from "./strings";
@@ -21,9 +17,7 @@ export function roleLabel(strings: ShellStrings, role: Role): string {
       : strings.roleViewer;
 }
 
-/**
- * A refused share tool call in the app's words: `last-owner` by its Problem type, else its text.
- */
+/** A refused share tool call in the app's words. */
 export function shareRefusedText(strings: ShellStrings, result: ToolResult): string {
   if (refusalOfResult(result)?.params["problem"] === LAST_OWNER) return strings.shareLastOwner;
   return fill(strings.shareFailed, { reason: resultText(strings, result) ?? "" });

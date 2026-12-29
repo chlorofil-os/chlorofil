@@ -1,8 +1,7 @@
 /**
- * The History dialog of a card (spec 07-commands §7.3, decision 162): its history, or its subtree's,
- * read again after every workspace change while started, the latest read winning; and Restore. A
- * change arrives before the call that made it is in the audit log, so the read waits for the next
- * task.
+ * The History dialog of a card, or of its subtree (spec 07-commands §7.3), read again after every workspace change
+ * while started, the latest read winning. A change arrives before the call that made it is in the audit log, so the
+ * read waits for the next task.
  */
 import { type CardId, selectNode } from "@/core";
 import { type Controller, createController, follow, type ShellContext } from "./controller";

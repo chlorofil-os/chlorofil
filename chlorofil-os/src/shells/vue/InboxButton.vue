@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * The bell (spec 05-shell §5.3), as the React shell's `InboxButton`: left of `[⋯]` while the
- * backend offers notifications, the unread count over it (`data-inbox-count`) and in its label; it
- * opens the inbox (`ui.inbox.open`).
+ * The bell (spec 05-shell §5.3), drawn while the backend offers notifications: it opens the inbox, with the unread
+ * count over it and in its label.
  */
 import type { PropType } from "vue";
 import { bellCount } from "@/shell-common/classes";

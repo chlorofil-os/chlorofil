@@ -1,7 +1,6 @@
 /**
- * The member clients behind `workspace.members.*` (spec 07-commands §5.1, decision 316): a
- * workspace's root grants through its adapter's share API (L4), a tenant's members through the
- * directory's tenant operations (L4), and without either the user alone with its role.
+ * The member clients behind `workspace.members.*` (spec 07-commands §5.1): a workspace's root grants through its share
+ * API, a tenant's members through the directory, and without either the user alone.
  */
 import {
   type MemberClient,
@@ -50,13 +49,10 @@ async function ownGrant(share: ShareApi, userId: string): Promise<Grant | undefi
   });
 }
 
-/** No own root grant of `userId` to remove (decision 316). */
+/** No own root grant of `userId` to remove. */
 const NO_GRANT: Refusal = refuse("notMember", "They hold no role of their own on this workspace");
 
-/**
- * The root's grants of a workspace as members (decision 316), through `share` at L4; `self`
- * without it.
- */
+/** The root's grants of a workspace as members, through `share` at L4; `self` without it. */
 export function rootMembers(share: ShareApi | undefined, self: MemberClient): MemberClient {
   if (!share?.available()) return self;
   return {
@@ -75,7 +71,7 @@ export function rootMembers(share: ShareApi | undefined, self: MemberClient): Me
   };
 }
 
-/** A tenant's members (decision 316) through `tenants` at L4; `self` without it. */
+/** A tenant's members through `tenants` at L4; `self` without it. */
 export function tenantMembers(
   tenants: TenantClient | undefined,
   tenantId: TenantId,

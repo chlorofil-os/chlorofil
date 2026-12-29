@@ -1,7 +1,6 @@
 /**
- * Navigation panel tree rules (spec 05-shell §2.3, WAI-ARIA APG tree view, single-select) every
- * shell applies the same way: which row holds the roving tab stop and what a plain key does on a
- * row. What activating a row does is the panel controller's (panelController.ts).
+ * Navigation panel tree rules every shell applies the same way (spec 05-shell §2.3, WAI-ARIA APG tree view): which row
+ * holds the roving tab stop and what a plain key does on a row.
  */
 import {
   type CardId,
@@ -12,10 +11,10 @@ import {
   type TreeRow,
 } from "@/core";
 
-/** The panel container's id (spec 10-shell-conformance §3.4), the toggles' `aria-controls`. */
+/** The panel container's id, the toggles' `aria-controls`. */
 export const NAV_PANEL_ID = "chlorofil-nav-panel";
 
-/** The ids of the three trees (spec 10-shell-conformance §3.4); their headings: `<id>-heading`. */
+/** The ids of the three trees; their headings: `<id>-heading`. */
 export const NAV_TREE_IDS: Readonly<Record<PanelSection, string>> = {
   pinned: "chlorofil-nav-pinned",
   recent: "chlorofil-nav-recent",
@@ -25,10 +24,10 @@ export const NAV_TREE_IDS: Readonly<Record<PanelSection, string>> = {
 /** Marks the panel toggles: a press on one is not "outside" the overlay panel. */
 export const PANEL_TOGGLE_ATTR = "data-panel-toggle";
 
-/** What blocks a hover peek from starting (spec 05-shell §2.3): a modal, a popup menu, a drag. */
+/** What blocks a hover peek from starting: a modal, a popup menu, a drag. */
 export const PEEK_BLOCKERS = '[aria-modal="true"], [data-menu-popup], [data-dragging="true"]';
 
-/** A tree row's left padding in px for its `aria-level` (spec 05-shell §2.3): 12px per level. */
+/** A tree row's left padding in px for its `aria-level`. */
 export function treeRowIndent(level: number): number {
   return 4 + (level - 1) * 12;
 }
@@ -43,8 +42,8 @@ export function binLabel(
 }
 
 /**
- * The row with the tab stop: the last active one, else its nearest shown ancestor (a collapsed
- * branch hides it), else the first row.
+ * The row with the tab stop: the last active one, else its nearest shown ancestor (a collapsed branch hides it), else
+ * the first row.
  */
 export function tabbableRowId(
   rows: readonly TreeRow[],
@@ -61,8 +60,8 @@ export function tabbableRowId(
 }
 
 /**
- * What a plain key (no modifier) does on `row`: move the tab stop (`id` undefined: the key is
- * consumed, nothing moves), expand or collapse a row, or activate one; null = not a tree key.
+ * What a plain key (no modifier) does on a row. A move with `id` undefined: the key is consumed, nothing moves; null =
+ * not a tree key.
  */
 type TreeKeyAction =
   | { readonly kind: "move"; readonly id: CardId | undefined }
@@ -72,11 +71,9 @@ type TreeKeyAction =
   | null;
 
 /**
- * ↑/↓, Home/End move; → expands a collapsed row, else enters its first child row; ← collapses an
- * expanded row (never the root), else goes to the parent; Enter activates; Space activates, or in
- * a multi-selectable tree (the Cards tree, spec 05-shell §2.3, decision 157) toggles the row's
- * selection; a printable character moves to the next row whose title starts with it (type-ahead,
- * wrapping).
+ * → expands a collapsed row, else enters its first child row; ← collapses an expanded row (never the root), else
+ * goes to the parent; Space activates, or in a `multiselect` tree toggles the row's selection; a printable character
+ * moves to the next row whose title starts with it (wrapping).
  */
 export function treeKeyAction(
   rows: readonly TreeRow[],
@@ -120,8 +117,8 @@ export function treeKeyAction(
 }
 
 /**
- * The row Shift+↑/↓ extends the selection to (spec 05-shell §2.3): the previous or next row with
- * the same parent, or undefined at either end of that parent's rows.
+ * The row Shift+↑/↓ extends the selection to: the previous or next row with the same parent, or undefined at either
+ * end of that parent's rows.
  */
 export function siblingRow(
   rows: readonly TreeRow[],

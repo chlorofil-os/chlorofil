@@ -1,8 +1,6 @@
 /**
- * Card watches in every shell (plan decision 103, spec 05-shell §3, §5): the Watch controls of a
- * card (card menu, the Web Components shell's workspace menu, palette), each a `workspace.watch`
- * call with caller `ui`, and the rows of the Notification settings' "Watching" list.
- * Framework-free; the watch state is the backend services' (core/browser/services.ts `WatchesApi`).
+ * Card watches in every shell (spec 05-shell §3, §5): a card's Watch controls, and the rows of the settings'
+ * "Watching" list.
  */
 import {
   type CardNode,
@@ -20,8 +18,8 @@ import type { ShellStrings } from "./strings";
 export const WATCH_TOOL = "workspace.watch";
 
 /**
- * One Watch control: `watch` = "Watch" or "Stop watching", `subtree` = the "Watch subtree"
- * checkbox (checked while the watch covers the subtree; choosing it toggles that).
+ * One Watch control: `watch` = "Watch" or "Stop watching", `subtree` = the "Watch subtree" checkbox (checked while the
+ * watch covers the subtree; choosing it toggles that).
  */
 interface WatchItem {
   readonly key: "watch" | "subtree";
@@ -32,10 +30,9 @@ interface WatchItem {
 }
 
 /**
- * The Watch controls of `node`: none while `workspace.watch` refuses caller `ui` (no backend with
- * feature `notifications`) or the watch list has not been read yet (so "Watch" never shows for a
- * card already watched); "Watch" or "Stop watching" by `watches`; "Watch subtree" on a card with
- * children.
+ * The Watch controls of `node`: none while `workspace.watch` refuses (no backend with notifications) or the watch list
+ * has not been read yet (so "Watch" never shows for a card already watched); "Watch subtree" on a card with children
+ * only.
  */
 export function watchItems(
   registry: CommandRegistry,
@@ -75,10 +72,7 @@ export function watchItems(
   return items;
 }
 
-/**
- * The palette's Watch commands for the focused card (spec 05-shell §7): "Watch" or "Stop watching",
- * and "Watch card and subtree" unless the watch already covers it.
- */
+/** The palette's Watch commands for the focused card; "Watch card and subtree" unless the watch already covers it. */
 export function watchCommands(
   registry: CommandRegistry,
   strings: ShellStrings,
@@ -98,7 +92,6 @@ export function watchCommands(
     }));
 }
 
-/** One row of the "Watching" list. */
 export interface WatchRow {
   readonly id: string;
   readonly cardId: string;
@@ -126,9 +119,9 @@ export function watchRows(watches: WatchState, tree: CardNode, strings: ShellStr
 }
 
 /**
- * A `WatchesApi` that follows the active workspace: every call goes to `current()`
- * (undefined: no watches, an empty state), and a subscriber moves to the new workspace's watches
- * on each `switched` signal, called once then. `put` and `remove` reject without watches.
+ * A `WatchesApi` that follows the active workspace: every call goes to `current()` (undefined: no watches, an empty
+ * state), and a subscriber moves to the new workspace's watches on each `switched` signal, called once then. `put` and
+ * `remove` reject without watches.
  */
 export function followWatches(
   current: () => WatchesApi | undefined,

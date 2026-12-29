@@ -1,6 +1,6 @@
 /**
- * The `canvas` layout (decisions 254–256, spec 05-shell §1.7): its drawn model, and the move handles'
- * behaviour, attached once per frame by event delegation.
+ * The `canvas` layout (spec 05-shell §1.7): its drawn model, and the move handles' behaviour, attached once per frame
+ * by event delegation.
  */
 import {
   CANVAS_MAX,
@@ -35,7 +35,6 @@ const CANVAS_MOVE_ATTR = "data-canvas-move";
 /** How many cells Shift+arrow steps. */
 const CANVAS_BIG_STEP = 4;
 
-/** A canvas tile as drawn: its card and its placement. */
 interface CanvasTile {
   readonly node: CardNode;
   readonly placement: CanvasPlacement;
@@ -49,9 +48,8 @@ interface CanvasModel {
 }
 
 /**
- * The canvas of `nodes` (the container's live non-leaf children, in order) under `options`: each
- * tile's span (core `resolveTileSpan`, no column fit) and placement, and the frame's track counts,
- * the content's extent plus the mount's `maxCols` / `maxRows` (decision 256).
+ * The canvas of `nodes` (the container's live non-leaf children, in order) under `options`. The frame's track counts
+ * are the content's extent plus the mount's `maxCols` / `maxRows`.
  */
 export function canvasModel(
   nodes: readonly CardNode[],
@@ -79,8 +77,8 @@ export function canvasModel(
 }
 
 /**
- * The options a canvas of card `ownerId` draws with: `spec`'s, with `positions` read off the card's
- * data now, as the container's view does not remount its layout for a move (decision 256).
+ * The options a canvas of card `ownerId` draws with: `spec`'s, with `positions` read off the card's data now, as the
+ * container's view does not remount its layout for a move.
  */
 export function canvasOptions(
   state: WorkspaceState,
@@ -116,7 +114,7 @@ export function canvasItemAttrs(placement: CanvasPlacement): Record<string, stri
   };
 }
 
-/** Whether card `id`'s canvas tile shows a move handle: the registry takes its `setPosition`. */
+/** Whether card `id`'s canvas tile shows a move handle. */
 export function canvasMovable(registry: CommandRegistry, id: string): boolean {
   return registry.checkCall(CANVAS_MOVE_TOOL, { cardId: id }, "ui") === true;
 }
@@ -126,10 +124,7 @@ function positionText(strings: ShellStrings, x: number, y: number): string {
   return fill(strings.tilePositionText, { x: x + 1, y: y + 1 });
 }
 
-/**
- * The move handle's attributes: a button named "Move {title}" (`moveTile`), its position as the
- * description, with the arrow shortcuts; never a card drag (`data-no-drag`).
- */
+/** The move handle's attributes: a button with its position as the description; never a card drag (`data-no-drag`). */
 export function canvasHandleAttrs(
   strings: ShellStrings,
   title: string,
@@ -146,7 +141,7 @@ export function canvasHandleAttrs(
   };
 }
 
-/** The cell the arrow `key` steps to from `x`, `y` (`big` with Shift), held at 0–999; or none. */
+/** The cell the arrow `key` steps to from `x`, `y` (`big` with Shift), or none. */
 function stepCanvasCell(
   x: number,
   y: number,
@@ -161,15 +156,14 @@ function stepCanvasCell(
 
 const clampCell = (value: number) => Math.min(CANVAS_MAX, Math.max(0, Math.round(value)));
 
-/** What a canvas needs: the registry its moves call and the strings of the handle's position. */
 interface CanvasDeps {
   readonly registry: CommandRegistry;
   readonly strings: ShellStrings;
 }
 
 /**
- * Wires the move handles inside the canvas `frame` (by delegation, so tiles drawn later count);
- * returns the function that removes the listeners and cancels a running move.
+ * Wires the move handles inside the canvas `frame` (by delegation, so tiles drawn later count); returns the function
+ * that removes the listeners and cancels a running move.
  */
 export function attachCanvas(frame: HTMLElement, deps: CanvasDeps): () => void {
   let move: {

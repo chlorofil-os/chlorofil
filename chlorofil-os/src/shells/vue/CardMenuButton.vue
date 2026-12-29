@@ -1,9 +1,7 @@
 <script setup lang="ts">
 /**
- * `⋮` "Card actions" (spec 05-shell §4.1, §3.1), as the React shell's `CardMenuButton`: a menu
- * button for the card menu (vertical, unlike the workspace menu's `[⋯]`), `data-card-menu-button`
- * its card's id. A click opens the card menu under it, Enter, Space or Down on its first item, Up
- * on the last; pressed again it closes. `aria-expanded` follows the card menu's controller.
+ * `⋮` "Card actions": the menu button of the card menu (spec 05-shell §3.1). Down opens it on its first item, Up on
+ * the last.
  */
 import { computed, type PropType } from "vue";
 import { useControllerSelect } from "@/bindings/vue";

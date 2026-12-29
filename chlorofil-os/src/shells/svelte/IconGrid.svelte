@@ -1,10 +1,7 @@
 <script lang="ts">
   /**
-   * The icons of a thumbnail's children (spec 02-card-types §1, 05-shell §10), what
-   * `ctx.mountChildIcons` renders: the cells that fit the tile (tiles.svelte.ts `useIconGrid`),
-   * each a `CardIconCell`, then "+N more"; or, as the parent's type's `childPreview` says
-   * (decision 189), the `list` rows or the `table` (header Title, Type, Changed) that fit, each a
-   * `PreviewRow`, as the React shell's `CardPreview` (`data-child-preview`).
+   * What `ctx.mountChildIcons` renders: the children that fit a thumbnail as icon cells, `list` rows or a `table`, as
+   * the parent's type says (`childPreview`), then "+N more".
    */
   import type { CardNode, ThumbnailSize, TileBox } from "@/core";
   import {

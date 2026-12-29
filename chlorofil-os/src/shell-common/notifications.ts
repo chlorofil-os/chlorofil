@@ -1,11 +1,6 @@
 /**
- * The notification UI's rules for every shell, framework-free: the inbox model
- * (a store over core's `inboxReducer`, fed by the per-user stream and `GET /me/notifications`),
- * server notifications into the toast stack (`ui.notify` with `source: "server"`), the channel
- * form generated from a connector's `configSchema` (spec 07-commands §10 subset), its validation
- * and the edit form of a listed channel, and the preferences matrix's columns, the connectors a
- * channel can be added from, a channel list refused for access and the quiet hours a change leaves.
- * The shells render them: the inbox panel behind the bell, the Notifications settings dialog.
+ * The notification UI's rules for every shell: the inbox model, server notifications into the toast stack, the channel
+ * forms generated from a connector's `configSchema`, and the preferences matrix.
  */
 import {
   type CommandRegistry,
@@ -50,10 +45,9 @@ export interface InboxModel {
 }
 
 /**
- * The inbox of `api`'s user. While `connect`ed: the first page once the stream opens (and again
- * when a reconnect could not be replayed, `resync`), then the stream's `notification.created` /
- * `.read` / `.deleted`, missed ones replayed on a resumed reconnect; `onCreated` hears each new
- * one. Requests that fail leave the state as it was (warned).
+ * The inbox of `api`'s user. While `connect`ed it reads the first page once the stream opens, and again when a
+ * reconnect could not be replayed; `onCreated` hears each new notification. Requests that fail leave the state as it
+ * was (warned).
  */
 export function createInbox(
   api: NotificationsApi,
@@ -115,10 +109,8 @@ export function createInbox(
 }
 
 /**
- * A server notification as a toast (spec 05-shell §5): `ui.notify` with `source: "server"`, its
- * card only when it is of this workspace and here, its action run as an external caller. The
- * `sync.*` kinds are skipped: the sync layer already shows them as its own toasts (spec
- * 06-persistence-sync §7).
+ * A server notification as a toast (spec 05-shell §5), with its card only when that is of this workspace and here. The
+ * `sync.*` kinds are skipped: the sync layer already shows them as its own toasts.
  */
 export function postServerNotice(
   registry: CommandRegistry,
@@ -152,7 +144,7 @@ export function postServerNotice(
   });
 }
 
-/** The shell's wording of a notification kind: the backend's own kinds, else the kind itself. */
+/** The shell's wording of a notification kind, else the kind itself. */
 export function kindLabel(strings: ShellStrings, kind: string): string {
   return strings.notificationKinds[kind] ?? kind;
 }
@@ -171,10 +163,8 @@ export interface ChannelField {
 }
 
 /**
- * The form of `connector` (spec 07-commands §10 subset): one field per `configSchema` property,
- * labelled by its `title` (else its name), `secretFields` as passwords, `enum` as a select,
- * booleans as checkboxes, numbers as number inputs, `format` email / uri as such. A connector
- * without a schema has no fields.
+ * The form of `connector`: one field per `configSchema` property (spec 07-commands §10 subset). A connector without a
+ * schema has no fields.
  */
 export function channelFields(connector: Connector): ChannelField[] {
   const schema = connector.configSchema as JsonSchema | undefined;
@@ -204,8 +194,8 @@ export function channelFields(connector: Connector): ChannelField[] {
 export type ChannelFormValues = Readonly<Record<string, string | boolean>>;
 
 /**
- * The edit form of a channel of `connector`: its form fields, the `secretFields` optional (the
- * backend never lists them; left empty they keep their value, `ChannelPatch`).
+ * The edit form of a channel of `connector`: its `secretFields` are optional, as the backend never lists them; left
+ * empty they keep their value.
  */
 export function channelEditFields(connector: Connector): ChannelField[] {
   const secrets = new Set(connector.secretFields ?? []);
@@ -214,7 +204,7 @@ export function channelEditFields(connector: Connector): ChannelField[] {
   );
 }
 
-/** The form values of a listed channel's `config`: text per field, booleans for checkboxes. */
+/** The form values of a listed channel's `config`. */
 export function channelValues(
   fields: readonly ChannelField[],
   config: Readonly<Record<string, unknown>>,
@@ -266,10 +256,7 @@ export function channelConfig(
   return out;
 }
 
-/**
- * The form's errors by field (validated against `configSchema` with core's validator, spec
- * 07-commands §10): `required` when a required field is empty, else `invalid`. Empty = valid.
- */
+/** The form's errors by field: `required` when a required field is empty, else `invalid`. Empty = valid. */
 export function channelErrors(
   connector: Connector,
   fields: readonly ChannelField[],
@@ -291,15 +278,13 @@ export function channelErrors(
   return out;
 }
 
-/** A column of the preferences matrix: a channel id and its title. */
+/** A column of the preferences matrix. */
 export interface PreferenceChannel {
   readonly id: string;
   readonly title: string;
 }
 
-/**
- * The matrix columns: the inbox, Web Push when the backend offers it, then the user's channels.
- */
+/** The matrix columns: the inbox, Web Push when the backend offers it, then the user's channels. */
 export function preferenceChannels(
   strings: ShellStrings,
   connectors: readonly Connector[],
@@ -314,9 +299,8 @@ export function preferenceChannels(
 }
 
 /**
- * Reads whether this browser gets Web Push, as the settings open (spec 05-shell §5.3): `set` gets
- * `unavailable` without a `vapid` key or browser support, else `on` or `off`. A read the browser
- * refuses is `unavailable`, its error to `fail`.
+ * Reads whether this browser gets Web Push: `unavailable` without a `vapid` key or browser support. A read the browser
+ * refuses is `unavailable` too, its error to `fail`.
  */
 export async function readPushState(
   vapid: string | null | undefined,
@@ -343,14 +327,14 @@ export function addableConnectors(
   return connectors.filter((c) => c.connect !== "none" && c.targets.includes(target));
 }
 
-/** A refusal that means the caller has no workspace channels to manage (403, 404, 501). */
+/** A refusal that means the caller has no workspace channels to manage. */
 export function channelsRefused(error: unknown): boolean {
   return error instanceof ProblemError && [403, 404, 501].includes(error.problem.status);
 }
 
 /**
- * The settings' draft with its quiet hours changed by `change`: an incomplete one stays, as the
- * inputs show the draft; `preferencesToSave` drops it. The zone defaults to `zone`.
+ * The settings' draft with its quiet hours changed by `change`: an incomplete one stays, as the inputs show the draft;
+ * `preferencesToSave` drops it. The zone defaults to `zone`.
  */
 export function quietHoursDraft(
   prefs: NotificationPreferences,
@@ -369,9 +353,8 @@ export function preferencesToSave(
 }
 
 /**
- * `prefs` with its quiet hours changed by `change`: kept only once start, end and time zone are
- * all set (the contract needs the three), else dropped; the zone defaults to `zone` (the
- * browser's).
+ * `prefs` with its quiet hours changed by `change`: kept only once start, end and time zone are all set (the contract
+ * needs the three), else dropped.
  */
 export function withQuietHours(
   prefs: NotificationPreferences,

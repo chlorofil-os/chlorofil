@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * One control of the runtime field form (spec 03-views §3.4) labelled by its field: a select,
- * checkbox or date commits at once, text and number on Enter or blur; a refusal shows under it.
+ * One control of the runtime field form (spec 03-views §3.4) labelled by its field: a select, checkbox or date commits
+ * at once, text and number on Enter or blur; a refusal shows under it.
  */
 import { computed, type PropType, useId } from "vue";
 import type { CardId } from "@/core";

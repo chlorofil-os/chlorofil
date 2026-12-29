@@ -1,9 +1,7 @@
 /**
- * A table cell's inline editor (spec 03-views §3.2), as the React shell's `CellInput`: a
- * checkbox or a select commits on change, a text or number input on Enter or blur (Escape drops
- * the draft); only a value that differs from the cell's is committed. A checkbox and a select show
- * the cell's value again until the commit changes it, so a refused one leaves nothing behind. Keys
- * and clicks stay in the cell.
+ * A table cell's inline editor (spec 03-views §3.2). Escape drops the draft; only a value that differs from the cell's
+ * is committed. A checkbox and a select show the cell's value again until the commit changes it, so a refused one
+ * leaves nothing behind. Keys and clicks stay in the cell.
  *
  * @jsxImportSource solid-js
  */

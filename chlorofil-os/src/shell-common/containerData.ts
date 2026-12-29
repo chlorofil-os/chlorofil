@@ -1,7 +1,6 @@
 /**
- * The built-in container type's framework-free half (spec 02-card-types §4, decisions 154, 166):
- * its data, the empty-state wording its views share, and `containerDefinition`, the definition
- * without views that the React and the Web Components built-ins complete (decision 177).
+ * The built-in container type's framework-free half (spec 02-card-types §4): its data, and the definition without
+ * views that each shell's built-ins complete.
  */
 import {
   type CardLayoutOptions,
@@ -21,10 +20,9 @@ import { containerActions } from "./containerActions";
 import { numberedTitle } from "./numberedTitle";
 
 /**
- * `container` data (spec 02-card-types §4, decisions 154, 166): the field schemas it gives its
- * children by type (`fieldsFor`), the layout its full view shows them in (`layout`, default
- * `grid`) with its options, and how its thumbnail previews them (`preview`, default `icons`,
- * decision 189); all optional, so `{}` is a container.
+ * `container` data: the field schemas it gives its children by type (`fieldsFor`), its full view's layout (default
+ * `grid`) with its options, and how its thumbnail previews its children (default `icons`); all optional, so `{}` is a
+ * container.
  */
 export type ContainerData = Readonly<{
   fieldsFor?: Readonly<Record<string, ObjectSchema>>;
@@ -33,10 +31,7 @@ export type ContainerData = Readonly<{
   preview?: ChildPreview;
 }>;
 
-/**
- * The layout fields each layout's Settings picker reads (spec 03-views §3): lanes, a date, a start
- * and an end.
- */
+/** The layout fields each layout's Settings picker reads. */
 export const LAYOUT_FIELDS: Readonly<
   Partial<Record<LayoutName, readonly ("by" | "date" | "start" | "end")[]>>
 > = {
@@ -66,20 +61,15 @@ function isContainerData(data: unknown): data is ContainerData {
 }
 
 /**
- * Children's facts rolled up key by key (spec 04-facts-query §1.2, decisions 148, 277, 302): core's
- * `rollUpFacts`, summed by default, by `min` / `max` where a type's `rollupFacts` says so.
+ * Children's facts rolled up key by key (spec 04-facts-query §1.2): summed by default, by `min` / `max` where a type's
+ * `rollupFacts` says so.
  */
 export const sumFacts = rollUpFacts;
 
 /**
- * The built-in `container` without its views (spec 02-card-types §4): the plain card. Holds any
- * type; its full view is the shell's layout of its children
- * (`ctx.mountLayout`, decision 154: grid by default, list, table, board, calendar or timeline,
- * chosen in its Settings view, as is its thumbnail's `preview`, decision 189) and gives its
- * children the runtime fields its data names (`fieldsFor`, decision 166). Its recommended actions
- * (DS §3.9, `containerActions`) exist only while it is empty, so the shell shows them under the
- * empty state and a populated container has no strip. A new one is named "<parent title> <k>",
- * under the root "Card <k>" (spec 02-card-types §6).
+ * The built-in `container` without its views: the plain card. It holds any type. Its recommended actions exist only
+ * while it is empty, so a populated container has no strip. A new one is named "<parent title> <k>", under the root
+ * "Card <k>" (spec 02-card-types §6).
  */
 export const containerDefinition: Omit<CardTypeDef<ContainerData>, "views"> = {
   type: DEFAULT_CARD_TYPE,

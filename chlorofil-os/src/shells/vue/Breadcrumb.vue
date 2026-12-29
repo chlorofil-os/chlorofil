@@ -1,14 +1,8 @@
 <script setup lang="ts">
 /**
- * The card path (spec 05-shell §2.2, 10-shell-conformance §3.4 "Card path"), as the React shell's
- * `WorkspaceBreadcrumb`: root .. current, ancestors as buttons (`data-crumb`), the current card as
- * text (`aria-current="page"`), with `chrome.crumbTrail` the forward trail after it dimmed. Every
- * separator is a crumb menu of the preceding card's children (`CrumbMenu`); folded ancestors sit in
- * a `…` menu of the hidden path. Never wraps; what is shown and folded is crumbs.ts
- * `useBreadcrumb`'s. A crumb navigates as a zoom. The browser keeps its own context menu here.
- * Each crumb is a drop target that appends the dropped card to its card (spec 03-views §4), ringed
- * while it would; every crumb but the current one is spring-loaded: a card drag resting on it
- * zooms there (decision 192).
+ * The card path (spec 05-shell §2.2): the ancestors, the current card and the forward trail. Every separator is a
+ * crumb menu of the preceding card's children; folded ancestors sit in a `…` menu. The browser keeps its own context
+ * menu here. Each crumb is a drop target, and all but the current one zoom to their card while a drag rests on them.
  */
 import { type PropType, ref } from "vue";
 import { cn } from "@/lib/cn";

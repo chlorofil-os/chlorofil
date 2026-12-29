@@ -1,7 +1,4 @@
-/**
- * The Markdown export (spec 06-persistence-sync §3) behind `workspace.export.markdown`: the whole
- * workspace as one outline, trash and templates left out. Pure.
- */
+/** The Markdown export behind `workspace.export.markdown` (spec 06-persistence-sync §3). Pure. */
 import {
   type CardId,
   type CardNode,
@@ -33,11 +30,9 @@ const oneLine = (text: string) => text.replace(/\s*\n\s*/g, " ").trim();
 const escape = (text: string) => text.replace(/([[\]\\])/g, "\\$1").replace(/^#/, "\\#");
 
 /**
- * The workspace `tree` as Markdown: each card a heading at its depth (the root `#`; past depth 6,
- * nested list items), then its `describe(data)` text; a link card is a Markdown link to its
- * target's heading (plain text when the target is no heading or not exported). The trash, the
- * templates card and everything in them, and archived cards, are left out. Headings get
- * GitHub-style anchors, a repeated one `-1`, `-2`, ….
+ * The workspace `tree` as Markdown: each card a heading at its depth, then its text; a link card is a link to its
+ * target's heading (plain text when the target is no heading or not exported). The trash, the templates card and
+ * everything in them, and archived cards, are left out. Repeated anchors get GitHub's `-1`, `-2`, ….
  */
 export function workspaceMarkdown(tree: CardNode): string {
   const skipped = (node: CardNode) => node.type === TRASH_TYPE || node.type === TEMPLATES_TYPE;

@@ -1,7 +1,5 @@
 /**
- * `list` rows and leaf rows (spec 03-views §3.1, decision 156), as the React shell's
- * `LayoutRows`: one `LayoutRow` per item in a multi-selectable listbox named by the layout's
- * owner (spec 03-views §3.3).
+ * `list` rows and leaf rows in a multi-selectable listbox named by the layout's owner.
  *
  * @jsxImportSource solid-js
  */

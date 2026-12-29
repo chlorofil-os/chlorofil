@@ -1,10 +1,6 @@
 /**
- * The `board` layout (spec 03-views §3.1, §3.2), as the React shell's `LayoutBoard`: a lane
- * (`data-lane`) per value of `by` (the `lanes` order, else the values found), the cards without
- * one in "None", each heading with its count; each item a thumbnail tile one column wide
- * (decision 211), as many rows as the board gives it. Dropping a tile on another lane calls its
- * type's `dropAction` with `{ value }` (no-drop while `checkCall` refuses, layouts.ts
- * `useLayoutDrop`); a refusal at the call leaves the card where it was and posts a notice.
+ * The `board` layout (spec 03-views §3.1): a lane per value of `by`, each item a thumbnail one column wide. Dropping a
+ * tile on another lane calls its type's `dropAction`; a refused call leaves the card where it was and posts a notice.
  * Reordering within a lane is not offered.
  *
  * @jsxImportSource solid-js

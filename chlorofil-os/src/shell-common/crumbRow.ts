@@ -80,10 +80,7 @@ export function hiddenCrumbEntries(
   }));
 }
 
-/**
- * A crumb menu's entries: the owner's children in child order with their type icons, the one on the
- * path current; read from the state when the menu opens.
- */
+/** A crumb menu's entries: the owner's children, read from the state when the menu opens. */
 export function crumbMenuEntries(
   { context, actions }: Navigator,
   { owner, onPath }: CrumbOwner,

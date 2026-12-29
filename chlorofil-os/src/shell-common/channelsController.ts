@@ -1,7 +1,6 @@
 /**
- * The channel lists of the Notifications settings (spec 05-shell §5, decision 126): one target's
- * channels with Send test and Remove, and the forms that edit a listed channel and add one,
- * generated from its connector's `configSchema` and validated before they are sent.
+ * The channel lists of the Notifications settings (spec 05-shell §5): one target's channels, and the forms that edit a
+ * listed channel and add one.
  */
 import { channelsReturnUrl } from "@/core/browser/history";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";
@@ -46,7 +45,7 @@ interface ChannelSectionOptions {
   readonly strings: ShellStrings;
   readonly target: ChannelTarget;
   readonly connectors: readonly Connector[];
-  /** A list refused for access (403, 404, 501) hides the section instead of failing. */
+  /** A list refused for access hides the section instead of failing. */
   readonly optional: boolean;
   readonly onList?: ((channels: readonly Channel[]) => void) | undefined;
   readonly onStatus: (status: string) => void;

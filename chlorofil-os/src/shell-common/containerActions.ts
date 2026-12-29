@@ -19,12 +19,8 @@ const add = (label: string, icon: string, type: string): RecommendedAction => ({
 });
 
 /**
- * The container's recommended actions (DS §3.9) worded by `strings`, only while it is empty: on
- * the root `addCard`, `addNote`, `importWorkspace` (the file picker, then a confirmation, spec
- * 02-card-types §1, spec 06-persistence-sync §3); elsewhere `addCard`, `addNote` and, while the
- * link type is registered, `linkExisting` (spec 04-facts-query §6), which opens the card picker for
- * a link under this card. Plain data: `onClick` runs with the view's `ctx` and returns
- * `ctx.addChild`'s refusal, which the shell shows; `tool` is a registry call the shell makes.
+ * The container's recommended actions worded by `strings`, only while it is empty. `onClick` returns `ctx.addChild`'s
+ * refusal, which the shell shows; `tool` is a registry call the shell makes.
  */
 export function wordedContainerActions(
   strings: ShellStrings,

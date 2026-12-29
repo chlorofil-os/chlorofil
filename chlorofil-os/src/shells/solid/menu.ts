@@ -1,4 +1,4 @@
-/** Solid bindings for the menus and menu buttons; the rules are shell-common/menuSession.ts. */
+/** Solid bindings for the menus and menu buttons; the rules are menuSession.ts's. */
 import { type Accessor, createMemo, onCleanup, onMount } from "solid-js";
 import { useControllerSelect } from "@/bindings/solid";
 import type { Stop } from "@/shell-common/controller";
@@ -11,7 +11,6 @@ import {
 } from "@/shell-common/menuSession";
 import { captureExit } from "@/shell-common/overlays";
 
-/** What `useMenu` gives the component. */
 interface MenuState extends MenuSession {
   /** The key of the item whose submenu is open. */
   readonly submenu: Accessor<string | null>;
@@ -19,9 +18,9 @@ interface MenuState extends MenuSession {
 }
 
 /**
- * The menu open on `popup` while the component is mounted; it leaves an exit copy. `source` is
- * taken once (an owner re-keys a menu whose anchor changes): closing clears the state an owner
- * draws the menu from before focus returns, so its props may be gone by then.
+ * The menu open on `popup` while the component is mounted; it leaves an exit copy. `source` is taken once (an owner
+ * re-keys a menu whose anchor changes): closing clears the state an owner draws the menu from before focus returns, so
+ * its props may be gone by then.
  */
 export function useMenu(source: MenuSource, popup: () => HTMLElement | undefined): MenuState {
   const session = createMenuSession(() => source, popup);
@@ -43,7 +42,6 @@ export function useMenu(source: MenuSource, popup: () => HTMLElement | undefined
   return { ...session, submenu, open: createMemo(() => session.submenuOf(submenu())) };
 }
 
-/** What a menu button's state gives its component. */
 export interface MenuButtonState extends MenuButtonController {
   /** The opened menu's initial focus, or null while it is closed. */
   readonly open: Accessor<"first" | "last" | null>;
@@ -53,7 +51,6 @@ export interface MenuButtonState extends MenuButtonController {
   readonly aria: Accessor<Record<string, string | undefined>>;
 }
 
-/** A menu button (shell-common/menuSession.ts `createMenuButton`). */
 export function useMenuButton(activate?: () => boolean): MenuButtonState {
   const button = createMenuButton(activate);
   return {

@@ -1,8 +1,6 @@
 /**
- * Export and import tools (spec 07-commands §5, 06-persistence-sync §3): the JSON export and
- * import, and the Markdown export. The exports return files (`ToolFile`, decision 167), which the
- * shell downloads for a `ui` call (`downloadFileResults`); they and the import need the shell (the
- * persistence loop, a file picker), so the shell registers them.
+ * Export and import tools (spec 06-persistence-sync §3). The exports return files, which the shell downloads for a
+ * `ui` call; they and the import need the shell (the persistence loop, a file picker), so the shell registers them.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import { isPlainObject } from "@/core/jsonSchema";
@@ -22,31 +20,23 @@ import { invalidImport, refuse } from "@/core/refusal";
 import { commit, DESTRUCTIVE, NO_ARGS, READ_ONLY } from "@/core/tools/common";
 import { workspaceMarkdown } from "./markdown";
 
-/** What the export and import tools need from the shell (spec 06-persistence-sync §3). */
 interface TransferToolHooks {
   /** Starts the shell's import (file picker, checks, confirmation); false when it has none. */
   readonly openImport: () => boolean;
-  /**
-   * Writes pending saves now (spec 06-persistence-sync §1.1: before an export and before an
-   * import).
-   */
+  /** Writes pending saves now, before an export and before an import. */
   readonly flush: () => void;
   /** Right after: the audit log of the replaced workspace is voided (no undo across an import). */
   readonly replaced: () => void;
   /**
-   * With more than one workspace (decision 108): imports the tree as a new
-   * workspace and opens it, `into: "new"`, the default then.
+   * With more than one workspace: imports the tree as a new workspace and opens it, `into: "new"`, the default then.
    */
   readonly importAsNew?: (tree: CardNode) => Promise<void>;
-  /**
-   * The types a new workspace's root may have (decision 298); absent: the open workspace's.
-   */
+  /** The types a new workspace's root may have; absent: the open workspace's. */
   readonly rootTypes?: readonly string[];
 }
 
 /**
- * An import file checked against `rootTypes`, the types its root may have (`parseExportFile`): with
- * another, the refusal names the first.
+ * An import file checked against `rootTypes`, the types its root may have: with another, the refusal names the first.
  */
 export function parseImport(file: unknown, rootTypes: readonly string[]): ImportResult {
   const tree = isPlainObject(file) ? file["tree"] : undefined;
@@ -56,8 +46,8 @@ export function parseImport(file: unknown, rootTypes: readonly string[]): Import
 }
 
 /**
- * Any JSON value: the shape is `canCall`'s check (`parseExportFile`), so a file that is not an
- * object is refused as `invalidImport` like any other invalid export, not as invalid arguments.
+ * Any JSON value: the shape is `canCall`'s check (`parseExportFile`), so a file that is not an object is refused as
+ * `invalidImport` like any other invalid export, not as invalid arguments.
  */
 const EXPORT_FILE = {
   description:
@@ -65,9 +55,8 @@ const EXPORT_FILE = {
 } as const;
 
 /**
- * `node` with every assistant-channel card's (`assistant: true`) data reset to its type's default,
- * as `workspace.card.create` does for a caller other than `ui`: a planted conversation would reach
- * the model as the user's own turns (spec 08-assistant §6).
+ * `node` with every assistant card's data reset to its type's default, as `workspace.card.create` does for a caller
+ * other than `ui`: a planted conversation would reach the model as the user's own turns (spec 08-assistant §6).
  */
 function withoutConversations(node: CardNode): CardNode {
   const def = getCardType(node.type);
@@ -79,12 +68,9 @@ function withoutConversations(node: CardNode): CardNode {
 }
 
 /**
- * Registers `workspace.export` and `workspace.import` (spec 07-commands §5, 06-persistence-sync
- * §3); returns their unregister function. Import replaces the whole workspace (no merge) and starts
- * it with fresh UI state (`importedUi`), or with more than one workspace adds it as a new one
- * (`importAsNew`, whose export file names carry the workspace's title); a `ui` caller without
- * `file` opens the shell's import instead. A caller other than `ui` imports assistant cards with
- * empty conversations (`withoutConversations`).
+ * Registers the export and import tools; returns their unregister function. Import replaces the whole workspace (no
+ * merge) with fresh UI state, or with `importAsNew` adds it as a new one; a `ui` caller without `file` opens the
+ * shell's import instead.
  */
 export function registerTransferTools(
   registry: CommandRegistry,
@@ -145,9 +131,7 @@ export function registerTransferTools(
       },
       annotations: DESTRUCTIVE,
       exposedTo: ["ui", "assistant"],
-      /**
-       * An imported tree is gated like a created card (`assistant.htmlApps`, spec 08-assistant §4).
-       */
+      /** An imported tree is gated like a created card (`assistant.htmlApps`, spec 08-assistant §4). */
       canCall: ({ file, into }, env) => {
         if (file === undefined) {
           const reason = "Invalid arguments: file is required";

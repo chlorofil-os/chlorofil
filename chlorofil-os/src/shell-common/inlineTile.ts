@@ -1,7 +1,5 @@
 /**
- * The text of a reference token's inline tile (spec 03-views §1.6, decision 168) that does not
- * resolve: "In trash", "Target deleted" or "No access" in the shell's wording; the target's title
- * when it does. Framework-free; each shell draws the tile.
+ * The text of a reference token's inline tile (spec 03-views §1.6): the target's title, or why it does not resolve.
  */
 import type { RefRead } from "@/core";
 import type { ShellStrings } from "./strings";

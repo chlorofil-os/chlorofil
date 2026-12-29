@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The card picker's dialog (spec 05-shell §4.5, §4.9; pickerController.ts): a Move / Copy radio
- * group (none in link mode), a filter field (APG combobox) and the list of cards.
+ * The card picker's dialog (spec 05-shell §4.5): a Move / Copy radio group (none in link mode), a filter field (APG
+ * combobox) and the list of cards.
  */
 import { nextTick, type PropType, ref, useId } from "vue";
 import { useControllerSnapshot, useControllerStart } from "@/bindings/vue";

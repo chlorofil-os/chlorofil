@@ -1,4 +1,4 @@
-/** The page of a shell that renders into the document, for its model (shellModel.ts `ShellPage`). */
+/** The page of a shell that renders into the document, for its model (`ShellPage`). */
 import type { CardId } from "@/core";
 import { createThemeSync } from "@/core/browser/theme";
 import { nothingFocused } from "@/lib/dom";
@@ -22,8 +22,8 @@ function focusFirst(selector: string): boolean {
 }
 
 /**
- * The page of one shell: its framework renders a stage change in `apply` and a hash change's focus
- * in `show`. After a delete, focus goes to a sibling's tile, or its icon in an `icons` layout.
+ * The page of one shell: its framework renders a stage change in `apply` and a hash change's focus in `show`. After a
+ * delete, focus goes to a sibling's tile, or its icon in an `icons` layout.
  */
 export function documentPage({
   apply,

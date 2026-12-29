@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * The import's confirmation (spec 06-persistence-sync §3), as the React shell's `ImportDialog`:
- * with one workspace a confirmation replacing it; with more than one (decision 108) Cancel,
- * "Replace current workspace" and "Import as new workspace". `confirm` carries where it goes.
+ * The import's confirmation (spec 06-persistence-sync §3); with more than one workspace it asks where the file goes,
+ * which `confirm` carries.
  */
 import { computed, type PropType, useId } from "vue";
 import { importConfirm, type PendingImport } from "@/shell-common/dialogs";

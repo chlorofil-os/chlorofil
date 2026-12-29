@@ -1,4 +1,4 @@
-/** Tile resize handles (spec 05-shell §1.6, DS §2.4.2): one behaviour every shell attaches. */
+/** Tile resize handles (spec 05-shell §1.6): one behaviour every shell attaches. */
 import {
   type CardNode,
   clampTileSpan,
@@ -35,9 +35,8 @@ interface TileGeometry {
 }
 
 /**
- * Whether `node`'s tile in `grid` shows a resize handle: in a tile grid, `tiles.resize.handle` on,
- * its type not `resizable: false`, the grid honouring spans, and `accepts` (the registry's check of
- * `workspace.card.setTile {cardId}`) true, so a locked card or bin item has none.
+ * Whether `node`'s tile in `grid` shows a resize handle. `accepts` is the registry's check of `workspace.card.setTile`,
+ * so a locked card or bin item has none.
  */
 export function tileHandleShown(
   tiles: TileConfig,
@@ -51,7 +50,7 @@ export function tileHandleShown(
   return accepts({ cardId: node.id });
 }
 
-/** The limits `node`'s tile is resized within in `grid` (core `tileLimits`). */
+/** The limits `node`'s tile is resized within in `grid`. */
 export function tileResizeLimits(
   tiles: TileConfig,
   node: CardNode,
@@ -60,10 +59,7 @@ export function tileResizeLimits(
   return tileLimits(getCardType(node.type), tiles, grid);
 }
 
-/**
- * `limits` held to a grid of `columns` tracks: the largest and smallest column count at most
- * `columns`, the `allowed` spans that fit (none fitting drops the list).
- */
+/** `limits` held to a grid of `columns` tracks; when none of the `allowed` spans fit, the list is dropped. */
 function limitsWithin(limits: ResolvedTileLimits, columns: number | undefined): ResolvedTileLimits {
   if (columns === undefined || !Number.isFinite(columns)) return limits;
   const fit = Math.max(1, Math.floor(columns));
@@ -73,7 +69,7 @@ function limitsWithin(limits: ResolvedTileLimits, columns: number | undefined): 
   return { min, max, ...(allowed && allowed.length > 0 ? { allowed } : {}) };
 }
 
-/** The box of `span` on `geometry`: c·column + (c−1)·gap wide, r·row + (r−1)·gap high. */
+/** The box of `span` on `geometry`. */
 function spanBox(span: TileSpan, geometry: TileGeometry): { width: number; height: number } {
   return {
     width: span.cols * geometry.column + (span.cols - 1) * geometry.columnGap,
@@ -81,10 +77,7 @@ function spanBox(span: TileSpan, geometry: TileGeometry): { width: number; heigh
   };
 }
 
-/**
- * The span a box of `width` × `height` px snaps to on `geometry`: the nearest whole tracks (at
- * least 1), held within `limits` (core `clampTileSpan`, the nearest allowed span with a list).
- */
+/** The span a box of `width` × `height` px snaps to on `geometry`: the nearest whole tracks, held within `limits`. */
 function snapTileSpan(
   width: number,
   height: number,
@@ -111,9 +104,8 @@ export const ARROW_STEPS: Readonly<Partial<Record<string, readonly [number, numb
 };
 
 /**
- * The span Shift+`key` asks for from `span`: ←/→ one column less or more, ↑/↓ one row; within
- * `limits` (with an `allowed` list, the nearest allowed span that way, else `span`); undefined for
- * any other key.
+ * The span Shift+`key` asks for from `span`, within `limits` (with an `allowed` list, the nearest allowed span that
+ * way, else `span`); undefined for any other key.
  */
 function stepTileSpan(
   span: TileSpan,
@@ -145,8 +137,7 @@ function tileSpanLabel(span: TileSpan): string {
 }
 
 /**
- * The handle's attributes: with `keys` a focusable `slider` named "Resize A", its value text
- * "2 by 1" and its column range, with the Shift+arrow shortcuts; without, pointer only (out of the
+ * The handle's attributes: with `keys` a focusable `slider` over the column range; without, pointer only (out of the
  * tab order and the accessibility tree).
  */
 export function tileHandleAttrs(
@@ -173,8 +164,8 @@ export function tileHandleAttrs(
 const tileGridElementOf = (el: Element) => closestAcross(el, "[data-tile-grid]");
 
 /**
- * The tracks `grid` draws: its first column track, its auto row and its gaps, from its computed
- * style (whatever unit the page set them in); the DS fallbacks where one does not parse.
+ * The tracks `grid` draws, from its computed style (whatever unit the page set them in); the defaults where one does
+ * not parse.
  */
 export function gridGeometryOf(grid: Element | null): TileGeometry {
   const fallback = {
@@ -203,7 +194,7 @@ export interface TileResizeOptions {
   readonly frame: () => HTMLElement | null;
   /** The span the tile draws at now. */
   readonly span: () => TileSpan;
-  /** The limits it is resized within (`tileResizeLimits`). */
+  /** The limits it is resized within. */
   readonly limits: () => ResolvedTileLimits;
   /** Whether Shift+arrows step it (`tiles.resize.keys`). */
   readonly keys: () => boolean;
@@ -213,7 +204,7 @@ export interface TileResizeOptions {
   readonly valueText: (span: TileSpan) => string;
 }
 
-/** The dashed outline layer of a drag: a manual popover in the top layer, with its label. */
+/** The dashed outline layer of a drag, with its label. */
 function outlineLayer(handle: HTMLElement): { layer: HTMLElement; label: HTMLElement } {
   const doc = handle.ownerDocument;
   const layer = doc.createElement("span");
@@ -227,8 +218,8 @@ function outlineLayer(handle: HTMLElement): { layer: HTMLElement; label: HTMLEle
 }
 
 /**
- * Wires `handle` (inside the tile frame) for pointer and key resizing; returns the function that
- * removes the listeners (and a running drag's outline).
+ * Wires `handle` (inside the tile frame) for pointer and key resizing; returns the function that removes the listeners
+ * (and a running drag's outline).
  */
 export function attachTileResize(handle: HTMLElement, options: TileResizeOptions): () => void {
   let drag: {

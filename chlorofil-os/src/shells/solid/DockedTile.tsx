@@ -1,12 +1,7 @@
 /**
- * The docked card's tile in its parent's grid (spec 05-shell §1.4, 10-shell-conformance §3.3),
- * as the React shell's `DockedTile`: a placeholder (`data-docked-tile`), never a second live
- * view. Its frame keeps the thumbnail's span and its one bar (number and title, not editable,
- * the `⋮`); the body (dimmed, a "Docked" badge) is the "Show in dock" button,
- * `workspace.nav.focus` on the docked card, which moves keyboard focus into the dock.
- * Right-click, Shift+F10 or the ContextMenu key and long-press open its card menu, which offers
- * Undock. It is a drop target, never a drag source (spec 03-views §4, plan decision 94): ringed
- * while a drop would nest into the docked card. Leaving, it holds its exit copy (motion.ts).
+ * The docked card's tile in its parent's grid (spec 05-shell §1.4): a placeholder, never a second live view. Its body
+ * is the "Show in dock" button, which moves keyboard focus into the dock. It is a drop target, never a drag source.
+ * Leaving, it holds its exit copy.
  *
  * @jsxImportSource solid-js
  */
