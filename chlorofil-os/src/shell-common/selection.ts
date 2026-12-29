@@ -1,10 +1,4 @@
-/**
- * Selection and bulk rules (spec 03-views §3.3, 05-shell §2.3, §4.10, decision 157) every shell
- * applies the same way: what a Ctrl/Cmd-click, Shift-click, Space or Shift+Arrow does to the
- * selection of one layout or panel parent, and the bulk bar's and bulk menu's items (Move to…,
- * Duplicate, Delete, the `batch` actions every selected card's type declares, Clear), each one
- * registry call with the id list. Framework-free.
- */
+/** Selection and bulk rules every shell applies the same way (spec 03-views §3.3, 05-shell §4.10). */
 import {
   actionToolName,
   type CardId,
@@ -22,14 +16,13 @@ import { deleteToolFor, toolReason } from "./controls";
 import { fill, type ShellStrings } from "./strings";
 import type { PickerRequest } from "./tools/ui";
 
-/** How a pointer press or key changes the selection (spec 03-views §3.3). */
+/** How a pointer press or key changes the selection. */
 export type SelectGesture = "toggle" | "range";
 
 /**
- * The selection after `gesture` on `id` among `ordered` (the layout's or parent's items in display
- * order): `toggle` adds or removes it (Ctrl/Cmd-click, Space); `range` selects from the anchor (the
- * last selected, else `id`) to `id` in display order, keeping the rest (Shift-click,
- * Shift+Arrow). The selection never mixes parents: one from another set is replaced.
+ * The selection after `gesture` on `id` among `ordered` (the layout's or parent's items in display order): `toggle`
+ * adds or removes it; `range` selects from the anchor (the last selected, else `id`) to `id`, keeping the rest. The
+ * selection never mixes parents: one from another set is replaced.
  */
 export function selectionAfter(
   current: readonly CardId[],
@@ -51,9 +44,7 @@ export function selectionAfter(
   return [...own.filter((c) => !span.includes(c)), ...ordered2];
 }
 
-/**
- * One bulk item: `disabledReason` set = disabled for now (any card's refusal, spec 05-shell §4.10).
- */
+/** One bulk item; with `disabledReason` set it is disabled for now (any card's refusal). */
 export interface BulkItem {
   readonly key: string;
   readonly label: string;
@@ -69,10 +60,7 @@ interface BulkActions {
   readonly openPicker: (request: PickerRequest) => void;
 }
 
-/**
- * The `batch` actions offered for `ids` (spec 05-shell §4.10): those of their type when every card
- * is of one type, each a `card.<type>.<name>` call with `cardIds`.
- */
+/** The `batch` actions offered for `ids`: those of their type when every card is of one type. */
 function batchItems(
   registry: CommandRegistry,
   strings: ShellStrings,
@@ -101,11 +89,8 @@ function batchItems(
 }
 
 /**
- * The bulk bar's and bulk menu's items for `ids` (spec 03-views §3.3, 05-shell §4.10): Move to…
- * (the picker with the list), Duplicate, Archive (under an archive owner, §4.7), Delete
- * (`workspace.card.trash` with a trash, else `workspace.card.delete`), the `batch` actions every
- * selected card's type declares, Clear. Each is one call with `cardIds`; any card's refusal
- * disables the item with its reason.
+ * The bulk bar's and bulk menu's items for `ids` (spec 05-shell §4.10). Each is one call with `cardIds`; any card's
+ * refusal disables the item with its reason.
  */
 export function bulkItems(
   registry: CommandRegistry,
@@ -167,29 +152,23 @@ export function bulkItems(
   ];
 }
 
-/** "3 selected" (spec 05-shell §4.10 `selectedCount`). */
+/** "3 selected". */
 export function selectedText(strings: ShellStrings, n: number): string {
   return fill(strings.selectedCount, { n });
 }
 
-/**
- * Whether card `id` is in the multi-selection (`ui.selection`): its tile, wherever drawn, is marked
- * `data-selected` (spec 03-views §3.3, decision 201).
- */
+/** Whether card `id` is in the multi-selection: its tile, wherever drawn, is marked `data-selected`. */
 export function inSelection(state: WorkspaceState, id: CardId): boolean {
   return state.ui.selection?.includes(id) ?? false;
 }
 
-/** Whether the card menu of `id` is the bulk menu: a selection of more than one includes it. */
+/** The selection when the card menu of `id` is the bulk menu: more than one card, `id` among them. */
 export function bulkMenuFor(state: WorkspaceState, id: CardId): readonly CardId[] | undefined {
   const selection = state.ui.selection ?? [];
   return selection.length > 1 && selection.includes(id) ? selection : undefined;
 }
 
-/**
- * The selection after `gesture` on the Cards tree row of `id` (spec 05-shell §2.3): among the shown
- * rows of the same parent, as `selectionAfter`.
- */
+/** The selection after `gesture` on the Cards tree row of `id`: among the shown rows of the same parent. */
 export function treeSelection(
   state: WorkspaceState,
   rows: readonly {
@@ -205,11 +184,9 @@ export function treeSelection(
 }
 
 /**
- * The layout item a click went to (spec 03-views §3.3, decision 201): the innermost element of the
- * event's composed `path` inside the layout `root` whose `data-layout-item` or
- * `data-chlorofil-card` is one of `ordered` — a row, a grid or board tile (through its shadow
- * root in the Web Components shell), a calendar item or a timeline bar. A card nested in a tile
- * (its icon grid) is not an item, so the tile is.
+ * The layout item a click went to: the innermost element of the event's composed `path` inside the layout `root` that
+ * is one of `ordered` (a tile through its shadow root in the Web Components shell). A card nested in a tile (its icon
+ * grid) is not an item, so the tile is.
  */
 export function layoutItemAt(
   path: readonly EventTarget[],
@@ -226,9 +203,7 @@ export function layoutItemAt(
   return undefined;
 }
 
-/**
- * Sets the selection to `ids` (`ui.selection.set`), or clears it (`ui.selection.clear`) for none.
- */
+/** Sets the selection to `ids`, or clears it for none. */
 export function applySelection(registry: CommandRegistry, ids: readonly CardId[]): void {
   if (ids.length === 0) void registry.callTool("ui.selection.clear", {}, "ui");
   else void registry.callTool("ui.selection.set", { cardIds: [...ids] }, "ui");

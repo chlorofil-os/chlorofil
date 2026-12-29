@@ -38,8 +38,8 @@ export type LoadedView<C> = CardView<C> | "loading" | Error | undefined;
 
 export interface LazyViewController<C> extends Controller<LoadedView<C>> {
   /**
-   * Shows the view `lazy` names, loaded once per loader and shared by every card of the type; a
-   * failed load is reported as the view failure of `card()`, and loads again with the next call.
+   * Shows the view `lazy` names, loaded once per loader and shared by every card of the type; a failed load is reported
+   * as the view failure of `card()`, and loads again with the next call.
    */
   readonly follow: (
     lazy: Lazy<CardView<C>> | undefined,
@@ -94,14 +94,14 @@ export interface Portal<T> {
   readonly what: T;
 }
 
-/** An open `ctx.confirm`: its key, request and the function that answers it. */
+/** An open `ctx.confirm`. */
 interface ConfirmAsk {
   readonly key: number;
   readonly request: ConfirmOptions;
   readonly answer: (yes: boolean) => void;
 }
 
-/** An open `ctx.pick`: its key, anchor, options and the function that answers it. */
+/** An open `ctx.pick`. */
 interface PickAsk {
   readonly key: number;
   readonly anchor: HTMLElement;
@@ -128,7 +128,7 @@ export interface ViewHostSnapshot {
 interface ViewHostOptions {
   /** Full size: the type's recommended actions are read from the view's context. */
   readonly recommended?: boolean | undefined;
-  /** The view failed (rule 5). */
+  /** The view failed. */
   readonly onError: (error: unknown) => void;
   /** Draws the fields form itself; default: `forms`. */
   readonly mountFields?: (el: HTMLElement, id: CardId) => Disposable;
@@ -143,7 +143,7 @@ interface ViewHostMount<S extends HostSize> {
 }
 
 export interface ViewHostController extends Controller<ViewHostSnapshot> {
-  /** A thumbnail in a tile frame: its resolved span (decision 215), before the mount and after. */
+  /** A thumbnail in a tile frame: its resolved span, before the mount and after. */
   readonly setSpan: (span: TileSpan) => void;
   /** Mounts a view (`mountCardView`); returns the stop. */
   readonly mount: <S extends HostSize>(mount: ViewHostMount<S>) => Stop;
@@ -152,9 +152,8 @@ export interface ViewHostController extends Controller<ViewHostSnapshot> {
 let keys = 0;
 
 /**
- * The host of one card's view: `ctx.mountLayout`, `ctx.renderTile`, `ctx.mountFields` and
- * `ctx.mountChildIcons` add the handed element to the snapshot until the view lets it go;
- * `ctx.confirm` and `ctx.pick` (spec 03-views §1.7) are its open prompts.
+ * The host of one card's view: what the view mounts through its context is in the snapshot until the view lets it go;
+ * `ctx.confirm` and `ctx.pick` are its open prompts.
  */
 export function createViewHost(shell: ViewShell, options: ViewHostOptions): ViewHostController {
   const { controller, state } = createController<ViewHostSnapshot>({
@@ -251,7 +250,6 @@ export function createViewHost(shell: ViewShell, options: ViewHostOptions): View
   };
 }
 
-/** Whether two tile boxes have the same span and size. */
 export function sameTileBox(a: TileBox | undefined, b: TileBox | undefined): boolean {
   return (
     a === b ||
@@ -264,7 +262,7 @@ export function sameTileBox(a: TileBox | undefined, b: TileBox | undefined): boo
   );
 }
 
-/** The recommended actions of a full view (DS §3.9) and where they go. */
+/** The recommended actions of a full view and where they go. */
 export interface RecommendedReader {
   readonly actions: () => readonly RecommendedAction[];
   readonly placement: () => "empty" | "strip" | null;

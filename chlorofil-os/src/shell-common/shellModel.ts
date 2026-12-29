@@ -1,7 +1,6 @@
 /**
- * The model of a shell (decisions 222, 240): what every shell renders from, built once per boot. The
- * framework's part is the page (`ShellPage`); there are no shell rules here, those are the
- * controllers' and core's.
+ * The model of a shell: what every shell renders from, built once per boot. The framework's part is the page
+ * (`ShellPage`). There are no shell rules here; those are the controllers' and core's.
  */
 import { assistantFiles } from "./assistantFiles";
 import {
@@ -66,14 +65,11 @@ import type { WatchesApi } from "@/core/browser/services";
 
 /** The shell options a shell renders with, besides the boot's. */
 export interface ShellModelOptions extends ShellOptions, AppHostOptions {
-  /** Where assistant cards get their model provider (spec 08-assistant §5). */
+  /** Where assistant cards get their model provider. */
   readonly assistant: AssistantSource;
-  /** The mount's page holds (spec 05-shell §1.5). */
+  /** The mount's page holds. */
   readonly holds: PageHolds;
-  /**
-   * SVG markup for an icon name (spec 09-architecture §5), in a shell that bundles no icon library;
-   * a name it does not resolve shows a glyph.
-   */
+  /** SVG markup for an icon name, in a shell that bundles no icon library; a name it does not resolve shows a glyph. */
   readonly iconResolver?: IconResolver | undefined;
 }
 
@@ -88,73 +84,62 @@ export interface ViewBridges {
   readonly onViewError?: (error: unknown, info: ErrorInfo) => void;
 }
 
-/** What "New workspace…" and "Manage workspaces…" open (decision 108); null = closed. */
+/** What "New workspace…" and "Manage workspaces…" open; null = closed. */
 export type ManageWorkspaces = "list" | "create" | null;
 
-/** A mounted shell's model. */
 export interface ShellModel {
   readonly context: ShellContext;
   readonly stage: StageController;
-  /** The navigation panel (spec 05-shell §2.3). */
   readonly panel: PanelController;
-  /** The side dock (spec 05-shell §1.4): the docked card, its width, beside or over the stage. */
+  /** The side dock. */
   readonly dock: DockController;
-  /** The bottom dock slot when `options.dock?.bottom` is enabled (decision 239). */
+  /** The bottom dock slot when `options.dock?.bottom` is enabled. */
   readonly bottomDock: DockController | null;
   readonly announcer: AnnounceController;
   readonly toasts: ToastController;
-  /**
-   * The keyboard shortcuts (spec 05-shell §2.6, §6.2): the window's key controller while started.
-   */
+  /** The keyboard shortcuts: the window's key controller while started. */
   readonly keys: KeyController;
   readonly tileResize: TileResizeController;
-  /** The open dialogs and the registry's confirmation (shell-common/dialogController.ts). */
+  /** The open dialogs and the registry's confirmation. */
   readonly dialogs: DialogController;
   /** The notification inbox and its sheets' tools while the backend offers notifications. */
   readonly inbox: InboxController;
   /** The notifications API the settings sheet talks to (the active workspace's); null without. */
   readonly notifications: () => NotificationsApi | null;
-  /** The active workspace's share API (spec 06-persistence-sync §9.3), not available below L4. */
+  /** The active workspace's share API, not available below L4. */
   readonly share: ShareApi;
-  /** Drag and drop of cards (spec 03-views §4). */
   readonly drag: DragController;
-  /** The open card menu (spec 05-shell §3). */
   readonly cardMenu: CardMenuController<HTMLElement>;
-  /** What a card's toolbar, tiles, titles and menu ask of the shell (spec 05-shell §4). */
   readonly actions: CardActionsController<HTMLElement>;
-  /** The quick switcher and command palette (spec 05-shell §2.7, §7). */
   readonly switcher: SwitcherController;
   /** The tools the shell registers while it is mounted; its snapshot gates the body. */
   readonly shellTools: ShellToolsController;
   /**
-   * Changes when the backend's capabilities arrive or change, or another workspace becomes
-   * active: the shell tools start again on it, re-reading their offers (share, blobs).
+   * Changes when the backend's capabilities arrive or change, or another workspace becomes active: the shell tools
+   * start again on it, re-reading their offers (share, blobs).
    */
   readonly capsVersion: Value<number>;
-  /** The active workspace's card watches (the card menu's Watch items); empty without a backend. */
+  /** The active workspace's card watches; empty without a backend. */
   readonly watches: WatchesApi;
-  /** More than one workspace (decision 108): the directory's root store, else null. */
+  /** The directory's handles; null without one. */
   readonly workspaces: Boot["workspaces"] | null;
   /** The Manage workspaces dialog the workspace menu asks for. */
   readonly manageWorkspaces: Value<ManageWorkspaces>;
   readonly views: ViewBridges;
   readonly iconResolver: IconResolver | undefined;
-  /** The trash purge count of the boot (spec 05-shell §4.6). */
+  /** Trash items the boot's purge removed. */
   readonly purged: number;
-  /** The mount's page holds (spec 05-shell §1.5): the indicator banner reads them. */
+  /** The mount's page holds: the indicator banner reads them. */
   readonly holds: PageHolds;
-  /** Settles a listed conflict (spec 06-persistence-sync §7) through the running persistence. */
+  /** Settles a listed conflict through the running persistence. */
   readonly resolveConflict: (id: CardId, keep: "mine" | "theirs") => void;
-  /**
-   * Why the `ui` tool call `tool` with `args` is refused now, in the shell's words; null = allowed.
-   */
+  /** Why the `ui` tool call `tool` with `args` is refused now, in the shell's words; null = allowed. */
   readonly reason: (tool: string, args: JsonObject) => string | null;
-  /** Why Open on `node` is refused (spec 05-shell §4.8); null = allowed. */
+  /** Why Open on `node` is refused; null = allowed. */
   readonly openWhy: (node: CardNode) => string | null;
   /**
-   * Attaches the shell to its mounted workspace root, where inbound events are handled; returns the
-   * stop. Late capabilities (decision 129) start the hash sync again, so share links are redeemed
-   * once sharing is on.
+   * Attaches the shell to its mounted workspace root, where inbound events are handled; returns the stop. Capabilities
+   * that arrive late start the hash sync again, so share links are redeemed once sharing is on.
    */
   readonly start: (root: HTMLElement, options?: ShellStartOptions) => Stop;
 }
@@ -186,7 +171,7 @@ export interface ShellPage {
   readonly attach?: (root: HTMLElement, store: WorkspaceStore) => Stop;
 }
 
-/** The developer layout option with its defaults (spec 05-shell §1.2). */
+/** The developer layout option with its defaults. */
 function layoutOf(layout: Partial<LayoutOptions> | undefined): LayoutOptions {
   return {
     default: layout?.default ?? DEFAULT_LAYOUT_OPTIONS.default,
@@ -364,8 +349,8 @@ export function createShellModel(
     };
     let stopHash = hash ? syncHash() : null;
     /**
-     * The hash sync starts again only for URLs it does not handle yet: started again while a share
-     * link opens its workspace, it would drop the link.
+     * The hash sync starts again only for URLs it does not handle yet: started again while a share link opens its
+     * workspace, it would drop the link.
      */
     const offersChanged = () => {
       const gained =

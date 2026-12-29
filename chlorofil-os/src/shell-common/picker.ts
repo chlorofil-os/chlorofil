@@ -1,8 +1,6 @@
 /**
- * The card picker (spec 05-shell §4.5, 04-facts-query §6) as every shell draws it: the rows (every
- * card outside the trash, as an indented tree, or the titles matching the filter, flat), the
- * registry call choosing a row makes in each mode, each row's refusal, the title, and the keys that
- * skip disabled rows. Framework-free.
+ * The card picker's rules (spec 05-shell §4.5): its rows, what choosing one calls in each mode, and the keys that skip
+ * disabled rows.
  */
 import {
   type CardId,
@@ -33,10 +31,7 @@ export interface PickerRow {
 /** The current parent in Move mode: moving there would change nothing the picker offers. */
 const ALREADY_THERE = refuse("alreadyThere", "Already in this card");
 
-/**
- * Every card outside the bins, root first, in tree order, with its depth (root 0); the trash and
- * archive owners themselves are listed (spec 05-shell §4.7, §7).
- */
+/** Every card outside the bins, in tree order; the trash and archive owners themselves are listed. */
 export function pickerRows(tree: CardNode): PickerRow[] {
   const rows: PickerRow[] = [];
   const walk = (node: CardNode, depth: number) => {
@@ -73,10 +68,7 @@ export function pickerCall(
   return { tool, args: { ...cards, newParentId: targetId } };
 }
 
-/**
- * Why each of `rows` cannot be chosen (the call's `canCall` refusal in `strings`), or null: in
- * Move mode the card's current parent is `alreadyThere`.
- */
+/** Why each of `rows` cannot be chosen, or null: in Move mode the card's current parent is `alreadyThere`. */
 export function pickerReasons(
   registry: CommandRegistry,
   strings: ShellStrings,
@@ -94,10 +86,6 @@ export function pickerReasons(
   });
 }
 
-/**
- * The dialog's title: "Link to…" in link mode, Move / Copy "N cards" for a selection, else Move /
- * Copy "<title>".
- */
 export function pickerTitle(
   strings: ShellStrings,
   tree: CardNode,
@@ -115,10 +103,7 @@ export function pickerTitle(
   });
 }
 
-/**
- * The index of the first enabled row from `from` going `step` (±1), or `fallback` when there is
- * none: arrows, Home and End skip rows the card cannot go to.
- */
+/** The index of the first enabled row from `from` going `step` (±1), or `fallback` when there is none. */
 export function nextEnabled(
   reasons: readonly (string | null)[],
   from: number,
@@ -153,9 +138,8 @@ export function pickerKeyTarget(
 }
 
 /**
- * The one row the picker lights: the hovered row while the pointer is over the list, else the
- * active one. A pointer move over an enabled row also makes it the active row, so the two never
- * light apart (spec 05-shell §4.5).
+ * The one row the picker lights: the hovered row while the pointer is over the list, else the active one. A pointer
+ * move over an enabled row also makes it the active row, so the two never light apart.
  */
 export function pickerLit(active: number, hover: number | null): number {
   return hover ?? active;

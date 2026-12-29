@@ -1,10 +1,4 @@
-/**
- * A native shell's quick switcher rows (spec 05-shell §2.7, §7; decision 240), for the Vue and
- * Svelte shells' `QuickSwitcher` and `SwitcherOption`: the controller's groups with each option's
- * index in the one list it counts, and what an option row shows (its accessible name, its title
- * and snippet split around the match, the parent path, "Current", the summary badge, a command's
- * target). The state and the rules are the switcher controller's.
- */
+/** The quick switcher's rows as the native shells draw them (spec 05-shell §2.7). */
 import { type CardNode, type IconRef, selectSummary } from "@/core";
 import { typeIconRef } from "./icons";
 import type { ShellStrings } from "./strings";
@@ -24,7 +18,6 @@ export interface NumberedGroup {
   readonly options: readonly { readonly option: Option; readonly index: number }[];
 }
 
-/** `groups` with each option's index in `options`, in order. */
 export function numberedGroups(groups: readonly Group[]): NumberedGroup[] {
   let index = -1;
   return groups.map((group) => ({
@@ -39,7 +32,6 @@ export function numberedGroups(groups: readonly Group[]): NumberedGroup[] {
 /** A text split around its match: before, the match (drawn `font-semibold`), after. */
 export type Marked = readonly [string, string, string];
 
-/** `text` split around `match`. */
 function marked(text: string, match: Highlight | undefined): Marked {
   if (!match) return [text, "", ""];
   const end = match.start + match.length;
@@ -56,7 +48,6 @@ export type OptionView =
     }
   | {
       readonly kind: "card";
-      /** "<title>, in <parent path>[: <snippet>][, current]". */
       readonly label: string;
       readonly title: Marked;
       readonly snippet: Marked | null;
@@ -66,11 +57,7 @@ export type OptionView =
       readonly badge: ReturnType<typeof badgeOf>;
     };
 
-/**
- * A row of the switcher (spec 05-shell §2.7): a card is named "<title>, in <parent path>" (root has
- * no location), never with a display number, a content match adds its snippet; a command is named
- * "<title> · <target>".
- */
+/** A row of the switcher. A card's accessible name never has a display number. */
 export function optionView(option: Option, tree: CardNode, strings: ShellStrings): OptionView {
   if (option.kind === "command") {
     const { command } = option;
