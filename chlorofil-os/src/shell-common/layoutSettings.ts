@@ -1,7 +1,6 @@
 /**
- * The layout picker's model (spec 05-shell §4.4, decision 202), one for all shells: the sources a card's
- * children offer, the drop actions, lanes and columns, and the options each control writes. Pure; each
- * shell renders it in its own DOM and writes the result with one `ctx.setData`.
+ * The layout picker's model for all shells (spec 05-shell §4.4). Pure; each shell renders it in its own DOM and writes
+ * the result with one `ctx.setData`.
  */
 import {
   type CardLayoutOptions,
@@ -29,7 +28,6 @@ import {
 } from "./layouts";
 import { fill, type ShellStrings } from "./strings";
 
-/** Where a source's value comes from: a fact, a meta field or a runtime field. */
 export type SourceKind = "fact" | "meta" | "field";
 
 /** One source a layout setting can read. */
@@ -39,15 +37,9 @@ export interface SourceOption {
   readonly ref: LayoutField;
   readonly label: string;
   readonly kind: SourceKind;
-  /**
-   * Its values are ISO dates: every fact value seen, `createdAt` / `updatedAt`, a `date` /
-   * `date-time` field.
-   */
+  /** Its values are ISO dates. */
   readonly date: boolean;
-  /**
-   * The values known: a fact's or meta field's among the children, sorted; a runtime field's
-   * `enum`.
-   */
+  /** The values known: a fact's or meta field's among the children, sorted; a runtime field's `enum`. */
   readonly values: readonly JsonValue[];
 }
 
@@ -58,7 +50,6 @@ export interface SourceGroup {
   readonly options: readonly SourceOption[];
 }
 
-/** What the picker reads: the card's children and the runtime field schemas it gives them. */
 interface PickerInput {
   readonly children: readonly ChildSummary[];
   readonly fieldsFor?: Readonly<Record<string, ObjectSchema>> | undefined;
@@ -67,12 +58,9 @@ interface PickerInput {
 /** A layout setting that names a source. */
 export type SourceSetting = "by" | "date" | "start" | "end";
 
-/**
- * The `<option>` value of "Custom…": never a `fieldText` (`parseFieldText` refuses the meta field).
- */
+/** The `<option>` value of "Custom…": never a `fieldText`, as `parseFieldText` refuses the meta field. */
 export const CUSTOM_SOURCE = "meta:custom";
 
-/** The meta fields offered as sources, in order. */
 const META_SOURCES: readonly MetaField[] = [
   "title",
   "type",
@@ -99,9 +87,8 @@ function distinctValues(values: readonly (JsonValue | undefined)[]): JsonValue[]
 }
 
 /**
- * The sources the children offer, grouped (facts, card meta, runtime fields) and only the groups
- * with any: each fact key their summaries publish, in first-seen order; the meta fields; each field
- * of the `fieldsFor` schemas of the children's types (of every schema while there are no children).
+ * The sources the children offer, without empty groups: the facts their summaries publish, the meta fields, and the
+ * fields of the `fieldsFor` schemas of their types (of every schema while there are no children).
  */
 export function layoutSources(input: PickerInput, strings: ShellStrings): SourceGroup[] {
   const { children, fieldsFor } = input;
@@ -157,7 +144,6 @@ export function layoutSources(input: PickerInput, strings: ShellStrings): Source
   return groups.filter((g) => g.options.length > 0);
 }
 
-/** The source of `ref` among `groups`, or undefined. */
 export function findSource(
   groups: readonly SourceGroup[],
   ref: LayoutField,
@@ -181,9 +167,9 @@ function filterSources(
 }
 
 /**
- * The select of `setting`: its groups (only date-valued sources for `date`, `start` and `end`) and
- * the value it shows: "" while unset, the source's key when listed, else `CUSTOM_SOURCE` (the set
- * value then shows in the text input, so nothing written by hand is lost).
+ * The select of `setting`: its groups (date-valued sources only, except for `by`) and the value it shows: "" while
+ * unset, else the source's key, or `CUSTOM_SOURCE` when it is not listed (the text input then shows the set value, so
+ * nothing written by hand is lost).
  */
 export function sourceChoice(
   groups: readonly SourceGroup[],
@@ -199,9 +185,8 @@ export function sourceChoice(
 }
 
 /**
- * A custom source's text as the source it names (`parseFieldText`: `<fact>`, `meta:<field>`,
- * `field:<name>`): `{ ref: undefined }` for blank text (unset), undefined for an unknown meta
- * field.
+ * A custom source's text as the source it names: `{ ref: undefined }` for blank text (unset), undefined for an unknown
+ * meta field.
  */
 export function customSource(text: string): { readonly ref: LayoutField | undefined } | undefined {
   const t = text.trim();
@@ -226,8 +211,8 @@ export function withOption(
 }
 
 /**
- * `options` with `setting` reading `ref` (removed when undefined). A new `by` drops `lanes`: they
- * named the old source's values.
+ * `options` with `setting` reading `ref` (removed when undefined). A new `by` drops `lanes`: they named the old
+ * source's values.
  */
 export function withSource(
   options: CardLayoutOptions,
@@ -240,16 +225,14 @@ export function withSource(
   return withOption(kept, setting, ref);
 }
 
-/** A drop action the picker offers: the action's name and its title. */
 interface DropChoice {
   readonly value: string;
   readonly label: string;
 }
 
 /**
- * The actions a board or calendar drop can call (spec 03-views §3.2): each child type's non-batch
- * action that takes `{ value }` and the shell may call (`exposedTo` without `ui` excluded), by
- * name in first-seen order; a `current` name none of them has is kept as its own choice.
+ * The actions a board or calendar drop can call: each child type's non-batch action that takes `{ value }` and the
+ * shell may call. A `current` name none of them has is kept as its own choice.
  */
 export function dropChoices(
   children: readonly ChildSummary[],
@@ -268,9 +251,7 @@ export function dropChoices(
   return out;
 }
 
-/**
- * The grid tile options the picker offers as selects (decisions 212, 217): row fit, packing, spans.
- */
+/** The grid tile options the picker offers as selects. */
 export type GridSetting = "fit" | "packing" | "spans";
 
 /** Each grid setting's values, in the order the picker lists them after "Default". */
@@ -280,7 +261,7 @@ export const GRID_SETTING_VALUES = {
   spans: ["on", "off"],
 } as const satisfies Readonly<Record<GridSetting, readonly string[]>>;
 
-/** The grid tile options the picker offers as number fields (decision 212): geometry and limits. */
+/** The grid tile options the picker offers as number fields. */
 export type GridNumber = "column" | "row" | "gap" | "maxCols" | "maxRows";
 
 /** The number fields in picker order, with their input bounds (`gridOptionsProblem` decides). */
@@ -297,9 +278,8 @@ export const GRID_NUMBERS: readonly {
 ];
 
 /**
- * `options` with number setting `key` from the field text `text`: removed for "" (the mount's
- * `tiles` value applies), set to the number when the grid options accept it, else undefined (the
- * field shows the problem and nothing is written).
+ * `options` with number setting `key` from the field text `text`: removed for "" (the mount's `tiles` value applies);
+ * undefined when the grid options refuse the number, so nothing is written.
  */
 export function withGridNumber(
   options: CardLayoutOptions,
@@ -312,10 +292,7 @@ export function withGridNumber(
   return withOption(options, key, value);
 }
 
-/**
- * The board's lanes as the list editor shows them: `options.lanes`, else the values the `by`
- * source has among the children (a runtime field: its `enum`), sorted as the board sorts them.
- */
+/** The board's lanes as the list editor shows them: `options.lanes`, else the values the `by` source has. */
 export function laneList(options: CardLayoutOptions, groups: readonly SourceGroup[]): JsonValue[] {
   if (options.lanes) return [...options.lanes];
   if (!options.by) return [];
@@ -323,9 +300,9 @@ export function laneList(options: CardLayoutOptions, groups: readonly SourceGrou
 }
 
 /**
- * `lanes` with `text` added (`at` undefined) or as lane `at`: the known value whose text it is (a
- * lane's or the source's, so a number stays a number), else the text. Undefined for blank text
- * (no change); the problem when another lane has that value already.
+ * `lanes` with `text` added (`at` undefined) or as lane `at`. The value is the known one with that text, so a number
+ * stays a number, else the text. Undefined for blank text (no change); the problem when another lane has that value
+ * already.
  */
 export function setLane(
   lanes: readonly JsonValue[],
@@ -346,9 +323,7 @@ export function setLane(
   return { lanes: next };
 }
 
-/**
- * `options` with `lanes` (removed when undefined or empty: the board then shows the values found).
- */
+/** `options` with `lanes`; removed when empty, as the board then shows the values found. */
 export function withLanes(
   options: CardLayoutOptions,
   lanes: readonly JsonValue[] | undefined,
@@ -356,7 +331,7 @@ export function withLanes(
   return withOption(options, "lanes", lanes && lanes.length > 0 ? lanes : undefined);
 }
 
-/** A list edit of the lane and column editors: remove an entry, or move it one place. */
+/** A list edit of the lane and column editors. */
 export type ListEdit =
   | { readonly op: "remove"; readonly at: number }
   | { readonly op: "move"; readonly at: number; readonly by: -1 | 1 };
@@ -377,11 +352,7 @@ export function editList<T>(list: readonly T[], edit: ListEdit): T[] {
   return next;
 }
 
-/**
- * The table's columns as the list editor shows them, as `tableColumns` draws them:
- * `options.columns` with the title first when they name none (decision 276), else the table's
- * default: the title, every runtime field, the first six facts.
- */
+/** The table's columns as the list editor shows them, as `tableColumns` draws them. */
 export function columnList(
   options: CardLayoutOptions,
   groups: readonly SourceGroup[],
@@ -397,10 +368,6 @@ export function columnList(
   ];
 }
 
-/**
- * A column's name in the list editor: its label, the title's wording, its source's label, else its
- * name.
- */
 export function columnLabel(
   column: LayoutColumn,
   groups: readonly SourceGroup[],
@@ -411,7 +378,7 @@ export function columnLabel(
   return findSource(groups, column.ref)?.label ?? fieldName(column.ref);
 }
 
-/** The groups of the sources not yet a column (the add select's choices). */
+/** The groups of the sources not yet a column. */
 export function addableColumns(
   columns: readonly LayoutColumn[],
   groups: readonly SourceGroup[],
@@ -421,10 +388,9 @@ export function addableColumns(
 }
 
 /**
- * The `data-focus-key` that takes focus after `edit` of a list of `count` entries whose controls
- * are keyed `<list>-up:<i>`, `<list>-down:<i>`, `<list>-remove:<i>` and `<list>-new`: a moved entry
- * keeps its button (the other one at an end), a removal moves to the next entry's remove (the new
- * entry's input once the list is empty), so keyboard reordering follows the entry.
+ * The `data-focus-key` that takes focus after `edit` of a list of `count` entries, so keyboard reordering follows the
+ * entry: a moved one keeps its button (the other one at an end), a removal moves to the next entry's remove (the new
+ * entry's input once the list is empty).
  */
 export function focusAfter(list: "lane" | "column", edit: ListEdit, count: number): string {
   if (edit.op === "remove") {

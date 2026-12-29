@@ -1,7 +1,6 @@
 /**
- * Inert copies of shell elements (decisions 193, 197): a copy that looks like the element but is
- * no card, drop target, focus stop or custom element, for the drag snap-back (`dragReturn.ts`)
- * and a leaving tile's exit (`cardMotion.ts`). Framework-free.
+ * Inert copies of shell elements, for the drag snap-back and a leaving tile's exit: a copy looks like the element but
+ * is no card, drop target, focus stop or custom element.
  */
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 
@@ -11,7 +10,7 @@ const DROPPED_TAGS = new Set(["script", "style", "link", "template", "dialog", "
 /** Elements a copy shows as an empty box of their size (they would load or play again). */
 const BOXED_TAGS = new Set(["iframe", "video", "audio", "canvas", "object", "embed"]);
 
-/** Attributes a copy must not repeat: ids, names, roles, labels, focus, card and drag markers. */
+/** Attributes a copy must not repeat. */
 const STRIPPED =
   /^(id|name|for|title|tabindex|draggable|popover|contenteditable|autofocus|role|aria-.+|on.+|card-id|data-chlorofil-card|data-tree-id|data-dragging|data-motion-scope|data-layout-item|data-drop|data-exit-copy|data-inline-tile)$/;
 
@@ -31,9 +30,8 @@ function standIn(el: Element, doc: Document): HTMLElement {
 }
 
 /**
- * The inert copy of `node` (none for what a copy leaves out; a slot gives its assigned nodes):
- * attributes in `STRIPPED` dropped, custom elements and open shadow trees copied flat (a `div`
- * with the element's classes holding its shadow content), frames and media as empty boxes.
+ * The inert copy of `node` (none for what a copy leaves out; a slot gives its assigned nodes). Custom elements and open
+ * shadow trees are copied flat: a `div` with the element's classes holding its shadow content.
  */
 export function inertCopy(node: Node, doc: Document): Node[] {
   if (node.nodeType === Node.TEXT_NODE) return [node.cloneNode()];

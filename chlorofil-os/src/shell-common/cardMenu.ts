@@ -1,7 +1,4 @@
-/**
- * The card menu's items (spec 05-shell §3) as every shell draws them. Framework-free: each item carries a lucide icon name, its
- * `canCall` reason and what choosing it does; the shell draws the menu (APG menu pattern).
- */
+/** The card menu's items (spec 05-shell §3) as every shell draws them. */
 import {
   BASE_BREAKPOINT,
   capabilitiesOf,
@@ -41,14 +38,14 @@ import type { PickerRequest } from "./tools/ui";
 import { menuEntries } from "./typeEntries";
 import { WATCH_TOOL, watchItems } from "./watches";
 
-/** One menu item: `disabledReason` set = disabled for now, with that reason (decision 67a). */
+/** One menu item; with `disabledReason` set it is disabled for now, with that reason. */
 export interface CardMenuItem {
   readonly kind: "item";
   readonly key: string;
   readonly label: string;
   /** A lucide icon name (kebab-case); none on the Size submenu's items. */
   readonly icon?: string;
-  /** A type entry's own icon (spec 02-card-types §2.7), in place of `icon`. */
+  /** A type entry's own icon, in place of `icon`. */
   readonly iconRef?: IconRef;
   readonly destructive?: boolean;
   readonly role?: "menuitem" | "menuitemcheckbox" | "menuitemradio";
@@ -56,8 +53,8 @@ export interface CardMenuItem {
   /** A second line under the label (a Size preset's span). */
   readonly description?: string;
   /**
-   * A submenu (spec 05-shell §3.2): choosing the item, or Right on it, opens it instead of running
-   * `onSelect`; choosing one of its items closes both menus.
+   * Choosing the item, or Right on it, opens the submenu instead of running `onSelect`; choosing one of its items
+   * closes both menus.
    */
   readonly submenu?: { readonly label: string; readonly entries: readonly CardMenuEntry[] };
   /** The key of a Ctrl/Cmd chord: the shell shows its hint and `aria-keyshortcuts`. */
@@ -70,25 +67,22 @@ export type CardMenuEntry = CardMenuItem | { readonly kind: "separator"; readonl
 
 /** What the items do beyond a plain `ui` registry call: the shell's own flows. */
 export interface CardMenuActions {
-  /** Open (spec 05-shell §2.1): the card, or a link card's target. */
+  /** The card, or a link card's target. */
   readonly open: (id: CardId) => void;
   readonly beginRename: (id: CardId) => void;
-  /** `ui.share.open` (L4). */
   readonly openShare: (id: CardId) => void;
   /** `workspace.share.copyLink`, with the shell's fallback when the clipboard is unavailable. */
   readonly share: (id: CardId) => void;
-  /** Copies the card's UUID to the clipboard (no state change, no tool). */
+  /** Copies the card's UUID to the clipboard. */
   readonly copyId: (id: CardId) => void;
   readonly openPicker: (request: PickerRequest) => void;
   readonly duplicate: (id: CardId) => void;
   readonly openSettings: (id: CardId) => void;
-  /** The History dialog of the card (spec 07-commands §7.3, decision 162). */
   readonly openHistory: (id: CardId) => void;
-  /** The spec 05-shell §4.6 confirmation when needed, then the delete (or the trash). */
+  /** The delete (or the trash), after a confirmation when needed (spec 05-shell §4.6). */
   readonly requestDelete: (id: CardId) => void;
 }
 
-/** The state the menu of one card reads. */
 export interface CardMenuInput {
   readonly registry: CommandRegistry;
   readonly strings: ShellStrings;
@@ -100,39 +94,24 @@ export interface CardMenuInput {
   /** Opened on a Pinned row: Move up / Move down. */
   readonly pinnedRow: boolean;
   /**
-   * In a shell with the dock (spec 05-shell §1.4): the card's id while it is docked in the side
-   * slot (any tab of its dock card, decision 247), else null; `undefined` = no dock items.
+   * In a shell with the dock: the card's id while it is docked in the side slot (any tab of its dock card), else null;
+   * `undefined` = no dock items.
    */
   readonly docked?: CardId | null;
-  /**
-   * The same for the bottom slot, in a shell with one (decision 239); `undefined` = no bottom
-   * items.
-   */
+  /** The same for the bottom slot, in a shell with one. */
   readonly bottomDocked?: CardId | null;
   readonly watches: WatchState;
-  /**
-   * `ui.share.open` is registered (an L4 backend, spec 06-persistence-sync §9.3): Share… instead of
-   * Copy link.
-   */
+  /** `ui.share.open` is registered (an L4 backend): Share… instead of Copy link. */
   readonly shareOpens: boolean;
-  /**
-   * The card's UUID shows (`showsCardId`: `chrome.cardIds`, the type's `display.cardId`): Copy card
-   * ID.
-   */
+  /** The card's UUID shows: Copy card ID. */
   readonly cardIdShown: boolean;
-  /** The mount option `tiles` resolved (decision 212): the Size submenu; absent = none. */
+  /** For the Size submenu; absent = none. */
   readonly tiles?: TileConfig;
-  /**
-   * The active breakpoint of the grid the card's tile is in (decision 260, shell-common
-   * `tileBreakpointOf`); absent = `base`. Read only with `tiles.breakpoints`.
-   */
+  /** The active breakpoint of the grid the card's tile is in; absent = `base`. Read only with `tiles.breakpoints`. */
   readonly breakpoint?: string | undefined;
 }
 
-/**
- * The decision-67 control behind each item key; Move up / down follow Pin, Copy link (at L4
- * "Share…", spec 05-shell §3) Share.
- */
+/** The control `isHidden` checks behind each item key. */
 const CONTROL_OF: Readonly<Record<string, ControlAction>> = {
   open: "open",
   rename: "rename",
@@ -146,7 +125,6 @@ const CONTROL_OF: Readonly<Record<string, ControlAction>> = {
   delete: "delete",
 };
 
-/** The wording key of each shape's Size submenu item (decision 257). */
 const SHAPE_LABEL = {
   rect: "tileShapeRect",
   circle: "tileShapeCircle",
@@ -179,18 +157,9 @@ function itemMaker(registry: CommandRegistry, strings: ShellStrings): ItemMaker 
 const separator = (key: string): CardMenuEntry => ({ kind: "separator", key });
 
 /**
- * The Size submenu of `input.node` (decision 214, spec 05-shell §3.1): one `menuitemradio` per
- * `tiles.presets` entry the card may take (within its type's `tileSpans` and the container's, the
- * mount's and the breakpoint's maxima), checked on the span it resolves to, each a
- * `workspace.card.setTile` call; "Reset to default" (`setTile` without a span) only while an
- * override exists where `tiles.storage` keeps it (`CardNode.tile`, or the parent's `childSpans`
- * entry; with breakpoints, its entry at the active one or its base there); with two or more
- * `tileShapes` (decision 257) a separator and one `menuitemradio` per shape, checked on the
- * resolved shape, each `setTile {cardId, shape}`. With `tiles.breakpoints` (decision 260) every
- * call carries the grid's active `breakpoint` and the Size item reads "For this width". None when
- * `tiles.resize.menu` is off, no preset fits, the card is the root or in a bin, its type has
- * `resizable: false`, or its parent's grid does not honour spans (`scope`, the docked scope,
- * `spans: "off"`). A refusal of the reset call (a locked card) disables the item with its reason.
+ * The Size submenu of `input.node` (spec 05-shell §3.1): the presets the card may take, "Reset to default" only while
+ * an override exists where `tiles.storage` keeps it, and the shapes when its type has two or more. None when no preset
+ * fits, the card is the root or in a bin, its type has `resizable: false`, or its parent's grid does not honour spans.
  */
 function sizeItem(input: CardMenuInput, binned: boolean, item: ItemMaker): CardMenuEntry[] {
   const { strings, tree, node, tiles, docked } = input;
@@ -277,11 +246,8 @@ function tidy(entries: readonly CardMenuEntry[]): CardMenuEntry[] {
 }
 
 /**
- * The card menu of `input.node` (spec 05-shell §3). An item whose `canCall` fails is disabled with
- * the reason (decision 67a), or left out when the card's type never allows it or says to hide it
- * (67b, 67c), or when Move to… or Duplicate is refused with a permanent placement code (decision
- * 95; Duplicate refused `parentFull` or `singletonExists` stays, disabled). The dock items are left
- * out for a card with `canDock` off. A separator never starts or ends the list or doubles up.
+ * The card menu of `input.node` (spec 05-shell §3). A refused item is disabled with the reason, or left out when the
+ * card's type never allows it or says to hide it, or when the refusal is a permanent one of the card's place.
  */
 export function cardMenuEntries(input: CardMenuInput, actions: CardMenuActions): CardMenuEntry[] {
   const { registry, strings, tree, node, focusId, pinned, pinnedRow, docked } = input;
@@ -486,10 +452,7 @@ export function cardMenuEntries(input: CardMenuInput, actions: CardMenuActions):
   );
 }
 
-/**
- * The bulk menu (spec 05-shell §4.10): the card menu on a card of a multi-selection, the bulk items
- * (`shell-common/selection.ts`) of the whole selection.
- */
+/** The bulk menu (spec 05-shell §4.10): the card menu on a card of a multi-selection. */
 export function bulkMenuEntries(
   registry: CommandRegistry,
   strings: ShellStrings,

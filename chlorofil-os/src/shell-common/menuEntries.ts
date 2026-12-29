@@ -1,23 +1,16 @@
-/**
- * The menu entries a native shell draws (spec 05-shell §3.2, 10-shell-conformance §3.5; decision
- * 240): items, separators, groups, the save status line and columns; the items in keyboard order
- * and as the menus' controller reads them (shell-common/menuController.ts), a card menu entry of
- * the shared model as drawn, where a menu mounts (the modal dialog holding its anchor, else the
- * shell root) and fresh menu ids. Framework-free; the Vue and Svelte shells' menus render them.
- */
+/** The menu entries the native shells draw (spec 05-shell §3.2), and as menuController.ts reads them. */
 import type { IconRef } from "@/core";
 import { modKeyHint, modKeyShortcut } from "@/lib/dom";
 import type { CardMenuEntry } from "./cardMenu";
 import type { MenuItemModel } from "./menuController";
 import { modalOf } from "./overlays";
 
-/** A key hint: shown right-aligned, and the item's `aria-keyshortcuts`. */
+/** A key hint, and the item's `aria-keyshortcuts`. */
 export interface MenuShortcut {
   readonly label: string;
   readonly aria: string;
 }
 
-/** A menu item (`menuitem`, `menuitemradio` or `menuitemcheckbox`). */
 export interface MenuItemEntry {
   readonly kind: "item";
   readonly key: string;
@@ -29,20 +22,19 @@ export interface MenuItemEntry {
   readonly checked?: boolean | undefined;
   /** `aria-current="true"` and a check (crumb menus). */
   readonly current?: boolean | undefined;
-  /** `aria-disabled`, still focusable (DS §2.4.7). */
+  /** `aria-disabled`, still focusable. */
   readonly disabled?: boolean | undefined;
-  /** Set: disabled for now, and why (decision 67). */
+  /** Set: disabled for now, and why. */
   readonly disabledReason?: string | null | undefined;
   readonly shortcut?: MenuShortcut | undefined;
-  /** A submenu, named `label`, opened beside the item instead of running `onSelect`. */
+  /** Opened beside the item instead of running `onSelect`. */
   readonly submenu?: { readonly label: string; readonly entries: readonly MenuEntry[] } | undefined;
   readonly onSelect: () => void;
 }
 
 /**
- * An item, a separator, a labelled group, the save status line (`status`, non-focusable), or
- * `columns`: entry lists side by side from the `sm` breakpoint (the workspace menu, spec 05-shell
- * §1.3); keyboard order runs down the first column, then the next.
+ * `status` is the save status line, non-focusable. `columns` are entry lists side by side from the `sm` breakpoint (the
+ * workspace menu); keyboard order runs down the first column, then the next.
  */
 export type MenuEntry =
   | MenuItemEntry
@@ -97,7 +89,6 @@ export function itemsOf(entries: readonly MenuEntry[]): MenuItemEntry[] {
   });
 }
 
-/** An item is disabled, with or without a reason. */
 export const isDisabled = (entry: MenuItemEntry): boolean =>
   !!entry.disabled || !!entry.disabledReason;
 
@@ -118,7 +109,7 @@ export function modShortcut(key: string): MenuShortcut {
   return { label: modKeyHint(key), aria: modKeyShortcut(key) };
 }
 
-/** A card menu entry of the shared model (shell-common/cardMenu.ts) as the menu draws it. */
+/** A card menu entry of the shared model as the menu draws it. */
 export function cardMenuEntry(entry: CardMenuEntry): MenuEntry {
   if (entry.kind === "separator") return entry;
   const { icon, iconRef, modKey, destructive: _destructive, submenu, ...item } = entry;
@@ -134,9 +125,8 @@ export function cardMenuEntry(entry: CardMenuEntry): MenuEntry {
 }
 
 /**
- * Where a menu mounts: the open modal dialog that holds its anchor (its top layer keeps the menu
- * above), else the shell root, which carries the shell's custom properties; the page body only
- * without a shell root.
+ * Where a menu mounts: the open modal dialog that holds its anchor (its top layer keeps the menu above), else the shell
+ * root, which carries the shell's custom properties; the page body only without a shell root.
  */
 export function menuHost(anchor: MenuAnchor): HTMLElement {
   const own = anchor instanceof HTMLElement ? anchor : null;

@@ -11,14 +11,13 @@ import {
 } from "./layouts";
 import { fill, type ShellStrings } from "./strings";
 
-/** One cell as a shell draws it. */
 export interface TableCell {
   readonly key: string;
   /** `title`: the row's Open button and summary badge; `editor`: an inline input. */
   readonly kind: "title" | "editor" | "text";
   /** The text shown; an editor's accessible name. */
   readonly text: string;
-  /** A bin's fact column (decision 198). */
+  /** A bin's fact column. */
   readonly bin?: TableColumn["bin"];
   readonly value?: JsonValue | undefined;
   readonly editor?: CellEditor;

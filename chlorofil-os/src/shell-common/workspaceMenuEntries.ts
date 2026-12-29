@@ -1,6 +1,5 @@
 /**
- * The workspace menu (spec 05-shell §1.3) as the shells' menus draw it: workspaceMenu.ts's groups
- * in two columns over the save status line.
+ * The workspace menu as the shells' menus draw it: workspaceMenu.ts's groups in two columns over the save status line.
  */
 import {
   ASSISTANT_TYPE,
@@ -23,7 +22,6 @@ import {
 /** Marks the `[⋯]` button, so the shell can return focus to it after a layout switch. */
 export const WORKSPACE_MENU_BUTTON_ATTR = "data-workspace-menu-button";
 
-/** The save status as a shell draws it. */
 export interface SyncStatusView {
   readonly status: SyncStatus;
   readonly text: string;
@@ -49,7 +47,6 @@ export function syncStatusId(): string {
   return `chlorofil-sync-status-${String(statusIds)}`;
 }
 
-/** What the workspace menu's popup takes. */
 export interface WorkspaceMenuView {
   readonly entries: readonly MenuEntry[];
   /** The status line's id while it is a line (the menu's `aria-describedby`). */
@@ -79,8 +76,8 @@ const groupEntry = (group: WorkspaceMenuGroup): MenuEntry => ({
 });
 
 /**
- * The workspace menu now. It reads the store, the registry, the panel and the directory: a shell
- * calls it again when one of them changes.
+ * The workspace menu now. It reads the store, the registry, the panel and the directory: a shell calls it again when
+ * one of them changes.
  */
 export function workspaceMenuView(shell: WorkspaceMenuShell, statusId: string): WorkspaceMenuView {
   const { store, registry, config, layout } = shell.context;
