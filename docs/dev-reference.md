@@ -86,7 +86,7 @@ builds only.
 | `?webmcpTools=<origin>,<origin>` | the mount option `webmcpTools` with those `fromOrigins` (decision 308) |
 | `?strings=<json>` | the mount option `strings`, e.g. `?strings={"typeNames":{"note":"Memo"}}` |
 | `?locale=<bcp47>` | the mount option `locale` |
-| `?dock=bottom`, `?dock=<json>` | the mount option `dock` |
+| `?dock=bottom`, `?dock=<json>` | the mount option `dock`, e.g. `?dock={"placeholder":false}` |
 | `?assistant=dev` | on `/` only: the dev assistant backend, [below](#assistant-against-a-real-model) |
 
 ## Packages

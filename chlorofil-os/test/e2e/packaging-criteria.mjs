@@ -372,6 +372,17 @@ if (want("P")) {
   );
 
   await R.check(
+    "P4b no package reads the dev URL parameters (src/devParams.ts, ?assistant=dev)",
+    () => {
+      const marker = /nor a JSON object|stored workspace not cleared|\/dev-assistant/;
+      const reads = PACKAGE_NAMES.filter((name) =>
+        jsFiles(join(PACKAGES_DIR, name, "dist")).some((f) => marker.test(readFileSync(f, "utf8"))),
+      );
+      return { ok: reads.length === 0, detail: reads.join(", ") || "none" };
+    },
+  );
+
+  await R.check(
     "P5 vue, svelte, solid and lit ship the preset aimed at their own dist, theme.css and ./icons, each exported (decision 282)",
     async () => {
       const problems = [];

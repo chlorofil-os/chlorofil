@@ -34,7 +34,7 @@ export function CanvasLayout(props: {
 }): JSX.Element {
   const { shell } = props;
   const { registry, config } = shell.context;
-  const model = createMemo(() => canvasModel(props.nodes, config.tiles, props.options));
+  const model = createMemo(() => canvasModel(props.state, props.nodes, config, props.options));
   const slotOf = useDockSlots(shell);
   let el: HTMLDivElement | undefined;
   onMount(() => {

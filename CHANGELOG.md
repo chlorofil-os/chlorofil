@@ -13,6 +13,9 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ### Added
 
+- `dock: { placeholder: false }`, in every shell: a docked card is left out of its parent's grid and
+  canvas instead of leaving a "Docked" tile there; Undock brings its tile back. The default is
+  unchanged.
 - Web Components: "N conflicts" opens the Conflicts dialog (Keep mine, Keep theirs), as in the other
   shells; the workspace menu finds an item by typing.
 

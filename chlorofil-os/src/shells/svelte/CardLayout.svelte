@@ -7,7 +7,12 @@
    */
   import { type LayoutSpec, selectNode } from "@/core";
   import { cn } from "@/lib/cn";
-  import { layoutFrame, layoutGroupHeading, tabsLayoutFrame } from "@/shell-common/classes";
+  import {
+    allDockedNote,
+    layoutFrame,
+    layoutGroupHeading,
+    tabsLayoutFrame,
+  } from "@/shell-common/classes";
   import { layoutOrder, layoutSource, tableColumns, valueText } from "@/shell-common/layouts";
   import { layoutItemAt } from "@/shell-common/selection";
   import { useLayoutSelection, useTableSort } from "./layouts.svelte";
@@ -33,10 +38,10 @@
     docked?: boolean;
     tileLimit?: number;
   } = $props();
-  const { strings } = shell.context.config;
+  const { strings, dock } = shell.context.config;
   const workspace = workspaceCurrent(shell.context.store, (now) => now);
   const state = $derived(workspace.current);
-  const source = $derived(layoutSource(state, ownerId, spec));
+  const source = $derived(layoutSource(state, ownerId, spec, dock));
   const table = useTableSort();
   const ordered = $derived(layoutOrder(state, source, spec, strings, table.sort));
   const selection = useLayoutSelection(shell, () => ordered, table);
@@ -67,7 +72,9 @@
   {#if selection.selected.length > 0}
     <BulkBar {shell} {state} ids={selection.selected} />
   {/if}
-  {#if spec.layout === "tabs"}
+  {#if source.allDocked}
+    <p class={allDockedNote}>{strings.allDocked}</p>
+  {:else if spec.layout === "tabs"}
     <TabsLayout {shell} {ownerId} {spec} {docked} />
   {:else if spec.layout === "board"}
     <LayoutBoard {shell} {state} items={source.items} options={spec.options} />

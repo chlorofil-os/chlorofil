@@ -1053,6 +1053,11 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      `canDock` false or import; empty dock card closes the slot. Dock / undock logged as the link's
      create / delete (undoable), activate not logged. The assistant docks as an ordinary tab. Bottom
      slot in every shell with a dock — 05-shell §1.4, 07-commands §5.3.
+322. **Docked cards without a placeholder** (amends 93, 247). Mount option
+     `dock: { placeholder?: boolean }`, default true. False: a grid of a card's children and a canvas
+     leave docked cards out instead of drawing the "Docked" tile; the card stays in the tree and in
+     every other list, keeps its canvas cell, and its tile returns on Undock. A note replaces the
+     tiles when every card there is docked — 05-shell §1.4, 09-architecture §5.
 271. **Lost-focus adds do not rename** (Defaulted; see 83). A `ui` add that is not Plus
      (`workspace.card.create` / `workspace.template.use` from app code, `ctx.addChild`, inbound
      events) moves focus to the new tile (else its icon, else the stage heading) only when nothing

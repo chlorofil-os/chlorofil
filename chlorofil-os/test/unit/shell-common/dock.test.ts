@@ -10,6 +10,7 @@ import {
   DOCK_HEIGHT,
   DOCK_TYPE,
   DOCK_WIDTH,
+  type LayoutSpec,
   linkTargetId,
   ROOT_ID,
   selectDockActiveTargetId,
@@ -27,10 +28,11 @@ import {
   dockFrameHeight,
   dockFrameWidth,
 } from "@/shell-common/dockController";
-import { layoutSource } from "@/shell-common/layouts";
+import { canvasModel } from "@/shell-common/canvas";
+import { layoutOrder, layoutSource } from "@/shell-common/layouts";
 import { watchDockFocus } from "@/shell-common/dockFocus";
 import { resizeKeyWidth } from "@/shell-common/resizeHandle";
-import { shellConfigOf } from "@/shell-common/strings";
+import { DEFAULT_SHELL_STRINGS, shellConfigOf } from "@/shell-common/strings";
 import { registerDockTools } from "@/shell-common/tools/panelTools";
 import { build, harness, registerTestTypes } from "../core/fixtures";
 import { flush } from "./fixtures";
@@ -228,11 +230,61 @@ describe("dock controller", () => {
   it("never includes dock card in root layout items", async () => {
     const { shell, call } = dockOf();
     await call("ui.card.dock", { cardId: "a" });
-    const source = layoutSource(shell.store.getState(), ROOT_ID, {
-      source: "children",
-      layout: "grid",
-    });
+    const source = layoutSource(
+      shell.store.getState(),
+      ROOT_ID,
+      {
+        source: "children",
+        layout: "grid",
+      },
+      shell.config.dock,
+    );
     expect(source.items.some((i) => i.node.type === DOCK_TYPE)).toBe(false);
+  });
+
+  describe("with dock.placeholder off (decision 322)", () => {
+    const { dock: off, tiles } = shellConfigOf({ dock: { placeholder: false } });
+    const on = shellConfigOf().dock;
+    const grid: LayoutSpec = { source: "children", layout: "grid" };
+    const canvas: LayoutSpec = { source: "children", layout: "canvas" };
+    const ids = (items: readonly { readonly id: string }[]) => items.map((item) => item.id);
+
+    it("leaves a docked card out of its parent's grid, any tab of the dock, until Undock", async () => {
+      const { shell, call } = dockOf();
+      const shown = (dock = off, spec = grid) =>
+        ids(layoutSource(shell.store.getState(), ROOT_ID, spec, dock).items);
+      expect(shown()).toEqual(["a", "b"]);
+      await call("ui.card.dock", { cardId: "a" });
+      expect(shown()).toEqual(["b"]);
+      expect(shown(on)).toEqual(["a", "b"]);
+      expect(shown(off, { source: "children", layout: "list" })).toEqual(["a", "b"]);
+      expect(shown(off, { source: { types: ["container"] }, layout: "grid" })).toContain("a");
+      await call("ui.card.dock", { cardId: "b" });
+      const state = shell.store.getState();
+      expect(shown()).toEqual([]);
+      expect(layoutSource(state, ROOT_ID, grid, off).allDocked).toBe(true);
+      expect(layoutSource(state, ROOT_ID, grid, on).allDocked).toBeUndefined();
+      await call("ui.card.undock", { cardId: "a" });
+      expect(shown()).toEqual(["a"]);
+    });
+
+    it("leaves it out of a canvas and of a Shift-click range there, but keeps its cell", async () => {
+      const { shell, call } = dockOf();
+      const model = (dock = off) => {
+        const state = shell.store.getState();
+        const { items } = layoutSource(state, ROOT_ID, canvas, dock);
+        const nodes = items.map((item) => item.node);
+        return canvasModel(state, nodes, { tiles, dock }, undefined).tiles;
+      };
+      const before = model().find((tile) => tile.node.id === "b")?.placement;
+      await call("ui.card.dock", { cardId: "a" });
+      expect(model().map((tile) => tile.node.id)).toEqual(["b"]);
+      expect(model()[0]?.placement).toEqual(before);
+      expect(model(on)).toHaveLength(2);
+      const state = shell.store.getState();
+      const source = layoutSource(state, ROOT_ID, canvas, off);
+      expect(layoutOrder(state, source, canvas, DEFAULT_SHELL_STRINGS)).toEqual(["b"]);
+    });
   });
 
   it("passes the opened card's id on ui.assistant.open so bottom-slot focus targets the bottom dock", async () => {

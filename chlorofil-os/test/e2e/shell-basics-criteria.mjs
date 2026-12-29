@@ -28,7 +28,7 @@ import {
   V3_KEY,
   waitStage,
 } from "./lib.mjs";
-import { cards, rootNode, workspaceOf } from "./seed.mjs";
+import { cardNode, cards, rootNode, workspaceOf } from "./seed.mjs";
 
 await suiteShell();
 const R = createReporter("shell-basics-criteria");
@@ -1500,6 +1500,44 @@ await criterion(
     );
   },
 );
+
+for (const [, dist] of [
+  ["dev", undefined],
+  ["prod build", variant("default")],
+]) {
+  const dock = encodeURIComponent('{"placeholder":false}');
+  const docked = cardNode("00000000-0000-4000-8000-0000000c1701", "Docked one");
+  await criterion(
+    "C17",
+    {
+      dist,
+      seeds: { [V3_KEY]: JSON.stringify(workspaceOf([docked], { dockedCardId: docked.id })) },
+      hash: `?dock=${dock}&chrome=-numbers${dist ? "&reset" : ""}`,
+    },
+    async ({ page }) => {
+      await page.locator("aside[data-docked-card]").waitFor({ timeout: 5000 });
+      await sleep(300);
+      const r = {
+        placeholders: await page.locator("main [data-docked-tile]").count(),
+        numbers: await page.locator("[data-card-number]:visible").count(),
+        cards: JSON.parse(await readStored(page)).tree.children.some((c) => c.id === docked.id),
+      };
+      await R.check(
+        dist
+          ? "C17-6 [prod build] a production build ignores the URL parameters: ?dock, ?chrome and ?reset change nothing"
+          : "C17-5 [dev] the dev server takes ?dock and ?chrome as mount options",
+        () => ({
+          ok:
+            r.cards &&
+            (dist
+              ? r.placeholders === 1 && r.numbers > 0
+              : r.placeholders === 0 && r.numbers === 0),
+          detail: JSON.stringify(r),
+        }),
+      );
+    },
+  );
+}
 
 for (const [where, dist] of [
   ["dev", undefined],

@@ -678,6 +678,8 @@ export interface ShellStrings {
   readonly dockToBottom: string;
   readonly undock: string;
   readonly docked: string;
+  /** In place of the tiles when `dock.placeholder` is off and every card in there is docked. */
+  readonly allDocked: string;
   readonly showInDock: string;
   readonly resizeDock: string;
   /**
@@ -1398,6 +1400,7 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
   dockToBottom: "Dock to bottom",
   undock: "Undock",
   docked: "Docked",
+  allDocked: "All cards here are docked.",
   showInDock: "Show in dock",
   resizeDock: "Resize dock",
   assistant: "Assistant",
@@ -1718,10 +1721,12 @@ export function dragStyleOf(chrome?: ShellChrome): Record<string, string> {
 
 /**
  * The dock (spec 05-shell §1.4): `bottom` (default off) adds a slot under the panel and the stage
- * with its own docked card, beside the side slot.
+ * with its own docked card, beside the side slot. `placeholder: false` (default true) leaves a
+ * docked card out of its parent's grid or canvas instead of drawing its "Docked" tile there.
  */
 export interface ShellDock {
   readonly bottom?: boolean;
+  readonly placeholder?: boolean;
 }
 
 /** The developer's shell options (spec 09-architecture §5). */
@@ -1789,7 +1794,7 @@ export function shellConfigOf(
       dragOpacity: opacityOf(chrome?.dragOpacity, DRAG_OPACITY),
       dragSourceOpacity: opacityOf(chrome?.dragSourceOpacity, DRAG_SOURCE_OPACITY),
     },
-    dock: { bottom: dock?.bottom === true },
+    dock: { bottom: dock?.bottom === true, placeholder: dock?.placeholder !== false },
     strings: { ...DEFAULT_SHELL_STRINGS, ...strings },
     tiles: tileConfigOf(tiles),
     locale: valid,

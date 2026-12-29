@@ -12,6 +12,7 @@ import { LayoutIcon } from "@/components/card/CardIcon";
 import { CardThumbnail } from "@/components/card/CardThumbnail";
 import { resolveIcon } from "@/components/icons";
 import {
+  allDockedNote,
   bulkButton,
   bulkBar,
   layoutFrame,
@@ -64,8 +65,11 @@ interface CardLayoutProps {
  */
 export function CardLayout({ ownerId, spec, actions, renderTiles }: CardLayoutProps) {
   const state = useWorkspace(selectState);
-  const { strings } = actions.config;
-  const source = useMemo(() => layoutSource(state, ownerId, spec), [state, ownerId, spec]);
+  const { strings, dock } = actions.config;
+  const source = useMemo(
+    () => layoutSource(state, ownerId, spec, dock),
+    [state, ownerId, spec, dock],
+  );
   const [sort, setSort] = useState<TableSort | null>(null);
   const ordered = useMemo(
     () => layoutOrder(state, source, spec, strings, sort),
@@ -81,6 +85,7 @@ export function CardLayout({ ownerId, spec, actions, renderTiles }: CardLayoutPr
       ? source.groups.map((g) => <Group key={g.key} state={state} group={g} render={render} />)
       : render(source.items);
   const body = (() => {
+    if (source.allDocked) return <p className={allDockedNote}>{strings.allDocked}</p>;
     switch (spec.layout) {
       case "grid":
         return groups((items) => {

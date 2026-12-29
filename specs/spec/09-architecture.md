@@ -240,7 +240,8 @@ interface ShellOptions {
   layout?: { default: "cards" | "classic"; userCanChange: boolean };
   chrome?: { numbers?: boolean; cardIds?: boolean; cardIdLine?: boolean; crumbTrail?: boolean;
     openGlyph?: boolean; dragOpacity?: number; dragSourceOpacity?: number }; // drag opacities 0–1, default 0.7 / 0.3
-  dock?: { bottom?: boolean };  // decision 239: adds the bottom dock slot, a row under the stage, 05-shell §1.4
+  dock?: { bottom?: boolean;    // decision 239: adds the bottom dock slot, a row under the stage, 05-shell §1.4
+    placeholder?: boolean };    // decision 322: false = no "Docked" tile for a docked card; default true
   strings?: Partial<ShellStrings>;
   motionScale?: number;         // decision 207: --chlorofil-motion-scale on the container; ≥ 0, 0 = no motion
   tiles?: TileOptions;          // decision 212: tile spans, 05-shell §1.6

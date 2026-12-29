@@ -42,7 +42,8 @@ import {
   type WorkspaceState,
 } from "@/core";
 import { BIN_FACTS, type BinFact, binFactLabel, binFactValue } from "./binFacts";
-import { fill, resultText, type ShellStrings, shellLocale } from "./strings";
+import { fill, resultText, type ShellConfig, type ShellStrings, shellLocale } from "./strings";
+import { tileLeftOut } from "./tiles";
 
 /** One item of a layout: the card as a reader sees it, and its node (for runtime fields). */
 export interface LayoutItem {
@@ -76,6 +77,10 @@ interface LayoutSource {
   /** The matches before the cut at the query's limit. */
   readonly total: number;
   readonly refusal?: Refusal;
+  /** The docked cards that get no tile; a canvas's `items` still have them, for their cells. */
+  readonly leftOut?: ReadonlySet<CardId>;
+  /** Nothing is left to draw without them. */
+  readonly allDocked?: boolean;
 }
 
 const NO_ITEMS: readonly LayoutItem[] = [];
@@ -129,12 +134,38 @@ function binSource(tree: CardNode, ownerId: CardId): LayoutSource {
  * The items of `spec` for the card `ownerId` (spec 03-views §3.1): its live children (neither
  * sorted nor grouped on a `canvas`), the trash's items, or the cards its query matches in the
  * owner's read scope without the owner. A sort and group of the options win over the query's own.
+ * With `dock.placeholder` off, a grid of the children and a canvas leave the docked cards out.
  */
 export function layoutSource(
   state: WorkspaceState,
   ownerId: CardId,
   spec: LayoutSpec,
+  dock: ShellConfig["dock"],
 ): LayoutSource {
+  const source = specSource(state, ownerId, spec);
+  const canvas = spec.layout === "canvas";
+  if (!canvas && !(spec.layout === "grid" && spec.source === "children")) return source;
+  const docked = source.items.filter(
+    (item) => !item.leaf && !item.bin && tileLeftOut(state, dock, item.id),
+  );
+  if (docked.length === 0) return source;
+  const leftOut = new Set(docked.map((item) => item.id));
+  const allDocked = docked.length === source.items.length;
+  if (canvas) return { ...source, leftOut, allDocked };
+  const kept = (items: readonly LayoutItem[]) => items.filter((item) => !leftOut.has(item.id));
+  return {
+    ...source,
+    items: kept(source.items),
+    groups: source.groups
+      .map((group) => ({ ...group, items: kept(group.items) }))
+      .filter((group) => group.items.length > 0),
+    leftOut,
+    allDocked,
+  };
+}
+
+/** What `spec` selects, the docked cards included. */
+function specSource(state: WorkspaceState, ownerId: CardId, spec: LayoutSpec): LayoutSource {
   const { tree } = state;
   const owner = selectNode(tree, ownerId);
   if (!owner) return { items: NO_ITEMS, groups: [], total: 0 };
@@ -719,7 +750,7 @@ export function layoutOrder(
     case "grid":
     case "canvas":
       return groups.flatMap((items) => [
-        ...ids(items.filter((i) => !i.leaf)),
+        ...ids(items.filter((i) => !i.leaf && !source.leftOut?.has(i.id))),
         ...ids(items.filter((i) => i.leaf)),
       ]);
     case "icons":

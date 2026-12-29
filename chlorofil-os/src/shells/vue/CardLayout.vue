@@ -9,7 +9,12 @@ import { computed, type PropType } from "vue";
 import { type LayoutSpec, selectNode } from "@/core";
 import { useWorkspace } from "@/bindings/vue";
 import { cn } from "@/lib/cn";
-import { layoutFrame, layoutGroupHeading, tabsLayoutFrame } from "@/shell-common/classes";
+import {
+  allDockedNote,
+  layoutFrame,
+  layoutGroupHeading,
+  tabsLayoutFrame,
+} from "@/shell-common/classes";
 import { layoutOrder, layoutSource, tableColumns, valueText } from "@/shell-common/layouts";
 import { layoutItemAt } from "@/shell-common/selection";
 import { useLayoutSelection, useTableSort } from "./layouts";
@@ -28,9 +33,9 @@ const props = defineProps({
   docked: { type: Boolean, default: false },
   tileLimit: { type: Number, default: Number.POSITIVE_INFINITY },
 });
-const { strings } = props.shell.context.config;
+const { strings, dock } = props.shell.context.config;
 const state = useWorkspace(props.shell.context.store, (now) => now);
-const source = computed(() => layoutSource(state.value, props.ownerId, props.spec));
+const source = computed(() => layoutSource(state.value, props.ownerId, props.spec, dock));
 const table = useTableSort();
 const ordered = computed(() =>
   layoutOrder(state.value, source.value, props.spec, strings, table.sort.value),
@@ -63,8 +68,9 @@ const onClickCapture = (event: MouseEvent) => {
     @click.capture="onClickCapture"
   >
     <BulkBar v-if="selected.length > 0" :shell="shell" :state="state" :ids="selected" />
+    <p v-if="source.allDocked" :class="allDockedNote">{{ strings.allDocked }}</p>
     <TabsLayout
-      v-if="spec.layout === 'tabs'"
+      v-else-if="spec.layout === 'tabs'"
       :shell="shell"
       :owner-id="ownerId"
       :spec="spec"

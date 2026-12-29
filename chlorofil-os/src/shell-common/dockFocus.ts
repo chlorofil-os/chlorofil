@@ -1,5 +1,6 @@
 /** Keyboard focus around the dock (spec 05-shell §1.4) for every shell. */
 import { type CardId, type CommandRegistry, DOCK_ATTR, isPlainObject } from "@/core";
+import { nothingFocused } from "@/lib/dom";
 
 /**
  * On the element of a docked card's view that takes keyboard focus when the user switches to the
@@ -62,30 +63,39 @@ export function focusStageTile(find: () => HTMLElement | null): void {
   requestAnimationFrame(() => requestAnimationFrame(step));
 }
 
-/** The card's id from a `ui.card.undock` or docked `workspace.nav.*` result. */
-function undockedId(content: unknown): string | undefined {
+/** The card's id from the result of a dock, undock or `workspace.nav.*` call. */
+function resultId(content: unknown): string | undefined {
   return isPlainObject(content) && typeof content["id"] === "string" ? content["id"] : undefined;
 }
 
 /**
  * Keyboard focus around the dock after a `ui` call: opening the docked card and `ui.assistant.open`
  * run `intoDock`; `ui.card.undock` runs `toTile` with the card, whose tile is then back on the
- * stage. Returns the stop.
+ * stage. `tileGoes`: a docked card gets no placeholder, so when `ui.card.dock` took the focused
+ * control away with the tile, focus follows the card into the dock. Returns the stop.
  */
 export function watchDockFocus(
   registry: CommandRegistry,
   intoDock: (id?: CardId) => void,
   toTile: (id: CardId) => void,
+  tileGoes = false,
 ): () => void {
   return registry.onToolCalled(({ detail, result }) => {
     if (detail.caller !== "ui" || detail.isError) return;
     const content = result.structuredContent;
-    if (detail.tool === "ui.assistant.open") intoDock(undockedId(content));
+    if (detail.tool === "ui.assistant.open") intoDock(resultId(content));
     else if (detail.tool === "workspace.nav.focus" || detail.tool === "workspace.nav.sibling") {
-      if (isPlainObject(content) && content["docked"] === true) intoDock(undockedId(content));
+      if (isPlainObject(content) && content["docked"] === true) intoDock(resultId(content));
     } else if (detail.tool === "ui.card.undock") {
-      const id = undockedId(content);
+      const id = resultId(content);
       if (id !== undefined) toTile(id);
+    } else if (detail.tool === "ui.card.dock" && tileGoes) {
+      const id = resultId(content);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (nothingFocused()) intoDock(id);
+        }),
+      );
     }
   });
 }
