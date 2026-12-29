@@ -11,19 +11,8 @@ import { SwitcherOption, Wrap } from "./SwitcherOption";
 import { useControllerSnapshot } from "@/bindings/react";
 
 /**
- * Quick switcher and command palette (spec 05-shell §2.7, §7): a top-anchored modal with a combobox
- * and a listbox (WAI-ARIA APG combobox with listbox popup). Empty query: Recent, then Pinned. A
- * query: `workspace.search` with content, so title matches, then "In content" with snippets, then
- * commands (`core/palette.ts`); a leading `>` lists commands only. Enter opens the active card and
- * focuses the stage H1 (spec 05-shell §2.1), or runs the command, after a form for its remaining
- * required arguments. Card deletion and renaming go through the same entry points as the card menu,
- * so Delete confirms as it does there (spec 05-shell §4.6). Escape closes and returns focus (the
- * Modal), or to the stage H1 if that element is gone. Wording follows the shell's `strings`;
- * commands follow its `chrome.numbers` and `strings.commandTitles`, and leave out a control the
- * focused card's type sets to `never` (spec 02-card-types §2.1). The state and the rules are the
- * switcher controller's (shell-common/switcherController.ts); this renders its snapshot and
- * forwards the input, key, hover and click events. Nothing while it is closed; the dialog is built
- * anew each time it opens.
+ * Quick switcher and command palette (spec 05-shell §2.7, §7). The dialog is built anew each time
+ * it opens. Closing returns focus, or moves it to the stage H1 if the element that had it is gone.
  */
 export function QuickSwitcher({
   controller,
@@ -36,7 +25,6 @@ export function QuickSwitcher({
   return open ? <SwitcherDialog key={session} controller={controller} strings={strings} /> : null;
 }
 
-/** The open switcher's dialog: the combobox with its listbox, or the argument form. */
 function SwitcherDialog({
   controller,
   strings,

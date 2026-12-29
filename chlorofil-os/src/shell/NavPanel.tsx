@@ -62,10 +62,7 @@ const NO_SELECTION: readonly CardId[] = [];
 const selectCollapsed = (state: WorkspaceState) => state.ui.collapsedSections;
 const selectSelection = (state: WorkspaceState) => state.ui.selection;
 
-/**
- * The navigation panel toggle (spec 05-shell §1.2, §2.3): `[≡]` in the stage title bar (`cards`) or
- * the first control of the top bar (`classic`); `ui.panel.toggle` either way.
- */
+/** `[≡]` in the stage title bar (`cards`) or the first control of the top bar (`classic`). */
 export function PanelToggle() {
   const { actions, panel } = useShellModel();
   const { strings } = actions.config;
@@ -88,15 +85,15 @@ export function PanelToggle() {
 interface NavPanelProps {
   /** Layout `classic`: an overlay starts below the top bar. */
   belowTopBar?: boolean;
-  /** Appended last to the panel container's classes (spec 05-shell §9; precedence: `cn`). */
+  /** Appended last to the panel container's classes. */
   className?: string | undefined;
 }
 
 /**
  * The navigation panel (spec 05-shell §2.3): docked at ≥ 1024px, else a non-modal overlay. Its
  * content is mounted only while it shows; the container stays, as the toggles' `aria-controls`
- * target. Menus it opened and dialogs over it are not "outside" for a press that closes it. On
- * hide an overlay leaves an exit copy, taken before the panel re-renders hidden.
+ * target. Menus it opened and dialogs over it are not "outside" for a press that closes it. On hide
+ * an overlay leaves an exit copy, taken before the panel re-renders hidden.
  */
 export function NavPanel({ belowTopBar = false, className }: NavPanelProps) {
   const { actions, panel: controller } = useShellModel();
@@ -233,7 +230,7 @@ export function NavPanel({ belowTopBar = false, className }: NavPanelProps) {
   );
 }
 
-/** The panel's contents; memoised so a resize drag redraws only the frame. */
+/** Memoised so a resize drag redraws only the frame. */
 const PanelContent = memo(function PanelContent({
   view,
   onActivate,
@@ -266,7 +263,7 @@ const PanelContent = memo(function PanelContent({
     },
     [call, pinned],
   );
-  /** Selection among the siblings of one parent (spec 05-shell §2.3, decision 157). */
+  /** Selection among the siblings of one parent. */
   const onSelect = useCallback(
     (id: CardId, gesture: SelectGesture) => {
       const state = store.getState();
@@ -285,7 +282,7 @@ const PanelContent = memo(function PanelContent({
       actions.openMenu({ cardId: id, opener: row, trigger: "context", ...(at ? { at } : {}) }),
     [actions],
   );
-  /** Pinned rows add Move up / Move down to the card menu (spec 05-shell §3). */
+  /** Pinned rows add Move up / Move down to the card menu. */
   const onPinnedMenu = useCallback<RowMenuHandler>(
     (id, row, at) =>
       actions.openMenu({
@@ -379,10 +376,7 @@ const PanelContent = memo(function PanelContent({
   );
 });
 
-/**
- * A collapsible section (APG disclosure): a heading button controlling its tree (spec 05-shell
- * §2.3).
- */
+/** A collapsible section (APG disclosure): a heading button controlling its tree. */
 function Section({
   section,
   title,

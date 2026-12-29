@@ -12,10 +12,7 @@ import { emptyTrashConfirm, type ShellStrings } from "@/shell-common/strings";
 
 export type { PendingDelete, PendingImport };
 
-/**
- * The delete confirmation (spec 05-shell §4.6), open while `pending` is set; for a permanent delete
- * the permanent-delete dialog with a `destructive` confirm.
- */
+/** The delete confirmation (spec 05-shell §4.6), open while `pending` is set. */
 export function DeleteDialog({
   pending,
   strings,
@@ -44,10 +41,7 @@ export function DeleteDialog({
   );
 }
 
-/**
- * The Empty trash confirmation (spec 05-shell §4.6), open while `open`; `n` items, `links` left
- * broken.
- */
+/** The Empty trash confirmation (spec 05-shell §4.6): `n` items, `links` left broken. */
 export function EmptyTrashDialog({
   open,
   n,
@@ -75,7 +69,7 @@ export function EmptyTrashDialog({
   );
 }
 
-/** The import confirmation (spec 06-persistence-sync §3), open while `pending` is set. */
+/** The import confirmation, open while `pending` is set. */
 export function ImportDialog({
   pending,
   strings,
@@ -114,10 +108,7 @@ export function ImportDialog({
   );
 }
 
-/**
- * A message with a Close button (an import refused, spec 06-persistence-sync §3); shown while
- * `message` is set.
- */
+/** A message with a Close button (an import refused), shown while `message` is set. */
 export function NoticeDialog({
   title,
   message,

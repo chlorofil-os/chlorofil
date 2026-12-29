@@ -1,7 +1,3 @@
-/**
- * Quick switcher rows (spec 05-shell §2.7, §7): a card or a command option with its match in bold,
- * and the labelled groups they sit in.
- */
 import type { ReactNode } from "react";
 import { SquareTerminal } from "lucide-react";
 import { selectSummary, type WorkspaceState } from "@/core";
@@ -13,7 +9,7 @@ import { menuGroupLabel } from "@/shell-common/classes";
 import type { ShellStrings } from "@/shell-common/strings";
 import { cardOptionName, commandName, type Highlight, type Option } from "@/shell-common/switcher";
 
-/** A labelled `group` of options (Recent, Pinned, In content, Commands); title matches are not. */
+/** A labelled `group` of options; title matches have no label. */
 export function Wrap({ label, children }: { label: string; children: ReactNode }) {
   if (!label) return <>{children}</>;
   return (
@@ -40,10 +36,9 @@ function Marked({ text, match }: { text: string; match: Highlight | undefined })
 }
 
 /**
- * A card is named "<title>, in <parent path>" (root has no location), never with a display
- * number; a content match adds its snippet below the title. The location truncates from the
- * start, so the nearest ancestors stay visible (spec 05-shell §2.7). A command is named "<title> ·
- * <target>".
+ * A card is named "<title>, in <parent path>" (root has no location), never with a display number.
+ * The location truncates from the start, so the nearest ancestors stay visible (spec 05-shell
+ * §2.7).
  */
 export function SwitcherOption({
   id,
@@ -132,7 +127,6 @@ export function SwitcherOption({
   );
 }
 
-/** A card option's summary badge (spec 05-shell §4.11), after its title. */
 function OptionBadge({ cardId }: { cardId: string }) {
   const summary = useWorkspace((state: WorkspaceState) => selectSummary(state.tree, cardId));
   return <SummaryBadge summary={summary} className="ml-auto" />;

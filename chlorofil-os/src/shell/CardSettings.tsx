@@ -9,8 +9,8 @@ import type { ShellConfig } from "@/shell-common/strings";
 import { CopyIdButton } from "./CopyIdButton";
 
 /**
- * Settings dialog (spec 05-shell §4.4): the fixed rows (`settingsRows`), the runtime fields form
- * when the parent gives the card's type a schema, then the type's `views.settings`.
+ * Settings dialog (spec 05-shell §4.4): the fixed rows, the runtime fields form when the parent
+ * gives the card's type a schema, then the type's `views.settings`.
  */
 export function CardSettings({
   cardId,

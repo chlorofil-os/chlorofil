@@ -24,10 +24,7 @@ import {
 } from "@/shell-common/tenancy";
 import { useWorkspacesHandle, useWorkspacesState } from "./useWorkspacesHandle";
 
-/**
- * The tenant picker (spec 05-shell §1.3, decision 317): a `select` of the tenants, the active one
- * chosen, a choice a `workspace.tenant.open` call; nothing with one tenant.
- */
+/** The tenant picker (spec 05-shell §1.3); nothing with one tenant. */
 export function TenantPicker({ strings }: { strings: ShellStrings }) {
   const registry = useCommandRegistry();
   const tenants = tenantChoices(useWorkspacesState());
@@ -52,9 +49,8 @@ export function TenantPicker({ strings }: { strings: ShellStrings }) {
 }
 
 /**
- * The Members tab of Manage workspaces (spec 05-shell §1.3, decision 318): shell-common's
- * `createMembersController` drawn as the scope select (tenant admins), one row per member (name,
- * "You", email, role select, Remove), the inline refusal and the invite form.
+ * The Members tab of Manage workspaces (spec 05-shell §1.3); the scope select shows for tenant
+ * admins.
  */
 export function MembersPanel({ strings }: { strings: ShellStrings }) {
   const registry = useCommandRegistry();
@@ -182,9 +178,8 @@ export function MembersPanel({ strings }: { strings: ShellStrings }) {
 }
 
 /**
- * The empty state (spec 05-shell §1.3, decision 319): while the active tenant has no workspace, a
- * modal dialog that does not close, with its title and text, the tenant picker (more than one
- * tenant) and a title field with New workspace (`workspace.directory.create`).
+ * The empty state (spec 05-shell §1.3): while the active tenant has no workspace, a modal dialog
+ * that does not close.
  */
 export function EmptyTenantDialog({ strings }: { strings: ShellStrings }) {
   const registry = useCommandRegistry();

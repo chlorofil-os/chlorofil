@@ -31,13 +31,13 @@ interface CardTitleBarProps {
   number: string;
   headingId: string;
   actions: CardActions;
-  /** Layout `cards`: panel toggle and breadcrumb, before the type icon (spec 05-shell §1.2). */
+  /** Layout `cards`: panel toggle and breadcrumb, before the type icon. */
   leading?: ReactNode;
-  /** Layout `cards`: the workspace menu, after the toolbar (spec 05-shell §1.2). */
+  /** Layout `cards`: the workspace menu, after the toolbar. */
   trailing?: ReactNode;
   /**
-   * The title's heading level: 1 on the stage, 2 in the dock (spec 05-shell §1.4), where the bar is
-   * one row (the title truncates) and the toolbar has no stage navigation.
+   * The title's heading level: 1 on the stage, 2 in the dock, where the bar is one row (the title
+   * truncates) and the toolbar has no stage navigation.
    */
   level?: 1 | 2;
 }
@@ -47,11 +47,10 @@ const PATH_MIN_REM = 24;
 const TITLE_MIN_REM = 8;
 
 /**
- * The title bar of the full-size card frame (spec 02-card-types §1 "Full"). It wraps instead of
- * overlapping: in `cards` the breadcrumb takes a row of its own when it cannot share one with the
- * title column, and the toolbar wraps under the title. The heading takes keyboard focus after a
- * zoom (spec 05-shell §2.1); a right-click opens the card menu, except on the breadcrumb and an
- * edited title.
+ * The title bar of the full-size card frame. It wraps instead of overlapping: in `cards` the
+ * breadcrumb takes a row of its own when it cannot share one with the title column, and the toolbar
+ * wraps under the title. The heading takes keyboard focus after a zoom; a right-click opens the
+ * card menu, except on the breadcrumb and an edited title.
  */
 export function CardTitleBar({
   node,
@@ -156,10 +155,7 @@ function useStackedPath(headerRef: RefObject<HTMLElement>, enabled: boolean): bo
   return stacked;
 }
 
-/**
- * The UUID, shown once at full size: monospace, truncated, with a copy button (spec 02-card-types
- * §1). Text, never an accessible name (spec 05-shell §6.1).
- */
+/** Text, never an accessible name (spec 05-shell §6.1). */
 function CardUuid({ id, strings }: { id: CardId; strings: ShellStrings }) {
   return (
     <div className="flex min-w-0 items-center gap-1">

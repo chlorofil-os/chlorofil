@@ -10,9 +10,8 @@ const LINE_ATTRS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The reorder line of a card drag (spec 03-views §4, decision 210): the one overlay that shows
- * where a drop beside a tile lands, painted from the drag controller's `line` (shell-common
- * `paintLine`) whenever it changes, without re-rendering.
+ * The reorder line of a card drag (spec 03-views §4): the one overlay that shows where a drop
+ * beside a tile lands, painted from the drag controller's `line` without re-rendering.
  */
 export function ReorderLine({ drag }: { drag: DragController }) {
   const ref = useRef<HTMLDivElement>(null);

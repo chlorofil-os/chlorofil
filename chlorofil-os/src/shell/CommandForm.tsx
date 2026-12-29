@@ -1,8 +1,3 @@
-/**
- * The quick switcher's argument form (spec 05-shell §7): fields generated from a command's schema
- * subset; the values, their checks and the run are the switcher controller's
- * (shell-common/switcherController.ts).
- */
 import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui";
 import { fieldCheckbox, fieldInput, fieldSelect } from "@/shell-common/classes";
@@ -11,10 +6,9 @@ import type { ShellStrings } from "@/shell-common/strings";
 import type { FormState } from "@/shell-common/switcher";
 
 /**
- * The form for a command's remaining required arguments (spec 05-shell §7), generated from its
- * schema subset: text or number inputs, a checkbox, or a select for an enum. Enter runs it (`onRun`
- * returns the name of the first field with a message, which takes focus); an error from the tool
- * stays on the form.
+ * The quick switcher's form for a command's remaining required arguments (spec 05-shell §7),
+ * generated from its schema. Enter runs it; `onRun` returns the name of the first field with a
+ * message, which takes focus.
  */
 export function CommandForm({
   form,

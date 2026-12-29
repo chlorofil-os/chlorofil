@@ -44,8 +44,7 @@ const selectTrashItemsOf = (state: WorkspaceState) => selectTrashItems(state.tre
 const itself = <T,>(value: T) => value;
 
 /**
- * The React shell (spec 05-shell §1.2, 09-architecture §5) on its model: starts the controllers and
- * renders the layout body, the menus and the dialogs. The body waits until the `ui` tools are
+ * The React shell on its model (spec 09-architecture §5). The body waits until the `ui` tools are
  * registered, so no control paints disabled. The theme and the URL's focus are set before the first
  * paint; the controllers start after it.
  */

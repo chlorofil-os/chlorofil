@@ -40,10 +40,9 @@ import { CardTitleBar } from "./CardTitleBar";
 import { ResizeHandle } from "./ResizeHandle";
 
 /**
- * The dock (spec 05-shell §1.4): the docked card in the full-size frame beside the stage, or as a
- * row under it for the bottom slot; its dock card in the `tabs` layout while the slot holds more
- * than one. Nothing renders while nothing is docked. `overlay`: drawn over the stage card's body.
- * Which card, its size, the resize save and Undock are `controller`'s.
+ * The dock (spec 05-shell §1.4): the docked card beside the stage, or as a row under it for the
+ * bottom slot; the slot's dock card in the `tabs` layout while it holds more than one. `overlay`:
+ * drawn over the stage card's body.
  */
 export function DockedCard({
   controller,

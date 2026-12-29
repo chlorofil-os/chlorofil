@@ -25,17 +25,12 @@ import {
 import { useShellModel } from "@/state/shellModel";
 
 interface StageProps {
-  /**
-   * Title bar slots (layout `cards`): `[≡]` + breadcrumb before, `[⋯]` after (spec 05-shell §1.2).
-   */
+  /** Title bar slots (layout `cards`): `[≡]` + breadcrumb before, `[⋯]` after. */
   titleLeading?: ReactNode;
   titleTrailing?: ReactNode;
   /** Directly under the title bar, inside the frame (layout `cards`: the save-failure banner). */
   banner?: ReactNode;
-  /**
-   * Drawn over the body, below the title bar and banner: the dock below 1024px (spec 05-shell
-   * §1.4).
-   */
+  /** Drawn over the body, below the title bar and banner: the dock below 1024px. */
   overlay?: ReactNode;
 }
 
@@ -43,8 +38,7 @@ interface StageProps {
  * The single stage (spec 05-shell §1.1): the focused card in the one full-size frame, a drop target
  * that appends to it. The tile of the card just left is always in the first render, as it takes
  * focus; the rest of a long child list mounts deferred. The body is a fresh element per focused
- * card, so its zoom animation runs once per zoom. Which card shows, the zoom and where focus goes
- * are the stage controller's: this renders its snapshot and calls `settle` once it has.
+ * card, so its zoom animation runs once per zoom.
  */
 export function Stage({ titleLeading, titleTrailing, banner, overlay }: StageProps) {
   const { actions, stage: controller } = useShellModel();

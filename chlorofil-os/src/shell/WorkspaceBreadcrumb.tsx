@@ -39,11 +39,10 @@ const HIGHLIGHT = "ring-2 ring-primary";
 const NO_CARDS: readonly CardNode[] = [];
 
 /**
- * The breadcrumb of the current card (spec 05-shell §2.2), shared by both layouts' bars. Every
- * separator is a menu of the preceding card's children; the `…` a menu of the hidden ancestors.
- * It never wraps: ancestors truncate, then fold into the `…`, fitted before paint and again when
- * the space around it changes. A crumb is a drop target and navigates as a zoom. The forward trail
- * (`chrome.crumbTrail`) starts over when the breadcrumb remounts.
+ * The breadcrumb of the current card (spec 05-shell §2.2), shared by both layouts' bars. It never
+ * wraps: ancestors truncate, then fold into the `…`, fitted before paint and again when the space
+ * around it changes. The forward trail (`chrome.crumbTrail`) starts over when the breadcrumb
+ * remounts.
  */
 export function WorkspaceBreadcrumb({ className }: { className?: string }) {
   const { config, drag, navigate } = useShellModel().actions;
@@ -178,7 +177,6 @@ export function WorkspaceBreadcrumb({ className }: { className?: string }) {
   );
 }
 
-/** A separator as a menu button listing the owner's children, the one on the path checked. */
 function CrumbMenu({ owner, onPathId }: { owner: CardNode; onPathId: CardId }) {
   const { config, navigate } = useShellModel().actions;
   const store = useWorkspaceStore();

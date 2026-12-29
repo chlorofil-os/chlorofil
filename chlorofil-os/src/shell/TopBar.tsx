@@ -16,8 +16,8 @@ import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
 import { ThemeToggleButton, WorkspaceMenu } from "./WorkspaceMenu";
 
 /**
- * Top bar (layout `classic`, spec 05-shell §1.2): the panel toggle, the breadcrumb, the workspace
- * actions, the bell and the workspace menu, over the storage banner and the page-hold indicator.
+ * Top bar (layout `classic`, spec 05-shell §1.2), over the storage banner and the page-hold
+ * indicator.
  */
 export function TopBar() {
   const { actions, inbox, onConflicts } = useShellModel();

@@ -2,12 +2,9 @@ import { useEffect, useRef } from "react";
 import { attachResizeHandle, type ResizeEdge, type WidthRange } from "@/shell-common/resizeHandle";
 
 /**
- * A frame's resize handle (spec 05-shell §1.4 the dock, §2.3 the navigation panel; DS §2.3): a
- * `separator` whose value is the frame's width, or on the `top` edge (the bottom dock, decision
- * 239) its height, `width` then being that height; vertical on a side edge, horizontal on the top
- * one, with shell-common's behaviour
- * (`attachResizeHandle`: drag preview through `onDraft`, one save on release, arrows, Home / End,
- * double click resets). `dataAttr` marks it for tests and styling hooks.
+ * A frame's resize handle: a `separator` whose value is the frame's width, or on the `top` edge
+ * (the bottom dock) its height, `width` then being that height. `onDraft` previews a drag,
+ * `onCommit` runs once on release. `dataAttr` marks it for tests and styling hooks.
  */
 export function ResizeHandle({
   width,
