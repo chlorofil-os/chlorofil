@@ -1,7 +1,6 @@
 /**
- * The tenant and member tools (spec 07-commands §5.1). They work through the boot's
- * `TenantLifecycle` and need no shell; they change no tree, so they write no audit entry and are not
- * undoable.
+ * The tenant and member tools (spec 07-commands §5.1). They need no shell; they change no tree, so
+ * they write no audit entry and are not undoable.
  */
 import type { CommandRegistry } from "../commandTypes";
 import type { JsonObject } from "../jsonSchema";
@@ -14,8 +13,8 @@ import { DESTRUCTIVE, IDEMPOTENT, MUTATING, READ_ONLY } from "./common";
 import { via } from "./requestRefusal";
 
 /**
- * The members of one scope (decision 316): `list` always; the writes only where the backend
- * manages members (L4), absent otherwise. Each rejects with a `ProblemError` for a refusal.
+ * The members of one scope; the writes only where the backend manages members (L4). Each rejects
+ * with a `ProblemError` for a refusal.
  */
 export interface MemberClient {
   readonly list: () => Promise<readonly MemberEntry[]>;
@@ -24,16 +23,14 @@ export interface MemberClient {
   readonly remove?: (userId: string) => Promise<void>;
 }
 
-/** Which members a call names: a workspace's root grants, or a tenant's members. */
 export type MemberScope =
   | { readonly scope: "workspace"; readonly workspaceId: WorkspaceId }
   | { readonly scope: "tenant"; readonly tenantId: TenantId };
 
 /**
  * What the tools change, implemented by the boot (shell-common/workspacesBoot.ts). `open`: the
- * tenant switch (decision 313); `principal`: `me` and the tenants read again into the root store;
- * `get` / `create` a tenant (`creates`: feature `tenantCreate`); `members`: the member client of a
- * scope already checked to exist, or its refusal.
+ * tenant switch; `principal`: reads `me` and the tenants again into the root store; `members`: the
+ * member client of a scope already checked to exist, or its refusal.
  */
 export interface TenantLifecycle {
   readonly root: WorkspacesStore;
@@ -100,7 +97,6 @@ const memberOut = (member: MemberEntry): JsonObject => ({
   ...(member.inherited ? { inherited: true } : {}),
 });
 
-/** Registers the tenant and member tools; returns the unregister. */
 export function registerTenantTools(
   registry: CommandRegistry,
   lifecycle: TenantLifecycle,
@@ -115,7 +111,7 @@ export function registerTenantTools(
     ...(tenant.id === root.getState().activeTenant ? { active: true } : {}),
   });
 
-  /** The scope a call names, its default the active workspace or tenant; or the refusal. */
+  /** The scope a call names, by default the active workspace or tenant. */
   const targetOf = (args: {
     readonly scope: "workspace" | "tenant";
     readonly workspaceId?: string;
@@ -155,7 +151,6 @@ export function registerTenantTools(
     if (isRefusal(client)) return client;
     return client[write] ? true : NO_MEMBERS;
   };
-  /** The write `writable` allowed. */
   const writeOf = <W extends "invite" | "setRole" | "remove">(
     args: Parameters<typeof targetOf>[0],
     write: W,

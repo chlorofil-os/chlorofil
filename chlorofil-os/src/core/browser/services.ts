@@ -1,7 +1,7 @@
 /**
- * The backend's services beyond storage (spec 06-persistence-sync §5.2, decisions 101, 110), which
- * `HttpStorageAdapter` exposes as `services`. Refusals reject with a `ProblemError` (clients branch
- * on `type`), network failures with fetch's TypeError. Browser module: nothing runs at import time.
+ * The backend's services beyond storage (spec 06-persistence-sync §5.2), which `HttpStorageAdapter`
+ * exposes as `services`. Refusals reject with a `ProblemError` (clients branch on `type`), network
+ * failures with fetch's TypeError. Browser module: nothing runs at import time.
  */
 import type { UserStreamEvent } from "../contract/events";
 import { isPlainObject, parseJson } from "../jsonSchema";
@@ -45,38 +45,33 @@ export interface InboxPage {
 
 /**
  * An event of the user's stream, or `resync`: what the client holds may be stale, so the inbox is
- * read again (a first connect, or a resume the backend could not replay: `user.reset`). A resumed
- * connect replays what was missed and sends no `resync`.
+ * read again (a first connect, or a resume the backend could not replay). A resumed connect replays
+ * what was missed and sends no `resync`.
  */
 export type UserEvent =
   | Exclude<UserStreamEvent, { readonly type: "user.reset" }>
   | { readonly type: "resync" };
 
 /**
- * The user's card watches in this workspace (`/me/watches`, plan decision 103): the state as last
- * read, kept current by `put` and `remove` and by the user stream's `watch.changed` /
- * `watch.deleted` of this workspace; read again by `refresh`, on the stream's `resync` and when
- * the settings open.
+ * The user's card watches in this workspace: the state as last read, kept current by `put`,
+ * `remove` and the user stream; read again by `refresh` and on the stream's `resync`.
  */
 export interface WatchesApi {
   readonly get: () => WatchState;
-  /** Called after every change; returns the unsubscribe. */
+  /** Returns the unsubscribe. */
   readonly subscribe: (listener: () => void) => () => void;
-  /** Reads the list again (every page); failures leave the state as it was. */
+  /** Reads the whole list again; failures leave the state as it was. */
   readonly refresh: () => Promise<void>;
   /** Watches `cardId` (`subtree`: and its descendants), or updates `subtree` of its watch. */
   readonly put: (cardId: CardId, subtree: boolean) => Promise<Watch>;
-  /** Stops the watch `id` (already gone counts as stopped). */
+  /** Already gone counts as stopped. */
   readonly remove: (id: string) => Promise<void>;
 }
 
-/**
- * Feature `notifications` (spec 06-persistence-sync §5.2): the per-user side and this workspace's
- * notifications.
- */
+/** Feature `notifications`: the per-user side and this workspace's notifications. */
 export interface NotificationsApi {
   readonly available: () => boolean;
-  /** The connectors the backend declares (`capabilities.notifications.connectors`). */
+  /** The connectors the backend declares. */
   readonly connectors: () => readonly Connector[];
   /** The Web Push application server key; undefined without Web Push. */
   readonly vapidPublicKey: () => string | undefined;
@@ -89,19 +84,13 @@ export interface NotificationsApi {
     which: { readonly ids: readonly string[] } | { readonly before: string },
   ) => Promise<readonly string[]>;
   readonly remove: (id: string) => Promise<void>;
-  /** `POST …/notifications` of this workspace: delivered now or scheduled (`deliverAt`, `key`). */
+  /** In this workspace: delivered now or scheduled (`deliverAt`, `key`). */
   readonly create: (body: NotificationCreate) => Promise<NotificationReceipt>;
-  /**
-   * `POST …/notifications/batch` (decision 306): many in one request, one result per item in
-   * order.
-   */
+  /** Many in one request, one result per item in order. */
   readonly createMany: (
     items: readonly NotificationCreate[],
   ) => Promise<readonly NotificationBatchResult[]>;
-  /**
-   * Cancels the pending one under `key` (only one about `cardId`, when given); false when none
-   * (404).
-   */
+  /** Cancels the pending one under `key` (only one about `cardId`, when given); false when none. */
   readonly cancel: (key: string, cardId?: CardId) => Promise<boolean>;
   readonly scheduled: () => Promise<readonly ScheduledNotification[]>;
   readonly channels: (target: ChannelTarget) => Promise<readonly Channel[]>;
@@ -121,67 +110,65 @@ export interface NotificationsApi {
   readonly removePushSubscription: (endpoint: string) => Promise<void>;
   readonly watches: WatchesApi;
   /**
-   * The user's stream (`GET /me/stream`), open while a listener is subscribed and the backend
-   * offers notifications (also once capabilities arrive late): each event, and `resync` after a
-   * first connect or a `user.reset`. Reconnects with backoff (1 s → 30 s) after an error, resuming
-   * after the last event received (`lastEventId`).
+   * The user's stream, open while a listener is subscribed and the backend offers notifications
+   * (also once capabilities arrive late). Reconnects with backoff after an error, resuming after
+   * the last event received.
    */
   readonly onEvent: (listener: (event: UserEvent) => void) => () => void;
 }
 
-/** A page of a card's history (`GET …/cards/{id}/history`), newest first. */
+/** A page of a card's history, newest first. */
 export interface HistoryPage {
   readonly items: readonly CardVersion[];
   readonly next: string | null;
 }
 
-/** What `HttpStorageAdapter.services` offers. */
 export interface BackendServices {
   /** The adapter's workspace id. */
   readonly workspaceId: string;
-  /** The backend accepts an auth scheme other than `none` (identity, activity, notifications). */
+  /** The backend accepts an auth scheme other than `none`. */
   readonly signedIn: () => boolean;
-  /** `GET /me`, once; null without identity or when it fails. */
+  /** Null without identity or when it fails. */
   readonly me: () => Promise<Me | null>;
   /**
-   * The people directory (provision, decision 110): at L4 `GET …/people` (of `cardId`, else the
-   * workspace); below L4 with identity the caller alone; without identity none.
+   * The people directory: at L4 the backend's (of `cardId`, else the workspace); below L4 with
+   * identity the caller alone; without identity none.
    */
   readonly people: (cardId?: CardId) => Promise<readonly Person[]>;
   /** Feature `activity` at L1+ with identity. */
   readonly activityAvailable: () => boolean;
-  /** `GET …/activity`, newest first. */
+  /** Newest first. */
   readonly activity: (limit: number) => Promise<readonly ServerActivityEntry[]>;
   /** Each `activity.appended` the workspace stream delivers. */
   readonly onActivity: (listener: (entry: ServerActivityEntry) => void) => () => void;
-  /** Feature `history` at L1+ (spec 06-persistence-sync §11). */
+  /** Feature `history` at L1+. */
   readonly historyAvailable: () => boolean;
-  /** `GET …/cards/{id}/history`: one page, newest first. */
+  /** One page, newest first. */
   readonly history: (
     cardId: CardId,
     options: { readonly subtree: boolean; readonly limit: number; readonly cursor?: string },
   ) => Promise<HistoryPage>;
   /** The transport's side: one `activity.appended` event's data (JSON). */
   readonly receiveActivity: (raw: string) => void;
-  /** A tool call wrote `cardIds`: their next push mutations carry `meta` (activity). */
+  /** A tool call wrote `cardIds`: their next push mutations carry `meta`. */
   readonly noteWrite: (cardIds: readonly CardId[], meta: WriteMeta) => void;
   /** The `meta` of the last tool call that wrote `id`, for its push mutation. */
   readonly metaFor: (id: CardId) => WriteMeta | undefined;
   /**
-   * For a document save (`PUT …/document`): takes the tool calls noted since the last take; `meta`
-   * when they were exactly one, else undefined. `restore` puts them back (the save did not land).
+   * For a document save: takes the tool calls noted since the last take; `meta` when they were
+   * exactly one, else undefined. `restore` puts them back (the save did not land).
    */
   readonly takeSaveMeta: () => { readonly meta?: WriteMeta; readonly restore: () => void };
-  /** Counts the capability fetches that changed something (core/browser/httpClient.ts). */
+  /** Counts the capability fetches that changed something. */
   readonly capsVersion: () => number;
-  /** Called when the capabilities changed (e.g. arrived after a load while unreachable). */
+  /** E.g. when they arrived after a load while unreachable. */
   readonly onCapabilities: (listener: () => void) => () => void;
   readonly notifications: NotificationsApi;
-  /** Level L5 (spec 06-persistence-sync §10): the workspace's blob store. */
+  /** Level L5: the workspace's blob store. */
   readonly blobs: BlobsApi;
 }
 
-/** Cards whose write meta is remembered at most (oldest forgotten first). */
+/** Oldest forgotten first. */
 const MAX_META = 500;
 const USER_EVENTS = [
   "notification.created",
@@ -193,10 +180,10 @@ const USER_EVENTS = [
   "directory.changed",
   "membership.changed",
 ] as const;
-/** Pages of watches read at most per refresh. */
+/** Per refresh. */
 const MAX_WATCH_PAGES = 20;
 
-/** The services of `client` (its workspace for workspace-scoped requests). */
+/** The services of `client`, for its workspace. */
 export function createBackendServices(client: HttpClient): BackendServices {
   const { wsPath } = client;
   const caps = () => client.caps();

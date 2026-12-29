@@ -1,13 +1,10 @@
 /**
- * Shape validation of a stored workspace (spec 06-persistence-sync §1.1). Pure: run on load and on
- * every external state delivered by a storage adapter. A payload either has the current shape or is
- * invalid (0.x: no migrations). Strict: every required field must be present with its type; nothing
- * is defaulted (a card without `type` or `data` is invalid, spec 06-persistence-sync §2.1), except
- * a card's meta stamps (decision 150): a card written without them (a hand-written seed, fixture or
- * import) reads as `UNSTAMPED`, and a stamp of the wrong kind is invalid. Nodes and UI state are
- * rebuilt from the known fields only, so unknown fields are dropped, never carried along. Card
- * `data` is checked per type when rendered (spec 02-card-types §2.1), never here, so the result
- * does not depend on which types are registered.
+ * Shape validation of a stored workspace (spec 06-persistence-sync §2), run on load and on every
+ * external state. Strict: a payload either has the current shape or is invalid, and nothing is
+ * defaulted except a card's meta stamps (a hand-written seed or import reads as `UNSTAMPED`). Nodes
+ * and UI state are rebuilt from the known fields only, so unknown fields are dropped. Card `data`
+ * is checked per type when rendered, never here, so the result does not depend on which types are
+ * registered.
  */
 import {
   CAPABILITY_KEYS,
@@ -46,9 +43,8 @@ function isSectionArray(value: unknown): value is PanelSection[] {
 }
 
 /**
- * `type`, `data` and `autoTitle` of a stored card or snapshot, or the first one missing or of the
- * wrong kind. `data` is only required to be present: whether it is valid for its type, or the type
- * is registered at all, is decided when the card is rendered (spec 02-card-types §2.1).
+ * Fields of a stored card or snapshot, or the first one missing or of the wrong kind. `data` is
+ * only required to be present.
  */
 export function cardFields(
   raw: Readonly<Record<string, unknown>>,
@@ -62,11 +58,7 @@ export function cardFields(
   return { type, data: raw["data"], autoTitle, ...stamps };
 }
 
-/**
- * A card's meta stamps (spec 01-model §1.2, decision 150): `createdAt` / `updatedAt` ISO times,
- * `createdBy` / `updatedBy` strings; an absent one reads as `UNSTAMPED`'s. Returns why one is
- * invalid.
- */
+/** A card's meta stamps, an absent one as `UNSTAMPED`'s; or why one is invalid. */
 export function parseStamps(raw: Readonly<Record<string, unknown>>): CardStamps | string {
   const time = (key: string): string | undefined => {
     const value = raw[key];
@@ -89,10 +81,7 @@ export function parseStamps(raw: Readonly<Record<string, unknown>>): CardStamps 
   return { createdAt, createdBy, updatedAt, updatedBy };
 }
 
-/**
- * A stored card's or snapshot's capabilities (spec 01-model §1): an object whose known flags, where
- * present, are booleans; unknown fields are dropped. Returns the flags, or why they are invalid.
- */
+/** A stored card's or snapshot's known capability flags, or why they are invalid. */
 export function parseCapabilities(raw: unknown): Partial<CardCapabilities> | string {
   if (!isPlainObject(raw)) return "has no capabilities object";
   const caps: Partial<CardCapabilities> = {};
@@ -105,10 +94,7 @@ export function parseCapabilities(raw: unknown): Partial<CardCapabilities> | str
   return caps;
 }
 
-/**
- * A stored `binned` (spec 06-persistence-sync §2.2): `{ bin: "trash" | "archive", from: string,
- * index: integer ≥ 0, at: ISO time }`, or why it is invalid. Unknown fields are dropped.
- */
+/** A stored `binned`, or why it is invalid. */
 export function parseBinned(raw: unknown): BinnedInfo | string {
   if (!isPlainObject(raw)) return "binned is not an object";
   const { bin, from, index, at } = raw;
@@ -121,16 +107,13 @@ export function parseBinned(raw: unknown): BinnedInfo | string {
   return { bin, from, index, at };
 }
 
-/** Each id once, in its first position (spec 01-model §3 invariant). */
 function once<T>(ids: readonly T[]): T[] {
   return ids.filter((id, i) => ids.indexOf(id) === i);
 }
 
 /**
  * Validates a parsed payload; never throws. The UI state is then repaired as an action's would be
- * (the reducer's `repairUi`): ids that name no card or a binned card are pruned, a focus in a
- * bin or gone falls back, a docked card that is the focus or not dockable is dropped (spec 01-model
- * §3, spec 05-shell §1.4).
+ * (`repairUi`).
  */
 export function parseWorkspace(raw: unknown): ParseResult {
   if (!isPlainObject(raw)) return { ok: false, error: "payload is not an object" };
@@ -142,20 +125,17 @@ export function parseWorkspace(raw: unknown): ParseResult {
 }
 
 /**
- * A tree (an export file's, spec 06-persistence-sync §3) checked as on load: every node complete,
- * ids unique, the root `"root"`. Returns the tree rebuilt from known fields, or the first
- * validation error.
+ * A tree (an export file's) checked as on load: the tree rebuilt from known fields, or the first
+ * error.
  */
 export function parseTree(raw: unknown): CardNode | string {
   return validateTree(raw, new Set());
 }
 
 /**
- * Returns the tree, or the first validation error. Collects every id into `seen`. A `tile` is a
- * span of integers 1–6 (decision 214). At most one
- * trash card; `binned` with bin `"trash"` on exactly its direct children, with bin `"archive"`
- * only on a child of another card (spec 06-persistence-sync §2.2; whether that card's type keeps
- * an archive is a registry matter, not a load check).
+ * The tree, or the first validation error; collects every id into `seen`. At most one trash card;
+ * `binned` with bin `"trash"` on exactly its direct children. Whether an archived child's parent
+ * type keeps an archive is a registry matter, not a load check.
  */
 function validateTree(tree: unknown, seen: Set<CardId>): CardNode | string {
   if (!isPlainObject(tree)) return "tree is missing";
@@ -212,10 +192,9 @@ function validateTree(tree: unknown, seen: Set<CardId>): CardNode | string {
 }
 
 /**
- * Returns the UI state, or the first validation error; `parseWorkspace` then prunes it against
- * the tree. Lists keep each id once, Recent at most `MAX_RECENT`. Rows are not re-expanded
- * around focus: a row the user collapsed stays collapsed after reload (spec 05-shell §2.3). Unset
- * optional fields stay absent (unset = layout defaults, spec 05-shell §1.2).
+ * The UI state, or the first validation error; `parseWorkspace` then prunes it against the tree.
+ * Rows are not re-expanded around focus: a row the user collapsed stays collapsed after reload.
+ * Unset optional fields stay absent (unset = layout defaults).
  */
 function validateUi(ui: unknown): UiState | string {
   if (!isPlainObject(ui)) return "ui is missing";

@@ -1,9 +1,8 @@
 /**
- * Share over the HTTP client (spec 06-persistence-sync §9.3, §5.2 L4): the requests behind the
- * adapter's `share` API (effective permissions, grants, link tokens, redeeming a link) and the
- * caller's roles for `SyncStatus.access`, composed for the adapter by `createSharing`. Every
- * refusal rejects with a `ProblemError` (clients branch on its `type`), a network failure with
- * fetch's TypeError. Browser module: nothing runs at import time.
+ * Share over the HTTP client (spec 06-persistence-sync §9.3): the requests behind the adapter's
+ * `share` API and the caller's roles for `SyncStatus.access`. Every refusal rejects with a
+ * `ProblemError` (clients branch on its `type`), a network failure with fetch's TypeError. Browser
+ * module: nothing runs at import time.
  */
 import type { components } from "../contract/openapi";
 import type { CardId, CardNode, Role, SyncStatus } from "../model";
@@ -19,32 +18,28 @@ export type Principal = Schemas["Principal"];
 export type EffectivePermissions = Schemas["EffectivePermissions"];
 
 /**
- * Where a redeemed link points (spec 06-persistence-sync §9.3): a card of this workspace; an
- * expired, revoked or unknown link; or a card of another workspace than the one this adapter serves
- * (with more than one workspace the page opens it; else "Card not found").
+ * Where a redeemed link points: a card of this workspace; an expired, revoked or unknown link; or a
+ * card of another workspace than the one this adapter serves.
  */
 export type LinkRedemption =
   | { readonly cardId: CardId }
   | "expired"
   | { readonly workspaceId: string; readonly cardId: CardId };
 
-/**
- * The adapter's `share` object (spec 06-persistence-sync §8), used by the Share dialog and
- * `#/s/<token>`.
- */
+/** The adapter's `share` object, used by the Share dialog and `#/s/<token>`. */
 export interface ShareApi {
   /** Whether the backend serves L4; false until the capabilities are known. */
   readonly available: () => boolean;
-  /** `GET …/cards/{id}/permissions`: the caller's role and allowed actions. */
+  /** The caller's role and allowed actions. */
   readonly permissions: (cardId: CardId) => Promise<EffectivePermissions>;
-  /** `GET …/grants`: the card's grants, inherited ones with `inheritedFrom`. */
+  /** Inherited ones have `inheritedFrom`. */
   readonly grants: (cardId: CardId) => Promise<readonly Grant[]>;
-  /** `POST …/grants`: sets the role of `principal` on the card (upsert). */
+  /** Sets the role of `principal` on the card (upsert). */
   readonly grant: (cardId: CardId, principal: Principal, role: Role) => Promise<Grant>;
   readonly revokeGrant: (cardId: CardId, grantId: string) => Promise<void>;
-  /** `GET …/links`: the active link tokens (without their secret). */
+  /** The active link tokens, without their secret. */
   readonly links: (cardId: CardId) => Promise<readonly LinkToken[]>;
-  /** `POST …/links`: the new token, its secret in `token` (returned only here). */
+  /** The new token's secret is in `token`, returned only here. */
   readonly createLink: (
     cardId: CardId,
     role: LinkToken["role"],
@@ -52,13 +47,13 @@ export interface ShareApi {
   ) => Promise<LinkToken>;
   readonly revokeLink: (cardId: CardId, linkId: string) => Promise<void>;
   /**
-   * `POST /links/{token}`; on success the workspace is read again (cards the link made readable)
-   * and the roles asked again before it resolves.
+   * On success the workspace is read again (cards the link made readable) and the roles asked again
+   * before it resolves.
    */
   readonly redeem: (token: string) => Promise<LinkRedemption>;
 }
 
-/** The share requests of `client`; `redeem` here only resolves the link. */
+/** `resolve` only resolves the link. */
 function createShareRequests(
   client: HttpClient,
 ): Omit<ShareApi, "redeem"> & { readonly resolve: (token: string) => Promise<LinkRedemption> } {
@@ -93,11 +88,14 @@ function createShareRequests(
   };
 }
 
-/** The caller's roles, as `SyncStatus.access` (spec 06-persistence-sync §5.2 L4). */
+/** The caller's roles, as `SyncStatus.access`. */
 interface Access {
   /** The roles asked so far; undefined without L4. */
   readonly current: () => SyncStatus["access"];
-  /** Asks the roles `wanted` by `state` (below) not asked yet; the focused card's when it moved. */
+  /**
+   * Asks the roles `state` needs and has not asked yet; the focused card's again when the focus
+   * moved.
+   */
   readonly update: (state: Persisted) => void;
   /** Forgets every role and asks again for the last state's cards and `extra`. */
   readonly reset: (extra?: CardId) => void;
@@ -105,17 +103,13 @@ interface Access {
   readonly retry: () => void;
 }
 
-/**
- * Push rejections (Problem slugs) that mean the caller lost access to the card (spec
- * 06-persistence-sync §5.2).
- */
+/** Push rejections (Problem slugs) that mean the caller lost access to the card. */
 const LOST_CODES: ReadonlySet<string> = new Set(["forbidden", "not-found"]);
 
 /**
- * The cards whose roles `state` needs: the root and its children (under a synthetic root the
- * topmost readable cards), the focused card and its children — what the stage shows, since a view
- * mounts only its own card's children (spec 03-views §1). A card not asked takes the highest role
- * of its asked ancestors (core `selectRole`); a deeper card is asked once its tile is shown.
+ * The cards whose roles `state` needs: the root and its children, the focused card and its
+ * children, since a view mounts only its own card's children. A card not asked takes the highest
+ * role of its asked ancestors (`selectRole`); a deeper card is asked once its tile is shown.
  */
 function wanted(state: Persisted): CardId[] {
   const { tree } = state;
@@ -123,26 +117,22 @@ function wanted(state: Persisted): CardId[] {
   return [tree.id, ...tree.children.map((c) => c.id), ...(focused ? idsOf(focused) : [])];
 }
 
-/** The focused card of `state`, if it is in the tree. */
 function focusedOf({ tree, ui }: Persisted): CardNode | undefined {
   const find = (node: CardNode): CardNode | undefined =>
     node.id === ui.focusId ? node : node.children.map(find).find((n) => n !== undefined);
   return find(tree);
 }
 
-/** `node` and its children. */
 const idsOf = (node: CardNode): CardId[] => [node.id, ...node.children.map((c) => c.id)];
 
 /**
- * The roles of `share`'s caller (one `GET …/permissions` per card, cached by id), `onChange`
- * after each round of answers that changed one. A failed request is asked again with the next
- * state or `retry`. The focused card is asked again when focus moves to it, and on `retry` (the
- * poll tick, `visibilitychange`, `online`) when it last answered a role; with no role there (e.g.
- * a synthetic root) its children that last answered one (the topmost readable cards) are. A card
- * that had a role and answers none (or 403 / 404) was made unreadable meanwhile: `onLost`
- * instead of `onChange` (the contract has no access event, spec 06-persistence-sync §5.2). A card
- * `unsent` (created here, its create not applied by the server yet) is not asked until it is: the
- * server has no such card, and until then it takes its ancestors' role.
+ * The roles of `share`'s caller, cached by id; `onChange` after each round of answers that changed
+ * one. A failed request is asked again with the next state or `retry`. The focused card is asked
+ * again when focus moves to it and on `retry` when it last answered a role; with no role there (a
+ * synthetic root) its children that had one are. A card that had a role and answers none was made
+ * unreadable meanwhile: `onLost` instead of `onChange` (the contract has no access event). An
+ * `unsent` card is not asked: the server has no such card yet, and until then it takes its
+ * ancestors' role.
  */
 function createAccess(
   share: Pick<ShareApi, "available" | "permissions">,
@@ -214,7 +204,7 @@ function createAccess(
   };
 }
 
-/** What `HttpStorageAdapter` wires (core/browser/http.ts): the share API and the roles. */
+/** What `HttpStorageAdapter` wires: the share API and the roles. */
 export interface Sharing {
   readonly share: ShareApi;
   /** A loaded, delivered or saved state: the roles it needs are asked. */
@@ -232,13 +222,11 @@ export interface Sharing {
 }
 
 /**
- * The share side of the adapter for `client`. `resync` reads the whole workspace again: after a
- * redeemed link (spec 06-persistence-sync §9.3) newly readable cards are not in the incremental
- * feed, and after a card became unreadable (its role gone, or a push rejected `forbidden` /
- * `not-found`) the incremental feed does not take it away; the roles are then asked again too.
- * Capabilities that arrive after load (the backend was unreachable) ask the last state's roles at
- * once: until they are answered every card is read-only (spec 06-persistence-sync §9.1). `unsent`:
- * the mode's local creates not applied by the server yet, whose roles are not asked.
+ * The share side of the adapter for `client`. `resync` reads the whole workspace again: the
+ * incremental feed neither brings the cards a redeemed link made readable nor takes away one that
+ * became unreadable. Capabilities that arrive after load ask the last state's roles at once: until
+ * they are answered every card is read-only. `unsent`: the mode's local creates not applied by the
+ * server yet.
  */
 export function createSharing(
   client: HttpClient,

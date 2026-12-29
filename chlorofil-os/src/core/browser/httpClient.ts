@@ -1,10 +1,6 @@
 /**
  * The HTTP side of `HttpStorageAdapter` (spec 06-persistence-sync §5.1, §8), shared by document
- * mode and the sync transport: requests with bearer token and CSRF echo, Problem parsing, `GET
- * /capabilities` (and who hears that they changed), type schema publishing (retried with backoff),
- * the sign-in link of the auth scheme in use (decision 272), and the principal the adapter's cache
- * is kept under (the cache itself in IndexedDB, core/browser/cacheDb.ts, decision 268). Platform
- * `fetch` only. Browser module: nothing runs at import time.
+ * mode and the sync transport. Platform `fetch` only. Browser module: nothing runs at import time.
  */
 import type { components } from "../contract/openapi";
 import { isPlainObject, stringProp } from "../jsonSchema";
@@ -30,10 +26,7 @@ type AuthScheme = components["schemas"]["AuthScheme"];
 type SchemaInfo = components["schemas"]["SchemaInfo"];
 type CardActionSchema = components["schemas"]["CardActionSchema"];
 
-/**
- * What the shell passes (spec 06-persistence-sync §8): cookie auth sets `credentials`, bearer auth
- * `getToken`.
- */
+/** What the shell passes: cookie auth sets `credentials`, bearer auth `getToken`. */
 export interface HttpStorageConfig {
   /** Deployment base URL, e.g. `https://example.com/api/chlorofil` (no trailing slash needed). */
   readonly baseUrl: string;
@@ -42,9 +35,9 @@ export interface HttpStorageConfig {
   readonly credentials?: "include";
   readonly getToken?: () => Promise<string | null>;
   /**
-   * Seconds between polls (document mode) or pulls without a stream (L2) while the page is
-   * visible; default 30 (also for a non-finite value), never below the backend's
-   * `limits.pollMinSeconds` nor 1.
+   * Seconds between polls (document mode) or pulls without a stream (L2) while the page is visible;
+   * default 30 (also for a non-finite value), never below the backend's `limits.pollMinSeconds` nor
+   * 1.
    */
   readonly pollSeconds?: number;
 }
@@ -63,48 +56,43 @@ export interface HttpClient {
   readonly capsVersion: () => number;
   /**
    * Called after each fetch that changed the capabilities, e.g. the first one to succeed after a
-   * load with the backend unreachable (spec 06-persistence-sync §8); returns the unsubscribe.
+   * load with the backend unreachable; returns the unsubscribe.
    */
   readonly onCapabilities: (listener: () => void) => () => void;
   /**
-   * One request; rejects with a TypeError when the network fails (fetch's own), or on abort. A
-   * `Blob` body goes as its bytes (`Content-Type` its type, default `application/octet-stream`),
-   * any other as JSON.
+   * Rejects with a TypeError when the network fails (fetch's own), or on abort. A `Blob` body goes
+   * as its bytes, any other as JSON.
    */
   readonly request: (
     method: "GET" | "PUT" | "POST" | "PATCH" | "DELETE",
     path: string,
     options?: { body?: unknown; headers?: Record<string, string>; signal?: AbortSignal },
   ) => Promise<Response>;
-  /** `loginUrlOf` the capabilities' auth schemes, for a 401 (spec 06-persistence-sync §8). */
+  /** Where to sign in after a 401. */
   readonly loginUrl: () => string | undefined;
   /**
-   * With `features.schemasWrite` at L1: the registered types' metadata (`acceptsChildren`, the
-   * placement fields) and actions (spec 06-persistence-sync §5.2). Once per capabilities fetch;
-   * later calls do nothing. A publish that fails on the network, a 5xx, 429 or 412 is retried with
-   * backoff (1 s → 60 s, ±20% jitter) until it succeeds or the capabilities are fetched again; any
-   * other refusal is final (warned).
+   * With `features.schemasWrite` at L1: publishes the registered types' metadata and actions, once
+   * per capabilities fetch. A publish that fails on the network, a 5xx, 429 or 412 is retried with
+   * backoff until it succeeds or the capabilities are fetched again; any other refusal is final
+   * (warned).
    */
   readonly publishSchemas: () => Promise<void>;
   /**
    * Binds the cache to the signed-in principal (spec 06-persistence-sync §1.1), after
    * `fetchCapabilities`: the `GET /me` id, else the bearer token's hash, else none; when that is
-   * unknown (no capabilities, `/me` unreachable or failing) the principal recorded last (in
-   * `localStorage`, the only entry under the workspace's cache prefix there). Deletes the other
-   * principals' caches and audit logs of the workspace. Before it the cache is the no-principal
-   * one.
+   * unknown (no capabilities, `/me` failing) the principal recorded last in `localStorage`. Deletes
+   * the other principals' caches and audit logs of the workspace.
    */
   readonly resolvePrincipal: () => Promise<void>;
-  /** The principal part of the keys (core/sync/cacheKey.ts); "" before `resolvePrincipal`. */
+  /** The principal part of the keys; "" before `resolvePrincipal`. */
   readonly principal: () => string;
-  /** The scope of a mode's cache now: `suffix` "" = document mode's, "sync" = the engine's. */
+  /** The scope of a mode's cache: "" = document mode's, "sync" = the engine's. */
   readonly cacheKey: (suffix: "" | "sync") => string;
 }
 
 /**
- * Where to sign in after a 401 (spec 06-persistence-sync §5.1, decision 272): the `loginUrl` of
- * the scheme the client uses (`bearer` with `getToken`, `cookie` with `credentials: "include"`),
- * else of the first scheme that has one.
+ * Where to sign in after a 401: the `loginUrl` of the scheme the client uses, else of the first
+ * that has one.
  */
 function loginUrlOf(
   auth: readonly AuthScheme[],
@@ -115,7 +103,7 @@ function loginUrlOf(
   return (own ?? auth.find((scheme) => scheme.loginUrl))?.loginUrl;
 }
 
-/** The Problem of a failed response; a body that is not one becomes `{ type: about:blank }`. */
+/** A body that is not a Problem becomes `{ type: about:blank }`. */
 export async function problemOf(res: Response): Promise<Problem> {
   const body: unknown = await res.json().catch(() => null);
   if (isPlainObject(body) && typeof body["type"] === "string") {
@@ -136,14 +124,14 @@ export async function jsonOf<T = unknown>(res: Response): Promise<T> {
   return (await (await accepted(res)).json()) as T;
 }
 
-/** An accepted answer whose body nobody reads. */
+/** For an accepted answer whose body nobody reads. */
 export async function done(res: Response): Promise<void> {
   void (await accepted(res)).body?.cancel();
 }
 
 /**
- * The `items` of `GET path` with `params`, over every page (at most `maxPages`); an answer without
- * items ends the list.
+ * The `items` of `GET path` over every page (at most `maxPages`); an answer without items ends the
+ * list.
  */
 export async function itemsOf(
   client: HttpClient,
@@ -165,10 +153,7 @@ export async function itemsOf(
   return items;
 }
 
-/**
- * The registered card types as `PUT …/schemas` publishes them (spec 06-persistence-sync §5.2),
- * their `privatePaths` included (§9.4).
- */
+/** The registered card types as `PUT …/schemas` publishes them. */
 function schemaTypes(): SchemaInfo["types"] {
   const types: SchemaInfo["types"] = {};
   for (const def of listCardTypes()) {
@@ -204,10 +189,7 @@ function schemaTypes(): SchemaInfo["types"] {
 
 const PUBLISH_BACKOFF_MAX_MS = 60_000;
 
-/**
- * Whether a failed publish is tried again: the network, 5xx, 429, or 412 (the schemas changed
- * meanwhile).
- */
+/** Whether a failed publish is tried again; on a 412 the schemas changed meanwhile. */
 function publishRetried(error: unknown): boolean {
   if (error instanceof TypeError) return true;
   return (
@@ -215,10 +197,6 @@ function publishRetried(error: unknown): boolean {
   );
 }
 
-/**
- * The client for `config`; cache scopes `chlorofil:cache:<djb2 of baseUrl>:<ws>[:<principal>]`
- * (core/sync/cacheKey.ts, spec 06-persistence-sync §1.1).
- */
 export function createHttpClient(config: HttpStorageConfig): HttpClient {
   const base = config.baseUrl.replace(/\/+$/, "");
   const wsPath = `/workspaces/${encodeURIComponent(config.workspaceId)}`;
@@ -232,10 +210,7 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
     if (published) void publish(published);
   }, PUBLISH_BACKOFF_MAX_MS);
 
-  /**
-   * Echoes the CSRF cookie named by a cookie-auth backend on unsafe methods (spec
-   * 06-persistence-sync §5.1).
-   */
+  /** Echoes the CSRF cookie named by a cookie-auth backend on unsafe methods. */
   const csrfHeader = (): [string, string] | null => {
     const csrf = caps?.auth.find((scheme) => scheme.type === "cookie")?.csrf;
     if (!csrf?.cookie) return null;
@@ -268,7 +243,7 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
     });
   };
 
-  /** The principal from the backend; null when it cannot say (offline, `/me` failing). */
+  /** Null when the backend cannot say (offline, `/me` failing). */
   const onlinePrincipal = async (): Promise<string | null> => {
     if (!caps) return null;
     if (!caps.auth.some((scheme) => scheme.type !== "none")) return "";
@@ -288,7 +263,7 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
     return id ? principalOf(id, null) : principalOf(null, token);
   };
 
-  /** One publish of `target`'s types; a retried failure schedules the next try with backoff. */
+  /** A retried failure schedules the next try with backoff. */
   const publish = async (target: Capabilities): Promise<void> => {
     try {
       const current = await accepted(await request("GET", `${wsPath}/schemas`));
@@ -370,7 +345,7 @@ export function createHttpClient(config: HttpStorageConfig): HttpClient {
   };
 }
 
-/** What both transports of `client` share: capabilities, schema publishing and sign-in. */
+/** What both transports of `client` share. */
 export function backendLink(client: HttpClient): BackendLink {
   return {
     ready: () => client.caps() !== null,
@@ -383,11 +358,7 @@ export function backendLink(client: HttpClient): BackendLink {
   };
 }
 
-/**
- * A mode's cache of `client` in IndexedDB (spec 06-persistence-sync §1.1, decision 268): `""` =
- * document mode's (scope `chlorofil:cache:<hash>:<ws>[:<principal>]`), `"sync"` = the engine's
- * (`…:sync`).
- */
+/** A mode's cache of `client` in IndexedDB: "" = document mode's, "sync" = the engine's. */
 export function cacheOf(client: HttpClient, suffix: "" | "sync"): CacheStore {
   return createIdbCacheStore(() => client.cacheKey(suffix));
 }

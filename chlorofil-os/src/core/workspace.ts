@@ -90,17 +90,18 @@ import {
 } from "./dock";
 
 /**
- * What the reducer takes (spec 01-model §3). It is pure: ids and times come in the action, made by
- * the tool, and an action whose id is taken is rejected. `stamp` goes on every card the action
- * writes (decision 150). `workspaceId` names the slice an action is for (core/workspaces.ts); the
- * reducer ignores it. Rules a type does not show:
+ * What the reducer takes. It is pure: ids and times come in the action, made by the tool, and an
+ * action whose id is taken is rejected. `stamp` goes on every card the action writes. `workspaceId`
+ * names the slice an action is for (core/workspaces.ts); the reducer ignores it.
+ *
+ * Rules a type does not show:
  * - `move`: `index` is the card's final position. An auto-titled card is renamed in a new parent.
  * - `copy`: `ids` maps every card of the source subtree to its copy's id.
  * - `addChild`: `data` and `title` default to the type's; it is an arrival only.
  * - `applyRecords`: all or nothing, for undo, restores and purges.
- * - `runCardAction`: applies every changed card's data as one step (decision 157).
- * - `dock` first moves the focus out of the card it docks; `undock` without `id` closes the active
- *   tab. The docked card is never the stage card (spec 05-shell §1.4).
+ * - `runCardAction`: applies every changed card's data as one step.
+ * - `dock` first moves the focus out of the card it docks, since the docked card is never the stage
+ *   card; `undock` without `id` closes the active tab.
  * - `setShellLayout` clears `panelVisible`, so the panel starts at the new layout's default.
  * - `replaceWorkspace` keeps `sync`; `setSyncStatus` and `setOversize` come from the persistence
  *   loop only.
@@ -178,7 +179,6 @@ export type WorkspaceAction = (
   readonly workspaceId?: WorkspaceId;
 };
 
-/** The workspace store every shell, controller and binding shares. */
 export type WorkspaceStore = Store<WorkspaceState, WorkspaceAction>;
 
 export const initialTree: CardNode = {
@@ -193,8 +193,8 @@ export const initialTree: CardNode = {
 };
 
 /**
- * panelVisible and shellLayout stay unset, so the layout's defaults apply (spec 05-shell §1.2);
- * root's children are listed on first load.
+ * `panelVisible` and `shellLayout` stay unset, so the layout's defaults apply; root's children are
+ * listed on first load.
  */
 export const initialState: WorkspaceState = {
   tree: initialTree,
@@ -207,10 +207,7 @@ export const initialState: WorkspaceState = {
   },
 };
 
-/**
- * The fresh workspace with a root of type `def` and its default data (spec 09-architecture §5
- * `rootType`); the built-in `container` root is `initialState` itself.
- */
+/** The fresh workspace with a root of type `def` and its default data. */
 export function initialStateFor(def: CardTypeDef): WorkspaceState {
   if (def.type === DEFAULT_CARD_TYPE) return initialState;
   return { ...initialState, tree: { ...initialTree, type: def.type, data: def.defaultData() } };
@@ -226,22 +223,18 @@ function pruneIds(ids: readonly CardId[], tree: CardNode): readonly CardId[] {
   return kept.length === ids.length ? ids : kept;
 }
 
-/** `ids` without those that are gone or in a bin. */
 function pruneHidden(ids: readonly CardId[], tree: CardNode): readonly CardId[] {
   const kept = ids.filter((id) => selectNode(tree, id) && !selectInBin(tree, id));
   return kept.length === ids.length ? ids : kept;
 }
 
 /**
- * `ui` made consistent with `tree` (spec 01-model §3), after an action and on load
- * (`parseWorkspace`, with `tree` as `previousTree`): ids that no longer name a card are pruned,
- * binned cards leave Recent, the expanded rows and the selection (pins stay, spec 05-shell §4.6),
- * and a focus that is gone or in a bin falls back: on load to its bin (as `focus`, its bin item
- * highlighted), after an action to the nearest ancestor of `previousFocus` in `previousTree` that
- * survives outside the bins (for a binned card there, of its item's former parent), else root. A
- * `binItem` that is no longer a bin item is dropped, and a docked card that is gone, in a bin, no
- * longer dockable (`canDock` off) or now the focus is undocked (spec 05-shell §1.2). Returns `ui`
- * itself when nothing changed.
+ * `ui` made consistent with `tree`, after an action and on load (with `tree` as `previousTree`):
+ * ids that no longer name a card are pruned, and binned cards leave every list but Pinned. A focus
+ * that is gone or in a bin falls back: on load to its bin (its bin item highlighted), after an
+ * action to the nearest ancestor of `previousFocus` in `previousTree` that survives outside the
+ * bins (for a binned card there, of its item's former parent), else root. Returns `ui` itself when
+ * nothing changed.
  */
 export function repairUi(
   ui: UiState,
@@ -266,10 +259,7 @@ export function repairUi(
   }
   focusId = selectStageCard(tree, focusId);
   const expandedRows = pruneHidden(ui.expandedRows, tree);
-  /**
-   * The focus is never listed in Recent (spec 05-shell §2.9), including a focus that just fell
-   * back.
-   */
+  /** The focus is never listed in Recent, including a focus that just fell back. */
   const recent = pruneHidden(ui.recent, tree).filter((id) => id !== focusId);
   const pinned = pruneIds(ui.pinned, tree);
   const dismissed = ui.dismissedActions && pruneIds(ui.dismissedActions, tree);
@@ -306,15 +296,11 @@ export function repairUi(
   };
 }
 
-/**
- * Recent after leaving `left` for `focusId` (spec 05-shell §2.9): `left` to the front,
- * deduplicated.
- */
+/** Recent after leaving `left` for `focusId`. */
 function withRecent(recent: readonly CardId[], left: CardId, focusId: CardId): readonly CardId[] {
   return [left, ...recent.filter((id) => id !== left && id !== focusId)].slice(0, MAX_RECENT);
 }
 
-/** Whether action `name` of `type` runs on a locked card (`whileLocked`, spec 01-model §5). */
 function whileLockedAction(type: string | undefined, name: string): boolean {
   const actions = type === undefined ? undefined : getCardType(type)?.actions;
   return !!actions && Object.hasOwn(actions, name) && actions[name]?.whileLocked === true;
@@ -324,7 +310,6 @@ function setTree(state: WorkspaceState, tree: CardNode): WorkspaceState {
   return tree === state.tree ? state : { ...state, tree };
 }
 
-/** `state` with `tree`, its `ui` repaired to match. */
 function withTree(state: WorkspaceState, tree: CardNode): WorkspaceState {
   return { ...state, tree, ui: repairUi(state.ui, tree, state.tree, state.ui.focusId) };
 }
@@ -348,10 +333,7 @@ function intoBin(
   );
 }
 
-/**
- * The reducer (spec 01-model §3). After any change to the tree, auto-titled link cards take their
- * target's title (spec 04-facts-query §6).
- */
+/** After any change to the tree, auto-titled link cards take their target's title. */
 export function reducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
   const next = reduce(state, action);
   const prunedTree = next.tree === state.tree ? next.tree : pruneDockTree(next.tree);
@@ -361,11 +343,10 @@ export function reducer(state: WorkspaceState, action: WorkspaceAction): Workspa
 }
 
 /**
- * The dock slots follow their dock cards (decisions 246, 247): `ui.dockedCardId` /
- * `bottomDockedCardId` name the card the slot shows, the target of its dock card's active link.
- * An active target that is the stage card or no longer dockable loses its link first (the next
- * tab shows; spec 05-shell §1.4: never the stage card). A slot naming a card in no dock card is
- * emptied (a stored `ui` gets its dock card on load, `adoptDocked`: here no id is made).
+ * The dock slots follow their dock cards: `ui` names the card a slot shows, the target of its dock
+ * card's active link. An active target that is the stage card or no longer dockable loses its link
+ * first (the next tab shows). A slot naming a card in no dock card is emptied (a stored `ui` gets
+ * its dock card on load, `adoptDocked`: here no id is made).
  */
 function syncDockUi(state: WorkspaceState): WorkspaceState {
   let { tree, ui } = state;
@@ -386,7 +367,7 @@ function syncDockUi(state: WorkspaceState): WorkspaceState {
 
 /**
  * `state` with the restored dock tab `linkId` shown; a stage inside the card it shows moves to that
- * card's parent, as `dock` does (spec 05-shell §1.4: never the stage card).
+ * card's parent, as `dock` does.
  */
 function showDockTab(state: WorkspaceState, linkId: CardId): WorkspaceState {
   const { ui } = state;
@@ -399,7 +380,7 @@ function showDockTab(state: WorkspaceState, linkId: CardId): WorkspaceState {
   return parent && holdsFocus ? reduce(shown, { type: "focus", id: parent.id }) : shown;
 }
 
-/** `tree` without the dock card of `position` (closing the slot, every tab with it). */
+/** Closing the slot, every tab with it. */
 function withoutDockCard(tree: CardNode, position: DockPosition): CardNode {
   const id = dockCardId(position);
   return tree.children.some((c) => c.id === id)
@@ -407,20 +388,17 @@ function withoutDockCard(tree: CardNode, position: DockPosition): CardNode {
     : tree;
 }
 
-/** `ui` with the dock slot `position` empty. */
 function withoutDocked(ui: UiState, position: DockPosition): UiState {
   const { [DOCKED_KEY[position]]: _card, ...rest } = ui;
   return rest;
 }
 
 /**
- * `focus` auto-expands every ancestor so the focused row is visible in the tree (spec 05-shell
- * §2.3); a binned card focuses its bin (the trash, the archive owner) with its bin item as
- * `binItem` (spec 01-model §3), and every other focus clears it (the bin again included). A
- * whitespace-only `rename` reverts (DS §2.2): a blank title is never persisted. A `rename` to the
- * title the card has only turns `autoTitle` off (spec 05-shell §4.3). An `addChild` with a
- * non-blank `title` starts with it (`autoTitle` off) when the type allows renaming, even when its
- * data is locked; otherwise the card gets its suggested title.
+ * - `focus` expands every ancestor so the focused row is visible in the tree; a binned card focuses
+ *   its bin, with its bin item as `binItem`.
+ * - `rename`: a blank title reverts; the title the card has only turns `autoTitle` off.
+ * - `addChild` with a non-blank `title` starts with it when the type allows renaming, even when its
+ *   data is locked; otherwise the card gets its suggested title.
  */
 function reduce(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
   const { tree, ui } = state;

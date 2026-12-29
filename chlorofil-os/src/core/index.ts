@@ -1,6 +1,6 @@
 /**
- * Public surface of the framework-free core (spec 09-architecture §1). Browser modules
- * (core/browser/*) are imported directly by shells; nothing here touches the DOM.
+ * Public surface of the framework-free core. Browser modules (core/browser/*) are imported directly
+ * by shells; nothing here touches the DOM.
  */
 export {
   capabilitiesOf,

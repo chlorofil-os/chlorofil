@@ -1,11 +1,9 @@
 /**
  * Builds the `ctx` a card view gets (spec 03-views §1): plain, frozen objects from the store's
- * state, memoised so unchanged inputs give the same object (rule 3), with functions bound to one
- * card and one mount. Every function is a registry call with caller `ui` (rule 10), except `call`:
- * the provision allow-list as caller `card:<id>` (decision 111), and the reads `read`, `query`,
- * `watch` and `resolve`: selectors over the store's state in the card's read scope (decisions 137,
- * 151, 153), and `evaluate` (function references, decision 160). No framework, no DOM beyond the
- * element types the contract names.
+ * state, memoised so unchanged inputs give the same object, with functions bound to one card and
+ * one mount. The functions that change something are registry calls with caller `ui`, except
+ * `call`: the provision allow-list as caller `card:<id>`. The reads are selectors over the store's
+ * state in the card's read scope. No framework, no DOM beyond the element types the contract names.
  */
 import type { AssistantBridge } from "./assistant/provider";
 import type { CommandRegistry, ToolDescriptor, ToolResult } from "./commandTypes";
@@ -92,79 +90,64 @@ import { cardFieldSchema } from "./rules";
 import { CREATE_OUTPUT, createArgs } from "./tools/cardTools";
 import type { WorkspaceStore } from "./workspace";
 
-/**
- * Where a builder's functions go: the store, the registry, and the shell's layouts, icons, inline
- * tiles, field forms, confirmation, picker and page holds.
- */
+/** Where a builder's functions go. An absent function renders nothing. */
 export interface ContextHost {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   /**
-   * Renders a layout of the card's children or a query's matches into `el` (full size, spec
-   * 03-views §3); `spec` has passed `layoutSpecProblem`.
+   * Renders a layout of the card's children or a query's matches into `el`; `spec` has passed
+   * `layoutSpecProblem`.
    */
   readonly mountLayout: (el: HTMLElement, spec: LayoutSpec) => Disposable;
-  /** Renders the child icons of the card into `el` (thumbnail size). */
   readonly mountChildIcons: (el: HTMLElement) => Disposable;
   /**
-   * The thumbnail's tile now (decision 215, `ctx.tile`): span and measured view box; absent or
-   * undefined = no `tile`. Read at each `build`; the shell rebuilds when it changes.
+   * The thumbnail's tile now: span and measured view box. Read at each `build`; the shell rebuilds
+   * when it changes.
    */
   readonly tile?: () => TileBox | undefined;
-  /** Renders card `id`'s inline tile into `el` (spec 03-views §1.6); absent = renders nothing. */
   readonly renderTile?: (el: HTMLElement, id: CardId) => Disposable;
-  /** Draws an icon into `el` (`ctx.mountIcon`, decision 220); absent = draws nothing. */
   readonly mountIcon?: (el: HTMLElement, icon: IconRef, px: number) => Disposable;
-  /**
-   * Renders the card's runtime-field form into `el` (spec 03-views §3.4); absent = renders nothing.
-   */
+  /** Renders the card's runtime-field form into `el`. */
   readonly mountFields?: (el: HTMLElement) => Disposable;
-  /** Dev builds warn when a view calls a `ctx` function after its unmount (rule 4). */
+  /** Dev builds warn when a view calls a `ctx` function after its unmount. */
   readonly dev?: boolean;
-  /** The `app` channel of an iframe type's full view (spec 02-card-types §5), for one mount. */
+  /** The `app` channel of an iframe type's full view, for one mount. */
   readonly app?: (id: CardId, signal: AbortSignal) => AppBridge;
-  /** The channel of an assistant type's full view (spec 08-assistant §1). */
+  /** The channel of an assistant type's full view. */
   readonly assistant?: AssistantBridge;
-  /** The backend's blob store for full views (decision 164); absent without a backend. */
+  /** The backend's blob store for full views; absent without a backend. */
   readonly blobs?: BlobAccess;
-  /** The shell's activity feed for activity cards' thumbnail and full views (decision 187). */
+  /** For activity cards' thumbnail and full views. */
   readonly activity?: ActivityFeed;
-  /** Told of every view failure the shell shows (spec 09-architecture §5 `onError`). */
+  /** Told of every view failure the shell shows. */
   readonly onViewError?: (error: unknown, info: ErrorInfo) => void;
   /**
-   * Shows the shell's confirmation for `ctx.confirm` (spec 03-views §1.7); `signal` aborts at
-   * unmount, when the shell closes it. Absent = `ctx.confirm` resolves false.
+   * Shows the shell's confirmation; `signal` aborts at unmount, when the shell closes it. Absent =
+   * `ctx.confirm` resolves false.
    */
   readonly confirm?: (request: ConfirmOptions, signal: AbortSignal) => Promise<boolean>;
   /**
-   * Shows the shell's picker under `anchor` for `ctx.pick` (spec 03-views §1.7); `signal` as for
-   * `confirm`. Absent = `ctx.pick` resolves null.
+   * Shows the shell's picker under `anchor`; `signal` as for `confirm`. Absent = `ctx.pick`
+   * resolves null.
    */
   readonly pick?: (
     anchor: HTMLElement,
     options: PickOptions,
     signal: AbortSignal,
   ) => Promise<PickValue | null>;
-  /**
-   * Takes a hold on the mount's page holds for `ctx.holdPage` (spec 05-shell §1.5); absent = no-op.
-   */
+  /** Takes a hold on the mount's page holds; absent = no-op. */
   readonly hold?: (reason: string) => PageHold;
 }
 
-/** One mount's context source. */
 export interface ContextBuilder<C> {
-  /**
-   * The context for `state`: the previous object when nothing it shows changed; undefined once
-   * the card is gone.
-   */
+  /** The previous object when nothing it shows changed; undefined once the card is gone. */
   readonly build: (state: WorkspaceState) => C | undefined;
   /** Same object for the life of the mount. */
   readonly signal: AbortSignal;
   /**
-   * Ends the mount at once: the signal aborts and every function returns the refusal `unmounted`
-   * (the child mounts return a no-op disposable). The host
-   * calls it right after the view's `unmount()` returns (spec 03-views §1 rule 4), so calls the
-   * view makes during `unmount` (a final `setData`) still take effect.
+   * Ends the mount at once: the signal aborts and every function returns the refusal `unmounted`.
+   * The host calls it right after the view's `unmount()` returns, so calls the view makes during
+   * `unmount` (a final `setData`) still take effect.
    */
   readonly close: () => void;
 }
@@ -173,10 +156,8 @@ const NO_PATH: readonly PathEntry[] = [];
 const NO_SUMMARY: Summary = {};
 const NO_CHILDREN: readonly ChildSummary[] = [];
 
-/** A debug card's modes while none is on. */
 const NO_DEBUG: readonly DebugMode[] = [];
 
-/** An approvals card's persistent approvals while none is set. */
 const NO_APPROVALS: readonly string[] = [];
 
 const UNMOUNTED = refuse("unmounted", "The card's view is unmounted");
@@ -191,13 +172,12 @@ function isUpdater(value: unknown): value is DataUpdater<unknown> {
   return typeof value === "function";
 }
 
-/** `next` as a frozen tile box: `previous` itself when every value is the same. */
+/** `previous` itself when every value is the same. */
 function keptTile(previous: TileBox | undefined, next: TileBox | undefined): TileBox | undefined {
   if (!next || jsonEqual(previous, next)) return next && previous;
   return Object.freeze({ ...next, safe: Object.freeze({ ...next.safe }) });
 }
 
-/** Whether `a` and `b`, of the same shape, hold the same values by identity. */
 function sameValues<T extends object>(a: T, b: T): boolean {
   return (Object.keys(a) as (keyof T)[]).every((key) => a[key] === b[key]);
 }
@@ -210,7 +190,7 @@ function unregistered(error: unknown, missing: Refusal): Refusal {
   return missing;
 }
 
-/** What a tool returned: its structured content (null without any), else its refusal. */
+/** A tool's structured content (null without any), else its refusal. */
 function contentOf(result: ToolResult): JsonValue | Refusal {
   const outcome = resultOutcome(result);
   return outcome === true ? (result.structuredContent ?? null) : outcome;
@@ -218,10 +198,8 @@ function contentOf(result: ToolResult): JsonValue | Refusal {
 
 /**
  * A context builder for card `id` at `size`; `onError` gets what the view reports through
- * `ctx.reportError` while the mount is open (default: logged). The returned functions keep their
- * identity for the life of the mount and give their outcome as a value (spec 03-views §1): a tool no
- * shell registered is the refusal `unknownTool`, a call after `close` is `unmounted`. The shell
- * prompts answer false or null instead (spec 03-views §1.7).
+ * `ctx.reportError` while the mount is open. The functions keep their identity for the life of the
+ * mount.
  */
 export function contextBuilderFor<S extends keyof ContextBySize>(
   host: ContextHost,
@@ -384,8 +362,8 @@ export function contextBuilderFor<S extends keyof ContextBySize>(
     return querier(tree, readScopeOf(tree, id), query, id);
   };
   /**
-   * Whether `target` may be read outside the scope (decision 153): undefined when this card does
-   * not reference it; else whether the session holds a grant on it (always, without roles).
+   * Whether `target` may be read outside the scope: undefined when this card does not reference it;
+   * else whether the session holds a grant on it (always, without roles).
    */
   const reach = (state: WorkspaceState) => (target: CardId) => {
     if (!selectCardRefs(state.tree, id).includes(target)) return undefined;
