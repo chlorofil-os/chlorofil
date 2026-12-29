@@ -1,9 +1,6 @@
 /**
- * The `ctx.app` channel of iframe app cards (spec 02-card-types §5.2–§5.4, §5.6): what an app's
- * frame may do in the registry, always as caller `iframe:<id>`, and the shell option
- * `sandboxOrigin` (spec 02-card-types §5.3). The shell builds one factory per workspace
- * (`createAppBridges`) and hands it to the context builder; the host view (appHost.ts) uses the
- * bridge. Browser module: it reads `location`.
+ * The `ctx.app` channel of iframe app cards (spec 02-card-types §5.2–§5.6): what an app's frame may
+ * do in the registry, always as caller `iframe:<id>`. Browser module: it reads `location`.
  */
 import type { AppInbox } from "../assistant/appInbox";
 import { PROVISION_TOOLS, withOwnCard } from "../callerPolicy";
@@ -21,16 +18,15 @@ import type { WorkspaceStore } from "../workspace";
 
 const UNTRUSTED = { readOnlyHint: false, destructiveHint: true, idempotentHint: false } as const;
 
-/** Shell config of the app host (spec 02-card-types §5.3). */
+/** Shell config of the app host. */
 export interface AppHostOptions {
   /** Origin of the sandbox proxy, e.g. `https://sandbox.example.com`; unset = opaque frames. */
   readonly sandboxOrigin?: string | undefined;
 }
 
 /**
- * The assistant card that takes what the app card `app` forwards (spec 02-card-types §5.2 "when the
- * panel is open"): the assistant card docked in either slot (spec 05-shell §1.4), when its scope,
- * its parent's subtree (spec 08-assistant §3), holds `app`; else undefined.
+ * The assistant card that takes what the app card `app` forwards: the one docked in either slot,
+ * when its scope (its parent's subtree) holds `app`.
  */
 export function forwardTarget(state: WorkspaceState, app: CardId): CardId | undefined {
   const { tree } = state;
@@ -62,17 +58,12 @@ function proxyOrigin(origin: string | undefined): string | undefined {
 }
 
 /**
- * The `ctx.app` factory for one workspace (spec 02-card-types §5.4): every call is made as caller
- * `iframe:<id>`. `tools/list` shows only the card's own type's tools and the provision allow-list
- * (decisions 111, 306: `workspace.notify`, `.notify.batch`, `.notify.cancel`,
- * `workspace.people.list`); `tools/call`
- * fills `cardId` (a provision tool's only where it takes one; a different one is refused by the
- * registry's scope check); `ui/open-link` asks the registry's
- * confirmation dialog; `chlorofil/notify` posts a toast about the card (caller `ui`, no action);
- * `ui/message` and `ui/update-model-context` content goes to `inbox` for the docked assistant card
- * (`forwardTarget`), and the card's model context leaves it at unmount. Everything a bridge
- * registered or subscribed ends with the mount's signal.
- * `words`, the shell's wording for the host (`appHostWords`), rides on every bridge.
+ * The `ctx.app` factory for one workspace (spec 02-card-types §5.4). `tools/list` shows only the
+ * card's own type's tools and the provision allow-list; `tools/call` fills `cardId`, where a
+ * different one is refused by the registry's scope check. `ui/message` and
+ * `ui/update-model-context` content goes to `inbox` for the docked assistant card, and the card's
+ * model context leaves it at unmount. Everything a bridge registered or subscribed ends with the
+ * mount's signal.
  */
 export function createAppBridges(
   registry: CommandRegistry,
@@ -188,12 +179,12 @@ export function createAppBridges(
   };
 }
 
-/** The longest description the registry takes (spec 07-commands §2). */
+/** The longest description the registry takes. */
 const MAX_DESCRIPTION = 500;
 
 /**
- * An app's own tool description as untrusted data of its card (spec 08-assistant §6): the JSON
- * `{ untrusted, source, content }`, the content cut until it fits the registry's 500 characters.
+ * An app's own tool description as untrusted data of its card (spec 08-assistant §6), the content
+ * cut until it fits the registry's limit.
  */
 export function untrustedText(text: string, id: CardId): string {
   let content = text;
@@ -205,9 +196,9 @@ export function untrustedText(text: string, id: CardId): string {
 }
 
 /**
- * A declared app tool as a registry tool (spec 02-card-types §5.4, §5.6): untrusted annotations
- * (every assistant call confirms), only on its own card, the call proxied to the frame; an app
- * error result is the refusal `actionFailed`.
+ * A declared app tool as a registry tool: untrusted annotations (every assistant call confirms),
+ * only on its own card, the call proxied to the frame; an app error result is the refusal
+ * `actionFailed`.
  */
 function proxyTool(
   name: string,

@@ -1,8 +1,6 @@
 /**
- * The polite live region's wording (spec 05-shell §6.1) that every shell announces the same way: a
- * finished registry call (trash tools, copies, moves, pins, a refused `ui` sibling step or move),
- * an undo, a focus change ("Opened …") and the purge at boot. Framework-free: a shell subscribes to
- * `onToolCalled` and the store and puts the text in its own live region.
+ * The polite live region's wording that every shell announces the same way (spec 05-shell §6.1). A
+ * shell subscribes to `onToolCalled` and the store and puts the text in its own live region.
  */
 import {
   type CardId,
@@ -29,20 +27,19 @@ import {
 import { counted, fill, resultText, type ShellStrings } from "./strings";
 import { PIN_OUTPUT } from "./tools/pinTools";
 
-/** Live-region wording of the pin tools (spec 05-shell §6.1), by tool. */
 const PIN_TEXT: Readonly<Record<string, "pinned" | "unpinned">> = {
   "ui.pins.add": "pinned",
   "ui.pins.remove": "unpinned",
 };
 
-/** Arguments that name a card (`cardId`). */
+/** Arguments that name a card. */
 const CARD_ARG = {
   type: "object",
   properties: { cardId: { type: "string" } },
   required: ["cardId"],
 } as const;
 
-/** A result that names a card (`id`). */
+/** A result that names a card. */
 const CARD_RESULT = {
   type: "object",
   properties: { id: { type: "string" } },
@@ -54,7 +51,7 @@ export function createdId(content: unknown): CardId | undefined {
   return conforms(CREATE_OUTPUT, content) ? content.id : undefined;
 }
 
-/** "Moved <title> to <parent>" (spec 05-shell §6.1) for a `workspace.card.move` result. */
+/** "Moved <title> to <parent>" for a `workspace.card.move` result. */
 function movedText(tree: CardNode, strings: ShellStrings, result: ToolResult): string {
   const content = result.structuredContent;
   if (!conforms(MOVE_OUTPUT, content)) return "";
@@ -64,10 +61,9 @@ function movedText(tree: CardNode, strings: ShellStrings, result: ToolResult): s
 }
 
 /**
- * The live-region text of a successful bin tool (spec 05-shell §4.6, §4.7): "Moved … to the trash",
- * "Archived …", "Restored … to …", a delete (permanent while a trash is left, since only its items
- * can then be deleted; else the no-trash delete or the trash itself), "Emptied the trash", and a
- * purge that removed anything; undefined for any other call.
+ * The live-region text of a successful bin tool, "" when there is nothing to say; undefined for any
+ * other call. A delete is worded as permanent while a trash is left, since only its items can then
+ * be deleted.
  */
 function trashText(tree: CardNode, strings: ShellStrings, tool: string, result: ToolResult) {
   const content = result.structuredContent;
@@ -96,8 +92,8 @@ function trashText(tree: CardNode, strings: ShellStrings, tool: string, result: 
 }
 
 /**
- * "Moved N cards to the trash" / "Archived N cards" / "Moved N cards to <parent>" (spec 05-shell
- * §4.10) for a `ui` trash, archive or move of more than one card (`cardIds`); "" otherwise.
+ * "Moved N cards to the trash" / "Archived N cards" / "Moved N cards to <parent>" for a trash,
+ * archive or move of more than one card; "" otherwise.
  */
 function bulkText(
   tree: CardNode,
@@ -118,10 +114,9 @@ function bulkText(
 }
 
 /**
- * What the live region says after a call with caller `ui` (spec 05-shell §6.1, §4.6): a trash tool,
- * a copy ("Copied N cards"), a move, a refused sibling step at either end or a refused move (its
- * error text), a pin or unpin; "" for any other call. Creates and undos are the shell's own
- * (`undoAnnouncement`; a create moves focus instead). `tree` is the state after the call.
+ * What the live region says after a call with caller `ui`; "" when nothing. Creates and undos are
+ * the shell's own (`undoAnnouncement`; a create moves focus instead). `tree` is the state after the
+ * call.
  */
 export function toolAnnouncement(
   tree: CardNode,
@@ -154,8 +149,8 @@ export function toolAnnouncement(
 }
 
 /**
- * The card an assistant call acted on: its `cardId` argument, else the card its result names (a
- * create, copy, move or trash), else the deleted card's title from a delete's result.
+ * The title of the card an assistant call acted on: its `cardId` argument's, else that of the card
+ * its result names, else the deleted card's from a delete's result.
  */
 function assistantTarget(tree: CardNode, call: ToolCall): string {
   const content = call.result.structuredContent;
@@ -170,9 +165,8 @@ function assistantTarget(tree: CardNode, call: ToolCall): string {
 }
 
 /**
- * "Assistant: <tool title> <target title>" (spec 05-shell §6.1) after a write the assistant made (a
- * tool that is not read-only and did not fail); "" for any other call. `tool` is the called tool's
- * descriptor; `tree` is the state after the call.
+ * "Assistant: <tool title> <target title>" after a write the assistant made; "" for any other call.
+ * `tree` is the state after the call.
  */
 export function assistantAnnouncement(
   tree: CardNode,
@@ -190,8 +184,8 @@ export function assistantAnnouncement(
 }
 
 /**
- * After `workspace.undo` (any caller): "Undid <title>" for an undo that ran, else the refusal's
- * text or "Cannot undo" (`refused`, which the React shell shows as the stage notice).
+ * After `workspace.undo` (any caller): "Undid <title>", or the refusal's text (`refused`, shown as
+ * a notice).
  */
 export function undoAnnouncement(
   strings: ShellStrings,
@@ -204,10 +198,7 @@ export function undoAnnouncement(
   return { text: title ? fill(strings.undid, { title }) : "", refused: false };
 }
 
-/**
- * After `workspace.redo` (any caller, decision 284): "Redid <title>" for a redo that ran, else the
- * refusal's text or "Cannot redo" (`refused`).
- */
+/** After `workspace.redo` (any caller): "Redid <title>", or the refusal's text (`refused`). */
 export function redoAnnouncement(
   strings: ShellStrings,
   isError: boolean,
@@ -219,17 +210,14 @@ export function redoAnnouncement(
   return { text: title ? fill(strings.redid, { title }) : "", refused: false };
 }
 
-/** "Opened <title>, level n" (spec 05-shell §6.1) for the focused card; "" when it is gone. */
+/** "Opened <title>, level n" for the focused card; "" when it is gone. */
 export function openedAnnouncement(tree: CardNode, strings: ShellStrings, focusId: CardId): string {
   const path = selectPath(tree, focusId);
   const node = path.at(-1);
   return node ? fill(strings.opened, { title: node.title, n: path.length }) : "";
 }
 
-/**
- * The purge at boot (spec 05-shell §4.6): "Removed N cards from the trash"; "" when it removed
- * none.
- */
+/** "Removed N items from the trash" for the purge at boot; "" when it removed none. */
 export function purgedAnnouncement(strings: ShellStrings, purged: number): string {
   return purged > 0 ? counted(purged, strings.purgedOne, strings.purged) : "";
 }

@@ -4,20 +4,13 @@
  * call moves it into the parent's entries (decision 214) and what is asked for shows.
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog } from "@/core/audit";
-import { createCommandRegistry } from "@/core/commands";
 import type { JsonObject } from "@/core/jsonSchema";
 import { ROOT_ID } from "@/core/model";
 import { type CardTypeDef, registerCardType } from "@/core/registry";
-import { createStore } from "@/core/store";
 import type { TileOverride } from "@/core/tiles";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
-import { reducer } from "@/core/workspace";
-import { apply, build, card, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, card, registerTestTypes, STAMP, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 registerCardType({
   type: "gem",
@@ -39,21 +32,8 @@ function setup(tile: TileOverride) {
     tile,
     stamp: STAMP,
   });
-  const store = createStore(reducer, state);
-  const audit = createAuditLog();
-  const registry = createCommandRegistry(store, {
-    audit,
+  const { store, registry } = harness(state, {
     tiles: { storage: "parent", breakpoints: true },
-  });
-  registerWorkspaceTools(registry, {
-    audit,
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
   });
   const call = (args: JsonObject) => {
     const result = registry.callToolSync("workspace.card.setTile", { cardId: "a", ...args }, "ui");

@@ -1,9 +1,6 @@
 /**
- * The toast stack's rules (spec 05-shell §5), framework-free for every shell: what a toast shows
- * and announces, when a non-sticky one clears (5s, paused while it is hovered or holds focus), its
- * action (a registry call as the poster's caller, then dismissed) and the shell's own notices: Undo
- * after a trash, archive, move, copy or history restore from the UI, and "Card not found", an
- * expired share link, a refused undo and the one-shot sync notices.
+ * The toast stack's rules for every shell (spec 05-shell §5): what a toast announces, when it
+ * clears, its action, and the shell's own notices.
  */
 import {
   type CardNode,
@@ -20,7 +17,7 @@ import {
 import { toolAnnouncement } from "./announce";
 import { type ShellStrings, syncDroppedText, syncRejectedText } from "./strings";
 
-/** How long a non-sticky toast shows (spec 05-shell §5). */
+/** How long a non-sticky toast shows. */
 export const TOAST_MS = 5000;
 
 /** The stack's notices: newest last, as the store keeps them. */
@@ -34,7 +31,7 @@ export function toastRole(level: NoticeLevel): "alert" | undefined {
   return level === "error" ? "alert" : undefined;
 }
 
-/** Whether a toast's action cannot run now (its `canCall` refuses): the button is disabled. */
+/** Whether a toast's action cannot run now: the button is disabled. */
 export function actionBlocked(registry: CommandRegistry, notice: Notice): boolean {
   const { action } = notice;
   return !!action && registry.checkCall(action.tool, action.args, notice.caller ?? "ui") !== true;
@@ -79,8 +76,8 @@ export interface ToastTimers {
 }
 
 /**
- * Clears each non-sticky notice `TOAST_MS` after it arrived (`ui.notify.dismiss`), counting only
- * the time it was not held; a notice gone from the store loses its timer.
+ * Clears each non-sticky notice `TOAST_MS` after it arrived, counting only the time it was not
+ * held; a notice gone from the store loses its timer.
  */
 export function createToastTimers(store: WorkspaceStore, registry: CommandRegistry): ToastTimers {
   const timers = new Map<
@@ -140,7 +137,7 @@ export function createToastTimers(store: WorkspaceStore, registry: CommandRegist
   };
 }
 
-/** Tools whose `ui` calls get a success notice with Undo (spec 05-shell §5, §4.7). */
+/** Tools whose `ui` calls get a success notice with Undo. */
 const UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
   "workspace.card.trash",
   "workspace.card.archive",
@@ -150,11 +147,9 @@ const UNDOABLE_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The success notice with Undo for a trash, archive, move, copy or history restore the UI made
- * (spec 05-shell §5): the live region's sentence
- * ("Moved … to the trash") and `workspace.undo` of exactly that change (its
- * audit entry), so the button is disabled once another change is newer. Undefined for any other
- * call, a failed one or one that logged no entry.
+ * The success notice for an undoable change the UI made: the live region's sentence, and
+ * `workspace.undo` of exactly that change, so the button is disabled once another change is newer.
+ * Undefined for any other call, a failed one or one that logged no entry.
  */
 export function undoNotice(
   tree: CardNode,
@@ -179,10 +174,9 @@ export function undoNotice(
 }
 
 /**
- * The one-shot sync notices (spec 06-persistence-sync §7) as toasts: local edits a delete elsewhere
- * overrode (a warning) and mutations the server refused (an error), each when its list changes, and
- * each list once: a workspace keeps its last one, so a switch back to it is no new notice. Returns
- * the unsubscribe.
+ * The one-shot sync notices as toasts: local edits a delete elsewhere overrode and changes the
+ * server refused, each when its list changes, and each list once: a workspace keeps its last one,
+ * so a switch back to it is no new notice. Returns the unsubscribe.
  */
 export function watchSyncNotices(
   store: WorkspaceStore,

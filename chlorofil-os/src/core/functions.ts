@@ -1,22 +1,19 @@
 /**
- * Function references (spec 02-card-types §2.5, decision 160): a value `{ fn, args }` anywhere in
- * data, facts and filters names a function the app registered, and is evaluated where it is read;
- * stored data keeps the reference, so it stays plain JSON. Functions are pure and synchronous; a
- * type's `functions` and the workspace's policy allow or deny names (deny wins). An unregistered,
- * denied, throwing or non-conforming call evaluates to `null`, logged once. Pure, no framework.
+ * Function references (spec 02-card-types §2.5): a value `{ fn, args }` anywhere in data, facts and
+ * filters names a function the app registered, evaluated where it is read; stored data keeps the
+ * reference, so it stays plain JSON. An unregistered, denied, throwing or non-conforming call
+ * evaluates to `null`, logged once. Pure, no framework.
  */
 import { conforms, isPlainObject, type JsonSchema, type JsonValue, mapJson } from "./jsonSchema";
 import type { FnRef, WorkspaceId } from "./model";
 import type { Store } from "./store";
 
-/** What a function gets besides its arguments: the evaluation time (ISO). */
+/** `now` is the evaluation time (ISO). */
 export interface FunctionEnv {
   readonly now: string;
 }
 
-/**
- * An app function (spec 02-card-types §2.5): `args` are checked against `argsSchema` before `run`.
- */
+/** An app function, pure and synchronous: `args` are checked against `argsSchema` before `run`. */
 export interface FunctionDef {
   readonly name: string;
   /** ≤ 500 characters. */
@@ -31,7 +28,7 @@ export interface FunctionPolicy {
   readonly deny?: readonly string[];
 }
 
-/** How a value is evaluated: when, and under which type policy (the workspace's is added). */
+/** `policy` is the type's; the workspace's is added. */
 interface EvaluateOptions {
   readonly now: string;
   readonly policy?: FunctionPolicy | undefined;
@@ -45,10 +42,6 @@ let activeWorkspace: WorkspaceId | undefined;
 let revision = 0;
 const logged = new Set<string>();
 
-/**
- * Whether `value` is a function reference: an object whose keys are exactly `fn` (a string) and
- * `args`.
- */
 export function isFnRef(value: unknown): value is FnRef {
   if (!isPlainObject(value) || typeof value["fn"] !== "string") return false;
   const keys = Object.keys(value);
@@ -56,8 +49,8 @@ export function isFnRef(value: unknown): value is FnRef {
 }
 
 /**
- * Registers an app function (spec 02-card-types §2.5); throws on an invalid or duplicate name or a
- * missing `run`. Returns the function that removes it. Summaries are recomputed with it.
+ * Throws on an invalid or duplicate name or a missing `run`. Returns the function that removes it.
+ * Summaries are recomputed with it.
  */
 export function registerFunction(def: FunctionDef): () => void {
   if (!NAME_PATTERN.test(def.name) || functions.has(def.name)) {
@@ -91,9 +84,8 @@ export function setFunctionPolicy(workspaceId: WorkspaceId, policy?: FunctionPol
 }
 
 /**
- * The workspace whose policy evaluation applies: the mounted one, or with more than one workspace
- * the one the shell shows (`followFunctionWorkspace`), set by the boot. Card summaries are
- * selectors over a tree, which names no workspace.
+ * The workspace whose policy evaluation applies, set by the boot. Card summaries are selectors over
+ * a tree, which names no workspace.
  */
 export function setFunctionWorkspace(workspaceId: WorkspaceId | undefined): void {
   if (workspaceId === activeWorkspace) return;
@@ -102,9 +94,8 @@ export function setFunctionWorkspace(workspaceId: WorkspaceId | undefined): void
 }
 
 /**
- * Keeps the policy workspace on the one `root` shows (decision 203): set now and on every switch,
- * so summaries re-evaluate under the new workspace's policy. Subscribed before the shells, it
- * bumps the revision before they re-read. Returns the unsubscribe.
+ * Keeps the policy workspace on the one `root` shows, now and on every switch. Subscribed before
+ * the shells, it bumps the revision before they re-read. Returns the unsubscribe.
  */
 export function followFunctionWorkspace(
   root: Pick<Store<{ readonly active: WorkspaceId }, never>, "getState" | "subscribe">,

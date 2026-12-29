@@ -1,9 +1,8 @@
 /**
- * The wake timer (spec 04-facts-query §7, 07-commands §6.2, decision 163): when the earliest
- * summary `wakeAt` of the loaded workspace passes, it calls `workspace.tick` (subscribers read the
- * recomputed summaries) and then, for each card due whose type declares `onWake`, that action
- * (`card.<type>.<action>` with `{ now }`, caller `ui`, audited) once per `wakeAt` value per client.
- * Re-armed on every store change; browser timers only, so it lives in core/browser.
+ * The wake timer (spec 04-facts-query §7): when the earliest summary `wakeAt` passes, it calls
+ * `workspace.tick` (subscribers read the recomputed summaries) and then, for each card due whose
+ * type declares `onWake`, that action, once per `wakeAt` value per client. Re-armed on every store
+ * change.
  */
 import type { CommandRegistry } from "../commandTypes";
 import { actionToolName, getCardType } from "../registry";
@@ -14,10 +13,7 @@ import type { WorkspaceStore } from "../workspace";
 /** `setTimeout` holds at most this delay; a later wake re-arms on firing. */
 const MAX_DELAY = 2 ** 31 - 1;
 
-/**
- * Starts the timer for `store` and `registry`; returns the function that stops it. `now` is the
- * clock (default the system's).
- */
+/** Returns the function that stops the timer. `now` is the clock. */
 export function startWakeTimer(
   store: WorkspaceStore,
   registry: CommandRegistry,
@@ -30,8 +26,8 @@ export function startWakeTimer(
   let stopped = false;
 
   /**
-   * The wakeups due at `at` and not run yet: those armed for (a summary may drop its `wakeAt`
-   * once recomputed) and those of the current tree, each once.
+   * The wakeups due at `at` and not run yet, each once. `list` holds those armed for (a summary may
+   * drop its `wakeAt` once recomputed) and those of the current tree.
    */
   const due = (list: readonly Wakeup[], at: number) => {
     const seen = new Set<string>();

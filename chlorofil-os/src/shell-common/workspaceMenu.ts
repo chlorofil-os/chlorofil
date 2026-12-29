@@ -26,7 +26,6 @@ import { fill, type ShellStrings } from "./strings";
 import { tenantChoices } from "./tenancy";
 import { openTemplates, templatesCall } from "./tools/templateTools";
 
-/** A group of the workspace menu (spec 05-shell §1.2). */
 export type WorkspaceMenuGroupKey =
   | "tenants"
   | "workspaces"
@@ -36,11 +35,7 @@ export type WorkspaceMenuGroupKey =
   | "data"
   | "assistant";
 
-/**
- * The workspace menu's two columns (spec 05-shell §1.2), side by side from the `sm` breakpoint and
- * stacked below it: Tenants, Workspaces and Navigate, then Theme, Layout, Data and Assistant. The
- * save status spans both, under them.
- */
+/** The workspace menu's columns, side by side from the `sm` breakpoint and stacked below it. */
 const WORKSPACE_MENU_COLUMNS: readonly (readonly WorkspaceMenuGroupKey[])[] = [
   ["tenants", "workspaces", "navigate"],
   ["theme", "layout", "data", "assistant"],
@@ -53,7 +48,7 @@ export function workspaceMenuColumns<G>(groups: readonly G[], keyOf: (group: G) 
   ).filter((column) => column.length > 0);
 }
 
-/** The save status line's lucide icon name per state (spec 06-persistence-sync §1.1). */
+/** The save status line's lucide icon name per state. */
 export const SYNC_STATUS_ICONS: Readonly<Record<SyncStatus["state"], string>> = {
   saved: "check",
   syncing: "refresh-cw",
@@ -62,26 +57,21 @@ export const SYNC_STATUS_ICONS: Readonly<Record<SyncStatus["state"], string>> = 
   error: "triangle-alert",
 };
 
-/** One item of the workspace menu as every shell draws it. */
 export interface WorkspaceMenuItem {
   readonly key: string;
   readonly label: string;
   /** A lucide icon name (kebab-case); none on the workspace and layout choices. */
   readonly icon?: string;
-  /**
-   * Checkable items: `menuitemradio` (the workspace, theme and layout choices), or
-   * `menuitemcheckbox` with `checkbox` (Assistant).
-   */
+  /** A `menuitemradio`, or with `checkbox` a `menuitemcheckbox` (Assistant). */
   readonly checked?: boolean;
   readonly checkbox?: true;
-  /** The key of the item's Ctrl/Cmd chord (`KEYMAP`): the hint and `aria-keyshortcuts`. */
+  /** The key of the item's Ctrl/Cmd chord: the hint and `aria-keyshortcuts`. */
   readonly modKey?: string;
-  /** Set: disabled for now, and why (decision 67). */
+  /** Set: disabled for now, and why. */
   readonly disabledReason: string | null;
   readonly onSelect: () => void;
 }
 
-/** A group of the workspace menu under its label. */
 export interface WorkspaceMenuGroup {
   readonly key: WorkspaceMenuGroupKey;
   readonly label: string;
@@ -96,15 +86,11 @@ interface WorkspaceMenuInput {
   readonly layout: ShellLayout;
   readonly layoutOptions: LayoutOptions;
   readonly panelOpen: boolean;
-  /** An assistant card is docked (`assistantDocked`): Assistant is checked and undocks it. */
+  /** An assistant card is docked: Assistant is checked and undocks it. */
   readonly assistantOpen: boolean;
-  /** The workspace tree now: read for the docked assistant, for Templates and when it is chosen. */
+  /** The workspace tree now, also read when an item is chosen. */
   readonly tree: () => CardNode;
-  /**
-   * The workspaces: the directory, the active one, and "Manage workspaces…" (`create`: with the
-   * new workspace's title field, "New workspace…"); the user, its tenants and the active one
-   * (the Tenants group, decision 317).
-   */
+  /** `manage` opens "Manage workspaces…"; with `create` on the new workspace's title field. */
   readonly workspaces: {
     readonly directory: readonly WorkspaceEntry[];
     readonly active: WorkspaceId;
@@ -116,9 +102,8 @@ interface WorkspaceMenuInput {
 }
 
 /**
- * The workspace menu's groups (spec 05-shell §1.2); Tenants only with more than one (decision 317).
- * Assistant undocks the docked assistant card while it is checked. Every registry item is disabled with
- * its tool's refusal; choosing the current radio item does nothing.
+ * The workspace menu's groups (spec 05-shell §1.2); Tenants only with more than one. An item is
+ * disabled with its tool's refusal; choosing the current radio item does nothing.
  */
 export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGroup[] {
   const { registry, strings, workspaces } = input;
@@ -293,10 +278,7 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
   ];
 }
 
-/**
- * The docked card of `type` (spec 05-shell §1.4): among the tabs the two slots show, then among
- * their other tabs; undefined while none is docked.
- */
+/** The docked card of `type`: among the tabs the two slots show, then among their other tabs. */
 function dockedOfType(tree: CardNode, type: string): CardId | undefined {
   const slots = ["side", "bottom"] as const;
   const shown = slots.map((slot) => selectDockActiveTargetId(tree, slot));
@@ -304,10 +286,7 @@ function dockedOfType(tree: CardNode, type: string): CardId | undefined {
   return [...shown, ...tabs].find((id) => id !== undefined && selectNode(tree, id)?.type === type);
 }
 
-/**
- * Whether a docked card (spec 05-shell §1.4, any tab of either slot) is of the assistant card
- * `type` (spec 08-assistant §1).
- */
+/** Whether a docked card (any tab of either slot) is of the assistant card `type`. */
 export function assistantDocked(state: WorkspaceState, type: string): boolean {
   return dockedOfType(state.tree, type) !== undefined;
 }

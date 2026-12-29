@@ -1,7 +1,6 @@
 /**
- * Selection tools (spec 07-commands §5.3, 03-views §3.3, decision 157): the shell's multi-selection
- * of sibling cards in the panel tree or a layout, kept in `ui.selection` (not persisted). Bulk
- * actions take it as `cardIds`.
+ * Selection tools (spec 07-commands §5.3): the shell's multi-selection of sibling cards, kept in
+ * `ui.selection` (not persisted). Bulk actions take it as `cardIds`.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { CardId, WorkspaceState } from "@/core/model";
@@ -10,9 +9,6 @@ import { binnedProblem } from "@/core/rules";
 import { selectNode, selectParent } from "@/core/selectors";
 import { CARD_IDS, IDEMPOTENT, NO_ARGS } from "@/core/tools/common";
 
-/**
- * How `ui.selection.set` combines `cardIds` with the selection: replace it, add to it, toggle each.
- */
 type SelectionMode = "replace" | "add" | "toggle";
 
 /** The selection `mode` makes of `current` and `ids` (each once, in order). */
@@ -30,7 +26,7 @@ function nextSelection(
   ];
 }
 
-/** Why `ids` cannot be the selection (spec 03-views §3.3: live siblings of one parent), or true. */
+/** Why `ids` cannot be the selection (it holds live siblings of one parent), or true. */
 function selectionProblem(state: WorkspaceState, ids: readonly CardId[]): true | Refusal {
   const parents = new Set<CardId | undefined>();
   for (const id of ids) {
@@ -44,7 +40,7 @@ function selectionProblem(state: WorkspaceState, ids: readonly CardId[]): true |
   return refuse("invalidArguments", `Invalid arguments: ${details}`, { details });
 }
 
-/** Registers the tools; returns their unregister functions. */
+/** Returns the tools' unregister functions. */
 export function registerSelectionTools(registry: CommandRegistry): (() => void)[] {
   return [
     registry.register({

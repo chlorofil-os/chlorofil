@@ -1,11 +1,8 @@
 /**
- * The toast stack (spec 05-shell §5.1), `<chlorofil-lit-toasts>`, as the Solid shell's
- * `ToastStack` and notices.ts: the toasts' controller's notices, newest last, in a polite live
- * region (an `error` toast is `role="alert"`), each with its text, its action (`aria-disabled`
- * while its tool refuses) and Dismiss; hover and focus pause its clear timer. A manual popover that
- * joins the open modal dialog while connected (shell-common/overlays.ts `joinModals`, decision
- * 196). The stack is a section the element owns and renders into itself, so a move into a dialog
- * never leaves a Lit part on a moved node; on disconnect it leaves wherever it is.
+ * The toast stack (spec 05-shell §5.1): a manual popover that joins the open modal dialog, so a
+ * toast stays usable over it. The stack is a section the element owns and renders into itself, so a
+ * move into a dialog never leaves a Lit part on a moved node; on disconnect it leaves wherever it
+ * is.
  */
 import { html, nothing, render, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

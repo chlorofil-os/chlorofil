@@ -1,9 +1,7 @@
 /**
- * `app` views (spec 02-card-types §5.1), framework-free DOM (decision 220): the full view hosts the
- * app through the shell's MCP Apps host (the vanilla view of core/browser/appHost.ts, mounted
- * inside this one), or asks for a URL while the card has no app; the Settings view takes a URL or a
- * pasted HTML document and the declared domains. Both change the source only through
- * `card.app.setSource`. Worded by the shell's `strings` (app.ts `appViews`).
+ * `app` views (spec 02-card-types §5.1): the full view hosts the app through the shell's MCP Apps
+ * host, or asks for a URL while the card has no app. The source changes only through
+ * `card.app.setSource`.
  */
 import { type CardView, type CardViewHandle, type FullContext, isRefusal } from "@/core";
 import { appFullView } from "@/core/browser/appHost";
@@ -21,7 +19,6 @@ const AREA = cn(fieldTextarea, "w-full");
 
 let ids = 0;
 
-/** A fresh element id for a label's control. */
 function freshId(name: string): string {
   ids += 1;
   return `chlorofil-app-${name}-${ids}`;
@@ -34,7 +31,7 @@ const origins = (text: string): string[] =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-/** `card.app.setSource` on the card: "" on success, else the refusal in the app's words. */
+/** "" on success, else the refusal in the app's words. */
 function setSource(
   ctx: FullContext<AppCardData>,
   strings: ShellStrings,
@@ -44,7 +41,7 @@ function setSource(
   return isRefusal(outcome) ? refusalText(strings, outcome) : "";
 }
 
-/** The host view mounted once in its box, handed every new `ctx` (it reloads on a new source). */
+/** The host view mounted once in its box; it reloads itself on a new source. */
 function hostedApp(
   container: HTMLElement,
   first: FullContext<AppCardData>,
@@ -61,7 +58,7 @@ function hostedApp(
   };
 }
 
-/** "Add app…" (spec 02-card-types §5.1): an https URL; a pasted document goes through Settings. */
+/** "Add app…": an https URL; a pasted document goes through Settings. */
 function addApp(
   container: HTMLElement,
   first: FullContext<AppCardData>,
@@ -115,8 +112,8 @@ function addApp(
 }
 
 /**
- * The app full view worded by `strings`: the app, or the "Add app" URL field while the card has
- * none; drawn again when the card gains or loses its source.
+ * The app, or the "Add app" field while the card has none; drawn again when the card gains or loses
+ * its source.
  */
 export function appFull(strings: ShellStrings): CardView<FullContext<AppCardData>> {
   const open = (container: HTMLElement, ctx: FullContext<AppCardData>) =>
@@ -143,9 +140,8 @@ export function appFull(strings: ShellStrings): CardView<FullContext<AppCardData
 }
 
 /**
- * The app's source in Settings (spec 02-card-types §5.1), worded by `strings`: a URL or a pasted
- * HTML document (≤ 256KB), and the exact https origins it may connect to and load resources from,
- * filled from the data at mount. Apply calls `setSource`.
+ * The app's source in Settings: a URL or a pasted HTML document, and the exact https origins it may
+ * connect to and load resources from, filled from the data at mount.
  */
 export function appSettings(strings: ShellStrings): CardView<FullContext<AppCardData>> {
   return {

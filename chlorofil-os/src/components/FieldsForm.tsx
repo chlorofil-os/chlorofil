@@ -16,13 +16,9 @@ import type { ShellStrings } from "@/shell-common/strings";
 import { cn } from "@/lib/cn";
 
 /**
- * The generic form of a card's runtime fields (spec 03-views §3.4, decision 166), what
- * `ctx.mountFields` and the Settings dialog render: one control per field of the parent's
- * `fieldsFor` schema by JSON Schema type (select for an enum, checkbox, number, date, text). A
- * change commits that field (select, checkbox and date at once, text and number on Enter or
- * blur): checked against the schema first (`aria-invalid` with the message), then one
- * `workspace.card.setData` writing `data.fields`; a refusal shows under the field. The controls are
- * disabled on a card the caller may only view.
+ * The generic form of a card's runtime fields (spec 03-views §3.4): one control per field of the
+ * parent's `fieldsFor` schema, its refusal under it, all disabled on a card the caller may only
+ * view. Nothing while no schema applies.
  */
 export function FieldsForm({ cardId, strings }: { cardId: string; strings: ShellStrings }) {
   const tree = useWorkspaceTree();

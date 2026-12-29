@@ -12,21 +12,13 @@ import { refusalOfResult } from "@/core/refusal";
 import { ROOT_ID, SAVED_STATUS, type SyncStatus, type WorkspaceState } from "@/core/model";
 import type { TenantClient, WorkspaceDirectory, WorkspaceEntry } from "@/core/workspaces";
 import { createBoot, NO_HISTORY } from "@/shell-common/boot";
-import { build, memoryStorage, registerTestTypes } from "../core/fixtures";
+import { build, registerTestTypes, stubPage } from "../core/fixtures";
 
 registerTestTypes();
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-/** The page the save loop and the device prefs listen to, as no-ops (Node has no DOM). */
-function stubPage(): void {
-  const target = { addEventListener: () => undefined, removeEventListener: () => undefined };
-  vi.stubGlobal("document", { ...target, visibilityState: "visible" });
-  vi.stubGlobal("window", target);
-  vi.stubGlobal("localStorage", memoryStorage());
-}
 
 /** An adapter loading `start` that records saves and lets the test report a status. */
 function adapter(start: WorkspaceState) {

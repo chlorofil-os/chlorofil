@@ -1,9 +1,6 @@
 /**
- * The inbox (spec 05-shell §5.3), `<chlorofil-lit-inbox-dialog>`, as the Solid shell's
- * `InboxDialog`: the user's notifications across workspaces, newest first, unread ones marked
- * (`data-unread`); a notification whose card it can open (the inbox's controller,
- * shell-common/inboxController.ts) opens it and is marked read; with Mark read and Remove; Mark all
- * read, Show older. Re-read on every change of the inbox model.
+ * The inbox (spec 05-shell §5.3): the user's notifications across workspaces, newest first. A
+ * notification whose card can be opened is a button that opens it and marks it read.
  */
 import { html, type PropertyDeclarations, type TemplateResult, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";

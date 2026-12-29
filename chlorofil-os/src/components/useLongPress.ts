@@ -22,10 +22,9 @@ interface LongPressHandlers {
 }
 
 /**
- * Long-press opens the card menu at the press point (spec 05-shell §3, §2.8; the state machine is
- * shell-common/menuController.ts `createLongPress`): the click that follows is swallowed, and a
- * native `contextmenu` from the same press is ignored. Mouse right-click goes to `onContextMenu`
- * unchanged. Spread the handlers onto the pressed element.
+ * Long-press opens the card menu at the press point (spec 05-shell §3): the click that follows is
+ * swallowed, and a native `contextmenu` from the same press is ignored. Mouse right-click goes to
+ * `onContextMenu` unchanged.
  */
 function useLongPress(
   onLongPress: (at: PressPoint, element: HTMLElement) => void,
@@ -68,7 +67,6 @@ function useLongPress(
   );
 }
 
-/** The part of a pointer event the long-press reads. */
 function pointerOf(e: PointerEvent<HTMLElement>): PressPointer {
   return { pointerId: e.pointerId, pointerType: e.pointerType, x: e.clientX, y: e.clientY };
 }
@@ -79,10 +77,9 @@ export interface ContextMenuTriggers extends LongPressHandlers {
 
 /**
  * Every context-menu entry point of one element (spec 05-shell §3): right-click, Shift+F10 or the
- * ContextMenu key while it (or a descendant) has focus, and long-press. `open` gets the element
- * (the opener, where focus returns) and the pointer position, if any. Text fields and the
- * breadcrumb keep the browser's menu. Keyboard entry points get no position and are claimed on
- * keydown, so the browser does not also fire `contextmenu`.
+ * ContextMenu key, and long-press. `open` gets the element (the opener, where focus returns) and
+ * the pointer position; keyboard entry points get none and are claimed on keydown, so the browser
+ * does not also fire `contextmenu`. Text fields and the breadcrumb keep the browser's menu.
  */
 export function useContextMenuTriggers(
   open: (opener: HTMLElement, at?: { x: number; y: number }) => void,
@@ -111,7 +108,6 @@ export function useContextMenuTriggers(
   );
 }
 
-/** The context-menu triggers that open card `id`'s menu. */
 export function useCardMenuTriggers(id: CardId, actions: CardActions): ContextMenuTriggers {
   return useContextMenuTriggers((opener, at) =>
     actions.openMenu({ cardId: id, opener, trigger: "context", ...(at ? { at } : {}) }),

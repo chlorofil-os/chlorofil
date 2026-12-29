@@ -22,22 +22,12 @@ import {
 } from "@/core/assistant/loop";
 import { toModelName } from "@/core/assistant/names";
 import type { AssistantEvent, ModelProvider } from "@/core/assistant/provider";
-import { createAuditLog } from "@/core/audit";
-import { createCommandRegistry } from "@/core/commands";
 import type { JsonObject, JsonValue } from "@/core/jsonSchema";
 import { type CardId, ROOT_ID } from "@/core/model";
 import { registerCardType } from "@/core/registry";
-import { createStore } from "@/core/store";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
-import { reducer } from "@/core/workspace";
-import { apply, build, childIds, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, childIds, registerTestTypes, STAMP, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
-
-/** A view that renders nothing: no view mounts in these tests. */
-const VIEW = {
-  mount: () => ({ update: () => undefined, unmount: () => undefined }),
-};
 
 registerCardType<{ n: number }>({
   type: "tally",
@@ -77,24 +67,9 @@ describe("assistant context (spec 08-assistant §3, decision 122)", () => {
  * that proposes `calls` mutating calls in one response, then stops.
  */
 function session(calls: number, approve: boolean) {
-  const store = createStore(reducer, build(["a", ROOT_ID], ["self", "a"]));
-  const audit = createAuditLog();
   let scope: CardId | null = null;
-  let ids = 0;
-  const registry = createCommandRegistry(store, {
-    audit,
+  const { store, registry } = harness(build(["a", ROOT_ID], ["self", "a"]), {
     assistantScope: (state) => scope ?? state.ui.focusId,
-    newId: () => `id-${String((ids += 1))}`,
-  });
-  registerWorkspaceTools(registry, {
-    audit,
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
   });
   let conversation: Conversation = { messages: [], transcript: [] };
   let responses = 0;

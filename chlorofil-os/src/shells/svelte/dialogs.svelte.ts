@@ -15,13 +15,12 @@ import { settingsViewOf } from "@/shell-common/settingsView";
 import { type Current, workspaceCurrent } from "./reactive.svelte";
 import type { SvelteShell } from "./shell";
 
-/** A flag set by `flash` and cleared `ms` later (a "Copied" label). */
 interface Flash {
   readonly on: boolean;
   readonly flash: () => void;
 }
 
-/** A flag set by `flash` and cleared `ms` later, until the component is destroyed. */
+/** A flag set by `flash` and cleared `ms` later (a "Copied" label). */
 export function useFlash(ms: number): Flash {
   let on = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -40,12 +39,10 @@ export function useFlash(ms: number): Flash {
   };
 }
 
-/** The workspace tree, re-read on every change. */
 export function useTree(shell: SvelteShell): Current<CardNode> {
   return workspaceCurrent(shell.context.store, (state) => state.tree);
 }
 
-/** What the Empty trash confirmation counts: the bin items and the links they leave broken. */
 export function useTrashCounts(shell: SvelteShell): Current<ReturnType<typeof trashCounts>> {
   const tree = useTree(shell);
   const counts = $derived(trashCounts(tree.current));
@@ -56,7 +53,6 @@ export function useTrashCounts(shell: SvelteShell): Current<ReturnType<typeof tr
   };
 }
 
-/** The Settings dialog of a card (spec 05-shell §4.4). */
 interface CardSettingsState {
   readonly node: CardNode | undefined;
   readonly title: string;
@@ -67,7 +63,7 @@ interface CardSettingsState {
   readonly copyId: () => void;
 }
 
-/** The Settings dialog of card `id`: its fixed rows, the type's settings view, Copy card ID. */
+/** The Settings dialog of card `id` (spec 05-shell §4.4). */
 export function useCardSettings(shell: SvelteShell, id: CardId): CardSettingsState {
   const { store, config } = shell.context;
   const state = workspaceCurrent(store, (now) => now);

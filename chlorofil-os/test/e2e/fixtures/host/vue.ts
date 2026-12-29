@@ -1,75 +1,14 @@
 /**
- * The Vue shell's e2e host page (vue.html, dev server only; decisions 222, 228, spec
- * 10-shell-conformance §1): `mountChlorofilVue` filling the viewport with the built-in card types
- * and, after them, the fixture types (`types.ts`), as the React host page (src/main.tsx) mounts
- * the React shell: the same dev-build URL parameters (src/devParams.ts: `?reset`, `?workspace`,
- * `?maxLoaded`, `?flags`, `?chrome`, `?motion`, `?tiles`, `?strings`, `?locale`) as the same
- * options, `?backend=<base URL>&ws=<workspace id>[&token=<bearer token>][&poll=<seconds>]` the
- * `backend` option as on the Web Components host page, and `window.__chlorofil` from the mount
- * runtime. The icons are the static SVG markup
- * of `iconMarkup.ts` (`iconResolver`), as on the Web Components host page.
+ * The Vue shell's e2e host page (vue.html, dev server only; spec 10-shell-conformance §1): the mount
+ * options of the dev-build URL parameters (src/devParams.ts) and `?backend=` (page.ts), the static
+ * icons, and the fixture types after the built-in card types.
  */
-import {
-  chromeAsked,
-  confirmAsked,
-  dockAsked,
-  flagsAsked,
-  loadWorkspaceIfAsked,
-  localeAsked,
-  motionScaleAsked,
-  resetIfAsked,
-  stringsAsked,
-  tilesAsked,
-  maxLoadedAsked,
-  rootTypesAsked,
-  webmcpToolsAsked,
-} from "@/devParams";
+import { optionsAsked } from "@/devParams";
 import { mountChlorofilVue } from "@/shells/vue/mount";
 import "@/index.css";
-import { ICON_MARKUP } from "./iconMarkup";
+import { backendAsked, iconResolver, preparePage, rootElement } from "./page";
 import { registerFixtureTypes } from "./types";
 
-const container = document.getElementById("root");
-if (!container) throw new Error("vue.html has no #root element");
-
-resetIfAsked();
-await loadWorkspaceIfAsked();
-const maxLoaded = maxLoadedAsked();
-const rootTypes = rootTypesAsked();
-const flags = flagsAsked();
-const chrome = chromeAsked();
-const dock = dockAsked();
-const motionScale = motionScaleAsked();
-const tiles = tilesAsked();
-const confirm = confirmAsked();
-const webmcpTools = webmcpToolsAsked();
-const strings = stringsAsked();
-const locale = localeAsked();
-const query = new URLSearchParams(location.search);
-const backendUrl = query.get("backend");
-const poll = query.get("poll");
-const token = query.get("token");
-const backend = backendUrl
-  ? {
-      baseUrl: backendUrl,
-      workspaceId: query.get("ws") ?? "",
-      ...(token ? { getToken: () => Promise.resolve(token) } : {}),
-      ...(poll ? { pollSeconds: Number(poll) } : {}),
-    }
-  : undefined;
-mountChlorofilVue(container, {
-  ...(maxLoaded !== undefined ? { maxLoaded } : {}),
-  ...(rootTypes ? { rootTypes } : {}),
-  ...(flags ? { flags } : {}),
-  ...(chrome ? { chrome } : {}),
-  ...(dock ? { dock } : {}),
-  ...(motionScale !== undefined ? { motionScale } : {}),
-  ...(tiles ? { tiles } : {}),
-  ...(confirm ? { confirm } : {}),
-  ...(webmcpTools ? { webmcpTools } : {}),
-  ...(strings ? { strings } : {}),
-  ...(locale ? { locale } : {}),
-  ...(backend ? { backend } : {}),
-  iconResolver: (name) => ICON_MARKUP[name] ?? "",
-});
+await preparePage();
+mountChlorofilVue(rootElement(), { ...optionsAsked(), ...backendAsked(), iconResolver });
 registerFixtureTypes();

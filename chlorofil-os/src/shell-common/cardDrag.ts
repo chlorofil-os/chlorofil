@@ -1,33 +1,28 @@
 /**
- * Drag and drop of cards (spec 03-views §4), the DOM side every shell shares: the drag data type,
- * the spring-loading delay of crumbs (decision 192), the shape of the drag events the drag
- * controller's handlers read (a DOM `DragEvent` or a framework's wrapper of one) and `listenDrag`
- * for shells without a framework's event props. The drag session itself, its drop rules and what
- * a shell highlights from it are the drag controller's (shell-common/dragController.ts).
+ * The DOM side of card drag and drop every shell shares (spec 03-views §4). The drag session and
+ * its drop rules are in dragController.ts.
  */
 import type { CardId } from "@/core";
 
 export type { ZoomTo } from "./dragReturn";
 
-/** The drag data type carrying the card's UUID (spec 03-views §4). */
+/** The drag data type carrying the card's UUID. */
 export const CARD_MIME = "application/x-chlorofil-card";
 
-/**
- * How long a card drag rests on a spring-loaded crumb before the shell zooms there (decision 192).
- */
+/** How long a card drag rests on a spring-loaded crumb before the shell zooms there. */
 export const SPRING_MS = 700;
 
 /**
- * Whether the crumb of `id` is spring-loaded while `focusId` is on the stage (spec 05-shell §2.2,
- * decision 192): ancestor and forward-trail crumbs are, the current card's crumb is not.
+ * Whether the crumb of `id` is spring-loaded while `focusId` is on the stage: all but the current
+ * card's.
  */
 export function crumbSprings(id: CardId, focusId: CardId | undefined): boolean {
   return id !== focusId;
 }
 
 /**
- * What the handlers read of a drag event: a DOM `DragEvent` and a framework's wrapper of one (the
- * React shell's synthetic event) both fit.
+ * What the handlers read of a drag event: a DOM `DragEvent` and the React shell's synthetic event
+ * both fit.
  */
 export interface DragLike {
   readonly currentTarget: EventTarget | null;
@@ -41,9 +36,9 @@ export interface DragLike {
 }
 
 /**
- * The card a drag over a board lane or a calendar day carries (spec 03-views §3.2): its own data,
- * readable on the drop only, until then `dragged`, the card whose drag started in the layout; null
- * for a drag without a card.
+ * The card a drag over a board lane or a calendar day carries: its own data, readable on the drop
+ * only, until then `dragged`, the card whose drag started in the layout; null for a drag without a
+ * card.
  */
 export function carriedCard(event: DragEvent, dragged: CardId | null): CardId | null {
   const data = event.dataTransfer;
@@ -63,7 +58,6 @@ export function whenDragEnds(event: DragEvent, end: () => void): void {
   });
 }
 
-/** Drag handlers for one element. */
 export interface DragProps {
   readonly onDragEnter: (e: DragLike) => void;
   readonly onDragOver: (e: DragLike) => void;
@@ -71,7 +65,6 @@ export interface DragProps {
   readonly onDrop: (e: DragLike) => void;
 }
 
-/** What `onDragEnd` reads of a `dragend`: its `dropEffect` ("none" = no drop). */
 export interface DragEndLike {
   readonly dataTransfer: DataTransfer | null;
 }
@@ -79,14 +72,12 @@ export interface DragEndLike {
 export interface SourceProps {
   readonly onDragStart: (e: DragLike) => void;
   /**
-   * The drag's end. A `dragend` whose `dropEffect` is "none" (Escape, or released where no target
-   * accepts it) cancels the drag: its tile snaps back (decision 193); without an event it just
-   * ends.
+   * A `dragend` whose `dropEffect` is "none" (Escape, or released where no target accepts it)
+   * cancels the drag: its tile snaps back. Without an event it just ends.
    */
   readonly onDragEnd: (e?: DragEndLike) => void;
 }
 
-/** The events of `DragProps` and `SourceProps`, by DOM event name. */
 const EVENT_NAMES = {
   onDragEnter: "dragenter",
   onDragOver: "dragover",
@@ -97,8 +88,8 @@ const EVENT_NAMES = {
 } as const;
 
 /**
- * Adds `props` (drag or source handlers) to `el` as DOM listeners; returns the function that
- * removes them. For shells without a framework's event props.
+ * Adds `props` to `el` as DOM listeners, for shells without a framework's event props; returns the
+ * function that removes them.
  */
 export function listenDrag(el: HTMLElement, props: Partial<DragProps & SourceProps>): () => void {
   const added: [string, (e: Event) => void][] = [];

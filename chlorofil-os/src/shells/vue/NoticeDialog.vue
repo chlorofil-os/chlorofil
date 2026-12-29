@@ -1,8 +1,5 @@
 <script setup lang="ts">
-/**
- * A message with a Close button (an import refused, spec 06-persistence-sync §3), as the React
- * shell's `NoticeDialog`; Escape, the backdrop and Close emit `close`.
- */
+/** A message with a Close button. */
 import { useId } from "vue";
 import { textButton } from "@/shell-common/dialogParts";
 import ModalDialog from "./ModalDialog.vue";

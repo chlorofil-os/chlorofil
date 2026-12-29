@@ -1,18 +1,10 @@
 /**
- * The dock (spec 05-shell §1.4, 10-shell-conformance §3.3), as the React shell's `DockedCard`:
- * the card in `ui.dockedCardId` (or `ui.bottomDockedCardId` when `controller` is the bottom dock)
- * in the standard full-size frame (`data-docked-card`, named by its H2): one title bar row (type
- * icon, number, the editable title, the card toolbar without stage navigation, Undock always last),
- * then its full view, a container's children as one column of thumbnails. Sized by the device's
- * `ui.dockWidth` or `ui.bottomDockHeight`, resized by the `separator` on its edge. `overlay`:
- * drawn over the stage card's body (the layout passes it there below 1024px), so the stage title
- * bar and the `classic` top bar stay uncovered. A right-click on the bar opens the card menu,
- * except on an edited title. Nothing renders while nothing is docked. Which card, how wide/tall,
- * the resize save and Undock are the dock controller's (dock.ts). Its body is a drop target (spec
- * 03-views §4, plan decision 94): a drop there appends to the docked card (the frame shows the
- * accent ring), on a docked trash it moves the card to the trash (the destructive ring and tint).
- * Its tiles and layout items move, appear and leave with the card motion (motion.ts), a change of
- * the docked card not being a move.
+ * A dock (spec 05-shell §1.4), the side one or, by `controller`, the bottom one: the docked card in
+ * the full-size frame, its size resized by the `separator` on its edge. `overlay`: drawn over the
+ * stage card's body, so the stage title bar and the `classic` top bar stay uncovered. A right-click
+ * on the bar opens the card menu, except on an edited title. Its body is a drop target: a drop
+ * appends to the docked card, or on a docked trash moves the card there. Its tiles and layout items
+ * move with the card motion, a change of the docked card not being a move.
  *
  * @jsxImportSource solid-js
  */

@@ -21,8 +21,8 @@ import { DEFAULT_SHELL_STRINGS } from "@/shell-common/strings";
 const NOT_BOOTED = () => () => undefined;
 
 /**
- * The React shell's page: its own zooms and a hash change render synchronously, a caller's change is
- * given one task to render. The hash sync's `reveal` is not the stage controller's: StrictMode's
+ * The React shell's page: its own zooms and a hash change render synchronously, a caller's change
+ * is given one task to render. `reveal` is set apart from the stage controller's: StrictMode's
  * second effect run stops that one, and a reveal it started at load with it.
  */
 function reactPage(): ShellPage {
@@ -46,9 +46,8 @@ function reactPage(): ShellPage {
 }
 
 /**
- * Boots the workspace, makes the shell's model and provides its instances: a blank frame until
- * then, the error with Try again if the boot fails (told to `onError`). `boot` and `options` must
- * be stable; Try again runs the boot once more.
+ * Boots the workspace and provides the shell's model and instances: a blank frame until then, an
+ * error with Try again if the boot fails. `boot` and `options` must be stable.
  */
 export function WorkspaceProvider({
   boot: bootPage,
@@ -59,9 +58,8 @@ export function WorkspaceProvider({
 }: {
   boot: () => Promise<Boot>;
   options: MountOptions;
-  /** Where assistant cards get their model provider (spec 08-assistant §5). */
+  /** Where assistant cards get their model provider. */
   assistant: AssistantSource;
-  /** The mount's page holds (spec 05-shell §1.5). */
   holds: PageHolds;
   children: (shell: ShellModel) => ReactNode;
 }) {
@@ -144,7 +142,6 @@ export function WorkspaceProvider({
   return <WorkspaceContext.Provider value={instances}>{children(shell)}</WorkspaceContext.Provider>;
 }
 
-/** The boot failed: what went wrong, and a way to boot again. */
 function BootFailure({
   title,
   retryLabel,

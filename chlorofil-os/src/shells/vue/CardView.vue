@@ -1,18 +1,10 @@
 <script setup lang="ts">
 /**
- * The one component that owns a card view's container (spec 03-views §1), as the React shell's
- * `CardViewHost`: resolves the view (its type's, worded, or the Unknown type / Invalid data notice;
- * a lazy one shows the DS skeleton meanwhile; at full size invalid data is shell-common's
- * `invalidDataView`, the stored JSON and "Reset to default", mounted as the card's view), runs
- * the shared mount loop on its box (views.ts `useMountedView`: a fresh container per mount, the
- * context from core, updates, unmount) and shows "This card failed to render" with Reload card
- * when it throws (rule 5). The layouts a view mounts (`ctx.mountLayout`) and its child icons
- * (`ctx.mountChildIcons`) are the parent's slots `layout` and `icons`, teleported into the
- * elements the view handed over, as are its reference tokens' inline tiles (`ctx.renderTile`,
- * `InlineTile`) and its runtime fields form (`ctx.mountFields`, `FieldsForm`). Full size with
- * `recommended`: the type's recommended actions (DS §3.9), centred under an empty card, else a
- * dismissable strip above it. The view's `ctx.confirm` and `ctx.pick` (spec 03-views §1.7) show
- * the shell's `ConfirmDialog` and a `PopupMenu` of `menuitemradio` items under the anchor.
+ * The one component that owns a card view's container (spec 03-views §1): it resolves the view or
+ * the notice in its place, runs the shared mount loop on its box, and shows "This card failed to
+ * render" when the view throws. What the view mounts through its context (`layout` and `icons` are
+ * the parent's slots) is teleported into the elements it handed over. Full size with `recommended`:
+ * the type's recommended actions, centred under an empty card, else a dismissable strip above it.
  */
 import { computed, type PropType, ref, shallowRef, useId } from "vue";
 import { type CardNode, messageOf, type TileSpan } from "@/core";

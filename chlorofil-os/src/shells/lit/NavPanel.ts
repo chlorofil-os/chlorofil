@@ -1,8 +1,8 @@
 /**
- * The navigation panel (spec 05-shell §2.3), `<chlorofil-lit-nav-panel>`: docked in the flow, or a
- * non-modal overlay from the left edge. Its frame stays while hidden as the toggles' `aria-controls`
- * target; its contents (the workspace header, "Jump to…" and the three trees) are rendered only while
- * it shows.
+ * The navigation panel (spec 05-shell §2.3): docked in the flow, or a non-modal overlay from the
+ * left edge. Its frame stays while hidden as the toggles' `aria-controls` target; its contents (the
+ * workspace header, "Jump to…", then Pinned and Recent, hidden while empty, and Cards) are rendered
+ * only while it shows.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";

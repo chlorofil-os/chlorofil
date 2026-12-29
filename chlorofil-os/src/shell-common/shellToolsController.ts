@@ -1,8 +1,7 @@
 /**
- * What a shell registers with the command registry while it is mounted (spec 07-commands §5), and the
- * import flow: the file picker, the file's checks, the confirmation, the import and its failure notice.
- * The snapshot is whether the tools are registered: a shell renders its body only then, so no control
- * paints disabled for a tool that does not exist yet.
+ * What a shell registers with the command registry while it is mounted (spec 07-commands §5), and
+ * the import flow. The snapshot is whether the tools are registered: a shell renders its body only
+ * then, so no control paints disabled for a tool that does not exist yet.
  */
 import {
   type BlobAccess,
@@ -29,7 +28,6 @@ import { registerShareTools } from "./tools/shareTools";
 import { registerTransferTools } from "./tools/transfer";
 import { registerUiTools } from "./tools/ui";
 
-/** The dialogs the tools open, each drawn by the shell. */
 type ShellToolDialogs = Pick<
   DialogController,
   "showSettings" | "showPicker" | "showImport" | "showImportError" | "showShare"
@@ -38,17 +36,17 @@ type ShellToolDialogs = Pick<
 /** What a mount offers the tools; each field absent when it does not. */
 export interface ShellToolOffers {
   /**
-   * More than one workspace (decision 108): an import is added as a new workspace (the
-   * default) or replaces the current one.
+   * More than one workspace: an import is added as a new workspace (the default) or replaces the
+   * current one.
    */
   readonly importAsNew?: ((tree: CardNode) => Promise<void>) | undefined;
-  /** The types the root of an import as new may have: the mount's `rootTypes` (decision 298). */
+  /** The types the root of an import as new may have. */
   readonly rootTypes?: readonly string[] | undefined;
-  /** The backend's blob store (decision 164): `ui.file.add`. */
+  /** The backend's blob store: `ui.file.add`. */
   readonly blobs?: BlobAccess | undefined;
   /**
-   * The adapter's share API (spec 06-persistence-sync §9.3) and the `#/s/<token>` URL of a link
-   * token; the share tools are registered while `api.available()`.
+   * The adapter's share API and the `#/s/<token>` URL of a link token; the share tools are
+   * registered while `api.available()`.
    */
   readonly share?:
     | { readonly api: ShareApi; readonly link: (token: string) => string }
@@ -60,22 +58,20 @@ export interface ShellToolOffers {
 export interface ShellToolFiles {
   /** The file picker for an import: the chosen file's text, null when cancelled. */
   readonly pickImport: () => Promise<string | null>;
-  /** Saves a file a `ui` call returned (decision 167). */
+  /** Saves a file a `ui` call returned. */
   readonly download: (file: ToolFileData) => void;
-  /** The file picker of `ui.file.add` (decision 164); null when cancelled. */
+  /** The file picker of `ui.file.add`; null when cancelled. */
   readonly pick: () => Promise<File | null>;
 }
 
 interface ShellToolsOptions {
   readonly panel: PanelHost;
-  /** The title targets of `ui.card.beginRename` (shell-common/cardActionsController.ts). */
+  /** The title targets of `ui.card.beginRename`. */
   readonly titles: {
     readonly hasTitle: (id: CardId) => boolean;
     readonly startRename: (id: CardId) => boolean;
   };
-  /** `ui.switcher.open` (shell-common/switcherController.ts). */
   readonly switcher: { readonly open: (query: string) => void };
-  /** `ui.cardMenu.open` (shell-common/menuController.ts). */
   readonly cardMenu: { readonly show: (id: CardId) => boolean };
   readonly dialogs: ShellToolDialogs;
   readonly files: ShellToolFiles;
@@ -96,7 +92,7 @@ export interface ShellToolsSnapshot {
 export interface ShellToolsController extends Controller<ShellToolsSnapshot> {
   /**
    * `workspace.import` of a checked `file` after its confirmation, `into` a new workspace or the
-   * current one; a refusal opens the "Import failed" notice in the app's words.
+   * current one; a refusal opens the "Import failed" notice.
    */
   readonly runImport: (file: JsonValue, into?: "new" | "current") => void;
 }

@@ -1,17 +1,4 @@
-/**
- * The Lit shell's element base and DOM directives:
- * `ShellElement`, a light-DOM `LitElement` (no shadow root, no `static styles`) laid out as
- * `display: contents`, so the DOM contract's parent and child elements (spec 10-shell-conformance
- * §3) stay what the other shells render, and registered while connected so `flushShell` can wait
- * for every pending update; `defineShellElement`, which registers a `chlorofil-lit-*` tag once;
- * `flushShell`, the shell model's `flush`: resolves once no shell element has an update pending
- * (Lit updates children after their parents, so one `updateComplete` is not "rendered"); `icon`, an
- * icon (DS §3.8) drawn into its element only when its glyph, size, class or resolver changes
- *; and `movedInto`, which moves its element into an element a card view handed over
- * (`ctx.mountLayout`, `ctx.mountChildIcons`) and removes it when its part goes, as the Solid
- * shell's `MovedInto`: the template keeps a stable outer wrapper, so Lit never ends a part on a
- * moved node.
- */
+/** The Lit shell's element base and its DOM directives. */
 import { LitElement, noChange, nothing } from "lit";
 import { type ElementPart, type PartInfo, PartType } from "lit/directive.js";
 import { AsyncDirective, directive } from "lit/async-directive.js";
@@ -21,7 +8,9 @@ import { iconElement, type IconResolver } from "@/shell-common/dom";
 const live = new Set<ShellElement>();
 
 /**
- * A light-DOM Lit element of the shell, `display: contents`, known to `flushShell` while connected.
+ * A light-DOM Lit element of the shell, laid out as `display: contents` so that the DOM contract's
+ * parent and child elements (spec 10-shell-conformance §3) stay what the other shells render.
+ * `flushShell` waits for it while it is connected.
  */
 export class ShellElement extends LitElement {
   /** Light DOM: the page's Tailwind stylesheet applies. */
@@ -46,7 +35,10 @@ export function defineShellElement(tag: string, ctor: CustomElementConstructor):
   if (!customElements.get(tag)) customElements.define(tag, ctor);
 }
 
-/** Resolves once every connected shell element has rendered its pending updates. */
+/**
+ * Resolves once no connected shell element has an update pending. Lit updates children after their
+ * parents, so one `updateComplete` is not "rendered".
+ */
 export async function flushShell(): Promise<void> {
   for (;;) {
     const pending = [...live].filter((el) => el.isUpdatePending);
@@ -58,10 +50,6 @@ export async function flushShell(): Promise<void> {
 /** The icon an element shows, as the key of what was drawn last. */
 const drawn = new WeakMap<Element, { key: string; resolver: IconResolver | undefined }>();
 
-/**
- * Draws an icon into its element (`<span aria-hidden="true" class="contents">`), redrawn on a
- * change only.
- */
 class IconDirective extends AsyncDirective {
   constructor(part: PartInfo) {
     super(part);
@@ -88,17 +76,15 @@ class IconDirective extends AsyncDirective {
   }
 }
 
-/** `icon(ref, px, class, resolver)` on a `<span aria-hidden="true" class="contents">`. */
+/**
+ * `icon(ref, px, class, resolver)` on a `<span aria-hidden="true" class="contents">`: draws the
+ * icon into it, again only when its glyph, size, class or resolver changes.
+ */
 export const icon = directive(IconDirective);
 
 /** What `movedInto` runs as its part is cleared, before the move back out: an exit copy's play. */
 type MovedLeave = (el: Element) => (() => void) | null | undefined;
 
-/**
- * Moves its element into `target` (read once) and removes it there when its part is cleared;
- * `leave` (read once) runs at the clear while the element is still on the page, and what it
- * returns runs after the removal.
- */
 class MovedIntoDirective extends AsyncDirective {
   private el: Element | undefined;
   private leave: MovedLeave | undefined;
@@ -136,15 +122,18 @@ class MovedIntoDirective extends AsyncDirective {
   }
 }
 
-/** `movedInto(target, leave?)` on the inner of two `contents` wrappers. */
+/**
+ * `movedInto(target, leave?)` on the inner of two `contents` wrappers: moves it into `target`, an
+ * element a card view handed over, and removes it there when its part is cleared. The outer wrapper
+ * stays where Lit put it, so Lit never ends a part on a moved node. `leave` runs at the clear,
+ * while the element is still on the page, and what it returns runs after the removal. Both are read
+ * once.
+ */
 export const movedInto = directive(MovedIntoDirective);
 
 /** The attribute names an element got from `attrs` last. */
 const given = new WeakMap<Element, readonly string[]>();
 
-/**
- * Sets a record of attributes on its element, removing the ones the last record had and this lacks.
- */
 class AttrsDirective extends AsyncDirective {
   constructor(part: PartInfo) {
     super(part);
@@ -169,12 +158,12 @@ class AttrsDirective extends AsyncDirective {
   }
 }
 
-/** `attrs(record)`: attributes whose names are not known to the template. */
+/**
+ * `attrs(record)`: attributes whose names are not known to the template. One the last record had
+ * and this lacks is removed.
+ */
 export const attrs = directive(AttrsDirective);
 
-/**
- * Sets `element.textContent` directly so template line breaks add no leading/trailing whitespace.
- */
 class TextDirective extends AsyncDirective {
   constructor(part: PartInfo) {
     super(part);
@@ -192,12 +181,15 @@ class TextDirective extends AsyncDirective {
   }
 }
 
-/** `text(value)`: exact `textContent` on an empty element, immune to formatter wrapping. */
+/**
+ * `text(value)`: exact `textContent` on an empty element, so a template's line breaks add no
+ * whitespace.
+ */
 export const text = directive(TextDirective);
 
 let uniqueIds = 0;
 
-/** A page-unique element id (the Solid shell's `createUniqueId`). */
+/** A page-unique element id. */
 export function uniqueId(): string {
   uniqueIds += 1;
   return `chlorofil-lit-${String(uniqueIds)}`;

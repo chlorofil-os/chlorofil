@@ -1,6 +1,3 @@
-/**
- * Auto-titles of the built-in types (spec 02-card-types §6), shared by all shells' built-ins.
- */
 import type { NamingContext } from "@/core";
 
 /**

@@ -1,9 +1,8 @@
 /**
- * Public mount of the React shell (spec 09-architecture §5): `mountChlorofil(element, options)`
- * boots a workspace, renders the shell into `element` and returns a `ChlorofilMount` handle. App
- * card types register before it is called. It also exports what an app needs beside the mount
- * (decision 147): the storage and workspace-directory factories, the built-in type definitions an
- * app with `builtInTypes: false` registers itself, and the option, prompt and hold types.
+ * Public mount of the React shell (spec 09-architecture §5). App card types register before it is
+ * called. It also exports what an app needs beside the mount: the storage and workspace-directory
+ * factories, the built-in type definitions an app with `builtInTypes: false` registers itself, and
+ * the option, prompt and hold types.
  */
 import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -67,11 +66,7 @@ export { focusStageHeading, STAGE_HEADING_ID } from "./shell-common/stageHeading
 
 export type { ChlorofilMount, MountOptions } from "./shell-common/mountRuntime";
 
-/**
- * Mounts the React shell into `element` on the shared mount runtime (shell-common/mountRuntime.ts:
- * types, root check, boot, page holds, the mount's custom properties, the handle and the dev
- * globals) and renders the app in StrictMode.
- */
+/** Mounts the React shell into `element` on the shared mount runtime and returns its handle. */
 export function mountChlorofil(element: HTMLElement, options: MountOptions = {}): ChlorofilMount {
   const { handle, boot, assistant, holds } = createMountRuntime(element, options, {
     registerTypes: registerTypesFor,

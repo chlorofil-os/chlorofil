@@ -1,24 +1,15 @@
 /**
- * Phase 2 — Theme: exit criteria of
- * plan phase 2, plus the scope items they imply (cross-tab, invalid / missing stored theme,
- * prefers-color-scheme ignored, idempotent tool).
- * IDs: C<n><letter> = plan criterion n; S* = scope checks.
- * No-flash: an init script records <html>'s class when the element is inserted, on every class
- * mutation (performance.now()), at DOMContentLoaded and in the first requestAnimationFrame; the
- * first-paint entry (Paint Timing) bounds "before first paint". The inline script in index.html
- * runs before <body> is parsed, so its removal must precede first paint and nothing may re-add
- * `dark` afterwards (React boot included).
- * Target: BASE_URL, the dev server started by setup.mjs (C4 needs the dev-only
- * window.__chlorofil.registry). Screenshots → test/e2e/out/p2-*.png.
- * Usage: npm run test:e2e -- theme-criteria   (env: ONLY=C1,C2,..., E2E_SHELL=<host>)
+ * The theme toggle and its boot (plan phase 2).
+ *
+ * No-flash: an init script records `<html>`'s class when the element is inserted, on every change, at
+ * DOMContentLoaded and in the first animation frame; the first-paint entry bounds "before first
+ * paint". The inline script in index.html runs before `<body>` is parsed, so its removal of `dark`
+ * must come before first paint and nothing may add it back.
  */
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import {
   APP,
-  appUrl,
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
   DEVICE_KEY,
@@ -28,22 +19,13 @@ import {
   OUT,
   settleStage,
   suiteShell,
-  V3_KEY,
+  openStage,
 } from "./lib.mjs";
 import { auditText, tokenPairs } from "./contrast.mjs";
+import { cards, rootNode, seedOf } from "./seed.mjs";
 
 /* ------------------------------------------------------------------ seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = []) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-});
+const { card } = cards();
 const C1 = card("C1", [card("C1a")]),
   C2 = card("C2"),
   C3 = card("C3");
@@ -51,32 +33,13 @@ const A = card("A", [card("A1"), card("A2")]),
   B = card("B"),
   C = card("C", [C1, C2, C3]),
   D = card("D");
-const TREE = {
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children: [A, B, C, D],
-};
-const seed = (ui = {}) =>
-  JSON.stringify({
-    tree: TREE,
-    ui: {
-      focusId: "root",
-      expandedRows: ["root", C.id],
-      recent: [B.id],
-      pinned: [A.id],
-      theme: "dark",
-      ...ui,
-    },
-  });
+const ROOTS = [A, B, C, D];
+const seed = (ui) =>
+  seedOf(ROOTS, { expandedRows: ["root", C.id], recent: [B.id], pinned: [A.id], ...ui });
 
 const host = await suiteShell();
 const R = createReporter("theme-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const log = [];
 const browser = await launch();
 /* ------------------------------------------------------------------ helpers */
@@ -107,54 +70,9 @@ function recordTheme() {
   document.addEventListener("chlorofil-theme-change", (e) => window.__themeEvents.push(e.detail));
 }
 
-let pageN = 0;
-/** `seedJson`: undefined = seed(ui); null = empty storage; a string = stored as-is. */
-async function open({
-  ui = {},
-  hash = "",
-  viewport = { width: 1280, height: 800 },
-  seedJson,
-  colorScheme,
-} = {}) {
-  const context = await browser.newContext({
-    viewport,
-    deviceScaleFactor: 1,
-    ...(colorScheme ? { colorScheme } : {}),
-  });
-  const value = seedJson === undefined ? seed(ui) : seedJson;
-  await context.addInitScript(
-    ({ key, value, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      if (value !== null) localStorage.setItem(key, value);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { key: V3_KEY, value, origin: new URL(BASE_URL).origin },
-  );
-  await context.addInitScript(recordTheme);
-  const newPage = async (h = hash) => {
-    const page = await context.newPage();
-    captureConsole(page, log, `[p${++pageN}] `);
-    await page.goto(appUrl(h), { waitUntil: "load" });
-    await settleStage(page);
-    await frames(page, 2);
-    return page;
-  };
-  const page = await newPage();
-  return { context, page, newPage };
-}
-async function block(id, opts, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(opts);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const open = ({ ui, ...opts } = {}) =>
+  openStage(browser, { seed: seed(ui), initScripts: [recordTheme], consoleLog: log, ...opts });
+const block = (id, opts, body) => R.block(id, () => open(opts), body);
 const STAGE_BODY = "main > div.relative > div";
 const thumbSel = (id) => `main article[data-chlorofil-card="${id}"]`;
 const look = (page) =>
@@ -751,7 +669,7 @@ await block("S1", { ui: { theme: "light" }, colorScheme: "dark" }, async ({ page
 for (const [label, seedJson] of [
   ["unparsable JSON", "{not json"],
   ['ui.theme "sepia" (invalid workspace, app starts fresh)', seed({ theme: "sepia" })],
-  ["no ui", JSON.stringify({ tree: TREE })],
+  ["no ui", JSON.stringify({ tree: rootNode(ROOTS) })],
 ]) {
   await block("S2", { seedJson }, async ({ page }) => {
     await R.check(`S2 stored ${label} → dark from the first frame`, () => firstFrames(page, true));

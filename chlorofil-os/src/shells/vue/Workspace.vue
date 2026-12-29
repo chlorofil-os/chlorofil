@@ -1,24 +1,11 @@
 <script setup lang="ts">
 /**
- * The Vue shell on a booted workspace (spec 05-shell §1.2, 10-shell-conformance §3.1–3.2): the
- * workspace root (`data-chlorofil-workspace`, `data-shell-layout`, the drag opacities of `chrome`),
- * where the outbound events are dispatched and the inbound ones handled; the navigation panel and
- * the stage in the layout's frame (`cards`: the panel a card left of the stage, the toggle and the
- * breadcrumb leading the stage title bar, `[⋯]` ending it; `classic`: the top bar, then the panel
- * beside the stage row, overlaying below the top bar); the dock (spec 05-shell §1.4) right of the
- * stage at ≥ 1024px, else over the stage card's body (its `overlay` slot); the bell left of `[⋯]`
- * while the backend offers notifications (spec 05-shell §5.3); the storage banner and the page-hold
- * indicator (`Banners.vue`, §1.3, §1.5) under the stage title bar in `cards`, in the top bar in
- * `classic`; the open card menu, the quick
- * switcher, the dialogs of the dialog queue and Manage workspaces (`Dialogs.vue`), the reorder line
- * of a card drag (spec 03-views §4), the live region of the announcements (§6.1) and the toast
- * stack (§5.1). The keyboard shortcuts' controller runs while it is mounted (§2.6, §6.2). The
- * shell model (shell.ts) is made once per boot; its
- * controllers start with the component (decision 232 `useControllerStart`), the shell tools last
- * (and again on `capsVersion`, when the backend's capabilities arrive late),
- * and the body renders once those are registered (no control paints disabled for a tool that is
- * not there yet); the rest starts when the root is mounted. A layout switch that leaves nothing
- * focused (its `[⋯]` went with the old layout) focuses the new layout's `[⋯]`.
+ * The Vue shell on a booted workspace (spec 05-shell §1.2). The dock is right of the stage at ≥
+ * 1024px, else over the stage card's body. The shell model is made once per boot; the shell tools
+ * start last (and again on `capsVersion`, when the backend's capabilities arrive late), and the
+ * body renders once they are registered, so no control paints disabled for a tool that is not there
+ * yet. A layout switch that leaves nothing focused (its `[⋯]` went with the old layout) focuses the
+ * new layout's `[⋯]`.
  */
 import { onBeforeUnmount, onMounted, type PropType, ref, watch } from "vue";
 import { selectShellLayout } from "@/core";

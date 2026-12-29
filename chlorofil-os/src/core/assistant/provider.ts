@@ -1,8 +1,6 @@
 /**
  * Model provider interface of the assistant (spec 08-assistant §5): a provider only proposes tool
- * calls; tools always run in the client, through the command registry. Implementations live in
- * core/browser/providers/ (`http.ts` for the contract endpoint, `stub.ts` in dev builds); an app
- * may pass its own. Types only.
+ * calls; tools always run in the client, through the command registry. Types only.
  */
 import type { CommandRegistry, ToolAnnotations } from "../commandTypes";
 import type { UserContent } from "./parts";
@@ -13,7 +11,7 @@ import type { CardId } from "../model";
 import type { Value } from "../store";
 import type { WorkspaceStore } from "../workspace";
 
-/** A call the model proposed; `name` is the model-side name (spec 07-commands §3). */
+/** A call the model proposed; `name` is the model-side name. */
 export interface ProposedCall {
   readonly id: string;
   readonly name: string;
@@ -21,8 +19,8 @@ export interface ProposedCall {
 }
 
 /**
- * The conversation as the provider sees it. `tool` content is the JSON of the tool result,
- * wrapped as untrusted data (spec 08-assistant §6).
+ * The conversation as the provider sees it. `tool` content is the JSON of the tool result, wrapped
+ * as untrusted data.
  */
 export type AssistantMessage =
   | { readonly role: "user"; readonly content: UserContent }
@@ -33,9 +31,7 @@ export type AssistantMessage =
     }
   | { readonly role: "tool"; readonly toolCallId: string; readonly content: string };
 
-/**
- * A tool offered to the model: the registry descriptor with its name mapped (spec 07-commands §3).
- */
+/** A tool offered to the model: the registry descriptor with its name mapped. */
 export interface ModelTool {
   readonly name: string;
   readonly title: string;
@@ -59,9 +55,8 @@ export type AssistantEvent =
     };
 
 /**
- * One model turn's input. `system` is the client's instruction text (the untrusted-data rule,
- * spec 08-assistant §6); a backend provider may hold its own instead. `context` is the per-turn
- * context (spec 08-assistant §3), untrusted data.
+ * One model turn's input. `system` is the client's instruction text (the untrusted-data rule); a
+ * backend provider may hold its own instead. `context` is the per-turn context, untrusted data.
  */
 export interface TurnRequest {
   readonly system: string;
@@ -80,9 +75,8 @@ export interface ModelProvider {
 }
 
 /**
- * The contract endpoint (spec 06-persistence-sync §8, 08-assistant §5):
- * `POST {baseUrl}/workspaces/{workspaceId}/assistant/turns`
- * with the backend's auth.
+ * The contract endpoint: `POST {baseUrl}/workspaces/{workspaceId}/assistant/turns` with the
+ * backend's auth.
  */
 export interface AssistantEndpoint {
   readonly baseUrl: string;
@@ -92,18 +86,17 @@ export interface AssistantEndpoint {
 }
 
 /**
- * The mount option `assistant` (spec 09-architecture §5, 08-assistant §5). `false`: no assistant
- * (no menu item, no tool). `provider`: the app's own provider. `endpoint`: the HTTP provider on an
- * endpoint that serves `createAssistantTurn`; `requireFeature` first asks `GET /capabilities` for
+ * The mount option `assistant` (spec 08-assistant §5). `false`: no assistant. `provider`: the app's
+ * own. `endpoint`: the HTTP provider; `requireFeature` first asks `GET /capabilities` for
  * `features.assistant` (what the mount does for its `backend`). `maxToolResultChars`: how much of
- * each tool result's JSON the model sees before it is cut (default 2,000, `MAX_RESULT_CHARS`).
+ * each tool result's JSON the model sees (default `MAX_RESULT_CHARS`).
  */
 export type AssistantOptions =
   | false
   | ({ readonly provider: ModelProvider } & AssistantLimits)
   | ({ readonly endpoint: AssistantEndpoint; readonly requireFeature?: boolean } & AssistantLimits);
 
-/** The tunable limits of the turn loop (spec 08-assistant §5). */
+/** The tunable limits of the turn loop. */
 export interface AssistantLimits {
   readonly maxToolResultChars?: number;
   readonly maxCardParts?: number;
@@ -113,7 +106,7 @@ export interface AssistantLimits {
 
 /**
  * What a shell picks its provider from: the mount option and, in dev builds only, the provider set
- * from the console (`window.__chlorofil.assistant.useStub`), which wins while set.
+ * from the console, which wins while set.
  */
 export interface AssistantSource {
   readonly options: AssistantOptions | undefined;
@@ -121,11 +114,9 @@ export interface AssistantSource {
 }
 
 /**
- * An assistant card's channel to the shell (spec 08-assistant §1), on the full `ctx` of a type with
- * `assistant`: the instances its turn loop runs on, where the provider comes from, the registry's
- * assistant scope root while a turn runs (spec 08-assistant §3; null = none running), and the
- * shell's way to decline the assistant's open confirmation (Stop), and the inbox of what app cards
- * forwarded.
+ * An assistant card's channel to the shell, on the full `ctx` of a type with `assistant`. `scope`
+ * is the registry's assistant scope root while a turn runs (null = none running); `cancelConfirm`
+ * declines the assistant's open confirmation (Stop).
  */
 export interface AssistantBridge {
   readonly attachments?: () =>
@@ -137,8 +128,6 @@ export interface AssistantBridge {
   readonly source: AssistantSource;
   readonly scope: Value<CardId | null>;
   readonly cancelConfirm: Value<() => void>;
-  /**
-   * What app cards forwarded to assistant cards (spec 02-card-types §5.2); the app bridges' inbox.
-   */
+  /** What app cards forwarded to assistant cards. */
   readonly apps?: AppInbox;
 }

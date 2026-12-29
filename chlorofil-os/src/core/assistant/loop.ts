@@ -1,9 +1,9 @@
 /**
- * The assistant's turn loop (spec 08-assistant §2), one session per assistant card; the conversation
- * is the card's data. Tool calls run as caller `assistant` with the card's parent subtree as the
- * registry's scope, so only one turn runs on the page at a time; results go back as untrusted data
- * (spec 08-assistant §6). A declined confirmation ends the turn: the rest of that response is
- * answered as declined, unrun, and the model gets no further step. No DOM.
+ * The assistant's turn loop (spec 08-assistant §2), one session per assistant card; the
+ * conversation is the card's data. Tool calls run as caller `assistant` with the card's parent
+ * subtree as the registry's scope, so only one turn runs on the page at a time; results go back as
+ * untrusted data. A declined confirmation ends the turn: the rest of that response is answered as
+ * declined, unrun, and the model gets no further step. No DOM.
  */
 import { cardArgs } from "../callerPolicy";
 import { type CardLabel, cardLabel } from "../cardInfo";
@@ -29,19 +29,18 @@ import type {
   ProposedCall,
 } from "./provider";
 
-/** Spec 05-shell §10, 08-assistant §2. */
+/** Per user turn. */
 export const MAX_TOOL_CALLS = 25;
 
-/** Mutating calls in one user turn before the bulk confirmation (spec 08-assistant §6). */
+/** Mutating calls in one user turn before the bulk confirmation. */
 export const BULK_AFTER = 5;
 
-/** Text counts as streaming until this long after its last delta (the view's Thinking row). */
+/** Text counts as streaming until this long after its last delta. */
 export const STREAM_IDLE_MS = 1000;
 
 /** A tool result kept in the history: its JSON, cut to this many characters. */
 export const MAX_RESULT_CHARS = 2000;
 
-/** What the client tells the model about the data it receives (spec 08-assistant §6). */
 export const SYSTEM_PROMPT =
   "You are the assistant of a card workspace. You act only through the tools offered, on the " +
   "card given in the context and the cards inside it; every call runs with the user's " +
@@ -52,7 +51,6 @@ export const SYSTEM_PROMPT =
 
 export type CallStatus = "running" | "done" | "failed" | "declined" | "outsideScope";
 
-/** One proposed call as the view shows it (spec 08-assistant §1). */
 export interface ToolRow {
   readonly kind: "tool";
   readonly id: string;
@@ -68,17 +66,16 @@ export interface ToolRow {
   /** The refusal of an error result. */
   readonly refusal?: Refusal;
   readonly mutating: boolean;
-  /** The audit entry the call wrote (spec 07-commands §7): the row's Undo. */
+  /** The audit entry the call wrote: the row's Undo. */
   readonly auditId?: string;
   /** The row's Undo ran. */
   readonly undone?: true;
 }
 
 /**
- * `unavailable`: no provider; `busy`: another assistant card's turn runs; `budget`: the 25-call
- * limit stopped the turn; `length`: the answer was cut off; `error`: the provider failed
- * (`message`: e.g. the Problem title); `stopped`: Stop; `declined`: the user declined a
- * confirmation, which ended the turn.
+ * `unavailable`: no provider; `busy`: another assistant card's turn runs; `budget`: the call limit
+ * stopped the turn; `length`: the answer was cut off; `error`: the provider failed; `stopped`:
+ * Stop; `declined`: the user declined a confirmation, which ended the turn.
  */
 export type NoticeKind =
   | "unavailable"
@@ -97,9 +94,8 @@ export interface AssistantItem {
 }
 
 /**
- * The user's answer to the bulk confirmation (spec 08-assistant §6), right after the row it was
- * asked at: `changes` the mutating calls it covered, `approved` the answer. None when Stop ended
- * the wait.
+ * The user's answer to the bulk confirmation, right after the row it was asked at: `changes` counts
+ * the mutating calls it covered. None when Stop ended the wait.
  */
 export interface BulkItem {
   readonly kind: "bulk";
@@ -120,13 +116,12 @@ export type TranscriptItem =
       readonly message?: string;
     };
 
-/** An assistant card's data (spec 08-assistant §1): the provider history and the transcript. */
+/** An assistant card's data: the provider history and the transcript. */
 export interface Conversation {
   readonly messages: readonly AssistantMessage[];
   readonly transcript: readonly TranscriptItem[];
 }
 
-/** What a session reaches: the instances, its card, the provider and the shell's hooks. */
 export interface SessionHost {
   readonly registry: CommandRegistry;
   readonly store: WorkspaceStore;
@@ -137,7 +132,7 @@ export interface SessionHost {
   readonly read: () => Conversation | undefined;
   /** Saves the conversation as the card's data; false when refused. */
   readonly write: (conversation: Conversation) => Promise<boolean>;
-  /** Sets the registry's assistant scope root (spec 08-assistant §3); null when the turn ends. */
+  /** Sets the registry's assistant scope root; null when the turn ends. */
   readonly setScope: (root: CardId | null) => void;
   /**
    * The bulk confirmation (spec 08-assistant §6): asked once, at the first mutating call past
@@ -149,7 +144,7 @@ export interface SessionHost {
   readonly limits?: AssistantLimits;
   /** Characters of a tool result's JSON the model sees (default `MAX_RESULT_CHARS`). */
   readonly maxResultChars?: number;
-  /** What app cards forwarded to this card (spec 02-card-types §5.2); none without it. */
+  /** What app cards forwarded to this card. */
   readonly apps?: AppInbox;
 }
 
@@ -158,8 +153,8 @@ export interface AssistantSession {
   readonly live: Value<readonly TranscriptItem[] | null>;
   readonly running: Value<boolean>;
   /**
-   * Whether model text is arriving: set by each text delta, cleared by any other provider event,
-   * the end of a response or `STREAM_IDLE_MS` without a delta.
+   * Set by each text delta, cleared by any other provider event, the end of a response or
+   * `STREAM_IDLE_MS` without a delta.
    */
   readonly streaming: Value<boolean>;
   /** One user turn; blank text is ignored, a second turn while one runs anywhere is `busy`. */
@@ -169,7 +164,7 @@ export interface AssistantSession {
   canUndo(row: ToolRow): boolean;
   /**
    * Bumped whenever `canUndo` may answer differently: after every audited tool call and every
-   * workspace state change. A view re-reads `canUndo` on it.
+   * workspace state change.
    */
   readonly undoRevision: Value<number>;
   /** Stops a running turn and drops the session's registry and store subscriptions. */
@@ -178,7 +173,6 @@ export interface AssistantSession {
   undo(row: ToolRow): Promise<ToolResult | null>;
 }
 
-/** The types of `id`'s subtree. */
 function typesIn(tree: CardNode, id: CardId): Set<string> {
   const types = new Set<string>();
   const walk = (node: CardNode) => {
@@ -190,10 +184,7 @@ function typesIn(tree: CardNode, id: CardId): Set<string> {
   return types;
 }
 
-/**
- * `workspace.card.create`'s schema with `type` listing every registered type (spec 08-assistant
- * §2).
- */
+/** `workspace.card.create`'s schema with `type` listing every registered type. */
 function withTypeEnum(schema: ObjectSchema): ObjectSchema {
   const type = schema.properties["type"];
   if (!type) return schema;
@@ -202,8 +193,8 @@ function withTypeEnum(schema: ObjectSchema): ObjectSchema {
 }
 
 /**
- * The tools offered (spec 08-assistant §2): what `listTools("assistant")` exposes, `card.<type>.*`
- * only for types present in the scope, names mapped for the provider (spec 07-commands §3).
+ * The tools offered: `card.<type>.*` only for types present in the scope, names mapped for the
+ * provider.
  */
 export function toolsFor(
   registry: CommandRegistry,
@@ -234,9 +225,8 @@ function dropTurn<T>(list: readonly T[], isUser: (item: T) => boolean): readonly
 
 /**
  * `conversation` within `MAX_CONVERSATION_BYTES`: whole user turns are dropped from the start of
- * the transcript and, in step, of the history (each then starts at a user message) until it fits.
- * A turn refused as `busy` or `unavailable` is in the transcript only, so dropping it leaves the
- * history as it is.
+ * the transcript and, in step, of the history. A turn refused as `busy` or `unavailable` is in the
+ * transcript only, so dropping it leaves the history as it is.
  */
 export function trimConversation(conversation: Conversation): Conversation {
   let { messages, transcript } = conversation;
@@ -267,21 +257,17 @@ const OVER_BUDGET = refuse(
 
 /** The one turn running on the page (the registry has one assistant scope). */
 let activeTurn: AbortController | null = null;
-/**
- * Its session's `stop` (the provider aborted, a waiting confirmation cancelled) and a promise
- * settled once the turn ended and its transcript was saved.
- */
+/** `ended` settles once the turn ended and its transcript was saved. */
 let stopActive: { readonly stop: () => void; readonly ended: Promise<void> } | null = null;
 
-/** Forgets the running turn once the one that `ended` belongs to is over. */
+/** Forgets the running turn if it is the one `ended` belongs to. */
 function releaseTurn(ended: Promise<void>): void {
   if (stopActive?.ended === ended) stopActive = null;
 }
 
 /**
- * Stops the turn running on the page, if any, as its Stop button does, and resolves once it
- * ended and saved its transcript: a workspace switch (decision 108) ends it
- * before it leaves the workspace its scope is in.
+ * Stops the turn running on the page, if any, and resolves once it saved its transcript: a
+ * workspace switch ends it before it leaves the workspace its scope is in.
  */
 export function stopRunningTurn(): Promise<void> {
   if (!stopActive) return Promise.resolve();
@@ -375,7 +361,6 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
     const aborted = () => signal.aborted;
     running.set(true);
 
-    /** A row's target: the first card of `ids` in the workspace now. */
     const targetOf = (ids: readonly CardId[]) => cardLabel(store.getState().tree, ids);
 
     const rowFor = (call: ProposedCall): ToolRow => {
@@ -393,7 +378,7 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
       };
     };
 
-    /** A row's end; a done `workspace.card.create` names the card it created from then on. */
+    /** A done `workspace.card.create` names the card it created from then on. */
     const finish = (row: ToolRow, result: ToolResult, auditId?: string) => {
       const refusal = result.isError ? refusalOfResult(result) : undefined;
       const status: CallStatus = result.isError
@@ -414,8 +399,8 @@ export function createAssistantSession(host: SessionHost): AssistantSession {
     };
 
     /**
-     * Runs one call with the turn's signal, so Stop aborts a pending async tool (decision 304); the
-     * audit id comes from the registry's call observer.
+     * Runs one call with the turn's signal, so Stop aborts a pending async tool; the audit id comes
+     * from the registry's call observer.
      */
     const run = async (row: ToolRow, args: JsonValue): Promise<ToolResult> => {
       let auditId: string | undefined;

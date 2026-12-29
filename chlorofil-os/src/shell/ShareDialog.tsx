@@ -11,7 +11,7 @@ import { createShareController } from "@/shell-common/shareController";
 import { cn } from "@/lib/cn";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 
-/** A role `<select>` (native, so keyboard and screen readers behave as everywhere). */
+/** Native, so keyboard and screen readers behave as everywhere. */
 function RoleSelect({
   value,
   roles,
@@ -48,10 +48,8 @@ function RoleSelect({
 }
 
 /**
- * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3; shareController.ts): the
- * card's title, home path and the caller's role; People (inherited grants read-only); Link access,
- * whose new link is copied and shown once; Copy link. Without `actions.share` it only lists access
- * and copies the link.
+ * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3). A new link is shown once.
+ * Without `actions.share` it only lists access and copies the link.
  */
 export function ShareDialog({
   shell,

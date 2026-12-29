@@ -1,8 +1,6 @@
 /**
- * The reorder line of a card drag (spec 03-views §4, decision 210), as the React shell's
- * `ReorderLine`: the one overlay that shows where a drop beside a tile lands, a manual popover
- * painted from the drag controller's `line` (shell-common `paintLine`) whenever it changes,
- * without re-rendering.
+ * The overlay that shows where a drop beside a tile lands (reorderLine.ts), painted from the drag
+ * controller's `line` whenever it changes, without re-rendering.
  *
  * @jsxImportSource solid-js
  */
@@ -11,7 +9,6 @@ import { useControllerWatch } from "@/bindings/solid";
 import { paintLine, REORDER_LINE_ATTR, reorderLineClass } from "@/shell-common/reorderLine";
 import type { SolidShell } from "./shell";
 
-/** Attributes for the manual popover and its test marker. */
 const ATTRS = { popover: "manual" as const, [REORDER_LINE_ATTR]: "" };
 
 export function ReorderLine(props: { shell: SolidShell }): JSX.Element {

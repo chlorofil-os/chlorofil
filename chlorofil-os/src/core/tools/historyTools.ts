@@ -1,13 +1,7 @@
 /**
- * Undo and history tools (spec 07-commands §5, spec 07-commands §7): `workspace.undo` reverses the
- * newest undoable audit entry (with `entryId`, only while that entry is the newest);
- * `workspace.redo` applies the entry the newest undo reversed again (decision 284);
- * `workspace.history.list` lists entries with the cards they touched and whether Undo would reverse
- * them now. A scoped caller only sees and undoes changes within its scope. Card history (§7.3,
- * decision 162): `workspace.card.history` lists who changed a card (or its subtree), when and what,
- * from the backend's feature `history` when it serves one, else this device's audit log;
- * `workspace.card.history.restore` writes a version's title, `autoTitle`, data and capabilities
- * back as a new, logged and undoable version.
+ * Undo, redo and card history tools (spec 07-commands §7). A scoped caller only sees and undoes
+ * changes within its scope. Card history comes from the backend's feature `history` when it serves
+ * one, else from this device's audit log.
  */
 import {
   type AuditEntry,
@@ -36,9 +30,8 @@ import { selectNode } from "../selectors";
 import { CARD_ID, commit, MUTATING, NO_ARGS, READ_ONLY } from "./common";
 
 /**
- * The backend's card history (feature `history`, spec 06-persistence-sync §11), as the adapter
- * offers it: on while `available`; `list` newest first; `version` the fields of version `rev`
- * (undefined when the backend no longer has it).
+ * The backend's card history, used while `available`: `list` newest first; `version` the fields of
+ * version `rev` (undefined when the backend no longer has it).
  */
 export interface ServerHistory {
   readonly available: () => boolean;
@@ -50,7 +43,6 @@ export interface ServerHistory {
   readonly version: (cardId: CardId, rev: string) => Promise<VersionFields | undefined>;
 }
 
-/** `structuredContent` of `workspace.card.history`. */
 export const CARD_HISTORY_OUTPUT = {
   type: "object",
   properties: {
@@ -91,27 +83,26 @@ export const CARD_HISTORY_OUTPUT = {
   required: ["entries"],
 } as const;
 
-/** `structuredContent` of `workspace.card.history.restore`: the card and whether it changed. */
 export const HISTORY_RESTORE_OUTPUT = {
   type: "object",
   properties: { id: { type: "string" }, restored: { type: "boolean" } },
   required: ["id", "restored"],
 } as const;
 
-/** `invalidArguments` naming why `entryId` gives no version of the card. */
+/** Why `entryId` gives no version of the card. */
 function noVersion(details: string): Refusal {
   return invalidArguments(details);
 }
 
-/** Why card `cardId` cannot take an older version in `state`: gone, in a bin or locked. */
+/** Why card `cardId` cannot take an older version: gone, in a bin or locked. */
 function restorable({ tree }: WorkspaceState, cardId: CardId): true | Refusal {
   if (!selectNode(tree, cardId)) return NOT_FOUND;
   return editProblem(tree, cardId);
 }
 
 /**
- * Writes `version` to card `cardId` as one `applyRecords` (logged, undoable), checked and placed on
- * the store's state now: the version may have been loaded meanwhile (decision 304).
+ * Writes `version` to card `cardId` as one `applyRecords`, checked and placed on the store's state
+ * now: the version may have been loaded meanwhile.
  */
 function writeVersion(env: ToolEnv, cardId: CardId, version: VersionFields) {
   const state = env.current();
@@ -131,7 +122,6 @@ function writeVersion(env: ToolEnv, cardId: CardId, version: VersionFields) {
   return { id: cardId, restored: true };
 }
 
-/** `structuredContent` of `workspace.undo`: the entry undone, with its tool's title. */
 export const UNDO_OUTPUT = {
   type: "object",
   properties: {
@@ -144,7 +134,6 @@ export const UNDO_OUTPUT = {
   required: ["undid"],
 } as const;
 
-/** `structuredContent` of `workspace.redo`: the entry applied again, with its tool's title. */
 export const REDO_OUTPUT = {
   type: "object",
   properties: {
@@ -164,9 +153,8 @@ const CHANGED_REDO = refuse("changedSince", "Changed since; cannot redo");
 const NOT_NEWEST = refuse("notNewest", "A newer change must be undone first");
 
 /**
- * Every card `entry` touched lies in the caller's scope (spec 07-commands §4); always true without
- * a scope. A card no longer in the tree counts by its nearest recorded ancestor that still exists,
- * a dock tab by the card it shows (decision 247).
+ * Every card `entry` touched lies in the caller's scope. A card no longer in the tree counts by its
+ * nearest recorded ancestor that still exists, a dock tab by the card it shows.
  */
 function entryInScope(entry: AuditEntry, env: ToolEnv): boolean {
   if (env.scope === undefined) return true;
@@ -185,10 +173,7 @@ function entryInScope(entry: AuditEntry, env: ToolEnv): boolean {
   return cards.every((id) => covered(id, 0));
 }
 
-/**
- * Registers the tools; returns their unregister functions. `server` gives the backend's card
- * history while the mount has one.
- */
+/** `server` gives the backend's card history while the mount has one. */
 export function registerHistoryTools(
   registry: CommandRegistry,
   audit: AuditLog,

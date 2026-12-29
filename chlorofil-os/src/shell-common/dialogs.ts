@@ -1,7 +1,6 @@
 /**
  * The decisions and wording behind the shells' delete and import dialogs (spec 05-shell §4.6,
- * 06-persistence-sync §3): whether a Delete asks first, what the dialog says, where focus goes
- * after it, and the checks an import file passes before its confirmation. Framework-free.
+ * 06-persistence-sync §3).
  */
 import {
   cardCount,
@@ -29,24 +28,18 @@ import {
 } from "./strings";
 import { parseImport } from "./tools/transfer";
 
-/** A delete waiting for its confirmation (spec 05-shell §4.6). */
+/** A delete waiting for its confirmation. */
 export interface PendingDelete {
   readonly id: CardId;
   readonly title: string;
   readonly count: number;
-  /** Link cards outside the subtree whose target is in it (spec 05-shell §4.6). */
+  /** Link cards outside the subtree whose target is in it. */
   readonly links: number;
-  /**
-   * An item of the trash or the trash itself: deleted for good, not undoable (spec 02-card-types
-   * §4, 05-shell §4.6).
-   */
+  /** An item of the trash or the trash itself: deleted for good, not undoable. */
   readonly permanent: boolean;
 }
 
-/**
- * A checked import file waiting for its confirmation (spec 06-persistence-sync §3): `n` cards now,
- * `m` in it.
- */
+/** A checked import file waiting for its confirmation: `n` cards now, `m` in it. */
 export interface PendingImport {
   readonly file: JsonValue;
   readonly n: number;
@@ -55,9 +48,8 @@ export interface PendingImport {
 
 /**
  * What Delete on `id` does (spec 05-shell §4.6): `null` when the card is gone; `"now"` without a
- * dialog (with a trash, a soft delete; else a leaf with its type's default data and no links to
- * it); else the confirmation to show. A permanent delete (a bin item, or the trash itself) always
- * asks.
+ * dialog (a soft delete, or a card `deletesWithoutAsking`); else the confirmation to show. A
+ * permanent delete of a bin item, or of the trash itself, always asks.
  */
 export function deleteRequest(tree: CardNode, id: CardId): PendingDelete | "now" | null {
   const node = selectNode(tree, id);
@@ -75,9 +67,8 @@ export function deleteRequest(tree: CardNode, id: CardId): PendingDelete | "now"
 }
 
 /**
- * The delete dialog's wording (spec 05-shell §4.6) from `strings.deleteBody` / `deleteBodyOne` /
- * `deleteBodyLeaf`, then the link cards it leaves pointing to nothing (`deleteLinks` /
- * `deleteLinksOne`), if any; a permanent delete has its own wording and no undo hint.
+ * The delete dialog's wording, with the link cards it leaves pointing to nothing; a permanent
+ * delete has its own wording and no undo hint.
  */
 export function deleteConfirm(strings: ShellStrings, pending: PendingDelete): ConfirmWording {
   if (pending.permanent) {
@@ -97,10 +88,7 @@ export function deleteConfirm(strings: ShellStrings, pending: PendingDelete): Co
   };
 }
 
-/**
- * The sibling whose tile takes focus after `id` is deleted (spec 05-shell §3): the next, else the
- * previous.
- */
+/** The sibling whose tile takes focus after `id` is deleted: the next, else the previous. */
 export function deleteNeighbour(tree: CardNode, id: CardId): CardNode | undefined {
   const parent = selectParent(tree, id);
   const siblings = parent ? liveChildren(parent) : [];
@@ -109,9 +97,8 @@ export function deleteNeighbour(tree: CardNode, id: CardId): CardNode | undefine
 }
 
 /**
- * An import file's text checked as `workspace.import` would (spec 06-persistence-sync §3): not JSON
- * (`importNotJson`), refused by the tool's `canCall` (worded by `strings.refusals`), else the
- * confirmation's counts. `rootTypes`: the mount's, which an import as new may have (decision 298).
+ * An import file's text checked as `workspace.import` would: the error, else the confirmation's
+ * counts. `rootTypes`: the mount's, which an import as new may have.
  */
 export function checkImport(
   registry: CommandRegistry,
@@ -134,7 +121,6 @@ export function checkImport(
   return { pending: { file: raw, n: cardCount(tree), m: cardCount(parsed.tree) } };
 }
 
-/** The import confirmation's wording (spec 06-persistence-sync §3). */
 export function importConfirm(strings: ShellStrings, pending: PendingImport): ConfirmWording {
   return {
     title: strings.importTitle,

@@ -1,10 +1,7 @@
 /**
- * Files in the shell (spec 06-persistence-sync §10, 07-commands §2, decisions 164, 167, 199):
- * `ui.file.add`, Plus's entry for a type made from an uploaded file (`fromFile`), which picks a
- * file, uploads it and creates the card; `ui.file.download`, which returns a card's stored file
- * (the `file` type's card-menu Download); and the download of a file a `ui` call returns. Every
- * shell registers them; `ui.file.add` and `ui.file.download` only while the mount stores its
- * workspace on a backend. Plus calls `ui.file.add` through `addFromFile` (shell-common/files.ts).
+ * Files in the shell (spec 06-persistence-sync §10): Plus's upload of a file into a new card, a
+ * card's stored file as a download, and the download of a file a `ui` call returns. The first two
+ * work only while the mount stores its workspace on a backend.
  */
 import { BLOBS_UNAVAILABLE, type BlobInfo, blobsOf } from "@/core";
 import type { CommandRegistry, ToolEnv, ToolFileData } from "@/core/commandTypes";
@@ -21,11 +18,10 @@ import type { BlobAccess } from "@/core/view";
 import { conforms } from "@/core/jsonSchema";
 import { CARD_ARG } from "./openTools";
 
-/** What `ui.file.add` needs from the shell. */
 interface FileToolHooks {
-  /** The browser's file picker (a browser module); null when cancelled. */
+  /** The browser's file picker; null when cancelled. */
   readonly pick: () => Promise<File | null>;
-  /** The backend's blob store (`ctx.blobs`' shape); undefined while the mount has none. */
+  /** The backend's blob store; undefined while the mount has none. */
   readonly blobs: () => BlobAccess | undefined;
 }
 
@@ -75,9 +71,8 @@ function storedFile(
 }
 
 /**
- * Registers `ui.file.download` (decision 199): reads the blob card `cardId` holds (the first its
- * type's `blobs` declares) and returns it as a file named after the card's title, which the shell
- * downloads for a `ui` call (`downloadFileResults`). Returns the unregister function.
+ * `ui.file.download`: the file is named after the card's title; the shell downloads it for a `ui`
+ * call (`downloadFileResults`). Returns the unregister function.
  */
 function registerFileDownload(registry: CommandRegistry, hooks: FileToolHooks): () => void {
   return registry.register({
@@ -108,8 +103,8 @@ function registerFileDownload(registry: CommandRegistry, hooks: FileToolHooks): 
 const WORKSPACE_GONE = refuse("notFound", "The workspace of this call is no longer open");
 
 /**
- * Creates the card in the call's own workspace after another one was opened during the upload
- * (decision 105): a `workspace.card.create` call made now would bind to that one.
+ * Creates the card in the call's own workspace after another one was opened during the upload: a
+ * `workspace.card.create` call made now would bind to that one.
  */
 function createInOwn(
   env: ToolEnv,
@@ -132,11 +127,8 @@ function createInOwn(
 }
 
 /**
- * Registers `ui.file.add` (decision 164): picks a file, uploads it (a file over
- * `limits.maxBlobBytes` is refused `fileTooLarge` before it is sent) and creates the `type` card
- * (default the first registered type made from a file) under `parentId` from it with
- * `workspace.card.create`, in the workspace the call began in (decision 105); cancelling the picker
- * adds nothing; and `ui.file.download`. Returns the unregister function.
+ * `ui.file.add`, in the workspace the call began in; cancelling the picker adds nothing. And
+ * `ui.file.download`. Returns the unregister function.
  */
 export function registerFileTools(registry: CommandRegistry, hooks: FileToolHooks): () => void {
   const download = registerFileDownload(registry, hooks);
@@ -181,10 +173,7 @@ export function registerFileTools(registry: CommandRegistry, hooks: FileToolHook
   };
 }
 
-/**
- * Downloads every file a `ui` call returns (decision 167) through `download` (a browser module);
- * returns the unsubscribe.
- */
+/** Downloads every file a `ui` call returns through `download`; returns the unsubscribe. */
 export function downloadFileResults(
   registry: CommandRegistry,
   download: (file: ToolFileData) => void,

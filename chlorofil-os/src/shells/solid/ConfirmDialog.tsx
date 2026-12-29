@@ -1,7 +1,6 @@
 /**
- * A confirmation (spec 05-shell §4.6), as the React shell's `ConfirmDialog`: title, message, the
- * children's details, Cancel (the default, focused button) and the confirm button, in the
- * `destructive` token for a permanent delete. Escape, the backdrop and Cancel call `onCancel`.
+ * A confirmation, focused on Cancel; `children` are its details. Escape, the backdrop and Cancel
+ * call `onCancel`.
  *
  * @jsxImportSource solid-js
  */

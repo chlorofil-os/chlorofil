@@ -1,7 +1,6 @@
 /**
- * A thumbnail's child previews besides the icon grid (decision 189): `list` rows and a `table`.
- * Each row is a child's Open button with the icon's behaviour (`useChildOpener`): the same
- * accessible name, refusal tooltip, card-menu entry points, drag source and drop target.
+ * A thumbnail's `list` and `table` child previews. Each row is a child's Open button that behaves
+ * as its icon would.
  */
 import { Maximize2 } from "lucide-react";
 import type { CardNode } from "@/core";
@@ -30,7 +29,6 @@ import { localDateTime, shortWhen, typeNameOf } from "@/shell-common/strings";
 import { TrashDropOverlay } from "./TrashDropOverlay";
 import { useChildOpener } from "./useChildOpener";
 
-/** The `list` preview: one row per shown child, then "+N more". */
 export function PreviewList({
   rows,
   more,
@@ -50,10 +48,6 @@ export function PreviewList({
   );
 }
 
-/**
- * A `list` row: type icon, title, summary badge and, with `chrome.openGlyph` (decision 208), the
- * Open mark, all one Open button.
- */
 function ListRow({
   node,
   number,
@@ -86,10 +80,6 @@ function ListRow({
   );
 }
 
-/**
- * The `table` preview: the header row (Title, Type, Changed), one row per shown child, then "+N
- * more".
- */
 export function PreviewTable({
   rows,
   more,
@@ -127,7 +117,7 @@ export function PreviewTable({
   );
 }
 
-/** A `table` row: the title cell's Open button covers the row; type label and last change. */
+/** The title cell's Open button covers the row. */
 function TableRow({
   node,
   number,

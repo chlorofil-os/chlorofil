@@ -1,10 +1,7 @@
 /**
- * Lit binding for the core store (spec 09-architecture §4): a reactive controller that subscribes
- * while its host element is connected (core `watch`) and requests a host update when the selected
- * value changes identity, including a change while it was disconnected. The `Controller*` classes
- * bind any headless shell controller (core `SnapshotSource`, plan decisions 222, 229, 231) the same
- * way: one generic binding, not one per controller. Each one is a Lit reactive controller added to
- * its host at construction, attached while the host is connected and released when it disconnects.
+ * Lit binding for the core store and any headless shell controller (spec 09-architecture §4). Each
+ * class is a Lit reactive controller added to its host at construction, attached while the host is
+ * connected and released when it disconnects.
  */
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import {
@@ -17,9 +14,8 @@ import {
 
 /**
  * A slice of a controller's snapshot as `value` (the whole snapshot without `select`): a host
- * update is requested only when the slice changes (by `===`), including a change while the host
- * was disconnected, taken when it connects again. `select` must return a primitive or a cached
- * object.
+ * update is requested only when the slice changes (by `===`), also for a change while the host was
+ * disconnected, when it connects again. `select` must return a primitive or a cached object.
  */
 export class ControllerState<S, U = S> implements ReactiveController {
   value: U;
@@ -57,7 +53,7 @@ export class ControllerState<S, U = S> implements ReactiveController {
   }
 }
 
-/** The same over the store: `sel` must be a memoised core selector (spec 01-model §2). */
+/** The same over the store: `sel` must be a memoised core selector. */
 export class WorkspaceController<T> extends ControllerState<WorkspaceState, T> {
   constructor(
     host: ReactiveControllerHost,
@@ -71,17 +67,15 @@ export class WorkspaceController<T> extends ControllerState<WorkspaceState, T> {
 /** When `ControllerStart` starts its controller again. */
 export interface ControllerStartOptions {
   /**
-   * Read after every host update; a change of its value (by `===`) stops and starts the started
-   * controller again (default: none).
+   * Read after every host update; a change of its value (by `===`) restarts the started controller.
    */
   readonly restartOn?: () => unknown;
 }
 
 /**
- * Starts `source` (its store watches, tools, timers) after the host's first update once connected,
- * so after its first render (a server render runs no update hook, so starts nothing), and stops it
- * when the host disconnects; connecting again requests an update that starts it again. A change of
- * `restartOn` seen after an update stops and starts it again.
+ * Starts `source` after the host's first update once connected, so a server render, which runs no
+ * update hook, starts nothing; stops it when the host disconnects. Connecting again requests an
+ * update that starts it again.
  */
 export class ControllerStart implements ReactiveController {
   private readonly host: ReactiveControllerHost;
@@ -128,10 +122,10 @@ export class ControllerStart implements ReactiveController {
 }
 
 /**
- * Calls `onChange(next, previous)` when `select(snapshot)` changes (by `===`) while the host is
- * connected, without requesting an update: for imperative work on the page (painting an overlay,
- * capturing an exit image) that must run with the change, before the host renders. Not called for
- * the slice at connection, nor for a change while disconnected.
+ * Calls `onChange` when `select(snapshot)` changes (by `===`) while the host is connected, without
+ * requesting an update: for imperative work on the page (painting an overlay, capturing an exit
+ * image) that must run before the host renders. Not called for the slice at connection, nor for a
+ * change while disconnected.
  */
 export class ControllerWatch<S, U> implements ReactiveController {
   private readonly source: SnapshotSource<S>;

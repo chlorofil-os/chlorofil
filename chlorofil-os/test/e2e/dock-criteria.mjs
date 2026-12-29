@@ -1,73 +1,34 @@
 /**
- * Dock (plan decisions 93, 94, 123; spec 05-shell §1.4, §2.4; spec 03-views §4 amendment).
- *
- * A<n>: the `canDock` capability (menu
- * item left out, `ui.card.dock` refused `notDockable`, `ui.assistant.open` skips, a card whose
- * `canDock` turns false — another tab's write — is undocked, all still so after a reload; A6 load
- * drops a stored dock on a card with `canDock` off or on the stored focus). S<n>:
- * one state at a time (docking the stage card or one holding it moves the stage to the parent; the
- * placeholder tile; opening the docked card from its tile, the tool, the tree, the switcher, a
- * crumb and a link card switches to the dock; Zoom out skips a docked parent; Undock returns to
- * the parent with focus on the tile). B<n>: layout and focus (B1/B2 the narrow overlay leaves
- * the top bar and the stage title bar uncovered at 900px; B3 no Zoom out in the dock; B4 Escape
- * and Alt+↑ in the dock leave the stage; B5 focus after Undock and `ui.assistant.open`; B6 a
- * one-row dock title bar at 360px, Undock last; B7 a dock tile shows the focus ring as a stage
- * tile does). R<n>: the dock's resize (plan decision 123): R1 360px at first, a `separator` named
- * "Resize dock" with its value; R2 ←/→, Shift, Home and End through `ui.dock.setWidth`, stored as
- * `ui.dockWidth`, no history entry; R3 a pointer drag on the handle, kept after a reload; R4 a
- * double click back to 360px; R5 at most half the row beside the stage, and inside the stage at
- * 900px as an overlay. Assistant checks use the dev stub provider.
- *
- * Drag and drop with the dock (plan decision 94). K1 a drop on the
- * docked card's body nests (accent ring on the dock frame); K2 edges and centre of a child tile in
- * the dock (and a reorder inside it); K3 the "Docked" placeholder tile: centre nests, an edge
- * reorders beside its slot, and neither it nor the dock frame is a drag source; K4 a dock child
- * dragged out onto the stage grid, a crumb and the trash tile; K5 a docked trash's body
- * soft-deletes (destructive highlight, Alt refused) and so does its placeholder, on the whole tile;
- * K6 invalid drops (a docked note's body, a descendant, `canMove: false`, the dock's title bar)
- * show no-drop and change nothing, even when a drop is forced; K7 Alt copies into and out of the
- * dock; K8 the docked card's icon in its parent's thumbnail is no drag source and opens the dock;
- * K9 at 900px (overlay dock) a drop on the docked body nests. Every drop also checks that the card
- * stays docked, the stage stays and keyboard focus stays on the stage H1. Drags are synthetic HTML5
- * DragEvents with a constructed DataTransfer, as in move-copy-link-export-criteria. The K blocks
- * seed their own workspace per fresh context.
- *
- * Bottom dock slot (decision 239, `?dock=bottom`): BD1 full-width placement in `cards` (under
- * panel) and `classic` (under stage), non-overlay at 900px, `data-dock-position`, `Dock to bottom`
- * / `Undock` menu and `Show in dock`; BD2 top-edge horizontal `separator` resize handle (200–480,
- * 280 initial, keys, drag, dblclick reset, half-page cap, persistence); BD3 two docked cards at
- * once (`side` + `bottom`), placeholder inside bottom container, Size menu scope, move between
- * slots, `ui.card.undock` precedence, slot-targeted focus & assistant; BD4 drag and drop into/out
- * of the bottom dock and its placeholder; BD5 two cards in the bottom slot (decision 247): the
- * frame names the active one, both tiles are placeholders, `ui.dock.activate` and undocking one
- * tab.
- *
- * Runs on the dev server (BASE_URL, the one setup.mjs starts).
- * Usage: npm run test:e2e -- dock-criteria   (env: ONLY=A,S,B1,R1,K1,BD1,..., DEBUG=1, E2E_SHELL=<host>)
+ * The dock (decisions 93, 94, 123, 239, 247; spec 05-shell §1.4, §2.4). Series: A the `canDock`
+ * capability, S one state at a time, B layout and focus, R the resize handle, K drag and drop, BD the
+ * bottom slot (`?dock=bottom`). After every K drop the card stays docked, the stage stays and keyboard
+ * focus stays on the stage H1.
  */
 import {
-  BASE_URL,
-  V3_KEY,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
   launch,
-  settleAnimations,
   settleStage,
   sleep,
   waitStage,
   J,
   untilWith,
-  registryCall,
   appUrl,
   suiteShell,
+  openStage,
+  call,
+  createTitled as create,
+  check,
+  stageId,
+  registryReady,
 } from "./lib.mjs";
+import { cards, seedOf } from "./seed.mjs";
+import { drag, dragOver, dragEnd } from "./drag.mjs";
 
 await suiteShell();
 const R = createReporter("dock-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const DOCK = "aside[data-docked-card]";
 const ASIDE = "[data-chlorofil-assistant]";
 
@@ -76,40 +37,10 @@ const browser = await launch();
 
 const until = untilWith({ timeout: 5000, swallow: false });
 
-/** A fresh context and page (empty storage), the dev API ready. */
-async function fresh({ viewport, query = "" } = {}) {
-  const context = await browser.newContext({ viewport: viewport ?? { width: 1280, height: 800 } });
-  const page = await context.newPage();
-  captureConsole(page, log);
-  if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-  await page.goto(appUrl(query), { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.assistant, null, { timeout: 15000 });
-  return { context, page };
-}
+const fresh = ({ viewport, query = "" } = {}) =>
+  openStage(browser, { hash: query, viewport, consoleLog: log });
 
-const call = registryCall({ key: "s" });
-/** `checkCall` for caller `ui`: true, or the refusal's code. */
-const check = (page, name, args) =>
-  page.evaluate(
-    ([n, a]) => {
-      const r = window.__chlorofil.registry.checkCall(n, a, "ui");
-      return r === true ? true : r.code;
-    },
-    [name, args],
-  );
-async function create(page, parentId, title, type = "container", data) {
-  const r = await call(page, "workspace.card.create", {
-    parentId,
-    title,
-    type,
-    ...(data === undefined ? {} : { data }),
-  });
-  if (r.isError) throw new Error(`create ${title}: ${r.text}`);
-  return r.s.id;
-}
 const focus = (page, cardId) => call(page, "workspace.nav.focus", { cardId });
-const stage = (page) => page.locator("main").getAttribute("data-chlorofil-card");
 const docked = (page) =>
   page.evaluate(
     () =>
@@ -190,7 +121,7 @@ const storeUiOnLoad = (context, mark, patch) =>
 async function loadFresh(page) {
   await page.goto(appUrl(), { waitUntil: "load" });
   await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 15000 });
+  await registryReady(page);
   await settle(page);
 }
 
@@ -205,23 +136,7 @@ async function menuItems(page, id) {
   return names.map((n) => n.split("\n")[0].trim());
 }
 
-async function criterion(id, body) {
-  if (!want(id)) return;
-  try {
-    await body();
-  } catch (e) {
-    R.record(
-      `${id} (threw)`,
-      false,
-      String(e?.stack ?? e)
-        .split("\n")
-        .slice(0, 3)
-        .join(" | "),
-    );
-  }
-}
-
-await criterion("A", async () => {
+await R.run("A", async () => {
   const { context, page } = await fresh();
   const p = await create(page, "root", "Folder P");
   const n = await create(page, p, "Note N", "note", { text: "n" });
@@ -263,15 +178,15 @@ await criterion("A", async () => {
   R.record(
     "A3 ui.assistant.open skips the non-dockable assistant and, none other being dockable, adds one and docks it",
     !open.isError &&
-      open.s?.created === true &&
-      open.s?.id !== x &&
-      (await docked(page)) === open.s?.id,
-    J({ open: open.s, x }),
+      open.data?.created === true &&
+      open.data?.id !== x &&
+      (await docked(page)) === open.data?.id,
+    J({ open: open.data, x }),
   );
   await call(page, "ui.card.undock");
   await page.reload({ waitUntil: "load" });
   await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.assistant, null, { timeout: 15000 });
+  await registryReady(page);
   await page.evaluate(() => window.__chlorofil.assistant.useStub([]));
   const reCheck = await check(page, "ui.card.dock", { cardId: n });
   const reDocked = await docked(page);
@@ -286,8 +201,8 @@ await criterion("A", async () => {
       reDocked === null &&
       !reItems.includes("Dock to side") &&
       !reOpen.isError &&
-      reOpen.s?.id !== x,
-    J({ reCheck, reDocked, reItems, reOpen: reOpen.s }),
+      reOpen.data?.id !== x,
+    J({ reCheck, reDocked, reItems, reOpen: reOpen.data }),
   );
   const d = await create(page, p, "Dockable D");
   await until(async () => (await storedIds(page)).includes(d), 5000);
@@ -300,7 +215,7 @@ await criterion("A", async () => {
   const self = {
     docked: await docked(page),
     undock: await check(page, "ui.card.undock", {}),
-    stage: await stage(page),
+    stage: await stageId(page),
   };
   R.record(
     "A6 load drops a stored dock whose card has canDock: false, or is the stored focus (that card stays on the stage)",
@@ -314,7 +229,7 @@ await criterion("A", async () => {
   await context.close();
 });
 
-await criterion("S", async () => {
+await R.run("S", async () => {
   const { context, page } = await fresh();
   const c = await create(page, "root", "Dock C");
   const kid = await create(page, c, "Kid K");
@@ -332,13 +247,13 @@ await criterion("S", async () => {
   await settle(page);
   await call(page, "ui.card.dock", { cardId: c });
   await settle(page);
-  const s1 = { stage: await stage(page), dock: await docked(page) };
+  const s1 = { stage: await stageId(page), dock: await docked(page) };
   await call(page, "ui.card.undock");
   await focus(page, kid);
   await settle(page);
   await call(page, "ui.card.dock", { cardId: c });
   await settle(page);
-  const s2 = { stage: await stage(page), dock: await docked(page) };
+  const s2 = { stage: await stageId(page), dock: await docked(page) };
   R.record(
     "S1 docking the stage card, or the card holding it, moves the stage to its parent first",
     s1.stage === "root" && s1.dock === c && s2.stage === "root" && s2.dock === c,
@@ -393,16 +308,16 @@ await criterion("S", async () => {
    */
   const opens = async (how) => {
     await page.locator("main h1").focus();
-    const before = await stage(page);
+    const before = await stageId(page);
     await how();
     await settle(page);
     const a = await active(page);
-    return { ok: (await stage(page)) === before && (await docked(page)) === c && a.inDock, a };
+    return { ok: (await stageId(page)) === before && (await docked(page)) === c && a.inDock, a };
   };
   const viaTile = await opens(() => tile.getByRole("button", { name: "Show in dock" }).click());
   const viaTool = await opens(async () => {
     const r = await call(page, "workspace.nav.focus", { cardId: c });
-    if (r.s?.docked !== true) throw new Error(J(r));
+    if (r.data?.docked !== true) throw new Error(J(r));
   });
   const viaTree = await opens(async () => {
     await call(page, "ui.panel.toggle", { open: true });
@@ -427,13 +342,14 @@ await criterion("S", async () => {
   );
   await focus(page, kid);
   await settle(page);
-  const kidOnStage = (await stage(page)) === kid && (await docked(page)) === c;
+  const kidOnStage = (await stageId(page)) === kid && (await docked(page)) === c;
   const viaCrumb = await opens(() =>
     page.locator(`button[data-crumb][title="Dock C"]`).first().click(),
   );
   R.record(
-    "S3 opening the docked card — its tile, workspace.nav.focus ({docked:true}), the tree, the switcher, a link card, a crumb — keeps the stage and the dock and moves focus into the dock; its children still open on the stage",
+    "S3 opening the docked card — its tile, workspace.nav.focus ({docked:true}), the tree, the switcher, a link card, a crumb — keeps the stage and the dock and moves focus into the dock (its H2); its children still open on the stage",
     viaTile.ok &&
+      viaTile.a.tag === "H2" &&
       viaTool.ok &&
       viaTree.ok &&
       viaSwitcher.ok &&
@@ -447,15 +363,15 @@ await criterion("S", async () => {
   await settle(page);
   R.record(
     "S4 Zoom out from a child of the docked card skips it (to its parent); the docked card is never the stage card",
-    !zoom.isError && (await stage(page)) === "root" && (await docked(page)) === c,
-    J({ zoom: zoom.s, stage: await stage(page) }),
+    !zoom.isError && (await stageId(page)) === "root" && (await docked(page)) === c,
+    J({ zoom: zoom.data, stage: await stageId(page) }),
   );
 
   await focus(page, other);
   await settle(page);
   await page.locator(DOCK).getByRole("button", { name: "Undock", exact: true }).click();
   await settle(page);
-  const undone = { stage: await stage(page), dock: await docked(page), a: await active(page) };
+  const undone = { stage: await stageId(page), dock: await docked(page), a: await active(page) };
   R.record(
     "S5 Undock returns the card to its own parent: the stage goes to the parent (root) and focus to the card's restored tile there",
     undone.stage === "root" && undone.dock === null && undone.a.tile === c,
@@ -464,7 +380,7 @@ await criterion("S", async () => {
   await context.close();
 });
 
-await criterion("B1", async () => {
+await R.run("B1", async () => {
   const { context, page } = await fresh({ viewport: { width: 900, height: 700 } });
   const c = await create(page, "root", "Wide C");
   const n = await create(page, c, "Memo", "note", { text: "x" });
@@ -505,7 +421,7 @@ await criterion("B1", async () => {
   await context.close();
 });
 
-await criterion("B3", async () => {
+await R.run("B3", async () => {
   const { context, page } = await fresh();
   const c = await create(page, "root", "Folder Z");
   await create(page, c, "Inner");
@@ -515,19 +431,23 @@ await criterion("B3", async () => {
   const labels = await page
     .locator(`${DOCK} > header button`)
     .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  const named = await page
+    .locator(DOCK)
+    .evaluate((el) => el.getAttribute("aria-labelledby") === el.querySelector("h2")?.id);
   R.record(
-    "B3 the dock's title bar has no stage navigation (no Zoom out); Add, Share, Card actions and Undock are there",
-    !labels.includes("Zoom out") &&
+    "B3 the dock's title bar has no stage navigation (no Zoom out); Add, Share, Card actions and Undock are there; the dock is named by its H2",
+    named &&
+      !labels.includes("Zoom out") &&
       labels.includes("Add card") &&
       labels.includes("Card actions") &&
       labels.includes("Share") &&
       labels.at(-1) === "Undock",
-    J({ labels }),
+    J({ labels, named }),
   );
   await context.close();
 });
 
-await criterion("B4", async () => {
+await R.run("B4", async () => {
   const { context, page } = await fresh();
   const c = await create(page, "root", "Esc C");
   const n = await create(page, c, "Esc note", "note", { text: "x" });
@@ -537,15 +457,15 @@ await criterion("B4", async () => {
   await page.locator(`${DOCK} h2`).focus();
   await page.keyboard.press("Escape");
   await settle(page);
-  const afterEsc = { stage: await stage(page), a: await active(page) };
+  const afterEsc = { stage: await stageId(page), a: await active(page) };
   await page.locator(`${DOCK} h2`).focus();
   await page.keyboard.press("Alt+ArrowUp");
   await settle(page);
-  const afterAlt = { stage: await stage(page), a: await active(page) };
+  const afterAlt = { stage: await stageId(page), a: await active(page) };
   await page.locator("main h1").focus();
   await page.keyboard.press("Escape");
   await settle(page);
-  const outside = await stage(page);
+  const outside = await stageId(page);
   R.record(
     "B4 Escape (and Alt+↑) with focus in the dock does nothing: the stage stays, focus stays in the dock; outside it Escape still zooms out",
     afterEsc.stage === c &&
@@ -558,7 +478,7 @@ await criterion("B4", async () => {
   await context.close();
 });
 
-await criterion("B5", async () => {
+await R.run("B5", async () => {
   const { context, page } = await fresh();
   const p = await create(page, "root", "Parent P");
   const n = await create(page, p, "Undock me", "note", { text: "x" });
@@ -567,7 +487,7 @@ await criterion("B5", async () => {
   await page.locator(`${DOCK} button[aria-label="Card actions"]`).click();
   await page.getByRole("menuitem", { name: "Undock" }).click();
   await settle(page);
-  const menu = { stage: await stage(page), a: await active(page) };
+  const menu = { stage: await stageId(page), a: await active(page) };
   await focus(page, "root");
   await settle(page);
   await page.evaluate(() => window.__chlorofil.assistant.useStub([]));
@@ -607,7 +527,7 @@ await criterion("B5", async () => {
   await context.close();
 });
 
-await criterion("B6", async () => {
+await R.run("B6", async () => {
   const { context, page } = await fresh({ viewport: { width: 360, height: 740 } });
   const results = {};
   for (const [title, type, data] of [
@@ -644,7 +564,7 @@ await criterion("B6", async () => {
   await context.close();
 });
 
-await criterion("B7", async () => {
+await R.run("B7", async () => {
   const { context, page } = await fresh();
   const c = await create(page, "root", "Ring C");
   const t = await create(page, c, "Ring tile");
@@ -712,7 +632,7 @@ const storedAs = async (page, want) => {
 };
 const near = (a, b) => typeof a === "number" && Math.abs(a - b) <= 1;
 
-await criterion("R1", async () => {
+await R.run("R1", async () => {
   const { context, page } = await fresh({ viewport: { width: 1600, height: 900 } });
   const c = await create(page, "root", "Resize me");
   await call(page, "ui.card.dock", { cardId: c });
@@ -732,7 +652,7 @@ await criterion("R1", async () => {
   await context.close();
 });
 
-await criterion("R2", async () => {
+await R.run("R2", async () => {
   const { context, page } = await fresh({ viewport: { width: 1600, height: 900 } });
   const c = await create(page, "root", "Keys");
   await call(page, "ui.card.dock", { cardId: c });
@@ -751,7 +671,7 @@ await criterion("R2", async () => {
   await page.keyboard.press("Home");
   steps.home = { stored: await storedAs(page, 280), frame: (await dockFrame(page)).width };
   const listed = await call(page, "workspace.history.list", {});
-  const history = listed.s?.entries ?? [];
+  const history = listed.data?.entries ?? [];
   const stage = await page.locator("main").getAttribute("data-chlorofil-card");
   R.record(
     "R2 ← widens by 16, Shift+← by 64, → narrows by 16, End 640, Home 280: stored as ui.dockWidth, the frame follows, the stage stays",
@@ -777,7 +697,7 @@ await criterion("R2", async () => {
   await context.close();
 });
 
-await criterion("R3", async () => {
+await R.run("R3", async () => {
   const { context, page } = await fresh({ viewport: { width: 1600, height: 900 } });
   const c = await create(page, "root", "Drag");
   await call(page, "ui.card.dock", { cardId: c });
@@ -809,7 +729,7 @@ await criterion("R3", async () => {
   await context.close();
 });
 
-await criterion("R4", async () => {
+await R.run("R4", async () => {
   const { context, page } = await fresh({ viewport: { width: 1600, height: 900 } });
   const c = await create(page, "root", "Reset");
   await call(page, "ui.card.dock", { cardId: c });
@@ -828,7 +748,7 @@ await criterion("R4", async () => {
   await context.close();
 });
 
-await criterion("R5", async () => {
+await R.run("R5", async () => {
   const { context, page } = await fresh({ viewport: { width: 1100, height: 800 } });
   const c = await create(page, "root", "Half");
   await call(page, "ui.card.dock", { cardId: c });
@@ -851,19 +771,8 @@ await criterion("R5", async () => {
 });
 
 /* ------------------------------------------------------------------ drag and drop (K): seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = [], extra = {}) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...extra,
-});
-const note = (title) => card(title, [], { type: "note", data: { text: title } });
+const { card, typed } = cards();
+const note = (title) => typed(title, "note", { text: title });
 
 const D1a = card("D1a");
 const D1 = card("D1", [D1a]);
@@ -879,19 +788,7 @@ const C = card("C", [E]);
 const T = card("Trash", [], { type: "trash", data: { retentionDays: 30 }, autoTitle: true });
 const S = card("Stage", [A, D, B, C, T]);
 const N = note("Memo");
-const ROOT = {
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children: [S, N],
-};
-const SEED = JSON.stringify({
-  tree: ROOT,
-  ui: { focusId: S.id, expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
-});
+const SEED = seedOf([S, N], { focusId: S.id });
 
 /* ------------------------------------------------------------------ drag and drop (K): helpers */
 const DOCK_BODY = `${DOCK} > div.relative > div.bg-chlorofil-desktop`;
@@ -902,14 +799,13 @@ const stageTile = (id) => `main article[data-chlorofil-card="${id}"]`;
 const dockTile = (id) => `${DOCK} article[data-chlorofil-card="${id}"]`;
 const dockIcon = (id) => `${DOCK} button[data-chlorofil-card="${id}"]`;
 
-const rawCall = registryCall({ key: "s", raw: true });
 const get = async (page, id) => {
-  const r = await rawCall(page, "workspace.card.get", { cardId: id });
-  return r.isError ? null : r.s;
+  const r = await call(page, "workspace.card.get", { cardId: id });
+  return r.isError ? null : r.data;
 };
 const parentOf = async (page, id) => (await get(page, id))?.path.at(-1)?.id ?? null;
 const kids = async (page, id) =>
-  (await rawCall(page, "workspace.card.list", { parentId: id })).s.cards.map((c) => c.meta.id);
+  (await call(page, "workspace.card.list", { parentId: id })).data.cards.map((c) => c.meta.id);
 /** The whole tree as nested ids (titles for copies), read through the registry. */
 const shape = async (page, id = "root") => {
   const out = [];
@@ -922,114 +818,28 @@ const shape = async (page, id = "root") => {
  * is the viewport's (below 1024px the dock overlays the stage body).
  */
 async function open(dock = D.id, width = 1280) {
-  const context = await browser.newContext({ viewport: { width, height: 800 } });
-  await context.addInitScript(
-    ({ key, value, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      localStorage.setItem(key, value);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { key: V3_KEY, value: SEED, origin: new URL(BASE_URL).origin },
-  );
-  const page = await context.newPage();
-  captureConsole(page, log);
-  if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-  await page.goto(appUrl(), { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 15000 });
+  const opened = await openStage(browser, {
+    seed: SEED,
+    viewport: { width, height: 800 },
+    consoleLog: log,
+  });
+  const { page } = opened;
   await waitStage(page, S.id);
-  const r = await rawCall(page, "ui.card.dock", { cardId: dock });
+  const r = await call(page, "ui.card.dock", { cardId: dock });
   if (r.isError) throw new Error(`dock: ${r.text}`);
   await page.locator(`${DOCK}[data-docked-card="${dock}"]`).waitFor({ timeout: 5000 });
   await frames(page, 4);
   await page.locator("main h1").focus();
-  return { context, page };
+  return opened;
 }
 
-async function block(id, dock, body, width) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(dock, width);
-    await body(c.page);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const block = (id, dock, body, width) =>
+  R.block(
+    id,
+    () => open(dock, width),
+    ({ page }) => body(page),
+  );
 
-/**
- * Starts a synthetic drag of `src` over `dst` at `xFrac` of its width: dragstart, dragover; the
- * pending drag stays on `window.__drag`. Returns the dragover's `prevented` and `dropEffect`.
- * `srcIcon` / `dstIcon`: the selector names an icon button; its draggable wrapper is used.
- */
-async function over(
-  page,
-  src,
-  dst,
-  { xFrac = 0.5, alt = false, srcIcon = false, dstIcon = false } = {},
-) {
-  await settleAnimations(page);
-  const r = await page.evaluate(
-    ([src, dst, xFrac, alt, srcIcon, dstIcon]) => {
-      const pick = (sel, icon) => {
-        const el = document.querySelector(sel);
-        return icon ? el?.parentElement : el;
-      };
-      const s = pick(src, srcIcon);
-      const d = pick(dst, dstIcon);
-      if (!s || !d) return { error: `missing ${!s ? src : dst}` };
-      const dt = new DataTransfer();
-      const effects = { dropEffect: "none", effectAllowed: "none" };
-      for (const key of Object.keys(effects)) {
-        Object.defineProperty(dt, key, {
-          get: () => effects[key],
-          set: (v) => {
-            effects[key] = v;
-          },
-        });
-      }
-      const rect = d.getBoundingClientRect();
-      const opts = {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-        dataTransfer: dt,
-        clientX: rect.left + rect.width * xFrac,
-        clientY: rect.top + Math.min(rect.height / 2, 40),
-        altKey: alt,
-      };
-      s.dispatchEvent(new DragEvent("dragstart", { ...opts, clientX: 0, clientY: 0 }));
-      effects.dropEffect = "none";
-      const ev = new DragEvent("dragover", opts);
-      d.dispatchEvent(ev);
-      window.__drag = { s, d, opts, accepted: ev.defaultPrevented };
-      return { prevented: ev.defaultPrevented, dropEffect: effects.dropEffect };
-    },
-    [src, dst, xFrac, alt, srcIcon, dstIcon],
-  );
-  await frames(page, 2);
-  return r;
-}
-/** Ends the pending drag: drop when the dragover accepted it (or `force`), then dragend. */
-async function release(page, { drop = true, force = false } = {}) {
-  await page.evaluate(
-    ([drop, force]) => {
-      const { s, d, opts, accepted } = window.__drag;
-      if (drop && (accepted || force)) d.dispatchEvent(new DragEvent("drop", opts));
-      s.dispatchEvent(new DragEvent("dragend", opts));
-    },
-    [drop, force],
-  );
-  await frames(page, 3);
-}
-async function drag(page, src, dst, opts = {}) {
-  const r = await over(page, src, dst, opts);
-  await release(page, opts);
-  return r;
-}
 const classOf = (page, sel) =>
   page.evaluate((sel) => document.querySelector(sel)?.className ?? "", sel);
 const hasRing = (cls, tone) => cls.split(/\s+/).includes(`ring-${tone}`);
@@ -1053,9 +863,9 @@ const notDraggable = (page, sel, icon = false) =>
   );
 
 await block("K1", D.id, async (page) => {
-  const o = await over(page, stageTile(A.id), DOCK_BODY);
+  const o = await dragOver(page, stageTile(A.id), DOCK_BODY);
   const ring = hasRing(await classOf(page, DOCK), "primary");
-  await release(page);
+  await dragEnd(page);
   const parent = await parentOf(page, A.id);
   const last = (await kids(page, D.id)).at(-1);
   const meta = (await get(page, A.id))?.meta;
@@ -1080,9 +890,9 @@ await block("K1", D.id, async (page) => {
 await block("K2", D.id, async (page) => {
   const edge = await drag(page, stageTile(B.id), dockTile(D2.id), { xFrac: 0.1 });
   const afterEdge = await kids(page, D.id);
-  const centre = await over(page, stageTile(C.id), dockTile(D3.id));
+  const centre = await dragOver(page, stageTile(C.id), dockTile(D3.id));
   const ring = hasRing(await classOf(page, dockTile(D3.id)), "primary");
-  await release(page);
+  await dragEnd(page);
   const cParent = await parentOf(page, C.id);
   const inside = await drag(page, dockTile(D3.id), dockTile(D1.id), { xFrac: 0.9 });
   const afterInside = await kids(page, D.id);
@@ -1102,10 +912,10 @@ await block("K2", D.id, async (page) => {
 });
 
 await block("K3", D.id, async (page) => {
-  const centre = await over(page, stageTile(A.id), PLACEHOLDER);
+  const centre = await dragOver(page, stageTile(A.id), PLACEHOLDER);
   const ring = hasRing(await classOf(page, PLACEHOLDER), "primary");
   const dockRing = hasRing(await classOf(page, DOCK), "primary");
-  await release(page);
+  await dragEnd(page);
   const aLast = (await kids(page, D.id)).at(-1) === A.id;
   const edge = await drag(page, stageTile(C.id), PLACEHOLDER, { xFrac: 0.9 });
   const order = await kids(page, S.id);
@@ -1140,39 +950,42 @@ await block("K4", D.id, async (page) => {
   const grid = await drag(page, dockTile(D2.id), STAGE_BODY);
   const d2 = await parentOf(page, D2.id);
   const d2Last = (await kids(page, S.id)).at(-1) === D2.id;
-  const crumb = await drag(page, dockTile(D3.id), ROOT_CRUMB);
+  const crumb = await dragOver(page, dockTile(D3.id), ROOT_CRUMB);
+  const crumbRing = hasRing(await classOf(page, ROOT_CRUMB), "primary");
+  await dragEnd(page);
   const d3 = await parentOf(page, D3.id);
-  const trash = await over(page, dockTile(D1.id), stageTile(T.id));
+  const trash = await dragOver(page, dockTile(D1.id), stageTile(T.id));
   const danger = hasRing(await classOf(page, stageTile(T.id)), "destructive");
-  await release(page);
+  await dragEnd(page);
   const d1 = await parentOf(page, D1.id);
   const s = await steady(page);
   R.record(
-    "K4 a dock child dragged out: onto the stage grid (last child of the stage card), onto the root crumb (top level), onto the trash tile (soft delete, destructive ring); dock, stage and focus unchanged",
+    "K4 a dock child dragged out: onto the stage grid (last child of the stage card), onto the root crumb (top level, accent ring on the crumb), onto the trash tile (soft delete, destructive ring); dock, stage and focus unchanged",
     grid.prevented &&
       d2 === S.id &&
       d2Last &&
       crumb.prevented &&
+      crumbRing &&
       d3 === "root" &&
       trash.prevented &&
       danger &&
       d1 === T.id &&
       steadyOk(s),
-    J({ grid, d2, d2Last, crumb, d3, trash, danger, d1, s }),
+    J({ grid, d2, d2Last, crumb, crumbRing, d3, trash, danger, d1, s }),
   );
 });
 
 await block("K5", T.id, async (page) => {
-  const alt = await over(page, stageTile(B.id), DOCK_BODY, { alt: true });
-  await release(page, { force: true });
+  const alt = await dragOver(page, stageTile(B.id), DOCK_BODY, { alt: true });
+  await dragEnd(page, { force: true });
   const bStays = (await parentOf(page, B.id)) === S.id;
-  const o = await over(page, stageTile(B.id), DOCK_BODY);
+  const o = await dragOver(page, stageTile(B.id), DOCK_BODY);
   const cls = await classOf(page, DOCK);
   const label = await page.evaluate(
     (sel) => document.querySelector(`${sel} [role="status"]`)?.textContent ?? "",
     DOCK,
   );
-  await release(page);
+  await dragEnd(page);
   const b = await parentOf(page, B.id);
   const s = await steady(page);
   R.record(
@@ -1192,13 +1005,13 @@ await block("K5", T.id, async (page) => {
 });
 
 await block("K5", T.id, async (page) => {
-  const o = await over(page, stageTile(B.id), PLACEHOLDER, { xFrac: 0.1 });
+  const o = await dragOver(page, stageTile(B.id), PLACEHOLDER, { xFrac: 0.1 });
   const cls = await classOf(page, PLACEHOLDER);
   const label = await page.evaluate(
     (sel) => document.querySelector(`${sel} [role="status"]`)?.textContent ?? "",
     PLACEHOLDER,
   );
-  await release(page);
+  await dragEnd(page);
   const b = await parentOf(page, B.id);
   const order = await kids(page, S.id);
   const s = await steady(page);
@@ -1219,9 +1032,9 @@ await block("K5", T.id, async (page) => {
 if (want("K6")) {
   await block("K6", N.id, async (page) => {
     const before = J(await shape(page));
-    const o = await over(page, stageTile(A.id), DOCK_BODY);
+    const o = await dragOver(page, stageTile(A.id), DOCK_BODY);
     const ring = hasRing(await classOf(page, DOCK), "primary");
-    await release(page, { force: true });
+    await dragEnd(page, { force: true });
     const same = J(await shape(page)) === before;
     const s = await steady(page);
     R.record(
@@ -1242,8 +1055,8 @@ if (want("K6")) {
     );
   });
   await block("K6", D.id, async (page) => {
-    const control = await over(page, stageTile(B.id), dockIcon(D1a.id), { dstIcon: true });
-    await release(page, { drop: false });
+    const control = await dragOver(page, stageTile(B.id), dockIcon(D1a.id), { dstIcon: true });
+    await dragEnd(page, { drop: false });
     const before = J(await shape(page));
     const desc = await drag(page, dockTile(D1.id), dockIcon(D1a.id), {
       dstIcon: true,
@@ -1338,9 +1151,9 @@ await block(
   D.id,
   async (page) => {
     const overlay = (await classOf(page, DOCK)).split(/\s+/).includes("absolute");
-    const o = await over(page, stageTile(B.id), DOCK_BODY);
+    const o = await dragOver(page, stageTile(B.id), DOCK_BODY);
     const ring = hasRing(await classOf(page, DOCK), "primary");
-    await release(page);
+    await dragEnd(page);
     const last = (await kids(page, D.id)).at(-1);
     const s = await steady(page);
     R.record(
@@ -1399,7 +1212,7 @@ const heightStoredAs = async (page, want) => {
   return storedHeight(page);
 };
 
-await criterion("BD1", async () => {
+await R.run("BD1", async () => {
   const { context, page } = await fresh({
     viewport: { width: 1280, height: 800 },
     query: "?dock=bottom",
@@ -1490,7 +1303,7 @@ await criterion("BD1", async () => {
   await context.close();
 });
 
-await criterion("BD2", async () => {
+await R.run("BD2", async () => {
   const { context, page } = await fresh({
     viewport: { width: 1400, height: 900 },
     query: "?dock=bottom",
@@ -1512,7 +1325,7 @@ await criterion("BD2", async () => {
   await page.keyboard.press("Home");
   const home = await heightStoredAs(page, 200);
   const listed = await call(page, "workspace.history.list", {});
-  const history = listed.s?.entries ?? [];
+  const history = listed.data?.entries ?? [];
   const box = await page.locator(handleSel).boundingBox();
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -1525,7 +1338,7 @@ await criterion("BD2", async () => {
   const stored = await heightStoredAs(page, 260);
   await page.reload({ waitUntil: "load" });
   await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 15000 });
+  await registryReady(page);
   await page
     .locator('aside[data-dock-position="bottom"]')
     .waitFor({ state: "visible", timeout: 5000 });
@@ -1568,7 +1381,7 @@ await criterion("BD2", async () => {
   await context.close();
 });
 
-await criterion("BD3", async () => {
+await R.run("BD3", async () => {
   const tiles = encodeURIComponent(
     JSON.stringify({
       resize: { menu: true, handle: true },
@@ -1635,12 +1448,12 @@ await criterion("BD3", async () => {
   await page.evaluate(() => window.__chlorofil.assistant.useStub([]));
   const opened = await call(page, "ui.assistant.open", {});
   await settle(page);
-  await call(page, "ui.card.dock", { cardId: opened.s?.id, position: "bottom" });
+  await call(page, "ui.card.dock", { cardId: opened.data?.id, position: "bottom" });
   await page
     .locator(`aside[data-dock-position="bottom"] ${ASIDE}`)
     .waitFor({ state: "visible", timeout: 10000 });
   await page.locator("main h1").focus();
-  await focus(page, opened.s?.id);
+  await focus(page, opened.data?.id);
   const astBottom = await until(
     async () =>
       page.evaluate(() => {
@@ -1680,7 +1493,7 @@ await criterion("BD3", async () => {
   await context.close();
 });
 
-await criterion("BD4", async () => {
+await R.run("BD4", async () => {
   const { context, page } = await fresh({
     viewport: { width: 1400, height: 900 },
     query: "?dock=bottom",
@@ -1699,19 +1512,19 @@ await criterion("BD4", async () => {
   const tileInStage = (id) => `main article[data-chlorofil-card="${id}"]`;
   const tileInBottom = (id) => `${bottomAside} article[data-chlorofil-card="${id}"]`;
   await page.locator("main h1").focus();
-  const oInto = await over(page, tileInStage(b), bottomBody);
+  const oInto = await dragOver(page, tileInStage(b), bottomBody);
   const ringInto = hasRing(await classOf(page, bottomAside), "primary");
-  await release(page);
+  await dragEnd(page);
   const oOut = await drag(page, tileInBottom(d1), stageBodySel);
   const oPlaceholder = await drag(page, tileInStage(a), `${tileInStage(d)}[data-docked-tile]`);
   const notSrc = await page.evaluate(
     (sel) => document.querySelector(sel)?.getAttribute("draggable") !== "true",
     `${tileInStage(d)}[data-docked-tile]`,
   );
-  const dKids = (await call(page, "workspace.card.list", { parentId: d })).s.cards.map(
+  const dKids = (await call(page, "workspace.card.list", { parentId: d })).data.cards.map(
     (c) => c.meta.id,
   );
-  const sKids = (await call(page, "workspace.card.list", { parentId: s })).s.cards.map(
+  const sKids = (await call(page, "workspace.card.list", { parentId: s })).data.cards.map(
     (c) => c.meta.id,
   );
   R.record(
@@ -1730,7 +1543,7 @@ await criterion("BD4", async () => {
   await context.close();
 });
 
-await criterion("BD5", async () => {
+await R.run("BD5", async () => {
   const { context, page } = await fresh({
     viewport: { width: 1400, height: 900 },
     query: "?dock=bottom",

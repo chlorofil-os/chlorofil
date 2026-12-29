@@ -1,13 +1,9 @@
 /**
- * The notification inbox's controller (spec 05-shell §5, decisions 222, 229), for
- * every shell: while the backend offers notifications, the inbox (shell-common/notifications.ts
- * `createInbox`) follows the user's stream, each new server notification enters the toast stack
- * (`postServerNotice`) and `ui.inbox.open` and `ui.notifications.open` open their sheets; while
- * started, a notification click in the service worker focuses its card. What the backend offers is
- * read on every start and `recheck` (the capabilities arrived after load, another workspace became
- * active): the same API keeps its inbox, another one gets a new one, none turns it all off. The
- * inbox sheet's rules are here too: which notification opens its card, and opening it (marked read,
- * the sheet closed, its workspace opened first when it is another listed one).
+ * The notification inbox's controller (spec 05-shell §5) for every shell: while the backend offers
+ * notifications, the inbox follows the user's stream, each new notification enters the toast stack,
+ * and the tools that open the sheets are registered. What the backend offers is read on every start
+ * and `recheck` (the capabilities arrived after load, another workspace became active): the same
+ * API keeps its inbox, another one gets a new one, none turns it all off.
  */
 import { selectNode, type WorkspacesHandle } from "@/core";
 import type { NotificationsApi } from "@/core/browser/services";
@@ -24,7 +20,7 @@ export interface InboxSource {
   readonly workspaceId: string;
 }
 
-/** A notification click in the service worker (core/browser/push.ts `onNotificationOpen`). */
+/** A notification click in the service worker. */
 type NotificationClicks = (
   listener: (target: { readonly cardId?: string; readonly workspaceId?: string }) => void,
 ) => Stop;
@@ -34,9 +30,7 @@ interface InboxOptions {
   readonly source: () => InboxSource | null | undefined;
   /** The workspace whose cards are on the stage. */
   readonly workspaceId: () => string | undefined;
-  /** More than one workspace; null with one. */
   readonly workspaces: WorkspacesHandle | null;
-  /** The sheets (shell-common/dialogController.ts). */
   readonly dialogs: Pick<DialogController, "showSheet" | "close">;
   /** Notification clicks to follow while started; absent: none. */
   readonly clicks?: NotificationClicks;

@@ -1,46 +1,25 @@
 /**
- * Multi-workspace M5 — tenants and members in the shell (spec 05-shell §1.3, decisions 317–320),
- * against the contract fake (contract/fake/server.mjs, tenants `acme` and `globex`, admin `admin`
- * in both, decision 312) on every host `E2E_SHELL` names (default `react` and `wc`; `shellHosts`).
- * The React host is the backend variant in development mode (test/e2e/out/builds/backend-dev)
- * served from a loopback port of its own, the others their dev-server host pages; both take
- * `?backend=&ws=&token=user:<name>&poll=2`. Registry calls and state reads go through
- * `window.__chlorofil.registry`, else the `<chlorofil-workspace>` element's `commands`.
- * IDs (each prefixed with the host): T1 the workspace menu's Tenants group and the tenant picker
- * switch tenants, a single-tenant user sees neither; T2 the Members tab lists a workspace's root
- * grants and, for an admin, the tenant's members; T3 changing a role in either scope reaches the
- * backend, demoting the last admin shows `lastAdmin` inline; T4 removing a member's root grant
- * moves that member's open tab off with "You no longer have access"; T5 losing the last workspace
- * shows the empty state, whose New workspace opens one; T6 a workspace deleted on the backend
- * (410 `workspace-gone`) moves the tab off with "This workspace was deleted"; T7 the same in
- * document mode (L0/L1, decision 320); T8 a tab that started without the backend offers the share
- * tools and redeems a share link once the backend answers (decision 129); T9 after a workspace
- * switch a server notice keeps its card. On all six framework shells: T10 a refused tenant switch
- * or role change puts the select back; T11 the Members tab appears in a dialog opened before the
- * backend answered; T12 an open rename field survives a list change; T13 the New workspace form's
- * root type select (`?rootTypes=`); T14 the empty state says why the last workspace is gone.
- * Usage: npm run test:e2e -- tenancy-criteria   (env: ONLY=T1,T2,..., E2E_SHELL, DEBUG=1)
+ * Tenants and members in the shell (spec 05-shell §1.3, decisions 312, 317–320) against the
+ * contract fake with tenants `acme` and `globex`. React runs the backend-dev build from a port of its
+ * own, the other shells their host pages with `?backend=`; T15 has no backend.
  */
-import { spawn } from "node:child_process";
 import { join } from "node:path";
 import {
   BASE_URL,
   BUILDS,
-  REPO,
   captureConsole,
   createReporter,
   J,
   launch,
   untilWith,
-  freePort,
   serveBuild,
+  registryReady,
 } from "./lib.mjs";
 import { shellHosts } from "./hosts.mjs";
+import { contractFake } from "./fake.mjs";
 
 const R = createReporter("tenancy-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
-const FAKE = join(REPO, "contract", "fake", "server.mjs");
+const { want } = R;
 const DIST = join(BUILDS, "backend-dev");
 const HOSTS = shellHosts();
 const until = untilWith({ timeout: 10000, swallow: true });
@@ -49,61 +28,20 @@ const log = [];
 const browser = await launch({ e2eWorkspace: false });
 const app = HOSTS.some((h) => h.id === "react") ? await serveBuild(DIST) : null;
 
-/** Starts the fake on `port` with `levels` and `extra` flags; resolves once it listens. */
-function startFake(port, levels, extra = []) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [
-      FAKE,
-      "--port",
-      String(port),
-      "--levels",
-      levels,
-      ...extra,
-    ]);
-    const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
-    child.stdout.on("data", (chunk) => {
-      for (const line of String(chunk).split("\n").filter(Boolean)) {
-        if (process.env.DEBUG) console.log(`fake: ${line}`);
-        if (line.startsWith("listening")) {
-          clearTimeout(timer);
-          resolve(child);
-        }
-      }
-    });
-  });
-}
-
-/** A fake on a free port: its base URL, a fetch as a bearer user, and its stop. */
-async function fake(levels, extra = []) {
-  const port = await freePort();
-  const url = `http://127.0.0.1:${port}`;
-  const child = await startFake(port, levels, extra);
-  const api = async (method, path, body, user = "admin") => {
-    const res = await fetch(`${url}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer user:${user}`,
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: J(body) }),
-    });
-    const text = await res.text();
-    let json = null;
-    try {
-      json = text ? JSON.parse(text) : null;
-    } catch {
-      json = null;
-    }
-    return { status: res.status, json };
+/** A running fake; its `api(method, path, body, user)` gives the status and the parsed body. */
+async function startFake(levels, args) {
+  const fake = await contractFake("admin");
+  await fake.start(levels, args);
+  const api = async (method, path, body, user) => {
+    const res = await fake.api(method, path, user, body);
+    return { status: res.status, json: await res.json().catch(() => null) };
   };
-  return { url, api, stop: () => child.kill("SIGTERM") };
+  return { ...fake, api };
 }
 
-/** The page URL of `host` against the fake at `backend`, as `user`, opening `ws`. */
-function pageUrl(host, backend, user, ws) {
-  const query = `backend=${encodeURIComponent(backend)}&ws=${ws}&token=user:${user}&poll=2`;
-  return host.id === "react" ? `${app.url}?${query}` : `${BASE_URL}${host.path}?${query}`;
-}
+/** The page URL of `host` against `backend` (`startFake`), as `user`, opening `ws`. */
+const pageUrl = (host, backend, user, ws) =>
+  (host.id === "react" ? app.url : `${BASE_URL}${host.path}`) + backend.query(ws, { user });
 
 /** A new context and page at `url`, once its registry answers. */
 async function openPage(url) {
@@ -112,20 +50,14 @@ async function openPage(url) {
   captureConsole(page, log);
   if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
   await page.goto(url, { waitUntil: "load" });
-  await page.waitForFunction(
-    () =>
-      !!(window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands),
-    null,
-    { timeout: 20000 },
-  );
+  await registryReady(page);
   return { context, page };
 }
 
 /** The tenants and the directory as the page's registry lists them. */
 const state = (page) =>
   page.evaluate(async () => {
-    const reg =
-      window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
+    const reg = window.__e2e.registry();
     const t = await reg.callTool("workspace.tenant.list", {}, "ui");
     const d = await reg.callTool("workspace.directory.list", {}, "ui");
     const tenants = t.structuredContent?.tenants ?? [];
@@ -190,8 +122,7 @@ const newCard = (cardId, title) => ({
 /** The names of the tools the page's registry offers its user; empty before it booted. */
 const toolNames = (page) =>
   page.evaluate(() => {
-    const reg =
-      window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
+    const reg = window.__e2e.registry();
     return (reg?.listTools("ui") ?? []).map((tool) => tool.name);
   });
 
@@ -225,7 +156,7 @@ async function tenantRole(api, t, user) {
 
 for (const host of HOSTS) {
   const id = (n) => `${host.id} ${n}`;
-  const backend = await fake("L0,L1,L2,L3,L4", [
+  const backend = await startFake("L0,L1,L2,L3,L4", [
     "--features",
     "directoryEvents",
     "--tenants",
@@ -247,7 +178,7 @@ for (const host of HOSTS) {
         role: "editor",
       });
     }
-    const admin = await openPage(pageUrl(host, backend.url, "admin", A1));
+    const admin = await openPage(pageUrl(host, backend, "admin", A1));
     pages.push(admin);
     const { page } = admin;
     await until(async () => ((await state(page)).active === A1 ? true : null));
@@ -296,15 +227,14 @@ for (const host of HOSTS) {
       const s = await state(page);
       if (s.active === A1) return true;
       await page.evaluate(async (ws) => {
-        const reg =
-          window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
+        const reg = window.__e2e.registry();
         await reg.callTool("workspace.directory.open", { workspaceId: ws }, "ui");
       }, A1);
       return null;
     });
 
     let dialog = null;
-    if (want("T2") || want("T3") || want("T4")) {
+    if (want("T2", "T3", "T4")) {
       dialog = await openManage(page);
       await dialog.locator('[data-workspaces-tab="members"]').click();
     }
@@ -406,8 +336,8 @@ for (const host of HOSTS) {
       );
     }
 
-    if (want("T4") || want("T5")) {
-      const member = await openPage(pageUrl(host, backend.url, "b", A1));
+    if (want("T4", "T5")) {
+      const member = await openPage(pageUrl(host, backend, "b", A1));
       pages.push(member);
       const bPage = member.page;
       const opened = await until(async () => {
@@ -490,7 +420,7 @@ for (const host of HOSTS) {
     }
   } finally {
     for (const p of pages) await p.context.close().catch(() => undefined);
-    backend.stop();
+    await backend.stop();
   }
 
   for (const [n, levels, label] of [
@@ -498,7 +428,7 @@ for (const host of HOSTS) {
     ["T7", "L0,L1", "document mode (decision 320)"],
   ]) {
     if (!want(n)) continue;
-    const gone = await fake(levels);
+    const gone = await startFake(levels);
     let opened = null;
     try {
       for (const [ws, title] of [
@@ -507,7 +437,7 @@ for (const host of HOSTS) {
       ]) {
         await gone.api("POST", "/workspaces", { id: ws, title, tenantId: "acme" });
       }
-      opened = await openPage(pageUrl(host, gone.url, "admin", W1));
+      opened = await openPage(pageUrl(host, gone, "admin", W1));
       const { page } = opened;
       const before = await until(async () => {
         const s = await state(page);
@@ -531,12 +461,12 @@ for (const host of HOSTS) {
       );
     } finally {
       await opened?.context.close().catch(() => undefined);
-      gone.stop();
+      await gone.stop();
     }
   }
 
   if (want("T8")) {
-    const late = await fake("L0,L1,L2,L3,L4", ["--features", "directoryEvents"]);
+    const late = await startFake("L0,L1,L2,L3,L4", ["--features", "directoryEvents"]);
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     try {
       await late.api("POST", "/workspaces", { id: W1, title: "One", tenantId: "acme" });
@@ -545,7 +475,7 @@ for (const host of HOSTS) {
         role: "viewer",
       });
       const page = await context.newPage();
-      await page.goto(pageUrl(host, late.url, "admin", W1), { waitUntil: "load" });
+      await page.goto(pageUrl(host, late, "admin", W1), { waitUntil: "load" });
       const cached = await until(async () =>
         (await stage(page)).cardIds.includes(CARD) ? true : null,
       );
@@ -578,12 +508,12 @@ for (const host of HOSTS) {
       );
     } finally {
       await context.close().catch(() => undefined);
-      late.stop();
+      await late.stop();
     }
   }
 
   if (want("T9")) {
-    const notifying = await fake("L0,L1,L2,L3,L4", ["--features", "notifications"]);
+    const notifying = await startFake("L0,L1,L2,L3,L4", ["--features", "notifications"]);
     let opened = null;
     try {
       for (const [ws, title] of [
@@ -597,12 +527,11 @@ for (const host of HOSTS) {
         principal: { kind: "user", id: "b" },
         role: "editor",
       });
-      opened = await openPage(pageUrl(host, notifying.url, "admin", W1));
+      opened = await openPage(pageUrl(host, notifying, "admin", W1));
       const { page } = opened;
       await until(async () => ((await state(page)).active === W1 ? true : null));
       await page.evaluate(async (ws) => {
-        const reg =
-          window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
+        const reg = window.__e2e.registry();
         await reg.callTool("workspace.directory.open", { workspaceId: ws }, "ui");
       }, W2);
       const switched = await until(async () =>
@@ -633,25 +562,45 @@ for (const host of HOSTS) {
       );
     } finally {
       await opened?.context.close().catch(() => undefined);
-      notifying.stop();
+      await notifying.stop();
     }
   }
+}
+
+for (const host of want("T15") ? HOSTS : []) {
+  const { context, page } = await openPage(BASE_URL + host.path);
+  await openMenu(page);
+  const group =
+    (await page.locator('[data-menu-item][data-label="Local"]').count()) +
+    (await page.getByText("Tenants ·").count());
+  await escape(page);
+  const dialog = await openManage(page);
+  await dialog.locator("[data-workspace-row]").first().waitFor({ timeout: 5000 });
+  const chrome = await dialog
+    .locator("[data-workspaces-tab], [data-tenant-picker], [data-empty-tenant]")
+    .count();
+  R.record(
+    `${host.id} T15 locally (one tenant, no L4) the workspace menu has no Tenants group and Manage workspaces no tenant picker, no Members tab, no empty state (decisions 317–319)`,
+    group === 0 && chrome === 0,
+    J({ group, chrome }),
+  );
+  await context.close();
 }
 
 for (const host of shellHosts(["react", "wc", "vue", "svelte", "solid", "lit"])) {
   const id = (n) => `${host.id} ${n}`;
   const pages = async (levels, extra, spaces) => {
-    const own = await fake(levels, extra);
+    const own = await startFake(levels, extra);
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     for (const [ws, title, tenantId] of spaces) {
       await own.api("POST", "/workspaces", { id: ws, title, tenantId });
     }
     const page = await context.newPage();
-    await page.goto(pageUrl(host, own.url, "admin", spaces[0][0]), { waitUntil: "load" });
+    await page.goto(pageUrl(host, own, "admin", spaces[0][0]), { waitUntil: "load" });
     await until(async () => ((await state(page)).active === spaces[0][0] ? true : null), 20000);
     const close = async () => {
       await context.close().catch(() => undefined);
-      own.stop();
+      await own.stop();
     };
     return { ...own, context, page, close };
   };

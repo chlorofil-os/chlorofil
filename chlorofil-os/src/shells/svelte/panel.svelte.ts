@@ -1,4 +1,4 @@
-/** Svelte bindings for the navigation panel; the rules are shell-common's panelPage and navTree. */
+/** Svelte bindings for the navigation panel; the rules are panelPage.ts's and navTree.ts's. */
 import { onDestroy, onMount, tick, untrack } from "svelte";
 import type { CardId, PanelSection, TreeRow } from "@/core";
 import { controllerState, controllerWatch } from "@/bindings/svelte";
@@ -37,7 +37,6 @@ export function usePanelResize(shell: SvelteShell, el: () => HTMLElement | undef
   });
 }
 
-/** What `useNavTree` gives the template. */
 interface NavTreeState extends NavTree {
   readonly rows: readonly NavRow[];
   readonly focusRow: (id: CardId) => void;

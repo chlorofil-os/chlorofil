@@ -6,8 +6,8 @@ import type { ShellStrings } from "@/shell-common/strings";
 import type { HostSize, ViewSource } from "@/shell-common/viewMount";
 
 /**
- * What shows in place of the view of a card the registry cannot render (spec 02-card-types §2.1
- * data lifecycle): its type is not registered, or its data is invalid at thumbnail size.
+ * What shows in place of a card's view when its type is not registered, or its data is invalid at
+ * thumbnail size (spec 02-card-types §2.1).
  */
 export function ViewNotice({
   node,

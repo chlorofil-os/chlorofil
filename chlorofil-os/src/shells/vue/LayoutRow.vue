@@ -1,11 +1,8 @@
 <script setup lang="ts">
 /**
- * One `list` row or leaf row (spec 03-views §3.1, decision 156), as the React shell's `LayoutRow`:
- * an `option` of the rows' listbox (`data-layout-item`, a shell frame `data-chlorofil-card`) with
- * the type icon, the title (its Open button, `workspace.nav.focus`), the summary badge, then the
- * summary line, or for a leaf its thumbnail view embedded in the row; a query's match shows its
- * location, a bin item its facts (`binDetails`, decision 198). It holds the roving tab stop while
- * active; the card menu opens from `⋮`, right-click, Shift+F10 and long-press.
+ * One `list` row or leaf row (spec 03-views §3.1), an `option` of the rows' listbox. A leaf's
+ * thumbnail view is embedded in the row; a query's match shows its location, a bin item its facts.
+ * It holds the roving tab stop while active.
  */
 import { computed, type PropType } from "vue";
 import { selectReadOnly } from "@/core";

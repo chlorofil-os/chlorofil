@@ -1,12 +1,10 @@
 /**
  * MCP Apps host side of the iframe app card (spec 02-card-types §5): the full view that runs an app
  * in a sandboxed frame and speaks JSON-RPC 2.0 with it over `postMessage`, and the summary-only
- * thumbnail; their channel to the registry is `ctx.app` (appBridge.ts). Loaded on the first mount
- * of an app card (core/iframeCardType.ts, the `app` type's lazy views). Messages are accepted only
- * from the view's own frame (`event.source`; in proxy mode also `event.origin`), so ids in params
- * never select the card. Vanilla DOM, styled with the theme tokens (spec 05-shell §8), so it runs
- * under any shell. Protocol names and payload shapes from the MCP Apps specification 2026-01-26
- * (spec 02-card-types §5).
+ * thumbnail. Loaded on the first mount of an app card. Messages are accepted only from the view's
+ * own frame (`event.source`; in proxy mode also `event.origin`), so ids in params never select the
+ * card. Vanilla DOM, styled with the theme tokens, so it runs under any shell. Protocol names and
+ * payloads: MCP Apps specification 2026-01-26.
  */
 import type { ToolDescriptor } from "../commandTypes";
 import { ToolNotFoundError } from "../toolResults";
@@ -35,14 +33,9 @@ const APP_TOOL_MS = 30_000;
 /** How long the container's size must hold before `host-context-changed` reports it. */
 const RESIZE_SETTLE_MS = 150;
 
-/* -------------------------------------------------------------------------- */
-/* Document, CSP and host context                                             */
-/* -------------------------------------------------------------------------- */
-
 /**
- * The inline document with its CSP (spec 02-card-types §5.3) as the very first thing in it, so no
- * markup of the app's can come before the policy; a later `<!doctype>` of the app's is ignored by
- * the parser.
+ * The inline document with its CSP as the very first thing in it, so no markup of the app's can
+ * come before the policy; a later `<!doctype>` of the app's is ignored by the parser.
  */
 export function withCsp(html: string, source: AppSource): string {
   const res = source.resourceDomains.join(" ");
@@ -64,8 +57,8 @@ export function withCsp(html: string, source: AppSource): string {
 }
 
 /**
- * MCP Apps standard variables from the spec 05-shell §8 tokens, as complete values: the frame
- * does not inherit the shell's custom properties.
+ * MCP Apps standard variables from the theme tokens, as complete values: the frame does not inherit
+ * the shell's custom properties.
  */
 const COLOR_VARIABLES: readonly (readonly [string, string])[] = [
   ["--color-background-primary", "--card"],
@@ -85,7 +78,6 @@ const COLOR_VARIABLES: readonly (readonly [string, string])[] = [
   ["--color-ring-primary", "--ring"],
 ];
 
-/** The token values under `el`, as MCP Apps style variables. */
 export function styleVariables(el: Element): Record<string, string> {
   const style = getComputedStyle(el);
   const read = (token: string) => style.getPropertyValue(token).trim();
@@ -102,10 +94,6 @@ export function styleVariables(el: Element): Record<string, string> {
     "--font-sans": style.fontFamily,
   };
 }
-
-/* -------------------------------------------------------------------------- */
-/* Views                                                                      */
-/* -------------------------------------------------------------------------- */
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -125,10 +113,7 @@ const TONES: Readonly<Record<string, string>> = {
   danger: "var(--destructive)",
 };
 
-/**
- * Summary only (spec 02-card-types §5.5): status, up to 3 metrics and the text, from `ctx.summary`;
- * never the app's live content, so no frame (spec 05-shell §10).
- */
+/** Summary only; never the app's live content, so no frame. */
 export const appThumbnail: CardView<ThumbnailContext> = {
   mount(container, ctx) {
     const root = el(
@@ -158,9 +143,8 @@ export const appThumbnail: CardView<ThumbnailContext> = {
 type Pending = (message: Readonly<Record<string, unknown>>) => void;
 
 /**
- * The part of a `ui/message` / `ui/update-model-context` the assistant gets (spec 02-card-types
- * §5.2): `content` and `structuredContent`, whichever are JSON; a claimed `role` is left out.
- * Undefined when neither is.
+ * The part of a `ui/message` / `ui/update-model-context` the assistant gets: `content` and
+ * `structuredContent`, whichever are JSON; a claimed `role` is left out.
  */
 function forwardedContent(params: Readonly<Record<string, unknown>>): JsonObject | undefined {
   const picked = Object.fromEntries(
@@ -172,7 +156,7 @@ function forwardedContent(params: Readonly<Record<string, unknown>>): JsonObject
   return Object.keys(picked).length > 0 ? picked : undefined;
 }
 
-/** Whether a relayed key is one the host takes from a frame (spec 02-card-types §5.5). */
+/** Whether a relayed key is one the host takes from a frame. */
 function relayable(p: Readonly<Record<string, unknown>>): boolean {
   const key = typeof p["key"] === "string" ? p["key"].toLowerCase() : "";
   const mod = p["ctrlKey"] === true || p["metaKey"] === true;
@@ -184,28 +168,19 @@ const BUTTON =
 
 /**
  * The app's full view (spec 02-card-types §5): one frame per mount, the document from
- * `sourceOf(ctx.data)` (a new source reloads it). Opaque mode (no `ctx.app.sandboxOrigin`):
- * `sandbox="allow-scripts"`, inline documents as `srcdoc` with their CSP. Proxy mode: the proxy
- * page on the sandbox origin (`allow-scripts allow-same-origin`), which gets the document after
- * `sandbox-proxy-ready`. The handshake must arrive within 5s, else "App not responding" with
- * Reload. `hostContext` carries `readOnly` (`ctx.readOnly`, spec 06-persistence-sync §9.3).
- * `ui/message` and `ui/update-model-context` go to the docked assistant card through
- * `ctx.app.forward` (`{}`), else are dropped (`{ isError: true }`). Theme, read-only and locale
- * changes and container resizes (once the size settles) reach the app as `host-context-changed`;
- * calls of the card's tools by other callers as `tool-input` and `tool-result` (one that waits for
- * the confirmation dialog first as `tool-input-partial`, then `tool-cancelled` with the reason when
- * it does not run), those before the app's `ui/notifications/initialized` queued until it arrives;
+ * `sourceOf(ctx.data)`; a new source reloads it. In proxy mode (`ctx.app.sandboxOrigin`) the frame
+ * is the proxy page, which gets the document after `sandbox-proxy-ready`. Calls of the card's tools
+ * before the app's `ui/notifications/initialized` are queued until it arrives.
+ *
  * `tools` (a third-party type's declarations) are registered while mounted and run in the app; so
- * are, with flag `iframe.appTools` (`ctx.app.appTools`), the tools an app declares itself
- * (`appCapabilities.tools` in `ui/initialize`): listed with `tools/list` once it is initialized and
- * again on its `notifications/tools/list_changed`, their descriptions untrusted. Relayed keys are
- * dispatched on the frame as unclaimed keydowns, which the shell's key controller handles. A 2px
- * ring marks the frame while it has focus: set when the window blurs with the frame as
- * `document.activeElement` (neither `:focus` on the frame element nor a focus event on it reports
- * focus moving into a frame's document), cleared on the next `focusin` or window `focus`. Wording
- * from `ctx.app.words` (none without a bridge, which runs no app). Unmount posts
- * `ui/resource-teardown` without waiting: the shell detaches the container right after (spec
- * 03-views §1 rule 4), which ends the frame's document.
+ * are, with `ctx.app.appTools`, the tools an app declares itself, their descriptions untrusted.
+ *
+ * A 2px ring marks the frame while it has focus: set when the window blurs with the frame as
+ * `document.activeElement`, since neither `:focus` on the frame element nor a focus event on it
+ * reports focus moving into a frame's document.
+ *
+ * Unmount posts `ui/resource-teardown` without waiting: the shell detaches the container right
+ * after, which ends the frame's document.
  */
 export function appFullView<D>(
   sourceOf: (data: D) => AppSource | undefined,
@@ -557,7 +532,6 @@ export function appFullView<D>(
   };
 }
 
-/** A registry tool as `tools/list` returns it. */
 function listed(tool: ToolDescriptor): JsonObject {
   return {
     name: tool.name,

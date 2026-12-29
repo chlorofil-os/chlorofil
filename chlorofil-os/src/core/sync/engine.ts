@@ -1,7 +1,7 @@
 /**
- * The sync engine (spec 06-persistence-sync §7; L2/L3): `save` diffs the tree into card mutations
- * (diff.ts) queued in an outbox (outbox.ts) and pushed one batch at a time; server changes come by
- * checkpoint pull (each `tick` at L2) or the stream (L3). No I/O of its own and no browser globals.
+ * The sync engine (spec 06-persistence-sync §7): `save` diffs the tree into card mutations queued
+ * in an outbox and pushed one batch at a time; server changes come by checkpoint pull (each `tick`
+ * at L2) or the stream (L3). No I/O of its own and no browser globals.
  */
 import { isPlainObject, parseJson } from "../jsonSchema";
 import { type CardId, newId, ROOT_ID, type SyncConflict } from "../model";
@@ -37,7 +37,7 @@ import { goneOf, type Problem, ProblemError, retried } from "./problem";
 import { cachedSync, outboxOrder, syncBatch } from "./syncCache";
 import { withoutSyntheticRoot, withSyntheticRoot } from "./synthetic";
 
-/** Stream callbacks: a card event (`data` JSON and event id), a reset, an error. */
+/** Stream callbacks; `card` gets the event's JSON data and its id. */
 export interface StreamHandlers {
   readonly card: (data: string, id: string) => void;
   readonly reset: () => void;
@@ -45,32 +45,27 @@ export interface StreamHandlers {
 }
 
 /**
- * The engine's network (contract/openapi.yaml L0–L3). Every call rejects with a `ProblemError`
- * for a refusal or a TypeError when the network fails; bodies are returned unparsed.
+ * The engine's network (contract/openapi.yaml L0–L3). Every call rejects with a `ProblemError` for
+ * a refusal or a TypeError when the network fails; bodies are returned unparsed.
  */
 export interface SyncTransport extends BackendLink {
   /** Advertises L3. */
   readonly streams: () => boolean;
-  /**
-   * Advertises L4: a caller who cannot read the root gets a synthetic one (spec 06-persistence-sync
-   * §9.1).
-   */
+  /** Advertises L4: a caller who cannot read the root gets a synthetic one. */
   readonly shares: () => boolean;
-  /**
-   * The workspace title (`GET /workspaces/{ws}`, L1), for the synthetic root; null when unknown.
-   */
+  /** For the synthetic root; null when unknown. */
   readonly workspaceTitle: () => Promise<string | null>;
   readonly limits: () => { readonly maxPushMutations?: number; readonly maxPullLimit?: number };
   /**
    * `GET …/sync/pull`: the body, "missing" (404) or "expired" (410 `checkpoint-expired`); a 410
-   * `workspace-gone` rejects with its `ProblemError` (decision 314).
+   * `workspace-gone` rejects.
    */
   readonly pull: (checkpoint: string | null, limit: number) => Promise<unknown>;
   /** `POST …/sync/push`: the body, or "missing" (404). */
   readonly push: (mutations: readonly unknown[]) => Promise<unknown>;
   /**
-   * With `features.import`: `POST …/import` of `tree` against the document's current ETag (asked
-   * for first; a 412 asks again): true = imported, false = there is no document (404).
+   * With `features.import`: `POST …/import` of `tree` against the document's current ETag (a 412
+   * asks for it again): true = imported, false = there is no document (404).
    */
   readonly importWorkspace: (tree: Persisted["tree"]) => Promise<boolean>;
   /** The whole-workspace `PUT` with `If-None-Match: *`: true = created, false = it exists (412). */
@@ -89,7 +84,7 @@ const ACKED_PER_CARD = 16;
 
 export { goneOf };
 
-/** A push response body, records parsed (contract `PushResponse`). */
+/** A push response body with its records parsed. */
 function outcomeOf(body: unknown): PushOutcome {
   const list = (key: string): Readonly<Record<string, unknown>>[] => {
     const value = isPlainObject(body) ? body[key] : undefined;
@@ -117,9 +112,9 @@ function outcomeOf(body: unknown): PushOutcome {
 }
 
 /**
- * The `mutationId`s of the next push: the outbox's prefix of at most `max` mutations, ending
- * before a second mutation of one card (it is sent once the first is applied, with its rev as
- * `baseRev`, so a card never conflicts with itself).
+ * The `mutationId`s of the next push: at most `max` from the outbox's start, ending before a second
+ * mutation of one card. That one is sent once the first is applied, with its rev as `baseRev`, so a
+ * card never conflicts with itself.
  */
 function batchOf(outbox: readonly Pending[], max = PUSH_BATCH): Set<string> {
   const ids = new Set<string>();
@@ -133,9 +128,8 @@ function batchOf(outbox: readonly Pending[], max = PUSH_BATCH): Set<string> {
 }
 
 /**
- * A push's error when the server refused its content as a whole (400 `validation-failed`, 413
- * `payload-too-large`, spec 06-persistence-sync §5.4): sent again as is it would be refused again.
- * Any other error is thrown on.
+ * A push's error when the server refused its content as a whole (400, 413): sent again as is it
+ * would be refused again. Any other error is thrown on.
  */
 function refusedContent(error: unknown): ProblemError {
   if (error instanceof ProblemError && [400, 413].includes(error.problem.status)) return error;
@@ -178,8 +172,8 @@ export const hasSyncCache = (cache: CacheStore): Promise<boolean> =>
   cache.exists().catch(() => false);
 
 /**
- * The engine. A `save` that arrives while a state is delivered is diffed against the records it was
- * made from, so the remote changes in between are kept.
+ * A `save` that arrives while a state is delivered is diffed against the records it was made from,
+ * so the remote changes in between are kept.
  */
 export function createSyncEngine(transport: SyncTransport, cache: CacheStore): SyncMode {
   let sync: SyncState = EMPTY_SYNC;
@@ -249,9 +243,9 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * Records without a root at L4 (spec 06-persistence-sync §9.1): shown under a synthetic root.
-   * Offline, with the capabilities unknown, pulled records without a root can only be L4's. Until
-   * a recreated or imported workspace is read, none says nothing: what showed stays.
+   * Records without a root at L4: shown under a synthetic root (spec 06-persistence-sync §9.1).
+   * Offline, with the capabilities unknown, pulled records without a root can only be L4's. Until a
+   * recreated or imported workspace is read, none says nothing: what showed stays.
    */
   const partial = (records: ReadonlyMap<CardId, WireCard>) => {
     const known = sync.checkpoint !== null || sync.shadow.size > 0;
@@ -279,8 +273,8 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * `next` with no checkpoint, as a new `generation`: a pull under way sees that and starts over,
-   * reading everything.
+   * `next` with no checkpoint, as a new `generation`: a pull under way sees that and reads
+   * everything again.
    */
   const startOver = (next: SyncState) => {
     sync = { ...next, checkpoint: null };
@@ -289,17 +283,16 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * Spec 06-persistence-sync §7.1 step 7: everything is read again from no checkpoint. The old
-   * shadow shows, and is the base of new edits, until that read is complete and replaces it; the
-   * outbox stays and is pushed again.
+   * Everything is read again. The old shadow shows, and is the base of new edits, until that read
+   * is complete and replaces it; the outbox stays and is pushed again.
    */
   const resetSync = () => startOver(sync);
 
   /**
-   * A complete read from no checkpoint replaces the shadow: its `pages`, then the stream events
-   * that came meanwhile (`streamed`; null while no such read runs, emptied when the stream closes,
-   * which then resumes from the read's checkpoint and sends them again). A rev of the client's own that a later push of it replaced gives way to
-   * the record the shadow has by now.
+   * A complete read replaces the shadow: its `pages`, then the stream events that came meanwhile
+   * (`streamed`: null while no such read runs; emptied when the stream closes, which then resumes
+   * from the read's checkpoint and sends them again). A rev of the client's own that a later push
+   * of it replaced gives way to the record the shadow has by now.
    */
   const replaceShadow = (pages: readonly ServerRecord[], checkpoint: string | null) => {
     const { shadow } = sync;
@@ -311,8 +304,8 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * Pulls until `hasMore` is false; "missing" marks the workspace gone, "expired" resets. A reset
-   * meanwhile makes the page on its way worthless: the read starts over from no checkpoint.
+   * Pulls until `hasMore` is false. A reset meanwhile makes the page on its way worthless: the read
+   * starts over from no checkpoint.
    */
   const pullAll = async () => {
     const limit = Math.min(PULL_PAGE, transport.limits().maxPullLimit ?? PULL_PAGE);
@@ -359,11 +352,11 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
       streamed = null;
     }));
 
-  /** A valid workspace of `tree` with this device's `ui` (the initial UI when that is invalid). */
+  /** A valid workspace of `tree`, with the initial UI when `ui` is invalid. */
   const stateOf = (tree: Persisted["tree"], ui: unknown): Persisted | null =>
     checked({ tree, ui } as Persisted) ?? checked({ tree, ui: initialState.ui });
 
-  /** The local edits of `state` against `against` (the records it was made from), queued. */
+  /** Queues the local edits of `state`; `against` is the records it was made from. */
   const ingest = (state: Persisted, against: ReadonlyMap<CardId, WireCard>) => {
     app = state;
     const records = placed(state.tree, against);
@@ -384,8 +377,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
 
   /**
    * Rebuilds the tree from shadow + outbox and delivers it when it changed. Two trash cards or a
-   * misplaced `binned` (spec 06-persistence-sync §7.1 step 8) are repaired, the repair queued as
-   * local edits so the server converges too.
+   * misplaced `binned` are repaired, the repair queued as local edits so the server converges too.
    */
   const refresh = () => {
     const before = view;
@@ -428,11 +420,11 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     (sync.outbox.length > 0 || replacing || (missing && app !== null));
 
   /**
-   * The server has no workspace: it is created from the local tree, which holds every mutation
-   * queued so far, then everything is pulled. Those mutations go; the ones queued during the PUT
-   * stay, rebased on the pulled records, and are pushed next. They are marked sent first, so a
-   * later edit is queued apart rather than coalesced into one that goes. If the workspace exists
-   * meanwhile, the outbox is pushed as is.
+   * The server has no workspace: it is created from the local tree, then everything is pulled. The
+   * tree holds every mutation queued so far, so those go; the ones queued during the PUT stay,
+   * rebased on the pulled records. They are marked sent first, so a later edit is queued apart
+   * rather than coalesced into one that goes. If the workspace exists meanwhile, the outbox is
+   * pushed as is.
    */
   const createDocument = async () => {
     if (!app) return;
@@ -455,11 +447,10 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * An import with `features.import` (spec 06-persistence-sync §3.3): `POST …/import` of the local
-   * tree; then the shadow, checkpoint and outbox (the import queued as mutations, for a reload
-   * before it is sent) go, everything is pulled, and edits made meanwhile are queued against the
-   * pulled records. No server document: it is created from the tree instead (`missing`). A 4xx
-   * refusal is the status until the next save, which syncs by mutations.
+   * An import with `features.import` (spec 06-persistence-sync §3.3). The outbox goes with it (the
+   * import was queued as mutations, for a reload before it is sent); edits made meanwhile are
+   * queued against the pulled records. Without a server document it is created from the tree
+   * instead (`missing`). A 4xx refusal is the status until the next save, which syncs by mutations.
    */
   const importTree = async () => {
     if (!app) return;
@@ -485,7 +476,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     connection.synced();
   };
 
-  /** Applies a push response (spec 06-persistence-sync §7.1 step 3); `before`: `revsBefore`. */
+  /** Applies a push response; `before` comes from `revsBefore`. */
   const settled = (
     batch: readonly Pending[],
     body: unknown,
@@ -502,9 +493,9 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * A push refused as a whole for its content (`refusedContent`; nothing of it was applied): the
-   * mutations at fault are settled as `rejected` ones, so the others go next. They are the ones the
-   * problem points at, or the only one sent; without either the next push sends half as many.
+   * A push refused as a whole: the mutations at fault are settled as `rejected` ones, so the others
+   * go next. They are the ones the problem points at, or the only one sent; without either the next
+   * push sends half as many.
    */
   const settleRefused = (
     batch: readonly Pending[],
@@ -574,10 +565,7 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
     else void openStream();
   };
 
-  /**
-   * Spec 06-persistence-sync §7.1 steps 5–6: pull, then push; at L3 the stream is (re)opened from the
-   * checkpoint.
-   */
+  /** Pull, then push; at L3 the stream is (re)opened from the checkpoint. */
   const poll = async () => {
     if (gone()) return;
     try {
@@ -593,9 +581,8 @@ export function createSyncEngine(transport: SyncTransport, cache: CacheStore): S
   };
 
   /**
-   * One stream event: a card record into the shadow, the event id as the checkpoint. A root
-   * tombstone is not taken: the root goes only with its workspace, so the engine pulls at once
-   * and the pull meets the 410 `workspace-gone` (spec 06-persistence-sync §9.6, decision 321).
+   * One stream event; its id is the checkpoint. A root tombstone is not taken: the root goes only
+   * with its workspace, so the engine pulls at once and the pull meets the 410 `workspace-gone`.
    */
   const onCard = (data: string, id: string) => {
     const parsed = parseJson(data);

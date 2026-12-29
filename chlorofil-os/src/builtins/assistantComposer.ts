@@ -1,4 +1,4 @@
-/** Page-lifetime drafts, context picker and recall in the shared assistant view (decisions 287–290). */
+/** Drafts (kept for the page's lifetime), context picker and recall of the assistant view. */
 import type { FullContext } from "@/core";
 import { buildContext, scopedCard, MAX_CONTEXT_BYTES } from "@/core/assistant/context";
 import { MAX_CONVERSATION_BYTES } from "@/core/assistant/limits";

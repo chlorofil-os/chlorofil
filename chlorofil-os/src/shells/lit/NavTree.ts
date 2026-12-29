@@ -1,7 +1,7 @@
 /**
- * One navigation panel tree (spec 05-shell §2.3), `<chlorofil-lit-nav-tree>`: Pinned, Recent (flat) or
- * Cards (the hierarchy, multi-selectable). The last active row has the tab stop, reset to the focused
- * card's row when focus moves, which is then revealed.
+ * One navigation panel tree (spec 05-shell §2.3; WAI-ARIA APG tree view). The last active row has
+ * the tab stop, reset to the focused card's row when focus moves, which is then revealed. The
+ * chevron and the hover `⋮` are for the pointer only, hidden from the accessibility tree.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

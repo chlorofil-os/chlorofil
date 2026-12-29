@@ -69,15 +69,14 @@ import { openListMenu, openOnArrows, openPopupMenu, type PopupMenu } from "./men
 import { dropOnCrumb } from "./drag";
 import type { MenuPart, Part } from "./panel";
 
-/** What the bar controls work with. */
 interface BarSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly config: ShellConfig;
   readonly iconResolver: IconResolver | undefined;
-  /** The workspace's drag state: crumbs are drop targets (spec 03-views §4). */
+  /** Crumbs are drop targets. */
   readonly drag: DragController;
-  /** A crumb focuses its card as a zoom (`update`: dragReturn.ts `ZoomTo`). */
+  /** Focuses a crumb's card as a zoom. */
   readonly navigate: ZoomTo;
   /** What the workspace menu lists and opens. */
   readonly shell: Parameters<typeof workspaceMenuView>[0];
@@ -87,11 +86,9 @@ const call = (registry: CommandRegistry, tool: string, args: JsonObject = {}) =>
   void registry.callTool(tool, args, "ui");
 
 /**
- * The card path (spec 05-shell §2.2). Every separator is a menu of the preceding card's children;
- * above 5 items the middle folds into "…". It never wraps: one more ancestor folds at a time while
- * the row overflows, fitted again from the 5-item collapse when the space around it changes. Every
- * crumb is a drop target, and a card drag resting on one but the current zooms there (decision
- * 192). With `chrome.crumbTrail` the forward trail (decision 186) follows as dimmed crumbs.
+ * The card path (spec 05-shell §2.2). It never wraps: one more ancestor folds into "…" at a time
+ * while the row overflows, fitted again from the collapsed form when the space around it changes.
+ * With `chrome.crumbTrail` the forward trail follows as dimmed crumbs.
  */
 export function breadcrumb({ store, config, iconResolver, drag, navigate }: BarSources): Part {
   const { strings } = config;
@@ -231,7 +228,7 @@ export function breadcrumb({ store, config, iconResolver, drag, navigate }: BarS
     });
     list.replaceChildren(...items, last, ...next);
   };
-  /** Draws, then folds one more ancestor at a time while the row overflows (spec 05-shell §2.2). */
+  /** Draws, then folds one more ancestor at a time while the row overflows. */
   const fit = () => {
     const path = selectCurrentPath(store.getState());
     draw(path);
@@ -274,9 +271,8 @@ export function breadcrumb({ store, config, iconResolver, drag, navigate }: BarS
 }
 
 /**
- * The workspace menu `[⋯]` (spec 05-shell §1.2), or with `header` the navigation panel's workspace
- * header that opens the same menu under it (§2.3): a menu button and its menu, as tall as the room
- * below the button allows. The menu's status line follows the save status while it is open.
+ * The workspace menu `[⋯]`, or with `header` the navigation panel's workspace header that opens the
+ * same menu. The menu's status line follows the save status while it is open.
  */
 export function workspaceMenu(
   { store, config, iconResolver, shell }: BarSources,
@@ -354,9 +350,8 @@ export function workspaceMenu(
 }
 
 /**
- * The navigation panel's workspace header (spec 05-shell §2.3): the root card's title as the menu
- * button of the workspace menu, named "Workspace menu: <title>", with `ChevronsUpDown`; follows the
- * title.
+ * The navigation panel's workspace header: the root card's title as the menu button of the
+ * workspace menu.
  */
 function headerTrigger(
   { store, config, iconResolver }: Pick<BarSources, "store" | "config" | "iconResolver">,
@@ -392,9 +387,9 @@ function headerTrigger(
 }
 
 /**
- * The workspace actions of the `classic` top bar (spec 05-shell §1.2), each disabled with its
- * tool's reason while it is refused; the save status is a button that opens the conflicts while
- * there are any. A `display: contents` box, so the items sit in the bar's own row.
+ * The workspace actions of the `classic` top bar, each disabled with its tool's reason while it is
+ * refused; the save status is a button while there are conflicts. A `display: contents` box, so the
+ * items sit in the bar's own row.
  */
 export function topBarActions({ store, registry, config, iconResolver, shell }: BarSources): Part {
   const { strings } = config;
@@ -506,7 +501,7 @@ interface BannerPart extends Pick<Part, "dispose"> {
   readonly nodes: () => Node[];
 }
 
-/** One line of the banner: `draw` shows `text`, or nothing for "". */
+/** `draw` shows `text`, or nothing for "". */
 function bannerLine(attrs: Attrs, className: string) {
   const element = h("div", { slot: "banner", ...attrs, class: cn("shrink-0", className) });
   const { node, show } = placed(element);
@@ -518,11 +513,8 @@ function bannerLine(attrs: Attrs, className: string) {
 }
 
 /**
- * The storage banner (spec 06-persistence-sync §1.1, 05-shell §10), one at a time: "Not saved"
- * (`role="alert"`) while the save status is `error`, else (`role="status"`) the failed device cache
- * write (decision 268) or the persisted size warning while the serialised workspace is over 4MB.
- * Not dismissable. Under it the page-hold indicator (spec 05-shell §1.5): the newest hold's reason
- * while `holds` has any.
+ * The storage banner (spec 05-shell §10), one line at a time and not dismissable: a save failure,
+ * else a failed device cache write or the size warning. Under it the page-hold indicator.
  */
 export function saveBanner({ store, config }: BarSources, holds: PageHolds): BannerPart {
   const failure = bannerLine({ role: "alert" }, saveFailureBanner);

@@ -1,12 +1,8 @@
 /**
- * The toast stack's controller (spec 05-shell §5, 06-persistence-sync §7, plan decisions 222, 229),
- * for every shell: the store's notices, newest last, each with whether its action is blocked (its
- * tool refuses now, so an Undo whose change is no longer the newest is off); the clear timers
- * (shell-common/toasts.ts `createToastTimers`: 5s, paused while a toast is hovered or holds focus)
- * and the one-shot sync notices (`watchSyncNotices`) while started. Whether an action is blocked
- * is re-read after every store change, every finished registry call (the audit entry an Undo
- * checks is recorded after the call's store change) and every tool list change. A shell renders
- * the toasts and forwards hover, focus and clicks.
+ * The toast stack's controller (spec 05-shell §5) for every shell. A toast's action is blocked
+ * while its tool refuses (an Undo whose change is no longer the newest). That is re-read after
+ * every store change, every finished registry call (the audit entry an Undo checks is recorded
+ * after the call's store change) and every tool list change.
  */
 import type { Notice, NoticeLevel } from "@/core";
 import { type Controller, createController, type ShellContext } from "./controller";
@@ -37,7 +33,6 @@ export interface ToastController extends Controller<ToastSnapshot> {
   readonly hold: (id: string, reason: "hover" | "focus", held: boolean) => void;
   /** Runs toast `id`'s action unless it is blocked, then dismisses the toast. */
   readonly run: (id: string) => void;
-  /** `ui.notify.dismiss` of toast `id`. */
   readonly dismiss: (id: string) => void;
   /** A notice from the shell (`ui.notify`, caller `ui`, in a microtask). */
   readonly notify: (

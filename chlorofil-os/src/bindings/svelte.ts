@@ -1,12 +1,8 @@
 /**
- * Svelte binding for the core store (spec 09-architecture §4): a readable that satisfies the Svelte
- * store contract (calls `run` synchronously on subscribe, returns the unsubscribe), so a component
- * reads it as `$value`. It notifies only when the selected value changes identity (core `watch`).
- * The `controller*` functions bind any headless shell controller (core `SnapshotSource`, plan
- * decisions 222, 229, 231) the same way: one generic binding, not one per controller. A store is
- * read as `$value`; `controllerState` is the runes form (`.current`, Svelte's `fromStore` over the
- * same store); `controllerStart` and `controllerWatch` return their stop for `onMount` or
- * `$effect`, which a server render does not run.
+ * Svelte binding for the core store and any headless shell controller (spec 09-architecture §4).
+ * The readables satisfy the Svelte store contract, so a component reads them as `$value`;
+ * `controllerState` is the runes form. `controllerStart` and `controllerWatch` return their stop
+ * for `onMount` or `$effect`, which a server render does not run.
  */
 import { fromStore, type Readable } from "svelte/store";
 import {
@@ -18,7 +14,7 @@ import {
   type WorkspaceStore,
 } from "@/core";
 
-/** `sel` must be a memoised core selector (spec 01-model §2). */
+/** `sel` must be a memoised core selector. */
 export function workspaceReadable<T>(
   store: WorkspaceStore,
   sel: (state: WorkspaceState) => T,
@@ -32,8 +28,8 @@ export function workspaceReadable<T>(
 }
 
 /**
- * A controller's snapshot as a Svelte store: `run` gets the snapshot at subscribe and after every
- * change; the controller is subscribed only while the store has subscribers.
+ * A controller's snapshot as a Svelte store; the controller is subscribed only while the store has
+ * subscribers.
  */
 export function controllerReadable<S>(source: SnapshotSource<S>): Readable<S> {
   return {
@@ -45,8 +41,8 @@ export function controllerReadable<S>(source: SnapshotSource<S>): Readable<S> {
 }
 
 /**
- * A slice of a controller's snapshot as a Svelte store, notified only when the slice changes (by
- * `===`); `select` must return a primitive or a cached object.
+ * Notified only when the slice changes (by `===`); `select` must return a primitive or a cached
+ * object.
  */
 export function controllerSelect<S, U>(
   source: SnapshotSource<S>,
@@ -61,9 +57,8 @@ export function controllerSelect<S, U>(
 }
 
 /**
- * The runes form: an object whose `current` is the snapshot, or the `select` slice of it, and is
- * reactive in a template, `$derived` or `$effect` (Svelte's `fromStore` over `controllerReadable`
- * or `controllerSelect`, subscribed while an effect reads it).
+ * The runes form: `current` is the snapshot, or the `select` slice of it, reactive in a template,
+ * `$derived` or `$effect`, and subscribed while an effect reads it.
  */
 export function controllerState<S>(source: SnapshotSource<S>): { readonly current: S };
 export function controllerState<S, U>(
@@ -79,15 +74,14 @@ export function controllerState<S, U>(
 
 /** When `controllerStart` starts its controller again. */
 export interface ControllerStartOptions {
-  /** A store whose change stops and starts the started controller again (default: none). */
+  /** A store whose change restarts the started controller. */
   readonly restartOn?: Readable<unknown>;
 }
 
 /**
- * Starts `source` (its store watches, tools, timers) and returns the stop, which also ends the
- * `restartOn` subscription: `onMount(() => controllerStart(c))` or `$effect(() =>
- * controllerStart(c))` (the effect form restarts on the runes it reads, `restartOn` on a store's
- * change after its value at the call).
+ * Starts `source` and returns the stop: `onMount(() => controllerStart(c))` or
+ * `$effect(() => controllerStart(c))`. The effect form restarts on the runes it reads, `restartOn`
+ * on a store's change after its value at the call.
  */
 export function controllerStart(
   source: StartableSource<unknown>,
@@ -109,9 +103,9 @@ export function controllerStart(
 }
 
 /**
- * Calls `onChange(next, previous)` when `select(snapshot)` changes (by `===`), not for the slice
- * at the call, without touching reactive state: for imperative work on the page that must run
- * with the change, before Svelte renders it. Returns the unsubscribe, for `onMount` or `$effect`.
+ * Calls `onChange` when `select(snapshot)` changes (by `===`), not for the slice at the call,
+ * without touching reactive state: for imperative work on the page that must run before Svelte
+ * renders the change. Returns the unsubscribe.
  */
 export function controllerWatch<S, U>(
   source: SnapshotSource<S>,

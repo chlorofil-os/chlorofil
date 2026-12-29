@@ -1,13 +1,9 @@
 /**
  * The built-in `assistant` type (spec 02-card-types §4, 08-assistant §1): a leaf card holding a
- * conversation with the assistant, working on its parent's subtree. Any number, under any card that
- * accepts it; it moves, pins, links and trashes like any card, and a copy starts with an empty
- * conversation (the history and the Undo rows name the original's changes), as does one created by
- * a caller other than `ui` (`workspace.card.create` ignores its data). Named "Assistant <k>" under
- * the root, "<parent title> assistant <k>" elsewhere (spec 02-card-types §6). Pure part: data
- * checks, summary and the unaudited `record` action the turn loop saves through (caller `ui` only).
- * Its views are framework-free DOM (decision 220): the thumbnail here, the full view and the turn
- * loop a lazy chunk (assistantView.ts).
+ * conversation with the assistant, working on its parent's subtree. A copy keeps the conversation
+ * without the audit ids of its Undo rows, which name the original's changes. Pure part: the turn
+ * loop saves through the unaudited `record` action (caller `ui` only); the full view and the loop
+ * are a lazy chunk.
  */
 import {
   ASSISTANT_TYPE,
@@ -26,8 +22,8 @@ import { type Conversation, isAssistantData, isConversation, withinLimit } from 
 import { numberedTitle } from "@/shell-common/numberedTitle";
 
 /**
- * The assistant card's tile (spec 08-assistant §1): the conversation's last text from the summary,
- * as plain text, and "Stopped." under it when the last turn was stopped (the summary's status).
+ * The conversation's last text from the summary, and "Stopped." under it when the last turn was
+ * stopped.
  */
 function assistantThumbnail(strings: ShellStrings): CardView<ThumbnailContext> {
   return {
@@ -79,7 +75,6 @@ function assistantThumbnail(strings: ShellStrings): CardView<ThumbnailContext> {
   };
 }
 
-/** The assistant views worded by `strings` (the host picks them); the full view is lazy. */
 export const assistantViews: WordedViews<Conversation> = oncePerStrings((strings) => ({
   thumbnail: assistantThumbnail(strings),
   full: () => import("./assistantView").then(({ assistantFull }) => assistantFull(strings)),
@@ -91,10 +86,10 @@ const SUMMARY_LENGTH = 140;
 const INLINE_MARKS =
   /`([^`\n]+)`|!?\[([^\]\n]*)\]\([^)\s]+\)|\*\*([^*\n]+)\*\*|\*([^*\s][^*\n]*)\*|_([^_\s][^_\n]*)_/g;
 
-/** Line marks: code fences, headings, quotes, bullets and numbers. */
+/** Code fences, headings, quotes, bullets and numbers. */
 const LINE_MARKS = /^\s*(?:```.*|#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/gm;
 
-/** `text` without its Markdown marks: a link or image reads as its label. */
+/** A link or image reads as its label. */
 function plainText(text: string): string {
   return text
     .replace(LINE_MARKS, "")
@@ -116,7 +111,7 @@ function lastText({ transcript }: Conversation): string {
   return "";
 }
 
-/** The summary status of a conversation whose last turn was stopped (the thumbnail words it). */
+/** The thumbnail words it. */
 const STOPPED_STATUS = { label: "Stopped", tone: "neutral" } as const;
 
 export const assistantType: CardTypeDef<Conversation> = {

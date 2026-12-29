@@ -1,7 +1,5 @@
 /**
- * Tenants and members (spec 05-shell §1.3, decisions 317–319), as the React shell's `Tenancy`:
- * the tenant picker, the Members tab of Manage workspaces over shell-common's
- * `createMembersController`, and the empty state of a tenant without workspaces.
+ * Tenants and members (spec 05-shell §1.3).
  *
  * @jsxImportSource solid-js
  */
@@ -57,7 +55,7 @@ function RoleOptions(props: { roles: readonly RoleChoice[]; value: string }): JS
   );
 }
 
-/** The tenant picker (decision 317): a choice opens that tenant; nothing with one tenant. */
+/** The tenant picker; nothing with one tenant. */
 export function TenantPicker(props: { shell: SolidShell }): JSX.Element {
   const { registry, config } = props.shell.context;
   const state = useWorkspacesState(props.shell);
@@ -93,8 +91,8 @@ export function TenantPicker(props: { shell: SolidShell }): JSX.Element {
 }
 
 /**
- * The Members tab (decision 318): the scope select (tenant admins), one row per member (name,
- * "You", email, role select, Remove), the inline refusal and the invite form.
+ * The Members tab of Manage workspaces: the scope select (tenant admins), one row per member, where
+ * a locked row says why, the inline refusal and the invite form.
  */
 export function MembersPanel(props: { shell: SolidShell; root: WorkspacesStore }): JSX.Element {
   const { registry, config } = props.shell.context;
@@ -227,9 +225,8 @@ export function MembersPanel(props: { shell: SolidShell; root: WorkspacesStore }
 }
 
 /**
- * The empty state (decision 319): while the active tenant has no workspace, a modal that does
- * not close, with its title and text, the tenant picker and a title field with New workspace
- * (`workspace.directory.create`).
+ * The empty state while the active tenant has no workspace: a modal dialog that does not close,
+ * with the tenant picker and a title field with New workspace.
  */
 export function EmptyTenantDialog(props: { shell: SolidShell }): JSX.Element {
   const { registry, config } = props.shell.context;

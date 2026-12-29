@@ -26,7 +26,7 @@ export interface NavRow {
   readonly row: TreeRow;
   readonly id: CardId;
   readonly title: string;
-  /** The home path, the row's tooltip. */
+  /** The row's tooltip. */
   readonly homePath: string;
   /** "In trash" / "Archived" on a pinned card in a bin, else undefined. */
   readonly inBin: string | undefined;
@@ -69,7 +69,7 @@ interface NavTreeOptions {
 }
 
 export interface NavTree {
-  /** Cards: rows toggle, and are selected among one parent's rows (decision 157). */
+  /** Cards: rows toggle, and are selected among one parent's rows. */
   readonly multiselect: boolean;
   readonly view: (now: NavTreeNow) => readonly NavRow[];
   /** Scrolls row `id` into view. */
@@ -88,10 +88,7 @@ export interface NavTree {
 const flag = (value: boolean | undefined) =>
   value === undefined ? undefined : value ? "true" : "false";
 
-/**
- * The tree of `section`. A handled plain key is consumed (spec 05-shell §2.4 rule 1); other chords
- * are left to the shell.
- */
+/** The tree of `section`. A handled plain key is consumed; other chords are left to the shell. */
 export function createNavTree(
   shell: Pick<ShellModel, "context" | "actions">,
   options: NavTreeOptions,

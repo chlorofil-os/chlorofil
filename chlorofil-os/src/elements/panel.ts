@@ -1,18 +1,7 @@
 /**
- * The navigation panel of the Web Components shell (spec 05-shell §2.3) and its toggle, in vanilla
- * DOM on core: the panel state is core/panel.ts (persisted `ui.panelVisible`, shell-local `classic`
- * overlay below 1024px, hover peek), the rows are core's `selectPinnedRows`, `selectRecentRows` and
- * `selectVisibleTreeRows`, the roving tab stop and the keys are shell-common/tree.ts. Docked at ≥
- * 1024px (a card left of the stage card in `cards`), otherwise a non-modal overlay from the left
- * edge; a pointer-down outside an overlay closes it. Contents: the workspace header (the root's
- * title, opening the workspace menu) and the Hide button ("Keep panel open" during a peek), "Jump
- * to…" (`ui.switcher.open`), then the Pinned, Recent and Cards sections, each a collapsible tree
- * (Pinned and Recent hidden while empty). Opening focuses the stage card's row in Cards; hiding
- * with focus inside returns it to where it was before an overlay opened, else to the stage H1, and
- * closes a card menu one of its rows opened; a peek never moves focus. A row of any section
- * opens its card's menu (spec 05-shell §3) by right-click, Shift+F10 or the ContextMenu key,
- * long-press and its hover `⋮`; on a Pinned row the menu adds Move up / Move down. Every change is
- * a registry call with caller `ui`.
+ * The navigation panel of the Web Components shell (spec 05-shell §2.3) and its toggle. Docked at ≥
+ * 1024px, otherwise a non-modal overlay from the left edge; a pointer-down outside an overlay
+ * closes it. Every change is a registry call with caller `ui`.
  */
 import {
   type CardId,
@@ -84,23 +73,19 @@ import {
   summaryBadgeElement,
 } from "@/shell-common/dom";
 
-/** What the panel and its toggle work with. */
 interface PanelSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly panel: PanelState;
-  /** The panel's controller (shell-common/panelController.ts). */
   readonly panelController: PanelController;
   readonly layout: LayoutOptions;
   readonly config: ShellConfig;
   readonly iconResolver: IconResolver | undefined;
-  /** Keyboard focus to the stage card's H1. */
   readonly focusStage: () => void;
-  /** The card menu of a row (spec 05-shell §3). */
   readonly actions: CardActions;
-  /** A drag, menu or dialog is active: no hover peek starts (spec 05-shell §2.3). */
+  /** A drag, menu or dialog is active: no hover peek starts. */
   readonly peekBlocked: () => boolean;
-  /** Focus a card as a zoom (the stage card's `zoomTo`). */
+  /** Focuses a card as a zoom. */
   readonly navigate: (id: CardId) => void;
 }
 
@@ -110,7 +95,7 @@ export interface Part<E extends Element = HTMLElement> {
   readonly dispose: () => void;
 }
 
-/** A menu button and whether its menu is open; `closeMenu` moves no focus. */
+/** `closeMenu` moves no focus. */
 export interface MenuPart extends Part {
   readonly menuOpen: () => boolean;
   readonly closeMenu: () => void;
@@ -119,7 +104,7 @@ export interface MenuPart extends Part {
 const call = (registry: CommandRegistry, tool: string, args: JsonObject = {}) =>
   void registry.callTool(tool, args, "ui");
 
-/** The panel toggle (spec 05-shell §1.2, §2.3): `[≡]` in the stage title bar or the top bar. */
+/** `[≡]` in the stage title bar or the top bar. */
 export function panelToggle({ registry, panel, config, iconResolver }: PanelSources): Part {
   const { strings } = config;
   const button: IconButtonHandle = iconButton(
@@ -151,12 +136,12 @@ export function panelToggle({ registry, panel, config, iconResolver }: PanelSour
 /** What can be pressed without closing a floating panel besides the panel: a row's menu too. */
 const NOT_OUTSIDE = `[${PANEL_TOGGLE_ATTR}], [data-menu-popup], [aria-modal="true"]`;
 
-/** One row of a tree (spec 05-shell §2.3): its element and what it last drew. */
+/** One row of a tree and what it last drew. */
 interface RowElement extends HTMLElement {
   chlorofilDrawn?: string;
 }
 
-/** One section of the panel: its heading, its tree (left out while collapsed), its redraw. */
+/** One section of the panel; its tree is left out while collapsed. */
 interface Section {
   readonly tree: HTMLElement;
   readonly heading: HTMLButtonElement;
@@ -168,14 +153,10 @@ interface Section {
 const plain = (e: KeyboardEvent) => !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
 
 /**
- * A collapsible section (APG disclosure) with its tree (spec 05-shell §2.3, WAI-ARIA APG tree view,
- * single-select): one tab stop with a roving tabindex (the last active row, initially the focused
- * card's row); rows show the type icon and title (the home path as tooltip), never a number; the
- * focused card's row is `aria-current="page"`. Cards has chevrons and Right / Left; Pinned marks a
- * card in trash ("In trash", muted) and reorders with Alt+Shift+↑/↓ (`ui.pins.move`). With
- * `actions` a row opens its card's menu (right-click, Shift+F10, long-press, the hover `⋮`; a
- * Pinned row's adds Move up / Move down). `rowsOf`
- * gives the rows; `hideEmpty` hides the section while it has none.
+ * A collapsible section (APG disclosure) with its tree (WAI-ARIA APG tree view): one tab stop with
+ * a roving tabindex, the last active row's, initially the focused card's. Only Cards has chevrons
+ * and a multi-selection; Pinned marks a card in a bin and reorders with Alt+Shift+↑/↓. `hideEmpty`
+ * hides the section while it has no rows.
  */
 function section(
   sources: PanelSources,
@@ -204,9 +185,7 @@ function section(
     class: treeList,
   });
   const treePlace = placed(tree);
-  /**
-   * The shell selection (spec 05-shell §2.3, decision 157): Cards only, among one parent's rows.
-   */
+  /** The shell selection: Cards only, among one parent's rows. */
   const select = (id: CardId, gesture: SelectGesture) =>
     selectRow({ store: sources.store, registry }, shownRows, id, gesture);
   const element = h(
@@ -418,19 +397,15 @@ function section(
 }
 
 /**
- * The panel: `<div id="chlorofil-nav-panel">` (kept while hidden, the toggles' `aria-controls`
- * target) holding a `<nav>` with the Hide button, "Jump to…" and the sections while it shows. It
- * is as wide as the device's `ui.panelWidth` (288px at first), resized by the `separator` on its
- * right edge (decision 206, shell-common's `attachResizeHandle`): a drag previews live and saves
- * once on release. The view, the width, the hide reasons and where focus goes on open and hide are
- * the panel controller's (shell-common/panelController.ts); this part draws its snapshot and
- * forwards the events.
+ * The panel's container is kept while hidden: it is the toggles' `aria-controls` target. The view,
+ * the width, the hide reasons and where focus goes on open and hide are the panel controller's;
+ * this part draws its snapshot and forwards the events.
  */
 export function navPanel(
   sources: PanelSources & {
-    /** The workspace header (the root's title, a workspace menu button), before Hide. */
+    /** The workspace header, before Hide. */
     header: MenuPart;
-    /** The card menu: one a row opened closes as the panel hides. */
+    /** A menu a row opened closes as the panel hides. */
     cardMenu: Pick<CardMenuController<HTMLElement>, "snapshot" | "close">;
   },
 ): Part {

@@ -1,19 +1,7 @@
 /**
- * A grid of child tiles (decisions 181, 211, 212, 215, DS §2.4.2), `<chlorofil-lit-tile-grid>`, as
- * the Solid shell's `TileGrid`, `CardThumbnail`, `TileResizeHandle` and their tiles.ts parts: the
- * container's grid geometry and packing over the mount's, each tile at the span `tileSpansIn`
- * resolves for the columns the grid has (measured). Each tile is an `<article>` keyed by card id
- * (`repeat`), the grid's own child: one bar (type icon, subtle number, summary badge,
- * the title, the rollup count), the type's thumbnail view (`<chlorofil-lit-view>`) as its body
- * with `ctx.tile` its span and view box and the shell's child icons when the view asks
- * (`<chlorofil-lit-icon-grid>`), and the corner resize handle where the tile resize controller
- * gives one, attached to the controller's session while it is rendered. Its box follows its span
- * (`data-tile-span`, `data-tile-size`); a card in the multi-selection is `data-selected`. A tile
- * that a reorder moves keeps keyboard focus. The tile's bar ends with its card toolbar
- * (`<chlorofil-lit-card-toolbar>`, thumbnail), and the tile carries every card-menu entry point
- * (toolbar.ts `cardMenuTriggers`). The docked card's tile is its placeholder
- * (Thumbnail.ts `dockedTile`). Each tile shows the drag it takes part in (drag.ts `markOf`) and
- * holds its exit copy as it leaves.
+ * A grid of child tiles, each at the span and shape `tileSpansIn` resolves for the columns and
+ * breakpoint the grid has. The docked card's tile is its placeholder. A tile keeps keyboard focus
+ * when a reorder moves its node.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
@@ -81,7 +69,7 @@ export class LitTileGrid extends ShellElement {
     super.connectedCallback();
   }
 
-  /** The store, dock and drag bindings, made once `shell` is set (before the first render). */
+  /** The store and drag bindings, made once `shell` is set (before the first render). */
   private ensureControllers(): void {
     const shell = this.shell as LitShell | undefined;
     if (this.state || !shell) return;
@@ -96,7 +84,7 @@ export class LitTileGrid extends ShellElement {
     this.observed = undefined;
   }
 
-  /** The grid as its tiles' handles see it: the same object while layout, options and dock keep. */
+  /** The grid as its tiles' resize handles see it, the same object while it keeps. */
   protected gridNow(): Grid {
     this.shownGrid = keptGrid(this.shownGrid, this.grid, this.measure?.breakpoint);
     return this.shownGrid;

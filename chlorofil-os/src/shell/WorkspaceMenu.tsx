@@ -24,8 +24,8 @@ import { ManageWorkspacesDialog } from "./ManageWorkspacesDialog";
 import { useWorkspacesHandle } from "./useWorkspacesHandle";
 
 /**
- * The workspace menu (spec 05-shell §1.2; workspaceMenuEntries.ts). `header`: its button is the root
- * card's title at the top of the navigation panel (§2.3), else `[⋯]`.
+ * The workspace menu (spec 05-shell §1.2). `header`: its button is the root card's title at the top
+ * of the navigation panel, else `[⋯]`.
  */
 export function WorkspaceMenu({ header = false }: { header?: boolean }) {
   const { actions, layout, panel, onConflicts } = useShellModel();
@@ -105,10 +105,7 @@ export function WorkspaceMenu({ header = false }: { header?: boolean }) {
   );
 }
 
-/**
- * Theme toggle in the `classic` top bar (spec 05-shell §1.2): names and shows the theme it switches
- * to, `Sun` while dark, `Moon` while light.
- */
+/** Names and shows the theme it switches to. */
 export function ThemeToggleButton() {
   const { strings } = useShellModel().actions.config;
   const call = useUiCall();

@@ -10,20 +10,17 @@ interface ConfirmDialogProps {
   cancelLabel: string;
   onConfirm: () => void;
   onCancel: () => void;
-  /** Details under the message (e.g. the arguments of a registry call, spec 07-commands §4). */
+  /** Details under the message (e.g. the arguments of a registry call). */
   children?: ReactNode;
-  /** The confirm button in the `destructive` token (a permanent delete, spec 05-shell §4.6). */
+  /** The confirm button in the `destructive` token (a permanent delete). */
   destructive?: boolean;
-  /** Optional `data-confirm-answer` attribute on the confirm button (decision 265). */
+  /** The confirm button's `data-confirm-answer`. */
   confirmAnswer?: string;
-  /** Optional buttons rendered after the confirm button (e.g. session/always pre-approval). */
+  /** Buttons after the confirm button (e.g. allow for the session, or always). */
   extraActions?: ReactNode;
 }
 
-/**
- * Confirmation built on `Modal`. Cancel is the default (focused) button (spec 05-shell §4.6,
- * 07-commands §4). Used by the shell's delete dialog and as the command registry's confirm handler.
- */
+/** Confirmation built on `Modal`. Cancel is the default (focused) button. */
 export function ConfirmDialog({
   open,
   title,

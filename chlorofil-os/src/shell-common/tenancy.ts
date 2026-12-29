@@ -1,11 +1,6 @@
 /**
- * Tenants and members as every shell draws them (spec 05-shell §1.3, decisions 317–319): the
- * tenant choices of the workspace menu's Tenants group and the tenant picker (more than one tenant
- * only), the tenant switch, whether Manage workspaces offers its Members tab, the empty state of a
- * tenant without workspaces, and the Members tab's controller (`createMembersController`): the
- * scope, the rows with their role and whether they can be changed, the invite, role change and
- * remove as `workspace.members.*` registry calls with caller `ui`, and the inline refusal.
- * Framework-free.
+ * Tenants and members as every shell draws them (spec 05-shell §1.3): the tenant choices and
+ * switch, the empty state of a tenant without workspaces, and the Members tab's controller.
  */
 import {
   type CommandRegistry,
@@ -31,7 +26,7 @@ export interface TenantChoice {
   readonly checked: boolean;
 }
 
-/** The tenants as choices, the active one checked; null with one tenant (decision 317). */
+/** The tenants as choices, the active one checked; null with one tenant. */
 export function tenantChoices(
   state: Pick<WorkspacesState, "tenants" | "activeTenant">,
 ): readonly TenantChoice[] | null {
@@ -43,15 +38,15 @@ export function tenantChoices(
   }));
 }
 
-/** The tenant switch (`workspace.tenant.open`, caller `ui`); true once `id` is the active one. */
+/** The tenant switch; true once `id` is the active one. */
 export async function openTenant(registry: CommandRegistry, id: TenantId): Promise<boolean> {
   const result = await registry.callTool("workspace.tenant.open", { tenantId: id }, "ui");
   return !result.isError;
 }
 
 /**
- * The tenant picker's choice (`openTenant`): refused, `select` goes back to the active tenant, as
- * no state change redraws it.
+ * The tenant picker's choice: refused, `select` goes back to the active tenant, as no state change
+ * redraws it.
  */
 export async function pickTenant(
   registry: CommandRegistry,
@@ -74,8 +69,8 @@ export async function pickRole(
 }
 
 /**
- * Whether Manage workspaces shows its Members tab (decision 318): a scope's member writes are
- * offered (`workspace.members.setRole` passes `canCall` for the active workspace or tenant).
+ * Whether Manage workspaces shows its Members tab: a member write passes `canCall` for the active
+ * workspace or tenant.
  */
 export function membersOffered(registry: CommandRegistry): boolean {
   return (
@@ -89,7 +84,7 @@ export function membersOffered(registry: CommandRegistry): boolean {
   );
 }
 
-/** The empty state of a tenant without workspaces (decision 319). */
+/** The empty state of a tenant without workspaces. */
 interface EmptyTenantView {
   readonly tenantId: TenantId;
   readonly title: string;
@@ -100,7 +95,7 @@ interface EmptyTenantView {
 
 /**
  * The empty state while the active tenant has no active workspace; null otherwise. Its body starts
- * with why, when the last workspace was deleted or its access lost (decision 314).
+ * with why, when the last workspace was deleted or its access lost.
  */
 export function emptyTenantView(
   state: WorkspacesState,
@@ -138,7 +133,6 @@ export interface RoleChoice {
   readonly label: string;
 }
 
-/** One member row of the Members tab. */
 export interface MemberRow {
   readonly id: string;
   readonly name: string;
@@ -150,7 +144,6 @@ export interface MemberRow {
   readonly lockedReason: string | null;
 }
 
-/** The Members tab's state. */
 export interface MembersSnapshot {
   readonly scope: MembersScope;
   /** The scope select's options; empty when only the workspace scope applies. */
@@ -165,7 +158,6 @@ export interface MembersSnapshot {
   readonly error: string | null;
 }
 
-/** The Members tab's controller (decision 318). */
 export interface MembersController extends Controller<MembersSnapshot> {
   readonly setScope: (scope: MembersScope) => void;
   readonly reload: () => Promise<void>;
@@ -178,14 +170,13 @@ export interface MembersController extends Controller<MembersSnapshot> {
 const WORKSPACE_ROLES = ["viewer", "editor", "owner"] as const;
 const TENANT_ROLES = ["member", "admin"] as const;
 
-/** The label of a workspace or tenant role. */
 function memberRoleLabel(strings: ShellStrings, role: string): string {
   if (role === "admin") return strings.roleAdmin;
   if (role === "member") return strings.roleMember;
   return roleLabel(strings, role === "owner" ? "owner" : role === "editor" ? "editor" : "viewer");
 }
 
-/** A refused member call in the app's words (decision 318). */
+/** A refused member call in the app's words. */
 function memberRefusalText(strings: ShellStrings, result: ToolResult): string {
   const code = refusalOfResult(result)?.code;
   if (code === "lastOwner") return strings.membersLastOwner;
@@ -205,10 +196,8 @@ function membersOf(result: ToolResult): readonly JsonObject[] {
 }
 
 /**
- * The Members tab of Manage workspaces (decision 318) over `root`: the scope (Workspace, and Tenant
- * for a tenant `admin`), the rows of `workspace.members.list`, reloaded on start, after each write
- * and on a workspace or tenant switch; the writes are registry calls with caller `ui`, a refusal
- * kept as `error` until the next action.
+ * The Members tab of Manage workspaces. The tenant scope is for a tenant `admin` only. The rows are
+ * reloaded on start, after each write and on a workspace or tenant switch.
  */
 export function createMembersController(
   registry: CommandRegistry,

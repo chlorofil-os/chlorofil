@@ -1,10 +1,7 @@
 /**
- * `workspace.watch` (plan decisions 103, 110; spec 07-commands §5): the signed-in user follows a
- * card, or with `subtree` the card and everything under it, and the backend notifies them of other
- * people's changes (`card.changed`, `card.deleted`) through the notification fan-out. Registered by
- * every boot; without a backend with feature `notifications` `canCall` refuses `refused` (Problem
- * `not-implemented`), which also leaves the shells' Watch items out. A request the backend refuses
- * is `refused` with its Problem `type` (shell-common/tools/backend.ts).
+ * `workspace.watch` (spec 07-commands §5): the backend notifies the signed-in user of other
+ * people's changes to a card. Registered by every boot; without a backend that offers notifications
+ * `canCall` refuses, which also leaves the shells' Watch items out.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { JsonObject } from "@/core/jsonSchema";
@@ -15,14 +12,13 @@ import { ToolError } from "@/core/toolResults";
 import { CARD_ID, cardExists, IDEMPOTENT } from "@/core/tools/common";
 import { viaBackend } from "./backend";
 
-/** What the tool needs from the backend (core/browser/services.ts). */
+/** What the tool needs from the backend. */
 interface WatchToolHooks {
   /** Feature `notifications` is on. */
   readonly available: () => boolean;
   readonly watches: WatchesApi;
 }
 
-/** `structuredContent` of `workspace.watch`. */
 const WATCH_OUTPUT = {
   type: "object",
   properties: {

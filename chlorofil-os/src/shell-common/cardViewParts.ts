@@ -1,11 +1,10 @@
-/** What a shell's card view host draws around a view (spec 03-views §1). */
+/** What a shell's card view host draws around a view. */
 import type { PickOptions, PickValue } from "@/core";
 import type { MenuEntry } from "./menuEntries";
 import { fill, type ShellStrings } from "./strings";
 import type { HostSize, ViewSource } from "./viewMount";
 import { pickKey } from "./viewPrompts";
 
-/** The classes of a view's container. */
 export const VIEW_BOX = "flex min-h-0 flex-1 flex-col";
 
 /** The classes of an icon view's container, and of the shell's default icon. */
@@ -13,7 +12,6 @@ export const ICON_VIEW_BOX = "flex w-full flex-col items-center gap-1.5";
 
 /** What shows in place of a card's view. */
 interface ViewNotice {
-  /** A lucide icon name. */
   readonly icon: string;
   readonly title: string;
   readonly body: string;
@@ -49,13 +47,12 @@ export function viewNotice(
   return null;
 }
 
-/** An open `ctx.pick` (spec 03-views §1.7). */
 interface PickAsk {
   readonly options: PickOptions;
   readonly answer: (value: PickValue | null) => void;
 }
 
-/** The menu entries of an open pick; none while nothing is asked. */
+/** The menu entries of an open `ctx.pick`; none while nothing is asked. */
 export function pickEntries(ask: PickAsk | null): readonly MenuEntry[] {
   if (!ask) return [];
   return ask.options.items.map((item, i) => ({

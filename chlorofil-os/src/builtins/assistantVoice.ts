@@ -1,4 +1,4 @@
-/** Dictation writes a draft only. Audio messages use the regular file upload path (decision 291). */
+/** Dictation writes a draft only. Audio messages use the regular file upload path. */
 import type { AssistantBridge } from "@/core/assistant/provider";
 import type { ShellStrings } from "@/shell-common/strings";
 import { composerButton, type composer } from "./assistantComposer";

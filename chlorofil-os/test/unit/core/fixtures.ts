@@ -5,9 +5,10 @@
  * calls `registerTestTypes()` at its top level, before its `describe` blocks build states; Vitest
  * isolates the registry per file.
  */
+import { vi } from "vitest";
 import { type AuditLog, createAuditLog } from "@/core/audit";
 import type { BlobStore } from "@/core/blobs";
-import type { CommandRegistry } from "@/core/commandTypes";
+import type { CommandRegistry, RegistryOptions } from "@/core/commandTypes";
 import { createCommandRegistry } from "@/core/commands";
 import { batchAction, cardAction, type CardTypeDef, registerCardType } from "@/core/registry";
 import { createStore } from "@/core/store";
@@ -38,7 +39,7 @@ const isBag = (data: unknown): data is Bag =>
 const isNote = (data: unknown): data is NoteData => isBag(data) && typeof data["text"] === "string";
 
 /** A view that renders nothing: the reducer and rules never mount one. */
-const VIEW = {
+export const VIEW = {
   mount: () => ({ update: () => undefined, unmount: () => undefined }),
 };
 
@@ -310,6 +311,17 @@ export function memoryStorage(): Storage {
   };
 }
 
+/**
+ * The page the save loop and the device prefs listen to, as no-ops, with an empty `localStorage`
+ * (Node has no DOM); a file that calls it unstubs its globals after each test.
+ */
+export function stubPage(): void {
+  const target = { addEventListener: () => undefined, removeEventListener: () => undefined };
+  vi.stubGlobal("document", { ...target, visibilityState: "visible" });
+  vi.stubGlobal("window", target);
+  vi.stubGlobal("localStorage", memoryStorage());
+}
+
 /** A store, audit log and registry with the workspace tools and the card-type tools. */
 export interface Harness {
   readonly store: WorkspaceStore;
@@ -317,19 +329,12 @@ export interface Harness {
   readonly registry: CommandRegistry;
 }
 
-/**
- * The tools over `state` (spec 07-commands), as a shell registers them, on a fixed clock; `blobs`
- * the backend's blob store (decision 164), none by default.
- */
-export function harness(state: WorkspaceState, blobs?: () => BlobStore | undefined): Harness {
-  const store = createStore(reducer, state);
-  const audit = createAuditLog();
-  let ids = 0;
-  const registry = createCommandRegistry(store, {
-    audit,
-    now: () => new Date("2026-10-11T08:00:00.000Z"),
-    newId: () => `id-${String((ids += 1))}`,
-  });
+/** The workspace tools on `registry`, with no link copying and no host history. */
+export function registerTools(
+  registry: CommandRegistry,
+  audit: AuditLog,
+  blobs?: () => BlobStore | undefined,
+): void {
   registerWorkspaceTools(registry, {
     audit,
     copyLink: () => Promise.resolve({ url: "", copied: false }),
@@ -341,6 +346,29 @@ export function harness(state: WorkspaceState, blobs?: () => BlobStore | undefin
     },
     ...(blobs ? { blobs } : {}),
   });
+}
+
+/**
+ * The tools over `state` (spec 07-commands), as a shell registers them, on a fixed clock; `blobs`
+ * the backend's blob store (decision 164), none by default; the registry's `options` win.
+ */
+export function harness(
+  state: WorkspaceState,
+  {
+    blobs,
+    ...options
+  }: Omit<RegistryOptions, "audit"> & { blobs?: () => BlobStore | undefined } = {},
+): Harness {
+  const store = createStore(reducer, state);
+  const audit = createAuditLog();
+  let ids = 0;
+  const registry = createCommandRegistry(store, {
+    now: () => new Date("2026-10-11T08:00:00.000Z"),
+    newId: () => `id-${String((ids += 1))}`,
+    ...options,
+    audit,
+  });
+  registerTools(registry, audit, blobs);
   registerCardTypeTools(registry);
   return { store, audit, registry };
 }

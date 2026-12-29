@@ -1,20 +1,12 @@
 /**
- * Shell and UI checks (plan decisions 118, 119): the zoom's size-change animation
- * (spec 02-card-types §1, DS §1.7), the drag-preview styling and the `chrome.dragOpacity` /
- * `dragSourceOpacity` options in both shells (spec 03-views §4, DS §3.3, decision 191), the icon
- * caption (name only, decision 181; DS §2.4.1), a type's icon view and the refused `ctx.addChild`
- * line (dev probe, spec 02-card-types §1.1, DS §3.9), single-key shortcuts off (spec 05-shell §6.2,
- * WCAG 2.1.4), worded key caps, the workspace menu's refusal reasons (spec 05-shell §1.2), Open /
- * Zoom out refused `notResizable` (spec 05-shell §4.8), the worded confirmation dialog (spec
- * 07-commands §4), malformed hashes (spec 05-shell §2.5) and the rename in place (spec 05-shell
- * §4.3). Dev server (the probe is dev-only).
- * The shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react` and `wc`; U2c and U2d run
- * on `wc`, U9 on every shell but `wc` (its rename while editing is web-components-parity-b V7: the
- * rename replaces the draft), U10 on every shell, the other checks on each shell but `wc`.
- * Usage: npm run test:e2e -- shell-fixes-criteria   (env: ONLY=U1,U2,..., DEBUG=1,
- * E2E_SHELL=<host>[,<host>…])
+ * Shell and UI checks (decisions 118, 119, 181, 191). U2c and U2d run on `wc`, U10 and U11 on every shell, U9
+ * on every shell but `wc` (there a rename replaces the draft: web-components-parity-b V7), the others
+ * on each shell but `wc`.
  */
+import { join } from "node:path";
 import {
+  BASE_URL,
+  BUILDS,
   cardHash,
   consoleCheck,
   DEVICE_KEY,
@@ -23,16 +15,17 @@ import {
   launch,
   openStage,
   reloadStage,
-  V3_KEY,
   waitStage,
   J,
-  registryCall,
+  call,
+  serveBuild,
+  until,
 } from "./lib.mjs";
 import { host, shellHosts } from "./hosts.mjs";
+import { contractFake } from "./fake.mjs";
+import { cardNode, seedOf } from "./seed.mjs";
 
 const R = createReporter("shell-fixes-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 /** The shells of this run: E2E_SHELL, else `react` and `wc` (test/e2e/hosts.mjs). */
 const SHELLS = shellHosts();
 /** The shells other than `wc`: the U checks run on each (`window.__chlorofil`). */
@@ -47,37 +40,17 @@ const ID = {
   c: "a0000000-0000-4000-8000-000000000005",
 };
 
-/** A stored card. */
-const node = (id, title, children = [], fields = {}) => ({
-  id,
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...fields,
-});
-
 /**
  * Root: 1 A (holding 1.1 B and 1.2 a probe, both icons on A's tile), 2 Still (`canResize` off,
  * holding 2.1 C), all from storage.
  */
-const SEED = J({
-  tree: node(
-    "root",
-    "Workspace",
-    [
-      node(ID.a, "A", [
-        node(ID.b, "B"),
-        node(ID.probe, "Probe", [], { type: "dev-probe", data: { count: 0 } }),
-      ]),
-      node(ID.still, "Still", [node(ID.c, "C")], { capabilities: { canResize: false } }),
-    ],
-    { capabilities: { canDelete: false, canResize: false, canMove: false } },
-  ),
-  ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
-});
+const SEED = seedOf([
+  cardNode(ID.a, "A", [
+    cardNode(ID.b, "B"),
+    cardNode(ID.probe, "Probe", [], { type: "dev-probe", data: { count: 0 } }),
+  ]),
+  cardNode(ID.still, "Still", [cardNode(ID.c, "C")], { capabilities: { canResize: false } }),
+]);
 
 const tileSel = (id) => `main article[data-chlorofil-card="${id}"]`;
 const iconSel = (id) => `main button[data-chlorofil-card="${id}"]`;
@@ -85,28 +58,13 @@ const BODY = "main div.bg-chlorofil-desktop";
 
 /** Runs check `id` in a fresh stage context on each shell of `NATIVE`. */
 async function block(id, opts, body) {
-  if (!want(id)) return;
-  for (const { path } of NATIVE) {
-    let c;
-    try {
-      c = await openStage(browser, {
-        seeds: { [V3_KEY]: SEED },
-        consoleLog: log,
-        ...(path ? { hash: path } : {}),
-        ...opts,
-      });
-      await c.page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-      await body(c);
-    } catch (e) {
-      R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-      if (process.env.DEBUG) console.log(e);
-    } finally {
-      await c?.context.close().catch(() => {});
-    }
-  }
+  for (const { path } of NATIVE)
+    await R.block(
+      id,
+      () => openStage(browser, { seed: SEED, consoleLog: log, hash: path, ...opts }),
+      body,
+    );
 }
-
-const call = registryCall({ key: null, code: true, argsDefault: false });
 
 /** The stage body's running animation name and its classes. */
 const bodyMotion = (page) =>
@@ -241,19 +199,14 @@ await block("U2", {}, async ({ page }) => {
 });
 
 /**
- * Serves the host entry `pattern` mounting with `chrome`: the React host's mount call or another
- * host's `chromeAsked()` rewritten. An entry with neither is served as a module that throws.
+ * Serves the host entry `pattern` mounting with `chrome`: its `optionsAsked()` call rewritten. An
+ * entry without one is served as a module that throws.
  */
 const routeChrome = (pattern, chrome) => async (context) => {
   await context.route(pattern, async (route) => {
     const resp = await route.fetch();
     const text = await resp.text();
-    const body = text
-      .replace("const chrome = chromeAsked();", `const chrome = ${J(chrome)};`)
-      .replace(
-        "mountChlorofil(container, options)",
-        `mountChlorofil(container, { ...options, chrome: ${J(chrome)} })`,
-      );
+    const body = text.replace("optionsAsked()", `{ ...optionsAsked(), chrome: ${J(chrome)} }`);
     const missed = `throw new Error("routeChrome: no mount text to rewrite");`;
     await route.fulfill({ response: resp, body: body === text ? missed : body });
   });
@@ -267,43 +220,14 @@ const entryOf = (name) =>
  * passed to the mount by a rewrite of the host's mount entry.
  */
 async function opacityBlock(id, { wc = false, chrome } = {}, body) {
-  if (!want(id)) return;
   for (const shell of SHELLS.filter((h) => (h.id === "wc") === wc)) {
-    await opacityRun(id, shell, chrome, body);
-  }
-}
-
-/** One run of `opacityBlock` on `shell` (`{ id, path }`). */
-async function opacityRun(id, shell, chrome, body) {
-  let c;
-  try {
-    c = await openStage(browser, {
-      seeds: { [V3_KEY]: SEED },
-      consoleLog: log,
-      ...(shell.path ? { hash: shell.path } : {}),
-      ...(chrome ? { setup: routeChrome(entryOf(shell.id), chrome) } : {}),
+    const setup = chrome && routeChrome(entryOf(shell.id), chrome);
+    const open = () => openStage(browser, { seed: SEED, consoleLog: log, hash: shell.path, setup });
+    await R.block(id, open, async (c) => {
+      await c.page.locator(`${tileSel(ID.a)}[draggable="true"]`).waitFor({ timeout: 15000 });
+      await frames(c.page, 3);
+      await body(c);
     });
-    await c.page.waitForFunction(
-      (id) => {
-        const roots = [document];
-        for (let i = 0; i < roots.length; i++) {
-          for (const el of roots[i].querySelectorAll("*"))
-            if (el.shadowRoot) roots.push(el.shadowRoot);
-        }
-        return roots.some((r) =>
-          r.querySelector(`article[data-chlorofil-card="${id}"][draggable="true"]`),
-        );
-      },
-      ID.a,
-      { timeout: 15000 },
-    );
-    await frames(c.page, 3);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
   }
 }
 
@@ -560,39 +484,28 @@ await block("U8", {}, async ({ page }) => {
   );
 });
 
-/** `call` on any host's registry: `window.__chlorofil`, else the `wc` element's. */
-const callAny = registryCall({
-  registry:
-    "window.__chlorofil?.registry ?? document.querySelector('chlorofil-workspace')?.commands",
-});
-
 /**
  * Runs check `id` in a fresh stage context on every shell of the run, `wc` too, but the shells
  * `except` names.
  */
 async function everywhere(id, body, except = []) {
-  if (!want(id)) return;
-  for (const shell of SHELLS.filter((s) => !except.includes(s.id))) {
-    let c;
-    try {
-      c = await openStage(browser, {
-        seeds: { [V3_KEY]: SEED },
-        consoleLog: log,
-        ...(shell.path ? { hash: shell.path } : {}),
-      });
-      await c.page.locator(tileSel(ID.a)).waitFor({ state: "visible", timeout: 15000 });
-      await body(c.page, shell.id);
-    } catch (e) {
-      R.record(`${id} setup/flow (${shell.id})`, false, `threw: ${String(e?.message ?? e)}`);
-    } finally {
-      await c?.context.close().catch(() => {});
-    }
+  for (const { id: shell, path } of SHELLS.filter((s) => !except.includes(s.id))) {
+    const open = () => openStage(browser, { seed: SEED, consoleLog: log, hash: path });
+    await R.block(
+      id,
+      open,
+      async ({ page }) => {
+        await page.locator(tileSel(ID.a)).waitFor({ timeout: 15000 });
+        await body(page, shell);
+      },
+      `${id} [${shell}]`,
+    );
   }
 }
 
 /** Card `id`'s stored title, read through the registry. */
 const titleOf = async (page, id) =>
-  (await callAny(page, "workspace.card.get", { cardId: id })).data?.meta?.title ?? null;
+  (await call(page, "workspace.card.get", { cardId: id })).data?.meta?.title ?? null;
 /** Puts tile `id`'s title in edit mode; resolves to its input. */
 async function editTitle(page, id) {
   await page.locator(`${tileSel(id)} [data-tile-title] button`).click();
@@ -606,14 +519,14 @@ await everywhere(
   async (page, shell) => {
     const typed = await editTitle(page, ID.a);
     await typed.fill("My draft");
-    await callAny(page, "workspace.card.rename", { cardId: ID.a, title: "Elsewhere" });
+    await call(page, "workspace.card.rename", { cardId: ID.a, title: "Elsewhere" });
     await frames(page, 4);
     const draft = await typed.inputValue();
     await typed.press("Enter");
     await frames(page, 4);
     const committed = await titleOf(page, ID.a);
     const untouched = await editTitle(page, ID.still);
-    await callAny(page, "workspace.card.rename", { cardId: ID.still, title: "Renamed there" });
+    await call(page, "workspace.card.rename", { cardId: ID.still, title: "Renamed there" });
     await frames(page, 4);
     await untouched.press("Enter");
     await frames(page, 4);
@@ -654,9 +567,68 @@ await everywhere("U10", async (page, shell) => {
   );
 });
 
+/**
+ * U11, on every shell: another client saves new titles for both cards, then the page, which has not
+ * polled, renames both: its save merges and both cards are conflicts.
+ */
+async function conflictCheck() {
+  const ws = "2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b11";
+  const doc = `/workspaces/${ws}/document`;
+  const ids = [ID.a, ID.c];
+  const app = SHELLS.some(({ id }) => id === "react")
+    ? await serveBuild(join(BUILDS, "backend-dev"))
+    : null;
+  const fake = await contractFake();
+  for (const { id: shell, path } of SHELLS) {
+    await fake.start("L0");
+    await fake.seed(ws, JSON.parse(seedOf([cardNode(ID.a, "A"), cardNode(ID.c, "C")])));
+    const url = (shell === "react" ? app.url : BASE_URL + path) + fake.query(ws, { poll: 600 });
+    await R.block(
+      "U11",
+      () => openStage(browser, { url, consoleLog: log }),
+      async ({ page }) => {
+        await call(page, "ui.layout.set", { layout: "classic" });
+        const res = await fake.api("GET", doc);
+        const theirs = await res.json();
+        for (const card of theirs.tree.children) card.title = `Theirs ${card.title}`;
+        await fake.api("PUT", doc, null, theirs, { "If-Match": res.headers.get("ETag") });
+        for (const cardId of ids)
+          await call(page, "workspace.card.rename", { cardId, title: "Mine" });
+        await page.getByRole("button", { name: "2 conflicts", exact: true }).click();
+        const dialog = page.getByRole("dialog", { name: "Changed elsewhere too" });
+        const items = dialog.getByRole("listitem");
+        await items.first().waitFor({ timeout: 3000 });
+        const listed = await items.evaluateAll((els) => els.map((e) => e.ariaLabel));
+        const keep = (name) =>
+          items.first().getByRole("button", { name, exact: true }).press("Enter");
+        await keep("Keep mine");
+        const one = await until(async () => (await items.count()) === 1);
+        await keep("Keep theirs");
+        const closed = await until(async () => (await dialog.count()) === 0);
+        const onStage = await until(() =>
+          page.evaluate(() => window.__e2e.active()?.id === "chlorofil-stage-title"),
+        );
+        const titles = [await titleOf(page, ID.a), await titleOf(page, ID.c)];
+        R.record(
+          `U11 the top bar's "2 conflicts" opens the conflict dialog; Keep mine settles the first, Keep theirs the last: the dialog closes and focus goes to the stage H1 (${shell})`,
+          J(listed) === J(["Theirs A", "Theirs C"]) &&
+            !!one &&
+            !!closed &&
+            !!onStage &&
+            J(titles) === J(["Mine", "Theirs C"]),
+          J({ listed, one, closed, onStage, titles }),
+        );
+      },
+    );
+  }
+  await fake.stop();
+  await app?.close();
+}
+if (R.want("U11")) await conflictCheck();
+
 consoleCheck(
   R,
-  log.filter((l) => !/Download the React DevTools/.test(l.text)),
+  log.filter((l) => !/Download the React DevTools|status of 412/.test(l.text)),
 );
 await browser.close();
 R.finish();

@@ -1,10 +1,7 @@
 /**
- * Layouts of the Web Components shell (spec 03-views §3, decisions 154, 156, 157, 168) in vanilla
- * DOM on shell-common's rules (`layouts.ts`, `selection.ts`), as the React shell draws them: a grid
- * of `<chlorofil-card size="thumbnail">` tiles with leaf cards as rows under it, list rows, a table
- * with inline cell editors, a board of lanes, a calendar month and a timeline; the bulk bar while
- * some of the items are selected; and a reference token's inline tile (`ctx.renderTile`). Every
- * change is a registry call with caller `ui`.
+ * Layouts of the Web Components shell (spec 03-views §3) in vanilla DOM on shell-common's rules,
+ * the bulk bar while some of the items are selected, and a reference token's inline tile
+ * (`ctx.renderTile`). Every change is a registry call with caller `ui`.
  */
 import {
   type CardId,
@@ -144,28 +141,25 @@ export interface LayoutHost {
   readonly registry: CommandRegistry;
   readonly config: ShellConfig;
   readonly iconResolver: IconResolver | undefined;
-  /** The card menu (spec 05-shell §3); none on a card used on its own. */
+  /** None on a card used on its own. */
   readonly actions: CardActions | undefined;
-  /** Drag controller for tile/tab reorder and drop targets; none on a standalone card. */
+  /** None on a standalone card. */
   readonly drag?: DragController | undefined;
   /**
-   * A thumbnail tile of card `id` (`<chlorofil-card size="thumbnail">`); `span` sizes it (decision
-   * 211), `tileGrid` is the grid it is in (its resize handle's; undefined = none).
+   * A thumbnail tile of card `id`; `span` sizes it, `tileGrid` is the grid it is in (its resize
+   * handle's; undefined = none).
    */
   readonly tile: (
     id: CardId,
   ) => HTMLElement & { span: ResolvedTile; tileGrid: TileGrid | undefined };
   /** The card's own grid of child tiles (leaf cards left out) into `el`. */
   readonly grid: (el: HTMLElement) => Disposable;
-  /** Mounts card `id`'s view at `size` into `box`; returns the unmount. */
+  /** Returns the unmount. */
   readonly view: (box: HTMLElement, id: CardId, size: "thumbnail" | "full") => () => void;
-  /**
-   * Card `id`'s icon cell (the child icon of a thumbnail) as an `icons` layout item (decision 209).
-   */
+  /** Card `id`'s icon cell as an `icons` layout item. */
   readonly icon: (id: CardId) => LayoutIconCell;
 }
 
-/** An icon cell of the `icons` layout: its element, its drag state's refresh and its unmount. */
 export interface LayoutIconCell {
   readonly element: HTMLElement;
   readonly refresh: () => void;
@@ -179,7 +173,6 @@ interface Kept {
   readonly offs: readonly (() => void)[];
 }
 
-/** One list or leaf row and how to redraw it. */
 interface Row {
   readonly element: HTMLElement;
   readonly update: (item: LayoutItem, selected: boolean, tabbable: boolean) => void;
@@ -188,17 +181,16 @@ interface Row {
 
 const badgeElement = (item: LayoutItem) => summaryBadgeElement(badgeOf(item.read.summary));
 
-/** The layout item element focused inside `root`, if any: its id. */
+/** The id of the layout item focused inside `root`. */
 function focusedItem(root: HTMLElement): CardId | undefined {
   return focusedItemElement(root)?.getAttribute("data-layout-item") ?? undefined;
 }
 
 /**
- * Renders `spec` for the card `ownerId` into `el` (spec 03-views §3): what `ctx.mountLayout` does
- * in the Web Components shell. Redrawn on every change of the tree, the selection or the card
- * types; rows and tiles keep their elements, and the focused item keeps focus. A grid of the card's
- * own children is its own child grid, except the trash's: its items are not live children (decision
- * 188), so they are tiles of the layout.
+ * What `ctx.mountLayout` does in the Web Components shell. Redrawn on every change of the tree, the
+ * selection or the card types; rows and tiles keep their elements, and the focused item keeps
+ * focus. A grid of the card's own children is its own child grid, except the trash's: its items are
+ * not live children, so they are tiles of the layout.
  */
 export function mountLayout(
   el: HTMLElement,
@@ -241,9 +233,9 @@ export function mountLayout(
     kept.delete(key);
   };
   /**
-   * What is drawn under `key`, made on its first draw (again once a value of `from` changed) and kept
-   * while each draw asks for it, so its focus, draft and mounted tiles stay (spec 03-views §1.2).
-   * `make` gets a function registering what to run when it is dropped.
+   * What is drawn under `key`, made on its first draw (again once a value of `from` changed) and
+   * kept while each draw asks for it, so its focus, draft and mounted tiles stay. `make` gets a
+   * function registering what to run when it is dropped.
    */
   const keep = <T>(
     key: string,
@@ -266,10 +258,7 @@ export function mountLayout(
   const itemEl = (id: CardId) =>
     root.querySelector<HTMLElement>(`[data-layout-item="${CSS.escape(id)}"]`);
 
-  /**
-   * Ctrl/Cmd-click toggles, Shift-click extends (spec 03-views §3.3, decision 201), on any item —
-   * row, tile, board tile, calendar item, timeline bar — before the item sees the click.
-   */
+  /** Ctrl/Cmd-click toggles, Shift-click extends, on any item, before the item sees the click. */
   const onSelectClick = (event: MouseEvent) => {
     if (!(event.ctrlKey || event.metaKey || event.shiftKey)) return;
     const id = layoutItemAt(event.composedPath(), root, ordered);
@@ -279,7 +268,7 @@ export function mountLayout(
   };
   root.addEventListener("click", onSelectClick, { capture: true });
 
-  /** ↑/↓ move, Shift+↑/↓ extend, Space toggles, Enter opens, Escape clears; true = handled. */
+  /** Returns true when the key was handled. */
   const onItemKey = (event: KeyboardEvent, id: CardId): boolean => {
     if (event.target !== event.currentTarget) return false;
     const outcome = selection.key(ordered, id, event);
@@ -301,9 +290,8 @@ export function mountLayout(
   };
 
   /**
-   * A list or leaf row: icon, title (Open), badge, a query match's location, a bin item's facts
-   * (decision 198), summary line or a leaf's thumbnail view, `⋮` (bound as the row card's menu
-   * button, the anchor of a `ui.cardMenu.open` no entry point asked for).
+   * A list or leaf row. Its `⋮` is bound as the row card's menu button, the anchor of a menu no
+   * entry point asked for.
    */
   const makeRow = (id: CardId): Row => {
     const element = h("div", {
@@ -417,10 +405,7 @@ export function mountLayout(
 
   const tileOf = (id: CardId) => keep(`tile:${id}`, () => host.tile(id));
 
-  /**
-   * A bin item's tile with its facts as a caption under it, the full text its tooltip (decision
-   * 198).
-   */
+  /** A bin item's tile with its facts as a caption under it, the full text its tooltip. */
   const binTileOf = (item: LayoutItem) => {
     const entry = keep(`bin:${item.id}`, () => ({
       box: h("div", { "data-bin-tile": item.id, class: "flex min-w-0 flex-col gap-1" }),
@@ -436,10 +421,7 @@ export function mountLayout(
     return entry.box;
   };
 
-  /**
-   * The `grid` layout: tiles (the card's own grid for its children; a bin's items captioned with
-   * their facts), leaf rows under them.
-   */
+  /** Tiles (`own`: the card's own grid for its children), leaf rows under them. */
   const drawGrid = (
     state: WorkspaceState,
     items: readonly LayoutItem[],
@@ -503,9 +485,8 @@ export function mountLayout(
   };
 
   /**
-   * The `canvas` layout (decisions 254–256): each tile in its frame at its cell, with its move
-   * handle where it can be moved (shell-common `canvas.ts`), the frames kept by card; leaf rows
-   * under it.
+   * The `canvas` layout: each tile in its frame at its cell, with its move handle where it can be
+   * moved, the frames kept by card; leaf rows under it.
    */
   const drawCanvas = (state: WorkspaceState, items: readonly LayoutItem[]) => {
     const frame = keep("canvas", (onDrop) => {
@@ -541,9 +522,9 @@ export function mountLayout(
   };
 
   /**
-   * The `icons` layout (decision 209): every item an icon cell, its Open button the layout item
-   * (`data-layout-item`, so `draw` focuses it again and a reveal finds it), kept while its card,
-   * summary and the docked card are unchanged.
+   * The `icons` layout: every item an icon cell, its Open button the layout item (so `draw` focuses
+   * it again and a reveal finds it), kept while its card, summary and the docked card are
+   * unchanged.
    */
   const drawIcons = (state: WorkspaceState, items: readonly LayoutItem[], group: string) => {
     const box = keep(`icons:${group}`, () =>
@@ -669,7 +650,6 @@ export function mountLayout(
     return input.element;
   };
 
-  /** The `table` layout (spec 03-views §3.1, §3.2). */
   const drawTable = (
     state: WorkspaceState,
     items: readonly LayoutItem[],
@@ -732,7 +712,7 @@ export function mountLayout(
     return table;
   };
 
-  /** A lane or day as a drop target calling `dropAction` with `value` (spec 03-views §3.2). */
+  /** A lane or day as a drop target calling `dropAction` with `value`. */
   const dropTarget = (target: HTMLElement, value: JsonValue) => {
     const idOf = (event: DragEvent) => carriedCard(event, dragged);
     target.addEventListener(
@@ -771,7 +751,6 @@ export function mountLayout(
     );
   };
 
-  /** The `board` layout: a lane per value, the tiles in it (spec 03-views §3.1). */
   const drawBoard = (state: WorkspaceState, items: readonly LayoutItem[]) => {
     const board = keep("board", () => {
       const made = h("div", { "data-layout-board": "", class: boardLanesClass });
@@ -820,10 +799,7 @@ export function mountLayout(
     return board;
   };
 
-  /**
-   * The `calendar` layout: the weekday header row, then the month, each card on its day, three a
-   * day then "+N more", today's date filled (spec 03-views §3.1).
-   */
+  /** Each card on its day, three a day then "+N more". */
   const drawCalendar = (state: WorkspaceState, items: readonly LayoutItem[]) => {
     const { selected } = selectionNow();
     const view = calendarMonth(
@@ -930,7 +906,6 @@ export function mountLayout(
     return calendar;
   };
 
-  /** The `timeline` layout: a bar per card from its start to its end (spec 03-views §3.1). */
   const drawTimeline = (state: WorkspaceState, items: readonly LayoutItem[]) => {
     const { selected } = selectionNow();
     const line = timeline(state, items, options?.start, options?.end);
@@ -975,9 +950,7 @@ export function mountLayout(
     );
   };
 
-  /**
-   * The bulk bar (spec 03-views §3.3): the count and the bulk items, while some items are selected.
-   */
+  /** The count and the bulk items, while some items are selected. */
   const drawBar = (state: WorkspaceState) => {
     const ids = selectionNow().selected;
     if (ids.length === 0) {
@@ -1145,15 +1118,14 @@ interface CellShown {
   readonly onCommit: (value: JsonValue | undefined) => void;
 }
 
-/** A table cell's inline editor and how to redraw it. */
 interface CellInput {
   readonly element: HTMLElement;
   readonly update: (shown: CellShown) => void;
 }
 
 /**
- * A table cell's inline editor (spec 03-views §3.2): commits a changed value only. An update keeps
- * the draft being typed; a blur while `drawing` (the layout moving the cell) does not commit it.
+ * A table cell's inline editor: commits a changed value only. An update keeps the draft being
+ * typed; a blur while `drawing` (the layout moving the cell) does not commit it.
  */
 function cellInput(editor: CellEditor, drawing: () => boolean): CellInput {
   let now: CellShown = { value: undefined, label: "", onCommit: () => undefined };
@@ -1232,9 +1204,9 @@ function cellInput(editor: CellEditor, drawing: () => boolean): CellInput {
 }
 
 /**
- * A reference token's inline tile (spec 03-views §1.6, decision 168), what `ctx.renderTile`
- * renders: the target's type icon and live title in a shell frame, a button focusing it; a target
- * in a bin, gone or without a grant shows that state. Redrawn while the store changes.
+ * A reference token's inline tile (spec 03-views §1.6), what `ctx.renderTile` renders: a button
+ * focusing the target; a target in a bin, gone or without a grant shows that state. Redrawn while
+ * the store changes.
  */
 export function inlineTileInto(
   el: HTMLElement,

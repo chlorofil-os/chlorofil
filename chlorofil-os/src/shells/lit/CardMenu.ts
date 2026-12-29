@@ -1,12 +1,8 @@
 /**
- * The card menu (spec 05-shell §3.1, §4.10; 10-shell-conformance §3.5 `#chlorofil-card-menu`),
- * `<chlorofil-lit-card-menu>`, as the Solid shell's `CardMenu` and toolbar.ts `useCardMenu`:
- * drawn while the card menu's controller has a request (the workspace keys it per request), its
- * entries the shared model's (`cardMenuModel`: the card's items, or the bulk menu of a selection
- * it heads), re-read on every workspace, tool list and watch change. Under its `⋮` end-aligned, or
- * at the pointer; on Up from the `⋮` focus starts on the last item. Closing without a choice
- * returns focus to the opener, else the stage heading. The request is taken once, when the
- * element connects: closing clears it before focus returns and the chosen item runs.
+ * The card menu (spec 05-shell §3), or the bulk menu of a selection the card heads. Closing without
+ * a choice returns focus to the opener, else the stage heading. The request is taken once, as the
+ * element connects (the workspace keys the menu per request): closing clears it before focus
+ * returns and the chosen item runs.
  */
 import { nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import type { WorkspaceState } from "@/core";

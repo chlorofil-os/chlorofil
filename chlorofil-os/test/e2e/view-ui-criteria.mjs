@@ -1,49 +1,38 @@
 /**
- * View UI provisions (plan decision 195): `ctx.confirm`, `ctx.pick`, page holds and themed
- * tooltips (spec 03-views §1.7, 05-shell §1.5, §6.4), in both shells: the React shell on `/` and
- * `<chlorofil-workspace>` on test/e2e/fixtures/host/elements.html. The dev `probe` card's full view
- * (test/e2e/fixtures/host/probe.ts) makes the `ctx` calls from its buttons and writes the answers to
- * `[data-probe="prompt-result"]`. IDs: V<n>.<shell>, shell `app` (React) or the host name; the
- * shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react` and `wc`.
- * V1 confirm resolves true / false; V2 pick returns the chosen value / null on Escape; V3 a hold
- * (view and mount) shows the indicator and cancels `beforeunload`, release and unmount remove
- * both; V4 a `data-chlorofil-tip` element in the card view and a shell icon button show the
- * themed tooltip on hover and keyboard focus.
- * Usage: npm run test:e2e -- view-ui-criteria   (env: ONLY=V1,V2,V3,V4, DEBUG=1, E2E_SHELL=<host>[,<host>…])
+ * `ctx.confirm`, `ctx.pick`, page holds and themed tooltips (decision 195; spec 03-views §1.7,
+ * 05-shell §1.5, §6.4), through the buttons of the dev `probe` card
+ * (test/e2e/fixtures/host/probe.ts).
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
   launch,
   J,
   untilWith,
+  openStage,
+  call,
+  createTitled,
+  focus,
 } from "./lib.mjs";
 import { shellHosts } from "./hosts.mjs";
 
 const R = createReporter("view-ui-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 /**
  * The shells of `shellHosts()` (E2E_SHELL, else `react` and `wc`) by check-id name (`react` is
- * `app`): host page path, the registry expression and the mount's `hold(reason)` owner (the
- * element on `wc`, `window.__chlorofil.mount` elsewhere).
+ * `app`): host page path and the mount's `hold(reason)` owner (the element on `wc`,
+ * `window.__chlorofil.mount` elsewhere).
  */
 const SHELLS = Object.fromEntries(
   shellHosts().map(({ id, path }) => [
     id === "react" ? "app" : id,
-    id === "wc"
-      ? {
-          path,
-          registry: 'document.querySelector("chlorofil-workspace").commands',
-          mount: 'document.querySelector("chlorofil-workspace")',
-        }
-      : { path, registry: "window.__chlorofil.registry", mount: "window.__chlorofil.mount" },
+    {
+      path,
+      mount:
+        id === "wc" ? 'document.querySelector("chlorofil-workspace")' : "window.__chlorofil.mount",
+    },
   ]),
 );
-
 const log = [];
 const browser = await launch();
 
@@ -51,61 +40,21 @@ const until = untilWith({ timeout: 3000, step: 25, swallow: false });
 
 /** A fresh context on `shell`'s page with empty storage and the probe on the stage. */
 async function open(shell) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await context.addInitScript(() => {
-    if (window.name === "__viewui_cleared__") return;
-    localStorage.clear();
-    window.name = "__viewui_cleared__";
+  const opened = await openStage(browser, {
+    hash: SHELLS[shell].path,
+    viewport: { width: 1280, height: 900 },
+    consoleLog: log,
+    tag: shell,
   });
-  const page = await context.newPage();
-  captureConsole(page, log, `[${shell}] `);
-  await page.goto(new URL(SHELLS[shell].path, BASE_URL).href, { waitUntil: "load" });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await page.waitForFunction(
-    (w) => {
-      try {
-        return !!(0, eval)(w);
-      } catch {
-        return false;
-      }
-    },
-    SHELLS[shell].registry,
-    { timeout: 15000 },
-  );
-  const id = await page.evaluate(async (w) => {
-    const registry = (0, eval)(w);
-    const made = await registry.callTool(
-      "workspace.card.create",
-      { parentId: "root", type: "dev-probe", title: "Probe" },
-      "ui",
-    );
-    const cardId = made.structuredContent.id;
-    await registry.callTool("workspace.nav.focus", { cardId }, "ui");
-    return cardId;
-  }, SHELLS[shell].registry);
-  await page.locator(`main[data-chlorofil-card="${id}"]`).waitFor({ timeout: 5000 });
+  const { page } = opened;
+  const id = await createTitled(page, "root", "Probe", "dev-probe");
+  await focus(page, id);
   await probe(page, "confirm").waitFor({ timeout: 5000 });
   await frames(page, 2);
-  return { context, page, id };
+  return { ...opened, id };
 }
 
-async function block(id, shell, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(shell);
-    await body(c);
-  } catch (e) {
-    R.record(
-      `${id}.${shell} setup/flow`,
-      false,
-      `threw: ${String(e?.message ?? e).split("\n")[0]}`,
-    );
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const block = (id, shell, body) => R.block(id, () => open(shell), body, `${id}.${shell}`);
 
 const probe = (page, name) => page.locator(`[data-probe="${name}"]`).first();
 const result = (page) => probe(page, "prompt-result").textContent();
@@ -274,6 +223,9 @@ for (const shell of Object.keys(SHELLS)) {
     const held = {
       banner: await bannerText(page),
       role: await holdBanner(page).getAttribute("role"),
+      underBar: await holdBanner(page).evaluate((el) =>
+        (el.assignedSlot ?? el).previousElementSibling?.matches("main > header"),
+      ),
       unload: await unloadCancelled(page),
     };
     await page.evaluate((m) => {
@@ -293,20 +245,18 @@ for (const shell of Object.keys(SHELLS)) {
     const afterRelease = await unloadCancelled(page);
     await probe(page, "hold").click();
     await holdBanner(page).waitFor({ timeout: 3000 });
-    await page.evaluate(
-      ([w]) => (0, eval)(w).callTool("workspace.nav.focus", { cardId: "root" }, "ui"),
-      [SHELLS[shell].registry],
-    );
+    await call(page, "workspace.nav.focus", { cardId: "root" });
     const unmounted = await until(async () => !(await holdBanner(page).isVisible()));
     const afterUnmount = await unloadCancelled(page);
     await R.check(
-      `V3.${shell} holds: ctx.holdPage shows its reason in the shell's status strip and cancels beforeunload; with a mount hold "+1 more"; release and the view's unmount remove both`,
+      `V3.${shell} holds: ctx.holdPage shows its reason in the shell's status strip under the stage title bar and cancels beforeunload; with a mount hold "+1 more"; release and the view's unmount remove both`,
       () => ({
         ok:
           before.banner === "" &&
           !before.unload &&
           held.banner === "Probe upload running — keep this tab open" &&
           held.role === "status" &&
+          held.underBar === true &&
           held.unload &&
           two === "Mount upload (+1 more)" &&
           mountOnly === "Mount upload" &&

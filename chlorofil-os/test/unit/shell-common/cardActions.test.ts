@@ -28,7 +28,7 @@ import { createCardMenuController } from "@/shell-common/menuController";
 import { runRecommended } from "@/shell-common/recommended";
 import { shellConfigOf } from "@/shell-common/strings";
 import { registerShareTools } from "@/shell-common/tools/shareTools";
-import { build, harness, registerTestTypes } from "../core/fixtures";
+import { build, harness, registerTestTypes, VIEW } from "../core/fixtures";
 import { flush } from "./fixtures";
 
 registerTestTypes();
@@ -280,7 +280,6 @@ describe("card actions controller", () => {
       type: "link",
       data: { target: { ref } },
     });
-    const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
     let unregister: () => void = () => undefined;
     beforeAll(() => {
       unregister = registerCardType({

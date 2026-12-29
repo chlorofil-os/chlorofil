@@ -1,19 +1,11 @@
 /**
- * The one element that owns a card view's container (spec 03-views §1), `<chlorofil-lit-view>`,
- * as the Solid shell's `CardView`: resolves the view (its type's, worded, or the Unknown type /
- * Invalid data notice; a lazy one shows the DS skeleton meanwhile, `LazyView`; at full size invalid
- * data is shell-common's `invalidDataView`, mounted as the card's view), runs the shared mount loop
- * (`mountCardView`) on its box after the box has rendered, and shows "This card failed to render"
- * with Reload card when it throws (rule 5). The layouts a view mounts (`ctx.mountLayout`) and its
- * child icons (`ctx.mountChildIcons`) are the template functions `layout` and `icons`, moved into
- * the elements the view handed over (element.ts `movedInto`), as are its reference tokens' inline
- * tiles (`ctx.renderTile`, `<chlorofil-lit-inline-tile>`); its runtime fields form
- * (`ctx.mountFields`) is FieldsForm.ts `fieldsFormInto`'s. Full size with `recommended`: the type's
- * recommended actions (DS §3.9), centred under an empty card, else a dismissable strip above it.
- * The view's `ctx.confirm` and `ctx.pick` (spec 03-views §1.7, decision 195) are the mount's open
- * prompts (shell-common/viewPrompts.ts), drawn as the shell's confirmation and a popup menu of
- * `menuitemradio` items under the anchor. A move keeps the view mounted: the
- * stop on a disconnect waits a microtask and is dropped when the element is connected again.
+ * The one element that owns a card view's container (spec 03-views §1): it resolves the view or the
+ * notice in its place, runs the shared mount loop on its box, and shows "This card failed to
+ * render" when the view throws. What the view mounts through its context (`layout` and `icons` are
+ * the parent's templates) is moved into the elements it handed over (element.ts `movedInto`). Full
+ * size with `recommended`: the type's recommended actions, centred under an empty card, else a
+ * dismissable strip above it. A move in the page keeps the view mounted: the stop on a disconnect
+ * waits a microtask and is dropped when the element is connected again.
  */
 import {
   html,
@@ -59,7 +51,7 @@ import { CardTypesRevision } from "./reactive";
 import type { LitShell } from "./shell";
 import { LazyView } from "./views";
 
-/** Whether two view sources show the same thing (the Solid shell's memo equality). */
+/** Whether two view sources show the same thing. */
 function sameSource(a: ViewSource<HostSize>, b: ViewSource<HostSize>): boolean {
   if (a === b) return true;
   if (a.kind === "view" && b.kind === "view") return a.lazy === b.lazy;
@@ -232,7 +224,10 @@ export class LitCardView extends ShellElement {
     this.mounted = { box, id, view, stop };
   }
 
-  /** The invalid-data view of the current invalid source, made once per source. */
+  /**
+   * The invalid-data view of the current source, made once per source so that a render does not
+   * mount it anew.
+   */
   private get invalidView(): CardView<ContextBySize[HostSize]> | undefined {
     const source = this.source;
     if (source?.kind !== "invalid" || this.size !== "full") return undefined;

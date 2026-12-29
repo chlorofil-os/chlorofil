@@ -1,9 +1,7 @@
 <script setup lang="ts">
 /**
- * The `table` layout (spec 03-views §3.1, §3.2), as the React shell's `LayoutTable`: a
- * multi-selectable `grid` (`data-layout-table`) named by the layout's owner; a header button per
- * column (`data-column`, `aria-sort`) cycles its sort ascending, descending, then the source's
- * order (layouts.ts `useTableSort`); a `TableRow` per item.
+ * The `table` layout (spec 03-views §3.1, §3.2): a multi-selectable `grid` named by the layout's
+ * owner, with a header button per column that cycles its sort.
  */
 import { computed, type PropType } from "vue";
 import type { WorkspaceState } from "@/core";

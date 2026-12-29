@@ -1,12 +1,7 @@
 /**
- * The command registry's confirmation dialog in the Web Components shell (spec 07-commands §4), the
- * confirm handler of a booted workspace: what an assistant turn or an app card asks to run (and
- * an app card's `ui/open-link`, spec 02-card-types §5.2) waits for it. Wording from
- * shell-common/confirm.ts, as the React shell's: tool title, caller, target card and, behind a
- * "Details" disclosure, the arguments as JSON (strings cut at 200 characters, "Show all"). A native
- * modal `<dialog>`; Cancel is the default button, and closing it any other way declines. The queue
- * (one at a time, a newer request declines the open one) is the dialog queue's controller's
- * (shell-common/dialogController.ts); this draws its open request.
+ * The command registry's confirmation dialog in the Web Components shell (spec 07-commands §4). The
+ * queue (one at a time, a newer request declines the open one) is the dialog queue's controller's;
+ * this draws its open request.
  */
 import { type ConfirmAnswer, type ConfirmRequest, selectNode, type WorkspaceStore } from "@/core";
 import { cn } from "@/lib/cn";
@@ -18,8 +13,7 @@ import { showDialog, textButton } from "@/shell-common/dialog";
 import { h } from "@/shell-common/dom";
 
 /**
- * Opens the dialog of `request` in `host` (the shell's frame); Cancel, Allow, Escape and the
- * dialog's cancel call `answer`, which the dialog queue's controller takes, closing the dialog
+ * Cancel is the default button, and closing the dialog any other way declines. `answer` closes it
  * through `close`.
  */
 export function openToolConfirm(

@@ -6,14 +6,13 @@ import { type ConfirmText, confirmText } from "./confirm";
 import type { ShellContext } from "./controller";
 import { numberShown } from "./strings";
 
-/** A text button's classes (DS §2.9). */
+/** A text button's classes. */
 export function textButton(variant: keyof typeof buttonVariant = "secondary", extra?: string) {
   return cn(buttonBase, buttonVariant[variant], extra);
 }
 
 /**
- * The registry confirmation's wording (spec 07-commands §4): the target card's number only where
- * the shell shows it.
+ * The registry confirmation's wording, with the target card's number only where the shell shows it.
  */
 export function toolConfirmText(
   { store, config }: Pick<ShellContext, "store" | "config">,

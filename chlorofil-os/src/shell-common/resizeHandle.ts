@@ -1,12 +1,10 @@
 /**
- * Resize handles (spec 05-shell §1.4 the dock, §2.3 the navigation panel; decisions 123, 206, 239):
- * one behaviour every shell attaches to a `separator` on a frame's edge. On a `left` or `right`
- * edge it resizes the frame's width, on the `top` edge (the bottom dock) its height; "width" below
- * is that size. A pointer drag previews through `draft` and saves once on release (a press without
- * a move saves nothing; a cancelled drag saves nothing); the arrows across the edge move it by
- * `RESIZE_STEP` (Shift: `RESIZE_BIG_STEP`), Home and End go to the smallest and largest, a double
- * click back to the first size. Every save is one `commit` with the size rounded and held to the
- * range.
+ * Resize handles of the docks and the navigation panel (spec 05-shell §1.4, §2.3): one behaviour
+ * every shell attaches to a `separator` on a frame's edge. On the `top` edge (the bottom dock) it
+ * resizes the height; "width" below is that size. A pointer drag previews through `draft` and saves
+ * once on release (a press without a move, or a cancelled drag, saves nothing); the arrows across
+ * the edge step it, Home and End go to the smallest and largest, a double click back to the first
+ * size.
  */
 import { listen } from "@/lib/dom";
 
@@ -34,17 +32,11 @@ const EDGE_KEYS: Record<ResizeEdge, { readonly grow: string; readonly shrink: st
 /** What a handle resizes and how it reports. */
 interface ResizeHandleOptions {
   readonly range: WidthRange;
-  /**
-   * The frame edge the handle sits on: `left` (the side dock) widens as it moves left, `right`
-   * (the navigation panel) as it moves right, `top` (the bottom dock) heightens as it moves up;
-   * the arrow keys follow the edge.
-   */
   readonly edge: ResizeEdge;
   /** The stored width, the base of the arrow keys. */
   readonly width: () => number;
   /** A drag's preview width, or null when the drag ends. */
   readonly draft: (width: number | null) => void;
-  /** Saves a width. */
   readonly commit: (width: number) => void;
 }
 
@@ -55,7 +47,6 @@ function clampToRange(range: WidthRange, width: number): number {
 
 /**
  * The width the arrow, Home or End key `key` asks for from `width`; undefined for any other key.
- * Shift takes the larger step.
  */
 export function resizeKeyWidth(
   key: string,
@@ -74,8 +65,8 @@ export function resizeKeyWidth(
 }
 
 /**
- * Wires `handle` (a child of the frame it resizes, or slotted into one) for pointer, key and
- * double-click resizing; returns the function that removes the listeners. A drag starts from the frame's shown size.
+ * Wires `handle` (a child of the frame it resizes, or slotted into one); returns the function that
+ * removes the listeners. A drag starts from the frame's shown size.
  */
 export function attachResizeHandle(handle: HTMLElement, options: ResizeHandleOptions): () => void {
   const { range, edge } = options;

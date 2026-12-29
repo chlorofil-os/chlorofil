@@ -1,12 +1,7 @@
 /**
- * The Svelte shell's reactive reads (decision 222), on the Svelte binding (decision 233):
- * a value that changes through a subscription as an object whose `current` is reactive in a
- * template, `$derived` or `$effect` (Svelte's `fromStore` over the store contract): the workspace
- * store through a memoised selector, a core `Value`, the card type registry's revision and the
- * tool list's; and `watch` / `watchPre`, which run their callback when a reactive source changes
- * (by `===`), not for its value at the call unless `immediate`, outside the effect's tracking:
- * `watch` after Svelte has rendered the change, `watchPre` before. They must run while a component
- * initialises.
+ * The Svelte shell's reactive reads: a value that changes through a subscription as an object whose
+ * `current` is reactive in a template, `$derived` or `$effect`. All of them must run while a
+ * component initialises.
  */
 import { untrack } from "svelte";
 import { fromStore } from "svelte/store";
@@ -23,7 +18,6 @@ import {
 import { workspaceReadable } from "@/bindings/svelte";
 import { changeGate } from "@/shell-common/changeGate";
 
-/** A reactive value: `current` is read in a template, `$derived` or `$effect`. */
 export interface Current<T> {
   readonly current: T;
 }
@@ -84,7 +78,10 @@ export function toolsCurrent(registry: CommandRegistry): Current<number> {
   );
 }
 
-/** Runs `run` after Svelte has rendered a change of `source` (and at once with `immediate`). */
+/**
+ * Runs `run` after Svelte has rendered a change of `source` (by `===`), and at once with
+ * `immediate`; what `run` reads is not tracked.
+ */
 export function watch<T>(
   source: () => T,
   run: (next: T, previous: T | undefined) => void,
@@ -97,7 +94,7 @@ export function watch<T>(
   });
 }
 
-/** Runs `run` before Svelte renders a change of `source` (and at once with `immediate`). */
+/** As `watch`, but before Svelte renders the change. */
 export function watchPre<T>(
   source: () => T,
   run: (next: T, previous: T | undefined) => void,

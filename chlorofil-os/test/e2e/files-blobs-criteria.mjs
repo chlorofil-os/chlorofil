@@ -1,47 +1,32 @@
 /**
- * Phase 13d — files (plan decisions 164, 167). Exit criteria of
- * plan phase 13d. IDs: C<n> = exit criterion n; W1, W2 and
- * W3 repeat 1, 2 and 3 in the Web Components shell; C5 (React) and W5 (Web Components) are the
- * file row's card-menu Download (decision 199); D200 = decision 200 (orphaned blobs). The unit side
- * is test/unit/core/{blobs,fileResult,query,commandEntries}.test.ts (in `npm run check`).
- *
- * C1 and C2b run the backend variant built in development mode (test/e2e/out/builds/backend-dev)
- * against the contract fake (contract/fake/server.mjs on a free port): C1 at L0–L3 + L5 with
- * `--max-blob-bytes 2048` (and, with `workspaces`, a second workspace whose expired trash item
- * holds a blob), D200 at the same levels (Replace, then the undo history's cap), C2b without L5.
- * C2/W2 and C3/W3 run on the dev server: the React shell at `/` and `<chlorofil-workspace>` at
- * test/e2e/fixtures/host/elements.html, local storage (no blob store). W1 repeats C1 in the Web
- * Components shell (elements.html with `?backend=`) against the fake at L5 with the same limit, and
- * adds Replace (`ctx.blobs.upload` from the full view). C5 runs the backend-dev build and W5
- * elements.html with `?backend=` against the fake at L5, a seeded workspace holding a file card.
- * Tool calls go through the page's registry as `ui` or `assistant`.
- * Usage: npm run test:e2e -- files-blobs-criteria   (env: ONLY=C1,W2,..., DEBUG=1)
+ * Files (plan phase 13d; decisions 164, 167, 199, 200). Without a blob store: the dev server. With
+ * one: the contract fake at L5 with `--max-blob-bytes`, the backend-dev build for React (C1, C2b, C5,
+ * D200) and the host page with `?backend=` for Web Components (W1, W5).
  */
-import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  BASE_URL,
   BUILDS,
-  REPO,
-  captureConsole,
   consoleCheck,
   createReporter,
-  frames,
   launch,
   J,
   sleep,
   until,
-  freePort,
   serveBuild,
+  openStage,
+  registryReady,
+  call,
+  create,
+  getCard as get,
+  check,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";
+import { cardNode, rootNode } from "./seed.mjs";
+import { contractFake } from "./fake.mjs";
 
 const R = createReporter("files-blobs-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
-const WC_PAGE = hostPage("wc");
-const FAKE = join(REPO, "contract", "fake", "server.mjs");
+const { want } = R;
 const DIST = join(BUILDS, "backend-dev");
 const WS = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4d13";
 const WS_NO_BLOBS = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4d14";
@@ -56,55 +41,13 @@ const MAX_BLOB = 2048;
 const log = [];
 const browser = await launch();
 
-/** In-page: the registry of either shell (`window.__fxfb.registry()`). */
-const PAGE_HELPERS = () => {
-  const registry = () =>
-    window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
-  window.__fxfb = { registry };
-};
-
-/** A tool call as `caller`: `{ isError, code, text, data, file }` (`file` without its bytes). */
-const call = (page, name, args = {}, caller = "ui") =>
-  page.evaluate(
-    async ([n, a, c]) => {
-      const r = await window.__fxfb.registry().callTool(n, a, c);
-      const s = r.structuredContent ?? null;
-      return {
-        isError: !!r.isError,
-        code: r.isError ? (s?.code ?? null) : null,
-        text: r.content[0]?.text ?? "",
-        data: s,
-        file: r.file ? { name: r.file.name, mime: r.file.mime, text: r.file.text ?? null } : null,
-      };
-    },
-    [name, args, caller],
-  );
-
-/** `checkCall` as `ui`: true or the refusal code. */
-const check = (page, name, args) =>
-  page.evaluate(
-    ([n, a]) => {
-      const r = window.__fxfb.registry().checkCall(n, a, "ui");
-      return r === true ? true : r.code;
-    },
-    [name, args],
-  );
-
 const uiTools = (page) =>
   page.evaluate(() =>
-    window.__fxfb
+    window.__e2e
       .registry()
       .listTools("ui")
       .map((t) => t.name),
   );
-
-async function create(page, parentId, type, extra = {}) {
-  const r = await call(page, "workspace.card.create", { parentId, type, ...extra });
-  if (r.isError) throw new Error(`create ${type}: ${r.text}`);
-  return r.data.id;
-}
-
-const get = async (page, id) => (await call(page, "workspace.card.get", { cardId: id })).data;
 
 /** The ids of the `file` cards (outline order). */
 const fileIds = async (page) =>
@@ -136,39 +79,15 @@ async function downloadOf(page, run, timeout = 5000) {
   return { name: download.suggestedFilename(), bytes: readFileSync(path) };
 }
 
-let pageN = 0;
-
-/** A fresh context on `react` (`/`) or `wc` (elements.html) with empty storage. */
-async function openShell(kind) {
-  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await context.addInitScript(() => {
-    if (window.name === "__fxfb_cleared__") return;
-    localStorage.clear();
-    window.name = "__fxfb_cleared__";
+const openShell = (kind) =>
+  openStage(browser, {
+    hash: hostPage(kind),
+    viewport: { width: 1400, height: 900 },
+    consoleLog: log,
+    tag: kind,
   });
-  await context.addInitScript(PAGE_HELPERS);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${kind}${++pageN}] `);
-  await page.goto(kind === "wc" ? `${BASE_URL}${WC_PAGE}` : BASE_URL, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__fxfb?.registry(), null, { timeout: 15000 });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await frames(page, 2);
-  return { context, page };
-}
 
-async function block(id, kind, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await openShell(kind);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const block = (id, kind, body) => R.block(id, () => openShell(kind), body);
 
 for (const [id, kind] of [
   ["C2", "react"],
@@ -177,7 +96,7 @@ for (const [id, kind] of [
   await block(id, kind, async ({ page }) => {
     const offered = await page.evaluate(async () => {
       const { addChoices } = await import("/src/shell-common/controls.ts");
-      const registry = window.__fxfb.registry();
+      const registry = window.__e2e.registry();
       const root = await registry.callTool("workspace.card.get", { cardId: "root" }, "ui");
       const type = root.structuredContent?.meta?.type;
       if (!type) return null;
@@ -312,105 +231,45 @@ for (const [id, kind] of [
 
 /* ============================================================ C1, D200, C2b against the fake */
 
-let fake = null;
-let fakeLog = [];
-let fakeUrl = "";
+const fake = await contractFake();
 
-/**
- * Starts the contract fake at `levels`, stopping a running one first: an orphaned fake keeps the
- * suite's process alive after it finishes.
- */
-async function startFake(levels) {
-  await stopFake();
-  fakeLog = [];
-  return new Promise((resolve, reject) => {
-    freePort().then((port) => {
-      fakeUrl = `http://127.0.0.1:${port}`;
-      const child = spawn(process.execPath, [
-        FAKE,
-        "--port",
-        String(port),
-        "--levels",
-        levels,
-        "--max-blob-bytes",
-        String(MAX_BLOB),
-      ]);
-      const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
-      child.stdout.on("data", (chunk) => {
-        for (const line of String(chunk).split("\n").filter(Boolean)) {
-          fakeLog.push(line);
-          if (process.env.DEBUG) console.log(`fake: ${line}`);
-          if (line.startsWith("listening")) {
-            clearTimeout(timer);
-            resolve();
-          }
-        }
-      });
-      child.stderr.on("data", (chunk) => fakeLog.push(`stderr: ${chunk}`));
-      fake = child;
-    }, reject);
-  });
-}
-
-function stopFake() {
-  return new Promise((resolve) => {
-    if (!fake || fake.exitCode !== null) return resolve();
-    fake.once("exit", () => resolve());
-    fake.kill("SIGTERM");
-    fake = null;
-  });
-}
+/** Starts the fake at `levels` with the blob limit. */
+const startFake = (levels) => fake.start(levels, ["--max-blob-bytes", String(MAX_BLOB)]);
 
 /**
  * Seeds workspace `ws` on the fake: a root and a trash (retention 1 day) holding `items`, then
  * `rootItems` under the root; `replace` overwrites an existing one.
  */
 async function seed(ws, items = [], replace = false, rootItems = []) {
-  const res = await fetch(`${fakeUrl}/workspaces/${ws}/document`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      ...(replace ? { "If-Match": "*" } : { "If-None-Match": "*" }),
-    },
-    body: J({
-      tree: {
-        id: "root",
-        title: "Workspace",
-        type: "container",
-        data: {},
-        autoTitle: false,
-        capabilities: { canDelete: false, canResize: false, canMove: false },
-        children: [
-          {
-            id: "00000000-0000-4000-8000-00000013d0b1",
-            title: "Trash",
-            type: "trash",
-            data: { retentionDays: 1 },
-            autoTitle: true,
-            capabilities: {},
-            children: items,
-          },
-          ...rootItems,
-        ],
-      },
-    }),
+  const trash = cardNode("00000000-0000-4000-8000-00000013d0b1", "Trash", items, {
+    type: "trash",
+    data: { retentionDays: 1 },
+    autoTitle: true,
   });
-  if (res.status !== (replace ? 200 : 201)) throw new Error(`seeding the fake: ${res.status}`);
+  const document = { tree: rootNode([trash, ...rootItems]) };
+  if (!replace) return fake.seed(ws, document);
+  const path = `/workspaces/${ws}/document`;
+  const res = await fake.api("PUT", path, null, document, { "If-Match": "*" });
+  if (res.status !== 200) throw new Error(`seeding the fake: ${res.status}`);
 }
 
 /** A profile on the backend-dev build for workspace `ws` (`extra`: more URL parameters). */
-async function profile(app, ws, extra = "") {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await context.addInitScript(PAGE_HELPERS);
-  const page = await context.newPage();
-  captureConsole(page, log, `[fake${++pageN}] `);
-  await page.goto(`${app.url}?backend=${encodeURIComponent(fakeUrl)}&ws=${ws}&poll=1${extra}`, {
-    waitUntil: "load",
+const profile = (app, ws, extra = "") =>
+  openStage(browser, {
+    url: app.url + fake.query(ws, { poll: 1 }) + extra,
+    viewport: { width: 1280, height: 900 },
+    consoleLog: log,
+    tag: "fake",
   });
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-  await page.locator("main").first().waitFor({ timeout: 10000 });
-  return { context, page };
-}
+
+/** The Web Components shell on workspace `ws` of the fake. */
+const openElement = (ws) =>
+  openStage(browser, {
+    hash: hostPage("wc") + fake.query(ws, { poll: 1 }),
+    viewport: { width: 1400, height: 900 },
+    consoleLog: log,
+    tag: "wc",
+  });
 
 /** Bytes `n` long: "hello file " repeated. */
 const bytesOf = (n) => Buffer.from("hello file ".repeat(Math.ceil(n / 11)).slice(0, n));
@@ -423,7 +282,7 @@ async function addFile(page, name, buffer) {
 }
 
 const blobPosts = () =>
-  fakeLog.filter((l) => /^POST \/workspaces\/[^/]+\/blobs 201/.test(l)).length;
+  fake.log.filter((l) => /^POST \/workspaces\/[^/]+\/blobs 201/.test(l)).length;
 
 /** The card menu either shell opens (`Actions for <title>`). */
 const cardMenu = (page) => page.getByRole("menu", { name: /^Actions for / });
@@ -442,10 +301,9 @@ async function menuDownload(page, cardId) {
   return { items, saved };
 }
 
-if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
-  let app = null;
+await R.run(["C1", "D200", "C2b", "C5", "W5"], async () => {
+  const app = await serveBuild(DIST);
   try {
-    app = await serveBuild(DIST);
     if (want("C1")) {
       await startFake("L0,L1,L2,L3,L5");
       await seed(WS);
@@ -463,11 +321,11 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
       const made = id ? await get(page, id) : null;
       const blobId = made?.data?.blob?.id;
       const synced = await until(async () => {
-        const res = await fetch(`${fakeUrl}/workspaces/${WS}/cards/${id}`);
+        const res = await fetch(`${fake.url}/workspaces/${WS}/cards/${id}`);
         return res.ok;
       }, 8000);
       await page.reload({ waitUntil: "load" });
-      await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
+      await registryReady(page);
       const reloaded = await until(async () => {
         const card = id ? await get(page, id) : null;
         return card?.data?.blob?.id === blobId ? card : null;
@@ -478,7 +336,7 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
       await button.waitFor({ timeout: 5000 });
       const saved = await downloadOf(page, () => button.click());
       await page.keyboard.press("Escape");
-      const rest = await fetch(`${fakeUrl}/workspaces/${WS}/blobs/${blobId}`);
+      const rest = await fetch(`${fake.url}/workspaces/${WS}/blobs/${blobId}`);
       const restBytes = Buffer.from(await rest.arrayBuffer());
       await R.check(
         "C1 against a fake advertising blobs (L5): Plus offers File; picking a file uploads it and adds a file card named after it holding { blob, name }; after a reload the card is there and Download (its full view, in Settings) saves the same bytes",
@@ -521,7 +379,7 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
         return t.includes("Files may be at most 2 KB") ? t : null;
       }, 5000);
       const after = await fileIds(page);
-      const tooLarge = await fetch(`${fakeUrl}/workspaces/${WS}/blobs`, {
+      const tooLarge = await fetch(`${fake.url}/workspaces/${WS}/blobs`, {
         method: "POST",
         headers: { "Content-Type": "text/plain" },
         body: bytesOf(MAX_BLOB + 1),
@@ -541,14 +399,14 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
       );
 
       const trashed = await call(page, "workspace.card.trash", { cardId: id });
-      const kept = await fetch(`${fakeUrl}/workspaces/${WS}/blobs/${blobId}`);
+      const kept = await fetch(`${fake.url}/workspaces/${WS}/blobs/${blobId}`);
       const purged = await call(page, "workspace.card.delete", { cardId: id });
       const deleted = await until(
         () =>
-          fakeLog.some((l) => l === `DELETE /workspaces/${WS}/blobs/${blobId} 204`) ? true : null,
+          fake.log.some((l) => l === `DELETE /workspaces/${WS}/blobs/${blobId} 204`) ? true : null,
         5000,
       );
-      const gone = await fetch(`${fakeUrl}/workspaces/${WS}/blobs/${blobId}`);
+      const gone = await fetch(`${fake.url}/workspaces/${WS}/blobs/${blobId}`);
       await R.check(
         "C1 purge deletes the blob: moving the card to the trash keeps it, deleting it from the trash for good sends DELETE …/blobs/{id} (then 404)",
         () => ({
@@ -570,7 +428,7 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
       await A.context.close();
 
       await seed(WS_BACKGROUND);
-      const up = await fetch(`${fakeUrl}/workspaces/${WS_BACKGROUND}/blobs`, {
+      const up = await fetch(`${fake.url}/workspaces/${WS_BACKGROUND}/blobs`, {
         method: "POST",
         headers: { "Content-Type": "text/plain" },
         body: bytesOf(100),
@@ -598,12 +456,12 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
       });
       const removed = await until(
         () =>
-          fakeLog.some((l) => l === `DELETE /workspaces/${WS_BACKGROUND}/blobs/${info?.id} 204`)
+          fake.log.some((l) => l === `DELETE /workspaces/${WS_BACKGROUND}/blobs/${info?.id} 204`)
             ? true
             : null,
         8000,
       );
-      const gone2 = await fetch(`${fakeUrl}/workspaces/${WS_BACKGROUND}/blobs/${info?.id}`);
+      const gone2 = await fetch(`${fake.url}/workspaces/${WS_BACKGROUND}/blobs/${info?.id}`);
       await R.check(
         "C1 with more than one workspace, the purge when another workspace loads removes the blob of its expired trash item (DELETE …/blobs/{id}, then 404), as the active workspace's purge does",
         () => ({
@@ -612,7 +470,7 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
         }),
       );
       await M.context.close();
-      await stopFake();
+      await fake.stop();
     }
 
     if (want("D200")) {
@@ -642,13 +500,13 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
       }, 8000);
       await page.keyboard.press("Escape");
       const blobStatus = async (blobId) =>
-        (await fetch(`${fakeUrl}/workspaces/${WS_ORPHANS}/blobs/${blobId}`)).status;
+        (await fetch(`${fake.url}/workspaces/${WS_ORPHANS}/blobs/${blobId}`)).status;
       const keptOld = await blobStatus(oldBlob);
       const failed = await page.evaluate(
         async ([cardId, n]) => {
           let errors = 0;
           for (let i = 0; i < n; i += 1) {
-            const r = await window.__fxfb
+            const r = await window.__e2e
               .registry()
               .callTool("workspace.card.rename", { cardId, title: `Renamed ${i}` }, "ui");
             if (r.isError) errors += 1;
@@ -659,14 +517,14 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
       );
       const removed = await until(
         () =>
-          fakeLog.some((l) => l === `DELETE /workspaces/${WS_ORPHANS}/blobs/${oldBlob} 204`)
+          fake.log.some((l) => l === `DELETE /workspaces/${WS_ORPHANS}/blobs/${oldBlob} 204`)
             ? true
             : null,
         8000,
       );
       const goneOld = await blobStatus(oldBlob);
       const keptNew = await blobStatus(newBlob);
-      const newDeletes = fakeLog.filter((l) =>
+      const newDeletes = fake.log.filter((l) =>
         l.startsWith(`DELETE /workspaces/${WS_ORPHANS}/blobs/${newBlob}`),
       );
       await R.check(
@@ -685,7 +543,7 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
         }),
       );
       await O.context.close();
-      await stopFake();
+      await fake.stop();
     }
 
     if (want("C2b")) {
@@ -705,7 +563,7 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
         type: "file",
         data: { blob: { id: "x", mime: "text/plain", size: 1 }, name: "a.txt" },
       });
-      const caps = await (await fetch(`${fakeUrl}/capabilities`)).json();
+      const caps = await (await fetch(`${fake.url}/capabilities`)).json();
       await R.check(
         "C2b against a backend without L5 the file type is not offered: Plus has no File, ui.file.add refuses blobsUnavailable, workspace.card.create of a file is refused blobsUnavailable; the fake advertises no L5 and no maxBlobBytes",
         () => ({
@@ -722,11 +580,11 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
       await B.context.close();
     }
 
-    if (want("C5") || want("W5")) {
+    if (want("C5", "W5")) {
       await startFake("L0,L1,L2,L3,L5");
       await seed(WS_MENU);
       const original = bytesOf(700);
-      const up = await fetch(`${fakeUrl}/workspaces/${WS_MENU}/blobs`, {
+      const up = await fetch(`${fake.url}/workspaces/${WS_MENU}/blobs`, {
         method: "POST",
         headers: { "Content-Type": "text/plain" },
         body: original,
@@ -734,15 +592,11 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
       const info = up.ok ? await up.json() : null;
       const fileId = "00000000-0000-4000-8000-00000013d0e1";
       await seed(WS_MENU, [], true, [
-        {
-          id: fileId,
-          title: "report.txt",
+        cardNode(fileId, "report.txt", [], {
           type: "file",
           data: { blob: info, name: "report.txt" },
           autoTitle: true,
-          capabilities: {},
-          children: [],
-        },
+        }),
       ]);
       const ready = (page) =>
         until(() => check(page, "ui.file.download", { cardId: fileId }), 10000);
@@ -772,17 +626,8 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
         await P.context.close();
       }
       if (want("W5")) {
-        const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-        await context.addInitScript(PAGE_HELPERS);
-        const page = await context.newPage();
-        captureConsole(page, log, `[wc${++pageN}] `);
-        await page.goto(
-          `${BASE_URL}${WC_PAGE}?backend=${encodeURIComponent(fakeUrl)}&ws=${WS_MENU}&poll=1`,
-          { waitUntil: "load" },
-        );
-        await page.waitForFunction(() => !!window.__fxfb?.registry(), null, { timeout: 15000 });
+        const { context, page } = await openElement(WS_MENU);
         const can = await ready(page);
-        await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
         const { items, saved } = await menuDownload(page, fileId);
         await R.check(
           "W5 a file row's card menu has Download, choosing it downloads the card's stored file named after the card with the same bytes (wc, elements.html with ?backend= against the fake at L5)",
@@ -802,179 +647,163 @@ if (want("C1") || want("D200") || want("C2b") || want("C5") || want("W5")) {
         );
         await context.close();
       }
-      await stopFake();
+      await fake.stop();
     }
-  } catch (e) {
-    R.record(
-      "C1/D200/C2b/C5/W5 setup/flow",
-      false,
-      `threw: ${String(e?.message ?? e).split("\n")[0]}`,
-    );
-    if (process.env.DEBUG) console.log(e);
   } finally {
-    await stopFake();
-    app?.close();
+    await fake.stop();
+    app.close();
   }
+});
+
+/** The Web Components shell on a fresh fake with blobs. */
+async function openW1() {
+  await startFake("L0,L1,L2,L3,L5");
+  await seed(WS_WC);
+  return openElement(WS_WC);
 }
 
-if (want("W1")) {
-  let context = null;
-  try {
-    await startFake("L0,L1,L2,L3,L5");
-    await seed(WS_WC);
-    context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-    await context.addInitScript(PAGE_HELPERS);
-    const page = await context.newPage();
-    captureConsole(page, log, `[wc${++pageN}] `);
-    const url = `${BASE_URL}${WC_PAGE}?backend=${encodeURIComponent(fakeUrl)}&ws=${WS_WC}&poll=1`;
-    const wcReady = async () => {
-      await page.waitForFunction(() => !!window.__fxfb?.registry(), null, { timeout: 15000 });
-      await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-      return until(() => check(page, "ui.file.add", { parentId: "root" }), 10000);
-    };
-    await page.goto(url, { waitUntil: "load" });
-    const ready = await wcReady();
-    const items = await plusItems(page);
-    const original = bytesOf(1500);
-    await addFile(page, "hello.txt", original);
-    const ids = await until(async () => {
-      const found = await fileIds(page);
-      return found.length === 1 ? found : null;
-    }, 8000);
-    const id = ids?.[0];
-    const made = id ? await get(page, id) : null;
-    const blobId = made?.data?.blob?.id;
-    const synced = await until(async () => {
-      const res = await fetch(`${fakeUrl}/workspaces/${WS_WC}/cards/${id}`);
-      return res.ok;
-    }, 8000);
-    await page.reload({ waitUntil: "load" });
-    await wcReady();
-    const reloaded = await until(async () => {
-      const card = id ? await get(page, id) : null;
-      return card?.data?.blob?.id === blobId ? card : null;
-    }, 8000);
-    await call(page, "ui.settings.open", { cardId: id });
-    const button = page.locator("[data-file-download]").first();
-    await button.waitFor({ timeout: 5000 });
-    const saved = await downloadOf(page, () => button.click());
-    await R.check(
-      "W1 against a fake advertising blobs (L5), the Web Components shell (elements.html with ?backend=): Plus offers File; picking a file uploads it and adds a file card named after it holding { blob, name }; after a reload the card is there and Download in its full view (Settings; ctx.blobs.read) saves the same bytes",
-      () => ({
-        ok:
-          ready === true &&
-          items.includes("File") &&
-          !!id &&
-          made?.meta?.title === "hello.txt" &&
-          made?.data?.name === "hello.txt" &&
-          made?.data?.blob?.size === original.length &&
-          made?.data?.blob?.mime === "text/plain" &&
-          blobPosts() === 1 &&
-          !!synced &&
-          !!reloaded &&
-          saved?.name === "hello.txt" &&
-          !!saved?.bytes.equals(original),
-        detail: J({
-          ready,
-          items,
-          id,
-          title: made?.meta?.title,
-          data: made?.data,
-          posts: blobPosts(),
-          synced,
-          reloaded: !!reloaded,
-          saved: saved?.name,
-          same: saved?.bytes.equals(original),
-        }),
+await R.block("W1", openW1, async ({ page }) => {
+  const wcReady = async () => {
+    await registryReady(page);
+    await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
+    return until(() => check(page, "ui.file.add", { parentId: "root" }), 10000);
+  };
+  const ready = await wcReady();
+  const items = await plusItems(page);
+  const original = bytesOf(1500);
+  await addFile(page, "hello.txt", original);
+  const ids = await until(async () => {
+    const found = await fileIds(page);
+    return found.length === 1 ? found : null;
+  }, 8000);
+  const id = ids?.[0];
+  const made = id ? await get(page, id) : null;
+  const blobId = made?.data?.blob?.id;
+  const synced = await until(async () => {
+    const res = await fetch(`${fake.url}/workspaces/${WS_WC}/cards/${id}`);
+    return res.ok;
+  }, 8000);
+  await page.reload({ waitUntil: "load" });
+  await wcReady();
+  const reloaded = await until(async () => {
+    const card = id ? await get(page, id) : null;
+    return card?.data?.blob?.id === blobId ? card : null;
+  }, 8000);
+  await call(page, "ui.settings.open", { cardId: id });
+  const button = page.locator("[data-file-download]").first();
+  await button.waitFor({ timeout: 5000 });
+  const saved = await downloadOf(page, () => button.click());
+  await R.check(
+    "W1 against a fake advertising blobs (L5), the Web Components shell (elements.html with ?backend=): Plus offers File; picking a file uploads it and adds a file card named after it holding { blob, name }; after a reload the card is there and Download in its full view (Settings; ctx.blobs.read) saves the same bytes",
+    () => ({
+      ok:
+        ready === true &&
+        items.includes("File") &&
+        !!id &&
+        made?.meta?.title === "hello.txt" &&
+        made?.data?.name === "hello.txt" &&
+        made?.data?.blob?.size === original.length &&
+        made?.data?.blob?.mime === "text/plain" &&
+        blobPosts() === 1 &&
+        !!synced &&
+        !!reloaded &&
+        saved?.name === "hello.txt" &&
+        !!saved?.bytes.equals(original),
+      detail: J({
+        ready,
+        items,
+        id,
+        title: made?.meta?.title,
+        data: made?.data,
+        posts: blobPosts(),
+        synced,
+        reloaded: !!reloaded,
+        saved: saved?.name,
+        same: saved?.bytes.equals(original),
       }),
-    );
+    }),
+  );
 
-    const replacement = bytesOf(900).reverse();
-    const chooser = page.waitForEvent("filechooser", { timeout: 5000 });
-    await page.locator("[data-file-replace]").first().click();
-    await (await chooser).setFiles({ name: "v2.txt", mimeType: "text/plain", buffer: replacement });
-    const replaced = await until(async () => {
-      const card = await get(page, id);
-      return card?.data?.blob?.id && card.data.blob.id !== blobId ? card : null;
-    }, 8000);
-    const resaved = await downloadOf(page, () =>
-      page.locator("[data-file-download]").first().click(),
-    );
-    const stored = replaced
-      ? await fetch(`${fakeUrl}/workspaces/${WS_WC}/blobs/${replaced.data.blob.id}`)
-      : null;
-    const storedBytes = stored?.ok ? Buffer.from(await stored.arrayBuffer()) : null;
-    await page.keyboard.press("Escape");
-    await R.check(
-      "W1 Replace in the full view (ctx.blobs.upload) uploads the new file and writes { blob, name } into the card: a second upload, a new blob id holding the new bytes on the fake, and Download then saves v2.txt with them (wc)",
-      () => ({
-        ok:
-          !!replaced &&
-          replaced.data.name === "v2.txt" &&
-          blobPosts() === 2 &&
-          !!storedBytes?.equals(replacement) &&
-          resaved?.name === "v2.txt" &&
-          !!resaved?.bytes.equals(replacement),
-        detail: J({
-          data: replaced?.data ?? null,
-          posts: blobPosts(),
-          stored: stored?.status ?? null,
-          resaved: resaved?.name ?? null,
-        }),
+  const replacement = bytesOf(900).reverse();
+  const chooser = page.waitForEvent("filechooser", { timeout: 5000 });
+  await page.locator("[data-file-replace]").first().click();
+  await (await chooser).setFiles({ name: "v2.txt", mimeType: "text/plain", buffer: replacement });
+  const replaced = await until(async () => {
+    const card = await get(page, id);
+    return card?.data?.blob?.id && card.data.blob.id !== blobId ? card : null;
+  }, 8000);
+  const resaved = await downloadOf(page, () =>
+    page.locator("[data-file-download]").first().click(),
+  );
+  const stored = replaced
+    ? await fetch(`${fake.url}/workspaces/${WS_WC}/blobs/${replaced.data.blob.id}`)
+    : null;
+  const storedBytes = stored?.ok ? Buffer.from(await stored.arrayBuffer()) : null;
+  await page.keyboard.press("Escape");
+  await R.check(
+    "W1 Replace in the full view (ctx.blobs.upload) uploads the new file and writes { blob, name } into the card: a second upload, a new blob id holding the new bytes on the fake, and Download then saves v2.txt with them (wc)",
+    () => ({
+      ok:
+        !!replaced &&
+        replaced.data.name === "v2.txt" &&
+        blobPosts() === 2 &&
+        !!storedBytes?.equals(replacement) &&
+        resaved?.name === "v2.txt" &&
+        !!resaved?.bytes.equals(replacement),
+      detail: J({
+        data: replaced?.data ?? null,
+        posts: blobPosts(),
+        stored: stored?.status ?? null,
+        resaved: resaved?.name ?? null,
       }),
-    );
+    }),
+  );
 
-    const posts = blobPosts();
-    await addFile(page, "big.txt", bytesOf(MAX_BLOB + 1000));
-    const toast = await until(async () => {
-      const t = (await page.locator("[data-toast-stack]").first().textContent()) ?? "";
-      return t.includes("Files may be at most 2 KB") ? t : null;
-    }, 5000);
-    const after = await fileIds(page);
-    await R.check(
-      'W1 a file over the advertised limit (maxBlobBytes 2048) is refused with the limit worded (a warning toast "Files may be at most 2 KB"), nothing uploaded or added (wc)',
-      () => ({
-        ok: !!toast && after.length === 1 && blobPosts() === posts,
-        detail: J({ toast, files: after.length, posts: blobPosts() }),
-      }),
-    );
+  const posts = blobPosts();
+  await addFile(page, "big.txt", bytesOf(MAX_BLOB + 1000));
+  const toast = await until(async () => {
+    const t = (await page.locator("[data-toast-stack]").first().textContent()) ?? "";
+    return t.includes("Files may be at most 2 KB") ? t : null;
+  }, 5000);
+  const after = await fileIds(page);
+  await R.check(
+    'W1 a file over the advertised limit (maxBlobBytes 2048) is refused with the limit worded (a warning toast "Files may be at most 2 KB"), nothing uploaded or added (wc)',
+    () => ({
+      ok: !!toast && after.length === 1 && blobPosts() === posts,
+      detail: J({ toast, files: after.length, posts: blobPosts() }),
+    }),
+  );
 
-    const current = replaced?.data?.blob?.id;
-    const trashed = await call(page, "workspace.card.trash", { cardId: id });
-    const kept = await fetch(`${fakeUrl}/workspaces/${WS_WC}/blobs/${current}`);
-    const purged = await call(page, "workspace.card.delete", { cardId: id });
-    const deleted = await until(
-      () =>
-        fakeLog.some((l) => l === `DELETE /workspaces/${WS_WC}/blobs/${current} 204`) ? true : null,
-      5000,
-    );
-    const gone = await fetch(`${fakeUrl}/workspaces/${WS_WC}/blobs/${current}`);
-    await R.check(
-      "W1 purge deletes the blob (wc): the trash keeps it, deleting the card from the trash for good sends DELETE …/blobs/{id} (then 404)",
-      () => ({
-        ok:
-          !trashed.isError &&
-          kept.status === 200 &&
-          !purged.isError &&
-          deleted === true &&
-          gone.status === 404,
-        detail: J({
-          trashed: trashed.code,
-          kept: kept.status,
-          purged: purged.code,
-          deleted,
-          gone: gone.status,
-        }),
+  const current = replaced?.data?.blob?.id;
+  const trashed = await call(page, "workspace.card.trash", { cardId: id });
+  const kept = await fetch(`${fake.url}/workspaces/${WS_WC}/blobs/${current}`);
+  const purged = await call(page, "workspace.card.delete", { cardId: id });
+  const deleted = await until(
+    () =>
+      fake.log.some((l) => l === `DELETE /workspaces/${WS_WC}/blobs/${current} 204`) ? true : null,
+    5000,
+  );
+  const gone = await fetch(`${fake.url}/workspaces/${WS_WC}/blobs/${current}`);
+  await R.check(
+    "W1 purge deletes the blob (wc): the trash keeps it, deleting the card from the trash for good sends DELETE …/blobs/{id} (then 404)",
+    () => ({
+      ok:
+        !trashed.isError &&
+        kept.status === 200 &&
+        !purged.isError &&
+        deleted === true &&
+        gone.status === 404,
+      detail: J({
+        trashed: trashed.code,
+        kept: kept.status,
+        purged: purged.code,
+        deleted,
+        gone: gone.status,
       }),
-    );
-  } catch (e) {
-    R.record("W1 setup/flow", false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await context?.close().catch(() => {});
-    await stopFake();
-  }
-}
+    }),
+  );
+});
+await fake.stop();
 
 consoleCheck(
   R,
@@ -985,6 +814,5 @@ consoleCheck(
       ),
   ),
 );
-if (process.env.DEBUG) for (const line of fakeLog) console.log(`fake: ${line}`);
 await browser.close();
 R.finish();

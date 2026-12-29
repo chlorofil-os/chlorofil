@@ -25,19 +25,15 @@ import { CARD_MENU_ID, type MenuEntry } from "@/shell-common/menuEntries";
 import { entrySources, toolbarEntries } from "@/shell-common/typeEntries";
 
 interface CardToolbarProps {
-  /**
-   * Thumbnail: Open; full (the stage): Share and Zoom out (spec 05-shell §4.1); dock: Share, no
-   * Zoom out, which would move the stage, not the docked card (spec 05-shell §1.4).
-   */
+  /** `dock` has no Zoom out, which would move the stage, not the docked card. */
   size: "thumbnail" | "full" | "dock";
   node: CardNode;
   actions: CardActions;
 }
 
 /**
- * A card's toolbar (spec 05-shell §4.1): Add, the type's own entries (§4.11), Share and ⋮, then
- * Open or Zoom out. `toolbarModel` decides what shows and why a button is disabled. Thumbnail size
- * uses xs buttons and tight dividers to fit the 254px header box.
+ * A card's toolbar (spec 05-shell §4.1). Thumbnail size uses xs buttons and tight dividers to fit
+ * the 254px header box.
  */
 export function CardToolbar({ size, node, actions }: CardToolbarProps) {
   const cardId = node.id;
@@ -125,15 +121,9 @@ export function CardToolbar({ size, node, actions }: CardToolbarProps) {
 }
 
 /**
- * Plus (spec 05-shell §4.2; `label` names the card type's default child type, "Add card" for a
- * container). With one addable type it adds that type; with more it is a menu button (`MenuButton`,
- * APG, like the card menu: Enter, Space or Down open it on the first item, Up on the last) listing
- * the types the card accepts now, by label (`addEntries`): built-in and registered ones alike. The
- * link type is listed as `strings.linkExisting` and opens the picker, the trash as
- * `strings.trashLabel` (only while none exists); then "New from template ▸ <title>" for each
- * template that may arrive (`workspace.template.use`). Menu or direct add follows the store: `many`
- * is a subscription. `onAdd` runs with the id of the card it added (the tabs strip's new card
- * button makes that card active), never after a refused or cancelled add.
+ * Plus (spec 05-shell §4.2). With one entry it adds that; with more it is a menu button. `many` is
+ * a subscription, as the entries follow the store. `onAdd` runs with the id of the card it added,
+ * never after a refused or cancelled add.
  */
 export function AddButton({
   size,
@@ -211,9 +201,8 @@ export function AddButton({
 }
 
 /**
- * `⋮` "Card actions" (spec 05-shell §4.1): a menu button for the card menu. Vertical, so it is not
- * confused with the workspace menu's `[⋯]`. Enter, Space or Down open it on the first item, Up on
- * the last.
+ * `⋮` "Card actions": a menu button for the card menu. Vertical, so it is not confused with the
+ * workspace menu's `[⋯]`.
  */
 export function CardMenuButton({
   size,
@@ -255,10 +244,7 @@ export function CardMenuButton({
   );
 }
 
-/**
- * `labels`: Share, and its "Link copied" for 2s after a successful copy (spec 06-persistence-sync
- * §9.3).
- */
+/** `labels`: Share, and its "Link copied" for 2s after a successful copy. */
 function ShareButton({
   size,
   labels: [share, copiedLabel],

@@ -1,4 +1,4 @@
-/** Vue bindings for a card's view (spec 03-views §1); the rules are shell-common/viewHost.ts. */
+/** Vue bindings for a card's view (spec 03-views §1); the rules are viewHost.ts's. */
 import { onScopeDispose, type Ref, type ShallowRef, watch } from "vue";
 import type { CardId, CardView, ContextBySize, FullContext, Lazy, TileSpan } from "@/core";
 import { useControllerSelect, useControllerSnapshot, useWorkspace } from "@/bindings/vue";
@@ -14,7 +14,7 @@ import {
 import type { HostSize, MountSize } from "@/shell-common/viewMount";
 import type { VueShell } from "./shell";
 
-/** The view `lazy()` names, loaded; again when `attempt` changes (Reload card, rule 5). */
+/** The view `lazy()` names, loaded; again when `attempt` changes (Reload card). */
 export function useLoadedView<C>(
   shell: VueShell,
   lazy: () => Lazy<CardView<C>> | undefined,
@@ -27,7 +27,6 @@ export function useLoadedView<C>(
   return useControllerSnapshot(view);
 }
 
-/** What `useMountedView` mounts. */
 interface MountedViewOptions<S extends HostSize> {
   readonly shell: VueShell;
   /** The element the view container goes in; mounted while it is set. */
@@ -35,11 +34,11 @@ interface MountedViewOptions<S extends HostSize> {
   readonly id: () => CardId;
   readonly size: S;
   readonly view: () => CardView<ContextBySize[S]> | undefined;
-  /** A thumbnail in a tile frame: its resolved span (decision 215). */
+  /** A thumbnail in a tile frame: its resolved span. */
   readonly tile?: () => TileSpan | undefined;
   /** Full size: the type's recommended actions are read from the view's context. */
   readonly recommended?: boolean;
-  /** The view failed (rule 5). */
+  /** The view failed. */
   readonly onError: (error: unknown) => void;
 }
 
@@ -89,7 +88,7 @@ export function useMountedView<S extends HostSize>(options: MountedViewOptions<S
   };
 }
 
-/** The recommended actions of a full view (DS §3.9): the actions, their placement, dismissed. */
+/** The recommended actions of a full view: the actions, their placement, dismissed. */
 export function useRecommended(
   shell: VueShell,
   id: CardId,

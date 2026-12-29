@@ -1,20 +1,7 @@
 /**
- * Phase 1 exit criteria (browser) 1–18,
- * plan phase 1. IDs below use the PLAN's numbering (C6a/C6b =
- * tree per layout, C15 root frame, C16 layout switch, C17 developer lock, C18 load).
- * Each criterion runs in its own fresh browser context. Seeds (written once per context, before any
- * app script; current unversioned shape under `chlorofil:workspace`):
- *   ROOT — fixtures/baseline-storage.txt, `state` stripped, focus root, no panelVisible /
- *          shellLayout. Cards 1–6; 3 = "Probe Alpha" (3.1 > 3.1.1, 3.2); 5 has 5.1 and 5.2 (5.2 >
- *          5.2.1).
- *   PERF — generated workspace, 2,000 cards (fixed ids).
- * C17 needs the variant builds setup.mjs makes (the app with the mountChlorofil `layout` option
- * set, served from disk via context.route); the dev server is used for everything else.
- * The navigation panel is #chlorofil-nav-panel ([≡] = button[aria-controls]); Rename, Delete and a
- * tile's Share are in the card menu ("Card actions"); tree rows have no display numbers.
- * Runs on the shell host page of `suiteShell` (`react` unless E2E_SHELL names one); C17's variant
- * builds are the React app on any host.
- * Usage: npm run test:e2e -- shell-basics-criteria   (env: ONLY=C6a,C17,..., E2E_SHELL=<host>)
+ * The stage, layouts, routing and the baseline workspace (plan phase 1; C16 the layout switch, C17 the
+ * developer lock, C18 the load). Seeded with fixtures/baseline-storage.txt; C11 with 2,000 generated
+ * cards. C17 and part of C18 serve the variant builds, the React app on any host.
  */
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -35,16 +22,17 @@ import {
   reloadStage,
   REPO,
   seedFromBaseline,
-  serveDist,
   sleep,
   stageId,
   suiteShell,
   V3_KEY,
   waitStage,
 } from "./lib.mjs";
+import { cards, rootNode, workspaceOf } from "./seed.mjs";
 
 await suiteShell();
 const R = createReporter("shell-basics-criteria");
+const { want } = R;
 const BASELINE = readBaseline();
 const B = JSON.parse(BASELINE);
 const ROOT_SEED = seedFromBaseline(BASELINE);
@@ -70,8 +58,6 @@ const short = (s) =>
         .replaceAll(ID.c3, "<3>")
         .replaceAll(ID.c1, "<1>");
 const VARIANTS = join(BUILDS, "variants");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 
 const log = [];
 const browser = await launch();
@@ -175,23 +161,7 @@ async function chooseLayout(page, label) {
   await frames(page, 3);
 }
 
-async function criterion(name, opts, body) {
-  if (!want(name)) return;
-  let c;
-  try {
-    c = await ctx(opts);
-    await body(c);
-  } catch (e) {
-    R.record(
-      `${name} setup/flow`,
-      false,
-      `threw: ${short(String(e?.message ?? e).split("\n")[0])}`,
-    );
-    if (process.env.DEBUG) console.log(String(e?.message ?? e));
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const criterion = (name, opts, body) => R.block(name, () => ctx(opts), body);
 
 await criterion("C1", {}, async ({ page }) => {
   await tile(page, "5 New Card").getByRole("button", { name: "Open", exact: true }).click();
@@ -773,11 +743,17 @@ await criterion("C9", {}, async ({ page }) => {
       all,
     ),
     storedHits: all.filter((id) => stored.includes(id)).length,
+    focus: await page.evaluate(() => document.activeElement?.getAttribute("data-chlorofil-card")),
   };
   await R.check(
-    "C9b Confirm removes card 3 and its 3 descendants (DOM, storage); 5 tiles remain",
+    "C9b Confirm removes card 3 and its 3 descendants (DOM, storage); 5 tiles remain, focus on the next one (4)",
     () => ({
-      ok: gone.dialog === 0 && gone.tiles === 5 && gone.domHits === 0 && gone.storedHits === 0,
+      ok:
+        gone.dialog === 0 &&
+        gone.tiles === 5 &&
+        gone.domHits === 0 &&
+        gone.storedHits === 0 &&
+        gone.focus === B.tree.children[3].id,
       detail: JSON.stringify(gone),
     }),
   );
@@ -850,17 +826,7 @@ await criterion("C10", {}, async ({ page: a, newPage }) => {
 });
 
 if (want("C11")) {
-  let k = 0;
-  const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-  const card = (title, children = []) => ({
-    id: uid(),
-    title,
-    type: "container",
-    data: {},
-    autoTitle: false,
-    capabilities: {},
-    children,
-  });
+  const { card } = cards();
   const perf = card(
     "Perf 1",
     Array.from({ length: 100 }, (_, i) =>
@@ -876,24 +842,13 @@ if (want("C11")) {
       Array.from({ length: 110 }, (_, j) => card(`Bulk ${i + 2}.${j + 1}`)),
     ),
   );
-  const tree = {
-    id: "root",
-    title: "ChloroFilOS Workspace",
-    type: "container",
-    data: {},
-    autoTitle: false,
-    capabilities: { canDelete: false, canResize: false, canMove: false },
-    children: [perf, ...bulk],
-  };
+  const tree = rootNode([perf, ...bulk], { title: "ChloroFilOS Workspace" });
   let count = 0;
   (function walk(n) {
     count++;
     n.children.forEach(walk);
   })(tree);
-  const PERF = JSON.stringify({
-    tree,
-    ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
-  });
+  const PERF = JSON.stringify({ ...workspaceOf([]), tree });
   R.info(
     `C11 seed: ${count} nodes (${count - 1} cards + root), ${(PERF.length / 1024).toFixed(0)} KiB`,
   );
@@ -1204,6 +1159,8 @@ const frameSig = (page) =>
       header: h ? `${h.tagName}.${h.className}` : null,
       headerKids: h ? [...h.children].map((c) => `${c.tagName}.${c.className}`).join(" / ") : null,
       h1: !!h?.querySelector("h1#chlorofil-stage-title"),
+      labelledby: m.getAttribute("aria-labelledby"),
+      view: !!m.querySelector('[data-stage-body] [data-chlorofil-card][data-size="full"]'),
       body: [...m.children]
         .map((c) => c.tagName + (c.className ? `.${c.className.split(" ")[0]}` : ""))
         .join(" "),
@@ -1237,14 +1194,16 @@ for (const [layout, seed] of [
     const c5Sig = await frameSig(page);
     const same = JSON.stringify(rootSig) === JSON.stringify(c5Sig);
     await R.check(
-      `C15 [${layout}] root on the stage uses the same frame as card 5 (main frame + its title bar header, same classes and title-bar structure)`,
+      `C15 [${layout}] root on the stage uses the same frame as card 5 (main frame + its title bar header, same classes and title-bar structure), named by its H1, its full view in [data-stage-body]`,
       () => ({
         ok:
           lay === layout &&
           same &&
           /\bbg-card\b/.test(rootSig.main) &&
           /\bbg-card\b/.test(rootSig.header ?? "") &&
-          rootSig.h1,
+          rootSig.h1 &&
+          rootSig.labelledby === "chlorofil-stage-title" &&
+          rootSig.view,
         detail: same
           ? `layout=${lay} ${JSON.stringify(rootSig)}`
           : `layout=${lay} root=${JSON.stringify(rootSig)} card5=${JSON.stringify(c5Sig)}`,
@@ -1336,6 +1295,9 @@ await criterion("C16", {}, async ({ page }) => {
       .locator("[data-chlorofil-workspace] > header")
       .isVisible()
       .catch(() => false),
+    path: await page
+      .locator('[data-chlorofil-workspace] > header nav[aria-label="Card path"]')
+      .count(),
     sidebar: await page
       .locator(SIDEBAR)
       .isVisible()
@@ -1348,13 +1310,15 @@ await criterion("C16", {}, async ({ page }) => {
     ),
   };
   await R.check(
-    'C16-1 fresh profile → layout cards; Workspace menu → "Classic": top bar + open sidebar without reload; stage card, URL and history.length unchanged',
+    'C16-1 fresh profile → layout cards; Workspace menu → "Classic": top bar (with the card path) + open sidebar without reload; stage card, URL and history.length unchanged; focus on the new workspace menu button',
     () => ({
       ok:
         fresh.layout === "cards" &&
         sw.layout === "classic" &&
         sw.noReload &&
         sw.topBar &&
+        sw.path === 1 &&
+        sw.activeEl === "Workspace menu" &&
         sw.sidebar &&
         sw.stage === before.stage &&
         sw.url === before.url &&
@@ -1401,20 +1365,25 @@ await criterion("C16", {}, async ({ page }) => {
     urlSame: page.url() === url2,
     histSame: (await page.evaluate(() => history.length)) === hist2,
     stage: short(await stageId(page)),
+    focus: await page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
   };
-  await R.check("C16-4 switch back → cards with the drawer closed; URL/history unchanged", () => ({
-    ok:
-      backTo.layout === "cards" &&
-      backTo.drawerHidden === true &&
-      backTo.sidebar === 0 &&
-      backTo.urlSame &&
-      backTo.histSame,
-    detail: JSON.stringify(backTo),
-  }));
+  await R.check(
+    "C16-4 switch back → cards with the drawer closed; URL/history unchanged; focus on the workspace menu button",
+    () => ({
+      ok:
+        backTo.layout === "cards" &&
+        backTo.drawerHidden === true &&
+        backTo.sidebar === 0 &&
+        backTo.urlSame &&
+        backTo.histSame &&
+        backTo.focus === "Workspace menu",
+      detail: JSON.stringify(backTo),
+    }),
+  );
 });
 
 /* ---------------------------------------------------------------- 17: developer lock (variant builds) */
-const variant = (name) => serveDist(join(VARIANTS, name));
+const variant = (name) => join(VARIANTS, name);
 const menuLayoutItems = async (page) => {
   await page.getByRole("button", { name: "Workspace menu", exact: true }).click();
   await page.getByRole("menu", { name: "Workspace menu" }).waitFor({ timeout: 2000 });
@@ -1432,7 +1401,7 @@ const isProd = (page) =>
   page.evaluate(() => ![...document.scripts].some((s) => s.src.includes("/@vite/client")));
 await criterion(
   "C17",
-  { setup: variant("lock-cards"), seeds: { [V3_KEY]: CLASSIC_SEED } },
+  { dist: variant("lock-cards"), seeds: { [V3_KEY]: CLASSIC_SEED } },
   async ({ page }) => {
     const r = {
       prod: await isProd(page),
@@ -1463,7 +1432,7 @@ await criterion(
     );
   },
 );
-await criterion("C17", { setup: variant("default-classic") }, async ({ page }) => {
+await criterion("C17", { dist: variant("default-classic") }, async ({ page }) => {
   const r = {
     prod: await isProd(page),
     stored: await readStored(page),
@@ -1485,7 +1454,7 @@ await criterion("C17", { setup: variant("default-classic") }, async ({ page }) =
     }),
   );
 });
-await criterion("C17", { setup: variant("default-classic"), seeds: {} }, async ({ page }) => {
+await criterion("C17", { dist: variant("default-classic"), seeds: {} }, async ({ page }) => {
   const r = {
     stored: await readStored(page),
     layout: await layoutOf(page),
@@ -1502,7 +1471,7 @@ await criterion("C17", { setup: variant("default-classic"), seeds: {} }, async (
 await criterion(
   "C17",
   {
-    setup: variant("lock-classic"),
+    dist: variant("lock-classic"),
     seeds: { [V3_KEY]: seedFromBaseline(BASELINE, { shellLayout: "cards" }) },
   },
   async ({ page }) => {
@@ -1532,7 +1501,7 @@ await criterion(
   },
 );
 
-for (const [where, setup] of [
+for (const [where, dist] of [
   ["dev", undefined],
   ["prod build", variant("default")],
 ]) {
@@ -1544,7 +1513,7 @@ for (const [where, setup] of [
   await criterion(
     "C18",
     {
-      setup,
+      dist,
       seeds: { [V3_KEY]: "{" },
       consoleLog: c18log,
       initScripts: [{ content: `(${keyAtStart})(${JSON.stringify(V3_KEY)})` }],
@@ -1627,18 +1596,24 @@ await criterion(
         .first()
         .evaluate((b) => !!b.closest("main") && b.previousElementSibling?.matches("main > header"))
         .catch(() => null),
+      live: await page.evaluate(
+        () =>
+          document.querySelector('[data-chlorofil-workspace] > div[aria-live="polite"]')
+            ?.textContent,
+      ),
     };
     await page.getByRole("button", { name: "Workspace menu", exact: true }).click();
     r.menuStatus = (await page.getByRole("menu").innerText()).replace(/\s+/g, " ").trim();
     await page.keyboard.press("Escape");
     await R.check(
-      'X1a [PROXY: Storage.setItem throws QuotaExceededError for chlorofil:workspace] html[data-save-failed] set together with the "Not saved" banner (under the stage title bar in cards); [⋯] says "Not saved"',
+      'X1a [PROXY: Storage.setItem throws QuotaExceededError for chlorofil:workspace] html[data-save-failed] set together with the "Not saved" banner (under the stage title bar in cards), announced; [⋯] says "Not saved"',
       () => ({
         ok:
           r.attrBefore === false &&
           r.attr !== null &&
           /Not saved/.test(r.banner ?? "") &&
           r.bannerInMainAfterTitleBar === true &&
+          /Not saved/.test(r.live ?? "") &&
           /Not saved/.test(r.menuStatus),
         detail: JSON.stringify(r),
       }),

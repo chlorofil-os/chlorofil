@@ -15,7 +15,6 @@ import type { ShellContext } from "./controller";
 import { deleteToolFor } from "./controls";
 import { runLayoutCall } from "./layouts";
 
-/** A tool and its arguments. */
 interface ToolCallArgs {
   readonly tool: string;
   readonly args: JsonObject;
@@ -24,7 +23,6 @@ interface ToolCallArgs {
 /** The call to run just before a delete, read once it runs; undefined for none. */
 export type BeforeDelete = () => ToolCallArgs | undefined;
 
-/** One item in the tabs layout strip (spec 03-views §3.1, 10-shell-conformance §3.6). */
 export interface TabItem {
   readonly id: CardId;
   readonly targetId: CardId;
@@ -35,7 +33,6 @@ export interface TabItem {
   readonly targetNode: CardNode;
 }
 
-/** The model for a tabs layout: items, active tab and active target (spec 03-views §3.1). */
 interface TabsModel {
   readonly containerId: CardId;
   readonly items: readonly TabItem[];
@@ -44,17 +41,17 @@ interface TabsModel {
   readonly activeTargetId: CardId | null;
   readonly activeTargetNode: CardNode | null;
 }
-/** The card a tab shows (spec 03-views §3.1): a link card's target while it is there, else itself. */
+/** The card a tab shows: a link card's target while it is there, else itself. */
 export function resolveTabTarget(tree: CardNode, tabNode: CardNode): CardNode {
   const targetId = tabNode.type === LINK_TYPE ? linkTargetId(tabNode) : undefined;
   return (targetId ? selectNode(tree, targetId) : undefined) ?? tabNode;
 }
 
 /**
- * The tabs of `container` (spec 03-views §3.1, plan decisions 245–247). The first child is active
- * unless the container's own `layoutOptions.active` names another, or `options.active` does for a
- * container without `layoutOptions` (a layout's spec is not remounted when only `active` changes,
- * so its options may hold an older one).
+ * The tabs of `container`. The first child is active unless the container's own
+ * `layoutOptions.active` names another, or `options.active` does for a container without
+ * `layoutOptions` (a layout's spec is not remounted when only `active` changes, so its options may
+ * hold an older one).
  */
 export function tabsModelOf(
   tree: CardNode,
@@ -96,7 +93,7 @@ export function tabsModelOf(
 
 type TabStep = "prev" | "next" | "home" | "end";
 
-/** The keys that move along the strip (spec 03-views §3.1), for `nextTabId`. */
+/** The keys that move along the strip, for `nextTabId`. */
 export const TAB_KEYS: Readonly<Partial<Record<string, TabStep>>> = {
   ArrowLeft: "prev",
   ArrowRight: "next",
@@ -119,8 +116,8 @@ export function nextTabId(
 }
 
 /**
- * The active tab once `closingId` is closed (spec 03-views §3.1): unchanged for another tab, else
- * the right neighbour, else the left; null when no tab remains.
+ * The active tab once `closingId` is closed: unchanged for another tab, else the right neighbour,
+ * else the left; null when no tab remains.
  */
 export function nextActiveAfterClose(items: readonly TabItem[], closingId: CardId): CardId | null {
   const remaining = items.filter((it) => it.id !== closingId && it.targetId !== closingId);
@@ -133,8 +130,8 @@ export function nextActiveAfterClose(items: readonly TabItem[], closingId: CardI
 }
 
 /**
- * The first `visibleCount` tabs and the rest, behind "+N" (spec 03-views §3.1). An active tab that
- * would fall in the overflow swaps places with the last visible one.
+ * The first `visibleCount` tabs and the rest, behind "+N". An active tab that would fall in the
+ * overflow swaps places with the last visible one.
  */
 export function partitionTabs(
   items: readonly TabItem[],
@@ -153,9 +150,8 @@ export function partitionTabs(
 }
 
 /**
- * How many tabs fit in a strip `available` px wide (spec 03-views §3.1, DS §3.12): all of them
- * when their `widths` and the `gap`s between them fit, else the most that fit beside the "+N"
- * button (`moreWidth`), at least one.
+ * How many tabs fit in a strip `available` px wide: all of them when their `widths` and the `gap`s
+ * between them fit, else the most that fit beside the "+N" button (`moreWidth`), at least one.
  */
 export function tabsThatFit(
   widths: readonly number[],
@@ -197,8 +193,8 @@ export function activateTabCall(container: CardNode, tab: TabItem): ToolCallArgs
 }
 
 /**
- * The call that makes the card `addedId` Plus added to `containerId` its active tab (spec 03-views
- * §3.1, decision 263); undefined when it is not a tab there.
+ * The call that makes the card `addedId` Plus added to `containerId` its active tab; undefined when
+ * it is not a tab there.
  */
 export function activateAddedCall(
   tree: CardNode,
@@ -211,13 +207,11 @@ export function activateAddedCall(
 }
 
 /**
- * The tool calls that close `tab` in `container`, in order (spec 03-views §3.1, decision 261).
- * A dock card: `ui.card.undock` with `{ cardId: tab.targetId }` (core activates the neighbour).
- * Else, when `tab` is the active one and not the first (whose right neighbour becomes the first,
- * the default), first `activateTabCall` on its right neighbour, else its left; then `remove`, the
- * shell's Delete tool for the child (`deleteToolFor`, spec 05-shell §4.6), with
- * `{ cardId: tab.id }`. When that is `workspace.card.trash` and `layoutOptions.close` is `delete`,
- * then `workspace.card.delete` on the binned child (with a trash it deletes bin items only).
+ * The tool calls that close `tab` in `container`, in order (spec 03-views §3.1). A dock card
+ * undocks it. Else the active tab's neighbour is activated first, unless `tab` is the first (its
+ * right neighbour becomes the first, the default); then `remove`, the shell's Delete tool for the
+ * child. With a trash and `layoutOptions.close` set to `delete`, the binned child is deleted after
+ * that, as with a trash `workspace.card.delete` takes bin items only.
  */
 export function closeTabCalls(
   container: CardNode,
@@ -243,9 +237,8 @@ export function closeTabCalls(
 
 /**
  * Closes `tab` of container `ownerId` by `closeTabCalls`, stopping at a refusal (posted as a
- * notice). Where the shell's Delete would delete rather than trash the child (a workspace without a
- * trash) and `layoutOptions.close` is not `delete`, `requestDelete` runs that Delete, which asks
- * first (spec 05-shell §4.6), with the neighbour's activation to run before it; without
+ * notice). Where that would delete the child rather than trash it and `layoutOptions.close` is not
+ * `delete`, `requestDelete` asks first, with the neighbour's activation to run before it; without
  * `requestDelete` (a card outside a shell) the child is deleted at once.
  */
 export async function closeTab(

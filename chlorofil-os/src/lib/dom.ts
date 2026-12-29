@@ -8,7 +8,7 @@ export function remPx(): number {
 /** A computed length in px; 0 for `normal` and the like. */
 export const pxOf = (value: string | undefined): number => parseFloat(value ?? "") || 0;
 
-/** `el`'s content width in px: its client width less its inline padding. */
+/** In px: `el`'s client width less its inline padding. */
 export function contentWidth(el: Element, style = getComputedStyle(el)): number {
   return el.clientWidth - pxOf(style.paddingLeft) - pxOf(style.paddingRight);
 }
@@ -18,7 +18,6 @@ const hostOf = (el: Element): Element | null => {
   return root instanceof ShadowRoot ? root.host : null;
 };
 
-/** `el`'s parent element, else its shadow root's host. */
 export const parentAcross = (el: Element): Element | null => el.parentElement ?? hostOf(el);
 
 /** The nearest of `el` and its ancestors, across shadow roots, that matches `selector`. */
@@ -30,7 +29,7 @@ export function closestAcross(el: Element, selector: string): HTMLElement | null
   return null;
 }
 
-/** The elements under `root` matching `selector`, through open shadow roots. */
+/** Through open shadow roots. */
 export function* queryDeep(root: ParentNode, selector: string): Generator<Element> {
   yield* root.querySelectorAll(selector);
   for (const el of root.querySelectorAll("*")) {
@@ -38,7 +37,7 @@ export function* queryDeep(root: ParentNode, selector: string): Generator<Elemen
   }
 }
 
-/** Adds each of `listeners` to `target`; returns the function that removes them. */
+/** Returns the function that removes the listeners. */
 export function listen(
   target: EventTarget,
   listeners: {
@@ -53,7 +52,7 @@ export function listen(
   };
 }
 
-/** Keyboard focus is nowhere (on `<body>` or no element), e.g. after its control was removed. */
+/** On `<body>` or no element, e.g. after the focused control was removed. */
 export function nothingFocused(): boolean {
   return !document.activeElement || document.activeElement === document.body;
 }
@@ -61,31 +60,27 @@ export function nothingFocused(): boolean {
 /** An element that can take keyboard focus back later (HTML or SVG). */
 export type FocusTarget = Element & HTMLOrSVGElement;
 
-/** The focused element as a `FocusTarget`, or null. */
 export function activeFocusTarget(): FocusTarget | null {
   const el = document.activeElement;
   return el instanceof HTMLElement || el instanceof SVGElement ? el : null;
 }
 
-/** A Ctrl/Cmd chord's key hint: "⌘K" on Apple platforms, else "Ctrl K" (spec 05-shell §2.3). */
+/** "⌘K" on Apple platforms, else "Ctrl K". */
 export function modKeyHint(key: string): string {
   return isApplePlatform() ? `⌘${key}` : `Ctrl ${key}`;
 }
 
-/**
- * A Ctrl/Cmd chord's `aria-keyshortcuts`: "Meta+K" on Apple platforms, else "Control+K" — only
- * the chord the key controller accepts on this platform (spec 05-shell §2.6).
- */
+/** A chord's `aria-keyshortcuts`: only the one the key controller accepts on this platform. */
 export function modKeyShortcut(key: string): string {
   return `${isApplePlatform() ? "Meta" : "Control"}+${key}`;
 }
 
-/** Marks an element whose subtree keeps the browser's context menu (the breadcrumb). */
+/** Marks an element whose subtree keeps the browser's context menu. */
 export const NATIVE_MENU_ATTR = "data-native-menu";
 
 /**
  * Where the browser's own context menu stays (spec 05-shell §3): text fields, editable text and the
- * breadcrumb. Elsewhere on a tile, the title bar or a panel row the card menu replaces it.
+ * breadcrumb. Elsewhere the card menu replaces it.
  */
 export function keepsNativeContextMenu(target: EventTarget | null): boolean {
   return (
@@ -96,7 +91,7 @@ export function keepsNativeContextMenu(target: EventTarget | null): boolean {
   );
 }
 
-/** Shift+F10 or the ContextMenu key: the keyboard's context-menu request (spec 05-shell §3). */
+/** The keyboard's context-menu request. */
 export function isContextMenuKey(e: {
   readonly key: string;
   readonly shiftKey: boolean;

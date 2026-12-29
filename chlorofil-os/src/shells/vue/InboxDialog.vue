@@ -1,10 +1,7 @@
 <script setup lang="ts">
 /**
- * The inbox (spec 05-shell §5.3), as the React shell's `InboxDialog`: the user's notifications
- * across workspaces, newest first, unread ones marked (`data-unread`); a notification whose card it
- * can open (the inbox's controller, shell-common/inboxController.ts: of this workspace and here, or
- * of another listed one, opened first) opens it and is marked read; with Mark read and Remove;
- * Mark all read, Show older.
+ * The inbox (spec 05-shell §5.3): the user's notifications across workspaces, newest first. A
+ * notification whose card can be opened is a button that opens it and marks it read.
  */
 import { type PropType, useId } from "vue";
 import { cn } from "@/lib/cn";

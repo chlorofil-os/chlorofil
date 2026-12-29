@@ -5,20 +5,15 @@
  * breakpoint (decisions 258, 260) count as values.
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog } from "@/core/audit";
-import { createCommandRegistry } from "@/core/commands";
 import { type ContextHost, contextBuilderFor } from "@/core/context";
-import { createStore } from "@/core/store";
 import type { TileBox } from "@/core/view";
-import { reducer } from "@/core/workspace";
-import { build, registerTestTypes } from "./fixtures";
+import { build, registerTestTypes, harness } from "./fixtures";
 
 registerTestTypes();
 
 /** A host for card `a` whose `tile` hook reads `box.current`, and its store. */
 function hostOf(box: { current: TileBox | undefined }, hook = true) {
-  const store = createStore(reducer, build(["a", "root"]));
-  const registry = createCommandRegistry(store, { audit: createAuditLog() });
+  const { store, registry } = harness(build(["a", "root"]));
   const host: ContextHost = {
     store,
     registry,

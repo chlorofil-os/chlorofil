@@ -11,28 +11,36 @@
  * are for review, never compared. The suite fails on any failed assertion, console error, page
  * error or failed same-origin request. The report is a static gallery at
  * test/e2e/out/prod-visual/index.html.
- * Usage: npm run test:e2e -- prod-visual   (env: HEADED=1, SLOWMO=<ms>, DEBUG=1)
+ * HEADED=1 and SLOWMO=<ms> show the run.
  */
-import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, request as httpRequest } from "node:http";
-import { createServer as createNetServer } from "node:net";
 import { extname, join, normalize, relative } from "node:path";
 import { chromium } from "@playwright/test";
-import { APP, BUILDS, OUT, REPO, createReporter, frames, settleAnimations } from "./lib.mjs";
+import {
+  APP,
+  BUILDS,
+  OUT,
+  createReporter,
+  frames,
+  settleAnimations,
+  J,
+  sleep,
+  untilWith,
+  freePort,
+} from "./lib.mjs";
 import { parkPointer } from "./pointer.mjs";
+import { rootNode } from "./seed.mjs";
+import { contractFake } from "./fake.mjs";
 
 /** `hash` is card `id`'s URL in whichever workspace is active (spec 05-shell §2.5, decision 250). */
 const isCardHash = (hash, id) => new RegExp(`^#/w/[^/]+/c/${id}$`).test(hash);
 
 const R = createReporter("prod-visual");
-const J = JSON.stringify;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const DIST = join(APP, "dist");
 /** The build with the assistant endpoint (setup.mjs `prod-visual`, the same `WS`). */
 const SITE = join(BUILDS, "prod-visual");
 const DIR = join(OUT, "prod-visual");
-const FAKE = join(REPO, "contract", "fake", "server.mjs");
 const WS = "7e1a0000-0000-4000-8000-00000000c0de";
 const DESKTOP = { width: 1440, height: 900 };
 const NARROW = { width: 390, height: 844 };
@@ -84,87 +92,16 @@ const TURN = [
   { text: "Added the note Shopping list." },
 ];
 
-/** A port nothing listens on right now. */
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = createNetServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
-    });
-  });
-}
+const until = untilWith({ timeout: 5000 });
 
-/** Polls `fn` until it returns a truthy value or `timeout` ms pass; returns the last value. */
-async function until(fn, timeout = 5000, step = 50) {
-  const end = Date.now() + timeout;
-  for (;;) {
-    const v = await Promise.resolve()
-      .then(fn)
-      .catch(() => undefined);
-    if (v || Date.now() > end) return v;
-    await sleep(step);
-  }
-}
-
-/** The contract fake with the assistant feature and the scripted turns; one workspace `WS`. */
+/** A running fake with the assistant feature and the scripted turns, holding workspace `WS`. */
 async function startFake() {
-  const port = await freePort();
   const script = join(DIR, "assistant-script.json");
   writeFileSync(script, J([...TURN, ...TURN, ...TURN]));
-  const lines = [];
-  const child = spawn(process.execPath, [
-    FAKE,
-    "--port",
-    String(port),
-    "--levels",
-    "L0",
-    "--features",
-    "assistant",
-    "--assistant-script",
-    script,
-  ]);
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
-    child.stdout.on("data", (chunk) => {
-      for (const line of String(chunk).split("\n").filter(Boolean)) {
-        lines.push(line);
-        if (process.env.DEBUG) console.log(`fake: ${line}`);
-        if (line.startsWith("listening")) {
-          clearTimeout(timer);
-          resolve();
-        }
-      }
-    });
-    child.stderr.on("data", (chunk) => lines.push(`stderr: ${chunk}`));
-  });
-  const url = `http://127.0.0.1:${port}`;
-  const root = {
-    id: "root",
-    title: "Workspace",
-    type: "container",
-    data: {},
-    autoTitle: false,
-    capabilities: { canDelete: false, canResize: false, canMove: false },
-    children: [],
-  };
-  const res = await fetch(`${url}/workspaces/${WS}/document`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json", "If-None-Match": "*" },
-    body: J({ tree: root }),
-  });
-  if (res.status !== 201) throw new Error(`seeding the fake: ${res.status}`);
-  return {
-    url,
-    lines,
-    stop: () =>
-      new Promise((resolve) => {
-        if (child.exitCode !== null) return resolve();
-        child.once("exit", resolve);
-        child.kill("SIGTERM");
-      }),
-  };
+  const fake = await contractFake();
+  await fake.start("L0", ["--features", "assistant", "--assistant-script", script]);
+  await fake.seed(WS, { tree: rootNode() });
+  return fake;
 }
 
 /** Throws unless `dir` holds a build. */
@@ -1416,7 +1353,6 @@ try {
   await site.close();
   await bare.close();
   await fake.stop();
-  if (process.env.DEBUG) for (const line of fake.lines) console.log(`fake: ${line}`);
   const report = writeReport({ passes, videos, notes });
   console.log(`\nreport: ${report}`);
 }

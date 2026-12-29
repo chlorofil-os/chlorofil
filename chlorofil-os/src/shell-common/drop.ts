@@ -1,9 +1,4 @@
-/**
- * The drop rules of card drag and drop (spec 03-views §4, plan decision 94), framework-free so
- * every shell can share them: the zone under the pointer, the registry call a drop makes, the
- * highlight it shows (the nest ring, the trash highlight or the reorder line) and whether it is
- * allowed. The event wiring lives in each shell (React: components/cardDrag).
- */
+/** The drop rules of card drag and drop (spec 03-views §4); the events are dragController.ts's. */
 import {
   type CardId,
   type CardNode,
@@ -17,21 +12,18 @@ import {
   TRASH_TYPE,
 } from "@/core";
 
-/** Where on a tile the pointer is: its left quarter, its right quarter, or its middle half. */
+/** Where on a tile the pointer is: its first quarter, its last quarter, or its middle half. */
 export type DropZone = "before" | "after" | "nest";
 
 /**
- * What the pointer is over (spec 03-views §4): a thumbnail, icon or placeholder `tile` (edges
- * reorder, middle nests); a `crumb` (append, ring); the `stage` body (append, no ring: the empty
- * grid area); the `dock` body (append, ring; plan decision 94). The trash's tile, stage body and
- * dock body are one zone that soft-deletes; a crumb of the trash only appends.
+ * What the pointer is over: a thumbnail, icon or placeholder `tile` (edges reorder, middle nests);
+ * a `crumb` (append, ring); the `stage` body (append, no ring: the empty grid area); the `dock`
+ * body (append, ring). The trash's tile, stage body and dock body are one zone that soft-deletes; a
+ * crumb of the trash only appends.
  */
 export type DropTarget = "tile" | "crumb" | "stage" | "dock";
 
-/**
- * A card a drop would nest into: it shows the accent ring (spec 03-views §4); `trash` = the drop
- * moves the card to the trash, shown by the destructive highlight instead (DS §3.11).
- */
+/** A card a drop would nest into; `trash` = the drop moves the card to the trash. */
 export interface NestTarget {
   readonly id: CardId;
   readonly trash?: true;
@@ -48,8 +40,8 @@ export interface DropPlan {
 }
 
 /**
- * The axis a tile's edge zones split along (spec 03-views §4): across (`x`: thumbnails, icon cells,
- * their left and right quarters) or down (`y`: list and table rows, their top and bottom quarters).
+ * The axis a tile's edge zones split along: across (`x`: thumbnails, icon cells) or down (`y`: list
+ * and table rows).
  */
 export type DropAxis = "x" | "y";
 
@@ -59,13 +51,11 @@ export function dropZone(at: number, start: number, size: number): DropZone {
   return x < 0.25 ? "before" : x > 0.75 ? "after" : "nest";
 }
 
-/** The side of a sibling a reorder drop lands on. */
 export type ReorderSide = "before" | "after";
 
 /**
- * The side of card `id` a valid drop on `target` at `zone` lands beside, shown by the reorder line
- * (spec 03-views §4, decision 210): a tile's edge zone; none for its middle, a crumb, a body or the
- * trash (its whole tile soft-deletes).
+ * The side of card `id` a valid drop on `target` at `zone` lands beside: a tile's edge zone; none
+ * for its middle, a crumb, a body or the trash (its whole tile soft-deletes).
  */
 export function dropLine(
   tree: CardNode,
@@ -85,12 +75,11 @@ export interface Box {
   readonly height: number;
 }
 
-/** The reorder line's box and which way it runs. */
 export interface LineBox extends Box {
   readonly orientation: "vertical" | "horizontal";
 }
 
-/** The reorder line's thickness in px (DS §3.11). */
+/** The reorder line's thickness in px. */
 const LINE_PX = 2;
 
 /** Whether `b` sits beside `a` in the same row (overlapping vertically, apart horizontally). */
@@ -106,12 +95,11 @@ function stacked(a: Box, b: Box): boolean {
 }
 
 /**
- * Where the reorder line (spec 03-views §4, decision 210) of a drop on `side` of the item `box`
- * goes: centred in the gap between it and its neighbour on that side (`prev` / `next`, the
- * sibling items, if any), vertical between items laid out in a row, horizontal between stacked
- * ones, as long as the item across. Without a neighbour in the same row or column on that side the
- * line sits `gap` / 2 outside the item (the layout's column or row gap). Which way the items flow
- * comes from the neighbours; with none, from the zones' `axis`.
+ * Where the reorder line of a drop on `side` of the item `box` goes: centred in the gap between it
+ * and its neighbour on that side, vertical between items laid out in a row, horizontal between
+ * stacked ones. Without a neighbour in the same row or column on that side the line sits half the
+ * `gap` outside the item. Which way the items flow comes from the neighbours; with none, from the
+ * zones' `axis`.
  */
 export function reorderLineBox(
   box: Box,
@@ -151,9 +139,9 @@ function trashes(tree: CardNode, id: CardId, target: DropTarget): boolean {
 /**
  * The call dropping `cardId` on `target` of card `id` makes at `zone` (only a `tile` reads it),
  * copying when `copy` (Alt held). A drop beside a tile lands in that tile's parent at the index
- * among its children after the dragged card has left them (a move) or with it still there (a
- * copy). A drop on a dock card docks the card in that slot (`ui.card.dock`, decision 247).
- * Undefined when the drop would change nothing, or is an Alt-drop on the trash or a dock.
+ * among its children after the dragged card has left them (a move) or with it still there (a copy).
+ * A drop on a dock card docks the card in that slot. Undefined when the drop would change nothing,
+ * or is an Alt-drop on the trash or a dock.
  */
 export function dropPlan(
   tree: CardNode,
@@ -185,9 +173,8 @@ export function dropPlan(
 }
 
 /**
- * `plan` for the whole selection when the dragged card `cardId` is part of a multi-selection (spec
- * 03-views §3.3, decision 157): one call with `cardIds` instead of `cardId`; else `plan` itself
- * (docking takes one card: the dragged one).
+ * `plan` for the whole selection when the dragged card is part of a multi-selection: one call with
+ * `cardIds` instead of `cardId`. Docking takes one card: the dragged one.
  */
 export function selectionPlan(
   plan: DropPlan | undefined,
@@ -213,10 +200,9 @@ export function dropRing(
 }
 
 /**
- * Whether `plan` may run: `checkCall` accepts it for caller `ui` (spec 03-views §4: the placement
- * rules, `controls.move` / `copy: "never"` included, are core's). A drop on the trash, a move
- * gesture, also needs a card that may change place at all (not `notMovable`); a card kept by its
- * parent or unable to leave it is still trashed. Anything else shows no-drop.
+ * Whether `plan` may run. A drop on the trash, a move gesture, also needs a card that may change
+ * place at all (not `notMovable`); a card kept by its parent or unable to leave it is still
+ * trashed.
  */
 export function dropAllowed(
   registry: CommandRegistry,

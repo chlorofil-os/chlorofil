@@ -1,17 +1,9 @@
 /**
- * Checks of the flows in docs/walkthrough.md: D1 the delete
- * confirmation of an edited leaf without a trash (spec 05-shell §4.6), D3 app `ui/message` /
- * `ui/update-model-context` forwarded to the docked assistant as untrusted data (spec 02-card-types
- * §5.2, 08-assistant §3, spec 08-assistant §6), D4 an unchanged title commit turning `autoTitle`
- * off (spec 05-shell §4.3), D5 title lengths counted after trimming, D6 the title editors' draft
- * held to 200 characters after trimming (React and Web Components). D2 (a broken link's "Delete
- * link" with a trash) is move-copy-link-export-criteria S7b. Runs on the dev server (BASE_URL) with
- * the dev-only stub provider for D3.
- * Usage: npm run test:e2e -- walkthrough-criteria   (env: ONLY=D1,D3,D4,D5,D6, DEBUG=1)
+ * Checks of the flows in docs/walkthrough.md. D2, a broken link's "Delete link" with a trash, is
+ * move-copy-link-export-criteria S7b.
  */
 import {
   BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
@@ -20,13 +12,15 @@ import {
   J,
   sleep,
   untilWith,
-  registryCall,
+  openStage,
+  call,
+  createTitled as create,
+  getCard,
+  registryReady,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";
 
 const R = createReporter("walkthrough-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const ASIDE = "[data-chlorofil-assistant]";
 const DOCK = "aside[data-docked-card]";
 const FRAME = "main iframe[data-chlorofil-app]";
@@ -83,35 +77,10 @@ document.getElementById("msg").onclick = async () =>
 
 const until = untilWith({ timeout: 5000, swallow: false });
 
-/** A fresh context and page (empty storage, no trash), the dev globals ready. */
-async function fresh() {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const page = await context.newPage();
-  captureConsole(page, log);
-  if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-  await page.goto(BASE_URL, { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.assistant, null, { timeout: 15000 });
-  return { context, page };
-}
+const fresh = () => openStage(browser, { consoleLog: log });
 
-const call = registryCall({ key: "s" });
-
-/** Creates a card; returns its id. */
-async function create(page, parentId, title, type = "container", data) {
-  const r = await call(page, "workspace.card.create", {
-    parentId,
-    ...(title === undefined ? {} : { title }),
-    type,
-    ...(data === undefined ? {} : { data }),
-  });
-  if (r.isError) throw new Error(`create ${title}: ${r.text}`);
-  return r.s.id;
-}
-
-const getCard = async (page, cardId) => (await call(page, "workspace.card.get", { cardId })).s;
 const history = async (page) =>
-  (await call(page, "workspace.history.list", { limit: 50 })).s.entries;
+  (await call(page, "workspace.history.list", { limit: 50 })).data.entries;
 const tileSel = (id) => `main article[data-chlorofil-card="${id}"]`;
 
 /** The JSON of `value` without the untrusted data blocks (spec 08-assistant §6). */
@@ -124,26 +93,7 @@ function trustedPart(value) {
   return value;
 }
 
-async function criterion(id, body) {
-  if (!want(id)) return;
-  let context;
-  try {
-    const opened = await fresh();
-    context = opened.context;
-    await body(opened.page);
-  } catch (e) {
-    R.record(
-      `${id} (threw)`,
-      false,
-      String(e?.stack ?? e)
-        .split("\n")
-        .slice(0, 3)
-        .join(" | "),
-    );
-  } finally {
-    await context?.close().catch(() => {});
-  }
-}
+const criterion = (id, body) => R.block(id, fresh, ({ page }) => body(page));
 
 /** Opens `id`'s card menu on its tile and picks Delete; returns whether a dialog opened. */
 async function deleteFromMenu(page, id) {
@@ -165,7 +115,7 @@ await criterion("D1", async (page) => {
   const message = editedAsks ? await page.getByRole("dialog").innerText() : "";
   if (editedAsks) await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await frames(page, 3);
-  const kids = (await call(page, "workspace.card.list", { parentId: "root" })).s.cards.map(
+  const kids = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards.map(
     (c) => c.meta.id,
   );
   await call(page, "workspace.undo");
@@ -351,7 +301,7 @@ await criterion("D5", async (page) => {
     "assistant",
   );
   const made = await call(page, "workspace.card.create", { parentId: "root", title: ` ${t200} ` });
-  const madeTitle = made.isError ? null : (await getCard(page, made.s.id))?.meta.title;
+  const madeTitle = made.isError ? null : (await getCard(page, made.data.id))?.meta.title;
   const tooLong = await call(page, "workspace.card.create", {
     parentId: "root",
     title: `${t200}T`,
@@ -395,16 +345,7 @@ async function titleDraft(page, shell, cardId) {
   await page.keyboard.press("Enter");
   await input.waitFor({ state: "detached", timeout: 2000 });
   const title = await until(async () => {
-    const t = await page.evaluate(
-      async ([id, wc]) => {
-        const reg = wc
-          ? document.querySelector("chlorofil-workspace").commands
-          : window.__chlorofil.registry;
-        const r = await reg.callTool("workspace.card.get", { cardId: id }, "ui");
-        return r.structuredContent?.meta?.title ?? null;
-      },
-      [cardId, shell === "elements"],
-    );
+    const t = (await getCard(page, cardId))?.meta?.title ?? null;
     return t === t200 ? t : null;
   });
   return {
@@ -419,19 +360,9 @@ await criterion("D6", async (page) => {
   await settleStage(page);
   const react = await titleDraft(page, "react", box);
   await page.goto(new URL(hostPage("wc"), BASE_URL).href, { waitUntil: "load" });
-  await page.waitForFunction(
-    () => !!document.querySelector("chlorofil-workspace")?.commands,
-    null,
-    {
-      timeout: 15000,
-    },
-  );
-  const wcBox = await page.evaluate(async () => {
-    const reg = document.querySelector("chlorofil-workspace").commands;
-    const r = await reg.callTool("workspace.card.create", { parentId: "root", title: "Box" }, "ui");
-    await reg.callTool("workspace.nav.focus", { cardId: r.structuredContent.id }, "ui");
-    return r.structuredContent.id;
-  });
+  await registryReady(page);
+  const wcBox = await create(page, "root", "Box");
+  await call(page, "workspace.nav.focus", { cardId: wcBox });
   await frames(page, 3);
   const wc = await titleDraft(page, "elements", wcBox);
   R.record(

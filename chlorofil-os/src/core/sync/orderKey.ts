@@ -5,10 +5,10 @@
 
 const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
-/** Above this length a parent's children are re-keyed evenly (spec 06-persistence-sync §6). */
+/** Above this length a parent's children are re-keyed evenly. */
 export const MAX_KEY_LENGTH = 64;
 
-/** A digit's value; "" (past the end, padding) is 0. */
+/** "" (past the end, padding) is 0. */
 const value = (c: string) => DIGITS.indexOf(c);
 
 /** A key between `a` and `b` (`b` null = +∞), `a < b`; the spec's `mid`. */
@@ -23,10 +23,7 @@ function mid(a: string, b: string | null): string {
   return prefix + DIGITS.charAt(da) + mid(a.slice(i + 1), null);
 }
 
-/**
- * A key strictly between `a` and `b` (null = open end), `a < b` (spec 06-persistence-sync §6
- * `keyBetween`).
- */
+/** A key strictly between `a` and `b` (null = open end), `a < b`. */
 export function keyBetween(a: string | null, b: string | null): string {
   if (a === null) {
     if (b === null) return "V";
@@ -43,7 +40,7 @@ export function keyBetween(a: string | null, b: string | null): string {
   return mid(a, b);
 }
 
-/** Keys `"V"`, then each one after the last: an even re-key of `count` siblings. */
+/** An even re-key of `count` siblings: `"V"`, then each one after the last. */
 function evenKeys(count: number): string[] {
   const keys: string[] = [];
   for (let i = 0, key: string | null = null; i < count; i++)
@@ -52,12 +49,11 @@ function evenKeys(count: number): string[] {
 }
 
 /**
- * Keys for siblings `ids`, in order (spec 06-persistence-sync §6 "Reducer → keys"). `prior(id)` is
- * the key a child had under this same parent, else undefined. The longest run of children whose
- * prior keys are already in order keeps them (ties prefer the earlier children, so moving one card
- * changes only that card's key); every other child gets a key between its final neighbours. A key
- * that would exceed `MAX_KEY_LENGTH`, or no room between two equal kept keys, re-keys all of them
- * evenly.
+ * Keys for siblings `ids`, in order. `prior(id)` is the key a child had under this same parent,
+ * else undefined. The longest run of children whose prior keys are already in order keeps them, so
+ * moving one card changes only that card's key; every other child gets a key between its final
+ * neighbours. A key over `MAX_KEY_LENGTH`, or no room between two equal kept keys, re-keys all of
+ * them evenly.
  */
 export function orderKeys(
   ids: readonly string[],

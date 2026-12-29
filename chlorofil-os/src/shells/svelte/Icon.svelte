@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * An icon (DS §3.8) the Svelte shell draws: `{ svg }` sanitised inline, a name from the mount's
-   * `iconResolver`, else the name's glyph (shell-common/dom.ts `iconElement`), decorative.
+   * A decorative icon: sanitised inline SVG, a name from the mount's `iconResolver`, or the name's
+   * glyph.
    */
   import type { IconRef } from "@/core";
   import { iconElement, type IconResolver } from "@/shell-common/dom";

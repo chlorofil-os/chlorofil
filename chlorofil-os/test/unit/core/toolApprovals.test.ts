@@ -6,7 +6,7 @@
  * and workspaces.test.ts.
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog, parseAuditLog } from "@/core/audit";
+import { parseAuditLog } from "@/core/audit";
 import { parseDevicePrefs } from "@/core/browser/workspaces";
 import { approvalKey, isAutoAllowPolicy, policyAllows, policyKeys } from "@/core/callerPolicy";
 import { createCommandRegistry } from "@/core/commands";
@@ -20,13 +20,10 @@ import { contextBuilderFor } from "@/core/context";
 import { APPROVALS_TYPE, ROOT_ID } from "@/core/model";
 import { registerCardType } from "@/core/registry";
 import { createStore } from "@/core/store";
-import { registerCardTools } from "@/core/tools/cardTools";
 import { reducer } from "@/core/workspace";
-import { build, card, registerTestTypes, STAMP } from "./fixtures";
+import { build, card, registerTestTypes, STAMP, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 registerCardType({
   type: "webapp",
@@ -85,15 +82,9 @@ function setup(
     readonly flags?: Readonly<Record<string, boolean>>;
   } = {},
 ) {
-  const store = createStore(reducer, build(["a", ROOT_ID]));
-  const audit = createAuditLog();
-  const registry = createCommandRegistry(store, {
-    audit,
+  const { store, audit, registry } = harness(build(["a", ROOT_ID]), {
     ...(options.autoAllow ? { autoAllow: options.autoAllow } : {}),
     ...(options.flags ? { flags: options.flags } : {}),
-  });
-  registerCardTools(registry, {
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
   });
   const asked: ConfirmRequest[] = [];
   const answer = options.answer ?? true;

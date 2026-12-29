@@ -1,115 +1,39 @@
 /**
- * Phase 5 — Move/re-parent, copy/duplicate, link cards, export/import. Exit criteria of
- * plan phase 5, plus scope checks.
- * IDs: M<n> = move/link/export criteria 1–9; C<n> = copy and duplicate criteria 1–6; N<n> =
- * auto-naming and palette criteria 1–2; S* = scope checks (keys, menus, refusals, live titles,
- * controls, dialogs). Drags are synthetic HTML5 DragEvents dispatched on the tiles (a constructed
- * DataTransfer), so the no-drop / copy cursor is read as `defaultPrevented` + `dropEffect` of the
- * dragover; S12's real-mouse drags check the browser path. Target: BASE_URL, the dev server started
- * by setup.mjs, on the shell host page of `suiteShell` (`react` unless E2E_SHELL names one).
- * Usage: npm run test:e2e -- move-copy-link-export-criteria   (env: ONLY=M1,C1,..., E2E_SHELL=<host>)
+ * Move, copy, link cards, export and import (plan phase 5). Drags are synthetic (drag.mjs), so the
+ * no-drop and copy cursors can be read; S12's real-mouse drags check the browser path.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  BASE_URL,
   OUT,
-  V3_KEY,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
   launch,
-  settleStage,
   settleAnimations,
   waitStage,
   J,
-  registryCall,
   untilWith,
   appUrl,
   cardHash,
   suiteShell,
+  openStage,
+  call,
+  focus,
 } from "./lib.mjs";
+import { cards, seedOf } from "./seed.mjs";
+import { drag } from "./drag.mjs";
 
 /* ------------------------------------------------------------------ seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = [], extra = {}) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...extra,
-});
-const note = (title, text) => card(title, [], { type: "note", data: { text } });
-const link = (title, targetId, autoTitle = true) =>
-  card(title, [], { type: "link", data: { target: { ref: targetId } }, autoTitle });
-const ROOT = (children) => ({
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children,
-});
-const UI = (ui = {}) => ({
-  focusId: "root",
-  expandedRows: ["root"],
-  recent: [],
-  pinned: [],
-  theme: "dark",
-  ...ui,
-});
-const seedOf = (children, ui) => JSON.stringify({ tree: ROOT(children), ui: UI(ui) });
+const { card, note, link } = cards();
 
-await suiteShell();
+const SHELL = await suiteShell();
 const R = createReporter("move-copy-link-export-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const log = [];
 const browser = await launch();
 /* ------------------------------------------------------------------ helpers */
-let pageN = 0;
-async function open({ seedJson = null, hash = "" } = {}) {
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 1,
-    acceptDownloads: true,
-  });
-  await context.addInitScript(
-    ({ key, value, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      if (value !== null) localStorage.setItem(key, value);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { key: V3_KEY, value: seedJson, origin: new URL(BASE_URL).origin },
-  );
-  const page = await context.newPage();
-  captureConsole(page, log, `[p${++pageN}] `);
-  await page.goto(appUrl(hash), { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-  await frames(page, 2);
-  return { context, page };
-}
-async function block(id, opts, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(opts);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
-const call = registryCall({ key: "structured", argsDefault: false });
+const open = (opts) => openStage(browser, { consoleLog: log, ...opts });
+const block = (id, opts, body) => R.block(id, () => open(opts), body);
 const canCall = (page, name, args) =>
   page.evaluate(([n, a]) => window.__chlorofil.registry.checkCall(n, a, "ui"), [name, args]);
 /** The live tree, read through the registry (no storage debounce). */
@@ -153,10 +77,6 @@ const focusOf = (page) =>
           .text,
     )
     .then((t) => JSON.parse(t).id);
-const focus = async (page, id) => {
-  await call(page, "workspace.nav.focus", { cardId: id });
-  await waitStage(page, id);
-};
 /**
  * The texts of the toasts of `level` (spec 05-shell §5): a trash, move or copy from the UI is a
  * success toast with Undo instead of an announcement.
@@ -169,70 +89,6 @@ const tileSel = (id) => `main article[data-chlorofil-card="${id}"]`;
 const iconWrapSel = (id) => `main button[data-chlorofil-card="${id}"]`;
 const until = untilWith({ timeout: 3000, step: 25, swallow: false });
 
-/**
- * Synthetic HTML5 drag from `src` onto `dst` at `xFrac` of its width: dragstart, dragover (the
- * cursor: `prevented` and `dropEffect`), drop when the dragover accepted it, dragend. `src`/`dst`:
- * CSS selectors; `icon: true` resolves a selector of an icon button to its draggable wrapper.
- */
-async function drag(
-  page,
-  src,
-  dst,
-  { xFrac = 0.5, alt = false, srcIcon = false, dstIcon = false, drop = true } = {},
-) {
-  await settleAnimations(page);
-  const r = await page.evaluate(
-    ([src, dst, xFrac, alt, srcIcon, dstIcon, drop]) => {
-      const pick = (sel, icon) => {
-        const el = document.querySelector(sel);
-        return icon ? el?.parentElement : el;
-      };
-      const s = pick(src, srcIcon);
-      const d = pick(dst, dstIcon);
-      if (!s || !d) return { error: `missing ${!s ? src : dst}` };
-      const dt = new DataTransfer();
-      const effects = { dropEffect: "none", effectAllowed: "none" };
-      for (const key of Object.keys(effects)) {
-        Object.defineProperty(dt, key, {
-          get: () => effects[key],
-          set: (v) => {
-            effects[key] = v;
-          },
-        });
-      }
-      const rect = d.getBoundingClientRect();
-      const x = rect.left + rect.width * xFrac;
-      const y = rect.top + rect.height / 2;
-      const opts = {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-        dataTransfer: dt,
-        clientX: x,
-        clientY: y,
-        altKey: alt,
-      };
-      s.dispatchEvent(new DragEvent("dragstart", { ...opts, clientX: 0, clientY: 0 }));
-      const types = [...dt.types];
-      const effectAllowed = effects.effectAllowed;
-      effects.dropEffect = "none";
-      const over = new DragEvent("dragover", opts);
-      d.dispatchEvent(over);
-      const res = {
-        prevented: over.defaultPrevented,
-        dropEffect: effects.dropEffect,
-        types,
-        effectAllowed,
-      };
-      if (drop && over.defaultPrevented) d.dispatchEvent(new DragEvent("drop", opts));
-      s.dispatchEvent(new DragEvent("dragend", opts));
-      return res;
-    },
-    [src, dst, xFrac, alt, srcIcon, dstIcon, drop],
-  );
-  await frames(page, 2);
-  return r;
-}
 /** Tab from the stage H1 until focus is inside `selector` (at most 80 presses). */
 async function tabInto(page, selector) {
   await page
@@ -283,7 +139,6 @@ const pickerRows = (page) =>
 
 const m = {};
 const moveSeed = () => {
-  k = 0;
   m.one = card("One");
   m.twoA = card("Two A");
   m.two = card("Two", [m.twoA]);
@@ -297,7 +152,7 @@ const moveSeed = () => {
   return seedOf([m.one, m.two, m.three, m.four, m.five]);
 };
 
-await block("M1", { seedJson: moveSeed() }, async ({ page }) => {
+await block("M1", { seed: moveSeed() }, async ({ page }) => {
   const r = await drag(page, tileSel(m.one.id), tileSel(m.two.id), { xFrac: 0.5 });
   const t = await tree(page);
   const one = byTitle(t, "One");
@@ -328,23 +183,27 @@ await block("M1", { seedJson: moveSeed() }, async ({ page }) => {
   );
 });
 
-await block("M2", { seedJson: moveSeed() }, async ({ page }) => {
+await block("M2", { seed: moveSeed() }, async ({ page }) => {
   const r = await drag(page, tileSel(m.four.id), tileSel(m.two.id), { xFrac: 0.1 });
   const t = await tree(page);
   const r2 = await drag(page, tileSel(m.one.id), tileSel(m.three.id), { xFrac: 0.9 });
   const t2 = await tree(page);
+  const r3 = await drag(page, tileSel(m.four.id), "main > div.relative > div.bg-chlorofil-desktop");
+  const t3 = await tree(page);
   R.record(
-    "M2 drag a tile onto the left edge of a sibling: order changes, no nest (Four before Two; then One onto Three's right edge: after Three)",
+    "M2 drag a tile onto the left edge of a sibling: order changes, no nest (Four before Two; then One onto Three's right edge: after Three); onto the stage body outside the tiles: last (Four)",
     r.prevented &&
       J(titlesOf(t)) === J(["One", "Four", "Two", "Three", "Five"]) &&
       byTitle(t, "Two").children.length === 1 &&
       r2.prevented &&
-      J(titlesOf(t2)) === J(["Four", "Two", "Three", "One", "Five"]),
-    J({ order: titlesOf(t), order2: titlesOf(t2) }),
+      J(titlesOf(t2)) === J(["Four", "Two", "Three", "One", "Five"]) &&
+      r3.prevented &&
+      J(titlesOf(t3)) === J(["Two", "Three", "One", "Five", "Four"]),
+    J({ order: titlesOf(t), order2: titlesOf(t2), order3: titlesOf(t3) }),
   );
 });
 
-await block("M3", { seedJson: moveSeed() }, async ({ page }) => {
+await block("M3", { seed: moveSeed() }, async ({ page }) => {
   await focus(page, m.three.id);
   const crumb = 'main nav[aria-label="Card path"] button[data-crumb]';
   const crumbText = await page.locator(crumb).first().innerText();
@@ -363,7 +222,7 @@ await block("M3", { seedJson: moveSeed() }, async ({ page }) => {
   );
 });
 
-await block("M4", { seedJson: moveSeed() }, async ({ page }) => {
+await block("M4", { seed: moveSeed() }, async ({ page }) => {
   const before = J(shape(await tree(page)));
   const centre = await drag(page, tileSel(m.two.id), iconWrapSel(m.twoA.id), { dstIcon: true });
   const edge = await drag(page, tileSel(m.two.id), iconWrapSel(m.twoA.id), {
@@ -408,7 +267,7 @@ await block("M4", { seedJson: moveSeed() }, async ({ page }) => {
   );
 });
 
-await block("M5", { seedJson: moveSeed() }, async ({ page }) => {
+await block("M5", { seed: moveSeed() }, async ({ page }) => {
   const inTile = await tabInto(page, tileSel(m.four.id));
   await page.keyboard.press("Shift+F10");
   await menu(page).waitFor({ timeout: 2000 });
@@ -424,14 +283,15 @@ await block("M5", { seedJson: moveSeed() }, async ({ page }) => {
   const t = await tree(page);
   const said = await until(async () => /Moved Four to Two/.test(await toasts(page)), 1500);
   R.record(
-    'M5 keyboard only: Tab to the tile, Shift+F10, "Move to…", Enter, arrow to the destination, Enter → moved (Four is now Two\'s last child; a success toast "Moved Four to Two")',
+    'M5 keyboard only: Tab to the tile, Shift+F10, "Move to…", Enter, arrow to the destination, Enter → moved (Four is now Two\'s last child; a success toast "Moved Four to Two"); the stage stays',
     inTile &&
       found &&
       listFocused === "combobox" &&
       reached &&
       J(titlesOf(byTitle(t, "Two"))) === J(["Two A", "Four"]) &&
       !!said &&
-      /Move “Four” to…/.test(name),
+      /Move “Four” to…/.test(name) &&
+      (await focusOf(page)) === "root",
     J({ inTile, items, name, listFocused, reached, two: titlesOf(byTitle(t, "Two")) }),
   );
 });
@@ -440,7 +300,6 @@ await block("M5", { seedJson: moveSeed() }, async ({ page }) => {
 
 const l = {};
 const linkSeed = () => {
-  k = 100;
   l.alpha = card("Alpha");
   l.n = note("Beta note", "hello");
   l.beta = card("Beta", [l.n]);
@@ -449,7 +308,7 @@ const linkSeed = () => {
   return seedOf([l.alpha, l.parent, l.other]);
 };
 
-await block("M6", { seedJson: linkSeed() }, async ({ page }) => {
+await block("M6", { seed: linkSeed() }, async ({ page }) => {
   await focus(page, l.alpha.id);
   await page.getByRole("button", { name: "Link to existing card…" }).click();
   await picker(page).waitFor({ timeout: 2000 });
@@ -488,18 +347,11 @@ await block("M6", { seedJson: linkSeed() }, async ({ page }) => {
 await block(
   "M7",
   {
-    seedJson: (() => {
+    seed: (() => {
       const s = JSON.parse(linkSeed());
-      l.link = uid();
-      s.tree.children[0].children.push({
-        id: l.link,
-        title: "Beta",
-        type: "link",
-        data: { target: { ref: l.beta.id } },
-        autoTitle: true,
-        capabilities: {},
-        children: [],
-      });
+      const beta = link("Beta", l.beta.id, true);
+      l.link = beta.id;
+      s.tree.children[0].children.push(beta);
       return JSON.stringify(s);
     })(),
   },
@@ -536,7 +388,7 @@ async function workspaceMenuItem(page, name) {
   await page.getByRole("menuitem", { name, exact: true }).click();
 }
 
-await block("M8", { seedJson: moveSeed() }, async ({ page }) => {
+await block("M8", { seed: moveSeed() }, async ({ page }) => {
   const before = shape(await tree(page));
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 5000 }),
@@ -548,13 +400,21 @@ await block("M8", { seedJson: moveSeed() }, async ({ page }) => {
   const json = JSON.parse(readFileSync(file, "utf8"));
   for (const c of before.children) await call(page, "workspace.card.delete", { cardId: c.id });
   const emptied = (await tree(page)).children.length;
-  const [chooser] = await Promise.all([
-    page.waitForEvent("filechooser", { timeout: 5000 }),
-    workspaceMenuItem(page, "Import…"),
-  ]);
-  await chooser.setFiles(file);
   const dialog = page.getByRole("dialog");
-  await dialog.waitFor({ timeout: 3000 });
+  const chooseFile = async () => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser", { timeout: 5000 }),
+      workspaceMenuItem(page, "Import…"),
+    ]);
+    await chooser.setFiles(file);
+    await dialog.waitFor({ timeout: 3000 });
+  };
+  await chooseFile();
+  const focused = await page.evaluate(() => document.activeElement?.textContent.trim());
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached", timeout: 2000 });
+  const kept = (await tree(page)).children.length;
+  await chooseFile();
   const message = await dialog.innerText();
   await dialog.getByRole("button", { name: "Replace" }).click();
   await dialog.waitFor({ state: "detached", timeout: 2000 });
@@ -563,12 +423,15 @@ await block("M8", { seedJson: moveSeed() }, async ({ page }) => {
   const deep = await waitStage(page, m.y.id);
   const undo = await canCall(page, "workspace.undo", {});
   R.record(
-    "M8 Export downloads the file; delete everything; Import it → the confirm dialog shows counts → identical titles, order and UUIDs (#/c/<uuid> of a card opens it again); history voided",
+    "M8 Export downloads the file; delete everything; Import it → the confirm dialog (Cancel focused, on wc Import as new workspace; Escape keeps the workspace) shows counts → identical titles, order and UUIDs (#/c/<uuid> of a card opens it again); history voided",
     /^chlorofil-workspace-\d{4}-\d{2}-\d{2}\.json$/.test(name) &&
       json.format === "chlorofil.workspace" &&
       typeof json.exportedAt === "string" &&
       !("ui" in json) &&
       emptied === 0 &&
+      focused === (SHELL.id === "wc" ? "Import as new workspace" : "Cancel") &&
+      kept === 0 &&
+      /Replace the workspace\?/.test(message) &&
       /Replace the current workspace \(0 cards\) with the imported one \(10 cards\)\?/.test(
         message,
       ) &&
@@ -578,6 +441,8 @@ await block("M8", { seedJson: moveSeed() }, async ({ page }) => {
     J({
       name,
       keys: Object.keys(json),
+      focused,
+      kept,
       emptied,
       message: message.replace(/\n/g, " | "),
       same: J(after) === J(before),
@@ -587,7 +452,7 @@ await block("M8", { seedJson: moveSeed() }, async ({ page }) => {
   );
 });
 
-await block("M9", { seedJson: moveSeed() }, async ({ page }) => {
+await block("M9", { seed: moveSeed() }, async ({ page }) => {
   const before = J(shape(await tree(page)));
   const [download] = await Promise.all([
     page.waitForEvent("download", { timeout: 5000 }),
@@ -627,7 +492,7 @@ await block("M9", { seedJson: moveSeed() }, async ({ page }) => {
       /The file is not JSON\./.test(notJson) &&
       after === before &&
       tool.isError &&
-      tool.structured?.code === "invalidImport",
+      tool.data?.code === "invalidImport",
     J({ message: message.replace(/\n/g, " | "), tool }),
   );
 });
@@ -636,11 +501,10 @@ await block("M9", { seedJson: moveSeed() }, async ({ page }) => {
 
 const c = {};
 const copySeed = () => {
-  k = 200;
   c.other = card("Other");
   c.gamma = card("Gamma");
-  c.lg = link("Gamma", c.gamma.id);
-  c.lo = link("Other", c.other.id);
+  c.lg = link("Gamma", c.gamma.id, true);
+  c.lo = link("Other", c.other.id, true);
   c.beta = card("Beta", [c.gamma, c.lg, c.lo]);
   c.alpha = card("Alpha", [c.beta]);
   c.first = card("First");
@@ -648,7 +512,7 @@ const copySeed = () => {
   return seedOf([c.first, c.alpha, c.other, c.last]);
 };
 
-await block("C1-C4", { seedJson: copySeed() }, async ({ page }) => {
+await block("C1-C4", { seed: copySeed() }, async ({ page }) => {
   const numsBefore = (await tree(page)).children.map((x) => `${x.number} ${x.title}`);
   const inTile = await tabInto(page, tileSel(c.alpha.id));
   const activeBefore = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80));
@@ -743,7 +607,7 @@ await block("C1-C4", { seedJson: copySeed() }, async ({ page }) => {
   );
 });
 
-await block("C5", { seedJson: copySeed() }, async ({ page }) => {
+await block("C5", { seed: copySeed() }, async ({ page }) => {
   const r = await drag(page, tileSel(c.other.id), tileSel(c.alpha.id), { alt: true });
   const t = await tree(page);
   const alpha = byTitle(t, "Alpha");
@@ -765,7 +629,7 @@ await block("C5", { seedJson: copySeed() }, async ({ page }) => {
   );
 });
 
-await block("C6", { seedJson: copySeed() }, async ({ page }) => {
+await block("C6", { seed: copySeed() }, async ({ page }) => {
   await tabInto(page, tileSel(c.alpha.id));
   await page.keyboard.press("Shift+F10");
   await menu(page).waitFor({ timeout: 2000 });
@@ -814,8 +678,7 @@ await block("C6", { seedJson: copySeed() }, async ({ page }) => {
 await block(
   "N1",
   {
-    seedJson: (() => {
-      k = 300;
+    seed: (() => {
       const f = card("Finances");
       const tx = card("Taxes");
       c.fin = f.id;
@@ -824,8 +687,8 @@ await block(
     })(),
   },
   async ({ page }) => {
-    const a = (await call(page, "workspace.card.create", { parentId: c.fin })).structured.id;
-    const b = (await call(page, "workspace.card.create", { parentId: c.fin })).structured.id;
+    const a = (await call(page, "workspace.card.create", { parentId: c.fin })).data.id;
+    const b = (await call(page, "workspace.card.create", { parentId: c.fin })).data.id;
     const named = titlesOf(byTitle(await tree(page), "Finances"));
     await call(page, "workspace.card.rename", { cardId: b, title: "Rent" });
     await call(page, "workspace.card.move", { cardId: a, newParentId: c.tax });
@@ -842,8 +705,7 @@ await block(
 await block(
   "N2",
   {
-    seedJson: (() => {
-      k = 320;
+    seed: (() => {
       c.f1 = card("Finances 1", [], { autoTitle: true });
       const f = card("Finances", [c.f1, card("Rent")]);
       return seedOf([f]);
@@ -876,19 +738,22 @@ await block(
     await page.keyboard.press("Enter");
     await picker(page).waitFor({ timeout: 2000 });
     const checked = await picker(page).getByRole("radio", { checked: true }).innerText();
+    await picker(page).getByRole("radio", { name: "Move" }).click();
+    const clicked = await picker(page).getByRole("radio", { checked: true }).innerText();
     R.record(
-      'N2 on "Finances 1" (beside "Rent"): Ctrl+K >duplicate lists "Duplicate card"; Enter adds "Finances 3" right after "Finances 1"; the stage stays; >copy to opens the Move picker with Copy selected',
+      'N2 on "Finances 1" (beside "Rent"): Ctrl+K >duplicate lists "Duplicate card"; Enter adds "Finances 3" right after "Finances 1"; the stage stays; >copy to opens the Move picker with Copy selected, a click on Move selects it',
       opts.some((o) => o.startsWith("Duplicate card")) &&
         J(fin) === J(["Finances 1", "Finances 3", "Rent"]) &&
         stay === c.f1.id &&
         opts2.some((o) => o.startsWith("Copy to…")) &&
-        checked === "Copy",
-      J({ opts, fin, stay: stay === c.f1.id, opts2, checked }),
+        checked === "Copy" &&
+        clicked === "Move",
+      J({ opts, fin, stay: stay === c.f1.id, opts2, checked, clicked }),
     );
   },
 );
 
-await block("S1", { seedJson: moveSeed() }, async ({ page }) => {
+await block("S1", { seed: moveSeed() }, async ({ page }) => {
   await tabInto(page, tileSel(m.three.id));
   await page.keyboard.press("Alt+Shift+ArrowRight");
   await frames(page, 2);
@@ -931,7 +796,7 @@ await block("S1", { seedJson: moveSeed() }, async ({ page }) => {
   );
 });
 
-await block("S2", { seedJson: moveSeed() }, async ({ page }) => {
+await block("S2", { seed: moveSeed() }, async ({ page }) => {
   await page.locator(tileSel(m.two.id)).getByRole("button", { name: "Card actions" }).click();
   const items = await menu(page)
     .getByRole("menuitem")
@@ -958,22 +823,26 @@ await block("S2", { seedJson: moveSeed() }, async ({ page }) => {
   const at = (label) => order.indexOf(label);
   const mv = rootItems.find((i) => i.t === "Move to…");
   const dup = rootItems.find((i) => i.t.startsWith("Duplicate"));
+  await page.locator(tileSel(m.two.id)).getByRole("button", { name: "Card actions" }).click();
+  await menu(page).getByRole("menuitem", { name: "Duplicate" }).click();
+  const copied = await until(async () => titlesOf(await tree(page))[2] === "Two (copy)");
   R.record(
-    "S2 card menu: Move to… and Duplicate (hint Ctrl D, aria-keyshortcuts Control+D) between Copy link and Settings; on root both disabled with their reasons",
+    "S2 card menu: Move to… and Duplicate (hint Ctrl D, aria-keyshortcuts Control+D) between Copy link and Settings, Duplicate copies the card beside it; on root both disabled with their reasons",
     at("Copy link") >= 0 &&
       at("Copy link") < at("Move to…") &&
       at("Move to…") < at("Duplicate Ctrl D") &&
       at("Duplicate Ctrl D") < at("Settings") &&
       items.find((i) => i.t.startsWith("Duplicate"))?.ks === "Control+D" &&
+      copied &&
       mv?.d === "true" &&
       /cannot be moved/.test(mv.why ?? "") &&
       dup?.d === "true" &&
       /root cannot be copied/.test(dup.why ?? ""),
-    J({ order, mv, dup }),
+    J({ order, copied, mv, dup }),
   );
 });
 
-await block("S3", { seedJson: copySeed() }, async ({ page }) => {
+await block("S3", { seed: copySeed() }, async ({ page }) => {
   await call(page, "workspace.card.rename", { cardId: c.gamma.id, title: "Gamma renamed" });
   const t = await tree(page);
   const followed = findIn(t, (n) => n.id === c.lg.id)?.title;
@@ -997,7 +866,7 @@ await block("S3", { seedJson: copySeed() }, async ({ page }) => {
     type: "link",
     data: { target: { ref: c.lg.id } },
   });
-  const resolved = findIn(await tree(page), (n) => n.id === create.structured?.id);
+  const resolved = findIn(await tree(page), (n) => n.id === create.data?.id);
   const missing = await call(page, "workspace.card.create", {
     parentId: c.alpha.id,
     type: "link",
@@ -1013,25 +882,40 @@ await block("S3", { seedJson: copySeed() }, async ({ page }) => {
       lo?.title === "First" &&
       resolved?.data?.target?.ref === c.gamma.id &&
       missing.isError &&
-      missing.structured?.code === "linkTargetMissing",
+      missing.data?.code === "linkTargetMissing",
     J({
       followed,
       kept,
       settings: settings.replace(/\n/g, " | ").slice(0, 300),
       lo,
       resolved: resolved?.data,
-      missing: missing.structured,
+      missing: missing.data,
     }),
   );
 });
 
-await block("S4", { seedJson: moveSeed() }, async ({ page }) => {
+await block("S4", { seed: moveSeed() }, async ({ page }) => {
   await page.getByRole("button", { name: "Workspace menu" }).first().click();
   const groups = await page
     .locator('[data-menu-popup] [role="group"]')
     .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   const items = await page.locator('[data-menu-popup] [role="menuitem"]').allInnerTexts();
   await page.keyboard.press("Escape");
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 5000 }),
+    workspaceMenuItem(page, "Export as Markdown"),
+  ]);
+  const md = readFileSync(await download.path(), "utf8");
+  const { file } = (await call(page, "workspace.export.markdown", {})).data;
+  R.record(
+    "S4b Export as Markdown downloads chlorofil-<workspace title slug>-YYYY-MM-DD.md (decision 250), the outline workspace.export.markdown returns (# root, ## cards) as text/markdown",
+    /^chlorofil-workspace-\d{4}-\d{2}-\d{2}\.md$/.test(download.suggestedFilename()) &&
+      md.startsWith("# Workspace") &&
+      md.includes("## Two") &&
+      file.text === md &&
+      file.mime === "text/markdown",
+    J({ name: download.suggestedFilename(), mime: file.mime, md: md.slice(0, 80) }),
+  );
   await call(page, "ui.layout.set", { layout: "classic" });
   await frames(page, 3);
   const bar = page.locator("header").first();
@@ -1039,8 +923,9 @@ await block("S4", { seedJson: moveSeed() }, async ({ page }) => {
     .getByRole("button")
     .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   R.record(
-    "S4 workspace menu has a Data group with Export and Import…; layout classic: the top bar has Export and Import buttons",
+    'S4 workspace menu has a Data group with Export and Import…, no "This card" group; layout classic: the top bar has Export and Import buttons',
     groups.includes("Data") &&
+      !groups.includes("This card") &&
       items.map((s) => s.trim()).includes("Export") &&
       items.map((s) => s.trim()).includes("Import…") &&
       buttons.includes("Export") &&
@@ -1049,7 +934,7 @@ await block("S4", { seedJson: moveSeed() }, async ({ page }) => {
   );
 });
 
-await block("S5", { seedJson: moveSeed() }, async ({ page }) => {
+await block("S5", { seed: moveSeed() }, async ({ page }) => {
   const codes = {
     self: (await canCall(page, "workspace.card.move", { cardId: m.two.id, newParentId: m.two.id }))
       ?.code,
@@ -1092,13 +977,13 @@ await block("S5", { seedJson: moveSeed() }, async ({ page }) => {
       J(t2) === J(["One", "Two", "Three", "Four", "Five"]) &&
       !noop.isError &&
       imp.isError &&
-      imp.structured?.code === "invalidArguments" &&
+      imp.data?.code === "invalidArguments" &&
       outside?.code === "outsideScope",
-    J({ codes, t1, t2, noop, imp: imp.structured, outside }),
+    J({ codes, t1, t2, noop, imp: imp.data, outside }),
   );
 });
 
-await block("S6", { seedJson: moveSeed() }, async ({ page }) => {
+await block("S6", { seed: moveSeed() }, async ({ page }) => {
   await page.evaluate(() => {
     window.__chlorofil.registerCardType({
       type: "fxmc-fixed",
@@ -1123,7 +1008,7 @@ await block("S6", { seedJson: moveSeed() }, async ({ page }) => {
     });
   });
   const id = (await call(page, "workspace.card.create", { parentId: "root", type: "fxmc-fixed" }))
-    .structured.id;
+    .data.id;
   await frames(page, 3);
   await page.locator(tileSel(id)).getByRole("button", { name: "Card actions" }).click();
   const items = await menu(page).getByRole("menuitem").allInnerTexts();
@@ -1189,23 +1074,12 @@ await block("S6", { seedJson: moveSeed() }, async ({ page }) => {
 await block(
   "S7",
   {
-    seedJson: (() => {
-      k = 400;
+    seed: (() => {
       const a = card("Lonely");
+      const ll = link("Lonely", a.id, true);
       c.lonely = a.id;
-      c.ll = uid();
-      return seedOf([
-        a,
-        {
-          id: c.ll,
-          title: "Lonely",
-          type: "link",
-          data: { target: { ref: a.id } },
-          autoTitle: true,
-          capabilities: {},
-          children: [],
-        },
-      ]);
+      c.ll = ll.id;
+      return seedOf([a, ll]);
     })(),
   },
   async ({ page }) => {
@@ -1245,27 +1119,16 @@ await block(
 await block(
   "S7b",
   {
-    seedJson: (() => {
-      k = 420;
-      c.bin = uid();
-      c.bl = uid();
-      return seedOf([
-        card("Trash", [], {
-          id: c.bin,
-          type: "trash",
-          data: { retentionDays: 30 },
-          autoTitle: true,
-        }),
-        {
-          id: c.bl,
-          title: "Gone",
-          type: "link",
-          data: { target: { ref: "00000000-0000-4000-8000-0000000fffff" } },
-          autoTitle: false,
-          capabilities: {},
-          children: [],
-        },
-      ]);
+    seed: (() => {
+      const bin = card("Trash", [], {
+        type: "trash",
+        data: { retentionDays: 30 },
+        autoTitle: true,
+      });
+      const broken = link("Gone", "00000000-0000-4000-8000-0000000fffff");
+      c.bin = bin.id;
+      c.bl = broken.id;
+      return seedOf([bin, broken]);
     })(),
   },
   async ({ page }) => {
@@ -1290,8 +1153,8 @@ await block(
   },
 );
 
-await block("S8", { seedJson: seedOf([]) }, async ({ page }) => {
-  const id = (await call(page, "workspace.card.create", { parentId: "root" })).structured.id;
+await block("S8", { seed: seedOf([]) }, async ({ page }) => {
+  const id = (await call(page, "workspace.card.create", { parentId: "root" })).data.id;
   await focus(page, id);
   const nested = await page
     .locator('main [data-recommended-actions] [role="group"] button')
@@ -1319,8 +1182,7 @@ await block("S8", { seedJson: seedOf([]) }, async ({ page }) => {
 await block(
   "S9",
   {
-    seedJson: (() => {
-      k = 500;
+    seed: (() => {
       c.fa = card("Finances 1", [], { autoTitle: true });
       c.fin2 = card("Finances", [
         c.fa,
@@ -1338,7 +1200,7 @@ await block(
     await page.keyboard.press("Control+d");
     await frames(page, 3);
     const n = (await call(page, "workspace.card.create", { parentId: c.fin2.id, type: "note" }))
-      .structured?.id;
+      .data?.id;
     const kids = titlesOf(byTitle(await tree(page), "Finances"));
     R.record(
       'S9 auto-titles skip numbers a sibling already uses: Ctrl+D on "Finances 1" beside "Finances 2", "3", "5" gives "Finances 6" (not a second "Finances 5"); a new note beside "Note 2" is "Note 3"',
@@ -1360,7 +1222,7 @@ await block(
 await block(
   "S10",
   {
-    seedJson: (() => {
+    seed: (() => {
       const s = JSON.parse(copySeed());
       const beta = s.tree.children[1].children[0];
       beta.children[2].data.target.ref = c.lg.id;
@@ -1392,24 +1254,24 @@ await block(
       "S10 links never store a link: retarget to a link card stores its target; to itself (directly, or through a stored link-to-link back to it) refused linkToSelf; setData likewise",
       !toLink.isError &&
         lo?.data?.target?.ref === c.gamma.id &&
-        self.structured?.code === "linkToSelf" &&
-        loop.structured?.code === "linkToSelf" &&
-        setSelf.structured?.code === "linkToSelf" &&
+        self.data?.code === "linkToSelf" &&
+        loop.data?.code === "linkToSelf" &&
+        setSelf.data?.code === "linkToSelf" &&
         !setLink.isError &&
         after?.data?.target?.ref === c.gamma.id &&
         inbound === "Gamma",
       J({
         lo: lo?.data,
-        self: self.structured,
-        loop: loop.structured,
-        setSelf: setSelf.structured,
+        self: self.data,
+        loop: loop.data,
+        setSelf: setSelf.data,
         after: after?.data,
       }),
     );
   },
 );
 
-await block("S11", { seedJson: moveSeed() }, async ({ page }) => {
+await block("S11", { seed: moveSeed() }, async ({ page }) => {
   await call(page, "ui.movePicker.open", { cardId: m.x.id });
   await picker(page).waitFor({ timeout: 2000 });
   const rows0 = await pickerRows(page);
@@ -1477,7 +1339,7 @@ await block("S11", { seedJson: moveSeed() }, async ({ page }) => {
   );
 });
 
-await block("S12", { seedJson: moveSeed() }, async ({ page }) => {
+await block("S12", { seed: moveSeed() }, async ({ page }) => {
   const real = async (src, dst, fx, alt = false) => {
     await settleAnimations(page);
     const sb = await page.locator(tileSel(src)).locator("header").boundingBox();
@@ -1511,7 +1373,7 @@ await block("S12", { seedJson: moveSeed() }, async ({ page }) => {
   );
 });
 
-await block("S13", { seedJson: moveSeed() }, async ({ page }) => {
+await block("S13", { seed: moveSeed() }, async ({ page }) => {
   await page.getByRole("button", { name: "Workspace menu" }).first().click();
   await page.getByRole("menuitemradio", { name: "Light" }).press("Enter");
   const transitions = await page.evaluate(() =>

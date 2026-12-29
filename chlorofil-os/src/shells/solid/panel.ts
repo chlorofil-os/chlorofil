@@ -1,4 +1,4 @@
-/** Solid bindings for the navigation panel; the rules are shell-common's panelPage and navTree. */
+/** Solid bindings for the navigation panel; the rules are panelPage.ts's and navTree.ts's. */
 import {
   type Accessor,
   createEffect,
@@ -44,7 +44,6 @@ export function usePanelResize(shell: SolidShell, el: () => HTMLElement | undefi
   });
 }
 
-/** What `useNavTree` gives the component. */
 interface NavTreeState extends NavTree {
   readonly rows: Accessor<readonly NavRow[]>;
   readonly focusRow: (id: CardId) => void;

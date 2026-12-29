@@ -1,4 +1,4 @@
-/** A layout's DOM events (spec 03-views §3.2, §3.3): selection, rows and the drop targets. */
+/** A layout's DOM events (spec 03-views §3.2, §3.3): selection, rows and drop targets. */
 import {
   type CardId,
   type CardLayoutOptions,
@@ -11,7 +11,6 @@ import { type Controller, createController, type ShellContext } from "./controll
 import { dropAllowed, dropCall, runLayoutCall } from "./layouts";
 import type { SelectionController } from "./selectionController";
 
-/** The selection of a layout's items, over its page events. */
 export interface SelectionEvents {
   readonly setActive: (id: CardId) => void;
   /** Ctrl/Cmd-click toggles, Shift-click extends; a plain click is the caller's. True = handled. */
@@ -62,7 +61,6 @@ interface RowEvents {
   readonly keydown: (event: KeyboardEvent) => void;
 }
 
-/** The tab stop on focus and the selection's keys of the row of card `id()` (Enter: `open`). */
 export function selectableRow(
   selection: SelectionEvents,
   id: () => CardId,
@@ -97,9 +95,8 @@ export interface LayoutDropController extends Controller<string | null> {
 }
 
 /**
- * The drop targets of a layout with `options` in `state`: a target over which the dragged card may
- * drop (`dropAllowed`, the type's `dropAction` with `{ value }`) is lit; a drop is one registry
- * call (`dropCall`), a refusal posts a notice.
+ * A target is lit while the dragged card may drop on it. A drop is one registry call; a refusal
+ * posts a notice.
  */
 export function createLayoutDrop(
   { registry, config }: Pick<ShellContext, "registry" | "config">,

@@ -9,11 +9,9 @@ import { ACTIVITY_TYPE, ROOT_ID } from "@/core/model";
 import { registerCardType } from "@/core/registry";
 import { isTrashData } from "@/core/trash";
 import type { ActivityFeed } from "@/core/view";
-import { build, harness, registerTestTypes } from "./fixtures";
+import { build, harness, registerTestTypes, VIEW } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 registerCardType({
   type: ACTIVITY_TYPE,

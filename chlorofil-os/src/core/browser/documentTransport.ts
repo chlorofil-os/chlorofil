@@ -1,10 +1,7 @@
 /**
- * Document mode's network (core/sync/document.ts `DocumentTransport`) over the HTTP client: `GET
- * …/document` (conditional with `If-None-Match`), `PUT …/document` (`If-Match`, or
- * `If-None-Match: *` to create it; with `takeMeta`, the body's `meta` names the one tool call
- * behind the save, for the activity feed) and, with `features.import`, `POST …/import`
- * (`If-Match`; an `importAsync` job is polled to its end), bodies returned unparsed. Browser
- * module: nothing runs at import time.
+ * Document mode's network over the HTTP client. `PUT …/document` names the one tool call behind the
+ * save in the body's `meta`, for the activity feed; an `importAsync` job is polled to its end.
+ * Browser module: nothing runs at import time.
  */
 import { exportFile } from "../exportImport";
 import { isPlainObject } from "../jsonSchema";
@@ -17,14 +14,14 @@ const JOB_POLL_MS = 1000;
 /** Polls of an `importAsync` job before it counts as failed (about two minutes). */
 const JOB_POLLS = 120;
 
-/** A rev as an ETag, or null when `body` carries none. */
+/** The `rev` of `body` as an ETag. */
 function etagOf(body: unknown): string | null {
   return isPlainObject(body) && typeof body["rev"] === "string" ? `"${body["rev"]}"` : null;
 }
 
 /**
- * An `importAsync` job (202) polled until it succeeds or fails; after `JOB_POLLS` polls without an
- * end it is a failure (504 "The import did not finish").
+ * An `importAsync` job (202) polled until it succeeds or fails; after `JOB_POLLS` polls it is a
+ * failure (504).
  */
 async function jobOutcome(client: HttpClient, job: unknown): Promise<Written> {
   const id = isPlainObject(job) && typeof job["id"] === "string" ? job["id"] : null;
@@ -51,11 +48,7 @@ async function jobOutcome(client: HttpClient, job: unknown): Promise<Written> {
   return { refused: { type: "about:blank", title: "The import did not finish", status: 504 } };
 }
 
-/**
- * `POST …/import` of `tree` as an export file (spec 06-persistence-sync §3, §8) with `If-Match:
- * etag`: the new ETag (the header, else the body's `rev`), "stale" (412), or the Problem of any
- * other refusal.
- */
+/** `POST …/import` of `tree` as an export file with `If-Match: etag`; "stale" = 412. */
 export async function importTree(
   client: HttpClient,
   tree: Persisted["tree"],
@@ -73,12 +66,11 @@ export async function importTree(
 }
 
 /**
- * The tool calls behind the next save (core/browser/services.ts `takeSaveMeta`): `meta` when
- * exactly one; `restore` when the save did not land.
+ * The tool calls behind the next save: `meta` when exactly one; `restore` when the save did not
+ * land.
  */
 type TakeMeta = () => { readonly meta?: WriteMeta; readonly restore: () => void };
 
-/** The transport of `client`. */
 export function createDocumentTransport(
   client: HttpClient,
   takeMeta?: TakeMeta,

@@ -1,11 +1,7 @@
 /**
- * The Vue shell's stage (spec 05-shell §1.1, §2.1), for `Stage.vue`: the stage controller's
- * snapshot (the card shown, the zoom) through the Vue controller composables (decision 232), the
- * card's node and number, and the controller's `settle` once Vue has rendered a focus change:
- * the new body scrolls to its top and keyboard focus goes to the tile of the card just left, else
- * to the stage heading. The first render of a zoom mounts only the child tiles that paint
- * (spec 05-shell §10, `firstRenderTiles`), the rest once that frame has painted. Which card shows
- * and where focus goes are the controller's.
+ * The stage's state (spec 05-shell §2.1). The first render of a zoom mounts only the child tiles
+ * that paint, the rest once that frame has painted. Which card shows and where focus goes are the
+ * controller's (stageController.ts).
  */
 import { computed, type ComputedRef, onScopeDispose, type Ref, ref, watch } from "vue";
 import { type CardNode, selectDisplayNumber, selectNode } from "@/core";
@@ -15,7 +11,6 @@ import { firstPaintTiles, firstRenderTiles } from "@/shell-common/stageHeading";
 import { stageMoves } from "@/shell-common/stageMoves";
 import type { VueShell } from "./shell";
 
-/** What the stage renders. */
 interface StageState {
   /** The focused card, the root when it is gone. */
   readonly node: ComputedRef<CardNode>;

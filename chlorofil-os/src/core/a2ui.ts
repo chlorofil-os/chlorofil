@@ -1,20 +1,16 @@
 /**
- * The declarative UI card's model (spec 08-assistant §4, flag `assistant.a2ui`,
- * decision 179): a declarative surface as data, `version` `"0.8"`. Components form a flat
- * adjacency list (`{ id, component: { <Name>: props } }`) from a fixed first-party catalogue;
- * values are literals or JSON-pointer-style paths into the surface's own `dataModel`. Nothing in
- * it is code: the shell renders the catalogue. Validation, value resolution and data-model writes;
- * pure, no framework.
+ * The declarative UI card's model (spec 08-assistant §4): a surface as data. Components form a flat
+ * adjacency list from a fixed first-party catalogue; values are literals or JSON-pointer-style
+ * paths into the surface's own `dataModel`. Nothing in it is code: the shell renders the catalogue.
+ * Pure, no framework.
  */
 import { isJsonValue, isPlainObject, type JsonObject, type JsonValue } from "./jsonSchema";
 
-/** The one A2UI version the type renders. */
 export const A2UI_VERSION = "0.8";
 
-/** The card type's name. */
 export const A2UI_TYPE = "a2ui";
 
-/** The fixed catalogue: a subset of A2UI 0.8's standard components. */
+/** A subset of A2UI 0.8's standard components. */
 export const A2UI_CATALOGUE = [
   "Text",
   "Row",
@@ -29,9 +25,9 @@ export const A2UI_CATALOGUE = [
 
 export type A2uiComponentName = (typeof A2UI_CATALOGUE)[number];
 
-/** Components per surface. */
+/** Per surface. */
 export const MAX_A2UI_COMPONENTS = 200;
-/** The serialised surface. */
+/** Of the serialised surface. */
 export const MAX_A2UI_BYTES = 64 * 1024;
 /** Segments of a data-model path. */
 const MAX_PATH_DEPTH = 8;
@@ -88,7 +84,6 @@ export interface A2uiUserAction {
   readonly context: JsonObject;
 }
 
-/** The card's data. */
 export interface A2uiData {
   readonly version: typeof A2UI_VERSION;
   /** The component rendered first; absent: an empty surface. */
@@ -151,7 +146,6 @@ function childrenProblem(value: unknown, at: string): string | null {
     : `${at} must be { explicitList: [ids] }`;
 }
 
-/** Why a component's props are invalid for its catalogue entry, or null. */
 function propsProblem(name: string, props: Readonly<Record<string, unknown>>, at: string) {
   const only = (allowed: string[]) =>
     keysOnly(props, allowed) ? null : `${at} takes only ${allowed.join(", ") || "no properties"}`;
@@ -221,7 +215,7 @@ function actionProblem(value: unknown, at: string): string | null {
   return null;
 }
 
-/** The ids a component refers to, in order. */
+/** In order. */
 export function childIds(component: A2uiComponent): readonly string[] {
   const [props] = Object.values(component) as [Readonly<Record<string, unknown>>];
   const child = props["child"];
@@ -232,15 +226,13 @@ export function childIds(component: A2uiComponent): readonly string[] {
     : [];
 }
 
-/** The catalogue name of `component`. */
 export function componentName(component: A2uiComponent): A2uiComponentName {
   return Object.keys(component)[0] as A2uiComponentName;
 }
 
 /**
- * Why `components` and `root` do not form a surface, or null: unique ids, catalogue components
- * with valid props, every referenced id present, the root present, no component reachable from
- * itself, and at most `MAX_A2UI_COMPONENTS` drawn from the root, each use of a shared one counted.
+ * Why `components` and `root` do not form a surface, or null. No component may be reachable from
+ * itself, and the drawn ones are counted per use of a shared one.
  */
 export function surfaceProblem(components: unknown, root: unknown): string | null {
   if (!Array.isArray(components)) return "components must be a list";
@@ -291,8 +283,8 @@ export function surfaceProblem(components: unknown, root: unknown): string | nul
 }
 
 /**
- * How many components drawing `root` takes, one per use (a component may have several parents):
- * each counted once and its total kept, so doubling chains cost no more than their length.
+ * How many components drawing `root` takes, one per use (a component may have several parents).
+ * Each total is kept, so doubling chains cost no more than their length.
  */
 function drawnCount(byId: ReadonlyMap<string, A2uiComponent>, root: string): number {
   const totals = new Map<string, number>();
@@ -309,7 +301,6 @@ function drawnCount(byId: ReadonlyMap<string, A2uiComponent>, root: string): num
   return count(root);
 }
 
-/** Why `data` is not a valid surface, or null. */
 export function a2uiProblem(data: unknown): string | null {
   if (!isPlainObject(data)) return "data must be an object";
   if (!keysOnly(data, ["version", "root", "components", "dataModel", "lastAction"])) {
@@ -341,7 +332,6 @@ export function isA2uiData(data: unknown): data is A2uiData {
   return a2uiProblem(data) === null;
 }
 
-/** The value at `path` in `model`, or undefined. */
 export function readPath(model: JsonObject, path: string): JsonValue | undefined {
   const segments = pathSegments(path);
   if (!segments) return undefined;
@@ -352,7 +342,7 @@ export function readPath(model: JsonObject, path: string): JsonValue | undefined
   return at;
 }
 
-/** `model` with `value` at `path`, objects created on the way; undefined for an invalid path. */
+/** Objects are created on the way; undefined for an invalid path. */
 export function writePath(
   model: JsonObject,
   path: string,
@@ -369,9 +359,7 @@ export function writePath(
   return write(model, segments);
 }
 
-/**
- * A bound value as JSON: the literal, or what `dataModel` holds at its path (null when nothing).
- */
+/** The literal, or what `model` holds at its path (null when nothing). */
 export function resolveValue(value: A2uiValue, model: JsonObject): JsonValue {
   if ("literalString" in value) return value.literalString;
   if ("literalNumber" in value) return value.literalNumber;
@@ -379,7 +367,6 @@ export function resolveValue(value: A2uiValue, model: JsonObject): JsonValue {
   return readPath(model, value.path) ?? null;
 }
 
-/** A bound value as display text. */
 export function resolveText(value: A2uiValue, model: JsonObject): string {
   const resolved = resolveValue(value, model);
   if (resolved === null) return "";

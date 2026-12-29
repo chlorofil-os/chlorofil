@@ -1,4 +1,4 @@
-/** A thumbnail's child icons and preview rows (spec 02-card-types §1, decision 189). */
+/** A thumbnail's child icons and preview rows (spec 02-card-types §1). */
 import {
   type CardNode,
   childNumber,
@@ -16,7 +16,7 @@ import type { ShellModel } from "./shellModel";
 import { iconTooltip, shownNumber } from "./strings";
 import { badgeOf } from "./typeEntries";
 
-/** One child icon of a thumbnail: the card, its number, Open's name and refusal. */
+/** One child icon: `label` is Open's name, `openWhy` its refusal. */
 export interface ChildIcon {
   readonly node: CardNode;
   readonly number: string;
@@ -26,10 +26,7 @@ export interface ChildIcon {
   readonly summary: Summary;
 }
 
-/**
- * Card `node`'s icon, numbered `number` in the tree (shown by `chrome` and the type's `display`):
- * "Open <number> <title> <badge>", the tooltip, Open's refusal and the summary.
- */
+/** Card `node`'s icon, numbered `number` in the tree. */
 export function childIconOf(
   shell: Pick<ShellModel, "context" | "openWhy">,
   tree: CardNode,
@@ -51,8 +48,8 @@ export function childIconOf(
 }
 
 /**
- * A click on child `icon`'s Open control (an icon cell, a preview row): zooms in from the clicked
- * element through the stage controller, unless Open is refused; the click goes no further.
+ * A click on child `icon`'s Open control: zooms in from the clicked element, unless Open is
+ * refused; the click goes no further.
  */
 export function openChild(
   shell: Pick<ShellModel, "stage">,
@@ -72,10 +69,7 @@ export interface ChildIconGrid {
   readonly fold: IconGridFold<ChildIcon>;
 }
 
-/**
- * The icons of the children of `parent`, numbered `parentNumber`: the cells that fit the tile
- * (`iconGridFit` of its `ctx.tile`; without one, two rows for its size class).
- */
+/** The icons of the children of `parent`, numbered `parentNumber`, as many as fit the tile. */
 export function childIconGrid(
   shell: Pick<ShellModel, "context" | "openWhy">,
   tree: CardNode,

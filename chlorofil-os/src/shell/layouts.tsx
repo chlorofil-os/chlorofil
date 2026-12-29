@@ -14,10 +14,7 @@ import { WorkspaceMenu } from "./WorkspaceMenu";
 import { InboxButton } from "./Inbox";
 import { cn } from "@/lib/cn";
 
-/**
- * Layout `cards` (spec 05-shell §1.2): the navigation panel, the stage card and the dock in a row,
- * the bottom dock under them; the shell controls sit in the stage card's title bar.
- */
+/** Layout `cards`: the shell controls sit in the stage card's title bar. */
 function CardsLayout() {
   const { panel, dock, bottomDock, inbox } = useShellModel();
   const { wide } = usePanelView(panel.state);
@@ -61,8 +58,8 @@ function CardsLayout() {
 }
 
 /**
- * Layout `classic` (spec 05-shell §1.2): the top bar, then the navigation panel beside the stage
- * card and the dock, the bottom dock under those two.
+ * Layout `classic`: the bottom dock sits under the stage and the side dock, beside the navigation
+ * panel.
  */
 function ClassicLayout() {
   const { panel, dock, bottomDock } = useShellModel();
@@ -98,9 +95,8 @@ const BODIES: Record<ShellLayout, () => ReactNode> = {
 };
 
 /**
- * The body of the effective layout (spec 05-shell §1.2): both compose the same parts and only
- * decide where they sit. A `Record` over `ShellLayout`, so a new layout fails to compile until it
- * has a body.
+ * The body of the effective layout (spec 05-shell §1.2). A `Record` over `ShellLayout`, so a new
+ * layout fails to compile until it has a body.
  */
 export function LayoutBody({ shellLayout }: { shellLayout: ShellLayout }) {
   const Body = BODIES[shellLayout];

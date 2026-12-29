@@ -1,15 +1,13 @@
 /**
- * A bin item's facts as every bin view words them (DS §3.11, spec 05-shell §4.6, §4.7, decision
- * 198): where Restore puts it ("From …"), when it entered the bin and when purge removes it. The
- * bin's own list and its layouts (the list's line, the grid's caption, the table's columns) read
- * them here, so all shells and the Items view word and format them alike.
+ * A bin item's facts as every bin view words them (spec 05-shell §4.6, §4.7): where Restore puts
+ * it, when it entered the bin and when purge removes it.
  */
 import type { BinItem, JsonValue } from "@/core";
 import { counted, fill, localDate, type ShellStrings } from "./strings";
 
 const DAY_MS = 86_400_000;
 
-/** One fact of a bin item as a table column (decision 198). */
+/** One fact of a bin item as a table column. */
 export type BinFact = "from" | "binned" | "purge";
 
 /** The bin facts in column order. */
@@ -17,7 +15,7 @@ export const BIN_FACTS: readonly BinFact[] = ["from", "binned", "purge"];
 
 /**
  * "Deleted today / 1 day ago / N days ago" for an item trashed at `at`; "Archived …" for one
- * archived then; days counted to `now`.
+ * archived then.
  */
 function binAgoText(
   strings: ShellStrings,
@@ -33,9 +31,8 @@ function binAgoText(
 }
 
 /**
- * The details line of `item` as the bin's own list shows it: `trashedFrom`, its age and `purgeIn`
- * joined by " · ", each left out when the item has none (no origin to restore to, no purge in an
- * archive).
+ * The details line of `item` as the bin's own list shows it, joined by " · ", without the parts the
+ * item has none of (no origin to restore to, no purge in an archive).
  */
 export function binDetails(
   strings: ShellStrings,
@@ -66,7 +63,7 @@ export function binFactValue(item: BinItem, fact: BinFact): JsonValue | undefine
   return value || undefined;
 }
 
-/** A bin fact as a table cell shows it: the origin path, or a date in the `{date}` style. */
+/** A bin fact as a table cell shows it: the origin path, or a local date. */
 export function binFactText(item: BinItem, fact: BinFact): string {
   if (fact === "from") return item.location;
   return localDate(fact === "binned" ? item.at : item.purgeAt);

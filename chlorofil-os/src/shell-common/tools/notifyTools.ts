@@ -1,13 +1,8 @@
 /**
- * The notification and people provisions (decisions 110, 111; spec 07-commands §5):
- * `workspace.notify` (now, or scheduled with `deliverAt` / `key`), its batch form
- * `workspace.notify.batch` (decision 306, one request with a receipt or problem per item),
- * `workspace.notify.cancel` and `workspace.people.list`, made by the backend adapter's services. Registered by every boot, so
- * a card view's `ctx.call` and an app frame reach them (caller `card:<id>` / `iframe:<id>`,
- * scoped to the card: `cardId` defaults to it, another is `outsideScope`, a cancel only reaches
- * a pending notification about it). Without a backend or with auth `none` the people list is
- * empty and the notify tools refuse `refused` (Problem `not-implemented`). A request the backend
- * refuses is `refused` with its Problem `type` (shell-common/tools/backend.ts).
+ * The notification and people tools (spec 07-commands §5), made by the backend adapter's services.
+ * Every boot registers them, so a card view's `ctx.call` and an app frame reach them, scoped to the
+ * card: `cardId` defaults to it, another is `outsideScope`, and a cancel only reaches a pending
+ * notification about it. Without a backend the people list is empty and the notify tools refuse.
  */
 import { callerKind } from "@/core/callerPolicy";
 import type { CommandRegistry, ToolEnv } from "@/core/commandTypes";
@@ -25,12 +20,12 @@ import { ToolError } from "@/core/toolResults";
 import { CARD_ID, cardExists, DESTRUCTIVE, MUTATING, READ_ONLY } from "@/core/tools/common";
 import { viaBackend } from "./backend";
 
-/** What the tools need from the backend (core/browser/services.ts `BackendServices`). */
+/** What the tools need from the backend's services. */
 interface NotifyToolHooks {
   /** Feature `notifications` is on. */
   readonly available: () => boolean;
   readonly create: (body: NotificationCreate) => Promise<NotificationReceipt>;
-  /** Many in one request (decision 306): one result per item, in order. */
+  /** Many in one request: one result per item, in order. */
   readonly createMany: (
     items: readonly NotificationCreate[],
   ) => Promise<readonly NotificationBatchResult[]>;
@@ -101,7 +96,6 @@ const NOTIFY_INPUT = {
   additionalProperties: false,
 } as const;
 
-/** The `workspace.notify` input as an item of `workspace.notify.batch` (decision 306). */
 const BATCH_INPUT = {
   type: "object",
   properties: {
@@ -158,7 +152,6 @@ const BATCH_OUTPUT = {
   required: ["results", "failed"],
 } as const;
 
-/** `structuredContent` of `workspace.people.list`. */
 const PEOPLE_OUTPUT = {
   type: "object",
   properties: {
@@ -182,13 +175,12 @@ const UNAVAILABLE = refuse("refused", "Notifications need a backend with feature
   problem: "urn:chlorofil:problem:not-implemented",
 });
 
-/** The card a frame's or a card view's call is scoped to (decision 111), else undefined. */
+/** The card a frame's or a card view's call is scoped to, else undefined. */
 function ownCard(env: ToolEnv): CardId | undefined {
   const kind = callerKind(env.caller);
   return kind === "card" || kind === "iframe" ? env.scope : undefined;
 }
 
-/** The tool's notify arguments as the contract's `NotificationCreate`. */
 function bodyOf(args: FromSchema<typeof NOTIFY_INPUT>): NotificationCreate {
   const { recipients, action, ...rest } = args;
   return {
@@ -209,7 +201,9 @@ function bodyOf(args: FromSchema<typeof NOTIFY_INPUT>): NotificationCreate {
   };
 }
 
-/** Recipients named, or the refusal (`details` names the item of a batch). */
+/**
+ * True when recipients are named, else the refusal; `at` is the item of a batch, for its `details`.
+ */
 function recipientsProblem(
   recipients: FromSchema<typeof NOTIFY_INPUT>["recipients"],
   at?: number,

@@ -6,7 +6,7 @@
  * the status (`cacheFailed`) until a full rewrite succeeds.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createdStamps, ROOT_ID, type SyncStatus, UNSTAMPED } from "@/core/model";
+import { ROOT_ID, type SyncStatus } from "@/core/model";
 import {
   type CacheBatch,
   type CacheStore,
@@ -16,31 +16,15 @@ import {
 import type { ServerRecord, WireCard } from "@/core/sync/diff";
 import { createSyncEngine, hasSyncCache, type SyncTransport } from "@/core/sync/engine";
 import type { Pending } from "@/core/sync/outbox";
-import type { Persisted } from "@/core/sync/persisted";
 import { cachedSync, outboxOrder, type SyncImage, syncBatch } from "@/core/sync/syncCache";
 import { registerTestTypes } from "../fixtures";
+import { edited, rig, wire } from "./engineRig";
 
 registerTestTypes();
 
 afterEach(() => {
   vi.useRealTimers();
 });
-
-/** A live wire record of card `id` under root, with `fields` on top. */
-function wire(id: string, fields: Partial<WireCard> = {}): WireCard {
-  return {
-    id,
-    parentId: ROOT_ID,
-    orderKey: "V",
-    type: "container",
-    title: id,
-    autoTitle: false,
-    data: {},
-    capabilities: {},
-    ...createdStamps(UNSTAMPED),
-    ...fields,
-  };
-}
 
 const at = (record: WireCard, rev: string): ServerRecord => ({ ...record, rev });
 
@@ -257,32 +241,9 @@ describe("createCacheMirror (decision 268)", () => {
 /** An L2 transport serving `records` on pull; pushes never answer (they stay in flight). */
 function transport(records: readonly ServerRecord[], online = true): SyncTransport {
   return {
-    ready: () => online,
-    connect: () => Promise.reject(new TypeError("offline")),
-    publishSchemas: () => undefined,
-    loginUrl: () => undefined,
-    imports: () => false,
-    streams: () => false,
-    shares: () => false,
-    workspaceTitle: () => Promise.resolve(null),
-    limits: () => ({}),
+    ...rig({ ready: online }).transport,
     pull: () => Promise.resolve({ changes: records, checkpoint: "c1", hasMore: false }),
     push: () => new Promise(() => undefined),
-    importWorkspace: () => Promise.resolve(true),
-    createDocument: () => Promise.resolve(true),
-    openStream: () => Promise.resolve(() => undefined),
-  };
-}
-
-/** `state` (a load's result: null fails the test) with card `id` renamed to `title`. */
-function renamed(state: Persisted | null, id: string, title: string): Persisted {
-  if (!state) throw new Error("nothing loaded");
-  return {
-    ...state,
-    tree: {
-      ...state.tree,
-      children: state.tree.children.map((c) => (c.id === id ? { ...c, title } : c)),
-    },
   };
 }
 
@@ -296,7 +257,7 @@ describe("the engine on a CacheStore (decision 268)", () => {
     const first = createSyncEngine(transport(records), store);
     const loaded = await first.load();
     expect(loaded?.tree.children.map((c) => c.title)).toEqual(["Alpha"]);
-    first.save(renamed(loaded, "a", "Alpha offline"));
+    first.save(edited(loaded, "a", "Alpha offline"));
     await ticks();
     expect(await hasSyncCache(store)).toBe(true);
 
@@ -324,7 +285,7 @@ describe("the engine on a CacheStore (decision 268)", () => {
     await ticks();
     expect(statuses.at(-1)?.cacheFailed).toBe(true);
     refuse = false;
-    engine.save(renamed(loaded, "a", "Alpha 2"));
+    engine.save(edited(loaded, "a", "Alpha 2"));
     await ticks();
     expect(statuses.at(-1)?.cacheFailed).toBeUndefined();
     const cached = cachedSync(await memory.read());

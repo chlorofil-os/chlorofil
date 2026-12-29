@@ -1,6 +1,6 @@
 /**
- * A child's Open control in a thumbnail (spec 05-shell §6.1, 03-views §4, decision 189): what an
- * icon tile and a preview row share.
+ * What an icon tile and a preview row share: a child's Open control in a thumbnail (spec 05-shell
+ * §6.1).
  */
 import type { DragEvent } from "react";
 import { type CardNode, selectSummary, type WorkspaceState } from "@/core";
@@ -15,7 +15,7 @@ import { iconTooltip, shownNumber } from "@/shell-common/strings";
 import { useTileDrag } from "./useTileDrag";
 
 /**
- * Stops a drag started on the docked card's icon or row, so it drags nothing (spec 03-views §4).
+ * Stops a drag started on the docked card's icon or row, so it does not drag the tile around it.
  */
 function cancelDrag(e: DragEvent<HTMLElement>) {
   e.stopPropagation();
@@ -23,10 +23,10 @@ function cancelDrag(e: DragEvent<HTMLElement>) {
 }
 
 /**
- * What a child's Open control in a thumbnail needs (spec 05-shell §6.1, 03-views §4): the shown
- * number, its summary, why Open is refused (null when allowed), the frame's drag wiring and state
- * (the docked card's frame is a drop target only) and the Open button's props, named "Open <number>
- * <title> <badge>". `axis`: `x` for an icon cell, `y` for a preview row, whose tooltip is the title.
+ * What a child's Open control needs: the shown number, its summary, why Open is refused (null when
+ * allowed), the frame's drag wiring and state (the docked card's frame is a drop target only) and
+ * the Open button's props. `axis`: `x` for an icon cell, `y` for a preview row, whose tooltip is
+ * the title.
  */
 export function useChildOpener(
   node: CardNode,

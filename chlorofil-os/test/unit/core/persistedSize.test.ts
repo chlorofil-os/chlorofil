@@ -10,20 +10,13 @@ import { isOversize, PERSISTED_SIZE_WARNING, serialisedSize } from "@/core/persi
 import { selectOversize } from "@/core/selectors";
 import { createStore } from "@/core/store";
 import { reducer } from "@/core/workspace";
-import { build, registerTestTypes, STAMP } from "./fixtures";
+import { build, registerTestTypes, STAMP, stubPage } from "./fixtures";
 
 registerTestTypes();
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
-
-/** The page events the save loop listens to, as no-ops (Node has no DOM). */
-function stubPage(): void {
-  const target = { addEventListener: () => undefined, removeEventListener: () => undefined };
-  vi.stubGlobal("document", { ...target, visibilityState: "visible" });
-  vi.stubGlobal("window", target);
-}
 
 describe("persisted size threshold (spec 05-shell §10)", () => {
   it("is 4MB, warning strictly above it", () => {

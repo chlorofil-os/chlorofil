@@ -6,8 +6,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { type ChildSummary, isPlainObject, registerCardType, type Summary } from "@/core";
 import { containerDefinition, sumFacts } from "@/shell-common/containerData";
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
+import { VIEW } from "../core/fixtures";
 
 const base = {
   icon: { name: "box" },

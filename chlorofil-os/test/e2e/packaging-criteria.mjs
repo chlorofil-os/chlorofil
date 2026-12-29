@@ -1,40 +1,14 @@
 /**
- * Phase 9d — packaging. Exit criteria 7–8 of
- * plan phase 9, checked locally without a registry: the
- * suite builds the `@chlorofil-os/*` packages whose dist is stale (scripts/packages.mjs
- * `buildStalePackages`; a fresh `npm run build:packages` output is reused), packs each with
- * `npm pack` into tmp/9d/packs and installs the tarballs into two scratch hosts under tmp/9d
- * (fixtures in test/e2e/fixtures/packaging), each served from disk on its own 127.0.0.1 port.
- * P* = the packages: P1 every package publishable (no `"private"`) as a public package on the npm
- * registry; P2 runtime externalisation (every bare import a package's dist makes is
- * core or a declared dependency or peer, frameworks are peers, no core code bundled outside
- * core); P4 `@chlorofil-os/core` ships `sandbox-proxy.html` as an export, the repo's
- * `public/` page byte for byte (decision 175); sizes as INFO lines.
- * C7* = criterion 7, tmp/9d/vanilla: no bundler, an import map, only the core and elements tarballs
- * plus theme.css; the page registers the elements package's framework-free `containerType` and
- * `noteType` (decision 177) and the sample `tally` plugin built on its own against
- * `@chlorofil-os/core/pluginApi.js`; C7h a note made through the element's `commands.callTool`.
- * C8* = criterion 8, tmp/9d/vite-host: Vite + Tailwind 3 with hand-written shadcn/ui tokens and
- * `Button` (shadcn's CLI asks questions; the files are what it generates for Tailwind 3, `tsx:
- * false`), the `chlorofil` preset and `chlorofilContent`, no theme.css; built with its own Vite.
- * C8f–C8g the `ChlorofilMount` handle and `NOTE_TYPE` from the packed react package (decision 175);
- * C8h the same build at `?selective`: `builtInTypes: false`, the host registering the exported
- * `containerType` and `noteType`, the exported type ids (spec 09-architecture §7).
- * P5 the native shell packages (`vue`, `svelte`, `solid`, `lit`) ship the Tailwind preset aimed at
- * their own dist, `theme.css` and the `./icons` module, each a named export (decision 282).
- * C9* = decision 282, tmp/9d/<framework>-host for each of vue, svelte, solid and lit: a Vite +
- * Tailwind 3 host in TypeScript that installs the core, elements and its framework's tarballs (no
- * `@chlorofil-os/react`, no React), with the package's preset, `chlorofilContent`, `theme.css` and
- * `shellIconResolver`, its own storage keys, a seed and a `counter` type whose views are written
- * in the framework; type-checked (`vue-tsc`, `svelte-check`, `tsc`), built with its own Vite,
- * then: the seeded workspace renders, the shell's utilities paint the tokens, icons are SVG and
- * the counter's action runs.
- * Each Vite host installs its own dependencies with `npm ci --prefer-offline` from the fixture's
- * committed package-lock.json (the npm cache serves them after the first run), then the tarballs
- * with `--no-save`, inside tmp/9d only. tmp/9d sits outside chlorofil-os/ on purpose: there, Node
+ * The `@chlorofil-os/*` packages (plan phase 9d; decisions 175, 177, 282), without a registry: builds
+ * the ones whose dist is stale, packs each with `npm pack` into tmp/9d/packs and installs the tarballs
+ * into scratch hosts under tmp/9d (fixtures in test/e2e/fixtures/packaging), each served from disk.
+ * ONLY names a series: P the packages, C7 a page without a bundler, C8 Vite with React and
+ * hand-written shadcn/ui tokens, C9 a Vite host per native shell.
+ *
+ * Each Vite host installs its own dependencies with `npm ci --prefer-offline`, then the tarballs with
+ * `--no-save`, inside tmp/9d only. tmp/9d sits outside chlorofil-os/ on purpose: there, Node
  * resolution would fall back to the app's node_modules and hide a missing dependency of a packed
  * package (C7b, C8c).
- * Usage: npm run test:e2e -- packaging-criteria   (env: ONLY=P,C7,C8,C9)
  */
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -70,10 +44,10 @@ import {
   PACKAGE_NAMES,
   PACKAGES_DIR,
 } from "../../scripts/packages.mjs";
+import { cards, seedOf } from "./seed.mjs";
 
 const R = createReporter("packaging-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const SCRATCH = join(REPO, "tmp", "9d");
 const PACKS = join(SCRATCH, "packs");
 const VANILLA = join(SCRATCH, "vanilla");
@@ -87,36 +61,13 @@ const NATIVE = { vue: "vue", svelte: "svelte", solid: "solid-js", lit: "lit" };
 const DEFAULT_DESKTOP = "hsl(210 40% 96.1%)";
 
 /* ------------------------------------------------------------------ seeds */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, type, data, children = []) => ({
-  id: uid(),
-  title,
-  type,
-  data,
-  autoTitle: false,
-  capabilities: {},
-  children,
-});
-const seedOf = (children, theme) =>
-  JSON.stringify({
-    tree: {
-      id: "root",
-      title: "Workspace",
-      type: "container",
-      data: {},
-      autoTitle: false,
-      capabilities: { canDelete: false, canResize: false, canMove: false },
-      children,
-    },
-    ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme },
-  });
-const V_BOX = card("Box", "container", {}, [card("Inner", "container", {})]);
-const V_TALLY = card("Tally", "tally", { count: 2 });
-const VANILLA_SEED = seedOf([V_BOX, V_TALLY], "dark");
-const H_NOTE = card("Host note", "note", { text: "Rendered by @chlorofil-os/react" });
-const H_BOX = card("Host box", "container", {});
-const HOST_SEED = seedOf([H_NOTE, H_BOX], "light");
+const { typed } = cards();
+const V_BOX = typed("Box", "container", {}, [typed("Inner", "container", {})]);
+const V_TALLY = typed("Tally", "tally", { count: 2 });
+const VANILLA_SEED = seedOf([V_BOX, V_TALLY], { theme: "dark" });
+const H_NOTE = typed("Host note", "note", { text: "Rendered by @chlorofil-os/react" });
+const H_BOX = typed("Host box", "container", {});
+const HOST_SEED = seedOf([H_NOTE, H_BOX], { theme: "light" });
 
 /* ------------------------------------------------------------------ helpers */
 

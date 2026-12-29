@@ -10,8 +10,8 @@ import type { ShellStrings } from "./strings";
 import { wordedViewsOf } from "./wordedViews";
 
 /**
- * The type's Settings view of `node` (spec 05-shell §4.4), its worded one if any; undefined without
- * one, for an unknown type and for invalid data.
+ * The type's Settings view of `node`, its worded one if any; undefined without one, for an unknown
+ * type and for invalid data.
  */
 export function settingsViewOf(
   node: CardNode,

@@ -1,9 +1,7 @@
 <script setup lang="ts">
 /**
- * A card's type icon, number and summary badge (spec 05-shell §4.11), leading its thumbnail bar and
- * its full title bar: the outline number, or on a tile the subtle one (`tileNumber`, decision 181).
- * With `danger` the icon is in the `danger` tone (the trash's drop highlight, DS §3.11). The badge
- * follows the store and the card types registered (tiles.ts `useSummary`).
+ * A card's type icon, number and summary badge, leading its thumbnail bar (`subtle`) and its full
+ * title bar. `danger`: the trash's drop highlight.
  */
 import { computed, type PropType } from "vue";
 import type { CardNode } from "@/core";

@@ -1002,14 +1002,8 @@ restyles everything.
   preset's stack (`var(--chlorofil-font-sans, ui-sans-serif), system-ui, …`); the host loads the
   font.
 - Not tokens: shadows, scrim `bg-black/50`, motion `ease-out-expo` (Tailwind config).
-- Defaults (Tailwind palette): background slate-50 / slate-900; foreground slate-900 / slate-50;
-  card, popover white / slate-800; primary, ring indigo-600 / indigo-300; primary-foreground white
-  / slate-900; secondary, muted, accent slate-100 / slate-700; muted-foreground slate-500 /
-  slate-400; destructive red-600 / red-400; destructive-foreground white / slate-950; border
-  slate-200 / slate-700; input slate-300 / slate-600; desktop slate-100 / slate-900; success
-  green-700 / green-400; warning amber-700 / amber-400; info sky-700 / sky-400; radius `0.75rem`.
-  Radii: `rounded-lg` = radius (tile, stage), `-md` −2px, `-sm` −4px (controls), `-xl` +4px
-  (dialogs).
+- Defaults: [design-system](../design-system.md) §1.2; radius `0.75rem`. Radii: `rounded-lg` = radius
+  (tile, stage), `-md` −2px, `-sm` −4px (controls), `-xl` +4px (dialogs).
 - Cards read tokens, never set them; non-CSS code reads `getComputedStyle(container)` and re-reads
   when `ctx.theme.mode` changes. Non-React types must not depend on Tailwind classes. A new
   `--chlorofil-*` token states why no shadcn token fits and its fallback.

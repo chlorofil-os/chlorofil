@@ -1,15 +1,14 @@
 /**
- * Tree ↔ card records (spec 06-persistence-sync §6), pure: no I/O, no browser globals. Document
- * mode (L0/L1) positions a record by its index among its siblings; sync mode (L2/L3) orders by
- * `orderKey` (core/sync/orderKey.ts). `tile` and `binned` ride the record like `title`.
+ * Tree ↔ card records (spec 06-persistence-sync §6), pure. Document mode positions a record by its
+ * index among its siblings; sync mode orders by `orderKey`.
  */
 import { type CardId, type CardNode, type CardSnapshot, type CardStamps, ROOT_ID } from "../model";
 import { jsonEqual } from "../jsonSchema";
 
-/** A card without its children: parent id and index give its place. */
+/** `parentId` and `index` give its place. */
 export type CardRecordFlat = CardSnapshot;
 
-/** The card fields both sync modes merge one by one (spec 06-persistence-sync §7). */
+/** The card fields both sync modes merge one by one. */
 export const MERGE_FIELDS = [
   "title",
   "autoTitle",
@@ -22,12 +21,11 @@ export const MERGE_FIELDS = [
 /** What a card holds besides its id, place and stamps. */
 export type CardFields = Pick<CardSnapshot, "type" | (typeof MERGE_FIELDS)[number]>;
 
-/** Whether two records hold the same card fields (place and stamps aside). */
+/** Place and stamps aside. */
 export function sameCard(a: CardFields, b: CardFields): boolean {
   return a.type === b.type && MERGE_FIELDS.every((field) => jsonEqual(a[field], b[field]));
 }
 
-/** Whether two cards carry the same meta stamps (decision 150). */
 function sameStamps(a: CardStamps, b: CardStamps): boolean {
   return (
     a.createdAt === b.createdAt &&
@@ -37,7 +35,7 @@ function sameStamps(a: CardStamps, b: CardStamps): boolean {
   );
 }
 
-/** Every card of `tree`, depth-first, keyed by id. */
+/** Depth-first, keyed by id. */
 export function flatten(tree: CardNode): Map<CardId, CardRecordFlat> {
   const records = new Map<CardId, CardRecordFlat>();
   const walk = (node: CardNode, parentId: CardId | null, index: number) => {
@@ -56,8 +54,8 @@ export function sameFields(a: CardRecordFlat, b: CardRecordFlat): boolean {
 
 /**
  * The tree of `records` from `"root"`: siblings by (index, id); records whose parent is missing are
- * dropped. A node equal to the one with its id in `previous` (fields and children) is that node,
- * so memoised selectors (spec 01-model §2) keep their results. Null when there is no root record.
+ * dropped. A node equal to the one with its id in `previous` is that node, so memoised selectors
+ * keep their results. Null when there is no root record.
  */
 export function unflatten(records: Iterable<CardRecordFlat>, previous?: CardNode): CardNode | null {
   const byParent = new Map<CardId, CardRecordFlat[]>();
@@ -106,7 +104,7 @@ interface Placed {
   readonly parentId: CardId | null;
 }
 
-/** Child ids per parent id (unordered). */
+/** Unordered. */
 export function groupByParent(records: ReadonlyMap<CardId, Placed>): Map<CardId, CardId[]> {
   const groups = new Map<CardId, CardId[]>();
   for (const { id, parentId } of records.values()) {

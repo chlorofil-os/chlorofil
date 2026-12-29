@@ -1,31 +1,8 @@
 /**
- * The `tabs` layout on the stage (decisions 245, 261, 263; spec 03-views
- * §3.1, 10-shell-conformance §3.6). A stage container P in the `tabs` layout, children made and
- * changed through the command registry, read through the DOM contract only (`data-layout-tabs`,
- * `role="tablist"` + `data-tab-strip`, `role="tab"` + `data-card-id` / `data-layout-item`,
- * `data-tab-close`, `data-tab-more`, `role="tabpanel"` + `data-tab-panel`), so the suite runs on
- * any shell host (`suiteShell`, E2E_SHELL).
- *
- * L1 the strip: one tab per child in order, the first active (`layoutOptions.active` unset), ARIA
- * wiring between tab and panel, a close button per tab; L2 only the active child's full view is
- * mounted, in the panel; L3 a click activates and writes `layoutOptions.active`; L4 keys: ←/→ and
- * Home/End move the roving focus without activating, Enter and Space activate; L5 Delete on a
- * focused tab trashes that child (decision 261 default), the active tab stays; L6 × on the active
- * tab trashes it and activates its right neighbour, else its left; L7 `layoutOptions.close:
- * "delete"` deletes the closed child instead; L8 reorder: `workspace.card.move` and a tab dropped
- * on another tab's left edge reorder the strip, the active tab kept; L9 "+N": tabs past the strip's
- * width go to a menu button whose count is the hidden tabs, its menu lists them and activates one,
- * which then shows in the strip; L10 the new card button (decision 263): Plus in the strip adds a
- * child that becomes the active tab, `layoutOptions.newTab: false` hides it; L11 the active tab
- * survives a reload; L12 without a trash × asks as the shell's Delete does (05-shell §4.6), then
- * deletes, and `close: "delete"` deletes at once; L13 Plus activates only the card it added, also
- * through the link picker, and a cancelled picker activates nothing later.
- *
- * Runs on the dev server (BASE_URL, the one setup.mjs starts).
- * Usage: npm run test:e2e -- tabs-layout-criteria   (env: ONLY=L1,L2,..., DEBUG=1, E2E_SHELL=<host>)
+ * The `tabs` layout on the stage (decisions 245, 261, 263; spec 03-views §3.1, 10-shell-conformance
+ * §3.6), read through the DOM contract only, so it runs on any shell host.
  */
 import {
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
@@ -33,16 +10,18 @@ import {
   settleStage,
   J,
   untilWith,
-  registryCall,
-  appUrl,
   plusAdd,
   suiteShell,
+  openStage,
+  call,
+  createTitled as create,
+  check,
+  registryReady,
 } from "./lib.mjs";
+import { dropTab } from "./drag.mjs";
 
 await suiteShell(["react", "wc"]);
 const R = createReporter("tabs-layout-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const STRIP = 'main [role="tablist"][data-tab-strip]';
 const TAB = `${STRIP} [role="tab"]`;
 const PANEL = 'main [role="tabpanel"][data-tab-panel]';
@@ -50,38 +29,9 @@ const PANEL = 'main [role="tabpanel"][data-tab-panel]';
 const log = [];
 const browser = await launch();
 const until = untilWith({ timeout: 4000 });
-const REGISTRY =
-  "window.__chlorofil?.registry ?? document.querySelector('chlorofil-workspace')?.commands";
-const call = registryCall({ registry: REGISTRY, key: "s" });
 
-/** A fresh context and page (empty storage) at `width`, the dev API ready. */
-async function fresh(width = 1280) {
-  const context = await browser.newContext({ viewport: { width, height: 800 } });
-  const page = await context.newPage();
-  captureConsole(page, log);
-  if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-  await page.goto(appUrl(), { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(
-    () =>
-      !!(window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands),
-    null,
-    { timeout: 15000 },
-  );
-  return { context, page };
-}
-
-/** Creates a card through `workspace.card.create`; returns its id. */
-async function create(page, parentId, title, type = "container", data) {
-  const r = await call(page, "workspace.card.create", {
-    parentId,
-    title,
-    type,
-    ...(data === undefined ? {} : { data }),
-  });
-  if (r.isError) throw new Error(`create ${title}: ${r.text}`);
-  return r.s.id;
-}
+const fresh = (width = 1280) =>
+  openStage(browser, { viewport: { width, height: 800 }, consoleLog: log });
 
 /**
  * A fresh page with a trash (closing a tab trashes, 05-shell §4.6) and container P in the `tabs`
@@ -90,7 +40,7 @@ async function create(page, parentId, title, type = "container", data) {
  */
 async function tabsStage({ titles = ["One", "Two", "Three"], options, width, trash = true } = {}) {
   const { context, page } = await fresh(width);
-  const { s: root } = await call(page, "workspace.card.list", { parentId: "root" });
+  const { data: root } = await call(page, "workspace.card.list", { parentId: "root" });
   const own = (root?.cards ?? []).find((c) => c.meta?.type === "trash");
   if (trash && !own) await create(page, "root", "Trash", "trash");
   if (!trash && own) await call(page, "workspace.card.delete", { cardId: own.meta.id });
@@ -146,34 +96,14 @@ const focusedTab = (page) =>
   });
 /** P's stored `layoutOptions`, through `workspace.card.get`. */
 const stored = async (page, p) =>
-  (await call(page, "workspace.card.get", { cardId: p })).s?.data?.layoutOptions ?? {};
+  (await call(page, "workspace.card.get", { cardId: p })).data?.data?.layoutOptions ?? {};
 /** Whether `id` sits in a bin (`workspace.card.restore` is callable). */
-const binned = (page, id) =>
-  page.evaluate(
-    ([id, expr]) => (0, eval)(expr).checkCall("workspace.card.restore", { cardId: id }, "ui"),
-    [id, REGISTRY],
-  );
+const binned = (page, id) => check(page, "workspace.card.restore", { cardId: id });
 const exists = async (page, id) =>
   !(await call(page, "workspace.card.get", { cardId: id })).isError;
 const tab = (page, id) => page.locator(`${TAB}[data-card-id="${id}"]`);
 
-async function criterion(id, body) {
-  if (!want(id)) return;
-  try {
-    await body();
-  } catch (e) {
-    R.record(
-      `${id} (threw)`,
-      false,
-      String(e?.stack ?? e)
-        .split("\n")
-        .slice(0, 3)
-        .join(" | "),
-    );
-  }
-}
-
-await criterion("L1", async () => {
+await R.run("L1", async () => {
   const { context, page, p, ids } = await tabsStage();
   const root = await page
     .locator("main [data-layout-tabs]")
@@ -209,7 +139,7 @@ await criterion("L1", async () => {
   await context.close();
 });
 
-await criterion("L2", async () => {
+await R.run("L2", async () => {
   const { context, page, ids } = await tabsStage();
   const views = await page.evaluate((ids) => {
     const roots = [document];
@@ -230,7 +160,7 @@ await criterion("L2", async () => {
   await context.close();
 });
 
-await criterion("L3", async () => {
+await R.run("L3", async () => {
   const { context, page, p, ids } = await tabsStage();
   await tab(page, ids[1]).click();
   const shown = await panelOn(page, ids[1]);
@@ -248,7 +178,7 @@ await criterion("L3", async () => {
   await context.close();
 });
 
-await criterion("L4", async () => {
+await R.run("L4", async () => {
   const { context, page, ids } = await tabsStage({ titles: ["One", "Two", "Three", "Four"] });
   await tab(page, ids[0]).focus();
   const steps = [];
@@ -289,7 +219,7 @@ await criterion("L4", async () => {
   await context.close();
 });
 
-await criterion("L5", async () => {
+await R.run("L5", async () => {
   const { context, page, ids } = await tabsStage();
   await tab(page, ids[0]).focus();
   await page.keyboard.press("ArrowRight");
@@ -308,7 +238,7 @@ await criterion("L5", async () => {
   await context.close();
 });
 
-await criterion("L6", async () => {
+await R.run("L6", async () => {
   const { context, page, ids } = await tabsStage({ titles: ["One", "Two", "Three", "Four"] });
   await tab(page, ids[1]).click();
   await panelOn(page, ids[1]);
@@ -337,7 +267,7 @@ await criterion("L6", async () => {
   await context.close();
 });
 
-await criterion("L7", async () => {
+await R.run("L7", async () => {
   const { context, page, ids } = await tabsStage({ options: { close: "delete" } });
   await tab(page, ids[0]).locator("[data-tab-close]").click();
   await until(async () => !(await exists(page, ids[0])));
@@ -351,63 +281,7 @@ await criterion("L7", async () => {
   await context.close();
 });
 
-/**
- * A synthetic HTML5 drag of the tab `from` dropped at `xFrac` of the tab `to` (as
- * drag-drop-criteria).
- */
-const dropTab = (page, from, to, xFrac) =>
-  page.evaluate(
-    async ([from, to, xFrac]) => {
-      const raf = () => new Promise((f) => requestAnimationFrame(f));
-      const roots = [document];
-      for (let i = 0; i < roots.length; i++)
-        for (const el of roots[i].querySelectorAll("*"))
-          if (el.shadowRoot) roots.push(el.shadowRoot);
-      const find = (id) =>
-        roots
-          .flatMap((r) => [...r.querySelectorAll(`[role="tab"][data-card-id="${id}"]`)])
-          .find((e) => e.closest("main"));
-      const s = find(from);
-      const d = find(to);
-      if (!s || !d) return { error: "missing tab" };
-      const dt = new DataTransfer();
-      const effects = { dropEffect: "none", effectAllowed: "none" };
-      for (const key of Object.keys(effects)) {
-        Object.defineProperty(dt, key, {
-          get: () => effects[key],
-          set: (v) => {
-            effects[key] = v;
-          },
-        });
-      }
-      const base = { bubbles: true, cancelable: true, composed: true, dataTransfer: dt };
-      const draggable = s.draggable;
-      const calls = [];
-      const onCall = (e) => calls.push(e.detail);
-      document.addEventListener("chlorofil-tool-called", onCall);
-      s.dispatchEvent(new DragEvent("dragstart", { ...base, clientX: 0, clientY: 0 }));
-      await raf();
-      await raf();
-      const rect = d.getBoundingClientRect();
-      const opts = {
-        ...base,
-        clientX: rect.left + rect.width * xFrac,
-        clientY: rect.top + rect.height / 2,
-      };
-      const over = new DragEvent("dragover", opts);
-      d.dispatchEvent(over);
-      await raf();
-      if (over.defaultPrevented) d.dispatchEvent(new DragEvent("drop", opts));
-      s.dispatchEvent(new DragEvent("dragend", opts));
-      await raf();
-      await raf();
-      document.removeEventListener("chlorofil-tool-called", onCall);
-      return { draggable, accepted: over.defaultPrevented, calls };
-    },
-    [from, to, xFrac],
-  );
-
-await criterion("L8", async () => {
+await R.run("L8", async () => {
   const { context, page, p, ids } = await tabsStage();
   await tab(page, ids[1]).click();
   await panelOn(page, ids[1]);
@@ -423,13 +297,13 @@ await criterion("L8", async () => {
     !byTool.err && J(byTool.order) === J([ids[2], ids[0], ids[1]]) && byTool.sel === ids[1],
     J(byTool),
   );
-  const drop = await dropTab(page, ids[1], ids[2], 0.08);
+  const drop = await dropTab(page, "main", ids[1], ids[2], 0.08);
   await until(async () => (await tabIds(page))[0] === ids[1]);
   const byDrag = { drop, order: await tabIds(page), sel: await selected(page) };
   R.record(
     "L8b a tab dragged onto another tab's left edge is dropped before it (spec 03-views §3.1 reorder by drag and drop); the active tab stays active",
     drop?.draggable === true &&
-      drop?.accepted === true &&
+      drop.prevented === true &&
       J(byDrag.order) === J([ids[1], ids[2], ids[0]]) &&
       byDrag.sel === ids[1],
     J(byDrag),
@@ -437,7 +311,7 @@ await criterion("L8", async () => {
   await context.close();
 });
 
-await criterion("L9", async () => {
+await R.run("L9", async () => {
   const titles = Array.from({ length: 16 }, (_, i) => `Overflowing tab ${String(i + 1)}`);
   const { context, page, ids } = await tabsStage({ titles, width: 1024 });
   const more = page.locator(`${STRIP} [data-tab-more]`);
@@ -472,7 +346,7 @@ await criterion("L9", async () => {
   await context.close();
 });
 
-await criterion("L10", async () => {
+await R.run("L10", async () => {
   const { context, page, p, ids } = await tabsStage();
   const strip = page.locator(STRIP).first();
   await plusAdd(page, strip);
@@ -500,19 +374,14 @@ await criterion("L10", async () => {
   await context.close();
 });
 
-await criterion("L11", async () => {
+await R.run("L11", async () => {
   const { context, page, p, ids } = await tabsStage();
   await tab(page, ids[2]).click();
   await until(async () => (await stored(page, p)).active === ids[2]);
   await frames(page, 4);
   await page.reload({ waitUntil: "load" });
   await settleStage(page);
-  await page.waitForFunction(
-    () =>
-      !!(window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands),
-    null,
-    { timeout: 15000 },
-  );
+  await registryReady(page);
   await until(async () => (await tabIds(page)).length === 3);
   const stage = await page.locator("main").first().getAttribute("data-chlorofil-card");
   const sel = await selected(page);
@@ -525,7 +394,7 @@ await criterion("L11", async () => {
   await context.close();
 });
 
-await criterion("L12", async () => {
+await R.run("L12", async () => {
   const { context, page, ids } = await tabsStage({ trash: false });
   await create(page, ids[1], "Inside");
   await tab(page, ids[1]).click();
@@ -562,7 +431,7 @@ await criterion("L12", async () => {
   await other.context.close();
 });
 
-await criterion("L13", async () => {
+await R.run("L13", async () => {
   const { context, page, p, ids } = await tabsStage();
   const target = await create(page, "root", "L13 target");
   const dialog = page.locator("dialog:not([data-exit-copy])[open]");

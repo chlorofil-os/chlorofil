@@ -10,7 +10,6 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "typ
   type?: "button" | "submit";
 }
 
-/** Text button for dialog footers and views; `disabled` mutes it. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant = "secondary", type = "button", className, ...rest },
   ref,

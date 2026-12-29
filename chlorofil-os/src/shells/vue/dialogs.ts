@@ -33,18 +33,15 @@ export function useFlash(ms: number): { readonly on: Readonly<Ref<boolean>>; fla
   };
 }
 
-/** The workspace tree, re-read on every change. */
 export function useTree(shell: VueShell): Readonly<Ref<CardNode>> {
   return useWorkspace(shell.context.store, (state) => state.tree);
 }
 
-/** What the Empty trash confirmation counts: the bin items and the links they leave broken. */
 export function useTrashCounts(shell: VueShell): ComputedRef<ReturnType<typeof trashCounts>> {
   const tree = useTree(shell);
   return computed(() => trashCounts(tree.value));
 }
 
-/** The Settings dialog of a card (spec 05-shell §4.4). */
 interface CardSettingsState {
   readonly node: ComputedRef<CardNode | undefined>;
   readonly title: ComputedRef<string>;
@@ -55,7 +52,7 @@ interface CardSettingsState {
   readonly copyId: () => void;
 }
 
-/** The Settings dialog of card `id`: its fixed rows, the type's settings view, Copy card ID. */
+/** The Settings dialog of card `id` (spec 05-shell §4.4). */
 export function useCardSettings(shell: VueShell, id: CardId): CardSettingsState {
   const { store, config } = shell.context;
   const state = useWorkspace(store, (now) => now);

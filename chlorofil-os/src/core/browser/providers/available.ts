@@ -1,16 +1,14 @@
 /**
- * Whether the mount option `assistant` resolves to a model provider (spec 08-assistant §5, plan
- * decision 116), without loading the provider code: never with no option or `false`; always with
- * the app's own `provider` or a plain `endpoint`; with `requireFeature` once the endpoint's `GET
- * /capabilities` advertises `features.assistant` (asked once per option object; a failed request is
- * a no). `providerFor` and the shells' offer of the assistant share the answer.
+ * Whether the mount option `assistant` resolves to a model provider (spec 08-assistant §5), without
+ * loading the provider code. The backend is asked once per option object; a failed request is a no.
+ * `providerFor` and the shells' offer of the assistant share the answer.
  */
 import type { AssistantOptions } from "../../assistant/provider";
 import { createHttpClient } from "../httpClient";
 
 const asked = new WeakMap<object, Promise<boolean>>();
 
-/** True or false when known now; a promise of the backend's answer for `requireFeature`. */
+/** A promise only for the backend's answer (`requireFeature`). */
 export function providerResolves(
   options: AssistantOptions | undefined,
 ): boolean | Promise<boolean> {

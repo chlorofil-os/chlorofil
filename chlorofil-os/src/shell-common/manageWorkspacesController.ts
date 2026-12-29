@@ -1,7 +1,6 @@
 /**
- * "Manage workspaces…" (spec 05-shell §1.2, decisions 108, 318): the rows, the rename in progress,
- * the New workspace form, the delete being asked about, and the Workspaces and Members tabs. Each
- * change is a `workspace.directory.*` call; opening or creating a workspace closes the dialog.
+ * "Manage workspaces…" (spec 05-shell §1.2). Each change is a `workspace.directory.*` call; opening
+ * or creating a workspace closes the dialog.
  */
 import type { JsonObject, WorkspaceId, WorkspacesHandle } from "@/core";
 import { callUi, type Controller, createController, type ShellContext } from "./controller";
@@ -25,7 +24,7 @@ export interface ManageWorkspacesSnapshot {
   readonly creating: boolean;
   readonly newTitle: string;
   readonly pendingDelete: WorkspaceRef | null;
-  /** The tabs show: member writes are offered (decision 318). */
+  /** The tabs show: member writes are offered. */
   readonly tabs: boolean;
   readonly tab: ManageTab;
   /** The Members tab shows in place of the rows. */

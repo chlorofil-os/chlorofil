@@ -1,10 +1,8 @@
 /**
- * The declarative UI card `a2ui` (spec 08-assistant §4, decision 179): a declarative surface
- * as data (core/a2ui.ts) with a fixed first-party catalogue, rendered by the
- * framework-free DOM views of a2uiViews.ts (decision 220). Registered only with flag
- * `assistant.a2ui` (builtins/register.ts). The assistant writes it as data: `workspace.card.create`
- * with a surface, or `render` and `updateData`; button presses come back as `lastAction` through
- * `userAction` (caller `ui`).
+ * The declarative UI card `a2ui` (spec 08-assistant §4): a surface as data (core/a2ui.ts),
+ * registered only with flag `assistant.a2ui`. The assistant writes it with `workspace.card.create`,
+ * `render` and `updateData`; button presses come back as `lastAction` through `userAction` (caller
+ * `ui`).
  */
 import {
   A2UI_CATALOGUE,
@@ -25,7 +23,7 @@ import { oncePerStrings } from "./drawn";
 import type { WordedViews } from "@/shell-common/wordedViews";
 import { a2uiFull, a2uiThumbnail } from "./a2uiViews";
 
-/** `data` with `next` applied, refused when the result is no valid surface. */
+/** Refuses a result that is no valid surface. */
 function checked(next: A2uiData, result: JsonValue): { data: A2uiData; result: JsonValue } {
   const problem = a2uiProblem(next);
   if (problem) throw new Error(problem);
@@ -34,16 +32,12 @@ function checked(next: A2uiData, result: JsonValue): { data: A2uiData; result: J
 
 const COMPONENT_HELP = `Catalogue (A2UI ${A2UI_VERSION}): ${A2UI_CATALOGUE.join(", ")}. Each entry is { id, component: { <Name>: props } }. Values are { literalString } | { literalNumber } | { literalBoolean } | { path: "/a/b" } (into dataModel). Text { text, usageHint?: h1–h5 | caption | body }; Row, Column, List { children: { explicitList: [ids] } }; Card { child: id }; Divider {}; Button { label, action: { name, context?: [{ key, value }] } }; CheckBox { label, value: { path } }; TextField { label, text: { path } }.`;
 
-/** The A2UI views worded by `strings` (the host picks them). */
 export const a2uiViews: WordedViews<A2uiData> = oncePerStrings((strings) => ({
   thumbnail: a2uiThumbnail(strings),
   full: a2uiFull(strings),
 }));
 
-/**
- * The `a2ui` type: data `A2uiData`, a leaf; summary the first text from the root; `describe` the
- * surface and the last button press for the assistant's context.
- */
+/** `describe` gives the assistant the surface and the last button press. */
 export const a2uiType: CardTypeDef<A2uiData> = {
   type: A2UI_TYPE,
   label: "Declarative UI",

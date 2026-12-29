@@ -1,9 +1,6 @@
 /**
- * The Solid shell's notices and inbox (spec 05-shell §5.1, §5.3), for `ToastStack.tsx`,
- * `InboxButton.tsx` and `InboxDialog.tsx`, as the React shell's: the toast stack joins the open
- * modal dialog while mounted (shell-common/overlays.ts `joinModals`, decision 196), a toast's focus
- * hold ends only when focus leaves it, and the inbox model and the bell's label and count are read
- * as Solid state. The rules are the toasts' and the inbox's controllers'.
+ * The Solid shell's toasts and inbox (spec 05-shell §5). The rules are the toasts' and the inbox's
+ * controllers'.
  */
 import { type Accessor, createMemo, onCleanup, onMount } from "solid-js";
 import { useControllerSnapshot } from "@/bindings/solid";
@@ -14,8 +11,8 @@ import { fill, type ShellStrings } from "@/shell-common/strings";
 import type { ToastController } from "@/shell-common/toastController";
 
 /**
- * Keeps the stack `el` gives in the newest open modal dialog (decision 196) while the component is
- * mounted; on cleanup a stack still moved into a dialog leaves it too.
+ * Keeps the stack `el` gives in the newest open modal dialog while the component is mounted; on
+ * cleanup a stack still moved into a dialog leaves it too.
  */
 export function useJoinModals(el: () => HTMLElement | undefined): void {
   let stop: (() => void) | undefined;
@@ -32,7 +29,10 @@ export function useJoinModals(el: () => HTMLElement | undefined): void {
   });
 }
 
-/** The toast `id`'s hover and focus holds of its clear timer, as event attributes. */
+/**
+ * The toast `id`'s hover and focus holds of its clear timer, as event attributes; the focus hold
+ * ends only when focus leaves the toast.
+ */
 export function toastHolds(controller: ToastController, id: string) {
   return {
     "on:pointerenter": () => controller.hold(id, "hover", true),
@@ -54,11 +54,10 @@ export function useInbox(model: InboxModel): Accessor<InboxState> {
 interface Bell {
   readonly unread: Accessor<number>;
   readonly label: Accessor<string>;
-  /** The badge's text; null without unread. */
+  /** Null without unread. */
   readonly count: Accessor<string | null>;
 }
 
-/** The bell of the inbox `state`. */
 export function useBell(state: Accessor<InboxState>, strings: ShellStrings): Bell {
   const unread = createMemo(() => state().unread);
   return {

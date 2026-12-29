@@ -1,9 +1,7 @@
 <script lang="ts">
   /**
-   * A collapsible panel section (spec 05-shell §2.3, APG disclosure): an `<h2>` button
-   * (`<tree id>-heading`, `aria-expanded`, `aria-controls` its tree) that sets
-   * `ui.panel.setSection`, then its tree (`children`); collapsed, an empty hidden tree keeps the
-   * id. The button's text is the title alone, no whitespace around it, as React renders it.
+   * A collapsible panel section (spec 05-shell §2.3, APG disclosure); collapsed, an empty hidden
+   * tree keeps the id. The button's text is the title alone, with no whitespace around it.
    */
   import type { Snippet } from "svelte";
   import type { PanelSection } from "@/core";

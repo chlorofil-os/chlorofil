@@ -1,6 +1,5 @@
 /**
- * A role `<select>` of the Share dialog (spec 06-persistence-sync §9.3), native so keyboard and
- * screen readers behave as everywhere; `onChange` gets the role picked.
+ * A role `<select>` of the Share dialog.
  *
  * @jsxImportSource solid-js
  */

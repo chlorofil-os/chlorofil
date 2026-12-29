@@ -8,13 +8,13 @@
 import { describe, expect, it } from "vitest";
 import type { HttpClient } from "@/core/browser/httpClient";
 import { createSyncTransport } from "@/core/browser/syncTransport";
-import { createdStamps, ROOT_ID, type SyncStatus, UNSTAMPED } from "@/core/model";
+import { ROOT_ID, type SyncStatus } from "@/core/model";
 import { createMemoryCacheStore } from "@/core/sync/cache";
-import type { ServerRecord, WireCard } from "@/core/sync/diff";
 import { createSyncEngine, goneOf, type SyncTransport } from "@/core/sync/engine";
 import type { Persisted } from "@/core/sync/persisted";
 import { ProblemError } from "@/core/sync/problem";
 import { registerTestTypes } from "../fixtures";
+import { edited, record, rig } from "./engineRig";
 
 registerTestTypes();
 
@@ -28,23 +28,6 @@ const NOT_MEMBER = new ProblemError({
   title: "Not a member of this tenant",
   status: 403,
 });
-
-/** A live wire record of card `id` under root at `rev`. */
-function record(id: string, rev: string, fields: Partial<WireCard> = {}): ServerRecord {
-  return {
-    id,
-    parentId: ROOT_ID,
-    orderKey: "V",
-    type: "container",
-    title: id,
-    autoTitle: false,
-    data: {},
-    capabilities: {},
-    ...createdStamps(UNSTAMPED),
-    ...fields,
-    rev,
-  };
-}
 
 const RECORDS = [
   record(ROOT_ID, "r0", {
@@ -67,15 +50,8 @@ function transport() {
   const calls = { pulls: 0, pushes: 0, creates: 0, imports: 0 };
   let refusal: ProblemError | null = null;
   const t: SyncTransport = {
-    ready: () => true,
+    ...rig().transport,
     connect: () => Promise.resolve(),
-    publishSchemas: () => undefined,
-    loginUrl: () => undefined,
-    imports: () => false,
-    streams: () => false,
-    shares: () => false,
-    workspaceTitle: () => Promise.resolve(null),
-    limits: () => ({}),
     pull: () => {
       calls.pulls++;
       if (refusal) return Promise.reject(refusal);
@@ -93,25 +69,12 @@ function transport() {
       calls.creates++;
       return Promise.resolve(true);
     },
-    openStream: () => Promise.resolve(() => undefined),
   };
   return {
     t,
     calls,
     refuse: (error: ProblemError) => {
       refusal = error;
-    },
-  };
-}
-
-/** `state` with card `a` titled `title`. */
-function renamed(state: Persisted | null, title: string): Persisted {
-  if (!state) throw new Error("nothing loaded");
-  return {
-    ...state,
-    tree: {
-      ...state.tree,
-      children: state.tree.children.map((c) => (c.id === "a" ? { ...c, title } : c)),
     },
   };
 }
@@ -130,7 +93,7 @@ describe("410 workspace-gone on the sync path (decision 314)", () => {
     engine.channel.onStatus((s) => statuses.push(s));
     const loaded = await engine.load();
     expect(loaded?.tree.children.map((c) => c.title)).toEqual(["Alpha"]);
-    engine.save(renamed(loaded, "Alpha 2"));
+    engine.save(edited(loaded, "a", "Alpha 2"));
     await settle();
     expect((await store.read()).size).toBeGreaterThan(0);
 
@@ -141,7 +104,7 @@ describe("410 workspace-gone on the sync path (decision 314)", () => {
     expect((await store.read()).size).toBe(0);
 
     const before = { ...calls };
-    engine.save(renamed(loaded, "Alpha 3"));
+    engine.save(edited(loaded, "a", "Alpha 3"));
     engine.tick();
     await engine.refresh();
     await engine.resync();

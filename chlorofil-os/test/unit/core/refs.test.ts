@@ -5,8 +5,6 @@
  * scope (decision 153).
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog } from "@/core/audit";
-import { createCommandRegistry } from "@/core/commands";
 import { contextBuilderFor } from "@/core/context";
 import { isPlainObject } from "@/core/jsonSchema";
 import { ROOT_ID, type WorkspaceState } from "@/core/model";
@@ -14,16 +12,11 @@ import { isRefusal } from "@/core/refusal";
 import { isCardRef, refsIn, resolveRef, selectBacklinks, selectRefs } from "@/core/refs";
 import { type CardTypeDef, registerCardType } from "@/core/registry";
 import { selectNode } from "@/core/selectors";
-import { createStore } from "@/core/store";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
-import { reducer } from "@/core/workspace";
-import { apply, build, card, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, card, registerTestTypes, STAMP, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
 
 type Holder = Readonly<Record<string, unknown>>;
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 /** Data holds references anywhere; its facts repeat `fact` when set. */
 const holderType: CardTypeDef<Holder> = {
@@ -166,19 +159,7 @@ describe("copy (spec 01-model §7)", () => {
 
 /** A store over `workspace()` with the workspace tools, for `ctx` reads. */
 function setup(state: WorkspaceState) {
-  const store = createStore(reducer, state);
-  const audit = createAuditLog();
-  const registry = createCommandRegistry(store, { audit });
-  registerWorkspaceTools(registry, {
-    audit,
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
-  });
+  const { store, registry } = harness(state);
   return {
     store,
     host: {

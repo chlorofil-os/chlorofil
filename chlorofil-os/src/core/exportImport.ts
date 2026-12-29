@@ -1,7 +1,6 @@
 /**
  * Whole-workspace export and import (spec 06-persistence-sync §3): the file format, its validation
- * and the UI state an imported workspace starts with. Pure: the download and the file picker are
- * browser modules (core/browser/download.ts), the replace is the `replaceWorkspace` action.
+ * and the UI state an imported workspace starts with. Pure.
  */
 import { isPlainObject } from "./jsonSchema";
 import { type CardNode, ROOT_ID, type UiState } from "./model";
@@ -9,10 +8,9 @@ import { selectDescendantCount } from "./selectors";
 import { parseTree } from "./validate";
 import { initialState } from "./workspace";
 
-/** The `format` field every export file carries. */
 export const EXPORT_FORMAT = "chlorofil.workspace";
 
-/** An export file: the tree only; UI state is not exported. */
+/** The tree only; UI state is not exported. */
 export interface ExportFile {
   readonly format: typeof EXPORT_FORMAT;
   /** ISO time. */
@@ -31,8 +29,7 @@ function stripDockCards(node: CardNode): CardNode {
 }
 
 /**
- * `chlorofil-workspace-YYYY-MM-DD.json`, in local time; with `title` (more than one
- * workspace) `chlorofil-<title slug>-YYYY-MM-DD.json`.
+ * `chlorofil-workspace-YYYY-MM-DD.json`, in local time; `title` replaces `workspace` by its slug.
  */
 export function exportFileName(now: Date, title?: string): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -50,7 +47,7 @@ export function exportFileName(now: Date, title?: string): string {
   return `chlorofil-workspace-${day}.json`;
 }
 
-/** Cards in a workspace, the root not counted: the N and M of the import dialog. */
+/** The root is not counted. */
 export function cardCount(tree: CardNode): number {
   return selectDescendantCount(tree, ROOT_ID);
 }
@@ -60,9 +57,9 @@ export type ImportResult =
   | { readonly ok: false; readonly error: string };
 
 /**
- * A parsed import file checked (spec 06-persistence-sync §3): the `format`, then the tree as a
- * stored workspace is checked on load (unique ids, root `"root"`, every node complete). The root
- * must be of `rootType`, the type of this app's root, or the next load would discard the workspace.
+ * A parsed import file checked: the `format`, then the tree as a stored workspace is checked on
+ * load. The root must be of `rootType`, the type of this app's root, or the next load would discard
+ * the workspace.
  */
 export function parseExportFile(raw: unknown, rootType: string): ImportResult {
   if (!isPlainObject(raw)) return { ok: false, error: "The file is not a workspace export." };
@@ -79,9 +76,8 @@ export function parseExportFile(raw: unknown, rootType: string): ImportResult {
 }
 
 /**
- * The UI state of an imported workspace: focus on the root, nothing recent, pinned or expanded
- * but the root, nothing docked; the device's theme, layout, panel, panel width, panel sections,
- * dock width and height, single-key shortcut choice, debug modes and tool approvals are kept.
+ * The UI state of an imported workspace: focus on the root, nothing recent, pinned or docked; the
+ * device's own preferences are kept.
  */
 export function importedUi(ui: UiState): UiState {
   const { panelVisible, panelWidth, shellLayout, collapsedSections, dockWidth, theme } = ui;

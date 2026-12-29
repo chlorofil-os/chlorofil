@@ -1,8 +1,6 @@
 /**
- * The bell (spec 05-shell §5.3), `<chlorofil-lit-inbox-button>`, as the Solid shell's
- * `InboxButton` and notices.ts `useBell`: left of `[⋯]` while the backend offers notifications
- * (the inbox controller has a model), the unread count over it (`data-inbox-count`, "99+" past 99)
- * and in its label; it opens the inbox (`ui.inbox.open`). Re-read on every inbox change.
+ * The bell (spec 05-shell §5.3), drawn while the backend offers notifications: it opens the inbox,
+ * with the unread count over it and in its label.
  */
 import { html, type PropertyDeclarations, type TemplateResult, nothing } from "lit";
 import { ControllerState } from "@/bindings/lit";

@@ -1,22 +1,11 @@
 /**
- * The Lit shell on a booted workspace (spec 05-shell §1.2, 10-shell-conformance §3.1–3.2),
- * `<chlorofil-lit-frame>`, as the Solid shell's `Workspace`: the workspace root
- * (`data-chlorofil-workspace`, `data-shell-layout`, the drag opacities of `chrome`), where the
- * outbound events are dispatched and the inbound ones handled; the navigation panel and the stage
- * in the layout's frame (`cards`: the panel a card left of the stage, the toggle and the
- * breadcrumb leading the stage title bar, `[⋯]` ending it; `classic`: the top bar, then the panel
- * beside the stage row, overlaying below the top bar); the inbox bell before `[⋯]` and the banners
- * under the stage title bar in `cards`; the dock (`<chlorofil-lit-dock>`, spec 05-shell §1.4)
- * beside the stage at ≥ 1024px, else over the stage card's body; the open card menu (afresh per
- * request, `keyed`), the quick switcher, the reorder line (drag.ts), the dialogs
- * (`<chlorofil-lit-dialogs>`), the empty tenant dialog (`<chlorofil-lit-empty-tenant>`,
- * decision 319) and the live region of the announcements (§6.1) and the toast stack
- * (`<chlorofil-lit-toasts>`, §5.1). The shell model (shell.ts) is made once per boot; its
- * controllers start after the first update (the Lit binding's `ControllerStart`), the shell tools
- * again on `capsVersion`, and the body renders once those are registered; then the rest starts on
- * the rendered root. A layout switch is taken a microtask late, so the controllers process the
- * layout change before the new frame renders; one that leaves nothing focused (its `[⋯]` went with
- * the old layout) focuses the new layout's `[⋯]` once it has rendered (the shell flush).
+ * The Lit shell on a booted workspace (spec 05-shell §1.2). The dock is right of the stage at ≥
+ * 1024px, else over the stage card's body. The shell model is made once per boot; the shell tools
+ * start last (and again on `capsVersion`, when the backend's capabilities arrive late), and the
+ * body renders once they are registered, so no control paints disabled for a tool that is not there
+ * yet. A layout switch waits a microtask, so the controllers process it before the new frame
+ * renders; one that leaves nothing focused (its `[⋯]` went with the old layout) focuses the new
+ * layout's `[⋯]`.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -42,7 +31,6 @@ import { createLitShell, type LitShell, type LitShellOptions } from "./shell";
 import { topBar } from "./TopBar";
 import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries";
 
-/** The divider between parts of a title bar. */
 const DIVIDER = html`<span aria-hidden="true" class="h-5 w-px shrink-0 bg-border"></span>`;
 
 export class LitWorkspace extends ShellElement {

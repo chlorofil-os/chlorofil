@@ -1,9 +1,7 @@
 <script lang="ts">
   /**
-   * The Members tab of Manage workspaces (spec 05-shell §1.3, decision 318), as the React shell's
-   * `MembersPanel`: shell-common's `createMembersController`, started while mounted, drawn as the
-   * scope select (tenant admins), one row per member (name, "You", email, role select, Remove),
-   * the inline refusal and the invite form.
+   * The Members tab of Manage workspaces (spec 05-shell §1.3): the scope select (tenant admins),
+   * one row per member, where a locked row says why, the inline refusal and the invite form.
    */
   import { onMount } from "svelte";
   import { controllerStart, controllerState } from "@/bindings/svelte";

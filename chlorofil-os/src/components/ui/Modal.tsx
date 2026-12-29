@@ -26,8 +26,8 @@ type ModalName =
     };
 
 /**
- * `center`: the default dialog. `top`: anchored at 12vh, 560px wide (at most the viewport minus
- * 32px); below 640px full width at the top edge, at most 100dvh tall (spec 05-shell §2.7, §2.8).
+ * `top`: anchored at 12vh, 560px wide (at most the viewport minus 32px); below 640px full width at
+ * the top edge, at most 100dvh tall.
  */
 type Placement = keyof typeof dialogPlacement;
 
@@ -37,27 +37,22 @@ type ModalProps = ModalName & {
   describedBy?: string;
   /** Focused on open; defaults to the first focusable element in the dialog. */
   initialFocusRef?: RefObject<HTMLElement>;
-  /** Appended last to the panel's classes (spec 05-shell §9; precedence: `cn`). */
+  /** Appended last to the panel's classes. */
   className?: string;
   placement?: Placement;
   children: ReactNode;
 };
 
 /**
- * Modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened with `showModal()`. Escape
- * is handled on the dialog and consumed with `preventDefault()`, so the shell's keys do not also
- * zoom out; Ctrl/Cmd chords stop here too (default kept, so copy works), so a shell shortcut does
- * not act on the workspace behind it. Focus returns to the element that had it. It leaves an exit
- * copy that fades out (shell-common/overlays.ts).
+ * A native modal `<dialog>`. Escape is consumed, so the shell's keys do not also zoom out; Ctrl/Cmd
+ * chords stop here too (default kept, so copy works), so a shell shortcut does not act on the
+ * workspace behind it. Focus returns to the element that had it.
  */
 export function Modal(props: ModalProps) {
   return props.open ? <ModalDialog {...props} /> : null;
 }
 
-/**
- * The open dialog: mounted while `open`, so its cleanup runs before React removes it and can take
- * the exit copy.
- */
+/** Mounted while `open`, so its cleanup runs before React removes it and can take the exit copy. */
 function ModalDialog({
   onDismiss,
   title,

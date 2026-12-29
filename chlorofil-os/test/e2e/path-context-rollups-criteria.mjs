@@ -1,107 +1,33 @@
 /**
- * Phase 4 — Path context and rollups: exit criteria of
- * plan phase 4, plus scope checks.
- * IDs: C<n><letter> = plan criterion n; S* = scope checks (provideContext limits, ctx fields per
- * size, card-type registration refresh, resources, no scrollbar in a container thumbnail, S3
- * non-sum rollups through nested containers (decision 302); the
- * rollup count's place in the tile's bar is naming-search-palette-criteria F10).
- * Criterion 2 is checked against spec 02-card-types §4/04-facts-query §1.2 ("N cards" = direct
- * children): A with two notes and a nested container B has 3 direct children, so A reads "3 cards".
- * Criterion 3's dev counters live in this script (wrapped `summarize`, counting test views), not in
- * the app. Target: BASE_URL, the dev server started by setup.mjs (dev-only window.__chlorofil, the
- * dev-probe type, /src/core/index.ts served as a module).
- * Usage: npm run test:e2e -- path-context-rollups-criteria   (env: ONLY=C1,C2,...)
+ * Path context and rollups (plan phase 4). Criterion 2 follows spec 02-card-types §4: "N cards"
+ * counts direct children, so A with two notes and a nested container reads "3 cards". The counters of
+ * criterion 3 live in this suite's test types, not in the app.
  */
 import { join } from "node:path";
 import {
-  BASE_URL,
   OUT,
-  V3_KEY,
-  captureConsole,
   consoleCheck,
   createReporter,
-  frames,
   launch,
-  settleStage,
   waitStage,
   J,
   printsNothing,
-  registryCall,
   untilWith,
+  openStage,
+  call,
 } from "./lib.mjs";
+import { cards, seedOf } from "./seed.mjs";
 
 /* ------------------------------------------------------------------ seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = [], extra = {}) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...extra,
-});
-const typed = (title, type, data, children = []) => card(title, children, { type, data });
-const ROOT = (children) => ({
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children,
-});
-const UI = (ui = {}) => ({
-  focusId: "root",
-  expandedRows: ["root"],
-  recent: [],
-  pinned: [],
-  theme: "dark",
-  ...ui,
-});
-const seedOf = (children, ui) => JSON.stringify({ tree: ROOT(children), ui: UI(ui) });
+const { card, typed } = cards();
 
 const R = createReporter("path-context-rollups-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const log = [];
 const browser = await launch();
 /* ------------------------------------------------------------------ helpers */
-let pageN = 0;
-async function open({ seedJson = null, hash = "", viewport = { width: 1280, height: 800 } } = {}) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
-  await context.addInitScript(
-    ({ key, value, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      if (value !== null) localStorage.setItem(key, value);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { key: V3_KEY, value: seedJson, origin: new URL(BASE_URL).origin },
-  );
-  const page = await context.newPage();
-  captureConsole(page, log, `[p${++pageN}] `);
-  await page.goto(BASE_URL + hash, { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-  await frames(page, 2);
-  return { context, page };
-}
-async function block(id, opts, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(opts);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
-const call = registryCall({ key: "structured", argsDefault: false });
+const open = (opts) => openStage(browser, { consoleLog: log, ...opts });
+const block = (id, opts, body) => R.block(id, () => open(opts), body);
 const resource = (page, uri) =>
   page.evaluate(
     async (u) =>
@@ -231,7 +157,7 @@ const resetCounts = (page) =>
   await block(
     "C1",
     {
-      seedJson: seedOf([A, S], { focusId: P.id, expandedRows: ["root", A.id, B.id, C.id] }),
+      seed: seedOf([A, S], { focusId: P.id, expandedRows: ["root", A.id, B.id, C.id] }),
       hash: `#/c/${P.id}`,
     },
     async ({ page }) => {
@@ -349,8 +275,8 @@ const resetCounts = (page) =>
                 number: "2.1",
                 context: { tag: "t2" },
               }) &&
-            J(got.structured?.path) === J(viaRes),
-          detail: J({ viaRes, getPath: got.structured?.path }),
+            J(got.data?.path) === J(viaRes),
+          detail: J({ viaRes, getPath: got.data?.path }),
         }),
       );
       await R.check(
@@ -389,7 +315,7 @@ const resetCounts = (page) =>
     typed("L1", "pw-leaf", { name: "L1", text: "l1", len: 4 }),
     card("Inner", [typed("P3", "dev-probe", { count: 1 })]),
   ]);
-  await block("C2", { seedJson: seedOf([A, A2, Pw]) }, async ({ page }) => {
+  await block("C2", { seed: seedOf([A, A2, Pw]) }, async ({ page }) => {
     const lineOf = (id) =>
       page
         .locator(`${thumbSel(id)} [data-tile-count]`)
@@ -480,7 +406,7 @@ const resetCounts = (page) =>
   const X = typed("X", "pw-box", { name: "X" }, [X1, X2]);
   const Y = typed("Y", "pw-box", { name: "Y" }, [leaf("LD")]);
   const LA = X1.children[0];
-  await block("C3", { seedJson: seedOf([X, Y]) }, async ({ page }) => {
+  await block("C3", { seed: seedOf([X, Y]) }, async ({ page }) => {
     await registerPwTypes(page);
     await until(
       () =>
@@ -549,7 +475,7 @@ const resetCounts = (page) =>
   const D1 = card("D1", [note]);
   const D = card("D", [D1, card("D2", [typed("Other note", "note", { text: "o" })])]);
   const E = card("E", [card("E1"), typed("E note", "note", { text: "e" })]);
-  await block("C3", { seedJson: seedOf([D, E]) }, async ({ page }) => {
+  await block("C3", { seed: seedOf([D, E]) }, async ({ page }) => {
     await page.evaluate(async () => {
       const core = await import("/src/core/index.ts");
       window.__pwCalls = { container: 0, note: 0 };
@@ -593,7 +519,7 @@ const resetCounts = (page) =>
   const F = card("Eight", kids(8, "Child"));
   const G = card("Six", kids(6, "Six"));
   const H = card("Three", kids(3, "Three"));
-  await block("S2", { seedJson: seedOf([F, G, H]) }, async ({ page }) => {
+  await block("S2", { seed: seedOf([F, G, H]) }, async ({ page }) => {
     for (const [id, n] of [
       [F.id, 8],
       [G.id, 6],
@@ -622,7 +548,7 @@ const resetCounts = (page) =>
   });
 }
 
-await block("S3", { seedJson: seedOf([card("Book")]) }, async ({ page }) => {
+await block("S3", { seed: seedOf([card("Book")]) }, async ({ page }) => {
   await page.evaluate(async () => {
     const core = await import("/src/core/index.ts");
     if (core.getCardType("pw-quote")) return;
@@ -646,8 +572,8 @@ await block("S3", { seedJson: seedOf([card("Book")]) }, async ({ page }) => {
       },
     });
   });
-  const book = (await call(page, "workspace.card.list", { parentId: "root" })).structured.cards[0]
-    .meta.id;
+  const book = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards[0].meta
+    .id;
   const make = async (parentId, type, data) =>
     (
       await call(page, "workspace.card.create", {
@@ -655,7 +581,7 @@ await block("S3", { seedJson: seedOf([card("Book")]) }, async ({ page }) => {
         ...(type ? { type } : {}),
         ...(data ? { data } : {}),
       })
-    ).structured?.id;
+    ).data?.id;
   const client = await make(book);
   const policy = await make(client);
   await make(policy, "pw-quote", {
@@ -679,7 +605,7 @@ await block("S3", { seedJson: seedOf([card("Book")]) }, async ({ page }) => {
   });
   const facts = async (cardId) =>
     until(async () => {
-      const got = (await call(page, "workspace.card.get", { cardId })).structured?.summary?.facts;
+      const got = (await call(page, "workspace.card.get", { cardId })).data?.summary?.facts;
       return got && got["pw.count"] === (cardId === policy ? 2 : 3) ? got : null;
     }).catch(() => null);
   const atPolicy = await facts(policy);

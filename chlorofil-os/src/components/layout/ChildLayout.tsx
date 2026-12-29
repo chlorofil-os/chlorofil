@@ -7,9 +7,9 @@ import { CardLayout } from "./CardLayout";
 import { TileGrid } from "./TileGrid";
 
 /**
- * The layout a full view mounts in the stage or the dock (`docked`): `CardLayout`, with the tiles
- * of the card's own children numbered under it, the docked ones as placeholders. `limit`: only the
- * first tiles (the stage's first render after a zoom).
+ * The layout a full view mounts in the stage or the dock: `CardLayout`, with the tiles of the
+ * card's own children numbered under it, the docked ones as placeholders. `limit`: only the first
+ * tiles (the stage's first render after a zoom).
  */
 export function ChildLayout({
   node,

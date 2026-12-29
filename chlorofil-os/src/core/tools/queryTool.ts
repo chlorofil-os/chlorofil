@@ -1,11 +1,8 @@
 /**
- * `workspace.card.query` (spec 07-commands §5.1, spec 04-facts-query §3, decisions 139, 149, 167):
- * the read provision's query for registry callers. Cards inside `cardId` (default: the caller's
- * scope root, else the root) that match the filters, sorted and grouped, with meta, summary and
- * location; never `data`. The registry's scope step covers `cardId`, so the assistant queries its
- * own scope only. With `format` the result is a file (`ToolFile`): CSV with a header row and one
- * row per item, or the result as JSON, named `chlorofil-workspace-YYYY-MM-DD.<format>` (below the
- * root `chlorofil-<scope title slug>-…`).
+ * `workspace.card.query` (spec 07-commands §5.1, 04-facts-query §3): the read provision's query for
+ * registry callers; never `data`. The registry's scope step covers `cardId`, so the assistant
+ * queries its own scope only. With `format` the result is a file: CSV with a header row and one row
+ * per item, or the result as JSON.
  */
 import type { CommandRegistry, ToolFile } from "../commandTypes";
 import { toCsv, csvValue } from "../csv";
@@ -28,7 +25,7 @@ import { selectNode } from "../selectors";
 import { must } from "../toolResults";
 import { CARD_ID, cardExists, READ_ONLY } from "./common";
 
-/** A CSV column (decision 167): a field, or the item's location, and its header. */
+/** A CSV column: a field, or the item's location, and its header. */
 type QueryColumn = { readonly label?: string } & (FieldRef | { readonly location: true });
 
 const COLUMNS = {
@@ -48,7 +45,7 @@ const COLUMNS = {
   },
 } as const;
 
-/** Why `columns` holds a column that names not exactly one of fact, meta and location. */
+/** Each column must name exactly one of fact, meta and location. */
 function columnsProblem(columns: readonly Readonly<Record<string, unknown>>[]): true | Refusal {
   const at = columns.findIndex(
     (c) =>
@@ -70,7 +67,7 @@ const DEFAULT_COLUMNS: readonly QueryColumn[] = [
   { location: true },
 ];
 
-/** The default columns of `items`: `DEFAULT_COLUMNS`, then each fact in order of appearance. */
+/** `DEFAULT_COLUMNS`, then each fact of `items` in order of appearance. */
 function defaultColumns(items: readonly CardRead[]): QueryColumn[] {
   const facts = new Set<string>();
   for (const item of items) for (const key of Object.keys(item.summary.facts ?? {})) facts.add(key);
@@ -80,7 +77,6 @@ function defaultColumns(items: readonly CardRead[]): QueryColumn[] {
 const headerOf = (column: QueryColumn): string =>
   column.label ?? ("fact" in column ? column.fact : "meta" in column ? column.meta : "location");
 
-/** A column's value on `item` of `tree`. */
 function cellOf(tree: CardNode, item: CardRead, column: QueryColumn): JsonValue | undefined {
   if ("location" in column) return item.location;
   if ("fact" in column) return item.summary.facts?.[column.fact];
@@ -88,10 +84,7 @@ function cellOf(tree: CardNode, item: CardRead, column: QueryColumn): JsonValue 
   return node ? fieldValue(tree, node, column) : undefined;
 }
 
-/**
- * Query `items` of `tree` as CSV (decision 167): a header row, then one row per item, in the
- * query's order; `columns` default to `defaultColumns`.
- */
+/** Query `items` as CSV: a header row, then one row per item, in the query's order. */
 function queryCsv(
   tree: CardNode,
   items: readonly CardRead[],
@@ -104,7 +97,6 @@ function queryCsv(
   ]);
 }
 
-/** Registers the tool; returns its unregister function in a list. */
 export function registerQueryTool(registry: CommandRegistry): (() => void)[] {
   return [
     registry.register({

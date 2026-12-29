@@ -1,16 +1,14 @@
 /**
- * Notice tools (spec 05-shell §5, 07-commands §5): `ui.notify` posts a notice to the store's queue,
- * which every shell shows as a toast; `ui.notify.dismiss` removes one. Notices are `ui`-only state:
- * never persisted, exported or logged (spec 07-commands §7). Registered with the other `ui.*`
- * tools, headless too. A notification a backend delivered is posted by the shell with `source:
- * "server"`; its action runs as caller `external`, so every mutating action is confirmed.
+ * Notice tools (spec 05-shell §5): `ui.notify` and `ui.notify.dismiss`, and the tools that open the
+ * inbox and the Notifications settings. Notices are never persisted, exported or logged. A
+ * notification a backend delivered is posted by the shell with `source: "server"`; its action runs
+ * as caller `external`, so every mutating action is confirmed.
  */
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { Notice } from "@/core/model";
 import { refuse } from "@/core/refusal";
 import { CARD_ID, commit, MUTATING, NO_ARGS } from "@/core/tools/common";
 
-/** `structuredContent` of `ui.notify`: the new notice's id. */
 const NOTIFY_OUTPUT = {
   type: "object",
   properties: { id: { type: "string" } },
@@ -46,7 +44,7 @@ const NOTICE_INPUT = {
   additionalProperties: false,
 } as const;
 
-/** Registers the tools; returns their unregister functions. */
+/** Returns the tools' unregister functions. */
 export function registerNoticeTools(registry: CommandRegistry): (() => void)[] {
   return [
     registry.register({
@@ -111,9 +109,8 @@ export function registerNoticeTools(registry: CommandRegistry): (() => void)[] {
 }
 
 /**
- * `ui.inbox.open` and `ui.notifications.open`: the notification inbox and the
- * Notifications settings (channels, preferences, push); registered by a shell while the backend
- * offers notifications.
+ * `ui.inbox.open` and `ui.notifications.open`; registered by a shell while the backend offers
+ * notifications.
  */
 export function registerInboxTools(
   registry: CommandRegistry,

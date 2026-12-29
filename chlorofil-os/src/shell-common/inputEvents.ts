@@ -8,7 +8,6 @@ export function inputValue(event: Event): string {
     : "";
 }
 
-/** Whether the checkbox an event came from is checked. */
 export function inputChecked(event: Event): boolean {
   return event.target instanceof HTMLInputElement && event.target.checked;
 }

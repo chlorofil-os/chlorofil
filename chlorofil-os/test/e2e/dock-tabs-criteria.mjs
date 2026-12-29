@@ -1,32 +1,9 @@
 /**
- * Dock tabs (decisions 246, 247, 261–263; spec 05-shell §1.4, 03-views
- * §3.1, 07-commands §5.3, 10-shell-conformance §3.3, §3.6). Each dock slot holds a dock card in
- * the `tabs` layout; docking X adds a tab (a link to X) and activates it. Driven through the
- * command registry (`ui.card.dock`, `ui.card.undock`, `ui.dock.activate`, `ui.assistant.open`,
- * `workspace.card.trash`) and user input, read through the DOM contract only
- * (`aside[data-docked-card]` + `data-dock-position`, the tab strip hooks of §3.6), so the suite
- * runs on any shell host with a dock (`suiteShell`, E2E_SHELL). The bottom slot is the host's
- * `?dock=bottom` (mount option `dock: { bottom: true }`).
- *
- * D1 one docked card: no strip, the dock's title bar is that card's (title, number, card menu;
- * decision 262), then a second and third dock add tabs (links: `data-layout-item` is not the card),
- * the last one active, the title bar "Dock", no new card button (decision 263), placeholder tiles
- * on the stage; D3 switching: a click, ←/→ + Enter, `ui.dock.activate`, docking a docked card again
- * and opening it (`workspace.nav.focus`) activate its tab without adding one; D4 reorder: a tab
- * dropped on another tab's left edge goes before it, the shown card kept; D5 closing: × on the
- * active tab undocks it and activates the right neighbour (the left at the end), Delete undocks the
- * focused tab, the title bar's Undock undocks the active tab only (07-commands §5.3); D6 the last
- * tab closed closes the slot; D7 moving between slots: docking a side tab to the bottom moves its
- * link, the side's last tab moved closes the side slot; D8 tabs, order, active tab and slot survive
- * a reload; D9 trashing X drops its tab: the active one → the right neighbour (else the left),
- * another one leaves the active tab, the last one closes the slot; D10 `ui.assistant.open` docks
- * the assistant as an ordinary tab, active, beside the others.
- *
- * Runs on the dev server (BASE_URL, the one setup.mjs starts).
- * Usage: npm run test:e2e -- dock-tabs-criteria   (env: ONLY=D1,D3,..., DEBUG=1, E2E_SHELL=<host>)
+ * Dock tabs (decisions 246, 247, 261–263; spec 05-shell §1.4, 07-commands §5.3,
+ * 10-shell-conformance §3.3, §3.6), read through the DOM contract only, so it runs on any shell host
+ * with a dock. The bottom slot is the host's `?dock=bottom`.
  */
 import {
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
@@ -34,48 +11,32 @@ import {
   settleStage,
   J,
   untilWith,
-  registryCall,
-  appUrl,
   suiteShell,
+  openStage,
+  call,
+  createTitled as create,
+  check,
+  stageId,
+  registryReady,
 } from "./lib.mjs";
+import { dropTab } from "./drag.mjs";
 
 await suiteShell(["react", "wc"]);
 const R = createReporter("dock-tabs-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const DOCK = "aside[data-docked-card]";
 const sideDock = `${DOCK}[data-dock-position="side"]`;
 
 const log = [];
 const browser = await launch();
 const until = untilWith({ timeout: 4000 });
-const REGISTRY =
-  "window.__chlorofil?.registry ?? document.querySelector('chlorofil-workspace')?.commands";
-const call = registryCall({ registry: REGISTRY, key: "s" });
 
-/** A fresh context and page (empty storage; `bottom`: the bottom slot too), the dev API ready. */
-async function fresh({ bottom = false } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1600, height: 900 } });
-  const page = await context.newPage();
-  captureConsole(page, log);
-  if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-  await page.goto(appUrl(bottom ? "?dock=bottom" : ""), { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(
-    () =>
-      !!(window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands),
-    null,
-    { timeout: 15000 },
-  );
-  return { context, page };
-}
-
-/** Creates a card through `workspace.card.create`; returns its id. */
-async function create(page, parentId, title, type = "container") {
-  const r = await call(page, "workspace.card.create", { parentId, title, type });
-  if (r.isError) throw new Error(`create ${title}: ${r.text}`);
-  return r.s.id;
-}
+/** The app from empty storage; `bottom`: with the bottom slot too. */
+const fresh = ({ bottom = false } = {}) =>
+  openStage(browser, {
+    hash: bottom ? "?dock=bottom" : "",
+    viewport: { width: 1600, height: 900 },
+    consoleLog: log,
+  });
 
 /**
  * A fresh page with a trash and folder P under the root holding the containers `titles`, P on
@@ -95,8 +56,8 @@ async function workspace({ titles = ["Ann", "Bo", "Cy", "Di"], bottom } = {}) {
 
 /** Adds a trash under the root unless the workspace has one (Delete needs it, 05-shell §4.6). */
 async function ensureTrash(page) {
-  const { s } = await call(page, "workspace.card.list", { parentId: "root" });
-  if (!(s?.cards ?? []).some((c) => c.meta?.type === "trash")) {
+  const { data } = await call(page, "workspace.card.list", { parentId: "root" });
+  if (!(data?.cards ?? []).some((c) => c.meta?.type === "trash")) {
     await create(page, "root", "Trash", "trash");
   }
 }
@@ -179,7 +140,6 @@ const placeholders = (page, ids) =>
       ),
     );
   }, ids);
-const stageCard = (page) => page.locator("main").first().getAttribute("data-chlorofil-card");
 /** The shown card id of the focused element (through shadow roots) when it is a tab. */
 const focusedTab = (page) =>
   page.evaluate(() => {
@@ -187,37 +147,13 @@ const focusedTab = (page) =>
     while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
     return el?.getAttribute("role") === "tab" ? el.getAttribute("data-card-id") : null;
   });
-const refusal = (page, name, args) =>
-  page.evaluate(
-    ([n, a, expr]) => {
-      const r = (0, eval)(expr).checkCall(n, a, "ui");
-      return r === true ? true : r.code;
-    },
-    [name, args, REGISTRY],
-  );
 
-async function criterion(id, body) {
-  if (!want(id)) return;
-  try {
-    await body();
-  } catch (e) {
-    R.record(
-      `${id} (threw)`,
-      false,
-      String(e?.stack ?? e)
-        .split("\n")
-        .slice(0, 3)
-        .join(" | "),
-    );
-  }
-}
-
-await criterion("D1", async () => {
+await R.run("D1", async () => {
   const { context, page, ids } = await workspace();
   const [a, b, c] = ids;
   await dock(page, [a]);
   const { s: one } = await slotUntil(page, (s) => s?.docked === a);
-  const number = (await call(page, "workspace.card.get", { cardId: a })).s?.meta?.number;
+  const number = (await call(page, "workspace.card.get", { cardId: a })).data?.meta?.number;
   R.record(
     "D1a one docked card: no tab strip, the card's view only; the dock's title bar is that card's (H2 title, number, card menu; decision 262)",
     one?.docked === a &&
@@ -250,7 +186,7 @@ await criterion("D1", async () => {
   await context.close();
 });
 
-await criterion("D3", async () => {
+await R.run("D3", async () => {
   const { context, page, p, ids } = await workspace();
   const [a, b, c] = ids;
   await dock(page, [a, b, c]);
@@ -280,7 +216,7 @@ await criterion("D3", async () => {
   const { s: again } = await slotUntil(page, (s) => s?.docked === a);
   await call(page, "workspace.nav.focus", { cardId: b });
   const { s: opened } = await slotUntil(page, (s) => s?.docked === b);
-  const stage = await stageCard(page);
+  const stage = await stageId(page);
   R.record(
     "D3b docking a docked card again activates its tab (no second tab); opening a docked card (workspace.nav.focus) activates its tab and keeps the stage",
     again?.docked === a &&
@@ -293,77 +229,24 @@ await criterion("D3", async () => {
   await context.close();
 });
 
-/** A synthetic HTML5 drag of the dock tab `from` dropped at `xFrac` of the dock tab `to`. */
-const dropTab = (page, from, to, xFrac) =>
-  page.evaluate(
-    async ([from, to, xFrac]) => {
-      const raf = () => new Promise((f) => requestAnimationFrame(f));
-      const roots = [document];
-      for (let i = 0; i < roots.length; i++)
-        for (const el of roots[i].querySelectorAll("*"))
-          if (el.shadowRoot) roots.push(el.shadowRoot);
-      const find = (id) =>
-        roots
-          .flatMap((r) => [...r.querySelectorAll(`[role="tab"][data-card-id="${id}"]`)])
-          .find((e) => e.closest("aside[data-docked-card]"));
-      const s = find(from);
-      const d = find(to);
-      if (!s || !d) return { error: "missing tab" };
-      const dt = new DataTransfer();
-      const effects = { dropEffect: "none", effectAllowed: "none" };
-      for (const key of Object.keys(effects)) {
-        Object.defineProperty(dt, key, {
-          get: () => effects[key],
-          set: (v) => {
-            effects[key] = v;
-          },
-        });
-      }
-      const base = { bubbles: true, cancelable: true, composed: true, dataTransfer: dt };
-      const draggable = s.draggable;
-      const calls = [];
-      const onCall = (e) => calls.push(e.detail);
-      document.addEventListener("chlorofil-tool-called", onCall);
-      s.dispatchEvent(new DragEvent("dragstart", { ...base, clientX: 0, clientY: 0 }));
-      await raf();
-      await raf();
-      const rect = d.getBoundingClientRect();
-      const opts = {
-        ...base,
-        clientX: rect.left + rect.width * xFrac,
-        clientY: rect.top + rect.height / 2,
-      };
-      const over = new DragEvent("dragover", opts);
-      d.dispatchEvent(over);
-      await raf();
-      if (over.defaultPrevented) d.dispatchEvent(new DragEvent("drop", opts));
-      s.dispatchEvent(new DragEvent("dragend", opts));
-      await raf();
-      await raf();
-      document.removeEventListener("chlorofil-tool-called", onCall);
-      return { draggable, accepted: over.defaultPrevented, calls };
-    },
-    [from, to, xFrac],
-  );
-
-await criterion("D4", async () => {
+await R.run("D4", async () => {
   const { context, page, p, ids } = await workspace();
   const [a, b, c] = ids;
   await dock(page, [a, b, c]);
   await slotUntil(page, (s) => s?.tabs.length === 3);
-  const drop = await dropTab(page, c, a, 0.08);
+  const drop = await dropTab(page, DOCK, c, a, 0.08);
   const { s } = await slotUntil(page, (s) => s?.tabs[0] === c);
-  const stage = await stageCard(page);
+  const stage = await stageId(page);
   const parents = await Promise.all(
     [a, b, c].map(async (id) => {
-      const path = (await call(page, "workspace.card.get", { cardId: id })).s?.path ?? [];
+      const path = (await call(page, "workspace.card.get", { cardId: id })).data?.path ?? [];
       return path.at(-1)?.id ?? null;
     }),
   );
   R.record(
     "D4 reorder: a dock tab dropped on another tab's left edge goes before it; the shown card, the stage and the docked cards' places stay",
     drop?.draggable === true &&
-      drop?.accepted === true &&
+      drop.prevented === true &&
       J(s?.tabs) === J([c, a, b]) &&
       s?.docked === c &&
       stage === p &&
@@ -373,7 +256,7 @@ await criterion("D4", async () => {
   await context.close();
 });
 
-await criterion("D5", async () => {
+await R.run("D5", async () => {
   const { context, page, ids } = await workspace();
   const [a, b, c, d] = ids;
   await dock(page, [a, b, c, d]);
@@ -418,7 +301,7 @@ await criterion("D5", async () => {
   await context.close();
 });
 
-await criterion("D6", async () => {
+await R.run("D6", async () => {
   const { context, page, p, ids } = await workspace();
   const [a, b] = ids;
   await dock(page, [a, b]);
@@ -427,9 +310,9 @@ await criterion("D6", async () => {
   await slotUntil(page, (s) => s?.docked === a && !s.strip);
   await page.locator(DOCK).getByRole("button", { name: "Undock", exact: true }).first().click();
   const gone = await until(async () => (await page.locator(DOCK).count()) === 0);
-  const refused = await refusal(page, "ui.card.undock", {});
+  const refused = await check(page, "ui.card.undock", {});
   const marked = await placeholders(page, [a, b]);
-  const stage = await stageCard(page);
+  const stage = await stageId(page);
   R.record(
     "D6 closing the last tab closes the slot: no dock frame, ui.card.undock refused, no placeholder tiles, the stage on the cards' parent",
     gone === true && refused !== true && marked.length === 0 && stage === p,
@@ -438,7 +321,7 @@ await criterion("D6", async () => {
   await context.close();
 });
 
-await criterion("D7", async () => {
+await R.run("D7", async () => {
   const { context, page, ids } = await workspace({ bottom: true });
   const [a, b, c] = ids;
   await dock(page, [a, b]);
@@ -475,7 +358,7 @@ await criterion("D7", async () => {
   await context.close();
 });
 
-await criterion("D8", async () => {
+await R.run("D8", async () => {
   const { context, page, p, ids } = await workspace({ bottom: true });
   const [a, b, c, d] = ids;
   await dock(page, [a, b, c]);
@@ -488,15 +371,10 @@ await criterion("D8", async () => {
   await frames(page, 6);
   await page.reload({ waitUntil: "load" });
   await settleStage(page);
-  await page.waitForFunction(
-    () =>
-      !!(window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands),
-    null,
-    { timeout: 15000 },
-  );
+  await registryReady(page);
   const { s: side } = await slotUntil(page, (s) => s?.tabs.length === 3);
   const bottom = await slot(page, "bottom");
-  const stage = await stageCard(page);
+  const stage = await stageId(page);
   R.record(
     "D8 after a reload both slots are back: the side's tabs in order with the same active tab, the bottom's single card, the stage unchanged",
     J(side?.tabs) === J([a, b, c]) &&
@@ -511,7 +389,7 @@ await criterion("D8", async () => {
   await context.close();
 });
 
-await criterion("D9", async () => {
+await R.run("D9", async () => {
   const { context, page, ids } = await workspace();
   const [a, b, c, d] = ids;
   await dock(page, [a, b, c, d]);
@@ -542,14 +420,14 @@ await criterion("D9", async () => {
   await context.close();
 });
 
-await criterion("D10", async () => {
+await R.run("D10", async () => {
   const { context, page, ids } = await workspace();
   const [a, b] = ids;
   await dock(page, [a, b]);
   await slotUntil(page, (s) => s?.tabs.length === 2);
   await page.evaluate(() => window.__chlorofil.assistant?.useStub([]));
   const open = await call(page, "ui.assistant.open");
-  const id = open.s?.id;
+  const id = open.data?.id;
   const { s } = await slotUntil(page, (s) => s?.tabs.length === 3);
   R.record(
     "D10 ui.assistant.open docks the assistant card as an ordinary tab: added after the others, active, shown; the other tabs stay",

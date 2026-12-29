@@ -1,15 +1,13 @@
 /**
- * Dev-only scripted model provider: `window.__chlorofil.assistant.useStub(script)`
- * in dev builds. Each provider turn takes the next step of the script: text (streamed in
- * sentence-sized pieces) and/or tool calls with registry or model names, each step or argument
- * optionally a function of the request. Every request is kept in `requests` (without the signal)
- * for checks. Imported only behind `import.meta.env.DEV`, so production builds leave it out.
+ * Dev-only scripted model provider: `window.__chlorofil.assistant.useStub(script)`. Each provider
+ * turn takes the next step of the script: text (streamed in sentence-sized pieces) and/or tool
+ * calls. Every request is kept in `requests` for checks. Imported only behind
+ * `import.meta.env.DEV`, so production builds leave it out.
  */
 import { toModelName } from "../../assistant/names";
 import type { AssistantEvent, ModelProvider, TurnRequest } from "../../assistant/provider";
 import type { JsonValue } from "../../jsonSchema";
 
-/** What a stub request records. */
 type StubRequest = Omit<TurnRequest, "signal">;
 
 interface StubCall {

@@ -5,11 +5,8 @@
  * breakpoint, omitted = the shell's active one, resets, refusals, parent storage and round trip.
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog } from "@/core/audit";
 import type { JsonObject } from "@/core/jsonSchema";
-import { createCommandRegistry } from "@/core/commands";
 import { registerCardType, type CardTypeDef } from "@/core/registry";
-import { createStore } from "@/core/store";
 import { parseRecord, recordsOf } from "@/core/sync/diff";
 import {
   gridOptionsProblem,
@@ -21,14 +18,10 @@ import {
   type TileOptions,
   typeTileProblems,
 } from "@/core/tiles";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
 import { parseWorkspace } from "@/core/validate";
-import { reducer } from "@/core/workspace";
-import { apply, build, card, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, card, registerTestTypes, STAMP, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 registerCardType({
   type: "panel",
@@ -46,22 +39,9 @@ const BP = tileConfigOf({ breakpoints: true, maxCols: 4, scope: { layouts: ["gri
 
 /** A registry over `state` with `tiles` and the shell's active breakpoint `active`. */
 function setup(state: ReturnType<typeof build>, tiles: TileOptions, active?: string) {
-  const store = createStore(reducer, state);
-  const audit = createAuditLog();
-  const registry = createCommandRegistry(store, {
-    audit,
+  const { store, registry } = harness(state, {
     tiles,
     ...(active ? { tileBreakpoint: () => active } : {}),
-  });
-  registerWorkspaceTools(registry, {
-    audit,
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
   });
   const call = (args: JsonObject) => registry.callToolSync("workspace.card.setTile", args, "ui");
   const check = (args: JsonObject) => {

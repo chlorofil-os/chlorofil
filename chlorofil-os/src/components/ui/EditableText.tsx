@@ -28,11 +28,11 @@ export interface EditableTextHandle {
 }
 
 /**
- * Enter or blur commits the trimmed draft through `onChange`, an unchanged one too (a commit is the
- * user's choice, spec 05-shell §4.3); a whitespace-only draft reverts without one (DS §2.2).
- * Enter and Escape are consumed: the shell must not also zoom out (spec 05-shell §2.4), and Enter's
- * click must not reopen the editor on the button focus returns to. Focus returns where the edit
- * started (e.g. the Rename button), else to the title itself, never to <body>.
+ * Enter or blur commits the trimmed draft, an unchanged one too (a commit is the user's choice,
+ * spec 05-shell §4.3); a whitespace-only draft reverts without one. Enter and Escape are consumed:
+ * the shell must not also zoom out, and Enter's click must not reopen the editor on the button
+ * focus returns to. Focus returns where the edit started (e.g. the Rename button), else to the
+ * title itself, never to <body>.
  */
 export const EditableText = forwardRef<EditableTextHandle, EditableTextProps>(function EditableText(
   { value, onChange, editable = true, className, id, label, hint },

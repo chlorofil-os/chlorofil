@@ -170,9 +170,6 @@ const BUNDLED_INPUTS = [
   join(APP, "postcss.config.js"),
 ];
 
-/** Packages that ship the optional default `theme.css` (spec 09-architecture §7). */
-const THEMED = new Set(["react", "elements", "vue", "svelte", "solid", "lit"]);
-
 const ENTRY = "\0chlorofil-package-entry";
 
 /**
@@ -739,7 +736,7 @@ export async function buildPackages(names = PACKAGE_NAMES) {
       writeDeclarations(name, outDir, declarations);
       if (BUNDLED[name]?.preset) writeFileSync(join(outDir, "tailwind.preset.js"), packagePreset());
       if (BUNDLED[name]?.icons) writeIcons(outDir, declarations);
-      if (THEMED.has(name)) writeFileSync(join(outDir, "theme.css"), themeCss());
+      if (name !== "core") writeFileSync(join(outDir, "theme.css"), themeCss());
       copyFileSync(LICENSE, join(PACKAGES_DIR, name, "LICENSE"));
       copyFileSync(NOTICES, join(PACKAGES_DIR, name, "THIRD-PARTY-NOTICES.md"));
       writeFileSync(stamp, "");

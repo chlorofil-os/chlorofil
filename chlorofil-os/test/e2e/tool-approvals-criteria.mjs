@@ -1,60 +1,24 @@
 /**
- * Tool approvals — auto-allow (spec 07-commands §4.1, decision 265):
- * TA1 ?flags=external.webmcp: external rename dialog has 4 buttons; "Allow for this session"
- *     applies and skips the next rename dialog.
- * TA2 "Always allow" survives reload; Tool approvals card lists it under Always.
- * TA3 external workspace.card.delete dialog has exactly Cancel and Allow (not rememberable).
- * TA4 Revoke in the Tool approvals card makes the next external rename ask again.
- * TA5 ?workspaces across two tabs in one context: "Always allow" in tab A skips dialog in tab B.
- * TA6 ?confirm=<json> mount policy: external delete runs with no dialog; card lists it under
- *     Host policy with no Revoke button.
- * TA7 decision 307: a WebMCP agent cancelling its call (the client's AbortSignal) while the
- *     confirm dialog is open closes the dialog unanswered; the call is declined, nothing renamed.
- *
- * Usage: npm run test:e2e -- tool-approvals-criteria   (env: ONLY=TA1,TA2,..., E2E_SHELL=...)
+ * Auto-allow for external and assistant tools (decisions 265, 307; spec 07-commands §4.1), with a
+ * page-side fake of the WebMCP model context.
  */
 import {
-  BASE_URL,
-  V3_KEY,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
   launch,
-  registryCall,
   until,
+  openStage,
+  call,
+  registryReady,
 } from "./lib.mjs";
 import { hostPage, shellHosts } from "./hosts.mjs";
+import { cardNode, seedOf } from "./seed.mjs";
 
 const R = createReporter("tool-approvals-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const log = [];
 const browser = await launch();
-
-const seedOf = (children = []) =>
-  JSON.stringify({
-    tree: {
-      id: "root",
-      title: "Workspace",
-      type: "container",
-      data: {},
-      autoTitle: false,
-      capabilities: { canDelete: false, canResize: false, canMove: false },
-      children,
-    },
-    ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
-  });
-
-const card = (id, title) => ({
-  id,
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children: [],
-});
 
 /** Installs a fake Chrome WebMCP model context on `document` recording each registered tool. */
 const FAKE_MODEL_CONTEXT = () => {
@@ -75,57 +39,18 @@ const FAKE_MODEL_CONTEXT = () => {
   };
 };
 
-/** In-page registry helper covering React, native shells and `<chlorofil-workspace>`. */
-const PAGE_HELPERS = () => {
-  const registry = () =>
-    window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
-  window.__tab = { registry };
-};
-
-const call = registryCall({ registry: "window.__tab.registry()" });
-
-/** Opens `kind` with query params `search` and optional pre-seeded localStorage. */
-async function openHost(
+/** The stage of `kind` with the query `search` and card c1 (`seed`); `modelContext` fakes WebMCP. */
+const openHost = (
   kind,
-  { search = "", seed = seedOf([card("c1", "Target")]), modelContext = false } = {},
-) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  if (seed !== null) {
-    await context.addInitScript(
-      ({ key, value, origin }) => {
-        if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-        localStorage.setItem(key, value);
-        localStorage.setItem("__pw_seeded__", "1");
-      },
-      { key: V3_KEY, value: seed, origin: new URL(BASE_URL).origin },
-    );
-  } else {
-    await context.addInitScript(
-      ({ origin }) => {
-        if (location.origin !== origin || localStorage.getItem("__pw_cleared__") !== null) return;
-        localStorage.clear();
-        localStorage.setItem("__pw_cleared__", "1");
-      },
-      { origin: new URL(BASE_URL).origin },
-    );
-  }
-  await context.addInitScript(PAGE_HELPERS);
-  if (modelContext) await context.addInitScript(FAKE_MODEL_CONTEXT);
-  const page = await openTab(context, kind, search);
-  return { context, page };
-}
-
-async function openTab(context, kind, search = "") {
-  const page = await context.newPage();
-  captureConsole(page, log, `[${kind}] `);
-  const base = `${BASE_URL}${hostPage(kind)}`;
-  const url = search ? `${base}${base.includes("?") ? "&" : "?"}${search}` : base;
-  await page.goto(url, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__tab?.registry(), null, { timeout: 15000 });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await frames(page, 2);
-  return page;
-}
+  { search = "", seed = seedOf([cardNode("c1", "Target")]), modelContext = false } = {},
+) =>
+  openStage(browser, {
+    hash: `${hostPage(kind)}?${search}`,
+    seed,
+    consoleLog: log,
+    tag: kind,
+    initScripts: modelContext ? [FAKE_MODEL_CONTEXT] : [],
+  });
 
 /** Locator for the buttons row of the open tool confirmation dialog. */
 const confirmButtons = (page) =>
@@ -157,7 +82,7 @@ function startExternalCall(page, name, args) {
   return page.evaluate(
     ({ toolName, toolArgs }) => {
       window.__extResult = null;
-      void window.__tab
+      void window.__e2e
         .registry()
         .callTool(toolName, toolArgs, "external")
         .then(
@@ -232,7 +157,7 @@ async function runSuite(tag, kind) {
       await page.locator('button[data-confirm-answer="always"]').click();
       const first = await until(() => page.evaluate(() => window.__extResult));
       await page.reload({ waitUntil: "load" });
-      await page.waitForFunction(() => !!window.__tab?.registry(), null, { timeout: 15000 });
+      await registryReady(page);
       await frames(page, 2);
       await startExternalCall(page, "workspace.card.rename", { cardId: "c1", title: "Always 2" });
       const second = await waitNonBlockedCall(page, "__extResult", "workspace.card.rename");
@@ -261,15 +186,27 @@ async function runSuite(tag, kind) {
       const rememberCount = await page
         .locator('button[data-confirm-answer="session"], button[data-confirm-answer="always"]')
         .count();
-      await page
+      const cancel = page
         .locator("dialog button, [role=dialog] button", { hasText: "Cancel" })
-        .first()
-        .click();
+        .first();
+      const onCancel = await cancel.evaluate((el) => el.getRootNode().activeElement === el);
+      await cancel.click();
       const declined = await until(() => page.evaluate(() => window.__extResult));
+      const kept = !(await call(page, "workspace.card.get", { cardId: "c1" })).isError;
+      await startExternalCall(page, "workspace.card.delete", { cardId: "c1" });
+      await page.locator('button[data-confirm-answer="once"]').click({ timeout: 5000 });
+      const allowed = await until(() => page.evaluate(() => window.__extResult));
+      const gone = (await call(page, "workspace.card.get", { cardId: "c1" })).isError;
       R.record(
-        `${tag} TA3 destructive external call offers exactly Cancel and Allow`,
-        count === 2 && rememberCount === 0 && declined?.isError === true,
-        JSON.stringify({ count, rememberCount, declined }),
+        `${tag} TA3 destructive external call offers exactly Cancel (focused) and Allow: Cancel declines it and keeps the card, Allow runs it`,
+        count === 2 &&
+          rememberCount === 0 &&
+          onCancel &&
+          declined?.isError === true &&
+          kept &&
+          allowed?.isError === false &&
+          gone,
+        JSON.stringify({ count, rememberCount, onCancel, declined, kept, allowed, gone }),
       );
     } finally {
       await context.close();
@@ -312,7 +249,11 @@ async function runSuite(tag, kind) {
   }
 
   if (want("TA5")) {
-    const { context, page: pageA } = await openHost(kind, {
+    const {
+      context,
+      page: pageA,
+      newPage,
+    } = await openHost(kind, {
       search: "workspaces",
       seed: null,
     });
@@ -322,7 +263,7 @@ async function runSuite(tag, kind) {
         title: "Shared",
       });
       const id = created.data.id;
-      const pageB = await openTab(context, kind, "workspaces");
+      const pageB = await newPage(`${hostPage(kind)}?workspaces`);
       const synced = await until(async () => {
         const res = await call(pageB, "workspace.card.get", { cardId: id });
         return res.isError ? null : true;

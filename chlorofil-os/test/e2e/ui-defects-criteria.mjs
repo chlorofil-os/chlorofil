@@ -1,23 +1,9 @@
 /**
- * Phase 14a — defects and small refresh (plan decisions 181–185). Exit criteria of
- * plan phase 14a. IDs: C<n> = exit criterion n, run in each shell (`react` at `/`,
- * `wc` at test/e2e/fixtures/host/elements.html) and theme (`dark`, `light`): C1 icon captions, C2 the
- * calendar header, today and "+N more", C3 state colours, C4 overlay entry motion, C5 the tile
- * toolbar on demand, C6 the UUID line (`chrome.cardIdLine`). Criterion 7 is `npm run check` and
- * the touched suites. The shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react` and
- * `wc`.
- *
- * Runs on the dev server. The calendar items are the Phase 13b fixture type `fxls-item`
- * (test/e2e/fixtures/layouts/types.ts, registered in the page through its own `@/core`). Tool calls go
- * through the page's registry (`window.__chlorofil.registry`, or the element's `commands`); the
- * React shell gets `chrome.cardIdLine` by a rewrite of src/main.tsx's mount call, the Web
- * Components shell through the element's `options`, any other host by `?chrome=cardIdLine`.
- * Usage: npm run test:e2e -- ui-defects-criteria   (env: ONLY=react-dark,wc-light,..., DEBUG=1,
- * E2E_SHELL=<host>[,<host>…])
+ * Icon captions, the calendar, state colours, entry motion, the tile toolbar and the UUID line (plan
+ * phase 14a; decisions 181–185), per shell and theme. ONLY names a block: `react-dark`, `wc-light`,
+ * ….
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
@@ -25,38 +11,29 @@ import {
   J,
   sleep,
   until,
-  registryCall,
-  stageOf,
+  openStage,
+  call,
+  create,
+  focus,
 } from "./lib.mjs";
 import { hostPage, shellHosts } from "./hosts.mjs";
 
 const R = createReporter("ui-defects-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const LONG_TITLE = "Weekly team notes and the plan";
 const CAPTIONS = ["Contacts", "Mobile app", LONG_TITLE];
 
 const log = [];
 const browser = await launch();
 
-/** In-page helpers (`window.__fxud`): either shell's registry and queries through shadow roots. */
+/**
+ * In-page helpers (`window.__fxud`): whether an element is shown, and the opacity of an overlay on
+ * its first frame.
+ */
 const PAGE_HELPERS = () => {
-  const registry = () =>
-    window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
-  const all = (selector, root = document) => {
-    const out = [...root.querySelectorAll(selector)];
-    for (const el of root.querySelectorAll("*")) {
-      if (el.shadowRoot) out.push(...all(selector, el.shadowRoot));
-    }
-    return out;
-  };
+  const { all } = window.__e2e;
   const shown = (el) => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== "none";
-  };
-  const active = () => {
-    let a = document.activeElement;
-    while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
-    return a;
   };
   /**
    * Runs `open`, then on each animation frame looks for the first shown element matching
@@ -76,22 +53,8 @@ const PAGE_HELPERS = () => {
       };
       step();
     });
-  window.__fxud = { registry, all, shown, active, firstFrameOpacity };
+  window.__fxud = { shown, firstFrameOpacity };
 };
-
-const call = registryCall({ registry: "window.__fxud.registry()" });
-
-async function create(page, parentId, type, extra = {}) {
-  const r = await call(page, "workspace.card.create", { parentId, type, ...extra });
-  if (r.isError) throw new Error(`create ${type}: ${r.text}`);
-  return r.data.id;
-}
-
-async function focus(page, id) {
-  await call(page, "workspace.nav.focus", { cardId: id });
-  await until(async () => (await stageOf(page)) === id);
-  await frames(page, 3);
-}
 
 /** Registers the Phase 13b fixture types in the page through its dev-server modules. */
 const registerFixtures = (page) =>
@@ -101,54 +64,21 @@ const registerFixtures = (page) =>
     for (const def of P13B_TYPES) if (!core.getCardType(def.type)) core.registerCardType(def);
   });
 
-/** Rewrites src/main.tsx so the React mount gets `chrome: { cardIdLine: true }`. */
-async function routeCardIdLine(context) {
-  await context.route(/\/src\/main\.tsx(\?.*)?$/, async (route) => {
-    const resp = await route.fetch();
-    const body = (await resp.text()).replace(
-      "mountChlorofil(container, options)",
-      "mountChlorofil(container, { ...options, chrome: { cardIdLine: true } })",
-    );
-    await route.fulfill({ response: resp, body });
-  });
-}
-
-let pageN = 0;
-
-/** A fresh context on `kind` with empty storage, the fixtures and theme `theme`. */
-async function openShell(kind, theme, extra = {}) {
-  const { cardIdLine = false, reducedMotion, ...contextOptions } = extra;
-  const context = await browser.newContext({
+/** The stage of `kind` with the fixtures and theme `theme`; `query` adds URL parameters. */
+async function openShell(kind, theme, { query = "", ...extra } = {}) {
+  const opened = await openStage(browser, {
+    hash: hostPage(kind) + query,
     viewport: { width: 1400, height: 900 },
     permissions: ["clipboard-read", "clipboard-write"],
-    ...(reducedMotion ? { reducedMotion } : {}),
-    ...contextOptions,
+    consoleLog: log,
+    tag: `${kind}-${theme}`,
+    initScripts: [PAGE_HELPERS],
+    ...extra,
   });
-  await context.addInitScript(() => {
-    if (window.name === "__fxud_cleared__") return;
-    localStorage.clear();
-    window.name = "__fxud_cleared__";
-  });
-  await context.addInitScript(PAGE_HELPERS);
-  if (cardIdLine && kind === "react") await routeCardIdLine(context);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${kind}-${theme}${++pageN}] `);
-  const query = cardIdLine && kind !== "react" && kind !== "wc" ? "?chrome=cardIdLine" : "";
-  await page.goto(`${BASE_URL}${hostPage(kind)}${query}`, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__fxud?.registry(), null, { timeout: 15000 });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  if (cardIdLine && kind === "wc") {
-    await page.evaluate(() => {
-      document.querySelector("chlorofil-workspace").options = { chrome: { cardIdLine: true } };
-    });
-    await sleep(500);
-    await page.waitForFunction(() => !!window.__fxud.registry(), null, { timeout: 15000 });
-    await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  }
-  await registerFixtures(page);
-  await call(page, "ui.theme.set", { mode: theme });
-  await frames(page, 2);
-  return { context, page };
+  await registerFixtures(opened.page);
+  await call(opened.page, "ui.theme.set", { mode: theme });
+  await frames(opened.page, 2);
+  return opened;
 }
 
 /** `YYYY-MM-DD` of the page's local today. */
@@ -191,7 +121,7 @@ const toolbarOf = (page, id) => page.locator(`${tileSel(id)} [role="group"]`).fi
 /** The computed opacity of the tile toolbar of `id`. */
 const toolbarOpacity = (page, id) =>
   page.evaluate((sel) => {
-    const tile = window.__fxud.all(sel)[0];
+    const tile = window.__e2e.all(sel)[0];
     const group = tile?.querySelector('[role="group"]');
     return group ? getComputedStyle(group).opacity : null;
   }, tileSel(id));
@@ -203,7 +133,7 @@ async function captionsCheck(tag, page, t) {
       ({ ids }) => {
         const out = [];
         for (const id of ids) {
-          const button = window.__fxud
+          const button = window.__e2e
             .all(`button[data-chlorofil-card="${id}"]`)
             .find((b) => b.querySelector('[data-size="icon"]'));
           const clamp = button?.querySelector('[data-size="icon"] [class*="line-clamp"]');
@@ -264,7 +194,7 @@ async function calendarCheck(tag, page, t) {
   await focus(page, t.C);
   const cal = await until(() =>
     page.evaluate((today) => {
-      const grid = window.__fxud.all('[data-layout-calendar] [role="grid"]')[0];
+      const grid = window.__e2e.all('[data-layout-calendar] [role="grid"]')[0];
       if (!grid) return null;
       const first = grid.querySelector('[role="row"]');
       const heads = [...first.querySelectorAll('[role="columnheader"]')].map((e) => e.textContent);
@@ -312,7 +242,7 @@ async function calendarCheck(tag, page, t) {
 /** C3: `--border` vs `--accent`; a hovered and a selected row (tree and list layout). */
 async function coloursCheck(tag, theme, page, t) {
   const tokens = await page.evaluate((sel) => {
-    const el = window.__fxud.all(sel)[0] ?? document.documentElement;
+    const el = window.__e2e.all(sel)[0] ?? document.documentElement;
     const s = getComputedStyle(el);
     return {
       border: s.getPropertyValue("--border").trim(),
@@ -332,7 +262,7 @@ async function coloursCheck(tag, theme, page, t) {
   await other.hover();
   await sleep(300);
   const tree = await page.evaluate(() => {
-    const rows = window.__fxud.all('[role="treeitem"]').filter(window.__fxud.shown);
+    const rows = window.__e2e.all('[role="treeitem"]').filter(window.__fxud.shown);
     const current = rows.find((r) => r.getAttribute("aria-current") === "page");
     const hovered = rows.filter((r) => r.matches(":hover")).pop();
     return {
@@ -354,7 +284,7 @@ async function coloursCheck(tag, theme, page, t) {
   await page.locator(`main [data-layout-item="${t.items[1]}"]`).first().hover();
   await sleep(300);
   const list = await page.evaluate((ids) => {
-    const row = (id) => window.__fxud.all(`[role="option"][data-layout-item="${id}"]`)[0];
+    const row = (id) => window.__e2e.all(`[role="option"][data-layout-item="${id}"]`)[0];
     const sel = row(ids[0]);
     const hov = row(ids[1]);
     const rest = row(ids[2]);
@@ -387,7 +317,7 @@ async function overlayOpacities(page) {
   const out = {};
   out.menu = await page.evaluate(() =>
     window.__fxud.firstFrameOpacity('[role="menu"]', () => {
-      const button = window.__fxud
+      const button = window.__e2e
         .all(
           'main > header button[aria-label="Card actions"], main header button[aria-label="Card actions"]',
         )
@@ -399,14 +329,14 @@ async function overlayOpacities(page) {
   await sleep(200);
   out.dialog = await page.evaluate(() =>
     window.__fxud.firstFrameOpacity('[role="dialog"], dialog[open]', () => {
-      void window.__fxud.registry().callTool("ui.settings.open", { cardId: "root" }, "ui");
+      void window.__e2e.registry().callTool("ui.settings.open", { cardId: "root" }, "ui");
     }),
   );
   await page.keyboard.press("Escape");
   await sleep(200);
   out.toast = await page.evaluate(() =>
     window.__fxud.firstFrameOpacity("[data-chlorofil-toast]", () => {
-      void window.__fxud
+      void window.__e2e
         .registry()
         .callTool("ui.notify", { level: "info", text: "Phase 14a toast" }, "ui");
     }),
@@ -416,7 +346,7 @@ async function overlayOpacities(page) {
   await frames(page, 2);
   out.panel = await page.evaluate(() =>
     window.__fxud.firstFrameOpacity('#chlorofil-nav-panel[data-panel-mode="overlay"]', () => {
-      void window.__fxud.registry().callTool("ui.panel.toggle", { open: true }, "ui");
+      void window.__e2e.registry().callTool("ui.panel.toggle", { open: true }, "ui");
     }),
   );
   await call(page, "ui.panel.toggle", { open: false });
@@ -439,7 +369,7 @@ async function motionCheck(tag, page) {
 async function toolbarCheck(tag, page, t) {
   await focus(page, "root");
   await park(page);
-  await page.evaluate(() => window.__fxud.active()?.blur());
+  await page.evaluate(() => window.__e2e.active()?.blur());
   await sleep(300);
   const rest = await toolbarOpacity(page, t.P);
   await page.locator(tileSel(t.P)).hover();
@@ -449,7 +379,7 @@ async function toolbarCheck(tag, page, t) {
   await toolbarOf(page, t.P).getByRole("button", { name: "Add card" }).focus();
   await sleep(300);
   const focused = await toolbarOpacity(page, t.P);
-  await page.evaluate(() => window.__fxud.active()?.blur());
+  await page.evaluate(() => window.__e2e.active()?.blur());
   await toolbarOf(page, t.P).getByRole("button", { name: "Card actions" }).click();
   await page.getByRole("menu").first().waitFor({ timeout: 3000 });
   await park(page);
@@ -460,14 +390,14 @@ async function toolbarCheck(tag, page, t) {
     .getAttribute("aria-expanded");
   await page.keyboard.press("Escape");
   await park(page);
-  await page.evaluate(() => window.__fxud.active()?.blur());
+  await page.evaluate(() => window.__e2e.active()?.blur());
   await sleep(300);
   let reached = null;
   for (let i = 0; i < 80 && !reached; i++) {
     await page.keyboard.press("Tab");
     reached = await page.evaluate((sel) => {
-      const tile = window.__fxud.all(sel)[0];
-      const a = window.__fxud.active();
+      const tile = window.__e2e.all(sel)[0];
+      const a = window.__e2e.active();
       const group = tile?.querySelector('[role="group"]');
       return group && a && group.contains(a) ? a.getAttribute("aria-label") : null;
     }, tileSel(t.P));
@@ -519,21 +449,14 @@ async function uuidDefaultCheck(tag, page, t) {
   );
 }
 
-/** A fresh context per block; `body` gets the page and the seed. */
-async function block(tag, kind, theme, extra, body) {
-  if (ONLY && !ONLY.has(tag.split(" ")[0])) return;
-  let c;
-  try {
-    c = await openShell(kind, theme, extra);
-    const t = await seed(c.page);
-    await body(c.page, t);
-  } catch (e) {
-    R.record(`${tag} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+/** A fresh context per block; `body` gets the page and the seed. ONLY names the tag's first word. */
+const block = (tag, kind, theme, extra, body) =>
+  R.block(
+    tag.split(" ")[0],
+    () => openShell(kind, theme, extra),
+    async ({ page }) => body(page, await seed(page)),
+    tag,
+  );
 
 for (const { id: kind } of shellHosts()) {
   for (const theme of ["dark", "light"]) {
@@ -573,7 +496,7 @@ for (const { id: kind } of shellHosts()) {
         );
       },
     );
-    await block(`${tag} idline`, kind, theme, { cardIdLine: true }, async (page, t) => {
+    await block(`${tag} idline`, kind, theme, { query: "?chrome=cardIdLine" }, async (page, t) => {
       await focus(page, t.P);
       const line = page.locator("main [data-card-uuid]").first();
       const visible = await until(() => line.isVisible(), 3000);

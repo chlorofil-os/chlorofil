@@ -1,13 +1,9 @@
 <script lang="ts">
   /**
-   * The items of a `grid`, `icons`, `list` or `table` layout, or of one of its groups (spec
-   * 03-views §3.1), for `CardLayout.svelte`. `grid`: the non-leaf items as a grid of thumbnails,
-   * numbered as the tree numbers them (a bin's items as `data-bin-tile` thumbnails captioned with
-   * their facts, decision 198), the leaf cards as rows under it (decision 156); `hostGrid` is the
-   * card's own grid of its children (on the stage, or the dock's one column with `docked`); on the
-   * stage it mounts the first `tileLimit` tiles (a zoom's first render, spec 05-shell §10).
-   * `icons`: every item a `CardIconCell` (decision 209). `list`: `LayoutRows`. `table`:
-   * `LayoutTable`. `canvas`: `CanvasLayout` (decision 254), the leaf rows under it.
+   * The items of a layout, or of one of its groups (spec 03-views §3.1). `grid` and `canvas` show
+   * the leaf cards as rows under the tiles; a bin's tiles are captioned with their facts.
+   * `hostGrid` is the card's own grid of its children, on the stage or `docked`; on the stage it
+   * mounts the first `tileLimit` tiles (a zoom's first render).
    */
   import {
     type CardNode,

@@ -1,16 +1,15 @@
 /**
- * What Solid lacks for the shell: `MovedInto` renders its children in an element moved into one a
- * card view handed over (`ctx.mountLayout`, `ctx.renderTile`, `ctx.mountChildIcons`), from inside a
- * wrapper that stays where Solid put it, so Solid never removes a node it no longer holds; `Keyed`
- * renders its children afresh whenever `key` changes; `KeyedFor` is a list keyed by each item's key
- * rather than by the item object: the store's items are new objects after every change, and a row
- * must keep its nodes, views and focus while its card stays.
+ * What Solid lacks for the shell: moving children into another element, and keyed rendering.
  *
  * @jsxImportSource solid-js
  */
 import { type Accessor, createMemo, For, type JSX, onCleanup, untrack } from "solid-js";
 
-/** `children` in an element moved into `target` (read once) while the component lives. */
+/**
+ * `children` in an element moved into `target` (read once), one a card view handed over, while the
+ * component lives. It is moved from inside a wrapper that stays where Solid put it, so Solid never
+ * removes a node it no longer holds.
+ */
 export function MovedInto(props: { target: HTMLElement; children?: JSX.Element }): JSX.Element {
   const target = untrack(() => props.target);
   let moved: HTMLElement | undefined;
@@ -44,7 +43,9 @@ export function Keyed<K>(props: { key: K; children: (key: K) => JSX.Element }): 
 
 /**
  * `children` for each of `each`, one per key `by` gives (unique), kept while its key stays: the
- * item an accessor of the latest item with that key, the index the key's place.
+ * item an accessor of the latest item with that key, the index the key's place. Keyed rather than
+ * by item object, as the store's items are new objects after every change, and a row must keep its
+ * nodes, views and focus while its card stays.
  */
 export function KeyedFor<T>(props: {
   each: readonly T[];

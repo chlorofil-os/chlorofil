@@ -1,7 +1,7 @@
 /**
  * Document mode of `HttpStorageAdapter` (spec 06-persistence-sync §1.1; L0/L1): the whole workspace
- * by `GET` and `PUT …/document` with ETags, a 412 or a changed poll result merged per card and field
- * (merge.ts). No I/O of its own and no browser globals.
+ * by `GET` and `PUT` with ETags, a 412 or a changed poll result merged per card and field. No I/O
+ * of its own and no browser globals.
  */
 import type { CardId, SyncConflict } from "../model";
 import { parseWorkspace } from "../validate";
@@ -17,28 +17,22 @@ export interface DocumentAnswer {
   readonly etag: string | null;
 }
 
-/**
- * A write's outcome: the new ETag (null when the server sent none), or the Problem of a refusal.
- */
+/** The new ETag (null when the server sent none), or the Problem of a refusal. */
 export type Written = { readonly etag: string | null } | { readonly refused: Problem };
 
 /**
- * Document mode's network (contract/openapi.yaml L0/L1). Every call rejects with a
- * `ProblemError` for a refusal it does not return, or a TypeError when the network fails.
+ * Document mode's network (contract/openapi.yaml L0/L1). Every call rejects with a `ProblemError`
+ * for a refusal it does not return, or a TypeError when the network fails.
  */
 export interface DocumentTransport extends BackendLink {
   /** `GET …/document`, with `If-None-Match: etag` when given: "same" = 304, "missing" = 404. */
   readonly getDocument: (etag: string | null) => Promise<DocumentAnswer | "same" | "missing">;
-  /**
-   * `PUT …/document` with `If-Match: etag` (`If-None-Match: *` when null): the new ETag (the
-   * header, else the body's `rev`), "stale" (412), or the Problem of any other refusal.
-   */
+  /** `PUT …/document` with `If-Match: etag` (`If-None-Match: *` when null); "stale" = 412. */
   readonly putDocument: (doc: Persisted, etag: string | null) => Promise<Written | "stale">;
   /** With `features.import`: `POST …/import` of `tree` with `If-Match: etag`; "stale" = 412. */
   readonly importDocument: (tree: Persisted["tree"], etag: string) => Promise<Written | "stale">;
 }
 
-/** What document mode caches (spec 06-persistence-sync §1.1). */
 interface Cache {
   /** ETag of `server`; null = the server has no document (the next PUT creates it). */
   readonly etag: string | null;
@@ -48,16 +42,13 @@ interface Cache {
   readonly pending: Persisted | null;
 }
 
-/** A document answer parsed: the document (null when invalid) and its ETag. */
+/** `doc` is null when the answer is invalid. */
 interface Fetched {
   readonly doc: Persisted | null;
   readonly etag: string | null;
 }
 
-/**
- * Strips device-only `ui.toolApprovals` before sending to or adopting from the server (decision
- * 265).
- */
+/** `ui.toolApprovals` belongs to the device: it is never sent to or taken from the server. */
 function withoutToolApprovals(state: Persisted): Persisted {
   if (!("toolApprovals" in state.ui)) return state;
   const ui: { -readonly [K in keyof Persisted["ui"]]: Persisted["ui"][K] } = { ...state.ui };
@@ -65,9 +56,7 @@ function withoutToolApprovals(state: Persisted): Persisted {
   return { tree: state.tree, ui };
 }
 
-/**
- * Attaches `local`'s `ui.toolApprovals` onto `target` so server adoption keeps device approvals.
- */
+/** Keeps `local`'s `ui.toolApprovals` on an adopted server state. */
 function withLocalApprovals(target: Persisted, local: Persisted | null): Persisted {
   const clean = withoutToolApprovals(target);
   const localApprovals = local?.ui.toolApprovals;
@@ -75,10 +64,7 @@ function withLocalApprovals(target: Persisted, local: Persisted | null): Persist
   return { tree: clean.tree, ui: { ...clean.ui, toolApprovals: localApprovals } };
 }
 
-/**
- * `answer`'s workspace document, or null when the payload is not a valid one (spec
- * 06-persistence-sync §2.2).
- */
+/** `doc` is null when the payload is not a valid workspace. */
 function fetchedOf({ body, etag }: DocumentAnswer): Fetched {
   const result = parseWorkspace(body);
   if (!result.ok) {
@@ -87,7 +73,6 @@ function fetchedOf({ body, etag }: DocumentAnswer): Fetched {
   return { doc: result.ok ? withoutToolApprovals(result.state) : null, etag };
 }
 
-/** The cached state of `records`, or null when there is none. */
 function cachedDocument(records: ReadonlyMap<string, unknown>): Cache | null {
   if (records.size === 0) return null;
   const doc = (key: string) => {
@@ -103,7 +88,7 @@ function cachedDocument(records: ReadonlyMap<string, unknown>): Cache | null {
   };
 }
 
-/** The records of `next` that differ from `prev` (all of them, after a `clear`, without one). */
+/** The records of `next` that differ from `prev`; without one all of them, after a `clear`. */
 function documentBatch(prev: Cache | null, next: Cache): CacheBatch {
   const put = new Map<string, unknown>();
   for (const key of ["etag", "server", "pending"] as const) {
@@ -113,9 +98,8 @@ function documentBatch(prev: Cache | null, next: Cache): CacheBatch {
 }
 
 /**
- * Document mode over `transport` and `cache`. An import with `features.import` goes as `POST
- * …/import`, replacing whatever the server holds; then the document is put as usual, so the server
- * has this device's `ui` too.
+ * An import with `features.import` goes as `POST …/import`, replacing whatever the server holds;
+ * then the document is put as usual, so the server has this device's `ui` too.
  */
 export function createDocumentMode(transport: DocumentTransport, cache: CacheStore): SyncMode {
   let etag: string | null = null;
@@ -148,7 +132,7 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
     if (!gone()) mirror.sync({ etag, server, pending });
   };
 
-  /** `GET …/document` with `If-None-Match` the known ETag; null = 404 (the server has none). */
+  /** Null = 404 (the server has no document). */
   const getChanged = async (): Promise<Fetched | "same" | null> => {
     const got = await transport.getDocument(etag);
     return got === "missing" ? null : got === "same" ? got : fetchedOf(got);
@@ -168,10 +152,7 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
     deliver(rebased);
   };
 
-  /**
-   * Local over `ancestor` merged with `current` (spec 06-persistence-sync §7); conflicts are added
-   * to the list.
-   */
+  /** Local over `ancestor` merged with `current`; conflicts are added to the list. */
   const merge = (ancestor: Persisted | null, local: Persisted, current: Persisted): Persisted => {
     const result = mergeTrees(
       ancestor?.tree ?? null,
@@ -212,7 +193,7 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
     writeCache();
   };
 
-  /** Whether a PUT may start: one at a time, something pending, online, no standing failure. */
+  /** One at a time, something pending, online, no standing failure. */
   const canPush = () =>
     !gone() &&
     !inFlight &&
@@ -223,10 +204,7 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
   /** `inFlight` read through a call: a push may start while a GET awaits. */
   const busy = () => inFlight;
 
-  /**
-   * One write at a time; a 412 fetches the current document, merges, and puts again (an import is
-   * sent again, `integrate`).
-   */
+  /** A 412 fetches the current document, merges, and puts again (an import is sent again). */
   const push = async (): Promise<void> => {
     if (!canPush() || !pending) return;
     const doc = pending;
@@ -286,7 +264,7 @@ export function createDocumentMode(transport: DocumentTransport, cache: CacheSto
     void push();
   };
 
-  /** A local state: pending until a PUT stores it. */
+  /** Pending until a PUT stores it. */
   const save = (state: Persisted) => {
     if (gone() || channel.hold(state)) return;
     if (replacing !== null && replacing === pending) replacing = state;

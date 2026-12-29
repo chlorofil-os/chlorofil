@@ -1,8 +1,6 @@
 /**
- * The host side of the card view contract (spec 03-views §1), framework-free, for every shell:
- * which view a card shows at a size (and a type's own icon view), the lazy view cache, and the
- * mount loop that owns a view's container. The React shell's `CardViewHost` and the Web Components
- * shell's `<chlorofil-card>` both run it.
+ * The host side of the card view contract (spec 03-views §1) for every shell: which view a card
+ * shows at a size, the lazy view cache, and the mount loop that owns a view's container.
  */
 import {
   BASE_BREAKPOINT,
@@ -32,18 +30,14 @@ import { wordedViewsOf } from "./wordedViews";
 /** The sizes every card has a view at (its type's, or the shell's fallback). */
 export type HostSize = "thumbnail" | "full";
 
-/**
- * Every size a view mounts at: `icon` only for a type's own `views.icon` (spec 02-card-types §2.1,
- * §1.1).
- */
+/** Every size a view mounts at: `icon` only for a type's own `views.icon`. */
 export type MountSize = HostSize | "icon";
 
 export type SizedView<S extends HostSize> = Lazy<CardView<ContextBySize[S]>>;
 
 /**
- * What a card shows at a size (spec 02-card-types §2.1): its type's view (the worded one when the
- * type has worded views, `registerWordedViews`), or why it has none: its type is not registered, or
- * its data is invalid for it. Each shell draws the two fallbacks itself.
+ * What a card shows at a size: its type's view, or why it has none (its type is not registered, or
+ * its data is invalid for it). Each shell draws the two fallbacks itself.
  */
 export type ViewSource<S extends HostSize> =
   | { readonly kind: "view"; readonly lazy: SizedView<S> }
@@ -65,8 +59,8 @@ export function viewSourceOf<S extends HostSize>(
 }
 
 /**
- * The type's own icon view (spec 02-card-types §2.1 `views.icon`), or undefined: the shell draws
- * its default icon (type icon, number, title), also for an unknown type or invalid data.
+ * The type's own icon view, or undefined: the shell then draws its default icon, also for an
+ * unknown type or invalid data.
  */
 export function iconViewOf(node: CardNode): Lazy<CardView<IconContext>> | undefined {
   if (cardTypeStatus(node) !== "ok") return undefined;
@@ -83,8 +77,8 @@ export function loadedView<C>(lazy: Lazy<CardView<C>>): CardView<C> | undefined 
 }
 
 /**
- * Loads a lazy view's module, kept per loader so every card of the type shares it. A failed load
- * is not kept: the next call tries again.
+ * Loads a lazy view's module, kept per loader so every card of the type shares it. A failed load is
+ * not kept: the next call tries again.
  */
 export function loadView<C>(lazy: Lazy<CardView<C>>): Promise<CardView<C>> {
   if (typeof lazy !== "function") return Promise.resolve(lazy);
@@ -97,10 +91,7 @@ export function loadView<C>(lazy: Lazy<CardView<C>>): Promise<CardView<C>> {
   });
 }
 
-/**
- * Tells `host.onViewError` (spec 09-architecture §5 `onError`) of a failure of card `id`'s view at
- * `size`.
- */
+/** Tells `host.onViewError` of a failure of card `id`'s view at `size`. */
 export function reportViewError(
   host: {
     readonly store: ContextHost["store"];
@@ -118,43 +109,37 @@ export function reportViewError(
   }
 }
 
-/** One mount of a card view. */
 interface ViewMount<S extends MountSize> {
-  /** Where the context's functions go (spec 03-views §1 rule 10). */
+  /** Where the context's functions go. */
   readonly host: ContextHost;
   readonly id: CardId;
   readonly size: S;
   readonly view: CardView<ContextBySize[S]>;
   /** The element the view container is appended to. */
   readonly box: HTMLElement;
-  /** The container's classes. */
   readonly className: string;
   /**
-   * The view threw while mounting or updating, or reported a later failure (`ctx.reportError`):
-   * the shell shows its render failure (rule 5).
+   * The view threw while mounting or updating, or reported a later failure (`ctx.reportError`): the
+   * shell shows its render failure.
    */
   readonly onError: (error: unknown) => void;
   /** Each context the view was given. */
   readonly onContext?: (ctx: ContextBySize[S]) => void;
   /**
-   * A thumbnail in a tile frame (decision 215): the tile's resolved span, shape and breakpoint.
-   * With it the context gets `tile`: those, the view container's measured box (`estimateTileBox`
-   * until measured) and the shape's safe box in the frame (`tileSafeInsets` of the frame's box,
-   * decision 258).
+   * A thumbnail in a tile frame: the tile's resolved span, shape and breakpoint. With it the
+   * context gets `tile`: those, the view container's measured box (`estimateTileBox` until
+   * measured) and the shape's safe box in the frame.
    */
   readonly tile?: ValueCell<ResolvedTile>;
 }
 
 /**
- * Creates a fresh container (rule 2) carrying `data-chlorofil-card` and `data-size` (rule 1) in
- * `box`, mounts the view with a context from core (`contextBuilderFor`), and updates it when that
- * context changes. `mount` and `update` run in a microtask (coalesced per store change or card-type
- * registration, which can change summaries and path contexts), never inside a framework's render.
- * A view's `ctx.reportError` fails the mount as a throw does (once; not after it stopped), and
- * either is reported to `host.onViewError` (spec 09-architecture §5 `onError`). The
- * returned function stops the updates; `unmount` follows in a microtask, immediately followed
- * by closing the `ctx` (rule 4), and the container is removed. A thumbnail with `tile` watches the
- * span and the container's box (a ResizeObserver) and updates only when either changes.
+ * Mounts the view in a fresh container in `box`, and updates it when its context changes. `mount`
+ * and `update` run in a microtask (coalesced per store change or card-type registration, which can
+ * change summaries and path contexts), never inside a framework's render. A view's
+ * `ctx.reportError` fails the mount as a throw does (once; not after it stopped). The returned
+ * function stops the updates; the view is unmounted in a microtask, then its `ctx` closed and the
+ * container removed.
  */
 export function mountCardView<S extends MountSize>({
   host,

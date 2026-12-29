@@ -1,12 +1,9 @@
 <script setup lang="ts">
 /**
- * A type's own icon view (spec 02-card-types §2.1 `views.icon`, §1.1), as the React shell's
- * `IconViewHost`: the shared mount loop (shell-common/viewMount.ts `mountCardView`) into a
- * container `data-size="icon"` with the classes of the shell's default icon (`boxClass`). The
- * default slot, the shell's default icon, shows instead when the type has no icon view, while a
- * lazy one loads, and in place of one that fails: the cell has no room for the render-failure
- * message (rule 5); the failure still reaches `onViewError`. The mount watches getters: a shallow
- * ref among its sources would run it on every new node object.
+ * A type's own icon view (spec 02-card-types §1.1). The default slot, the shell's default icon,
+ * shows instead when the type has none, while a lazy one loads, and in place of one that fails: the
+ * cell has no room for the render-failure message, and the failure still reaches `onViewError`. The
+ * mount watches getters: a shallow ref among its sources would run it on every new node object.
  */
 import { onScopeDispose, type PropType, ref, shallowRef, watch } from "vue";
 import type { CardNode, Disposable } from "@/core";

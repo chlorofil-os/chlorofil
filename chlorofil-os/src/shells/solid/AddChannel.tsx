@@ -1,6 +1,6 @@
 /**
- * Add a channel (channelsController.ts): the connector, then its generated form, or Connect for an
- * OAuth connector (the browser goes to the backend's flow).
+ * Adds a channel: the connector, then its generated form, or Connect for an OAuth connector (the
+ * browser goes to the backend's flow).
  *
  * @jsxImportSource solid-js
  */

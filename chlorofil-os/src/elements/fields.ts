@@ -1,7 +1,6 @@
 /**
- * The runtime-field form of the Web Components shell (spec 03-views §3.4, decision 166;
- * fieldRowController.ts): one control per field of the parent's `fieldsFor` schema, its refusal
- * under it.
+ * The runtime-field form of the Web Components shell (spec 03-views §3.4): one control per field of
+ * the parent's `fieldsFor` schema, its refusal under it.
  */
 import { type CardId, type Disposable, selectReadOnly } from "@/core";
 import { cn } from "@/lib/cn";
@@ -13,12 +12,10 @@ import { textOf } from "@/shell-common/layouts";
 import { focusedIn, h } from "@/shell-common/dom";
 import { showText } from "./drawController";
 
-/** What the form works with. */
 type FieldSources = Pick<ShellContext, "store" | "registry" | "config">;
 
 let fieldIds = 0;
 
-/** One field's control and message line. */
 function fieldRow(
   context: FieldSources,
   cardId: CardId,
@@ -93,9 +90,9 @@ function fieldRow(
 }
 
 /**
- * Renders card `cardId`'s runtime-field form into `el` (spec 03-views §3.4), redrawn when the
- * card's data or schema changes (while a control has focus, once it leaves the form) and disabled
- * as soon as the card is read-only; nothing while no schema applies.
+ * Renders card `cardId`'s runtime-field form into `el`, redrawn when the card's data or schema
+ * changes (while a control has focus, once it leaves the form) and disabled as soon as the card is
+ * read-only; nothing while no schema applies.
  */
 export function fieldsFormInto(el: HTMLElement, cardId: CardId, context: FieldSources): Disposable {
   const { store, config } = context;

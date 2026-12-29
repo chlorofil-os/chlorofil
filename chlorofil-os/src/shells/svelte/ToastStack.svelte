@@ -1,12 +1,8 @@
 <script lang="ts">
   /**
-   * The toast stack (spec 05-shell §5.1), drawn from the toasts' controller
-   * (shell-common/toastController.ts) as the React shell's `ToastStack`: the store's notices,
-   * newest last, in a polite live region (an `error` toast is `role="alert"`), each with its text,
-   * its action (`aria-disabled` while its tool refuses, so an Undo whose change is no longer the
-   * newest is off) and Dismiss; hover and focus pause its clear timer. A manual popover that joins
-   * the open modal dialog (decision 196), so a toast stays usable over it; its own wrapper keeps
-   * the moved stack out of Svelte's sibling bookkeeping.
+   * The toast stack (spec 05-shell §5.1): a manual popover that joins the open modal dialog, so a
+   * toast stays usable over it; its own wrapper keeps the moved stack out of Svelte's sibling
+   * bookkeeping.
    */
   import { controllerState } from "@/bindings/svelte";
   import { cn } from "@/lib/cn";

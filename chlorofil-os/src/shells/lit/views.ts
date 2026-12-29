@@ -1,4 +1,3 @@
-/** The Lit shell's lazy views (shell-common/viewHost.ts `createLazyView`). */
 import type { ReactiveControllerHost } from "lit";
 import type { CardId, CardView, Lazy } from "@/core";
 import { createLazyView, type LazyViewController, type LoadedView } from "@/shell-common/viewHost";
@@ -20,7 +19,7 @@ export class LazyView {
     return this.view?.snapshot();
   }
 
-  /** A failed load starts again with the host's next update (Reload card, rule 5). */
+  /** A failed load starts again with the host's next update (Reload card). */
   retry(): void {
     if (!(this.value instanceof Error)) return;
     this.followed = false;

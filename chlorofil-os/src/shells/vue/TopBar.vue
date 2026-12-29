@@ -1,12 +1,7 @@
 <script setup lang="ts">
 /**
- * The `classic` top bar (spec 05-shell §1.2), as the React shell's `TopBar`: `<header>` h-12 with
- * the panel toggle, the breadcrumb, Jump to card (`ui.switcher.open`), the theme toggle (naming and
- * showing the theme it switches to), Export, Import, the save status, Assistant while offered, the
- * bell while the backend offers notifications (spec 05-shell §5.3) and the workspace menu `[⋯]`;
- * each registry control disabled with its tool's reason (decision 67). Under the bar row, the
- * storage banner and the page-hold indicator (`Banners.vue`). Swapped in one frame during a zoom
- * (`data-zoom-swap`, decision 226).
+ * The `classic` top bar (spec 05-shell §1.2), each registry control disabled with its tool's
+ * reason, with the banners under the bar row.
  */
 import { computed, type PropType } from "vue";
 import { type JsonObject, selectThemeMode } from "@/core";

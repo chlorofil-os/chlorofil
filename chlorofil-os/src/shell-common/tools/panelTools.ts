@@ -1,9 +1,4 @@
-/**
- * Panel tools (spec 07-commands §5, spec 05-shell §2.3, §1.4, 08-assistant §1): show or hide the
- * navigation panel, resize it, collapse its sections, expand tree rows; dock a card beside the
- * stage or undock it; open the assistant (dock the nearest assistant card, adding one when there is
- * none).
- */
+/** Panel, dock and assistant tools (spec 07-commands §5). */
 import type { CommandRegistry } from "@/core/commandTypes";
 import type { JsonValue } from "@/core/jsonSchema";
 import {
@@ -36,15 +31,12 @@ import type { PanelHost } from "@/core";
 
 const NOTHING_DOCKED = refuse("refused", "Nothing is docked");
 
-/**
- * `notDocked` `{ cardId }` for a named card that is in neither dock slot (spec 07-commands §5.3).
- */
 const notDocked = (cardId: string): Refusal =>
   refuse("notDocked", "This card is not docked", { cardId });
 
 const SECTION = { enum: ["pinned", "recent", "cards"] } as const;
 
-/** Registers the tools; returns their unregister functions. */
+/** Returns the tools' unregister functions. */
 export function registerPanelTools(
   registry: CommandRegistry,
   layout: LayoutOptions,
@@ -65,8 +57,8 @@ export function registerPanelTools(
       exposedTo: ["ui", "assistant"],
       sync: true,
       /**
-       * A peek is not "open" (spec 05-shell §2.3): closing hides it, opening or toggling makes it
-       * stay. The `classic` overlay below 1024px is shell-local: `ui.panelVisible` stays untouched.
+       * A peek is not "open": closing hides it, opening or toggling makes it stay. The `classic`
+       * overlay below 1024px is shell-local: `ui.panelVisible` stays untouched.
        */
       handler: ({ open }, env) => {
         if (panel.peeking()) panel.endPeek();
@@ -184,10 +176,7 @@ function undockTarget(
     : { position: target, id: selectDockActiveTargetId(tree, target) ?? id };
 }
 
-/**
- * Registers `ui.dock.setHeight` (spec 05-shell §1.4, decision 239): the bottom dock's height, a
- * device pref.
- */
+/** `ui.dock.setHeight`: the bottom dock's height, a device pref. */
 function registerDockHeightTool(registry: CommandRegistry): () => void {
   return registry.register({
     name: "ui.dock.setHeight",
@@ -215,7 +204,7 @@ function registerDockHeightTool(registry: CommandRegistry): () => void {
 const DOCK_DESCRIPTION =
   "Shows a card's full view in the side slot beside the stage, replacing any docked card; the stage moves to the card's parent only when it showed the card or a card inside it.";
 
-/** The `position` argument of the dock tools in a shell with the bottom slot (decision 239). */
+/** The `position` argument of the dock tools in a shell with the bottom slot. */
 const DOCK_SLOT = {
   type: "string",
   enum: ["side", "bottom"],
@@ -223,11 +212,9 @@ const DOCK_SLOT = {
 } as const;
 
 /**
- * Registers the dock's tools (spec 05-shell §1.4). With `bottom` (a shell with the bottom slot,
- * decision 239) they take `position`: docking a card that sits in the other slot moves it, and
- * `ui.card.undock` without `cardId` or `position` undocks the side slot's active tab, else the
- * bottom one's. The width and the height are device prefs (plan decision 123): no audit entry,
- * kept on import.
+ * The dock's tools (spec 05-shell §1.4). With `bottom` (a shell with the bottom slot) they take
+ * `position`, and docking a card that sits in the other slot moves it. The width and the height are
+ * device prefs: no audit entry, kept on import.
  */
 export function registerDockTools(registry: CommandRegistry, bottom = false): (() => void)[] {
   const properties: { readonly cardId: typeof CARD_ID; readonly position?: typeof DOCK_SLOT } =
@@ -330,9 +317,8 @@ export function registerDockTools(registry: CommandRegistry, bottom = false): ((
 }
 
 /**
- * The dockable card of `type` nearest the focus (spec 08-assistant §1): the focused card or the
- * first in its subtree (breadth first, bin items skipped), else a child of the nearest ancestor
- * that has one. Cards with `canDock` off are skipped (spec 05-shell §1.4).
+ * The dockable card of `type` nearest the focus: the focused card or the first in its subtree
+ * (breadth first, bin items skipped), else a child of the nearest ancestor that has one.
  */
 function nearestOfType(tree: CardNode, focusId: CardId, type: string): CardId | undefined {
   const focus = selectNode(tree, focusId) ?? tree;
@@ -365,9 +351,8 @@ function parentFor(tree: CardNode, focusId: CardId, type: string): CardId | Refu
 }
 
 /**
- * `ui.assistant.open` (spec 08-assistant §1): docks the assistant card nearest the focus, creating
- * one of `type` under the focused card (or its nearest ancestor that accepts it) when there is
- * none. The stage keeps its focus. Registered by a shell that offers the assistant.
+ * `ui.assistant.open` (spec 08-assistant §1). The stage keeps its focus. Registered by a shell that
+ * offers the assistant.
  */
 export function registerAssistantOpen(registry: CommandRegistry, type: string): () => void {
   return registry.register({

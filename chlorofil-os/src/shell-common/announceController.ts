@@ -1,6 +1,6 @@
 /**
- * The polite live region (spec 05-shell §6.1) for every shell, worded by shell-common/announce.ts. The
- * same text again gets a trailing NBSP toggled, so a repeated message is read again.
+ * The polite live region (spec 05-shell §6.1) for every shell, worded by announce.ts. The same text
+ * again gets a trailing NBSP toggled, so a repeated message is read again.
  */
 import { onDeleteHookFailed, type ToolCall, watch, type WorkspacesHandle } from "@/core";
 import {
@@ -18,16 +18,15 @@ import { notify, undoNotice } from "./toasts";
 import { announceSwitches } from "./workspaces";
 
 export interface AnnounceSnapshot {
-  /** The live region's text. */
   readonly text: string;
 }
 
 interface AnnounceOptions {
-  /** How many cards the boot purged from the trash (spec 05-shell §4.6). */
+  /** How many cards the boot purged from the trash. */
   readonly purged: number;
-  /** A call the card actions handled (shell-common/cardActionsController.ts `toolCalled`). */
+  /** A call the card actions handled: true ends it. */
   readonly toolCalled?: (call: ToolCall) => boolean;
-  /** More than one workspace: each switch is announced (decision 108). */
+  /** Each workspace switch is announced. */
   readonly workspaces?: WorkspacesHandle | null | undefined;
 }
 

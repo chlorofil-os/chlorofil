@@ -1,9 +1,7 @@
 <script lang="ts">
   /**
-   * The reorder line of a card drag (spec 03-views §4, decision 210), as the React shell's
-   * `ReorderLine`: the one overlay that shows where a drop beside a tile lands, a manual popover
-   * painted from the drag controller's `line` (shell-common `paintLine`) whenever it changes,
-   * without re-rendering.
+   * The overlay that shows where a drop beside a tile lands (reorderLine.ts), painted from the drag
+   * controller's `line` whenever it changes, without re-rendering.
    */
   import { onDestroy, onMount } from "svelte";
   import { controllerWatch } from "@/bindings/svelte";

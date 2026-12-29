@@ -28,7 +28,7 @@ interface CanvasLayoutProps {
 
 /**
  * The `canvas` layout (spec 05-shell §1.7): each child's tile in a frame at its cell, with a move
- * handle where it can be moved. Model and behaviour are shell-common's (`canvas.ts`).
+ * handle where it can be moved.
  */
 export function CanvasLayout({ state, nodes, options, actions }: CanvasLayoutProps) {
   const ref = useRef<HTMLDivElement>(null);

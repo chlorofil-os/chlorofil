@@ -1,8 +1,7 @@
 /**
- * Why a change is refused (spec 01-model §3, 02-card-types §2.1, 04-facts-query §6): the checks the
- * reducer applies and the tools' `canCall` report with a refusal, so a refused call and a rejected
- * action never disagree. Also the pure run of a card-type action (spec 07-commands §6). Pure, no
- * framework.
+ * Why a change is refused (spec 01-model §3, §6): the checks the reducer applies and the tools'
+ * `canCall` report, so a refused call and a rejected action never disagree. Also the pure run of a
+ * card-type action (spec 07-commands §6).
  */
 import {
   fieldSchemaProblems,
@@ -69,7 +68,6 @@ const INTO_ITSELF = refuse("intoItself", "A card cannot be moved into itself or 
 const INTO_TRASH = refuse("intoTrash", "Only Delete moves a card to the trash");
 const INTO_ARCHIVE = refuse("intoArchive", "Only Archive moves a card into an archive");
 
-/** A second trash card (spec 01-model §3, 02-card-types §4). */
 export const TRASH_EXISTS = refuse("trashExists", "This workspace already has a trash");
 
 /**
@@ -85,7 +83,6 @@ function findCard(node: CardNode, test: (n: CardNode) => boolean): CardNode | un
   return undefined;
 }
 
-/** Whether `node`'s subtree outside the bins holds a card of `type`. */
 function holdsLive(node: CardNode, type: string): boolean {
   return (
     node.type !== TRASH_TYPE &&
@@ -94,35 +91,25 @@ function holdsLive(node: CardNode, type: string): boolean {
   );
 }
 
-/**
- * Why card `id` is read-only for being in a bin (spec 01-model §4): `alreadyInTrash` or
- * `alreadyArchived`; undefined for a live card.
- */
+/** Why card `id` is read-only for being in a bin; undefined for a live card. */
 export function binnedProblem(tree: CardNode, id: CardId): Refusal | undefined {
   const bin = selectInBin(tree, id);
   return bin === "trash" ? alreadyInTrash(id) : bin === "archive" ? alreadyArchived(id) : undefined;
 }
 
-/**
- * The `locked` refusal of card `id` (spec 01-model §5), naming the card that locks it; or
- * undefined.
- */
+/** The refusal names the card that locks `id`. */
 export function lockProblem(tree: CardNode, id: CardId): Refusal | undefined {
   const by = selectLockedBy(tree, id);
   return by === undefined ? undefined : lockedRefusal(by);
 }
 
-/**
- * Why no card may be added, moved or copied into `id` (spec 01-model §6), or true: it is the trash
- * (cards go there only through `trash`) or lies in a bin (`intoTrash`, `intoArchive`).
- */
+/** Why no card may be added, moved or copied into `id`: it is the trash or lies in a bin. */
 function binTarget(tree: CardNode, id: CardId): true | Refusal {
   if (selectTrash(tree)?.id === id) return INTO_TRASH;
   const bin = selectInBin(tree, id);
   return bin === "trash" ? INTO_TRASH : bin === "archive" ? INTO_ARCHIVE : true;
 }
 
-/** The type of a child added to a card of `parentType`: `type`, else its default child type. */
 export function childTypeOf(parentType: CardTypeDef | undefined, type?: string): string {
   return type ?? parentType?.defaultChildType ?? DEFAULT_CARD_TYPE;
 }
@@ -131,7 +118,6 @@ export function childTypeOf(parentType: CardTypeDef | undefined, type?: string):
 const cards = (max: number, label = "") =>
   `${max} ${label}${label && " "}card${max === 1 ? "" : "s"}`;
 
-/** A `singleton` type that already has a card outside trash (spec 01-model §3). */
 function singletonExists(child: CardTypeDef): Refusal {
   return refuse("singletonExists", `There is already a ${child.label} card`, {
     child: child.label,
@@ -139,14 +125,10 @@ function singletonExists(child: CardTypeDef): Refusal {
 }
 
 /**
- * Why a card of `type` cannot arrive in `parentId` (spec 01-model §6, arrival), or
- * true. In order: the parent is missing, the trash or in a bin, locked, of an unregistered type,
- * closed (`canAddChildren`, or a dock card: only the dock tools add its links, decision 247),
- * refuses the type (`cannotHold`), is not the root for the `templates` type, is not among the
- * type's `allowedParents` (worded by its `cannotLiveIn`), is full (`maxChildren`, then the type's
- * `maxPerParent`, live children only); then, unless the card already `exists` (a leave or a
- * restore), a `singleton` type that has a card outside the bins and a second trash. A type this
- * build does not register gets the parent-side steps only.
+ * Why a card of `type` cannot arrive in `parentId` (spec 01-model §6), or true. The order of the
+ * checks decides which refusal shows. A card that already `exists` (a leave or a restore) skips the
+ * `singleton` and second-trash checks. A type this build does not register gets the parent-side
+ * steps only. Only the dock tools add a dock card's links.
  */
 export function arrivalProblem(
   tree: CardNode,
@@ -203,10 +185,8 @@ export function arrivalProblem(
 }
 
 /**
- * Why `parentId` cannot get a `type` child with `data` (spec 01-model §3 `addChild`, spec
- * 02-card-types §2.1), or true: arrival, a type this build does not register (`unknownType`, before
- * the parent's own refusal of it), then `data` checked with the child type's `isValid` when given.
- * `type` defaults to the parent type's `defaultChildType`, else "container" (`childTypeOf`).
+ * Why `parentId` cannot get a `type` child with `data`, or true: arrival, then `data` when given.
+ * An unregistered type is `unknownType`, before the parent's own refusal of it.
  */
 export function addChildProblem(
   tree: CardNode,
@@ -237,11 +217,7 @@ const schemaCache = new WeakMap<
   { readonly revision: number; readonly schemas: Readonly<Record<string, ObjectSchema>> }
 >();
 
-/**
- * How card `node`'s thumbnail previews its children (decision 189): its type's `childPreview` of
- * its data (`publicData`); `icons` without one, for invalid data, an unknown value or a throw
- * (logged).
- */
+/** How card `node`'s thumbnail previews its children; `icons` when its type does not say. */
 export function childPreviewOf(node: CardNode): ChildPreview {
   const preview = callType(
     node,
@@ -253,10 +229,8 @@ export function childPreviewOf(node: CardNode): ChildPreview {
 }
 
 /**
- * The field schemas card `parent` gives its children by type (spec 02-card-types §2.6, decision
- * 166): its type's `fieldsFor` of its data (`publicData`), each schema kept only when it is an
- * object schema of the spec 07-commands §10 subset (`fieldSchemaProblems`; a bad one is logged and
- * left out). Memoised per node; empty for a type without `fieldsFor`.
+ * The field schemas card `parent` gives its children by type (spec 02-card-types §2.6). A schema
+ * outside the spec 07-commands §10 subset is logged and left out. Memoised per node.
  */
 export function fieldSchemasOf(parent: CardNode): Readonly<Record<string, ObjectSchema>> {
   const revision = cardTypesRevision();
@@ -277,10 +251,7 @@ export function fieldSchemasOf(parent: CardNode): Readonly<Record<string, Object
   return schemas;
 }
 
-/**
- * The field schema of a `type` card under `parentId` (spec 02-card-types §2.6): the parent's schema
- * for the type, when the type keeps runtime fields (`fields: true`); else undefined.
- */
+/** The field schema of a `type` card under `parentId`, when the type keeps runtime fields. */
 export function fieldSchemaOf(
   tree: CardNode,
   parentId: CardId,
@@ -292,7 +263,6 @@ export function fieldSchemaOf(
   return Object.hasOwn(schemas, type) ? schemas[type] : undefined;
 }
 
-/** The field schema of card `id` under its parent (spec 03-views §3.4), or undefined. */
 export function cardFieldSchema(tree: CardNode, id: CardId): ObjectSchema | undefined {
   const node = selectNode(tree, id);
   const parent = selectParent(tree, id);
@@ -300,10 +270,8 @@ export function cardFieldSchema(tree: CardNode, id: CardId): ObjectSchema | unde
 }
 
 /**
- * Why `data` of a `type` card under `parentId` is refused for its runtime fields (spec
- * 02-card-types §2.6, 03-views §3.4): `data.fields`, when present, must conform to the parent's
- * schema for the type, else `invalidData` naming the first problem. True without a schema or
- * without `fields`.
+ * Why `data.fields` of a `type` card under `parentId` is refused, naming the first problem; true
+ * without a schema or without `fields`.
  */
 export function fieldsProblem(
   tree: CardNode,
@@ -323,8 +291,8 @@ export function fieldsProblem(
 }
 
 /**
- * `data` as a card of `type` (id `id`; none for a card not created yet) stores it: a link's
- * target resolved through links (spec 04-facts-query §6). Undefined for a link to itself.
+ * `data` as a card of `type` stores it: a link's target resolved through links (spec 04-facts-query
+ * §6). `id` is absent for a card not created yet. Undefined for a link to itself.
  */
 export function storedData(tree: CardNode, type: string, data: unknown, id?: CardId): unknown {
   if (type !== LINK_TYPE || !isLinkData(data)) return data;
@@ -334,10 +302,8 @@ export function storedData(tree: CardNode, type: string, data: unknown, id?: Car
 }
 
 /**
- * Why `node` of `tree` may not leave the workspace, to the trash or for good (spec 01-model §3, one
- * `deletable` rule): the root, `canDelete` off or its type's `controls.delete` `never`
- * (`notDeletable`), a lock on it (`locked`). A bin item (trash or archive) always may: Delete
- * permanently, Empty trash and purge remove it.
+ * Why `node` of `tree` may not leave the workspace, to the trash or for good. A bin item always
+ * may: Delete permanently, Empty trash and purge remove it.
  */
 export function deleteBlocker(tree: CardNode, node: CardNode): Refusal | undefined {
   if (node.id === tree.id) return NOT_DELETABLE;
@@ -348,15 +314,13 @@ export function deleteBlocker(tree: CardNode, node: CardNode): Refusal | undefin
   return lockProblem(tree, node.id);
 }
 
-/** Whether `node` may leave the workspace (`deleteBlocker` finds nothing). */
 export function deletable(tree: CardNode, node: CardNode): boolean {
   return deleteBlocker(tree, node) === undefined;
 }
 
 /**
  * Whether moving `node` to `index` (absent = the last place) among `newParentId`'s children leaves
- * it where it is: the same parent, the same index after clamping (spec 01-model §3, a no-change
- * move).
+ * it where it is.
  */
 export function samePlace(
   parent: CardNode,
@@ -370,17 +334,16 @@ export function samePlace(
 }
 
 /**
- * Why card `id` cannot be renamed or edited (spec 01-model §3, §5), or true: it is in a bin, or
- * locked (unless `whileLocked`, an action that runs on a locked card).
+ * Why card `id` cannot be renamed or edited, or true. `whileLocked`: for an action that runs on a
+ * locked card.
  */
 export function editProblem(tree: CardNode, id: CardId, whileLocked = false): true | Refusal {
   return binnedProblem(tree, id) ?? (whileLocked ? undefined : lockProblem(tree, id)) ?? true;
 }
 
 /**
- * Why card `id` cannot be docked (spec 05-shell §1.4), or true: it is missing or in a bin, or it is
- * root or has `canDock` off (`notDockable`), or the root allows nothing (`readOnly`): the synthetic
- * root of partial access (spec 06-persistence-sync §9.1), which cannot take the dock card either.
+ * Why card `id` cannot be docked, or true. A root that allows nothing is the synthetic root of
+ * partial access (spec 06-persistence-sync §9.1), which cannot take the dock card either.
  */
 export function dockProblem(tree: CardNode, id: CardId): true | Refusal {
   const caps = capabilitiesOf(tree);
@@ -394,21 +357,14 @@ export function dockProblem(tree: CardNode, id: CardId): true | Refusal {
   return refuse("notDockable", "This card cannot be docked", { cardId: id });
 }
 
-/**
- * Why link card `id` cannot hold `data` (spec 04-facts-query §6: not a link to itself), or true.
- */
+/** Why link card `id` cannot hold `data`, or true: a link cannot point to itself. */
 export function linkDataProblem(tree: CardNode, id: CardId, data: unknown): true | Refusal {
   const node = selectNode(tree, id);
   if (node?.type !== LINK_TYPE || !isLinkData(data)) return true;
   return storedData(tree, LINK_TYPE, data, id) === undefined ? LINK_TO_SELF : true;
 }
 
-/**
- * Why `node` cannot change place among `parent`'s children (spec 01-model §6 reorder): `canMove`
- * off or `controls.move: "never"` (`notMovable`), a lock on the card or the parent (`locked`), the
- * parent's `canMoveChildren` off (`childrenLocked`). A leave (`out`) also needs the card's
- * `canMoveOut` (`cannotLeave`) and the parent's `canMoveChildrenOut` (`childrenKept`).
- */
+/** Why `node` cannot change place among `parent`'s children; `out`: leave it. */
 function moveBlocker(
   tree: CardNode,
   node: CardNode,
@@ -433,10 +389,7 @@ function moveBlocker(
     : refuse("childrenKept", "The cards in this card cannot be moved out", { parentId });
 }
 
-/**
- * Why `node`'s subtree cannot be copied (spec 01-model §3, 05-shell §4.9): a card with `canCopy`
- * off or a type with `controls.copy: "never"` (`notCopyable`, naming that card).
- */
+/** Why `node`'s subtree cannot be copied; the refusal names the card that stops it. */
 function copyBlocker(node: CardNode): Refusal | undefined {
   const kept = findCard(
     node,
@@ -446,9 +399,8 @@ function copyBlocker(node: CardNode): Refusal | undefined {
 }
 
 /**
- * Why card `id` cannot be moved out of its parent (`copy` false) or copied anywhere (spec 01-model
- * §6: the source side of a leave or a copy, what the Move picker checks on opening), or true: the
- * root, a card in a bin, `moveBlocker` with a leave, `copyBlocker`.
+ * Why card `id` cannot be moved out of its parent (`copy` false) or copied anywhere, or true: the
+ * source side, what the Move picker checks on opening.
  */
 export function placeSourceProblem(tree: CardNode, id: CardId, copy: boolean): true | Refusal {
   const node = selectNode(tree, id);
@@ -462,11 +414,8 @@ export function placeSourceProblem(tree: CardNode, id: CardId, copy: boolean): t
 
 /**
  * Why card `id` cannot be moved (`copy` false) or copied into `newParentId` at `index` (spec
- * 01-model §3 "Placement rules"), or true. A move to the card's own place (same parent, `index` or,
- * when absent, the last place) is no change and always allowed; a reorder checks `moveBlocker`; a
- * leave checks it with `canMoveOut` and `canMoveChildrenOut`, never into the card itself, then
- * arrival. A copy checks every card of the subtree (`copyBlocker`), no `singleton` type and no
- * trash in it, then arrival.
+ * 01-model §3 "Placement rules"), or true. A move to the card's own place is no change and always
+ * allowed.
  */
 export function placeProblem(
   tree: CardNode,
@@ -499,8 +448,8 @@ export function placeProblem(
 }
 
 /**
- * Why restoring `node`, a bin item, is refused before any place is tried (spec 01-model §4
- * restore): its subtree holds a `singleton` type that has a card outside the bins.
+ * Why restoring bin item `node` is refused before any place is tried: its subtree holds a
+ * `singleton` type that has a card outside the bins.
  */
 export function restoreBlocker(tree: CardNode, node: CardNode): Refusal | undefined {
   const single = findCard(node, (n) => !!getCardType(n.type)?.singleton && holdsLive(tree, n.type));
@@ -509,10 +458,8 @@ export function restoreBlocker(tree: CardNode, node: CardNode): Refusal | undefi
 }
 
 /**
- * Why `parent` refuses a child of type `childType` (spec 02-card-types §2.1), for an add, move,
- * copy or restore alike: `acceptsNone` or `notAccepted` with the two types' labels (the key of a
- * type this build does not register), worded by the parent type's `messages.cannotHold` when it has
- * one and the child type is registered.
+ * Why `parent` refuses a child of type `childType`. An unregistered type is named by its key, and
+ * the parent type's `messages.cannotHold` is not asked for it.
  */
 export function cannotHold(parent: CardTypeDef, childType: string): Refusal {
   const child = getCardType(childType);
@@ -528,10 +475,7 @@ export function cannotHold(parent: CardTypeDef, childType: string): Refusal {
   return refuse(code, reason, params);
 }
 
-/**
- * Why data is refused for a `def` card: `invalidData`, worded by its `messages` (spec 02-card-types
- * §2.1).
- */
+/** Why data is refused for a `def` card, worded by its `messages` when it has them. */
 export function invalidData(def: CardTypeDef): Refusal {
   const custom = def.messages?.invalidData;
   const params = { type: def.label };
@@ -542,8 +486,8 @@ export function invalidData(def: CardTypeDef): Refusal {
 }
 
 /**
- * A card-type action's run: the new data of each card it changed (by id; an unchanged card is left
- * out), the cards a batch action creates, and `result`; or why it was refused.
+ * A card-type action's run: the new data of each card it changed (an unchanged card is left out),
+ * the cards a batch action creates, and `result`; or why it was refused.
  */
 export type CardActionOutcome =
   | {
@@ -557,13 +501,11 @@ export type CardActionOutcome =
 const refused = (refusal: Refusal): CardActionOutcome => ({ ok: false, refusal });
 
 /**
- * Runs a card-type action on `nodes`' data, purely and without any view (spec 07-commands §6). One
- * card for a single-card action; one or more cards of one type, each once, for a batch action
- * (`batch: true`, §6.2, decision 157), whose result may name only those cards and every new data of
- * which must be valid. The reducer applies the data of a `runCardAction`; the registry's tool runs
- * the same pure function on the same state to read `result` and the cards to create (its side
- * channel), so the reducer writes nothing but state. `loaded` is an async action's `load` result
- * (decision 304), given to `run` by both.
+ * Runs a card-type action on `nodes`' data, purely and without any view (spec 07-commands §6): one
+ * card for a single-card action, one or more of one type, each once, for a batch action, whose
+ * result may name only those cards. The reducer applies `data`; the registry's tool runs the same
+ * function on the same state to read `result` and the cards to create, so the reducer writes
+ * nothing but state. `loaded` is an async action's `load` result.
  */
 export function runCardAction(
   nodes: readonly (CardNode | undefined)[],

@@ -19,7 +19,6 @@ import { hashFor, parseCardHash, routeOf } from "@/core/hashRoute";
 import { ROOT_ID, type WorkspaceId, type WorkspaceState } from "@/core/model";
 import { createStore } from "@/core/store";
 import { registerDirectoryTools, type WorkspaceLifecycle } from "@/core/tools/directoryTools";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
 import {
   createActiveProjection,
   createCallBinding,
@@ -36,7 +35,7 @@ import {
   type WorkspacesState,
   type WorkspacesStore,
 } from "@/core/workspaces";
-import { build, card, memoryStorage, registerTestTypes, STAMP } from "./fixtures";
+import { build, card, memoryStorage, registerTestTypes, STAMP, registerTools } from "./fixtures";
 
 registerTestTypes();
 
@@ -261,16 +260,7 @@ function boundRegistry(): {
     audit,
     workspaces: createCallBinding(root, (id) => audits.get(id)),
   });
-  registerWorkspaceTools(registry, {
-    audit,
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
-  });
+  registerTools(registry, audit);
   return { root, registry, audits };
 }
 

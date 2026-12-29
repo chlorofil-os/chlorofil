@@ -1,15 +1,7 @@
 /**
- * Public mount of the Vue shell (decision 222; spec 09-architecture §5): the native Vue 3
- * ChloroFilOS shell, `.vue` components on the framework-free controllers through the Vue
- * composables (decision 232), shipped in `@chlorofil-os/vue`. `mountChlorofilVue(element,
- * options)` boots a workspace and renders the shell into `element` as its own Vue app; it returns
- * the same `ChlorofilMount` handle as `mountChlorofil` (decision 175) and takes the same options,
- * plus `iconResolver`: the shell draws icons from the host's SVG markup, as the Web Components
- * shell does, so the package carries no icon library. App card types register before it is
- * called. The built-in types and the mount runtime are the ones every shell shares
- * (builtins/register.ts, shell-common/mountRuntime.ts).
- * The package's `./icons` export holds that markup for the names the shells draw, and this
- * module re-exports the host API of builtins/hostApi.ts (decision 282).
+ * Public mount of the Vue shell (spec 09-architecture §5), shipped in `@chlorofil-os/vue`, with the
+ * host API of builtins/hostApi.ts. The shell draws icons from the host's SVG markup, so the package
+ * carries no icon library; its `./icons` export holds that markup for the names the shells draw.
  */
 import { type App, createApp } from "vue";
 import { registerTypesFor } from "@/builtins/register";
@@ -33,9 +25,8 @@ export type VueMountOptions = MountOptions & {
 };
 
 /**
- * Mounts the Vue shell into `element` on the shared mount runtime (types, root check, boot, page
- * holds, the mount's custom properties, the handle and the dev globals) and returns its handle;
- * `unmount()` unmounts the Vue app.
+ * Boots a workspace and renders the Vue shell into `element` as its own Vue app; returns its
+ * handle, whose `unmount()` unmounts the app. Register the app's card types before calling it.
  */
 export function mountChlorofilVue(
   element: HTMLElement,

@@ -1,7 +1,6 @@
 /**
- * The item list of a bin card's full view (DS §3.11, spec 05-shell §4.6, §4.7), windowed: the
- * trash's list and an archive owner's archive section (builtins/trash.ts). Framework-free DOM
- * (decision 220); each row's type icon is drawn by the shell (`ctx.mountIcon`).
+ * The windowed item list of a bin card's full view (spec 05-shell §4.6, §4.7): the trash's list and
+ * an archive owner's archive section.
  */
 import {
   type BinItem,
@@ -18,7 +17,7 @@ import { textButton } from "@/shell-common/dialog";
 import { h, reconcile, setAttrs } from "@/shell-common/dom";
 import { refusalText, type ShellStrings } from "@/shell-common/strings";
 
-/** The assumed height of a row not yet measured, before any row is (DS §3.11 row height). */
+/** The assumed height of a row before any row is measured. */
 const ROW_ESTIMATE = 56;
 
 /** Pixels of rows rendered beyond each edge of the visible part of the list. */
@@ -30,7 +29,7 @@ const WINDOW_STEP = 8;
 /** Redraw passes of one layout before it stops (heights settle in two or three). */
 const MAX_PASSES = 12;
 
-/** The icon of an item whose type is not registered (lucide `file-question`). */
+/** The icon of an item whose type is not registered. */
 const UNKNOWN_ICON: IconRef = {
   svg: '<path d="M12 17h.01"/><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M9.1 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3"/>',
 };
@@ -40,7 +39,7 @@ interface Range {
   readonly end: number;
 }
 
-/** The nearest ancestor of `el` that scrolls vertically; null when the document does. */
+/** Null when the document scrolls. */
 function scrollParent(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p; p = p.parentElement) {
     const { overflowY } = getComputedStyle(p);
@@ -49,14 +48,13 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** The visible band of `scroller` (the window when null), top and bottom in client pixels. */
+/** Top and bottom in client pixels; `scroller` null = the window. */
 function viewport(scroller: HTMLElement | null): [number, number] {
   if (!scroller) return [0, window.innerHeight];
   const top = scroller.getBoundingClientRect().top + scroller.clientTop;
   return [top, top + scroller.clientHeight];
 }
 
-/** Whether any of `el` shows in the visible band of `scroller`. */
 function inView(el: Element, scroller: HTMLElement | null): boolean {
   const [top, bottom] = viewport(scroller);
   const rect = el.getBoundingClientRect();
@@ -88,22 +86,20 @@ export interface BinListProps {
   readonly items: readonly BinItem[];
   readonly strings: ShellStrings;
   readonly highlight: CardId | undefined;
-  /** An archive's list (its entry date reads "Archived"). */
+  /** An archive's list: its entry date reads "Archived". */
   readonly archive: boolean;
-  /** `ctx.mountIcon` of the view. */
   readonly mountIcon: (el: HTMLElement, icon: IconRef, px?: number) => Disposable;
   readonly onRestore: (item: BinItem) => void;
   readonly onDelete: (item: BinItem) => void;
 }
 
-/** A mounted bin list: its element, put in the document by the caller. */
+/** Its element is put in the document by the caller. */
 export interface BinList {
   readonly element: HTMLUListElement;
   readonly update: (props: BinListProps) => void;
   readonly unmount: () => void;
 }
 
-/** One rendered row and what it shows. */
 interface Row {
   readonly li: HTMLLIElement;
   item: BinItem;
@@ -112,18 +108,17 @@ interface Row {
 }
 
 /**
- * The list, windowed: only the rows near the visible part of the nearest scrolling ancestor are
- * rendered, with `aria-hidden` spacers of their measured (else estimated) height for the rest, so
- * the scroll height stays that of the full list. Heights are measured per item after each draw,
- * dropped when the list's width changes (rows wrap under 480px) and pruned when an item leaves the
- * list. The first and last rows, the highlighted one and the one holding focus are always
- * rendered: Tab from the header lands on row 1, Shift+Tab from below the list on the last row, and
- * a scroll never removes focus. Tab from row to row stays in order because focusing a row's button
- * scrolls it into view and the window, which extends `OVERSCAN` past the visible band, follows on
- * that scroll before the next key. The highlighted row takes focus once the heights settle, and a
- * focused row in view when heights change is scrolled back into view after (spacers opt out of
- * scroll anchoring; Safari has none). Each row carries `aria-posinset` / `aria-setsize`, so the
- * list size is the full count. Rows are kept per item and updated in place.
+ * The list, windowed: only the rows near the visible part are rendered, with `aria-hidden` spacers
+ * of their measured (else estimated) height for the rest, so the scroll height stays that of the
+ * full list.
+ *
+ * The first and last rows, the highlighted one and the one holding focus are always rendered: Tab
+ * from the header lands on row 1, Shift+Tab from below on the last row, and a scroll never removes
+ * focus. Tab from row to row stays in order because focusing a row's button scrolls it into view
+ * and the window, which extends `OVERSCAN` past the visible band, follows before the next key.
+ *
+ * The highlighted row takes focus once the heights settle, and a focused row in view when heights
+ * change is scrolled back into view after (spacers opt out of scroll anchoring; Safari has none).
  */
 export function binList(first: BinListProps, place: (element: HTMLElement) => void): BinList {
   let props = first;
@@ -360,11 +355,9 @@ export function binList(first: BinListProps, place: (element: HTMLElement) => vo
 }
 
 /**
- * One item: type icon, title, where it came from, when, and its removal date; Restore and Delete
- * (Delete on the focused row too). On the highlighted row Restore's border takes `input` in light
- * and `muted-foreground` in dark, since `border` matches `muted` there and `input` is too close to
- * it. Restore refused (spec 05-shell §4.6: `singletonExists`, root refusing the card) is
- * `aria-disabled` with the reason as tooltip and `aria-description`. `current` reads the list's
+ * One item. On the highlighted row Restore's border takes `input` in light and `muted-foreground`
+ * in dark, since `border` matches `muted` there and `input` is too close to it. A refused Restore
+ * is `aria-disabled` with the reason as tooltip and `aria-description`. `current` reads the list's
  * latest props.
  */
 function binRow(first: BinItem, current: () => BinListProps): Row {

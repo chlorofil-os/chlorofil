@@ -1,8 +1,7 @@
 /**
- * The built-in `trash` type (spec 02-card-types §4, 05-shell §4.6) and the archive section of an
- * archive owner (any type with `archive: true`, 05-shell §4.7), with DOM views for every shell. Every
- * change is a bin tool on `ctx.bin` or the type's `setRetention` action. Core keeps the trash's rules
- * for any card of this type.
+ * The built-in `trash` type (spec 05-shell §4.6) and the archive section of an archive owner (any
+ * type with `archive: true`, 05-shell §4.7). Every change is a bin tool on `ctx.bin` or the type's
+ * `setRetention` action. Core keeps the trash's rules for any card of this type.
  */
 import {
   type BinContext,
@@ -44,12 +43,12 @@ import { binList, type BinList } from "./binList";
 import { drawnView, iconEmptyState, oncePerStrings } from "./drawn";
 import { ownViewPicker } from "./layoutSettings";
 
-/** lucide `trash-2` (ISC licence), inline as the other built-in icons. */
+/** lucide `trash-2` (ISC licence). */
 const TRASH_ICON = {
   svg: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
 };
 
-/** The earliest removal date among `items`, as an ISO time; "" when none has one. */
+/** The earliest removal date among `items`; "" when none has one. */
 function nextPurge(items: readonly BinItem[]): string {
   return items.reduce(
     (min, item) => (item.purgeAt && (!min || item.purgeAt < min) ? item.purgeAt : min),
@@ -57,7 +56,6 @@ function nextPurge(items: readonly BinItem[]): string {
   );
 }
 
-/** The live error line under a bin's header (`report` sets it). */
 function errorLine(): HTMLParagraphElement {
   return h("p", { "aria-live": "polite", class: "text-sm text-destructive empty:hidden" });
 }
@@ -68,8 +66,8 @@ function report(line: HTMLElement, strings: ShellStrings, outcome: true | Refusa
 }
 
 /**
- * Restore and the confirmed permanent deletes of the bin shown in `host`: each runs on `bin()` and
- * writes a refusal into `line`; `close` takes an open confirmation down.
+ * Restore and the confirmed permanent deletes of the bin shown in `host`; a refusal goes into
+ * `line`; `close` takes an open confirmation down.
  */
 function binActions(
   host: HTMLElement,
@@ -143,9 +141,8 @@ const trashThumbnail = (strings: ShellStrings): CardView<ThumbnailContext> => {
 };
 
 /**
- * The retention as a number input (1–365): commits on blur or Enter through `setRetention`; a
- * value out of range shows `retentionRange`, any other refusal its own text, and neither is saved.
- * A change of the stored value (from here or elsewhere) resets the field.
+ * The retention as a number input: commits on blur or Enter; a refused value shows why and is not
+ * saved. A change of the stored value (from here or elsewhere) resets the field.
  */
 function retentionField(
   strings: ShellStrings,
@@ -215,7 +212,6 @@ function retentionField(
   };
 }
 
-/** The layout spec of the trash's laid-out full view (decision 188). */
 function layoutOf(data: TrashData): LayoutSpec {
   return {
     source: "children",
@@ -225,11 +221,9 @@ function layoutOf(data: TrashData): LayoutSpec {
 }
 
 /**
- * Full view: the retention and Empty trash, then the items newest first, each with Restore and
- * Delete permanently (Delete on a focused row too), or the empty state. The highlighted item (a
- * focus on it was redirected here) has the `muted` background and takes focus once. With a
- * `layout` the items are the shell's layout of them instead (spec 03-views §3, decision 188):
- * Restore and Delete permanently are then on each card's menu (spec 05-shell §3).
+ * Full view: the retention and Empty trash, then the items, or the empty state. A highlighted item
+ * (a focus on it was redirected here) takes focus once. With a `layout` the items are the shell's
+ * layout of them instead: Restore and Delete permanently are then on each card's menu.
  */
 const trashFull = (strings: ShellStrings): CardView<FullContext<TrashData>> => ({
   mount(container, first) {
@@ -325,10 +319,7 @@ const trashFull = (strings: ShellStrings): CardView<FullContext<TrashData>> => (
   },
 });
 
-/**
- * Settings view (spec 05-shell §4.4): the layout picker of the trash's full view (decision 188),
- * its own list of items ("Items") first and chosen while no layout is set; not for a viewer.
- */
+/** The layout picker of the trash's full view; not for a viewer. */
 const trashSettings = (strings: ShellStrings): CardView<FullContext<TrashData>> => ({
   mount(container, first) {
     const picker = ownViewPicker<TrashData>(strings, strings.trashLayoutItems);
@@ -345,18 +336,15 @@ const trashSettings = (strings: ShellStrings): CardView<FullContext<TrashData>> 
   },
 });
 
-/** A mounted archive section (`mountArchiveList`). */
 export interface ArchiveSection {
   readonly update: (ctx: FullContext) => void;
   readonly unmount: () => void;
 }
 
 /**
- * An archive owner's archive (spec 05-shell §4.7, 03-views §1 `ctx.bin`, DS §3.14) for its type's
- * full view, appended to `container`: a collapsible section "Archive" with the count, open while
- * an item is highlighted; the items newest first with Restore (to their origin) and Delete
- * permanently (confirmed first, `onDelete` runs), or the empty text. Shows nothing on a card
- * without a bin.
+ * An archive owner's archive (spec 05-shell §4.7) for its type's full view, appended to
+ * `container`: a collapsible section with the count, open while an item is highlighted, its items
+ * as in the trash. Shows nothing on a card without a bin.
  */
 export function mountArchiveList(
   container: HTMLElement,
@@ -433,11 +421,8 @@ const trashViews: WordedViews<TrashData> = oncePerStrings((strings) => ({
 }));
 
 /**
- * Data `{ retentionDays, layout?, layoutOptions? }` (retention 1–365, default 30; the layout of its
- * full view, chosen in its Settings view, decision 188). Its children are the trashed items, which
- * core adds and removes only through the trash tools, so Add is `never`. Its summary counts the
- * items and carries no facts, so trashed cards leave every rollup. `setRetention` (spec
- * 07-commands §5) sets the retention.
+ * Its children are the trashed items, which core adds and removes only through the trash tools, so
+ * Add is `never`. Its summary carries no facts, so trashed cards leave every rollup.
  */
 export const trashType: CardTypeDef<TrashData> = {
   type: TRASH_TYPE,

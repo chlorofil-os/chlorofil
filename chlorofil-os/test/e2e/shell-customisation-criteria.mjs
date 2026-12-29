@@ -1,26 +1,27 @@
 /**
- * Phase 4b — Shell customisation for user-centric apps. Exit criteria of
- * plan phase 4b, exercised through the public API: each scenario replaces /src/main.tsx (route)
- * with a module that registers app card types and calls mountChlorofil(element, options), using
- * the dev server's own module URLs (one module graph, one registry).
- * IDs: D* = default app unchanged (no options); A* = app scenario (every option set);
- * E* = mount failure. Target: BASE_URL, the dev server started by setup.mjs.
- * Usage: npm run test:e2e -- shell-customisation-criteria   (env: ONLY=A1,A2,..., DEBUG=1)
+ * Shell customisation through the public API (plan phase 4b): each scenario runs a module in place of
+ * src/main.tsx (`replaceMain`) that registers app card types and calls `mountChlorofil(element,
+ * options)`. D the default app, A every option set, E a mount that fails. An ONLY id runs the block it
+ * starts with.
  */
 import {
   BASE_URL,
-  V3_KEY,
   captureConsole,
   consoleCheck,
   createReporter,
   frames,
   launch,
   settleStage,
-  registryCall,
   untilWith,
   nearPx,
   tileTrack,
+  openStage,
+  replaceMain,
+  call,
+  focus,
+  getCard,
 } from "./lib.mjs";
+import { cards, rootNode, seedOf, workspaceOf } from "./seed.mjs";
 
 /**
  * Waits until no animation runs (the stage's zoom scales the tiles while it plays, spec
@@ -29,8 +30,9 @@ import {
 const settled = (pg) =>
   pg.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
 
-const R = createReporter("shell-customisation-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
+const R = createReporter("shell-customisation-criteria", {
+  match: (asked, id) => asked.startsWith(id),
+});
 const log = [];
 const browser = await launch();
 const CARD_RE = /\bcards?\b/i;
@@ -187,63 +189,17 @@ try {
 }
 `;
 
-/** Routes /src/main.tsx to the scenario module, built on the dev server's own import URLs. */
-async function routeMain(context, variant) {
-  await context.route(/\/src\/main\.tsx(\?.*)?$/, async (route) => {
-    const resp = await route.fetch();
-    const main = await resp.text();
-    const mount = main.match(/from "(\/src\/mount\.tsx[^"]*)"/)?.[1];
-    const css = main.match(/import "(\/src\/index\.css[^"]*)"/)?.[1];
-    const mountSrc = await (await fetch(new URL(mount, BASE_URL))).text();
-    const core = mountSrc.match(/from "(\/src\/core\/index\.ts[^"]*)"/)?.[1];
-    if (!mount || !css || !core) throw new Error(`module URLs not found: ${mount} ${css} ${core}`);
-    const body = APP_MODULE(variant)
-      .replace("{{MOUNT}}", mount)
-      .replace("{{CORE}}", core)
-      .replace("{{CSS}}", css);
-    await route.fulfill({ status: 200, contentType: "application/javascript", body });
-  });
-}
-
 /* ------------------------------------------------------------------ helpers */
-async function open({ variant = null, seed = null, stored = {}, viewport, waitStage = true } = {}) {
-  const context = await browser.newContext({ viewport: viewport ?? { width: 1280, height: 800 } });
-  if (variant) await routeMain(context, variant);
-  const seeds = { ...(seed === null ? {} : { [V3_KEY]: seed }), ...stored };
-  await context.addInitScript(
-    ({ seeds, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      localStorage.clear();
-      for (const [k, v] of Object.entries(seeds)) localStorage.setItem(k, v);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { seeds, origin: new URL(BASE_URL).origin },
-  );
-  const page = await context.newPage();
-  captureConsole(page, log, `[${variant ?? "default"}] `);
-  await page.goto(BASE_URL, { waitUntil: "load" });
-  if (waitStage) {
-    await settleStage(page);
-    await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-    await frames(page, 2);
-  }
-  return { context, page };
-}
-async function block(id, opts, body) {
-  if (!ONLY || [...ONLY].some((o) => o.startsWith(id))) {
-    let c;
-    try {
-      c = await open(opts);
-      await body(c);
-    } catch (e) {
-      R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-      if (process.env.DEBUG) console.log(e);
-    } finally {
-      await c?.context.close().catch(() => {});
-    }
-  }
-}
-const call = registryCall({ key: "structured", argsDefault: false });
+/** The app, or scenario `variant` in its place, with `seed` or the keys of `stored` in storage. */
+const open = ({ variant, stored, ...opts }) =>
+  openStage(browser, {
+    consoleLog: log,
+    setup: variant && replaceMain(APP_MODULE(variant)),
+    seeds: stored,
+    tag: variant,
+    ...opts,
+  });
+const block = (id, opts, body) => R.block(id, () => open(opts), body);
 const canCall = (page, name, args) =>
   page.evaluate(
     ([n, a]) => {
@@ -254,17 +210,7 @@ const canCall = (page, name, args) =>
   );
 const idOf = async (page, title) => {
   const r = await call(page, "workspace.search", { query: title, limit: 20 });
-  return r.structured.results.find((h) => h.title === title)?.id;
-};
-const getCard = async (page, id) =>
-  (await call(page, "workspace.card.get", { cardId: id })).structured;
-const focus = async (page, id) => {
-  await call(page, "workspace.nav.focus", { cardId: id });
-  await page.waitForFunction(
-    (id) => document.querySelector("main")?.getAttribute("data-chlorofil-card") === id,
-    id,
-  );
-  await frames(page, 3);
+  return r.data.results.find((h) => h.title === title)?.id;
 };
 const tile = (page, id) => page.locator(`main article[data-chlorofil-card="${id}"]`);
 const until = untilWith({ timeout: 3000, step: 25, swallow: false });
@@ -314,31 +260,10 @@ const numberBadges = (page) =>
   );
 
 /* ------------------------------------------------------------------ D: default app */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = [], extra = {}) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...extra,
-});
-const ROOT = (children) => ({
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children,
-});
-const UI = { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" };
-const noteCard = card("Memo", [], { type: "note", data: { text: "invoice overdue" } });
+const { card, note, typed } = cards();
+const noteCard = note("Memo", "invoice overdue");
 const alpha = card("Alpha", [card("A1"), card("A2")]);
-const DEFAULT_SEED = JSON.stringify({ tree: ROOT([alpha, noteCard]), ui: UI });
+const DEFAULT_SEED = seedOf([alpha, noteCard]);
 
 await block("D", { seed: DEFAULT_SEED }, async ({ page }) => {
   const header = page.locator("main > header");
@@ -427,7 +352,7 @@ await block("D", { seed: DEFAULT_SEED }, async ({ page }) => {
       const top = await page.evaluate(() =>
         window.__chlorofil.registry.checkCall("workspace.nav.zoomOut", {}, "ui"),
       );
-      const s0 = hold.structured;
+      const s0 = hold.data;
       const ok =
         hold.text === "Note cards cannot hold cards" &&
         s0?.code === "acceptsNone" &&
@@ -445,10 +370,9 @@ await block("D", { seed: DEFAULT_SEED }, async ({ page }) => {
   await R.check(
     'D6 content search does not match rollup text ("cards"); a note\'s content still matches',
     async () => {
-      const cards = (await call(page, "workspace.search", { query: "cards", content: true }))
-        .structured;
+      const cards = (await call(page, "workspace.search", { query: "cards", content: true })).data;
       const overdue = (await call(page, "workspace.search", { query: "overdue", content: true }))
-        .structured;
+        .data;
       const ok = cards.content.length === 0 && overdue.content.some((h) => h.title === "Memo");
       return {
         ok,
@@ -523,9 +447,9 @@ await block("A", { variant: "app" }, async ({ page }) => {
       await plus.click();
       await frames(page, 3);
       await page.keyboard.press("Escape");
-      const kids = (
-        await call(page, "workspace.card.list", { parentId: "root" })
-      ).structured.cards.map((c) => `${c.meta.type}:${c.meta.title}`);
+      const kids = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards.map(
+        (c) => `${c.meta.type}:${c.meta.title}`,
+      );
       const last = kids.at(-1);
       return {
         ok: popup === null && last?.startsWith("client:") && !kids.some((k) => /New Card/.test(k)),
@@ -635,7 +559,7 @@ await block("A", { variant: "app" }, async ({ page }) => {
       const labels = await strip.locator('[role="group"] button').allInnerTexts();
       await strip.getByRole("button", { name: "Add a task" }).click();
       const added = await until(async () =>
-        (await call(page, "workspace.card.list", { parentId: ids.Site })).structured.cards.some(
+        (await call(page, "workspace.card.list", { parentId: ids.Site })).data.cards.some(
           (c) => c.meta.title === "From strip",
         ),
       );
@@ -961,7 +885,7 @@ await block("A", { variant: "app" }, async ({ page }) => {
       const live = page.locator('main [data-recommended-actions="strip"] p[aria-live]');
       const text = await until(async () => (await live.innerText()) || null);
       const r = await call(page, "workspace.card.create", { parentId: ids.Acme, type: "task" });
-      const s0 = r.structured;
+      const s0 = r.data;
       const ok =
         text === "The studio holds clients, not tasks" &&
         s0.code === "notAccepted" &&
@@ -1000,16 +924,8 @@ await block("A11", { variant: "app", viewport: { width: 560, height: 800 } }, as
 });
 
 /* ------------------------------------------------------------------ stored root type */
-const R0 = (type, children = []) => ({
-  id: "root",
-  title: "Stored",
-  type,
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children,
-});
-const wsOf = (tree) => JSON.stringify({ tree, ui: UI });
+const R0 = (type, children) => rootNode(children, { title: "Stored", type });
+const wsOf = (tree) => JSON.stringify({ ...workspaceOf([]), tree });
 await block(
   "F3",
   { variant: "app", stored: { "fxsc:ws": wsOf(R0("container", [card("Old")])) } },
@@ -1018,9 +934,9 @@ await block(
       "F3 stored root of another type = invalid stored data: initial workspace of rootType (seeded), one warning",
       async () => {
         const root = await getCard(page, "root");
-        const kids = (
-          await call(page, "workspace.card.list", { parentId: "root" })
-        ).structured.cards.map((c) => c.meta.title);
+        const kids = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards.map(
+          (c) => c.meta.title,
+        );
         const warns = log.filter((l) => /root type container, not studio/.test(l.text)).length;
         return {
           ok: root.meta.type === "studio" && JSON.stringify(kids) === '["Acme"]' && warns === 1,
@@ -1032,44 +948,9 @@ await block(
 );
 
 /* ------------------------------------------------------------------ fallbacks, layout names */
-const ghost = {
-  id: uid(),
-  title: "Ghost",
-  type: "ghost",
-  data: { a: 1 },
-  autoTitle: false,
-  capabilities: {},
-  children: [],
-};
-const bad = {
-  id: uid(),
-  title: "Bad task",
-  type: "task",
-  data: { done: "x" },
-  autoTitle: false,
-  capabilities: {},
-  children: [],
-};
-const client = {
-  id: uid(),
-  title: "Acme",
-  type: "client",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children: [
-    {
-      id: uid(),
-      title: "P",
-      type: "project",
-      data: {},
-      autoTitle: false,
-      capabilities: {},
-      children: [bad],
-    },
-    ghost,
-  ],
-};
+const ghost = typed("Ghost", "ghost", { a: 1 });
+const bad = typed("Bad task", "task", { done: "x" });
+const client = typed("Acme", "client", {}, [typed("P", "project", {}, [bad]), ghost]);
 const FALLBACK_WS = wsOf(R0("studio", [client]));
 await block(
   "F4",
@@ -1163,7 +1044,17 @@ await block("F5", {}, async ({ page }) => {
   );
 });
 
-await block("E1", { variant: "unregistered-root", waitStage: false }, async ({ page }) => {
+/** The scenario whose mount throws, so no stage comes up. */
+async function openRefused() {
+  const context = await browser.newContext();
+  await replaceMain(APP_MODULE("unregistered-root"))(context);
+  const page = await context.newPage();
+  captureConsole(page, log, "[unregistered-root] ");
+  await page.goto(BASE_URL, { waitUntil: "load" });
+  return { context, page };
+}
+
+await R.block("E1", openRefused, async ({ page }) => {
   await R.check("E1 rootType not registered: mountChlorofil throws", async () => {
     const err = await until(() => page.evaluate(() => window.__mountError ?? null));
     const main = await page.locator("main").count();

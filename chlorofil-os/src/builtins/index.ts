@@ -1,7 +1,7 @@
 /**
- * First-party card types (spec 02-card-types §4). Every definition is exported for apps that boot
- * with `builtInTypes: false` and register some themselves. The app, assistant, a2ui and dock views
- * are worded here; the other types word their own.
+ * First-party card types (spec 02-card-types §4), each exported for apps that boot with
+ * `builtInTypes: false` and register some themselves. The app, assistant, a2ui and dock views are
+ * worded here; the other types word their own.
  */
 import { registerCardType } from "@/core";
 import { registerWordedViews } from "@/shell-common/wordedViews";
@@ -65,7 +65,7 @@ function shared(register: () => () => void): () => () => void {
   };
 }
 
-/** Registers the built-in types for as long as a caller holds them (two mounts share them). */
+/** Registered for as long as a caller holds them (two mounts share them). */
 export const registerBuiltInCardTypes = shared(() => {
   const offs = [
     registerCardType(containerType),
@@ -88,5 +88,5 @@ export const registerBuiltInCardTypes = shared(() => {
   };
 });
 
-/** Registers `a2uiType` (flag `assistant.a2ui`), as `registerBuiltInCardTypes`. */
+/** For flag `assistant.a2ui`, held as `registerBuiltInCardTypes`. */
 export const registerA2uiType = shared(() => registerCardType(a2uiType));

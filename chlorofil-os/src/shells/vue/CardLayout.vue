@@ -1,16 +1,9 @@
 <script setup lang="ts">
 /**
- * A shell-owned layout of a set of cards (spec 03-views §3, decision 154, 10-shell-conformance
- * §3.6), what `ctx.mountLayout` renders in the Vue shell, as the React shell's `CardLayout`: the
- * items of the spec (shell-common `layoutSource`; the card's children or its query's matches) as a
- * grid of thumbnails (leaf cards as rows under it, decision 156; a bin's items captioned with their
- * facts, decision 198), every item as an icon cell (decision 209), list rows, a table, a board, a
- * calendar or a timeline; with `group`, a `data-layout-group` section per group under its heading.
- * Above them, while some of its items are selected, the bulk bar (spec 03-views §3.3).
- * Ctrl/Cmd- and Shift-clicks on any item select before the item sees them (decision 201), in the
- * layout's drawn order (`layoutOrder`). `docked`: the layout of the docked card, its grid the
- * dock's one column. `tileLimit`: how many child tiles the stage's grid mounts now (a zoom's first
- * render, spec 05-shell §10). Rules and models are shell-common's (`layouts.ts`, `selection.ts`).
+ * What `ctx.mountLayout` renders: the items of a layout spec (spec 03-views §3), with the bulk bar
+ * above them while some are selected. A modified click selects in the capture phase, before the
+ * item sees it. `docked`: the layout of the docked card. `tileLimit`: how many child tiles the
+ * stage's grid mounts now (a zoom's first render, spec 05-shell §10).
  */
 import { computed, type PropType } from "vue";
 import { type LayoutSpec, selectNode } from "@/core";

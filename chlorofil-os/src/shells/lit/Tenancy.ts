@@ -1,10 +1,4 @@
-/**
- * Tenants and members (spec 05-shell §1.3, decisions 317–319), as the React shell's Tenancy.tsx:
- * `tenantPicker`, the tenant `select` heading Manage workspaces and the empty state (more than one
- * tenant); `<chlorofil-lit-members>`, the Members tab over shell-common's
- * `createMembersController` (started while connected); and `<chlorofil-lit-empty-tenant>`, the
- * modal that does not close while the active tenant has no workspace, with New workspace.
- */
+/** Tenants and members (spec 05-shell §1.3). */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -37,7 +31,7 @@ import { ShellElement, uniqueId } from "./element";
 import { Listen } from "./reactive";
 import type { LitShell } from "./shell";
 
-/** The options of a select, `value` selected. */
+/** The options of a select, the one of `value` selected. */
 function options(
   choices: readonly { readonly value: string; readonly label: string }[],
   value: string,
@@ -50,10 +44,7 @@ function options(
   )}`;
 }
 
-/**
- * The tenant picker (decision 317): the tenants, the active one chosen, a choice a
- * `workspace.tenant.open` call; nothing with one tenant. Its host re-renders on the root state.
- */
+/** The tenant picker; nothing with one tenant. Its host re-renders on the root state. */
 export function tenantPicker(shell: LitShell): TemplateResult | typeof nothing {
   const state = shell.workspaces?.root.getState();
   const tenants = state ? tenantChoices(state) : null;
@@ -76,7 +67,10 @@ export function tenantPicker(shell: LitShell): TemplateResult | typeof nothing {
   </label>`;
 }
 
-/** The Members tab of Manage workspaces (decision 318). */
+/**
+ * The Members tab of Manage workspaces: the scope select (tenant admins), one row per member, where
+ * a locked row says why, the inline refusal and the invite form.
+ */
 export class LitMembersPanel extends ShellElement {
   static override properties: PropertyDeclarations = {
     shell: { attribute: false },
@@ -225,7 +219,10 @@ export class LitMembersPanel extends ShellElement {
   }
 }
 
-/** The empty state of a tenant without workspaces (decision 319), mounted once at the root. */
+/**
+ * The empty state while the active tenant has no workspace: a modal dialog that does not close,
+ * with the tenant picker and a title field with New workspace.
+ */
 export class LitEmptyTenant extends ShellElement {
   static override properties: PropertyDeclarations = {
     shell: { attribute: false },

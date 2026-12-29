@@ -1,8 +1,8 @@
 const FIRST_MS = 1000;
 
-/** One pending retry with backoff (spec 06-persistence-sync §8). */
+/** One pending retry with backoff. */
 interface Retry {
-  /** Runs again after the next delay; nothing while a run is pending. */
+  /** Does nothing while a run is pending. */
   readonly schedule: () => void;
   /** The next delay is the first one again; a pending run stays. */
   readonly reset: () => void;

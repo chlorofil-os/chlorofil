@@ -6,11 +6,9 @@ import { describe, expect, it } from "vitest";
 import { isPlainObject } from "@/core/jsonSchema";
 import { ROOT_ID } from "@/core/model";
 import { batchAction, type CardTypeDef, registerCardType } from "@/core/registry";
-import { build, card, childIds, harness, registerTestTypes } from "./fixtures";
+import { build, card, childIds, harness, registerTestTypes, VIEW } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 /** Creates a `container` titled `title` beside the cards. */
 const spawn = batchAction({

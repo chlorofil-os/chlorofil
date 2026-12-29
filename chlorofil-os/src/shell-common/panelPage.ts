@@ -91,7 +91,7 @@ export function panelFocusOut(panel: PanelController, event: FocusEvent): void {
   if (!(frame instanceof Node && next instanceof Node && frame.contains(next))) panel.focusOut();
 }
 
-/** Makes `handle` resize the panel (decision 206): a drag previews, the release saves once. */
+/** Makes `handle` resize the panel: a drag previews, the release saves once. */
 export function attachPanelResize(panel: PanelController, handle: HTMLElement): Stop {
   return attachResizeHandle(handle, {
     range: PANEL_WIDTH,

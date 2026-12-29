@@ -1,7 +1,5 @@
 /**
- * One tab tile in `TabsLayout.tsx` (spec 03-views §3.1, 10-shell-conformance §3.6, DS §3.12):
- * type icon, subtle number, title, close button; right-click / Shift+F10 / long-press open the
- * shown card's menu, and drag reorders the strip.
+ * One tab of `TabsLayout`: its card menu is the shown card's, and a drag reorders the strip.
  *
  * @jsxImportSource solid-js
  */

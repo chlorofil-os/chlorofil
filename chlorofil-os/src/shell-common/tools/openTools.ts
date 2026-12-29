@@ -1,7 +1,4 @@
-/**
- * Tools that open shell UI (spec 07-commands §5): the title editor, the quick switcher, the card
- * menu, Settings and the card pickers. Each calls a shell hook.
- */
+/** Tools that open shell UI (spec 07-commands §5). Each calls a shell hook. */
 import type { CommandRegistry, ToolDef } from "@/core/commandTypes";
 import { ToolError } from "@/core/toolResults";
 import { readOnlyRefusal, selectReadOnly } from "@/core/access";
@@ -23,9 +20,8 @@ import type { UiToolHooks } from "./ui";
 const NOT_ON_SCREEN = refuse("titleNotOnScreen", "The card's title is not on screen");
 
 /**
- * `canCall` of the pickers: the card exists, is not in a bin, for a move is not one the caller may
- * only view (a copy only reads it), and passes the source side of a leave or a copy (spec 01-model
- * §3, spec 05-shell §4.5: `placeSourceProblem`); each destination's own refusal shows on its row.
+ * `canCall` of the pickers: the source side of a move or a copy (a copy only reads the card). Each
+ * destination's own refusal shows on its row.
  */
 function placeable(state: WorkspaceState, id: CardId, move: boolean): true | Refusal {
   const node = cardOrReason(state, id);
@@ -36,7 +32,6 @@ function placeable(state: WorkspaceState, id: CardId, move: boolean): true | Ref
   return placeSourceProblem(state.tree, id, !move);
 }
 
-/** The input of a tool on one card. */
 export const CARD_ARG = {
   type: "object",
   properties: { cardId: CARD_ID },
@@ -47,8 +42,8 @@ export const CARD_ARG = {
 type CardTool = ToolDef<typeof CARD_ARG, null>;
 
 /**
- * A read-only, client-only `ui` tool that opens shell UI for one card (`cardId`); `canCall`
- * defaults to the card existing.
+ * A read-only, client-only `ui` tool that opens shell UI for one card; `canCall` defaults to the
+ * card existing.
  */
 function cardTool({
   canCall = ({ cardId }, { state }) => cardExists(state, cardId),
@@ -75,8 +70,8 @@ const PICKER_ARG = {
 } as const;
 
 /**
- * `ui.movePicker.open` / `ui.copyPicker.open` (spec 05-shell §4.5, §4.10): the picker for `cardId`,
- * or with `cardIds` for those cards (the bulk menu's Move to…); every card must be `placeable`.
+ * `ui.movePicker.open` / `ui.copyPicker.open`: the picker for `cardId`, or with `cardIds` for those
+ * cards.
  */
 function pickerTool(
   mode: "move" | "copy",
@@ -108,7 +103,7 @@ function pickerTool(
   };
 }
 
-/** Registers the tools; returns their unregister functions. */
+/** Returns the tools' unregister functions. */
 export function registerOpenTools(
   registry: CommandRegistry,
   {

@@ -1,22 +1,9 @@
 /**
- * `HttpStorageAdapter` (spec 06-persistence-sync §1.1, §8): a `StorageAdapter` for any backend that
- * implements contract/openapi.yaml. On `load` it asks for the capabilities and delegates to one
- * mode: sync with L2 (core/sync/engine.ts over core/browser/syncTransport.ts), else document
- * (core/sync/document.ts over core/browser/documentTransport.ts), each with its device cache in
- * IndexedDB (core/browser/cacheDb.ts, decision 268), read before the mode starts. When the backend
- * is unreachable at load, the mode follows the cache (a sync-mode cache resumes sync mode). It owns
- * the page wiring both modes share (an import is the mode's `replace`: `POST …/import` when the
- * backend advertises `features.import`, spec 06-persistence-sync §8): the poll interval
- * `max(pollSeconds ?? 30s, limits.pollMinSeconds)` (set again when the capabilities arrive or
- * change while it runs), `visibilitychange`, `online` and the stream:
- * all off while the workspace is not the active one of a multi-workspace page (`setLive(false)`,
- * decision 105), where saves are still pushed; `setLive(true)` pulls once, then reconnects. At L4
- * it wires the share side (core/browser/shareClient.ts `createSharing`): the `share` API, and the
- * caller's roles in the status, asked for each loaded, delivered or saved state and when the
- * capabilities arrive late, and retried on the poll tick and `online`. Its `services`
- * (core/browser/services.ts) are identity, the people directory, the activity feed and
- * notifications; the sync transport carries their write meta (document mode: a save's one tool
- * call) and activity events. Browser module: nothing runs at import time.
+ * `HttpStorageAdapter` (spec 06-persistence-sync §1.1, §8): picks sync mode (L2) or document mode
+ * on load, or, when the backend is unreachable, the mode its cache was written in. It owns the page
+ * wiring both modes share: the poll interval, `visibilitychange`, `online` and the stream, all off
+ * after `setLive(false)`, where saves are still pushed. Browser module: nothing runs at import
+ * time.
  */
 import type { CardId, SyncStatus } from "../model";
 import type { Persisted } from "../sync/persisted";
@@ -33,24 +20,20 @@ import { createSyncTransport } from "./syncTransport";
 export type { HttpStorageConfig } from "./httpClient";
 
 export interface HttpStorageAdapter extends StorageAdapter {
-  /** The listener is called at once with the current status, then on every change. */
+  /** Called at once with the current status, then on every change. */
   onStatus(listener: (status: SyncStatus) => void): () => void;
   resolveConflict(id: CardId, keep: "mine" | "theirs"): void;
   readonly share: ShareApi;
   readonly services: BackendServices;
-  /**
-   * The principal part of the cache and audit keys (spec 06-persistence-sync §1.1), resolved on
-   * `load`.
-   */
+  /** The principal part of the cache and audit keys, resolved on `load`. */
   readonly principal: () => string;
 }
 
 const POLL_DEFAULT_S = 30;
 
 /**
- * Creates the adapter; `GET /capabilities` runs on the first `load`. `client`: one already made
- * for `config` (the backend directory's for its configured workspace, decision 250), whose
- * capabilities, when it has them, the first `load` uses instead of asking again.
+ * `GET /capabilities` runs on the first `load`, unless `client` (the backend directory's, for its
+ * configured workspace) already has them.
  */
 export function createHttpStorageAdapter(
   config: HttpStorageConfig,
@@ -100,7 +83,7 @@ export function createHttpStorageAdapter(
   client.onCapabilities(() => {
     if (connected) poll();
   });
-  /** The live connection (poll, `visibilitychange`, `online`, the stream) on or off. */
+  /** Turns the live connection (poll, `visibilitychange`, `online`, the stream) on or off. */
   const connect = (on: boolean) => {
     if (on === connected) return;
     connected = on;

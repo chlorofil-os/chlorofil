@@ -1,16 +1,13 @@
 /**
- * Navigation panel state (spec 05-shell §2.3): which mode the panel is in, whether it is open, and
- * the hover peek. The persisted part is `ui.panelVisible` in the workspace store; the `classic`
- * overlay below 1024px and the peek are shell-local and never persisted. No DOM: the shell reports
- * the viewport width (`setWide`), and core/browser/panel.ts drives `setWide` and the peek from
- * browser events.
+ * Navigation panel state (spec 05-shell §2.3). The persisted part is `ui.panelVisible` in the
+ * workspace store; the `classic` overlay below 1024px and the hover peek are shell-local. No DOM:
+ * core/browser/panel.ts drives `setWide` and the peek from browser events.
  */
 import type { LayoutOptions } from "./model";
 import { selectPanelOpen, selectShellLayout } from "./selectors";
 import { createValue, watch } from "./store";
 import type { WorkspaceStore } from "./workspace";
 
-/** Where the panel is drawn (spec 05-shell §2.3 "Modes"). */
 export type PanelMode = "overlay" | "docked";
 
 export interface PanelView {
@@ -20,22 +17,13 @@ export interface PanelView {
   readonly peek: boolean;
   /** Open or peeking. */
   readonly visible: boolean;
-  /**
-   * Drawn over the stage: an open overlay, or any peek. Escape closes it (spec 05-shell §2.4 rule
-   * 4).
-   */
+  /** Drawn over the stage: an open overlay, or any peek. Escape closes it. */
   readonly floating: boolean;
-  /**
-   * The viewport is ≥ 1024px wide; below it the dock overlays the stage too (spec 05-shell §1.4).
-   */
+  /** The viewport is ≥ 1024px wide; below it the dock overlays the stage too. */
   readonly wide: boolean;
 }
 
-/**
- * The navigation panel state the shell owns (spec 05-shell §2.3), which `ui.panel.toggle` changes
- * instead of `ui.panelVisible`: the `classic` overlay below 1024px and the hover peek
- * (`createPanelState`).
- */
+/** The panel state the shell owns, which `ui.panel.toggle` changes instead of `ui.panelVisible`. */
 export interface PanelHost {
   /** The shell-local open state while it applies; undefined = `ui.panelVisible` applies. */
   readonly localOpen: () => boolean | undefined;
@@ -49,11 +37,11 @@ export interface PanelState extends PanelHost {
   readonly get: () => PanelView;
   /**
    * The view at creation as on a wide viewport, frozen: what a server render shows, and so what
-   * hydration starts from on any viewport (a `useSyncExternalStore` server snapshot).
+   * hydration starts from on any viewport.
    */
   readonly serverView: PanelView;
   readonly subscribe: (listener: () => void) => () => void;
-  /** The viewport is ≥ 1024px wide (spec 05-shell §2.3). */
+  /** The viewport is ≥ 1024px wide. */
   readonly setWide: (wide: boolean) => void;
   /** Hover peek: shows the closed panel without opening it. */
   readonly startPeek: () => void;
@@ -66,7 +54,6 @@ interface Local {
   readonly peek: boolean;
 }
 
-/** The panel's view for the store's current state and the shell-local part `local`. */
 function panelViewOf(store: WorkspaceStore, layout: LayoutOptions, local: Local): PanelView {
   const state = store.getState();
   const classic = selectShellLayout(state, layout) === "classic";
@@ -125,7 +112,7 @@ export function createPanelState(
         offLocal();
       };
     },
-    /** Narrowing below 1024px closes the shell-local overlay (spec 05-shell §2.3). */
+    /** Narrowing below 1024px closes the shell-local overlay. */
     setWide: (next) => update(next ? { wide: true } : { wide: false, open: false }),
     startPeek: () => {
       if (!get().visible) update({ peek: true });

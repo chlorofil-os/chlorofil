@@ -1,10 +1,8 @@
 <script lang="ts">
   /**
-   * Plus (spec 05-shell §4.2), as the React shell's `AddButton`: named `label` (the default child
-   * type's "Add …", else "Add card"). With at most one entry the card accepts now it adds it (or
-   * does nothing) without a menu; with more it is a menu button (APG) listing them, by label, then
-   * "New from template ▸ <title>" (toolbar.svelte.ts `useAddButton`); the button carries the menu
-   * button's ARIA only then. Disabled with `reason` (a full `maxChildren`, no type that fits).
+   * Plus (spec 05-shell §4.2). With at most one entry the card accepts now it adds it (or does
+   * nothing) without a menu; with more it is a menu button listing them, and carries a menu
+   * button's ARIA only then.
    */
   import type { CardId, CardNode, CardTypeDef } from "@/core";
   import type { SvelteShell } from "./shell";

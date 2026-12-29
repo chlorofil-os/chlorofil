@@ -1,4 +1,4 @@
-/** The page of a shell that renders into the document, for its model (shellModel.ts `ShellPage`). */
+/** The page of a shell that renders into the document, for its model (`ShellPage`). */
 import type { CardId } from "@/core";
 import { createThemeSync } from "@/core/browser/theme";
 import { nothingFocused } from "@/lib/dom";

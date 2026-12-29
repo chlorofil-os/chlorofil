@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * A channel's edit form (channelsController.ts): its title, Deliver to this channel and, for a
- * `form` connector, its config fields; a secret field shows empty and is sent only when typed.
+ * A channel's edit form: its title, Deliver to this channel and, for a `form` connector, its config
+ * fields; a secret field shows empty and is sent only when typed.
  */
 import type { PropType } from "vue";
 import type { ChannelTarget, NotificationsApi } from "@/core/browser/services";

@@ -4,7 +4,7 @@
    * mounted. Escape and a press on the backdrop ask to dismiss it. Focus goes to `initialFocus` (a
    * getter, read once the content has rendered), else the first focusable element, and returns on
    * destroy to the element that had it. Its out transition takes the exit copy while it is still
-   * open and closes it without a dismiss. `placement` `top` is the quick switcher's.
+   * open and closes it without a dismiss.
    */
   import { onDestroy, onMount, type Snippet, tick } from "svelte";
   import { cn } from "@/lib/cn";

@@ -1,17 +1,13 @@
 /**
- * The public plugin API (spec 02-card-types §2.1, §5, 03-views §1, 04-facts-query §3, 05-shell
- * §8, 09-architecture §6, 07-commands §2): everything a card type is written against, and nothing
- * else of core. Framework-free: a view is a DOM-level `CardView` written in any framework through
- * its adapter (spec 03-views §2), or in none.
+ * The public plugin API: everything a card type is written against, and nothing else of core. The
+ * guide is docs/plugin-api.md. Framework-free: a view is a DOM-level `CardView` written in any
+ * framework through its adapter, or in none.
  *
  * Trust model (spec 02-card-types §5.6): `registerCardType` takes in-realm definitions from
- * first-party build-time modules only; the registry checks each definition when it registers.
- * Third-party types are manifests (data) turned into definitions by `iframeCardType`, and run only
- * as iframe cards, so none of their code runs in the shell's realm. A card whose type is not
- * registered (a plugin removed or not loaded) renders as Unknown type with its data kept (spec
- * 02-card-types §2.1).
- *
- * The guide is docs/plugin-api.md.
+ * first-party build-time modules only. Third-party types are manifests (data) turned into
+ * definitions by `iframeCardType`, and run only as iframe cards, so none of their code runs in the
+ * shell's realm. A card whose type is not registered (a plugin removed or not loaded) renders as
+ * Unknown type with its data kept.
  */
 export {
   type AnyCardAction,
@@ -170,7 +166,7 @@ export const THEME_TOKENS = [
 ] as const;
 
 /**
- * Optional ChloroFilOS tokens (spec 05-shell §8), each read with its shadcn fallback, e.g.
+ * Optional ChloroFilOS tokens, each read with its shadcn fallback, e.g.
  * `hsl(var(--chlorofil-success, var(--muted-foreground)))`.
  */
 export const CHLOROFIL_TOKENS = {

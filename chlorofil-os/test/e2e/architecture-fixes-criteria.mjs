@@ -1,27 +1,20 @@
 /**
- * Architecture checks: worded views only for the built-in definitions (F1), two mounts on
- * one page (F2), non-object imports refused as invalidImport (F3), copy titles numbered among
- * siblings (F5), picker heading not squashed by a long list (F6), the mount's `ready` and the
- * boot's save loop (F7, decision 267). F1/F2/F7 replace /src/main.tsx with a scenario module on
- * the dev server's own module URLs (as shell-customisation-criteria does); a mount on storage of
- * its own passes it as `directory: createFixedWorkspaceDirectory(storage)` (decision 250).
- * Usage: npm run test:e2e -- architecture-fixes-criteria   (env: ONLY=F1,F2,..., DEBUG=1)
+ * Architecture checks. F1, F2 and F7 run a scenario module in place of src/main.tsx (`replaceMain`); a
+ * mount on storage of its own passes it as `directory: createFixedWorkspaceDirectory(storage)`
+ * (decision 250).
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
   launch,
-  settleStage,
   J,
-  registryCall,
+  openStage,
+  replaceMain,
+  call,
 } from "./lib.mjs";
 
 const R = createReporter("architecture-fixes-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 const log = [];
 const browser = await launch();
 const NOTE_MODULE = `
@@ -95,54 +88,11 @@ mount.ready.then(async () => {
 });
 `;
 
-async function routeMain(context, module) {
-  await context.route(/\/src\/main\.tsx(\?.*)?$/, async (route) => {
-    const main = await (await route.fetch()).text();
-    const mount = main.match(/from "(\/src\/mount\.tsx[^"]*)"/)?.[1];
-    const css = main.match(/import "(\/src\/index\.css[^"]*)"/)?.[1];
-    const mountSrc = await (await fetch(new URL(mount, BASE_URL))).text();
-    const core = mountSrc.match(/from "(\/src\/core\/index\.ts[^"]*)"/)?.[1];
-    if (!mount || !css || !core) throw new Error(`module URLs not found: ${mount} ${css} ${core}`);
-    const body = module
-      .replace("{{MOUNT}}", mount)
-      .replace("{{CORE}}", core)
-      .replace("{{CSS}}", css);
-    await route.fulfill({ status: 200, contentType: "application/javascript", body });
-  });
-}
-
-async function open({ module = null, viewport } = {}) {
-  const context = await browser.newContext({ viewport: viewport ?? { width: 1280, height: 800 } });
-  if (module) await routeMain(context, module);
-  await context.addInitScript((origin) => {
-    if (location.origin !== origin || sessionStorage.getItem("__af__")) return;
-    localStorage.clear();
-    sessionStorage.setItem("__af__", "1");
-  }, new URL(BASE_URL).origin);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${module ? "scenario" : "default"}] `);
-  await page.goto(BASE_URL, { waitUntil: "load" });
-  if (module !== TWO_MOUNTS) await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-  await frames(page, 2);
-  return { context, page };
-}
-async function block(id, opts, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await open(opts);
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
-const call = registryCall({ key: "structured", argsDefault: false });
+const open = ({ module, viewport }) =>
+  openStage(browser, { consoleLog: log, viewport, setup: module && replaceMain(module) });
+const block = (id, opts, body) => R.block(id, () => open(opts), body);
 const childTitles = async (page, parentId) =>
-  (await call(page, "workspace.card.list", { parentId })).structured.cards.map((c) => c.meta.title);
+  (await call(page, "workspace.card.list", { parentId })).data.cards.map((c) => c.meta.title);
 
 await block("F1", { module: NOTE_MODULE }, async ({ page }) => {
   await page.getByText("APP NOTE THUMB").waitFor({ timeout: 5000 });
@@ -153,7 +103,7 @@ await block("F1", { module: NOTE_MODULE }, async ({ page }) => {
     thumb === 1 && builtIn === 0,
     J({ thumb, builtIn }),
   );
-  const id = (await call(page, "workspace.search", { query: "M1" })).structured.results[0]?.id;
+  const id = (await call(page, "workspace.search", { query: "M1" })).data.results[0]?.id;
   await call(page, "workspace.nav.focus", { cardId: id });
   await page.getByText("APP NOTE FULL").waitFor({ timeout: 5000 });
   const area = await page.locator("main textarea").count();
@@ -218,8 +168,8 @@ await block("F3", {}, async ({ page }) => {
   const tool = await call(page, "workspace.import", { file: [] }, "assistant");
   R.record(
     "F3d assistant import of [] refused with code invalidImport",
-    tool.isError && tool.structured?.code === "invalidImport",
-    J(tool.structured),
+    tool.isError && tool.data?.code === "invalidImport",
+    J(tool.data),
   );
 });
 
@@ -230,9 +180,9 @@ await block("F5", {}, async ({ page }) => {
       type: "note",
       title: "Zebra note",
     })
-  ).structured.id;
+  ).data.id;
   const other = (await call(page, "workspace.card.create", { parentId: "root", title: "Other" }))
-    .structured.id;
+    .data.id;
   await page.locator(`main article[data-chlorofil-card="${zebra}"]`).focus();
   await page.keyboard.press("Control+d");
   await frames(page, 2);
@@ -265,8 +215,8 @@ await block("F6", { viewport: { width: 1280, height: 600 } }, async ({ page }) =
         "ui",
       );
   });
-  const first = (await call(page, "workspace.card.list", { parentId: "root" })).structured.cards[0]
-    .meta.id;
+  const first = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards[0].meta
+    .id;
   for (const [label, tool, args] of [
     ["move", "ui.movePicker.open", { cardId: first }],
     ["link", "ui.linkPicker.open", { parentId: first }],

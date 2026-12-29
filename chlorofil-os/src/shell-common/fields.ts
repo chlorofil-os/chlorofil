@@ -1,9 +1,4 @@
-/**
- * Runtime field forms (spec 02-card-types §2.6, 03-views §3.4, decision 166) as every shell draws
- * them: the fields the parent's `fieldsFor` gives a card, one control each by JSON Schema type
- * (select, checkbox, number, text), their current values in `data.fields`, a typed input's value
- * and the one `workspace.card.setData` call a save makes. Framework-free.
- */
+/** Runtime field forms (spec 03-views §3.4) as every shell draws them. */
 import {
   cardFieldSchema,
   type CardId,
@@ -26,7 +21,7 @@ export interface FieldControl {
   readonly value: string | boolean;
 }
 
-/** The form of card `id` (spec 03-views §3.4), or undefined while no schema applies to it. */
+/** The form of card `id`, or undefined while no schema applies to it. */
 export function fieldForm(tree: CardNode, id: CardId): readonly FieldControl[] | undefined {
   const node = selectNode(tree, id);
   const schema = cardFieldSchema(tree, id);
@@ -50,8 +45,7 @@ export function fieldForm(tree: CardNode, id: CardId): readonly FieldControl[] |
 
 /**
  * A control's input as the field's value (undefined = unset, an empty optional field), or the
- * message why it is not one (the schema check, spec 03-views §3.4), worded by `strings`
- * (`fieldMissing`, `fieldNotNumber`, `fieldProblem`).
+ * message why it is not one.
  */
 export function parseFieldInput(
   control: FieldControl,

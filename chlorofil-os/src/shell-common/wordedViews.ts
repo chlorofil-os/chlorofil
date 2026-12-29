@@ -1,11 +1,10 @@
 /**
- * Card types whose views take the shell's wording (spec 05-shell §1.2 `strings`), such as the
- * built-in link views: for those the host mounts `views(strings)` instead of the type's own
- * `views`, which carry the default wording. Keyed by the definition's `views` object, not its name:
- * a spread copy (`{ ...trashType, label: "Bin" }`) keeps them, while an app's own type of the same
- * name (`note` with `builtInTypes: false`) or a copy with other `views` keeps its own. A card-type
- * module registers its builder; the host never imports it. Recommended actions (DS §3.9) are worded
- * the same way (`registerWordedActions`).
+ * Card types whose views take the shell's wording, such as the built-in link views: for those the
+ * host mounts `views(strings)` instead of the type's own `views`, which carry the default wording.
+ * Keyed by the definition's `views` object, not its name: a spread copy (`{ ...trashType, label:
+ * "Bin" }`) keeps them, while an app's own type of the same name or a copy with other `views` keeps
+ * its own. A card-type module registers its builder; the host never imports it. Recommended actions
+ * are worded the same way.
  */
 import type {
   CardTypeDef,
@@ -18,8 +17,8 @@ import type {
 import type { ShellStrings } from "./strings";
 
 /**
- * The thumbnail, full and (optional) Settings views worded by `strings`, each eager or lazy as on
- * the type's own `views`; made once per strings object by the builder. `D` is the type's data.
+ * The views worded by `strings`, each eager or lazy as on the type's own `views`; `D` is the type's
+ * data.
  */
 export type WordedViews<D = unknown> = (strings: ShellStrings) => {
   readonly thumbnail: Lazy<CardView<ThumbnailContext>>;
@@ -64,16 +63,14 @@ export function wordedViewsOf(def: CardTypeDef): WordedViews | undefined {
   return worded && ((strings) => viewsIn(worded, strings));
 }
 
-/**
- * A type's recommended actions (DS §3.9) worded by `strings`, as `recommendedActions` takes them.
- */
+/** A type's recommended actions worded by `strings`, as `recommendedActions` takes them. */
 type WordedActions = (strings: ShellStrings) => (ctx: FullContext) => readonly RecommendedAction[];
 
 const byActions = new WeakMap<object, WordedActions>();
 
 /**
- * The host words the recommended actions of `def`, and of any definition sharing its `views` (as
- * `registerWordedViews`), with `actions`; returns the function that removes it.
+ * The host words the recommended actions of `def`, and of any definition sharing its `views`, with
+ * `actions`; returns the function that removes it.
  */
 export function registerWordedActions<D>(def: CardTypeDef<D>, actions: WordedActions): () => void {
   byActions.set(def.views, actions);

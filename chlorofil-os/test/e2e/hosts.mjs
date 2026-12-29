@@ -83,9 +83,10 @@ export const unknownShells = (value = process.env.E2E_SHELL) =>
 
 /**
  * The hosts a shell-generic suite runs its checks on, as `{ id, path }`: those `E2E_SHELL` names
- * (any registered shell, also one outside `defaults`), else `defaults`. Throws on a name that is
- * not registered.
+ * (any registered shell, also one outside `defaults`), else `defaults`, on CI only the first of
+ * them, `react`: its jobs with `E2E_SHELL` run the others. Throws on a name that is not registered.
  */
 export function shellHosts(defaults = ["react", "wc"], value = process.env.E2E_SHELL) {
-  return (requestedShells(value) ?? defaults).map((id) => ({ id, path: hostPage(id) }));
+  const unasked = process.env.CI ? defaults.slice(0, 1) : defaults;
+  return (requestedShells(value) ?? unasked).map((id) => ({ id, path: hostPage(id) }));
 }

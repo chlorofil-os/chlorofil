@@ -1,6 +1,6 @@
 /**
- * Outbound shell → host events (spec 09-architecture §6), dispatched on the workspace root element
- * with `{ bubbles: true, composed: true }`, not cancelable.
+ * Outbound shell → host events (spec 09-architecture §6), dispatched on the workspace root element;
+ * they bubble, are composed and not cancelable.
  */
 import type { CommandRegistry } from "../commandTypes";
 import {
@@ -33,11 +33,7 @@ export interface OutboundSources {
   workspaces?: WorkspacesStore;
 }
 
-/**
- * Focus, theme and sync status from the store: `chlorofil-sync-status` on every status change, and
- * `chlorofil-save-error` on each transition into `error` (spec 06-persistence-sync §1.1,
- * 09-architecture §6); with `workspaces`, `chlorofil-workspace-change` on each switch.
- */
+/** `chlorofil-save-error` goes out on each transition into `error`, the others on every change. */
 export function createOutboundEvents(
   store: WorkspaceStore,
   root: HTMLElement,

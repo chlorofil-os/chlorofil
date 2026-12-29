@@ -1,48 +1,14 @@
 /**
- * Card motion: card-move motion, spring-loaded crumbs and the drag snap-back (plan decisions 190,
- * 192, 193, 194, 197; spec 05-shell §9, spec 03-views §4, DS §1.7), in each shell (`react` at
- * `/`, `wc` at test/e2e/fixtures/host/elements.html).
+ * Card-move motion (MOVE), spring-loaded crumbs (S) and the drag snap-back (R) (decisions 190,
+ * 192–194, 197; spec 05-shell §9, 03-views §4, DS §1.7). ONLY names a block: a shell, or
+ * `<shell>-reduced`, `-spring`, `-return`.
  *
- * Card move motion (IDs `MOVE M1`–`MOVE M6`): MOVE M1 a reorder (`workspace.card.move`) plays a
- * translate on every sibling that moved, running right after the move; MOVE M2 an added card's
- * tile enters (fade and scale); MOVE M3 a drag reorder animates the siblings, never the dragged
- * tile; MOVE M4 a zoom (a focus change in and back out) plays no card motion; MOVE M5 under
- * prefers-reduced-motion a move, an add and a move out play none; MOVE M6 a tile moved out of the
- * stage (decision 197) leaves through an inert, `aria-hidden` copy (`[data-card-exit]`) at its
- * last box that fades and scales out, the shifted siblings glide, and the copy is gone after the
- * exit. Card motion is recognised by its keyframes: `element.animate` is wrapped to record the
- * calls (a `translate(…)` first frame is a move, opacity 0 with a scale an entry, opacity 1 to 0
- * an exit). S1–S4 spring-loaded crumbs (decision 192, spec 03-views §4) with real mouse drags
- * (page.mouse down, stepped moves, up: Chromium's HTML5 DnD): S1 resting on an ancestor crumb
- * zooms there mid-drag (not before 700ms, one history entry, no card motion), on the forward-trail
- * crumb back (the dragged tile faded there), and a drop on a tile of the new stage nests into it;
- * S2 a drag released off any target after a spring zoom (its source tile gone) still ends; S3 a
- * quick drop on a crumb appends to its card without a zoom; S4 resting on the current crumb does
- * not zoom; S5 the cancel of S2 returns the stage to the drag's origin (decision 194), nothing left
- * faded; S6 a drag that sprang to an ancestor crumb and is released off any target returns to its
- * origin stage through the history (the entry index as before the drag; `history.length` keeps the
- * spring's entry as a forward entry; Back from there goes where it went before), the source
- * unfaded and a snap-back copy landing on its tile. R1–R3 drag snap-back (decision 193), real
- * mouse drags: R1 released off any target, a copy of the tile (`[data-drag-return]`) starts around
- * the release point and glides back (its animation ending within 400ms), the source faded until
- * then and unfaded at its place after; R2 a valid drop plays no snap-back; R3 under prefers-reduced-motion a cancel
- * plays none and the fade ends at once; R4 Escape pressed mid-drag over a valid target cancels it
- * (no drop, a snap-back). Playwright delivers that Escape (`page.keyboard.press` while its mouse
- * drags) to Chromium as the drag's cancel (`Input.dispatchDragEvent` "dragCancel"), as the OS does
- * for a real Escape: the page gets no keydown, only the `dragend` with `dropEffect` "none" the
- * shells handle.
- *
- * Runs on the dev server (BASE_URL). Tool calls go through the page's registry
- * (`window.__chlorofil.registry`, or the element's `commands`). One browser; every block opens a
- * fresh context with its own seed.
- * Usage: npm run test:e2e -- motion-criteria   (env: ONLY=<block>,... where a block is react, wc,
- * react-reduced, wc-reduced, react-spring, wc-spring, react-return, wc-return;
- * E2E_SHELL=<host name of test/e2e/hosts.mjs>[,<name>…] picks the shells of every block, `react`
- * and `wc` when unset; DEBUG=1)
+ * Card motion is recognised by its keyframes: `element.animate` is wrapped to record the calls. S and
+ * R drag with the real mouse. Playwright delivers R4's Escape to Chromium as the drag's cancel
+ * (`Input.dispatchDragEvent` "dragCancel"), as the OS does for a real one: the page gets no keydown,
+ * only the `dragend`.
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
@@ -51,13 +17,15 @@ import {
   J,
   sleep,
   until,
-  registryCall,
-  stageOf,
+  stageId,
+  openStage,
+  call,
+  createTitled as create,
+  focus,
 } from "./lib.mjs";
 import { hostPage, shellHosts } from "./hosts.mjs";
 
 const R = createReporter("motion-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 /**
  * Bound on a cancelled spring drag's return (decision 194, shell-common/dragReturn.ts): the source
  * stays faded until the snap-back copy lands, after the zoom back (220ms), its settle and the
@@ -74,21 +42,13 @@ const log = [];
 const browser = await launch();
 
 /**
- * In-page helpers (`window.__motion`): either shell's registry, queries through shadow roots, the
- * recorded `element.animate` calls, and whether card `id`'s tracked element runs an animation.
- * A call on a `::view-transition-*` pseudo-element is the zoom view transition's morph (its group
- * placed by `translate`), not card motion: it is recorded as kind "zoom".
+ * In-page helpers (`window.__motion`): the recorded `element.animate` calls, and whether card
+ * `id`'s tracked element runs an animation. A call on a `::view-transition-*` pseudo-element is
+ * the zoom view transition's morph (its group placed by `translate`), not card motion: it is
+ * recorded as kind "zoom".
  */
 const PAGE_HELPERS = () => {
-  const registry = () =>
-    window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
-  const all = (selector, root = document) => {
-    const out = [...root.querySelectorAll(selector)];
-    for (const el of root.querySelectorAll("*")) {
-      if (el.shadowRoot) out.push(...all(selector, el.shadowRoot));
-    }
-    return out;
-  };
+  const { all } = window.__e2e;
   const calls = [];
   const animate = Element.prototype.animate;
   Element.prototype.animate = function (keyframes, options) {
@@ -143,22 +103,8 @@ const PAGE_HELPERS = () => {
       (c) => !c.tree && !c.ret && (c.kind === "move" || c.kind === "enter" || c.kind === "exit"),
     );
   const returns = () => calls.filter((c) => c.ret);
-  window.__motion = { registry, all, calls, running, stage, returns };
+  window.__motion = { calls, running, stage, returns };
 };
-
-const call = registryCall({ registry: "window.__motion.registry()", raw: true });
-
-async function create(page, parentId, title) {
-  const r = await call(page, "workspace.card.create", { parentId, type: "container", title });
-  if (r.isError) throw new Error(`create ${title}: ${r.text}`);
-  return r.data.id;
-}
-
-async function focus(page, id) {
-  await call(page, "workspace.nav.focus", { cardId: id });
-  await until(async () => (await stageOf(page)) === id);
-  await frames(page, 3);
-}
 
 /** Clears the recorded calls. */
 const reset = (page) => page.evaluate(() => window.__motion.calls.splice(0));
@@ -177,7 +123,7 @@ const observe = (page, ids) =>
 const callAndObserve = (page, name, args, ids) =>
   page.evaluate(
     async ([n, a, ids]) => {
-      const r = await window.__motion.registry().callTool(n, a, "ui");
+      const r = await window.__e2e.registry().callTool(n, a, "ui");
       await new Promise((done) => requestAnimationFrame(() => done(null)));
       return {
         isError: !!r.isError,
@@ -195,7 +141,7 @@ const callAndObserve = (page, name, args, ids) =>
 const dragBefore = (page, src, dst, ids) =>
   page.evaluate(
     async ([src, dst, ids]) => {
-      const frame = (id) => window.__motion.all(`article[data-chlorofil-card="${id}"]`)[0];
+      const frame = (id) => window.__e2e.all(`article[data-chlorofil-card="${id}"]`)[0];
       const s = frame(src);
       const d = frame(dst);
       if (!s || !d) return { error: `missing ${!s ? src : dst}` };
@@ -227,31 +173,19 @@ const dragBefore = (page, src, dst, ids) =>
 
 const childIds = (page, id) =>
   page.evaluate(async (id) => {
-    const r = await window.__motion
-      .registry()
-      .callTool("workspace.card.list", { parentId: id }, "ui");
+    const r = await window.__e2e.registry().callTool("workspace.card.list", { parentId: id }, "ui");
     return (r.structuredContent?.cards ?? []).map((c) => c.meta.id);
   }, id);
 
-let pageN = 0;
-
-/** A fresh context on `kind` with empty storage. */
-async function openShell(kind, extra = {}) {
-  const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, ...extra });
-  await context.addInitScript(() => {
-    if (window.name === "__motion_cleared__") return;
-    localStorage.clear();
-    window.name = "__motion_cleared__";
+const openShell = (kind, extra) =>
+  openStage(browser, {
+    hash: hostPage(kind),
+    viewport: { width: 1400, height: 900 },
+    consoleLog: log,
+    tag: kind,
+    initScripts: [PAGE_HELPERS],
+    ...extra,
   });
-  await context.addInitScript(PAGE_HELPERS);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${kind}${++pageN}] `);
-  await page.goto(`${BASE_URL}${hostPage(kind)}`, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__motion?.registry(), null, { timeout: 15000 });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await frames(page, 2);
-  return { context, page };
-}
 
 /** Root's children "A" … "F", then "Big" with 24 children (more than the first render's tiles). */
 async function seed(page) {
@@ -270,7 +204,7 @@ const exitedOf = (calls) => [...new Set(calls.filter((c) => c.kind === "exit").m
 /** The exit copies in the page now (decision 197): card id, box, and how they take input. */
 const exitCopies = (page) =>
   page.evaluate(() =>
-    window.__motion.all("[data-card-exit]").map((el) => {
+    window.__e2e.all("[data-card-exit]").map((el) => {
       const r = el.getBoundingClientRect();
       return {
         id: el.getAttribute("data-card-exit"),
@@ -288,8 +222,8 @@ const exitCopies = (page) =>
 const trackedBox = (page, id) =>
   page.evaluate((id) => {
     const el =
-      window.__motion.all(`chlorofil-card[card-id="${id}"][size="thumbnail"]`)[0] ??
-      window.__motion.all(`main article[data-chlorofil-card="${id}"]`)[0];
+      window.__e2e.all(`chlorofil-card[card-id="${id}"][size="thumbnail"]`)[0] ??
+      window.__e2e.all(`main article[data-chlorofil-card="${id}"]`)[0];
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, width: r.width, height: r.height };
@@ -322,7 +256,7 @@ async function motionCheck(tag, page, t) {
   await sleep(QUIET);
   await reset(page);
   const m2 = await page.evaluate(async () => {
-    const r = await window.__motion
+    const r = await window.__e2e
       .registry()
       .callTool("workspace.card.create", { parentId: "root", type: "container", title: "G" }, "ui");
     await new Promise((done) => requestAnimationFrame(() => done(null)));
@@ -453,8 +387,7 @@ async function hover(locator, page, fx = 0.5) {
 }
 
 /** How many snap-back layers (`[data-drag-return]`) are in the page now. */
-const returnLayers = (page) =>
-  page.evaluate(() => window.__motion.all("[data-drag-return]").length);
+const returnLayers = (page) => page.evaluate(() => window.__e2e.all("[data-drag-return]").length);
 
 /** The stage tile of card `id`'s viewport box (after any running finite animation). */
 async function tileBox(page, id) {
@@ -476,7 +409,7 @@ async function cancelDrag(page, id) {
   const at = { x: b.x + b.width / 2 + 1, y: b.y + b.height / 2 };
   await page.mouse.up();
   const now = await page.evaluate(() => {
-    const layers = window.__motion.all("[data-drag-return]");
+    const layers = window.__e2e.all("[data-drag-return]");
     const ends = layers.flatMap((l) =>
       l.getAnimations().map((a) => Number(a.effect?.getComputedTiming().endTime)),
     );
@@ -484,7 +417,7 @@ async function cancelDrag(page, id) {
       layers: layers.length,
       animating: layers.some((l) => l.getAnimations().some((a) => a.playState === "running")),
       endsIn: ends.length > 0 ? Math.max(...ends) : null,
-      faded: window.__motion
+      faded: window.__e2e
         .all('[data-dragging="true"]')
         .map((el) => el.getAttribute("data-chlorofil-card") ?? el.getAttribute("card-id")),
       returns: window.__motion.returns().length,
@@ -619,7 +552,7 @@ async function returnCheck(tag, page, t) {
 /** Ids of the cards whose elements carry `data-dragging="true"`, with their computed opacity. */
 const faded = (page) =>
   page.evaluate(() =>
-    window.__motion.all('[data-dragging="true"]').map((el) => ({
+    window.__e2e.all('[data-dragging="true"]').map((el) => ({
       id: el.getAttribute("data-chlorofil-card") ?? el.getAttribute("card-id"),
       opacity: Number(getComputedStyle(el).opacity),
     })),
@@ -646,20 +579,20 @@ async function springCheck(tag, page) {
   await hover(crumbOf(page, "Pa"), page);
   const t0 = Date.now();
   await sleep(400);
-  const early = await stageOf(page);
-  const sprungP = await until(async () => (await stageOf(page)) === P, 2500, 25);
+  const early = await stageId(page);
+  const sprungP = await until(async () => (await stageId(page)) === P, 2500, 25);
   const tookP = Date.now() - t0;
   const h1 = await page.evaluate(() => history.length);
   await sleep(QUIET);
   await settleAnimations(page);
   const sourceGone = (await tileOf(page, X).count()) === 0;
   await hover(crumbOf(page, "Qu"), page);
-  const sprungQ = await until(async () => (await stageOf(page)) === Q, 2500, 25);
+  const sprungQ = await until(async () => (await stageId(page)) === Q, 2500, 25);
   await sleep(QUIET);
   await settleAnimations(page);
   const fadedOnQ = await faded(page);
   await hover(crumbOf(page, "Pa"), page);
-  const sprungBack = await until(async () => (await stageOf(page)) === P, 2500, 25);
+  const sprungBack = await until(async () => (await stageId(page)) === P, 2500, 25);
   await sleep(QUIET);
   await settleAnimations(page);
   const motion = await observe(page, []);
@@ -702,12 +635,12 @@ async function springCheck(tag, page) {
   await reset(page);
   await pick(page, Y);
   await hover(crumbOf(page, "Pa"), page);
-  const sprung2 = await until(async () => (await stageOf(page)) === P, 2500, 25);
+  const sprung2 = await until(async () => (await stageId(page)) === P, 2500, 25);
   await sleep(QUIET);
   await hover(page.getByRole("button", { name: "Workspace menu" }).first(), page);
   await page.mouse.up();
   await frames(page, 3);
-  const s5Back = await until(async () => (await stageOf(page)) === Q, 2500, 25);
+  const s5Back = await until(async () => (await stageId(page)) === Q, 2500, 25);
   const stayed = await parentOf(page, Y);
   const landed2 = await until(
     async () => (await tileOf(page, Y).count()) > 0 && (await faded(page)).length === 0,
@@ -734,7 +667,7 @@ async function springCheck(tag, page) {
   await frames(page, 3);
   const quickParent = await parentOf(page, Y);
   await sleep(1000);
-  const quickStage = await stageOf(page);
+  const quickStage = await stageId(page);
   R.record(
     `${tag} S3 a drop on ancestor crumb "Pa" before 700ms appends the card to "Pa"; no zoom`,
     quickParent === P && quickStage === Q,
@@ -744,7 +677,7 @@ async function springCheck(tag, page) {
   await pick(page, Z);
   await hover(crumbOf(page, "Qu"), page);
   await sleep(1200);
-  const currentStage = await stageOf(page);
+  const currentStage = await stageId(page);
   await page.mouse.up();
   await frames(page, 3);
   R.record(
@@ -759,12 +692,12 @@ async function springCheck(tag, page) {
   const histBefore = await historyAt(page);
   await pick(page, Z);
   await hover(crumbOf(page, "Pa"), page);
-  const sprung6 = await until(async () => (await stageOf(page)) === P, 2500, 25);
+  const sprung6 = await until(async () => (await stageId(page)) === P, 2500, 25);
   await sleep(QUIET);
   await reset(page);
   await hover(page.getByRole("button", { name: "Workspace menu" }).first(), page);
   await page.mouse.up();
-  const backOnQ = await until(async () => (await stageOf(page)) === Q, 2500, 20);
+  const backOnQ = await until(async () => (await stageId(page)) === Q, 2500, 20);
   const snapped = await until(
     () => page.evaluate(() => window.__motion.returns().length > 0),
     2000,
@@ -778,7 +711,7 @@ async function springCheck(tag, page) {
   const ret = await page.evaluate(() => window.__motion.returns()[0] ?? null);
   const zParent = await parentOf(page, Z);
   await page.evaluate(() => history.back());
-  const backTo = await until(async () => (await stageOf(page)) === P, 2500, 25);
+  const backTo = await until(async () => (await stageId(page)) === P, 2500, 25);
   const onto =
     !!ret?.end &&
     !!box &&
@@ -807,20 +740,12 @@ const historyAt = (page) =>
   }));
 
 /** A fresh context per block; `body` gets the page and the seed. */
-async function block(tag, kind, extra, body) {
-  if (ONLY && !ONLY.has(tag)) return;
-  let c;
-  try {
-    c = await openShell(kind, extra);
-    const t = await seed(c.page);
-    await body(tag, c.page, t);
-  } catch (e) {
-    R.record(`${tag} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const block = (tag, kind, extra, body) =>
+  R.block(
+    tag,
+    () => openShell(kind, extra),
+    async ({ page }) => body(tag, page, await seed(page)),
+  );
 
 /** The shells of every block: E2E_SHELL, else `react` and `wc` (test/e2e/hosts.mjs). */
 const SHELLS = shellHosts();

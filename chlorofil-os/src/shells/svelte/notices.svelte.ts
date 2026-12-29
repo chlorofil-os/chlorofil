@@ -1,9 +1,6 @@
 /**
- * The Svelte shell's notices and inbox (spec 05-shell §5.1, §5.3), for `ToastStack.svelte`,
- * `InboxButton.svelte` and `InboxDialog.svelte`, as the React shell's: the toast stack joins the
- * open modal dialog while mounted (shell-common/overlays.ts `joinModals`, decision 196), a toast's
- * focus hold ends only when focus leaves it, and the inbox model and the bell's label and count
- * are read as Svelte state. The rules are the toasts' and the inbox's controllers'.
+ * The Svelte shell's toasts and inbox (spec 05-shell §5). The rules are the toasts' and the inbox's
+ * controllers'.
  */
 import { onMount } from "svelte";
 import { controllerState } from "@/bindings/svelte";
@@ -15,8 +12,8 @@ import type { ToastController } from "@/shell-common/toastController";
 import type { Current } from "./reactive.svelte";
 
 /**
- * Keeps the stack `el` gives in the newest open modal dialog (decision 196) while the component is
- * mounted; on destroy a stack still moved into a dialog leaves it too.
+ * Keeps the stack `el` gives in the newest open modal dialog while the component is mounted; on
+ * destroy a stack still moved into a dialog leaves it too.
  */
 export function useJoinModals(el: () => HTMLElement | undefined): void {
   onMount(() => {
@@ -31,7 +28,10 @@ export function useJoinModals(el: () => HTMLElement | undefined): void {
   });
 }
 
-/** The toast `id`'s hover and focus holds of its clear timer, as event attributes. */
+/**
+ * The toast `id`'s hover and focus holds of its clear timer, as event attributes; the focus hold
+ * ends only when focus leaves the toast.
+ */
 export function toastHolds(controller: ToastController, id: string) {
   return {
     onpointerenter: () => controller.hold(id, "hover", true),
@@ -53,11 +53,10 @@ export function useInbox(model: InboxModel): Current<InboxState> {
 interface Bell {
   readonly unread: number;
   readonly label: string;
-  /** The badge's text; null without unread. */
+  /** Null without unread. */
   readonly count: string | null;
 }
 
-/** The bell of the inbox `state`. */
 export function useBell(state: Current<InboxState>, strings: ShellStrings): Bell {
   const unread = $derived(state.current.unread);
   return {

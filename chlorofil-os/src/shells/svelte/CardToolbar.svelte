@@ -1,13 +1,9 @@
 <script lang="ts">
   /**
-   * A card's toolbar (spec 05-shell §4.1, 10-shell-conformance §3.9 "Card toolbar"), as the React
-   * shell's `CardToolbar`. Thumbnail: [Add] | [type entry] [⋮] | [Open], `xs` buttons, shown on
-   * demand (decision 181); full (the stage): [Add] | [type entries ≤ 3] [Share] [⋮] | [Zoom out];
-   * dock: [Add] | [type entries ≤ 3] [Share] [⋮], no Zoom out (spec 05-shell §1.4). A button the
-   * card cannot use now is disabled with its tool's reason (decision 67a); one it can never use is
-   * left out with its divider (67b, 67c; Add refused `childrenClosed`, decision 95):
-   * toolbar.svelte.ts `useToolbar` on shell-common's `toolbarModel`. Share copies the link (at L4
-   * opens the Share dialog) and reads "Link copied" for 2s after a copy.
+   * A card's toolbar (spec 05-shell §4.1). A button the card cannot use now is disabled with its
+   * tool's reason; one it can never use is left out with its divider (`toolbarModel`). Thumbnail:
+   * Add, one type entry, the menu, Open. Full: Add, up to 3 type entries, Share, the menu, Zoom
+   * out. Dock: as full, without Zoom out.
    */
   import type { CardNode, JsonObject } from "@/core";
   import { cn } from "@/lib/cn";

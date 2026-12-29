@@ -1,4 +1,4 @@
-/** The workspace menu (spec 05-shell §1.3) and the save status, kept current by Solid. */
+/** The workspace menu (spec 05-shell §1.3) and the save status, re-read on every change. */
 import { type Accessor, createMemo } from "solid-js";
 import { selectSyncStatus, type WorkspacesState } from "@/core";
 import { useControllerSelect, useWorkspace } from "@/bindings/solid";
@@ -12,14 +12,13 @@ import {
 import { accessorOf, toolsAccessor } from "./reactive";
 import type { SolidShell } from "./shell";
 
-/** The save and sync status (spec 05-shell §1.3, 06-persistence-sync §1.1). */
 export function useSyncStatus(shell: SolidShell): Accessor<SyncStatusView> {
   const { store, config } = shell.context;
   const status = useWorkspace(store, selectSyncStatus);
   return createMemo(() => syncStatusView(config.strings, status()));
 }
 
-/** The workspaces root state (directory, active one, tenants, user), or null without it. */
+/** The workspaces root state, re-read on every change; null without them. */
 export function useWorkspacesState(shell: SolidShell): Accessor<WorkspacesState | null> {
   const root = shell.workspaces?.root;
   return root
@@ -28,8 +27,8 @@ export function useWorkspacesState(shell: SolidShell): Accessor<WorkspacesState 
 }
 
 /**
- * The workspace menu's entries (spec 05-shell §1.3), read again each time `opened` turns true: a
- * refusal (`checkCall`, spec 05-shell §1.2) is the registry's answer at open, not at mount.
+ * The workspace menu's entries, read again each time `opened` turns true: a refusal is the
+ * registry's answer at open, not at mount.
  */
 export function useWorkspaceMenu(
   shell: SolidShell,

@@ -1,14 +1,12 @@
 /**
- * The icons the framework-free link, activity and file views draw themselves (decision 220), as
- * inline lucide SVG bodies (ISC licence) inside the 24×24 frame `iconElement` adds. Other cards'
- * type icons are drawn by the shell (`ctx.mountIcon`).
+ * The icons the link, activity and file views draw themselves, as inline lucide SVG bodies (ISC
+ * licence) inside the 24×24 frame `iconElement` adds. Other cards' type icons are drawn by the
+ * shell (`ctx.mountIcon`).
  */
 import type { IconRef } from "@/core";
 
-/** An icon of the inner SVG markup `svg`. */
 const icon = (svg: string): IconRef => ({ svg });
 
-/** The icons by lucide name. */
 export const INLINE_ICONS = {
   link2: icon(
     '<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/>',

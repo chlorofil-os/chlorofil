@@ -1,10 +1,8 @@
 /**
- * The device cache of `HttpStorageAdapter` in IndexedDB (spec 06-persistence-sync §1.1, decision
- * 268): database `chlorofil-cache`, object store `records`, each record keyed `[scope, key]`, the
- * scope being the mode's cache key (`chlorofil:cache:<hash>:<ws>[:<principal>][:sync]`,
- * core/sync/cacheKey.ts). One transaction per write, its puts and deletes all or nothing. Without
- * IndexedDB (not a browser) the cache is in memory for the page. Browser module: nothing runs at
- * import time; the database opens on first use.
+ * The device cache of `HttpStorageAdapter` in IndexedDB (spec 06-persistence-sync §1.1), each
+ * record keyed `[scope, key]`, the scope being the mode's cache key (core/sync/cacheKey.ts).
+ * Without IndexedDB the cache is in memory for the page. Browser module: nothing runs at import
+ * time; the database opens on first use.
  */
 import { type CacheStore, createMemoryCacheStore } from "../sync/cache";
 
@@ -17,7 +15,7 @@ const memory = new Map<string, Map<string, unknown>>();
 
 const hasIndexedDb = () => typeof indexedDB !== "undefined";
 
-/** The open database; a failed open is tried again on the next use. */
+/** A failed open is tried again on the next use. */
 function database(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1);
@@ -45,7 +43,7 @@ function database(): Promise<IDBDatabase> {
 /** Every key of `scope`: `[scope, <any string>]`. */
 const range = (scope: string) => IDBKeyRange.bound([scope], [scope, []]);
 
-/** Runs `fill` in a transaction; resolves with its result once the transaction completed. */
+/** Resolves with `fill`'s result once the transaction completed. */
 async function transact<T>(
   mode: IDBTransactionMode,
   fill: (store: IDBObjectStore) => () => T,
@@ -68,7 +66,7 @@ async function transact<T>(
   });
 }
 
-/** The cache of `scope()` (asked on each use: the principal is resolved after the adapter). */
+/** `scope` is asked on each use: the principal is resolved after the adapter is made. */
 export function createIdbCacheStore(scope: () => string): CacheStore {
   if (!hasIndexedDb()) {
     const store = () => {
@@ -114,7 +112,7 @@ export function createIdbCacheStore(scope: () => string): CacheStore {
   };
 }
 
-/** The scopes holding records whose name starts with `prefix` (`prefix` itself included). */
+/** The scopes holding records whose name starts with `prefix`. */
 export async function cacheScopes(prefix: string): Promise<string[]> {
   if (!hasIndexedDb()) return [...memory.keys()].filter((scope) => scope.startsWith(prefix));
   const db = await database();
@@ -140,7 +138,7 @@ export async function cacheScopes(prefix: string): Promise<string[]> {
   });
 }
 
-/** Deletes every record of `scopes`, in one transaction. */
+/** In one transaction. */
 export async function deleteCacheScopes(scopes: readonly string[]): Promise<void> {
   if (scopes.length === 0) return;
   if (!hasIndexedDb()) {

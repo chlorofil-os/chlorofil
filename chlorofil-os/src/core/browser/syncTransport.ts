@@ -1,7 +1,6 @@
 /**
- * The sync engine's network (core/sync/engine.ts `SyncTransport`) over the HTTP client (spec
- * 06-persistence-sync §5.2). Pull and push bodies go to the engine unparsed. Browser module:
- * nothing runs at import time.
+ * The sync engine's network over the HTTP client (spec 06-persistence-sync §5.2). Pull and push
+ * bodies go to the engine unparsed. Browser module: nothing runs at import time.
  */
 import { goneOfProblem, ProblemError } from "../sync/problem";
 import type { SyncTransport } from "../sync/engine";
@@ -23,7 +22,6 @@ const CARD_EVENTS = ["card.upserted", "card.moved", "card.deleted"] as const;
 /** Import attempts against a document that keeps changing (412) before giving up. */
 const IMPORT_TRIES = 3;
 
-/** The transport of `client`. */
 export function createSyncTransport(client: HttpClient, hooks: TransportHooks = {}): SyncTransport {
   const { wsPath } = client;
   return {

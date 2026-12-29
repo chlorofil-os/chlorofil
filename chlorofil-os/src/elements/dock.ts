@@ -1,14 +1,9 @@
 /**
- * The dock of the Web Components shell (spec 05-shell §1.4, plan decisions 90, 93, 94, 123, 239):
- * the card in `ui.dockedCardId` (or `ui.bottomDockedCardId` when `controller.snapshot().position`
- * is `"bottom"`) as a `<chlorofil-card dock>` (its full frame in the dock's form: H2, toolbar,
- * Undock, its full view, a container's children in one column), sized to the device's
- * `ui.dockWidth` (side, 360px at first, left-edge handle, `ui.dock.setWidth`) or `ui.dockHeight`
- * (bottom, 280px at first, top-edge handle, `ui.dock.setHeight`). What it shows is the dock
- * controller's snapshot (shell-common/dockController.ts). At ≥ 1024px the side dock sits beside the
- * stage card (`cards`) or stage area (`classic`); narrower it overlays the stage card's body at the
- * right edge (the stage's `overlay` slot). The bottom dock is a full-width row under its container
- * and never an overlay. Nothing shows while nothing is docked.
+ * The dock of the Web Components shell (spec 05-shell §1.4): the docked card, or the slot's dock
+ * card while that has more than one tab, as a `<chlorofil-card dock>`, sized to the device's width
+ * (side) or height (bottom). At ≥ 1024px the side dock sits beside the stage; narrower it overlays
+ * the stage card's body at the right edge. The bottom dock is a full-width row under its container,
+ * never an overlay.
  */
 import { DOCK_HEIGHT, DOCK_WIDTH, liveChildren, selectDockNode } from "@/core";
 import { dockResizeHandle, dockResizeHandleTop } from "@/shell-common/classes";
@@ -26,21 +21,17 @@ import type { Part } from "./panel";
 /** The dock: its card element, and where it goes in the layout. */
 export interface DockPart extends Part<ChlorofilCard> {
   /**
-   * Where the dock goes in the current layout: appended to `row` (the container beside or below
-   * the stage), or for a narrow side dock into `stage`'s `overlay` slot. Call after every
-   * re-arrangement.
+   * Appended to `row` (the container beside or below the stage), or for a narrow side dock into
+   * `stage`'s `overlay` slot. Call after every re-arrangement.
    */
   readonly place: (row: HTMLElement, stage: ChlorofilCard) => void;
 }
 
 /**
- * The dock part; `setUp` gives the card element the workspace's properties (store, registry,
- * icons, wording, titles, actions, drag state, bridges) before it renders. The card's `<aside>` has
- * the place and the size (`dockPlace`); the card element and its holder take no box of their own.
- * The resize handle, in the card's `resize` slot, is a vertical `separator` (side) or horizontal
- * `separator` (bottom) with shell-common's `attachResizeHandle` (drag preview, one save on release,
- * arrows, Home / End, double click resets); each save calls `ui.dock.setWidth` or
- * `ui.dock.setHeight` clamped to `DOCK_WIDTH` or `DOCK_HEIGHT`, through `controller`.
+ * `setUp` gives the card element the workspace's properties before it renders. The card's `<aside>`
+ * has the place and the size (`dockPlace`); the card element and its holder take no box of their
+ * own. The resize handle sits in the card's `resize` slot; each resize is saved once, on release,
+ * through `controller`.
  */
 export function dockPart(
   controller: DockController,

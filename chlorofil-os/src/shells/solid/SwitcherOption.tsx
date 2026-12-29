@@ -1,9 +1,6 @@
 /**
- * A quick switcher row (spec 05-shell §2.7, §7), as the React shell's `SwitcherOption`: a card
- * with its type icon, the match in `font-semibold`, "Current", its summary badge and the parent
- * path truncated from the start; or a command with its target. A `role="option"` named as
- * shell-common/switcherView.ts `optionView` gives; the pointer moving over it makes it active, a
- * click chooses it.
+ * A quick switcher row (spec 05-shell §2.7): a card, its parent path truncated from the start, or a
+ * command with its target.
  *
  * @jsxImportSource solid-js
  */

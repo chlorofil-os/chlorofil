@@ -1,13 +1,7 @@
 /**
- * S4 breadcrumb overflow: 7-deep chain of ~40-char titles below root, deepest card focused via
- * #/c/<uuid>, both shell layouts × 3 viewports. Checks the "Card path" nav against the stage
- * card's type icon, H1, toolbar buttons and the Workspace menu button; controls inside the
- * viewport; no horizontal page scroll; "…" collapse present; crumbs truncate on one line.
- * Screenshots: out/breadcrumb-<layout>-<w>.png. Usage: npm run test:e2e -- breadcrumb-overflow
- * Separators are "Cards in <title>" menu buttons and the "…" is "Show hidden path";
- * crumbs are counted by their own role/name (not every button in a <li>); "one row" compares the
- * vertical centres of the items (separator buttons are taller than the text crumbs). Seed has
- * pinned: [].
+ * Breadcrumb overflow: the deepest card of a 7-deep chain of long titles focused, in both shell
+ * layouts at three viewports. "One row" compares the vertical centres of the items: separator buttons
+ * are taller than the text crumbs. Screenshots: out/breadcrumb-<layout>-<w>.png.
  */
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -21,32 +15,16 @@ import {
   openStage,
   waitStage,
 } from "./lib.mjs";
+import { cardNode } from "./seed.mjs";
 
 const R = createReporter("breadcrumb-overflow");
 const DEPTH = 7;
 const ids = Array.from({ length: DEPTH }, () => randomUUID());
 let leaf = null;
-for (let i = DEPTH - 1; i >= 0; i--) {
-  leaf = {
-    id: ids[i],
-    title: `Quarterly planning workstream for region ${i + 1}`,
-    type: "container",
-    data: {},
-    autoTitle: false,
-    capabilities: {},
-    children: leaf ? [leaf] : [],
-  };
-}
+for (let i = DEPTH - 1; i >= 0; i--)
+  leaf = cardNode(ids[i], `Quarterly planning workstream for region ${i + 1}`, leaf ? [leaf] : []);
 const deepest = ids[DEPTH - 1];
-const tree = {
-  id: "root",
-  title: "ChloroFilOS Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children: [leaf],
-};
+const tree = cardNode("root", "ChloroFilOS Workspace", [leaf]);
 const seedFor = (shellLayout) =>
   JSON.stringify({
     tree,

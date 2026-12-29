@@ -1,14 +1,9 @@
 /**
  * React adapter (spec 03-views §2): turns a React component taking `{ ctx }` into a DOM-level card
- * view with its own React root, so no React context crosses into the card (spec 03-views §2.1).
- * `mount` and `update` render synchronously (`flushSync`), so a view is complete when they return
- * and a render error reaches the host as a throw (spec 03-views §1 rule 5). `unmount` unmounts the
- * root at once, so the component's cleanups (a final `setData`) run before the host closes `ctx`.
- * The host must not call any of them while React is rendering or committing (spec 03-views §1 rule
- * 2: the reference shell calls them from a microtask after its commit). `useShellMount` is the
- * views' helper for the elements they hand the shell (`ctx.mountChildGrid`, `ctx.mountChildIcons`),
- * `useLayoutMount` the one for `ctx.mountLayout`; `useCardQuery` the one for the read provision
- * (`ctx.query` kept live by `ctx.watch`, spec 04-facts-query §3).
+ * view with its own React root, so no React context crosses into the card. `mount` and `update`
+ * render synchronously, so a view is complete when they return and a render error reaches the host
+ * as a throw. `unmount` runs at once, so the component's cleanups (a final `setData`) run before
+ * the host closes `ctx`. The host must not call any of them while React is rendering or committing.
  */
 import {
   type ComponentType,
@@ -66,9 +61,8 @@ export function useShellMount<E extends HTMLElement = HTMLDivElement>(
 }
 
 /**
- * `ctx.mountLayout(el, spec)` while the returned ref's element is rendered and `active` (spec
- * 03-views §3); `spec` is compared by its JSON, so an inline literal does not remount the layout on
- * every render.
+ * `ctx.mountLayout(el, spec)` while the returned ref's element is rendered and `active`; `spec` is
+ * compared by its JSON, so an inline literal does not remount the layout on every render.
  */
 export function useLayoutMount(ctx: FullContext, spec: LayoutSpec, active = true) {
   const key = JSON.stringify(spec);
@@ -79,8 +73,8 @@ export function useLayoutMount(ctx: FullContext, spec: LayoutSpec, active = true
 }
 
 /**
- * `ctx.query(query)`, re-rendering when its result changes (`ctx.watch`); the query is compared
- * by its JSON, so an inline object literal does not resubscribe on every render.
+ * `ctx.query(query)`, re-rendering when its result changes; the query is compared by its JSON, so
+ * an inline literal does not resubscribe on every render.
  */
 export function useCardQuery(ctx: ReadContext, query: CardQuery): CardQueryResult | Refusal {
   const key = JSON.stringify(query);

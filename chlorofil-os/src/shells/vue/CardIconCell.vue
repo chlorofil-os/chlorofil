@@ -1,18 +1,7 @@
 <script setup lang="ts">
 /**
- * One card icon (spec 02-card-types §1, 05-shell §6.1), as the React shell's `CardIcon`: in a
- * thumbnail's child icons and as an item of the `icons` layout (spec 03-views §3.1, decision 209).
- * The whole cell is the one Open button, named "Open <number> <title> <badge>"; Open zooms in from
- * the cell (the stage controller); a refused Open is `aria-disabled` with its reason. Inside it the
- * type's own icon view (`IconViewHost`) or the shell's default icon is the view container
- * (`data-size="icon"`); the corner open glyph only with
- * `chrome.openGlyph` (decision 208). Right-click, Shift+F10 or the ContextMenu key and long-press
- * open its card menu, the button the opener. As a layout item (`item`) the button is
- * `data-layout-item` and the cell `data-selected` while its card is in the multi-selection
- * (decision 201). The cell is a drop target and, while the card may move or copy, a drag source
- * (spec 03-views §4, drag.ts `useTileDrag`): faded while dragged, ringed while a drop would nest
- * into it, the trash highlight while a drop would move the card to it, the trash. The docked
- * card's cell is a drop target only.
+ * One card icon, in a thumbnail and as an `item` of the `icons` layout. The whole cell is the Open
+ * button, a drop target, and a drag source while the card may move or copy.
  */
 import { computed, type PropType } from "vue";
 import { cn } from "@/lib/cn";

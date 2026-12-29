@@ -391,4 +391,16 @@ export default tseslint.config(
       ] }],
     },
   },
+  {
+    files: ["test/e2e/*.mjs", "scripts/*.mjs"],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.browser,
+        PushEvent: "readonly",
+        NotificationEvent: "readonly",
+      },
+    },
+    rules: { "no-undef": "error" },
+  },
 );

@@ -1,11 +1,8 @@
 /**
- * The stage's controller (spec 05-shell §2.1, 02-card-types §1 "Motion", plan decisions 222, 229,
- * 230), for every shell: which card the stage shows, the card it left and which way it zoomed;
- * Open, Zoom out and Navigate as one sequence each (the ends of the zoom, the tool call, the
- * transition around it: shell-common/zoomTransition.ts); where keyboard focus goes after a zoom;
- * and the reveal a `workspace.nav.focus` result asks for (spec 05-shell §2.10). A shell fills in
- * `StagePage` (its stage body, its tiles, how its focus change gets rendered), renders the
- * snapshot and calls `settle` once it has.
+ * The stage's controller (spec 05-shell §2.1) for every shell: which card the stage shows, the card
+ * it left and which way it zoomed; Open, Zoom out and Navigate as one sequence each; where keyboard
+ * focus goes after a zoom. A shell fills in `StagePage`, renders the snapshot and calls `settle`
+ * once it has.
  */
 import { selectDockSlot, type CardId, type CardNode, type JsonObject } from "@/core";
 import {
@@ -21,22 +18,21 @@ import { revealOf } from "./reveal";
 import { zoomDirection, zoomOutTile } from "./stageHeading";
 import { zoomEnds, zoomTransition, zoomTransitionRunning } from "./zoomTransition";
 
-/** What the stage shows. */
 export interface StageSnapshot {
   /** The card on the stage (`ui.focusId`). */
   readonly focusId: CardId;
   /** The card the stage showed before; `focusId` until the first focus change. */
   readonly left: CardId;
   /**
-   * The keyframe zoom the stage body plays for the last focus change (`zoomMotion`); null at
-   * first and when the change ran inside a zoom view transition, which replaces it.
+   * The keyframe zoom the stage body plays for the last focus change; null at first and when the
+   * change ran inside a zoom view transition, which replaces it.
    */
   readonly zoom: "in" | "out" | null;
 }
 
 /**
- * Which keyframe zoom the stage body plays for a focus change from `left` to `focusId` (spec
- * 02-card-types §1 "Motion"): none while a zoom view transition applies the change.
+ * Which keyframe zoom the stage body plays for a focus change from `left` to `focusId`: none while
+ * a zoom view transition applies the change.
  */
 export function stageZoom(tree: CardNode, focusId: CardId, left: CardId): "in" | "out" | null {
   return zoomTransitionRunning() ? null : zoomDirection(tree, focusId, left);
@@ -49,7 +45,7 @@ type Find = () => Element | null | undefined;
 export interface StageChange {
   /**
    * True for the controller's own tool call, which dispatches before it returns; false for a
-   * caller's change (`navigate` with `change`: a hash change, a drag's return).
+   * caller's change (a hash change, a drag's return).
    */
   readonly own: boolean;
   /** The element the zoom ends on, once the shell has rendered the change; absent on a zoom in. */
@@ -76,16 +72,16 @@ export interface StagePage {
   readonly reveal?: (id: CardId) => Stop;
 }
 
-/** The shell's keyboard-focus moves after a zoom (spec 05-shell §2.1), given to `settle`. */
+/** The shell's keyboard-focus moves after a zoom, given to `settle`. */
 export interface StageFocus {
   /** The new stage body scrolls to its top (a shell that keeps the body element). */
   readonly toTop?: () => void;
   /** To the stage card's heading. */
   readonly toHeading: () => void;
   /**
-   * To the tile of the card just left: `left` itself (a thumbnail, or an icon inside one), else
-   * the stage's tile on its path, `thumbnail`; the heading when neither shows. `current()` is
-   * false once the focus moved on: the move no longer applies.
+   * To the tile of the card just left: `left` itself (a thumbnail, or an icon inside one), else the
+   * stage's tile on its path, `thumbnail`; the heading when neither shows. `current()` is false
+   * once the focus moved on: the move no longer applies.
    */
   readonly toTile: (
     target: { readonly left: CardId; readonly thumbnail: CardId },
@@ -95,34 +91,32 @@ export interface StageFocus {
 
 interface StageOptions {
   readonly page: StagePage;
-  /** Runs a zoom; default shell-common/zoomTransition.ts `zoomTransition`. */
   readonly transition?: typeof zoomTransition;
 }
 
 export interface StageController extends Controller<StageSnapshot> {
   /**
-   * Open = zoom in (spec 05-shell §4.8): `workspace.nav.focus` on card `id`, a link card on its
-   * target, as a zoom from `from` (default: the page's tile of `id`) to the stage.
+   * `workspace.nav.focus` on card `id`, a link card on its target, as a zoom from `from` (default:
+   * the page's tile of `id`) to the stage.
    */
   readonly open: (id: CardId, from?: Element) => void;
   /** `workspace.nav.zoomOut` as a zoom from the stage to the tile of the card left. */
   readonly zoomOut: () => void;
   /**
-   * Focuses card `id` as a zoom, its ends by `zoomEnds` (the breadcrumb, the panel, the quick
-   * switcher). With `change`, that runs as the zoom's change instead of `workspace.nav.focus` (a
-   * hash change, a drag's return from a spring zoom).
+   * Focuses card `id` as a zoom, its ends by `zoomEnds`. With `change`, that runs as the zoom's
+   * change instead of `workspace.nav.focus` (a hash change, a drag's return from a spring zoom).
    */
   readonly navigate: (id: CardId, change?: () => Promise<void>) => void;
   /**
-   * Reveals leaf card `id` through the page, in place of a reveal still under way (a leaf's URL,
-   * spec 05-shell §2.5; a `workspace.nav.focus` result does it by itself).
+   * Reveals leaf card `id` through the page, in place of a reveal still under way (a leaf's URL; a
+   * `workspace.nav.focus` result does it by itself).
    */
   readonly reveal: (id: CardId) => void;
   /**
-   * The shell has rendered the current snapshot: after a focus change since the last call, the
-   * body scrolls to its top and keyboard focus goes to the tile of the card just left when the
-   * zoom went out one or two levels, else to the stage heading. Without `focus` the snapshot is
-   * taken as rendered and nothing moves.
+   * The shell has rendered the current snapshot: after a focus change since the last call, the body
+   * scrolls to its top and keyboard focus goes to the tile of the card just left when the zoom went
+   * out one or two levels, else to the stage heading. Without `focus` the snapshot is taken as
+   * rendered and nothing moves.
    */
   readonly settle: (focus?: StageFocus) => void;
 }

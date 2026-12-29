@@ -1,9 +1,8 @@
 /**
- * DOM building for the Web Components shell (spec 09-architecture §5): elements with attributes and
- * children, icons, and the shell's icon buttons, marked up with the same Tailwind utilities as the
- * React shell (spec 05-shell §9). The shell bundles no icon library: `{ name }` icons come from the
- * host's `iconResolver` (SVG markup), `{ svg }` icons are drawn sanitised; a name the host does not
- * resolve shows a text glyph.
+ * DOM building for the shells that draw their own elements: elements with attributes and children,
+ * icons, and icon buttons. No icon library is bundled: `{ name }` icons come from the host's
+ * `iconResolver`, `{ svg }` icons are drawn sanitised, and a name the host does not resolve shows a
+ * text glyph.
  */
 import { type IconRef, TIP_ATTR } from "@/core";
 import { cn } from "@/lib/cn";
@@ -24,7 +23,7 @@ type AttrValue = string | number | boolean | null | undefined;
 /** Attributes by name: `true` = present and empty; `false`, null and undefined = absent. */
 export type Attrs = Readonly<Record<string, AttrValue>>;
 
-/** An element's child for `h` and `refill`: falsy-ish values are skipped. */
+/** An element's child for `h` and `refill`: null, undefined and false are skipped. */
 export type Child = Node | string | null | undefined | false;
 
 export function setAttrs(el: Element, attrs: Attrs): void {
@@ -34,7 +33,6 @@ export function setAttrs(el: Element, attrs: Attrs): void {
   }
 }
 
-/** Sets each CSS property of `style` on `el`. */
 export function setStyle(el: HTMLElement, style: Readonly<Record<string, string>>): void {
   for (const [name, value] of Object.entries(style)) el.style.setProperty(name, value);
 }
@@ -89,9 +87,8 @@ export interface Placed {
 }
 
 /**
- * `el` as a part a toolbar, section or bar leaves out while there is nothing to show, as the
- * framework shells do (a hidden one is still found by its role); a comment keeps its place. Not
- * shown at first.
+ * `el` as a part that is left out of the tree while there is nothing to show (a hidden one is still
+ * found by its role); a comment keeps its place. Not shown at first.
  */
 export function placed(el: Element): Placed {
   const mark = document.createComment("");
@@ -196,7 +193,7 @@ const GLYPHS: Readonly<Record<string, string>> = {
   "triangle-alert": "⚠",
 };
 
-/** The lucide frame every drawn icon gets: 24×24, stroked in the current colour. */
+/** The lucide frame every drawn icon gets. */
 const SVG_FRAME: Attrs = {
   viewBox: "0 0 24 24",
   fill: "none",
@@ -207,9 +204,8 @@ const SVG_FRAME: Attrs = {
 };
 
 /**
- * The icon `ref` at `px`, decorative (`aria-hidden`): sanitised inline SVG (a whole `<svg>` or
- * just its shapes, as the built-ins' icon sets hold them), the host's markup for a name, or the
- * name's glyph.
+ * The icon `ref` at `px`, decorative: sanitised inline SVG (a whole `<svg>` or just its shapes, as
+ * the built-ins' icon sets hold them), the host's markup for a name, or the name's glyph.
  */
 export function iconElement(
   ref: IconRef,
@@ -246,14 +242,10 @@ export function iconElement(
   return glyph;
 }
 
-/** Icon button sizes, as the React shell's `IconButton`. */
 type ButtonSize = "xs" | "sm";
 
 interface IconButtonSpec {
-  /**
-   * A name the host's `iconResolver` draws, or an icon (`{ svg }` drawn inline, framework-free
-   * built-ins).
-   */
+  /** A name the host's `iconResolver` draws, or an icon. */
   readonly icon: string | IconRef;
   readonly label: string;
   readonly size?: ButtonSize;
@@ -262,9 +254,7 @@ interface IconButtonSpec {
   readonly onClick: () => void;
 }
 
-/**
- * A shell icon button (spec 05-shell §4.1); `setReason` disables it with its reason (decision 67a).
- */
+/** A shell icon button; `setReason` disables it with its reason. */
 export interface IconButtonHandle {
   readonly element: HTMLButtonElement;
   readonly setReason: (reason: string | null) => void;
@@ -272,9 +262,8 @@ export interface IconButtonHandle {
 }
 
 /**
- * Disabled is `aria-disabled` with the reason in the tooltip and `aria-description`: the button
- * stays in the tab order and does nothing (decision 67). The tooltip is the shell's themed one
- * (`data-chlorofil-tip`, spec 05-shell §6.4), not a native `title`.
+ * A disabled button is `aria-disabled`: it stays in the tab order and does nothing, with the reason
+ * in its themed tooltip and `aria-description`.
  */
 export function iconButton(
   spec: IconButtonSpec,
@@ -334,7 +323,6 @@ export function showIcon(
   slot.replaceChildren(iconElement(ref, resolver, px, className));
 }
 
-/** A summary badge (spec 05-shell §4.11), or null without one. */
 export function summaryBadgeElement(
   badge: ReturnType<typeof badgeOf>,
   className = "",
@@ -352,12 +340,10 @@ export function summaryBadgeElement(
     : null;
 }
 
-/** Vertical rule between groups of shell controls in a bar. */
 export function barSeparator(): HTMLSpanElement {
   return h("span", { "aria-hidden": "true", class: "h-5 w-px shrink-0 bg-border" });
 }
 
-/** Divider between toolbar groups (spec 05-shell §4.1). */
 export function toolbarDivider(compact: boolean): HTMLSpanElement {
   return h("span", {
     "aria-hidden": "true",
@@ -366,10 +352,10 @@ export function toolbarDivider(compact: boolean): HTMLSpanElement {
 }
 
 /**
- * Keeps the children of `parent` in the order of `keys`: reuses the element made for a key,
- * makes one for a new key, removes those whose key is gone. Elements are moved only when out of
- * place, so focus inside an unmoved one stays; one moved keeps it too where the browser has the
- * atomic `moveBefore`.
+ * Keeps the children of `parent` in the order of `keys`: reuses the element made for a key, makes
+ * one for a new key, removes those whose key is gone. Elements are moved only when out of place, so
+ * focus inside an unmoved one stays; a moved one keeps it too where the browser has the atomic
+ * `moveBefore`.
  */
 export function reconcile<E extends Element>(
   parent: Element,

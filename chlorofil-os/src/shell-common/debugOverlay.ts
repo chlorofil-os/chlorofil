@@ -1,10 +1,8 @@
 /**
- * The debug modes' drawing (decision 216), for every shell: while `ui.debugModes` holds `grid`, an
- * overlay with the geometry of every tile grid; while it holds `spacing`, one with the box model of the
- * grids, their ancestors up to the stage, and the tiles. Read from computed styles, so it shows whatever
- * page CSS and options set. A fixed, pointer-transparent layer where the shell's styles apply (the
- * React shell uses `document.body`, as React clears its container on its first commit), checked every
- * frame and rebuilt only when a geometry changed. Browser module.
+ * The debug modes' drawing for every shell: while `ui.debugModes` holds `grid`, an overlay with the
+ * geometry of every tile grid; while it holds `spacing`, one with the box model of the grids, their
+ * ancestors up to the stage, and the tiles. Read from computed styles, so it shows whatever page
+ * CSS and options set. Checked every frame and rebuilt only when a geometry changed.
  */
 import { DEBUG_MODES, type DebugMode, type WorkspaceStore } from "@/core";
 import { contentWidth, parentAcross, pxOf, queryDeep } from "@/lib/dom";
@@ -12,7 +10,6 @@ import { contentWidth, parentAcross, pxOf, queryDeep } from "@/lib/dom";
 /** How often the overlay looks for grids again, in ms. */
 const RESCAN_MS = 500;
 
-/** The overlay's pieces. */
 const CLASSES = {
   layer: "pointer-events-none fixed inset-0 z-[2147483647]",
   box: "absolute outline-dashed outline-2 outline-primary",
@@ -72,7 +69,7 @@ const lengths = (list: string): number[] =>
 
 /**
  * The part of the viewport where `el` is visible: the viewport cut by the padding box of every
- * ancestor that clips its overflow (the stage body, the dock body), across shadow roots.
+ * ancestor that clips its overflow, across shadow roots.
  */
 function clipOf(el: Element): ClipRect {
   let clip = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
@@ -152,7 +149,6 @@ function measure(grid: Element): GridGeometry | undefined {
   };
 }
 
-/** A positioned overlay piece. */
 function piece(
   className: string,
   left: number,
@@ -171,7 +167,6 @@ function piece(
   return el;
 }
 
-/** The overlay pieces of one grid. */
 function drawGrid(g: GridGeometry): HTMLDivElement[] {
   const out = [piece(CLASSES.box, g.left, g.top, g.width, g.height)];
   let x = g.left + g.offset;
@@ -307,7 +302,6 @@ function ring(className: string, l: number, t: number, w: number, h: number, s: 
   ].filter((el) => el.style.width !== "0px" && el.style.height !== "0px");
 }
 
-/** The overlay pieces of one element's box model. */
 function drawBox(b: BoxGeometry): HTMLDivElement[] {
   const m = b.margin;
   const out = ring(
@@ -382,9 +376,9 @@ const OVERLAYS: Readonly<Record<DebugMode, ReturnType<typeof overlay>>> = {
   spacing: overlay("data-debug-spacing", spacingTargets, measureBox, drawBox),
 };
 /**
- * Runs the debug modes `store`'s device turns on (`ui.debugModes`) for the shell under `root`,
- * drawing into `parent`, starting and stopping them as the switches change; returns the function
- * that stops following and removes what is drawn.
+ * Runs the debug modes `store`'s device turns on for the shell under `root`, drawing into `parent`
+ * (where the shell's styles apply), starting and stopping them as the switches change; returns the
+ * function that stops following and removes what is drawn.
  */
 export function followDebugModes(
   store: WorkspaceStore,

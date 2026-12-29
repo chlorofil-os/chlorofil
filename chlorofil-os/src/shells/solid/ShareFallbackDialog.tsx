@@ -1,7 +1,6 @@
 /**
- * The copy-link fallback (spec 06-persistence-sync §9.3), as the React shell's
- * `ShareFallbackDialog`: the clipboard API is unavailable (a plain-http origin), so the link shows
- * selected in a read-only input to copy by hand, with Close.
+ * The copy-link fallback: the clipboard API is unavailable (a plain-http origin), so the link shows
+ * selected in a read-only input to copy by hand.
  *
  * @jsxImportSource solid-js
  */

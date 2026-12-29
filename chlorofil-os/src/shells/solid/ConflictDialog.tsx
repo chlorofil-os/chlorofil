@@ -1,9 +1,7 @@
 /**
- * The conflict dialog (spec 06-persistence-sync §7), as the React shell's `ConflictDialog`, what
- * the dialog queue's `conflicts` slot opens ("N conflicts" in the workspace menu and the top bar):
- * per card its title, the fields changed on both sides, "Keep mine" (the local values replace the
- * server's) and "Keep theirs" (the server's stay). Closing keeps theirs for every card still
- * listed; it calls `onClose` itself once the list is empty (banners.ts `useConflicts`).
+ * The conflict dialog (spec 06-persistence-sync §7): "Keep mine" replaces the server's values with
+ * the local ones. Closing keeps theirs for every card still listed; it closes itself once the list
+ * is empty.
  *
  * @jsxImportSource solid-js
  */

@@ -1,18 +1,6 @@
 /**
- * A card's tile (decisions 181, 211, 215, DS §2.4.2; spec 05-shell §1.4), as the Solid shell's
- * `CardThumbnail` and `DockedTile`: `thumbnail`, an `<article>` (one bar: type icon, subtle number,
- * summary badge, the title renamed in place (`<chlorofil-lit-title>`), the rollup count, the
- * card toolbar; the type's thumbnail view as its body with `ctx.tile` its span and the shell's
- * child icons when the view asks; the resize handle its owner gives) carrying every card-menu
- * entry point; `dockedTile`, the docked card's placeholder in its parent's grid
- * (`data-docked-tile`, never a second live view): the same span and bar (the title not editable,
- * the `⋮`), its body the "Show in dock" button (`workspace.nav.focus` on the docked card) dimmed
- * with a "Docked" badge; and `<chlorofil-lit-thumbnail>`, one tile outside a tile grid (a board
- * lane, a bin's grid). A card in the multi-selection is `data-selected`. Both tiles are drop
- * targets, the thumbnail also a drag source (drag.ts `tileDrag`; the placeholder a target only),
- * showing the `DragMark` their owner reads: faded while dragged (`data-dragging`), ringed while a
- * drop would nest, the trash highlight while it would move the card to the trash; leaving, each
- * holds its exit copy (drag.ts `exitCopy`).
+ * A card's tiles, as template functions that show the `DragMark` their owner reads. Leaving, each
+ * holds its exit copy.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import {
@@ -58,7 +46,11 @@ import type { LitShell } from "./shell";
 import { cardLeading, tileSpanAttrs } from "./tiles";
 import { cardMenuTriggers } from "./toolbar";
 
-/** A thumbnail tile of `node`, numbered `rawNumber` in its parent, at `span`. */
+/**
+ * A child of the focused card as a tile (spec 02-card-types §1), numbered `rawNumber` in its
+ * parent: its bar, the type's thumbnail view and the resize handle its owner gives. It is a drop
+ * target, and a drag source while the card may move or copy.
+ */
 export function thumbnail(
   shell: LitShell,
   state: WorkspaceState,
@@ -152,7 +144,11 @@ const DOCKED_BODY = cn(
   "focus-visible:ring-inset",
 );
 
-/** The docked card's placeholder tile in its parent's grid, at `span`. */
+/**
+ * The docked card's tile in its parent's grid (spec 05-shell §1.4): a placeholder, never a second
+ * live view. Its body is the "Show in dock" button, which moves keyboard focus into the dock. It is
+ * a drop target, never a drag source.
+ */
 export function dockedTile(
   shell: LitShell,
   state: WorkspaceState,
@@ -228,7 +224,7 @@ export function dockedTile(
   </article>`;
 }
 
-/** One thumbnail tile outside a tile grid. */
+/** One thumbnail tile outside a tile grid (a board lane, a bin's grid). */
 export class LitThumbnail extends ShellElement {
   static override properties: PropertyDeclarations = {
     shell: { attribute: false },

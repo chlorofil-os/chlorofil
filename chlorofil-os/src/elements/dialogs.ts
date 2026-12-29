@@ -1,9 +1,8 @@
 /**
- * The Web Components shell's dialogs: one drawer per slot of the dialog queue
- * (dialogController.ts `drawDialogs`), each a native modal `<dialog>` in the shell's frame.
+ * The Web Components shell's dialogs: one drawer per slot of the dialog queue, each a native modal
+ * `<dialog>` in the shell's frame.
  */
 import { selectTrashItems } from "@/core";
-import { nothingFocused } from "@/lib/dom";
 import { type DialogDrawers, drawDialogs } from "@/shell-common/dialogController";
 import { deleteConfirm, importConfirm } from "@/shell-common/dialogs";
 import {
@@ -26,35 +25,23 @@ import { openPicker } from "./picker";
 import { openShareDialog } from "./share";
 import { openHistoryDialog } from "./sheets";
 
-/** What the dialogs work with. */
 type DialogShell = Pick<
   ShellModel,
   "context" | "dialogs" | "iconResolver" | "inbox" | "notifications" | "resolveConflict" | "share"
 >;
 
 /**
- * Draws the open slots of `shell.dialogs` in `host` until the returned stop; the context functions of
- * a Settings view go to `stage`.
+ * Draws the open slots of `shell.dialogs` in `host` until the returned stop; the context functions
+ * of a Settings view go to `stage`.
  */
 export function drawShellDialogs(
   shell: DialogShell,
   host: Element,
-  stage: Pick<ChlorofilCard, "viewHost" | "focusHeading">,
+  stage: Pick<ChlorofilCard, "viewHost">,
 ): () => void {
   const { context, dialogs, iconResolver, inbox, share } = shell;
   const { store, config } = context;
   const { strings } = config;
-
-  /** The top bar's "N conflicts" button is gone with the last conflict: focus goes to the stage. */
-  const openConflicts = () => {
-    const modal = openConflictDialog(host, store, strings, shell.resolveConflict);
-    modal?.whenClosed(() =>
-      requestAnimationFrame(() => {
-        if (nothingFocused()) stage.focusHeading();
-      }),
-    );
-    return modal;
-  };
 
   const drawers: DialogDrawers = {
     delete: (request) =>
@@ -90,7 +77,7 @@ export function drawShellDialogs(
       ),
     history: (id) => openHistoryDialog(host, context, id),
     picker: (request) => openPicker(host, context, iconResolver, request),
-    conflicts: openConflicts,
+    conflicts: () => openConflictDialog(host, store, strings, shell.resolveConflict),
     sheet: (name) => {
       const { model } = inbox.snapshot();
       if (name === "inbox") return model ? openInboxSheet(host, strings, model, inbox) : null;
@@ -104,10 +91,7 @@ export function drawShellDialogs(
   return drawDialogs(dialogs, drawers);
 }
 
-/**
- * The import's confirmation with more than one workspace (decision 108): Cancel, "Replace
- * current workspace" and "Import as new workspace" (the default); `choose` runs after it closed.
- */
+/** The import's confirmation with more than one workspace; `choose` runs after it closed. */
 function importChoice(
   host: Element,
   strings: ShellStrings,

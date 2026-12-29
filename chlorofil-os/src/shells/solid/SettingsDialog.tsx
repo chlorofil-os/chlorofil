@@ -1,9 +1,7 @@
 /**
- * The Settings dialog (spec 05-shell §4.4), opened by `ui.settings.open` (card menu "Settings"),
- * as the React shell's `CardSettings`: the fixed rows of shell-common/settings.ts (the UUID with a
- * Copy card ID button), the runtime fields form while a schema applies (spec 03-views §3.4), then
- * the type's `views.settings` if it has one. Closes on Escape, the backdrop or Close (focused
- * first); focus returns to where it was. A card that is gone draws nothing.
+ * The Settings dialog of a card (spec 05-shell §4.4): the fixed rows, the runtime fields form while
+ * a schema applies, then the type's `views.settings` if it has one. A card that is gone draws
+ * nothing.
  *
  * @jsxImportSource solid-js
  */

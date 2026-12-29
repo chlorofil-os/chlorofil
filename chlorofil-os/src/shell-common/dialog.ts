@@ -1,12 +1,8 @@
 /**
- * The Web Components shell's modal dialog (spec 05-shell §2.4 rule 3), as the React shell's
- * `Modal`: a native `<dialog>` opened with `showModal()` (the rest of the page is inert), Tab and
- * Shift+Tab wrap inside it, Escape closes it and is consumed, a press on the backdrop closes it,
- * and keys inside stop at the dialog, so the shell's key controller never acts behind it. Focus
- * goes to the initial target (else the first focusable element) and returns to the element that had
- * it when the dialog opened, read through open shadow roots. It fades in, and on close leaves an
- * exit copy that fades out (shell-common/overlays.ts, decision 184). Also the confirmation, notice
- * and copy-link dialogs (spec 05-shell §4.6, 06-persistence-sync §3, §9.3).
+ * The Web Components shell's modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened
+ * with `showModal()`, so the rest of the page is inert. Keys inside stop at the dialog, so the
+ * shell's key controller never acts behind it. Focus returns to the element that had it when the
+ * dialog opened, read through open shadow roots. Also the confirmation and notice dialogs.
  */
 import { cn } from "@/lib/cn";
 import { buttonBase, buttonVariant, dialogPanel, dialogPlacement } from "./classes";
@@ -14,10 +10,6 @@ import { captureExit, finishExits } from "./overlays";
 import type { ConfirmWording } from "./strings";
 import { h } from "./dom";
 
-/**
- * `center`: the default dialog; `top`: anchored at 12vh, 560px wide (the picker, spec 05-shell
- * §2.7).
- */
 type DialogPlacement = keyof typeof dialogPlacement;
 
 const FOCUSABLE =
@@ -38,10 +30,7 @@ export function deepActiveElement(): HTMLElement | null {
   return active instanceof HTMLElement ? active : null;
 }
 
-/**
- * A text button for dialog footers and views, as the React shell's `Button` (shell-common's
- * `buttonBase` and `buttonVariant`); `className` is appended last.
- */
+/** A text button for dialog footers and views; `className` is appended last. */
 export function textButton(
   label: string,
   variant: keyof typeof buttonVariant = "secondary",
@@ -69,11 +58,10 @@ interface ModalOptions {
   readonly name: string;
   /** After it closed, for whatever reason (Escape, the backdrop, `close`). */
   readonly onClose?: () => void;
-  /** `false`: Escape and the backdrop leave it open; only `close` closes it (decision 319). */
+  /** `false`: Escape and the backdrop leave it open; only `close` closes it. */
   readonly dismissable?: false;
 }
 
-/** An open dialog. */
 export interface Modal {
   readonly dialog: HTMLDialogElement;
   readonly close: () => void;
@@ -176,10 +164,9 @@ export function openModal(host: Element, options: ModalOptions): Modal {
 }
 
 /**
- * A confirmation (spec 05-shell §4.6, 06-persistence-sync §3, 07-commands §4): title, message,
- * Cancel (the default, focused button) and the confirm button, `destructive` for a permanent
- * delete. Escape, the backdrop and Cancel cancel (then `onCancel` runs, also when `close` closes
- * it); `onConfirm` runs after the dialog closed.
+ * A confirmation, focused on Cancel; `destructive` for a permanent delete. Escape, the backdrop and
+ * Cancel cancel (then `onCancel` runs, also when `close` closes it); `onConfirm` runs after the
+ * dialog closed.
  */
 export function confirmDialog(
   host: Element,
@@ -226,7 +213,7 @@ export function confirmDialog(
   return modal;
 }
 
-/** A message with a Close button (an import refused, spec 06-persistence-sync §3). */
+/** A message with a Close button. */
 export function noticeDialog(
   host: Element,
   title: string,

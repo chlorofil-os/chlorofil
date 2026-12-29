@@ -1,19 +1,9 @@
 /**
- * The quick switcher and command palette (spec 05-shell §2.7, §7; 10-shell-conformance §3.5
- * "switcher"), `<chlorofil-lit-switcher>`, as the Solid shell's `QuickSwitcher`, `SwitcherOption`
- * and `CommandForm`: while the switcher controller is open, a top-anchored modal "Jump to card"
- * (`<chlorofil-lit-modal>`, built anew per opening: keyed by the controller's session) with a
- * `combobox` input (`aria-activedescendant`, `aria-autocomplete="list"`) over a `listbox` of the
- * controller's groups of options, or the argument form of a chosen command; its "N results" in a
- * polite live region. A row is a card (its type icon, the match in `font-semibold`, "Current", its
- * summary badge and the parent path truncated from the start) or a command with its target, a
- * `role="option"` named as shell-common/switcherView.ts `optionView` gives; the pointer moving
- * over it makes it active, a click chooses it. The form holds the command's remaining required
- * arguments from its schema subset (text or number inputs, a checkbox, a select for an enum);
- * Enter or Run runs it (the first field with a message takes focus), a tool error stays on it as
- * an alert, Back returns to the list. Escape or a press on the backdrop closes it, and focus
- * returns where it was (the stage heading when that is gone). The state, keys and choices are the
- * controller's.
+ * The quick switcher and command palette (spec 05-shell §2.7, §7): a modal dialog, built anew per
+ * opening, with a `combobox` input over a `listbox` of the controller's groups, or the argument
+ * form of a chosen command (its required arguments), where the first field with a message takes
+ * focus and a tool error stays as an alert. On dismiss focus returns where it was, or to the stage
+ * heading when that is gone.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";

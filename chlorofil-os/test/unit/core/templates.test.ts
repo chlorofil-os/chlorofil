@@ -5,24 +5,14 @@
  * them to every caller (plan decision 121).
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog } from "@/core/audit";
 import type { Caller } from "@/core/commandTypes";
-import { createCommandRegistry } from "@/core/commands";
 import type { JsonValue } from "@/core/jsonSchema";
 import { ROOT_ID, TEMPLATES_TYPE } from "@/core/model";
 import { refusalOfResult } from "@/core/refusal";
 import { registerCardType } from "@/core/registry";
-import { createStore } from "@/core/store";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
-import { reducer } from "@/core/workspace";
-import { build, card, childIds, registerTestTypes } from "./fixtures";
+import { build, card, childIds, registerTestTypes, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
-
-/** A view that renders nothing: no view mounts in these tests. */
-const VIEW = {
-  mount: () => ({ update: () => undefined, unmount: () => undefined }),
-};
 
 registerCardType<Record<string, never>>({
   type: TEMPLATES_TYPE,
@@ -41,8 +31,7 @@ registerCardType<Record<string, never>>({
  * `a` (the assistant's scope) ▸ `inner`; root ▸ `b` (outside it). Ids of new cards are `id-<n>`.
  */
 function setup(withTemplates = true) {
-  const store = createStore(
-    reducer,
+  const { store, audit, registry } = harness(
     build(
       ...(withTemplates
         ? ([
@@ -55,24 +44,8 @@ function setup(withTemplates = true) {
       ["inner", "a"],
       ["b", ROOT_ID],
     ),
+    { assistantScope: () => "a" },
   );
-  const audit = createAuditLog();
-  let ids = 0;
-  const registry = createCommandRegistry(store, {
-    audit,
-    assistantScope: () => "a",
-    newId: () => `id-${String((ids += 1))}`,
-  });
-  registerWorkspaceTools(registry, {
-    audit,
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
-  });
   const call = async (tool: string, args: JsonValue, caller: Caller = "assistant") => {
     const result = await registry.callTool(tool, args, caller);
     return { result, code: refusalOfResult(result)?.code };

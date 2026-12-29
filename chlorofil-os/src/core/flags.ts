@@ -1,9 +1,6 @@
 /**
- * Feature flags (spec 08-assistant §4): each off by default, set by the shell
- * configuration through `BootOptions.flags` → `RegistryOptions.flags` (the registry's `flags`);
- * tools read them on their `ToolEnv`. Also the gates the flags open: `htmlAppProblem` and
- * `inlineAppDomains` for `assistant.htmlApps`, and `parseFlags` for the dev `?flags=` parameter.
- * Pure data and functions, no framework.
+ * Feature flags (spec 08-assistant §4), each off by default and set by the shell configuration;
+ * tools read them on their `ToolEnv`. Also the gates the flags open. Pure.
  */
 import { callerKind } from "./callerPolicy";
 import type { ToolEnv } from "./commandTypes";
@@ -12,19 +9,15 @@ import { type Refusal, refuse } from "./refusal";
 import { getCardType } from "./registry";
 
 export interface Flags {
-  /** Tools exposed to `external` are registered with WebMCP (spec 07-commands §9). */
+  /** Registers the tools exposed to `external` with WebMCP. */
   readonly "external.webmcp": boolean;
   /**
-   * An app's own tools (`appCapabilities.tools`) as `card.<type>.<tool>` while mounted (spec
-   * 02-card-types §5.4).
+   * Registers an app's own tools (`appCapabilities.tools`) as `card.<type>.<tool>` while mounted.
    */
   readonly "iframe.appTools": boolean;
-  /** The declarative `a2ui` card type is registered (spec 08-assistant §4). */
+  /** Registers the declarative `a2ui` card type. */
   readonly "assistant.a2ui": boolean;
-  /**
-   * The assistant and external agents may give an iframe card inline `html` (spec 02-card-types
-   * §5.1).
-   */
+  /** Lets the assistant and external agents give an iframe card inline `html`. */
   readonly "assistant.htmlApps": boolean;
 }
 
@@ -39,10 +32,7 @@ export type FlagName = keyof Flags;
 
 export const FLAG_NAMES = Object.keys(DEFAULT_FLAGS) as readonly FlagName[];
 
-/**
- * The flags a comma-separated list of names turns on (the dev `?flags=` parameter); unknown names
- * are left out.
- */
+/** The flags a comma-separated list of names turns on; unknown names are left out. */
 export function parseFlags(list: string): Partial<Flags> {
   const names = list.split(",").map((name) => name.trim());
   return Object.fromEntries(
@@ -51,9 +41,8 @@ export function parseFlags(list: string): Partial<Flags> {
 }
 
 /**
- * The origins an inline-HTML app's data would let it reach (spec 08-assistant §4): its
- * `connectDomains` and `resourceDomains`, when `data` holds `html`; empty otherwise. A
- * `workspace.card.create` holding any confirms for every caller but `ui` (decision 179).
+ * The origins an inline-HTML app's data would let it reach; empty without `html`. A
+ * `workspace.card.create` holding any confirms for every caller but `ui`.
  */
 export function inlineAppDomains(data: unknown): readonly string[] {
   if (!isPlainObject(data) || typeof data["html"] !== "string") return [];
@@ -64,7 +53,7 @@ export function inlineAppDomains(data: unknown): readonly string[] {
   return [...list("connectDomains"), ...list("resourceDomains")];
 }
 
-/** A card, or what would become one: its type, data and (for a tree) children. */
+/** A card, or what would become one. */
 export interface HtmlCandidate {
   readonly type?: string | undefined;
   readonly data?: unknown;
@@ -79,10 +68,9 @@ function holdsHtml(card: HtmlCandidate): boolean {
 }
 
 /**
- * Inline `html` for an iframe card type (the `app` type's source, spec 02-card-types §5.1) from the
- * assistant or an external agent: refused `notExposed` unless flag `assistant.htmlApps` is on (spec
- * 08-assistant §4). `card` is the card to create, an action's type with its arguments as `data`, or
- * an imported tree.
+ * Refuses inline `html` for an iframe card type from the assistant or an external agent unless flag
+ * `assistant.htmlApps` is on. `card` is the card to create, an action's type with its arguments as
+ * `data`, or an imported tree.
  */
 export function htmlAppProblem(env: ToolEnv, tool: string, card: HtmlCandidate): true | Refusal {
   const kind = callerKind(env.caller);

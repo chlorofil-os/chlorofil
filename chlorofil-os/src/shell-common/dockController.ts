@@ -1,11 +1,7 @@
 /**
- * A dock slot's controller (spec 05-shell §1.4, plan decisions 222, 229, 239), for every shell: one
- * for the side slot, and in a shell with the bottom slot a second for it (`position`). Which card
- * the slot shows (`ui.dockedCardId` or `ui.bottomDockedCardId`, while that card exists), how wide
- * or, at the bottom, how high its frame is (the device's `ui.dockWidth` and `ui.dockHeight`, or
- * the draft of a resize drag) and whether it overlays the stage (the side slot below 1024px); the
- * resize save, Undock, and keyboard focus around the docks after a `ui` call
- * (shell-common/dockFocus.ts), which one controller watches for both slots.
+ * A dock slot's controller (spec 05-shell §1.4) for every shell: one for the side slot, and in a
+ * shell with the bottom slot a second for it (`position`). One of them also moves keyboard focus
+ * around both docks after a `ui` call.
  */
 import {
   type CardId,
@@ -22,7 +18,6 @@ import {
 import { callUi, type Controller, createController, follow, type ShellContext } from "./controller";
 import { watchDockFocus } from "./dockFocus";
 
-/** What the dock's frame shows. */
 export interface DockSnapshot {
   /** The docked card; undefined while nothing is docked: no dock shows. */
   readonly cardId: CardId | undefined;
@@ -41,14 +36,11 @@ export interface DockSnapshot {
   readonly height: number;
 }
 
-/** The shell's keyboard-focus moves around the dock (spec 05-shell §1.4). */
+/** The shell's keyboard-focus moves around the dock. */
 export interface DockFocus {
-  /**
-   * Into the dock showing card `id` (shell-common `focusDock` on the shell's root); any dock
-   * without one.
-   */
+  /** Into the dock showing card `id`; any dock without one. */
   readonly intoDock: (id?: CardId) => void;
-  /** To the tile of the undocked card on the stage (`focusStageTile` with the shell's lookup). */
+  /** To the tile of the undocked card on the stage. */
   readonly toTile: (id: CardId) => void;
 }
 
@@ -64,13 +56,12 @@ interface DockOptions {
 export interface DockController extends Controller<DockSnapshot> {
   /** The width a resize drag previews; null ends the preview. */
   readonly draftWidth: (width: number | null) => void;
-  /** Saves the width once, on release (`ui.dock.setWidth`). */
+  /** Saves the width once, on release. */
   readonly commitWidth: (width: number) => void;
   /** The height a resize drag of the bottom dock previews; null ends the preview. */
   readonly draftHeight: (height: number | null) => void;
-  /** Saves the bottom dock's height once, on release (`ui.dock.setHeight`). */
+  /** Saves the bottom dock's height once, on release. */
   readonly commitHeight: (height: number) => void;
-  /** `ui.card.undock`. */
   readonly undock: () => void;
 }
 
@@ -85,10 +76,8 @@ export function dockFrameHeight(height: number): string {
 }
 
 /**
- * Every card docked in either slot (spec 05-shell §1.4, decision 247), joined by a line break: the
- * targets of both dock cards' links, then the cards the slots show; "" while nothing is docked. A
- * native shell's key for redrawing the placeholder tiles (`selectDockSlot` on the state says
- * which).
+ * Every card docked in either slot, joined by a line break; "" while nothing is docked. A native
+ * shell's key for redrawing the placeholder tiles (`selectDockSlot` on the state says which).
  */
 export function dockedKey(state: WorkspaceState): string {
   const targets = (["side", "bottom"] as const).flatMap((position) =>

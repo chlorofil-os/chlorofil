@@ -1,13 +1,7 @@
-/**
- * CSV text (RFC 4180) for file results (decision 167): cells quoted when they hold a comma, a
- * quote, a line break or edge spaces, quotes doubled, rows ended by CRLF. Pure.
- */
+/** CSV text (RFC 4180) for file results. Pure. */
 import type { JsonValue } from "./jsonSchema";
 
-/**
- * A JSON value as a cell's text: a string as is, a number or boolean as written, null or a
- * missing value empty, an array or object as its JSON.
- */
+/** Null or a missing value is empty, an array or object its JSON. */
 export function csvValue(value: JsonValue | undefined): string {
   if (value === undefined || value === null) return "";
   if (typeof value === "string") return value;
@@ -15,7 +9,7 @@ export function csvValue(value: JsonValue | undefined): string {
   return JSON.stringify(value);
 }
 
-/** One cell, quoted when it must be. */
+/** Quoted when the text holds a comma, a quote, a line break or edge spaces. */
 export function csvCell(text: string): string {
   return /[",\r\n]|^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }

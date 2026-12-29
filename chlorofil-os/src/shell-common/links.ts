@@ -1,7 +1,4 @@
-/**
- * Link counts the shells show (spec 04-facts-query §6, 05-shell §4.4, §4.6): framework-free, from
- * core's inbound-link index.
- */
+/** Link counts the shells show, from core's inbound-link index. */
 import {
   type CardId,
   type CardNode,
@@ -11,7 +8,7 @@ import {
   selectPath,
 } from "@/core";
 
-/** Link cards whose target is `id` itself (spec 05-shell §4.4 "inbound link count"). */
+/** Link cards whose target is `id` itself. */
 export function linksTo(tree: CardNode, id: CardId): number {
   return selectInboundLinks(tree, id).filter((link) => {
     const node = selectNode(tree, link);

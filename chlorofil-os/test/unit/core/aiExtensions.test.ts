@@ -16,20 +16,14 @@ import {
 } from "@/core/a2ui";
 import { untrustedText } from "@/core/browser/appBridge";
 import { type ModelContextTool, startWebMcp } from "@/core/browser/webmcp";
-import { createCommandRegistry } from "@/core/commands";
 import type { ConfirmRequest } from "@/core/commandTypes";
 import { DEFAULT_FLAGS, inlineAppDomains, parseFlags } from "@/core/flags";
 import { appToolDecls, MAX_APP_TOOLS } from "@/core/iframeCardType";
 import { ROOT_ID } from "@/core/model";
 import { registerCardType } from "@/core/registry";
-import { createStore } from "@/core/store";
-import { registerCardTools } from "@/core/tools/cardTools";
-import { reducer } from "@/core/workspace";
-import { build, registerTestTypes } from "./fixtures";
+import { build, registerTestTypes, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 registerCardType({
   type: "webapp",
@@ -45,9 +39,7 @@ registerCardType({
 
 /** A registry with the card tools over card `a` and the given flags; `asked` collects dialogs. */
 function setup(flags = {}, answer = true) {
-  const store = createStore(reducer, build(["a", ROOT_ID]));
-  const registry = createCommandRegistry(store, { flags });
-  registerCardTools(registry, { copyLink: () => Promise.resolve({ url: "", copied: false }) });
+  const { store, registry } = harness(build(["a", ROOT_ID]), { flags });
   const asked: ConfirmRequest[] = [];
   registry.setConfirmHandler((request) => {
     asked.push(request);

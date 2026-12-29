@@ -1,10 +1,8 @@
 <script setup lang="ts">
 /**
- * The quick switcher's argument form (spec 05-shell §7), as the React shell's `CommandForm`: the
- * command's remaining required arguments generated from its schema subset (text or number inputs,
- * a checkbox, a select for an enum) under its title and target. Enter or Run runs it (`run`
- * returns the first field with a message, which takes focus); a tool error stays on the form as an
- * alert; Back returns to the list. Values and checks are the switcher controller's.
+ * The quick switcher's argument form (spec 05-shell §7): the command's remaining required
+ * arguments. `run` returns the first field with a message, which takes focus; a tool error stays on
+ * the form as an alert.
  */
 import { onMounted, type PropType, ref } from "vue";
 import { cn } from "@/lib/cn";

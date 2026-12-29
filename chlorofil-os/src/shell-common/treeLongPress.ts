@@ -1,14 +1,13 @@
 /**
- * The long-press of the navigation panel's rows (spec 05-shell §2.3, §3): one controller
- * (menuController.ts `createLongPress`) for a whole tree, listening on the tree's element, for the
- * shells whose rows carry their card-menu entry points themselves.
+ * The long-press of the navigation panel's rows: one `createLongPress` for a whole tree, listening
+ * on the tree's element.
  */
 import type { CardId } from "@/core";
 import { createLongPress, type PressPoint } from "./menuController";
 
 /**
- * Calls `open` with the row (`data-tree-id`) a touch or pen holds in `tree`; the click after it
- * and the press's own `contextmenu` are swallowed. Returns the function that removes it.
+ * Calls `open` with the row (`data-tree-id`) a touch or pen holds in `tree`; the click after it and
+ * the press's own `contextmenu` are swallowed. Returns the function that removes it.
  */
 export function treeLongPress(
   tree: HTMLElement,

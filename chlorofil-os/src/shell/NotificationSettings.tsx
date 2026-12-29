@@ -20,10 +20,9 @@ import {
 import { fill, type ShellStrings } from "@/shell-common/strings";
 
 /**
- * The Notifications settings (spec 05-shell §5, decision 126; notificationSettingsController.ts):
- * the user's channels; the workspace's, for an owner of the root, or below L4 (no roles) while the
- * backend lists them; the preferences matrix, the digest and quiet hours; the watched cards; push
- * on this device (the permission prompt only on the button). Failures show in the dialog.
+ * The Notifications settings (spec 05-shell §5). The workspace's channels show for an owner of the
+ * root, or below L4 (no roles) while the backend lists them. The browser asks for push permission
+ * only on the button.
  */
 export function NotificationSettings({
   shell,
@@ -214,8 +213,8 @@ export function NotificationSettings({
 }
 
 /**
- * One list of channels of `target` (channelsController.ts): each with Edit, Send test and Remove,
- * then Add. `optional`: a list refused for access hides the section instead of reporting a failure.
+ * One list of channels of `target`. `optional`: a list refused for access hides the section instead
+ * of reporting a failure.
  */
 function ChannelSection({
   api,
@@ -337,10 +336,7 @@ function ChannelSection({
   );
 }
 
-/**
- * A channel's edit form: its title, Deliver to this channel and, for a `form` connector, its config
- * fields; a secret field shows empty (`secretKept`) and is sent only when typed.
- */
+/** A channel's edit form; a secret field shows empty and is sent only when typed. */
 function EditChannel({
   api,
   target,
@@ -504,7 +500,6 @@ function AddChannel({
   );
 }
 
-/** One generated input with its label, description and error. */
 function FieldInput({
   field,
   value,
@@ -585,11 +580,7 @@ function FieldInput({
   );
 }
 
-/**
- * The "Watching" list: each watched card by its title here (else `watchingCardGone`), marked
- * "and subtree" and "No access" (`inaccessible`), with Stop watching, after which focus goes to
- * the list's heading (the row is gone).
- */
+/** The watched cards. After Stop watching, focus goes to the list's heading, as the row is gone. */
 function Watching({ shell, api }: { shell: ShellContext; api: NotificationsApi }) {
   const { strings } = shell.config;
   const watching = useMemo(() => createWatchingController(shell, api), [shell, api]);

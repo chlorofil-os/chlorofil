@@ -39,10 +39,12 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
   `undo-2` menu icons draw at once.
 - Web Components: Rename and a template picked in the palette start the title edit.
 - Web Components: switching between Classic and Cards keeps keyboard focus on the workspace menu's
-  button; settling the last conflict from the top bar moves it to the stage; `#/settings/channels`
-  opens Notification settings when the page loads.
-- Web Components, Vue, Svelte, Solid, Lit: Share, Watch and the file commands follow the active workspace
-  when only some workspaces have a backend, as in React.
+  button; `#/settings/channels` opens Notification settings when the page loads.
+- Web Components: a tile shows the full ring while a drop would nest into it; the breadcrumb unfolds
+  again when the window widens, also with short titles.
+- Settling the last conflict from the top bar moves keyboard focus to the stage; it was lost.
+- Web Components, Vue, Svelte, Solid, Lit: Share, Watch and the file commands follow the active
+  workspace when only some workspaces have a backend, as in React.
 - Web Components, Vue, Svelte, Solid, Lit: `#/settings/channels` without notifications focuses the
   root card, as in React.
 - The Vue, Svelte, Solid and Lit READMEs no longer show the removed `storage` option.

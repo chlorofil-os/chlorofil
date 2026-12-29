@@ -1,4 +1,4 @@
-/** The device prefs (decision 106) and the actions that change them. */
+/** The device prefs and the actions that change them. */
 import {
   clampDockHeight,
   clampDockWidth,
@@ -14,9 +14,8 @@ import {
 import type { WorkspaceAction } from "./workspace";
 
 /**
- * The preferences of this device, kept across a switch (decision 106; `chlorofil:device`), and
- * `systemTheme`, the device's colour scheme (store-only, never saved: `saveDevicePrefs` drops it),
- * which `withDevice` sets on every slice as `WorkspaceState.systemTheme`.
+ * The preferences of this device, kept across a workspace switch. `systemTheme`, the device's
+ * colour scheme, is store-only, never saved.
  */
 export interface DevicePrefs {
   readonly theme?: ThemePreference;
@@ -33,8 +32,8 @@ export interface DevicePrefs {
 }
 
 /**
- * `list` with `item` in it or not, as `order` sorts it; undefined when none is left; the same
- * array when nothing changed.
+ * `list` with `item` in it or not, as `order` sorts it; undefined when none is left; the same array
+ * when nothing changed.
  */
 function toggled<T>(
   list: readonly T[] | undefined,
@@ -48,14 +47,14 @@ function toggled<T>(
   return next.length > 0 ? next : undefined;
 }
 
-/** `modes` with `mode` turned on or off, in `DEBUG_MODES` order (decision 216). */
+/** In `DEBUG_MODES` order. */
 export const withDebugMode = (
   modes: readonly DebugMode[] | undefined,
   mode: DebugMode,
   on: boolean,
 ) => toggled(modes, mode, on, (wanted) => DEBUG_MODES.filter((m) => wanted.includes(m)));
 
-/** `approvals` with `key` added or removed, sorted (decision 265). */
+/** Sorted. */
 export const withToolApproval = (
   approvals: readonly string[] | undefined,
   key: string,
@@ -63,8 +62,8 @@ export const withToolApproval = (
 ) => toggled(approvals, key, allowed, (keys) => [...new Set(keys)].sort());
 
 /**
- * A device-pref action's new `device`; the same object when it changes nothing or is not one. The
- * prefs may be a workspace's `ui`, which holds the same fields.
+ * The same object when the action changes nothing or is no device-pref action. The prefs may be a
+ * workspace's `ui`, which holds the same fields.
  */
 export function deviceReducer(device: UiState, action: WorkspaceAction): UiState;
 export function deviceReducer(device: DevicePrefs, action: WorkspaceAction): DevicePrefs;
@@ -150,6 +149,5 @@ export type DeviceAction = Extract<
 
 const DEVICE_ACTION_SET: ReadonlySet<string> = new Set(DEVICE_ACTIONS);
 
-/** Whether `action` targets device preferences rather than a workspace slice (decision 106). */
 export const isDeviceAction = (action: WorkspaceAction): boolean =>
   DEVICE_ACTION_SET.has(action.type);

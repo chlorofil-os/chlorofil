@@ -1,10 +1,9 @@
-/** The card-menu entry points of one element: right-click, keyboard and long-press. */
 import type { CardId } from "@/core";
 import { isContextMenuKey, keepsNativeContextMenu } from "@/lib/dom";
 import type { CardActionsController } from "./cardActionsController";
 import { createLongPress, type PressPoint, type PressPointer } from "./menuController";
 
-/** The handlers of those entry points; a shell binds each to the event it is named after. */
+/** The card-menu handlers of one element; a shell binds each to the event it is named after. */
 export interface ContextMenuEvents {
   readonly contextmenu: (event: MouseEvent) => void;
   readonly keydown: (event: KeyboardEvent) => void;
@@ -29,10 +28,10 @@ const pointerOf = (event: PointerEvent): PressPointer => ({
 });
 
 /**
- * Opens the menu of card `id()` from the element the handlers are bound to (spec 05-shell §3):
- * right-click (at the pointer), Shift+F10 or the ContextMenu key while it or a descendant has
- * focus, and long-press (the click after it is swallowed, its native `contextmenu` ignored). Text
- * fields and the breadcrumb keep the browser's menu. The element is the opener, where focus returns.
+ * Opens the menu of card `id()` from the element the handlers are bound to (spec 05-shell §3): on
+ * right-click, Shift+F10 or the ContextMenu key, and long-press (the click after it is swallowed).
+ * Text fields and the breadcrumb keep the browser's menu. The element is the opener, where focus
+ * returns.
  */
 export function cardMenuEvents(
   actions: Pick<CardActionsController<HTMLElement>, "openMenu">,

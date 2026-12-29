@@ -1,10 +1,6 @@
 /**
- * Layout rules (spec 03-views §3, decisions 154, 156, 166) every shell renders the same way: the
- * items a layout spec selects (a card's children or a query's matches in its read scope), their
- * groups, the value of a fact, meta or runtime field on an item, table columns and cell editors,
- * board lanes, the calendar month and timeline bars, and the registry call a cell edit or a drop
- * makes. Framework-free and pure apart from `checkCall`; each shell draws the result in its own
- * DOM.
+ * Layout rules every shell renders the same way (spec 03-views §3). Pure apart from `checkCall` and
+ * the notice of a refused call; each shell draws the result in its own DOM.
  */
 import {
   actionToolName,
@@ -48,17 +44,14 @@ import {
 import { BIN_FACTS, type BinFact, binFactLabel, binFactValue } from "./binFacts";
 import { fill, resultText, type ShellStrings, shellLocale } from "./strings";
 
-/** One item of a layout: the card, as a reader sees it, and its node (for runtime fields). */
+/** One item of a layout: the card as a reader sees it, and its node (for runtime fields). */
 export interface LayoutItem {
   readonly id: CardId;
   readonly node: CardNode;
   readonly read: CardRead;
-  /** A leaf card (decision 156): never a grid tile; rows embed its thumbnail view. */
+  /** A leaf card: never a grid tile; rows embed its thumbnail view. */
   readonly leaf: boolean;
-  /**
-   * A bin's item (decision 198): its facts as the bin lists them, and whether the bin is an
-   * archive.
-   */
+  /** A bin's item: its facts as the bin lists them. */
   readonly bin?: LayoutBin;
 }
 
@@ -68,7 +61,7 @@ export interface LayoutBin {
   readonly archive: boolean;
 }
 
-/** A group header and its items (spec 03-views §3.1 `group`); one unnamed group without `group`. */
+/** A group and its items; one unnamed group without the `group` option. */
 export interface LayoutGroup {
   readonly key: string;
   /** The group's value; `null` for the cards without one. */
@@ -76,9 +69,7 @@ export interface LayoutGroup {
   readonly items: readonly LayoutItem[];
 }
 
-/**
- * What a layout spec selects in `state` for the card `ownerId`: its items, grouped, or why none.
- */
+/** What a layout spec selects: its items, grouped, or why none. */
 interface LayoutSource {
   readonly items: readonly LayoutItem[];
   readonly groups: readonly LayoutGroup[];
@@ -89,7 +80,7 @@ interface LayoutSource {
 
 const NO_ITEMS: readonly LayoutItem[] = [];
 
-/** The items of `reads`, with their nodes; a card gone since is left out. */
+/** The items of `reads`; a card gone since is left out. */
 function itemsOf(state: WorkspaceState, reads: readonly CardRead[]): LayoutItem[] {
   return reads.flatMap((read) => {
     const node = selectNode(state.tree, read.meta.id);
@@ -97,7 +88,6 @@ function itemsOf(state: WorkspaceState, reads: readonly CardRead[]): LayoutItem[
   });
 }
 
-/** `result` as a source: its items and groups (one group of all without `group`). */
 function sourceOf(state: WorkspaceState, result: CardQueryResult): LayoutSource {
   const items = itemsOf(state, result.items);
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -112,9 +102,8 @@ function sourceOf(state: WorkspaceState, result: CardQueryResult): LayoutSource 
 }
 
 /**
- * A bin's items as layout items (decision 188), newest first as its own list shows them: bin
- * items are read-only and no query reads them, so they are read directly and neither sorted nor
- * grouped. Each carries its bin facts (decision 198).
+ * A bin's items, newest first as its own list shows them. Bin items are read-only and no query
+ * reads them, so they are read directly and neither sorted nor grouped.
  */
 function binSource(tree: CardNode, ownerId: CardId): LayoutSource {
   const archive = selectTrash(tree)?.id !== ownerId;
@@ -137,10 +126,9 @@ function binSource(tree: CardNode, ownerId: CardId): LayoutSource {
 }
 
 /**
- * The items of `spec` for the card `ownerId` (spec 03-views §3.1): its live children (in order, or
- * by `options.sort`, grouped by `options.group`, neither on a `canvas`, decision 254; the trash's items, `binSource`), or the cards its
- * query matches in the owner's read scope without the owner, sorted and grouped as the options say
- * over the query's own.
+ * The items of `spec` for the card `ownerId` (spec 03-views §3.1): its live children (neither
+ * sorted nor grouped on a `canvas`), the trash's items, or the cards its query matches in the
+ * owner's read scope without the owner. A sort and group of the options win over the query's own.
  */
 export function layoutSource(
   state: WorkspaceState,
@@ -175,10 +163,7 @@ export function layoutSource(
   return { items, groups: [{ key: "", value: null, items }], total: items.length };
 }
 
-/**
- * A runtime field's value on `node` (`data.fields.<name>`, spec 03-views §3.4); undefined when
- * unset.
- */
+/** A runtime field's value on `node` (`data.fields.<name>`); undefined when unset. */
 export function runtimeField(node: CardNode, name: string): JsonValue | undefined {
   const data = node.data;
   if (!isPlainObject(data)) return undefined;
@@ -188,7 +173,6 @@ export function runtimeField(node: CardNode, name: string): JsonValue | undefine
   return value === undefined ? undefined : (value as JsonValue);
 }
 
-/** The value of `ref` on `item` (spec 03-views §3): a fact, a meta field or a runtime field. */
 export function layoutValue(
   state: WorkspaceState,
   item: LayoutItem,
@@ -198,16 +182,13 @@ export function layoutValue(
   return fieldValue(state.tree, item.node, ref);
 }
 
-/** A field's name as a header shows it: the fact key, meta field or runtime field name. */
+/** A field's name as a header shows it. */
 export function fieldName(ref: LayoutField): string {
   if ("field" in ref) return ref.field;
   return "fact" in ref ? ref.fact : ref.meta;
 }
 
-/**
- * A field as the layout and query editors write it in one text input: `meta:<field>`,
- * `field:<name>` or a fact key (spec 03-views §3).
- */
+/** A field as one text input holds it: `meta:<field>`, `field:<name>` or a fact key. */
 export function fieldText(ref: LayoutField): string {
   if ("field" in ref) return `field:${ref.field}`;
   return "fact" in ref ? ref.fact : `meta:${ref.meta}`;
@@ -258,7 +239,6 @@ export function textOf(value: unknown): string {
   return value === undefined || value === null ? "" : JSON.stringify(value);
 }
 
-/** How a cell edits its value: a select of options, a checkbox, a number or text input. */
 export type EditorKind = "select" | "boolean" | "number" | "text";
 
 /** A table cell's editor (spec 03-views §3.2): what it calls and how it takes input. */
@@ -266,7 +246,6 @@ export type CellEditor =
   | {
       readonly kind: EditorKind;
       readonly via: "action";
-      /** `card.<itemType>.<edit>`. */
       readonly tool: string;
       readonly options?: readonly JsonValue[];
     }
@@ -277,10 +256,7 @@ export type CellEditor =
       readonly options?: readonly JsonValue[];
     };
 
-/**
- * One table column as shown: its header and either a layout column (value reader and editor
- * maker) or a bin fact of the items (decision 198), read-only.
- */
+/** One table column as shown: a layout column, or a read-only bin fact. */
 export type TableColumn = {
   readonly key: string;
   readonly label: string;
@@ -289,30 +265,27 @@ export type TableColumn = {
   | { readonly bin: BinFact; readonly column?: undefined }
 );
 
-/** The fields the parent's `fieldsFor` gives `item` (spec 03-views §3.4), by name. */
+/** The fields the parent's `fieldsFor` gives `item`. */
 function fieldDefsOf(state: WorkspaceState, item: LayoutItem): readonly FieldDef[] {
   const schema = cardFieldSchema(state.tree, item.id);
   return schema ? fieldsOfSchema(schema) : [];
 }
 
-/** Whether `column` is the title column (`{ meta: "title" }`). */
 export function isTitleColumn(column: LayoutColumn): boolean {
   return "meta" in column.ref && column.ref.meta === "title";
 }
 
 /**
- * `columns` with the title column first when they name none, else as given (spec 03-views §3.1,
- * decision 276): the title cell is a row's mouse Open.
+ * `columns` with the title column first when they name none: the title cell is a row's mouse Open.
  */
 export function withTitleColumn(columns: readonly LayoutColumn[]): LayoutColumn[] {
   return columns.some(isTitleColumn) ? [...columns] : [{ ref: { meta: "title" } }, ...columns];
 }
 
 /**
- * The table's columns (spec 03-views §3.1): `options.columns` (the title first when they name
- * none, decision 276), else the title, the runtime fields of the items (children sources) and the
- * facts the items publish (up to 6), in first-seen order; then, for a bin's items, its facts From,
- * Deleted (Archived) and Removed for good (decision 198).
+ * The table's columns (spec 03-views §3.1): `options.columns`, else the title, the runtime fields
+ * of the items (children sources) and up to 6 facts they publish, in first-seen order; then, for a
+ * bin's items, its facts.
  */
 export function tableColumns(
   state: WorkspaceState,
@@ -348,7 +321,6 @@ export function tableColumns(
   ];
 }
 
-/** The value `column` reads on `item`: a layout field's, or the item's bin fact. */
 function columnValue(
   state: WorkspaceState,
   item: LayoutItem,
@@ -369,7 +341,6 @@ function fieldLabel(state: WorkspaceState, items: readonly LayoutItem[], ref: La
   return fieldName(ref);
 }
 
-/** `{ field }` columns for every runtime field of the items, in first-seen order. */
 function fieldColumns(
   state: WorkspaceState,
   items: readonly LayoutItem[],
@@ -385,7 +356,6 @@ function fieldColumns(
   return names.map((field) => ({ ref: { field } }));
 }
 
-/** `{ fact }` columns for the facts the items publish, at most 6, in first-seen order. */
 function factColumns(items: readonly LayoutItem[]): LayoutColumn[] {
   const keys: string[] = [];
   for (const item of items) {
@@ -397,9 +367,7 @@ function factColumns(items: readonly LayoutItem[]): LayoutColumn[] {
   return keys.map((fact) => ({ ref: { fact } }));
 }
 
-/**
- * The editor kind a schema implies: an enum's select, a boolean's checkbox, a number, else text.
- */
+/** The editor kind a schema implies. */
 function kindOf(schema: {
   readonly type?: unknown;
   readonly enum?: readonly JsonValue[];
@@ -411,9 +379,8 @@ function kindOf(schema: {
 
 /**
  * The editor of `column` on `item` (spec 03-views §3.2), or undefined when the cell is read-only: a
- * runtime field edits through `workspace.card.setData` (its schema's control), a column with
- * `edit` through the item type's action with `{ value }` when the type has it and the action's
- * `canCall` takes the card now; never on a read-only card (`readOnly`).
+ * runtime field edits through `workspace.card.setData`, a column with `edit` through the item
+ * type's action with `{ value }`, when the type has it and it can be called now.
  */
 export function cellEditor(
   registry: CommandRegistry,
@@ -466,7 +433,7 @@ function sampleOf(schema: {
   return schema.type === "number" || schema.type === "integer" ? 0 : "x";
 }
 
-/** An editor's typed input as the value it writes: a number from a number field, else as given. */
+/** An editor's typed input as the value it writes; text that is no number is given as typed. */
 export function editorValue(editor: CellEditor, raw: string | boolean): JsonValue | undefined {
   if (typeof raw === "boolean") return raw;
   if (editor.kind === "select") {
@@ -481,10 +448,7 @@ export function editorValue(editor: CellEditor, raw: string | boolean): JsonValu
   return raw;
 }
 
-/**
- * The registry call a cell edit makes (spec 03-views §3.2): the item type's action with `{ value
- * }`, or `workspace.card.setData` writing `data.fields.<name>` (an empty value removes it).
- */
+/** The registry call a cell edit makes; an empty runtime field is removed. */
 export function cellCall(
   editor: CellEditor,
   item: LayoutItem,
@@ -499,7 +463,7 @@ export function cellCall(
   };
 }
 
-/** `data` with runtime field `name` set to `value` (removed when undefined), spec 03-views §3.4. */
+/** `data` with runtime field `name` set to `value` (removed when undefined). */
 export function withField(data: unknown, name: string, value: JsonValue | undefined): JsonValue {
   const base: JsonObject = isPlainObject(data) ? (data as JsonObject) : {};
   const old = base["fields"];
@@ -522,7 +486,7 @@ export function compareValues(a: JsonValue, b: JsonValue): number {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-/** A board lane (spec 03-views §3.1): its value (`null` for "None"), label and items. */
+/** A board lane; `value` is `null` for "None". */
 interface BoardLane {
   readonly key: string;
   readonly value: JsonValue;
@@ -531,9 +495,8 @@ interface BoardLane {
 }
 
 /**
- * The board's lanes (spec 03-views §3.1): `options.lanes` in order, else the values of `by` found,
- * sorted; then any value found that the lanes do not name; the cards without a value in a trailing
- * "None" lane (shown only when it has cards).
+ * The board's lanes (spec 03-views §3.1): `options.lanes` in order, then the other values of `by`
+ * found, sorted, then a "None" lane when it has cards.
  */
 export function boardLanes(
   state: WorkspaceState,
@@ -581,7 +544,6 @@ export function isoDay(value: JsonValue | undefined): string | undefined {
   return Number.isFinite(date.getTime()) && dayOf(date) === day ? day : undefined;
 }
 
-/** `YYYY-MM-DD` of a UTC date. */
 function dayOf(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
@@ -592,46 +554,43 @@ export function shiftMonth(month: string, by: number): string {
   return dayOf(new Date(Date.UTC(y, m - 1 + by, 1))).slice(0, 7);
 }
 
-/** The items a calendar day shows before "+N more" (spec 03-views §3.1). */
+/** The items a calendar day shows before "+N more". */
 const CALENDAR_DAY_ITEMS = 3;
 
-/** One calendar day cell. */
 interface CalendarDay {
   readonly day: string;
   /** The day of the month, 1–31. */
   readonly date: number;
   readonly inMonth: boolean;
-  /** The day is today (`today` of `calendarMonth`): the filled `primary` date. */
   readonly today: boolean;
   readonly items: readonly LayoutItem[];
-  /** The first `CALENDAR_DAY_ITEMS` of `items`, the ones the day draws. */
+  /** The items the day draws. */
   readonly shown: readonly LayoutItem[];
   /** How many of `items` the day does not draw ("+N more"); 0 when all fit. */
   readonly more: number;
 }
 
-/** A calendar month (spec 03-views §3.1): weeks Monday to Sunday, and the items with no date. */
+/** A calendar month: weeks Monday to Sunday, and the count of items with no date. */
 interface CalendarMonth {
   readonly month: string;
   /** "October 2026" in the page's locale. */
   readonly label: string;
-  /** The column headers: short weekday names in the page's locale, Monday first ("Mon" … "Sun"). */
+  /** Short weekday names in the page's locale, Monday first. */
   readonly weekdays: readonly string[];
   readonly weeks: readonly (readonly CalendarDay[])[];
   readonly undated: number;
 }
 
-/** `YYYY-MM-DD` of `now` by the local clock: the day the calendar marks as today. */
+/** `YYYY-MM-DD` of `now` by the local clock. */
 export function todayOf(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 /**
- * The month grid of `month` (`YYYY-MM`, spec 03-views §3.1): the weekday names, six weeks from the
- * Monday on or before the 1st, each item on the day its `date` value starts with (a day draws
- * `CALENDAR_DAY_ITEMS`, the rest is its `more`); items without one are counted, not shown. `today`
- * (`YYYY-MM-DD`) is the day marked as today.
+ * The month grid of `month` (`YYYY-MM`, spec 03-views §3.1): six weeks from the Monday on or before
+ * the 1st, each item on the day its `date` value starts with; items without one are counted, not
+ * shown.
  */
 export function calendarMonth(
   state: WorkspaceState,
@@ -686,7 +645,7 @@ export function calendarMonth(
   return { month, label, weekdays, weeks, undated };
 }
 
-/** A timeline bar (spec 03-views §3.1): its item, days and place in percent of the range. */
+/** A timeline bar; `left` and `width` in percent of the range. */
 interface TimelineBar {
   readonly item: LayoutItem;
   readonly start: string;
@@ -695,7 +654,7 @@ interface TimelineBar {
   readonly width: number;
 }
 
-/** The timeline (spec 03-views §3.1): its first and last day and a bar per item with a start. */
+/** The timeline: its first and last day, and a bar per item with a start. */
 interface Timeline {
   readonly from: string;
   readonly to: string;
@@ -707,8 +666,7 @@ const DAY_MS = 86_400_000;
 
 /**
  * The timeline of `items` (spec 03-views §3.1): a bar from each item's `start` day to its `end` day
- * (missing or earlier `end`: one day); items without a `start` are counted, not shown. The range
- * runs from the first start to the last end; bars are placed in percent of it.
+ * (missing or earlier `end`: one day); items without a `start` are counted, not shown.
  */
 export function timeline(
   state: WorkspaceState,
@@ -744,11 +702,9 @@ export function timeline(
 }
 
 /**
- * The ids of `source` in the order `spec`'s layout draws them (spec 03-views §3.3, decision 201),
- * the order a Shift-click range and ↑/↓ follow: per group, a grid's tiles then its leaf rows; icon
- * cells, list and table rows group by group; a board lane by lane; a calendar by date (a day's "+N
- * more" cards included), then the undated; a timeline's bars as listed. `sort`: the header sort of
- * the layout's table.
+ * The ids of `source` in the order `spec`'s layout draws them (spec 03-views §3.3), which a
+ * Shift-click range and ↑/↓ follow: per group, a grid's tiles before its leaf rows; a calendar by
+ * date, the undated last. `sort` is the header sort of the layout's table.
  */
 export function layoutOrder(
   state: WorkspaceState,
@@ -796,8 +752,8 @@ export function layoutOrder(
 }
 
 /**
- * The registry call a drop of `item` on a lane or day makes (spec 03-views §3.2): the item type's
- * `dropAction` with `{ value }`; undefined without one.
+ * The registry call a drop of `item` on a lane or day makes: the item type's `dropAction` with `{
+ * value }`; undefined without one.
  */
 export function dropCall(
   item: Pick<LayoutItem, "id" | "node">,
@@ -812,9 +768,6 @@ export function dropCall(
   };
 }
 
-/**
- * Whether a drop of `id` with `value` may happen: the drop action exists and `checkCall` takes it.
- */
 export function dropAllowed(
   registry: CommandRegistry,
   state: WorkspaceState,
@@ -833,12 +786,12 @@ export function undatedText(strings: ShellStrings, n: number): string {
   return n > 0 ? fill(strings.layoutUndated, { n }) : "";
 }
 
-/** The month (`YYYY-MM`) a calendar opens on: today's (`todayOf`), by the local clock. */
+/** The month (`YYYY-MM`) a calendar opens on, by the local clock. */
 export function currentMonth(now: Date = new Date()): string {
   return todayOf(now).slice(0, 7);
 }
 
-/** The layouts a container's layout picker offers, in order (spec 03-views §3.1). */
+/** The layouts a container's layout picker offers, in order. */
 export const LAYOUT_CHOICES: readonly LayoutName[] = [
   "grid",
   "icons",
@@ -852,17 +805,13 @@ export const LAYOUT_CHOICES: readonly LayoutName[] = [
 ];
 
 /**
- * The layouts a query card offers: `LAYOUT_CHOICES` without `tabs` and `canvas`, which show and
- * place a container's own children (decision 256).
+ * The layouts a query card offers: `tabs` and `canvas` show and place a container's own children.
  */
 export const QUERY_LAYOUT_CHOICES: readonly LayoutName[] = LAYOUT_CHOICES.filter(
   (l) => l !== "tabs" && l !== "canvas",
 );
 
-/**
- * `items` sorted by `column` (a table header's sort, spec 03-views §3.1): values of one JSON type
- * naturally, mixed types by type, missing values last in both directions, ties in their order.
- */
+/** `items` sorted by `column`: missing values last in both directions, ties in their order. */
 function sortItems(
   state: WorkspaceState,
   items: readonly LayoutItem[],
@@ -884,22 +833,19 @@ function sortItems(
   return rows.map((r) => r.item);
 }
 
-/** A table's header sort: by which column, which way; every group of the layout sorts by it. */
+/** A table's header sort; every group of the layout sorts by it. */
 export interface TableSort {
   readonly key: string;
   readonly dir: "asc" | "desc";
 }
 
-/**
- * The sort after a press on the header of column `key` (spec 03-views §3.2): ascending, descending,
- * then none, the source's order.
- */
+/** The sort after a press on the header of column `key`: ascending, descending, then none. */
 export function nextTableSort(current: TableSort | null, key: string): TableSort | null {
   if (current?.key !== key) return { key, dir: "asc" };
   return current.dir === "asc" ? { key, dir: "desc" } : null;
 }
 
-/** A table's rows: `items` in `sort`, else (none, or its column is gone) as they are. */
+/** A table's rows: `items` in `sort`, or as they are without one or when its column is gone. */
 export function tableRows(
   state: WorkspaceState,
   items: readonly LayoutItem[],
@@ -912,7 +858,7 @@ export function tableRows(
 
 /**
  * Makes a layout's registry call (a cell edit, a drop) as caller `ui` and posts its refusal as an
- * error notice (`ui.notify`, spec 03-views §3.2): resolves whether it ran.
+ * error notice. Resolves whether it ran.
  */
 export function runLayoutCall(
   registry: CommandRegistry,

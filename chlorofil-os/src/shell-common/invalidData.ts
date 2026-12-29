@@ -1,7 +1,6 @@
 /**
- * The Invalid data full view of every shell (spec 02-card-types §2.1 data lifecycle): the notice,
- * the stored data as read-only JSON and "Reset to default" after a confirmation (spec 03-views §1
- * rule 8: the dialog is inside the view). A framework-free card view mounted through the shared
+ * The Invalid data full view of every shell (spec 02-card-types §2.1): the stored data as read-only
+ * JSON, and its reset after a confirmation. A framework-free card view mounted through the shared
  * mount loop, so the reset is the card's own `ctx.setData`.
  */
 import type { CardTypeDef, CardView, FullContext, IconRef } from "@/core";
@@ -15,8 +14,8 @@ import { oncePerPair } from "./wordedViews";
 const ICON: IconRef = { name: "file-warning" };
 
 /**
- * The Invalid data full view of `def`'s cards in `strings`' wording, made once per pair. Without a
- * `resolver` the shell draws the icon (`ctx.mountIcon`).
+ * The view of `def`'s cards in `strings`' wording, made once per pair. Without a `resolver` the
+ * shell draws the icon (`ctx.mountIcon`).
  */
 export const invalidDataView = oncePerPair(
   (def: CardTypeDef, strings: ShellStrings, resolver?: IconResolver): CardView<FullContext> => ({

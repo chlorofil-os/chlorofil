@@ -5,10 +5,7 @@ import { cn } from "@/lib/cn";
 import type { ShellStrings } from "@/shell-common/strings";
 import { syncStatusView } from "@/shell-common/workspaceMenuEntries";
 
-/**
- * Save and sync status (spec 06-persistence-sync §1.1) as text; "N conflicts" is a button that
- * opens the conflict dialog.
- */
+/** Save and sync status as text; "N conflicts" is a button that opens the conflict dialog. */
 export function SyncIndicator({
   strings,
   className,

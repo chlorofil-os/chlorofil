@@ -1,8 +1,6 @@
 /**
- * The card dialogs of the Web Components shell, in vanilla DOM on shell-common's rules, as the
- * React shell's: Settings (spec 05-shell §4.4: the fixed rows of shell-common/settings.ts, then the
- * type's `views.settings` mounted with a full context) and the copy-link fallback when the
- * clipboard is unavailable (spec 06-persistence-sync §9.3).
+ * The card dialogs of the Web Components shell: Settings (spec 05-shell §4.4) and the copy-link
+ * fallback when the clipboard is unavailable.
  */
 import {
   type CardId,
@@ -25,7 +23,6 @@ import { dialogId, type Modal, openModal, textButton } from "@/shell-common/dial
 import { h, iconButton, type IconResolver } from "@/shell-common/dom";
 import { fieldsFormInto } from "./fields";
 
-/** What the card dialogs work with. */
 interface CardDialogSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
@@ -36,8 +33,8 @@ interface CardDialogSources {
 }
 
 /**
- * Mounts the type's Settings view of card `id` (its worded one, if any) into `box` with a full
- * context (spec 03-views §1); a view that fails shows its message. Returns the unmount.
+ * Mounts the type's Settings view of card `id` into `box`; a view that fails shows its message.
+ * Returns the unmount.
  */
 function mountSettingsView(
   { store, config, viewHost }: CardDialogSources,
@@ -67,10 +64,8 @@ function mountSettingsView(
 }
 
 /**
- * The Settings dialog of card `id` (spec 05-shell §4.4), opened by `ui.settings.open`: the fixed
- * rows (the UUID with a copy button), the runtime-field form while a schema applies (spec 03-views
- * §3.4), then the type's `views.settings` if it has one and accepts the card's data. Closes on
- * Escape, the backdrop or Close; focus returns to where it was (the card menu's opener).
+ * The Settings dialog of card `id`: the fixed rows, the runtime-field form while a schema applies,
+ * then the type's `views.settings` if it has one and accepts the card's data.
  */
 export function openSettingsDialog(
   host: Element,

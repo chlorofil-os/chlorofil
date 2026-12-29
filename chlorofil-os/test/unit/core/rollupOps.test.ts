@@ -17,11 +17,9 @@ import {
 } from "@/core/registry";
 import { rollUpFacts } from "@/core/rollup";
 import { selectSummary } from "@/core/selectors";
-import { apply, build, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, registerTestTypes, STAMP, VIEW } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 type Bag = Readonly<Record<string, unknown>>;
 

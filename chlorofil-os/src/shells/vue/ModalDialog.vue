@@ -3,7 +3,6 @@
  * A modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened with `showModal()` while
  * mounted. Escape and a press on the backdrop ask to dismiss it. Focus goes to `initialFocus` (a
  * getter), else the first focusable element, and returns on unmount to the element that had it.
- * `placement` `top` is the quick switcher's.
  */
 import { onBeforeUnmount, onMounted, type PropType, ref } from "vue";
 import { cn } from "@/lib/cn";

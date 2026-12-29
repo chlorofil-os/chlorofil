@@ -1,10 +1,6 @@
 /**
- * The boot (spec 01-model §9, 06-persistence-sync §1.4, 09-architecture §5, decisions 105–108,
- * 248–250): one root store with a tenant and a workspace dimension, the directory, lazy loading with
- * at most `maxLoaded` slices, one persistence loop per loaded slice, a live connection for the
- * active workspace only, the switch, rename, delete and import-as-new behind the directory tools,
- * device prefs on `chlorofil:device`, and the active workspace's storage for the shells' share and
- * services.
+ * The boot behind every shell (spec 06-persistence-sync §1.4): one root store for all workspaces,
+ * loaded lazily with one persistence loop each and a live connection for the active one only.
  */
 import { domTileBreakpoint } from "./tiles";
 import {
@@ -89,7 +85,7 @@ import { registerNotifyTools } from "./tools/notifyTools";
 import { registerWatchTools } from "./tools/watchTools";
 import { followWatches } from "./watches";
 
-/** At most this many loaded workspaces by default (decision 105). */
+/** At most this many loaded workspaces by default. */
 const MAX_LOADED = 5;
 
 /** A loaded workspace: its storage, audit log, persistence loop and what to stop with it. */
@@ -100,7 +96,7 @@ interface Slice {
   readonly persistence: Persistence;
   /** Its slice of the root store without the device prefs (what its loop saves). */
   readonly raw: WorkspaceStore;
-  /** Trash items the purge at load removed (spec 05-shell §4.6). */
+  /** Trash items the purge at load removed. */
   readonly purged: number;
   readonly stop: () => void;
 }
@@ -132,13 +128,12 @@ function activeAudit(
 }
 
 /**
- * Boots the workspaces of `options.directory` (decisions 105–108, 250; default the local directory,
- * or the backend's with `backend`): lists them, loads the last active one and activates it. Switches,
- * drops and tenant switches run one after the other (`queued`), and registry calls bind to the
- * workspace active when they start. Slices beyond `maxLoaded` are unloaded, least recently active
- * first, never one with anything unsaved. A workspace that is deleted or that a listing no longer
- * holds is dropped for good (decisions 252, 314); a tenant left without workspaces has none active
- * (`tenantEmptied`, decision 319).
+ * Boots the workspaces of `options.directory` (default the local directory, or the backend's with
+ * `backend`), with the last active one active. Switches, drops and tenant switches run one after
+ * the other (`queued`), and registry calls bind to the workspace active when they start. Slices
+ * beyond `maxLoaded` are unloaded, least recently active first, never one with anything unsaved. A
+ * workspace that is deleted or that a listing no longer holds is dropped for good; a tenant left
+ * without workspaces has none active (`tenantEmptied`).
  */
 export async function bootWorkspaces(
   options: BootOptions,
@@ -240,8 +235,8 @@ export async function bootWorkspaces(
   };
 
   /**
-   * Loads workspace `id` into its slot (once at a time): ready, purged, its loop started. `given`
-   * is its entry when it is not in the root directory yet (another tenant's).
+   * Loads workspace `id` into its slot. `given` is its entry when it is not in the root directory
+   * yet (another tenant's).
    */
   const load = async (
     id: WorkspaceId,
@@ -374,7 +369,7 @@ export async function bootWorkspaces(
     switching = result.catch(() => undefined);
     return result;
   };
-  /** The switch (decision 108) itself, inside the queue. */
+  /** The switch itself, inside the queue. */
   const openNow = async (id: WorkspaceId): Promise<true | Refusal> => {
     if (!known(id) || dropped.has(id)) return WORKSPACE_NOT_FOUND;
     const from = slices.get(root.getState().active);
@@ -396,7 +391,6 @@ export async function bootWorkspaces(
     unloadExtra(new Set([id]));
     return true;
   };
-  /** The switch (decision 108); switches run one after the other. */
   const open = (id: WorkspaceId): Promise<true | Refusal> => queued(() => openNow(id));
 
   const listed = async (): Promise<readonly WorkspaceEntry[]> => {
@@ -406,8 +400,8 @@ export async function bootWorkspaces(
   };
 
   /**
-   * Why a workspace or tenant was dropped: a notice on the active workspace (spec 05-shell §5);
-   * with none active the empty state says it (decision 319).
+   * Says why a workspace or tenant was dropped: a notice on the active workspace, or with none
+   * active the empty state.
    */
   const notifyDropped = (kind: "deleted" | "lost") => {
     if (root.getState().active === "") {
@@ -423,7 +417,7 @@ export async function bootWorkspaces(
     });
   };
 
-  /** Every slice stopped and tenant `tenantId` active without a workspace (decision 319). */
+  /** Every slice stopped and tenant `tenantId` active without a workspace. */
   const emptyNow = (tenantId: TenantId = root.getState().activeTenant) => {
     for (const slice of [...slices.values()]) closeSlice(slice, "dispose");
     root.dispatch({ type: "tenantEmptied", tenantId });
@@ -431,11 +425,9 @@ export async function bootWorkspaces(
   };
 
   /**
-   * Drops workspace `id` for good (decisions 252, 300, 314): its loop stops without saving, a
-   * deleted one's audit log goes, an active one moves to the most recently opened remaining
-   * workspace (none remaining: the empty state, decision 319), then the entry leaves the
-   * directory and the notice shows. Queued with the switches; a second drop of the same id does
-   * nothing.
+   * Drops workspace `id` for good: its loop stops without saving, a deleted one's audit log goes,
+   * and an active one gives way to the most recently opened remaining workspace, or to the empty
+   * state. A second drop of the same id does nothing.
    */
   const drop = (id: WorkspaceId, kind: "deleted" | "lost"): Promise<void> => {
     if (dropped.has(id)) return Promise.resolve();
@@ -466,8 +458,8 @@ export async function bootWorkspaces(
 
   const followsAccess = directory.tenants !== undefined;
   /**
-   * A listing from the directory: set, and every loaded workspace it no longer holds dropped; in
-   * the empty state (decision 319) the most recently opened listed one opens.
+   * A listing from the directory: every loaded workspace it no longer holds is dropped; in the
+   * empty state the most recently opened listed one opens.
    */
   const applyListing = (list: readonly WorkspaceEntry[]) => {
     const kept = list.filter((e) => !dropped.has(e.id));
@@ -483,7 +475,7 @@ export async function bootWorkspaces(
     for (const id of [...slices.keys()]) if (!ids.has(id)) void drop(id, "lost");
   };
 
-  /** The tenant switch (decision 313), inside the queue. */
+  /** The tenant switch, inside the queue. */
   const openTenantNow = async (id: TenantId): Promise<true | Refusal> => {
     const state = root.getState();
     if (!state.tenants.some((t) => t.id === id)) return NOT_MEMBER;
@@ -534,7 +526,6 @@ export async function bootWorkspaces(
     activated(target, at);
     return true;
   };
-  /** The tenant switch (decision 313); queued with the workspace switches. */
   const openTenant = (id: TenantId): Promise<true | Refusal> => queued(() => openTenantNow(id));
 
   const lifecycle: WorkspaceLifecycle = {
@@ -678,8 +669,8 @@ export async function bootWorkspaces(
     root.dispatch({ type: "deviceSet", device: prefs });
   });
   /**
-   * A listing is the directory's tenant's. During a tenant switch (decision 313) that is not the
-   * active one yet: the listing waits for the switch and applies only when the switch landed there.
+   * A listing is the directory's tenant's. During a tenant switch that is not the active one yet:
+   * the listing waits for the switch and applies only when the switch landed there.
    */
   const offListing = directory.subscribe?.((list) => {
     const tenantId = directory.tenant?.() ?? root.getState().activeTenant;
@@ -700,7 +691,7 @@ export async function bootWorkspaces(
       if (done === true && activeTenant !== LOCAL_TENANT.id) notifyDropped("lost");
     });
   });
-  /** Every loaded slice whose adapter reports `gone` (decision 314) is dropped. */
+  /** Drops every loaded slice whose adapter reports `gone`. */
   const watchGone = () => {
     for (const slice of slices.values()) {
       const gone = slice.raw.getState().sync?.gone;
@@ -724,10 +715,9 @@ export async function bootWorkspaces(
   };
 
   /**
-   * A share link in whichever listed workspace it points to (spec 06-persistence-sync §9.3,
-   * decision 108): redeemed by the active workspace's adapter; one of another workspace re-lists,
-   * opens it (a registry call) and is redeemed there, so its cards are read again with the link's
-   * role.
+   * Redeems a share link in whichever listed workspace it points to (spec 06-persistence-sync
+   * §9.3): first by the active workspace's adapter; a link of another workspace opens that one and
+   * is redeemed there again, so its cards are read with the link's role.
    */
   const redeem = async (token: string): Promise<LinkRedemption> => {
     const share = storage.get().workspace.share;
@@ -746,10 +736,8 @@ export async function bootWorkspaces(
   };
 
   /**
-   * An exported tree as a new workspace (spec 06-persistence-sync §3, decision 108): created with
-   * the tree's root type (decision 298), loaded, replaced by the tree with the UI state an import
-   * starts with (card ids kept: unique per workspace), stored through its adapter's import, then
-   * opened.
+   * An exported tree as a new workspace, opened: created with the tree's root type, then its
+   * content replaced by the tree (card ids kept, as they are unique per workspace).
    */
   const importAsNew = async (tree: CardNode): Promise<void> => {
     const entry = await directory.create({ title: tree.title, rootType: tree.type });

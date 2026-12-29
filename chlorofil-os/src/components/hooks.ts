@@ -31,9 +31,9 @@ export function useValueChange<T>(value: T, onChange: (previous: T) => void): vo
 }
 
 /**
- * Card move motion inside the element of `ref` while it is mounted (decision 190,
- * shell-common/cardMotion.ts), following the element when it mounts later or changes; `scope` is
- * what a change of is not a move (default: the element's `data-chlorofil-card`).
+ * Card move motion inside the element of `ref` while it is mounted, following the element when it
+ * mounts later or changes; a change of `scope` (default: the element's `data-chlorofil-card`) is
+ * not a move.
  */
 export function useCardMotion(ref: RefObject<HTMLElement>, scope?: string): void {
   const latest = useLatest(scope);
@@ -55,9 +55,8 @@ export function useCardMotion(ref: RefObject<HTMLElement>, scope?: string): void
 }
 
 /**
- * Holds the exit copy of the tile in `ref` when it unmounts (decision 197,
- * shell-common/cardMotion.ts `holdExit`): a layout-effect cleanup runs before React removes the
- * element and before its views unmount, so the copy shows the tile as it was.
+ * Holds the exit copy of the tile in `ref` when it unmounts: a layout-effect cleanup runs before
+ * React removes the element and before its views unmount, so the copy shows the tile as it was.
  */
 export function useExitCopy(ref: RefObject<HTMLElement>): void {
   useLayoutEffect(() => {
@@ -101,7 +100,7 @@ export function usePointerDownOutside(
   }, [active, latest]);
 }
 
-/** A card's editable title, bound for `ui.card.beginRename` while it is mounted (thumbnail, H1). */
+/** A card's editable title, bound for `ui.card.beginRename` while it is mounted. */
 export function useTitleBinding(actions: CardActions, id: CardId): RefObject<EditableTextHandle> {
   const titleRef = useRef<EditableTextHandle>(null);
   useEffect(() => actions.bindTitle(id, () => titleRef.current), [actions, id]);

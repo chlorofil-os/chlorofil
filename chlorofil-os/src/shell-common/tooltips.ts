@@ -1,16 +1,13 @@
 /**
- * The shells' themed tooltip layer (spec 05-shell §6.4, decision 195), framework-free: one per
- * page, for every element with `data-chlorofil-tip` (`TIP_ATTR`) in the document or any open
- * shadow root — shell chrome and card views of any framework alike. Hover shows it after
- * `SHOW_MS` (at once while another just closed), keyboard focus at once; leaving, blur, a pointer
- * press, Escape, a scroll or a wheel hides it, and a press or Escape keeps it hidden on that
- * element until another is hovered or focused. Hover follows `pointermove` and keyboard focus
- * `keyup` (both composed, without a `relatedTarget`), since `pointerover` and `focusin` between two
- * elements of one shadow tree never reach the document. It is a manual popover with
- * `role="tooltip"`, anchored under its element (`anchorMenu`) when both are in one tree, else
- * placed under it by coordinates (`placeUnder`); in one tree the element's `aria-describedby` names
- * it while shown, unless the text is already the element's `aria-label`. An element whose menu is
- * open (`aria-expanded="true"`) shows none. Both shells install it.
+ * The shells' themed tooltip layer (spec 05-shell §6.4): one per page, for every element with
+ * `data-chlorofil-tip` in the document or any open shadow root. A press or Escape keeps it hidden
+ * on that element until another is hovered or focused.
+ *
+ * Hover follows `pointermove` and keyboard focus `keyup` (both composed, without a
+ * `relatedTarget`), since `pointerover` and `focusin` between two elements of one shadow tree never
+ * reach the document. The tooltip is anchored under its element when both are in one tree, else
+ * placed by coordinates; in one tree the element's `aria-describedby` names it while shown, unless
+ * the text is already its `aria-label`.
  */
 import { TIP_ATTR } from "@/core";
 import { listen } from "@/lib/dom";
@@ -38,8 +35,8 @@ let installed: { hosts: TooltipHost[]; stop: () => void } | null = null;
 
 /**
  * Installs the page's tooltip layer, or adds `options` as one more host of the installed one (the
- * earliest host still in the document draws). Returns the function that removes the host; the
- * last one removes the layer.
+ * earliest host still in the document draws). Returns the function that removes the host; the last
+ * one removes the layer.
  */
 export function installTooltips(options: TooltipHost): () => void {
   const entry = { ...options };

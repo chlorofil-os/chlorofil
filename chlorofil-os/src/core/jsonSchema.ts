@@ -1,8 +1,8 @@
 /**
  * JSON values and the JSON Schema subset validator (spec 07-commands §10). Own implementation, no
- * library: tool schemas are small and flat. Dialect: 2020-12 keywords only. A schema using any
- * other keyword (including `$ref`) is rejected when a tool registers (`checkSchema`), so a schema
- * never promises a check this validator does not make.
+ * library: tool schemas are small and flat. 2020-12 keywords only; a schema using any other keyword
+ * (including `$ref`) is rejected when a tool registers, so a schema never promises a check this
+ * validator does not make.
  */
 
 export type JsonPrimitive = string | number | boolean | null;
@@ -40,7 +40,7 @@ export interface JsonSchema {
   readonly default?: JsonValue;
 }
 
-/** A tool's input schema: an object at the top level (spec 07-commands §2). */
+/** A tool's input schema: an object at the top level. */
 export type ObjectSchema = JsonSchema & {
   readonly type: "object";
   readonly properties: Readonly<Record<string, JsonSchema>>;
@@ -51,10 +51,6 @@ export interface SchemaError {
   readonly pointer: string;
   readonly message: string;
 }
-
-/* -------------------------------------------------------------------------- */
-/* Static type of a schema                                                    */
-/* -------------------------------------------------------------------------- */
 
 type TypeOfName<T> = T extends "string"
   ? string
@@ -78,8 +74,7 @@ type ObjectFrom<P, R> = {
 
 /**
  * The TypeScript type a value has once it passed `conforms(schema, value)`. Covers the keywords
- * that shape a value (`const`, `enum`, `oneOf`, `type`, `properties` + `required`, `items`);
- * the rest only narrow within that type.
+ * that shape a value; the rest only narrow within that type.
  */
 export type FromSchema<S> = S extends { readonly const: infer C }
   ? C
@@ -96,10 +91,6 @@ export type FromSchema<S> = S extends { readonly const: infer C }
               ? TypeOfName<U>
               : TypeOfName<T>
             : JsonValue;
-
-/* -------------------------------------------------------------------------- */
-/* Registration check                                                         */
-/* -------------------------------------------------------------------------- */
 
 const ONE_OF_BRANCH_KEYWORDS = new Set<string>(["const", "type", "description", "title"]);
 const TYPES = new Set<string>([
@@ -135,9 +126,6 @@ const string: KeywordCheck = (v, at) => problem(isString(v), `${at} must be a st
 const boolean: KeywordCheck = (v, at) => problem(isBoolean(v), `${at} must be a boolean`);
 const json: KeywordCheck = (v, at) => problem(isJsonValue(v), `${at} must be a JSON value`);
 
-/**
- * The 2020-12 subset (spec 07-commands §10): every supported keyword and the check of its value.
- */
 const KEYWORDS: Readonly<Record<string, KeywordCheck>> = {
   type: (v, at) => {
     const names: readonly unknown[] = Array.isArray(v) ? v : [v];
@@ -192,10 +180,8 @@ const KEYWORDS: Readonly<Record<string, KeywordCheck>> = {
 };
 
 /**
- * Problems with a schema itself: keywords outside the subset, keyword values of the wrong kind
- * (e.g. a non-boolean `additionalProperties`, a negative `minLength`), `oneOf` branches other than
- * `const` / `type`, unknown types or formats, patterns that do not compile. Empty = usable.
- * Takes `unknown` because a schema may come from untyped code (plugins, the console).
+ * Problems with a schema itself; empty = usable. Takes `unknown` because a schema may come from
+ * untyped code (plugins, the console).
  */
 export function checkSchema(schema: unknown, at = "#"): string[] {
   if (!isPlainObject(schema)) return [`${at} is not an object`];
@@ -205,7 +191,7 @@ export function checkSchema(schema: unknown, at = "#"): string[] {
   });
 }
 
-/** The value kinds a runtime field takes (spec 02-card-types §2.6, 03-views §3.4). */
+/** The value kinds a runtime field takes. */
 export type FieldKind = "string" | "number" | "integer" | "boolean";
 
 /** One runtime field of a field schema, as forms and table columns render it. */
@@ -223,10 +209,9 @@ export interface FieldDef {
 const FIELD_KINDS: ReadonlySet<string> = new Set(["string", "number", "integer", "boolean"]);
 
 /**
- * Problems with a runtime field schema (spec 02-card-types §2.6, decision 166): it must be a schema
- * of the subset (`checkSchema`) of `type: "object"` with `properties`, each property one primitive
- * `type` (string, number, integer, boolean), optionally with an `enum` of that type. Empty =
- * usable. A schema from `fieldsFor` is checked when read, since it may depend on data.
+ * Problems with a runtime field schema (spec 02-card-types §2.6): an object schema whose properties
+ * each have one primitive `type`. Empty = usable. A schema from `fieldsFor` is checked when read,
+ * since it may depend on data.
  */
 export function fieldSchemaProblems(schema: unknown): string[] {
   const problems = checkSchema(schema);
@@ -248,7 +233,7 @@ export function fieldSchemaProblems(schema: unknown): string[] {
   });
 }
 
-/** The fields of a usable field schema (`fieldSchemaProblems` empty), in property order. */
+/** The fields of a usable field schema, in property order. */
 export function fieldsOfSchema(schema: ObjectSchema): FieldDef[] {
   const required = new Set(schema.required ?? []);
   return Object.entries(schema.properties).flatMap(([name, sub]): FieldDef[] => {
@@ -271,15 +256,11 @@ export function fieldsOfSchema(schema: ObjectSchema): FieldDef[] {
   });
 }
 
-/* -------------------------------------------------------------------------- */
-/* Validation                                                                 */
-/* -------------------------------------------------------------------------- */
-
 const MAX_ERRORS = 5;
 
 /**
- * Validates `value` against `schema`; pushes at most 5 errors into `errors`. A type guard, so a
- * caller that passed gets the schema's static type without a cast.
+ * Pushes at most 5 errors into `errors`. A type guard, so a caller that passed gets the schema's
+ * static type without a cast.
  */
 export function conforms<S extends JsonSchema>(
   schema: S,
@@ -291,7 +272,6 @@ export function conforms<S extends JsonSchema>(
   return errors.length === before;
 }
 
-/** The first 5 errors of `value` against `schema`; empty when it conforms. */
 export function validate(schema: JsonSchema, value: unknown): SchemaError[] {
   const errors: SchemaError[] = [];
   check(schema, value, "", errors);
@@ -372,8 +352,8 @@ function checkArray(
 }
 
 /**
- * Own properties only: `required: ["toString"]` must not pass on `{}`, nor `constructor` count
- * as declared under `additionalProperties: false`.
+ * Own properties only: `required: ["toString"]` must not pass on `{}`, nor `constructor` count as
+ * declared under `additionalProperties: false`.
  */
 function checkObject(
   schema: JsonSchema,
@@ -415,22 +395,17 @@ function hasType(value: unknown, type: SchemaType): boolean {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* Helpers                                                                    */
-/* -------------------------------------------------------------------------- */
-
 export function isPlainObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** `value[key]` when `value` is a plain object and that field is a string, else undefined. */
 export function stringProp(value: unknown, key: string): string | undefined {
   if (!isPlainObject(value)) return undefined;
   const field = value[key];
   return typeof field === "string" ? field : undefined;
 }
 
-/** `text` as JSON; undefined when it is not. */
+/** Undefined when `text` is not JSON. */
 export function parseJson(text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
@@ -459,7 +434,7 @@ export function mapJson(value: unknown, replace: (part: unknown) => unknown): un
   return out ?? value;
 }
 
-/** Structural equality of JSON values (key order ignored). */
+/** Key order is ignored. */
 export function jsonEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (Array.isArray(a) && Array.isArray(b)) {
@@ -475,7 +450,7 @@ export function jsonEqual(a: unknown, b: unknown): boolean {
   return false;
 }
 
-/** Narrows parsed or console-supplied data to a JSON value (no functions, `undefined`, NaN…). */
+/** Not JSON: functions, `undefined`, NaN… */
 export function isJsonValue(value: unknown): value is JsonValue {
   if (value === null || typeof value === "string" || typeof value === "boolean") return true;
   if (typeof value === "number") return Number.isFinite(value);

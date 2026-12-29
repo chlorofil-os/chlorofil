@@ -1,4 +1,3 @@
-/** The Lit shell's card-menu entry points (spec 05-shell §3), as an element directive. */
 import { noChange } from "lit";
 import { type ElementPart, type PartInfo, PartType } from "lit/directive.js";
 import { AsyncDirective, directive } from "lit/async-directive.js";
@@ -66,7 +65,8 @@ class CardMenuTriggersDirective extends AsyncDirective {
 }
 
 /**
- * `cardMenuTriggers(shell, id, only?)` on the element whose card menu it opens, by every entry
- * point; `only: "contextmenu"` keeps to the right-click (a title bar).
+ * `cardMenuTriggers(shell, id, only?)`: opens a card's menu from right-click, keyboard and
+ * long-press (spec 05-shell §3). `only: "contextmenu"` attaches the right-click alone (a title
+ * bar).
  */
 export const cardMenuTriggers = directive(CardMenuTriggersDirective);

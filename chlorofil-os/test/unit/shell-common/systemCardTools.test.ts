@@ -14,11 +14,9 @@ import {
 } from "@/core/model";
 import { registerCardType } from "@/core/registry";
 import { registerSystemCardTools } from "@/shell-common/tools/systemCardTools";
-import { build, harness, registerTestTypes } from "../core/fixtures";
+import { build, harness, registerTestTypes, VIEW } from "../core/fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 registerCardType({
   type: ACTIVITY_TYPE,

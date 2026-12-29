@@ -1,15 +1,11 @@
 /**
- * `<ChlorofilWorkspace>` for Vue 3 (decision 222; spec 09-architecture §5.5): the Web
- * Components shell (`<chlorofil-workspace>`, §5.2) as a Vue component. Its props are the element's
- * inputs in camelCase (wrappers/workspace.ts): the properties bound as DOM properties, the rest as
- * the element's attributes, all on the element before it is inserted, so it starts once with them;
- * a prop that changes identity is set again (a property restarts the shell, `workspace-id` only
- * switches). The element's outbound events and `error` are emitted as `focus-change`,
- * `theme-change`, `save-error`, `sync-status`, `tool-called`, `workspace-change` and `error`, each
- * with the event's `detail`. `class`, `style` and other attributes fall through to the element.
- * Exposes `element()` (the `<chlorofil-workspace>`, with its read-only `store` and `commands`),
- * `focusCard(id)` and `hold(reason)`. The host registers the card types (`registerBuiltInCardTypes`
- * from `@chlorofil-os/elements`, its own) before mounting it, or passes them as `registry`.
+ * `<ChlorofilWorkspace>` for Vue 3 (spec 09-architecture §5.5): the Web Components shell as a Vue
+ * component. Its props are the element's inputs in camelCase, all on the element before it is
+ * inserted, so it starts once with them; a changed property restarts the shell, `workspace-id` only
+ * switches. The element's outbound events and `error` are emitted as `focus-change`, `error`, …,
+ * each with the event's `detail`. `class`, `style` and other attributes fall through to the
+ * element. The host registers the card types (`registerBuiltInCardTypes` from
+ * `@chlorofil-os/elements`, its own) before mounting it, or passes them as `registry`.
  */
 import { defineComponent, h, type PropType, shallowRef } from "vue";
 import type {
@@ -45,16 +41,16 @@ export type {
   WorkspaceRouting,
 } from "./workspace";
 
-/** True for an event that carries a `detail` (the emits' runtime check). */
+/** The emits' runtime check. */
 const hasDetail = (detail: unknown): boolean => detail !== undefined && detail !== null;
 
 /** What `<ChlorofilWorkspace>` exposes through a template ref. */
 export interface ChlorofilWorkspaceExposed {
-  /** The `<chlorofil-workspace>` element; null before mount. */
+  /** Null before mount. */
   element(): WorkspaceElement | null;
-  /** `workspace.nav.focus` on card `id` (the element's `focusCard`). */
+  /** `workspace.nav.focus` on card `id`. */
   focusCard(id: string): void;
-  /** A page hold (spec 05-shell §1.5); undefined before mount. */
+  /** A page hold; undefined before mount. */
   hold(reason: string): PageHold | undefined;
 }
 

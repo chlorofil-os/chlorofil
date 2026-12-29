@@ -9,10 +9,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { writeProblem } from "@/core/access";
-import { createAuditLog, parseAuditLog } from "@/core/audit";
+import { parseAuditLog } from "@/core/audit";
 import { callerKind, PROVISION_TOOLS, visibleTo, withOwnCard } from "@/core/callerPolicy";
 import type { Caller, ToolEnv } from "@/core/commandTypes";
-import { createCommandRegistry } from "@/core/commands";
 import { contextBuilderFor } from "@/core/context";
 import { isPlainObject, type JsonValue } from "@/core/jsonSchema";
 import { hiddenPaths, stripPaths } from "@/core/privatePaths";
@@ -20,15 +19,11 @@ import { isRefusal } from "@/core/refusal";
 import { ROOT_ID, SAVED_STATUS } from "@/core/model";
 import { registerCardType } from "@/core/registry";
 import { selectLocked, selectSummary } from "@/core/selectors";
-import { createStore } from "@/core/store";
 import { CARD_ID, DESTRUCTIVE, MUTATING, READ_ONLY } from "@/core/tools/common";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
 import { reducer } from "@/core/workspace";
-import { apply, build, card, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, card, registerTestTypes, STAMP, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 /**
  * The `vault` test type: `/secret` is private; locked while its data shows a `secret` or `shut`,
@@ -61,19 +56,7 @@ interface Seen {
  * A registry over cards `a` (with child `a1`) and `b`, the workspace tools and the stub provisions.
  */
 function setup() {
-  const store = createStore(reducer, build(["a", ROOT_ID], ["a1", "a"], ["b", ROOT_ID]));
-  const audit = createAuditLog();
-  const registry = createCommandRegistry(store, { audit });
-  registerWorkspaceTools(registry, {
-    audit,
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
-  });
+  const { store, registry } = harness(build(["a", ROOT_ID], ["a1", "a"], ["b", ROOT_ID]));
   const seen: Seen[] = [];
   const record = (tool: string, args: unknown, env: ToolEnv) => {
     seen.push({ tool, args, caller: env.caller, scope: env.scope });

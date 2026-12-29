@@ -1,10 +1,8 @@
 /**
- * The built-in `approvals` type (spec 02-card-types §4, decision 265, 273): lists pre-approved
- * `<CallerKind>:<tool>` entries (Host policy, This session, Always) and lets the user revoke
- * session and persistent approvals, then shows the permission table (spec 07-commands §4.3): every
- * tool by group, what each non-`ui` caller may do with it, and grant buttons. One singleton card under the root, opened by the workspace
- * menu's "Tool approvals" (`ui.approvals.open`); Plus and the query type picker never offer it.
- * Framework-free, on the `shortcuts.ts` pattern.
+ * The built-in `approvals` type (spec 02-card-types §4): a system card, opened by the workspace
+ * menu's "Tool approvals", that lists the pre-approved `<CallerKind>:<tool>` entries, revokes
+ * session and persistent ones, and shows the permission table (spec 07-commands §4.3) with grant
+ * buttons.
  */
 import {
   AGENT_CALLERS,
@@ -26,7 +24,6 @@ import { DEFAULT_SHELL_STRINGS, type ShellStrings, typeNameOf } from "@/shell-co
 import type { WordedViews } from "@/shell-common/wordedViews";
 import { drawnView, type NoData, oncePerStrings, systemCard } from "./drawn";
 
-/** Tile body: names the tool approvals card. */
 const approvalsThumbnail = (strings: ShellStrings) =>
   drawnView<ThumbnailContext>(
     () => "",
@@ -39,7 +36,7 @@ const approvalsThumbnail = (strings: ShellStrings) =>
     }),
   );
 
-/** Renders one approval group (`policy`, `session`, or `always`) with optional Revoke buttons. */
+/** One approval group; Revoke buttons only with `onRevoke`. */
 function approvalSection(
   scope: "policy" | "session" | "always",
   heading: string,
@@ -83,13 +80,13 @@ function approvalSection(
   );
 }
 
-/** What the permission table shows: one caller or all four, and whether read-only rows hide. */
+/** What the permission table shows: one caller or all, and whether read-only rows hide. */
 interface PermissionFilter {
   readonly caller: AgentCaller | "all";
   readonly changesOnly: boolean;
 }
 
-/** Cell text colour by state: allowed in the success token, stored approvals in info, the rest plain. */
+/** Cell text colour by state. */
 const STATE_CLASS: Readonly<Record<ToolPermissionCell["state"], string>> = {
   hidden: "text-muted-foreground",
   runs: "text-chlorofil-success",
@@ -101,7 +98,7 @@ const STATE_CLASS: Readonly<Record<ToolPermissionCell["state"], string>> = {
   always: "text-chlorofil-info",
 };
 
-/** A group's heading: a named group, or a card type's own actions under its type name. */
+/** A named group, or a card type's own actions under its type name. */
 function groupHeading(strings: ShellStrings, group: string): string {
   if (group.startsWith("type:")) return typeNameOf(strings, group.slice("type:".length));
   const named = strings.permissionsGroups as Readonly<Record<string, string>>;
@@ -120,7 +117,7 @@ function callerSummary(
   return template.replace("{total}", String(cells.length)).replace("{asked}", String(asked));
 }
 
-/** One cell: the state with its hint, and grant or ask-again buttons where the user can store one. */
+/** The state with its hint, and grant or ask-again buttons where the user can store one. */
 function permissionCell(
   strings: ShellStrings,
   row: ToolPermissionRow,
@@ -167,10 +164,7 @@ function permissionCell(
   );
 }
 
-/**
- * The permission table (spec 07-commands §4.3, decision 273): rows from `ui.toolPermissions.list`
- * in their groups, label first with the tool name under it, one column per shown caller.
- */
+/** Rows in their groups, one column per shown caller. */
 function permissionTable(
   strings: ShellStrings,
   rows: readonly ToolPermissionRow[],
@@ -258,7 +252,6 @@ function permissionTable(
   );
 }
 
-/** The table's heading, intro, caller filter and the shown caller's summary. */
 function permissionControls(
   strings: ShellStrings,
   rows: readonly ToolPermissionRow[],
@@ -317,9 +310,8 @@ function permissionControls(
 }
 
 /**
- * Full view: calls `ui.toolApprovals.list` and `ui.toolPermissions.list` via `ctx.approvals` on
- * mount, on `ctx` updates and after a grant or revoke; groups approvals into Host policy, This
- * session and Always, then the permission table with its view-local caller filter.
+ * Full view: reads both lists again on every `ctx` update and after a grant or revoke; the table's
+ * filter is view-local.
  */
 const approvalsFull = (strings: ShellStrings): CardView<FullContext<NoData>> => ({
   mount(container, first) {
@@ -397,7 +389,6 @@ const approvalsViews: WordedViews<NoData> = oncePerStrings((strings) => ({
   full: approvalsFull(strings),
 }));
 
-/** The card of the tool calls approved on this device. */
 export const approvalsType = systemCard(
   {
     type: APPROVALS_TYPE,

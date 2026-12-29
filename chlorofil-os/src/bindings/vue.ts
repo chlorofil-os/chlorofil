@@ -1,11 +1,7 @@
 /**
- * Vue 3 binding for the core store (spec 09-architecture §4), for a Vue host app or shell: a
- * `shallowRef` kept in step with `sel` (core `watch`: only changed values) and unsubscribed when
- * the calling effect scope (a component's `setup`) is disposed. Card views do not use it; they get
- * `ctx` (spec 03-views §1 rule 9). The `useController*` composables bind any headless shell
- * controller (core `SnapshotSource`, plan decisions 222, 229, 231) the same way: one generic
- * binding, not one per controller. Each one must be called inside an effect scope and lets go when
- * that scope is disposed.
+ * Vue 3 binding for the core store and any headless shell controller (spec 09-architecture §4), for
+ * a Vue host app or shell; card views get `ctx` instead. Each composable must be called inside an
+ * effect scope (a component's `setup`) and lets go when that scope is disposed.
  */
 import {
   getCurrentInstance,
@@ -25,7 +21,7 @@ import {
   type WorkspaceStore,
 } from "@/core";
 
-/** `sel` must be a memoised core selector (spec 01-model §2). Call it inside an effect scope. */
+/** `sel` must be a memoised core selector. */
 export function useWorkspace<T>(
   store: WorkspaceStore,
   sel: (state: WorkspaceState) => T,
@@ -39,7 +35,7 @@ export function useWorkspace<T>(
   return value;
 }
 
-/** A controller's snapshot (core `SnapshotSource`) as a `shallowRef`, set on every change. */
+/** A controller's snapshot as a `shallowRef`, set on every change. */
 export function useControllerSnapshot<S>(source: SnapshotSource<S>): Readonly<ShallowRef<S>> {
   const value = shallowRef(source.snapshot()) as ShallowRef<S>;
   onScopeDispose(
@@ -51,8 +47,7 @@ export function useControllerSnapshot<S>(source: SnapshotSource<S>): Readonly<Sh
 }
 
 /**
- * A slice of a controller's snapshot as a `shallowRef`, set only when the slice changes (by
- * `===`); `select` must return a primitive or a cached object.
+ * Set only when the slice changes (by `===`); `select` must return a primitive or a cached object.
  */
 export function useControllerSelect<S, U>(
   source: SnapshotSource<S>,
@@ -69,15 +64,14 @@ export function useControllerSelect<S, U>(
 
 /** When `useControllerStart` starts its controller again. */
 export interface ControllerStartOptions {
-  /** A ref or getter whose change stops and starts the started controller again (default: none). */
+  /** A ref or getter whose change restarts the started controller. */
   readonly restartOn?: WatchSource<unknown>;
 }
 
 /**
- * Starts `source` (its store watches, tools, timers) and stops it when the calling scope is
- * disposed (a component's unmount). In a component's `setup` it starts on mount, so a server
- * render starts nothing; in a bare effect scope at once. A change of `restartOn` while it runs
- * stops and starts it again, before the component's next render.
+ * Starts `source` and stops it when the calling scope is disposed. In a component's `setup` it
+ * starts on mount, so a server render starts nothing; in a bare effect scope at once. A change of
+ * `restartOn` restarts it before the component's next render.
  */
 export function useControllerStart(
   source: StartableSource<unknown>,
@@ -102,10 +96,9 @@ export function useControllerStart(
 }
 
 /**
- * Calls `onChange(next, previous)` when `select(snapshot)` changes (by `===`) while the calling
- * scope lives, without touching reactive state: for imperative work on the page (painting an
- * overlay, capturing an exit image) that must run with the change, before Vue renders it. Not
- * called for the slice at the call.
+ * Calls `onChange` when `select(snapshot)` changes (by `===`) while the calling scope lives,
+ * without touching reactive state: for imperative work on the page (painting an overlay, capturing
+ * an exit image) that must run before Vue renders the change. Not called for the slice at the call.
  */
 export function useControllerWatch<S, U>(
   source: SnapshotSource<S>,

@@ -1,18 +1,16 @@
 /**
- * The card URLs of spec 05-shell §2.5 as data (decision 107): `#/` and `#/c/<id>`, and with
- * more than one workspace `#/w/<ws>` and `#/w/<ws>/c/<id>`. Pure: core/browser/history.ts keeps
- * the URL in step with them.
+ * The card URLs of spec 05-shell §2.5 as data: `#/` and `#/c/<id>`, and with more than one
+ * workspace `#/w/<ws>` and `#/w/<ws>/c/<id>`. Pure.
  */
 import { type CardId, ROOT_ID, type WorkspaceId } from "./model";
 
-/** The hash of card `id`; with `workspaceId`, the multi-workspace form. */
+/** With `workspaceId`, the multi-workspace form. */
 export function hashFor(id: CardId, workspaceId?: WorkspaceId): string {
   const card = id === ROOT_ID ? "" : `/c/${encodeURIComponent(id)}`;
   if (workspaceId !== undefined) return `#/w/${encodeURIComponent(workspaceId)}${card}`;
   return card === "" ? "#/" : `#${card}`;
 }
 
-/** A card URL's parts: the card, and the workspace when the hash names one. */
 interface CardTarget {
   readonly cardId: CardId;
   readonly workspaceId?: WorkspaceId;
@@ -26,7 +24,7 @@ const decode = (part: string): string | undefined => {
   }
 };
 
-/** The card URL a hash names; undefined when it is none (a bad escape, an unknown path). */
+/** Undefined when `hash` is no card URL (a bad escape, an unknown path). */
 export function parseCardHash(hash: string): CardTarget | undefined {
   if (hash === "" || hash === "#" || hash === "#/") return { cardId: ROOT_ID };
   const match = /^#(?:\/w\/([^/?#]+))?(?:\/c\/([^/?#]+))?$/.exec(hash);
@@ -40,11 +38,9 @@ export function parseCardHash(hash: string): CardTarget | undefined {
 }
 
 /**
- * What a card hash asks for: `here`, card `cardId` of the active workspace (its canonical hash
- * `hash`); `open`, another listed workspace first; `unknownWorkspace` (focus stays in the active
- * one, "Workspace not found"); `invalid`, no card URL ("Card not found"). Without `workspaces`
- * (one workspace) a `#/w/` hash is invalid; with it, `#/` and `#/c/<id>` mean the active (the
- * last active) workspace and are rewritten to its form.
+ * What a card hash asks for: `here`, card `cardId` of the active workspace, `hash` its canonical
+ * form; `open`, another listed workspace first; `unknownWorkspace`, one that is not listed;
+ * `invalid`, no card URL.
  */
 type CardRoute =
   | { readonly kind: "here"; readonly cardId: CardId; readonly hash: string }
@@ -52,7 +48,10 @@ type CardRoute =
   | { readonly kind: "unknownWorkspace" }
   | { readonly kind: "invalid" };
 
-/** The route of `hash`; `workspaces` the active workspace and which ids are listed. */
+/**
+ * Without `workspaces` (one workspace) a `#/w/` hash is invalid; with it, `#/` and `#/c/<id>` mean
+ * the active workspace.
+ */
 export function routeOf(
   hash: string,
   workspaces?: { readonly active: WorkspaceId; readonly known: (id: WorkspaceId) => boolean },

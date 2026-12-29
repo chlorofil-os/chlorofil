@@ -1,14 +1,8 @@
 <script lang="ts">
   /**
-   * A child's row in a thumbnail's child preview (decision 189), as the React shell's `ListRow`
-   * and `TableRow` of `CardPreview`: `list`, the type icon, title, summary badge and, with
-   * `chrome.openGlyph` (decision 208), the Open mark, all one Open button; `table`, a `<tr>` whose
-   * title cell's Open button covers the row, then the type's name and the last change. The Open
-   * button behaves as the child's icon cell: named "Open <number> <title> <badge>",
-   * `aria-disabled` with Open's refusal, the card menu's entry points. The row is a drop target
-   * whose top and bottom edges reorder and whose middle nests, and while the card may move or copy
-   * a drag source (spec 03-views §4, drag.svelte.ts `useTileDrag` on the `y` axis); the docked
-   * card's row is a target only.
+   * A child's row in a thumbnail's child preview: one Open button, or as a `table` row a `<tr>`
+   * whose title cell's Open button covers the row. The row is a drop target whose top and bottom
+   * edges reorder and whose middle nests, and a drag source while the card may move or copy.
    */
   import { cn } from "@/lib/cn";
   import { type ChildIcon, openChild } from "@/shell-common/childIcons";

@@ -1,4 +1,3 @@
-/** The dock's size handle. */
 import { DOCK_HEIGHT, DOCK_WIDTH, type DockPosition } from "@/core";
 import type { Stop } from "./controller";
 import type { DockController } from "./dockController";

@@ -13,12 +13,9 @@ import { useControllerSnapshot } from "@/bindings/react";
 const MANUAL_POPOVER: Readonly<Record<string, string>> = { popover: "manual" };
 
 /**
- * The toast stack (spec 05-shell §5), drawn from the toasts' controller
- * (shell-common/toastController.ts): the store's notices, newest last, in a polite live region (an
- * error toast is `role="alert"`), each with its text, its action (`aria-disabled` while its tool
- * refuses, so an Undo whose change is no longer the newest is off) and Dismiss; hover and focus
- * pause its clear timer. A manual popover that joins the open modal dialog (`joinModals`,
- * decision 196), so a toast stays usable over it; its own wrapper keeps the moved stack out of
+ * The toast stack (spec 05-shell §5), newest last, in a polite live region; an error toast is
+ * `role="alert"`. Hover and focus pause a toast's clear timer. A manual popover that joins the open
+ * modal dialog, so a toast stays usable over it; its own wrapper keeps the moved stack out of
  * React's sibling bookkeeping.
  */
 export function ToastStack({

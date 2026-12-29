@@ -1,8 +1,7 @@
 /**
  * The quick switcher and command palette of the Web Components shell (spec 05-shell §2.7, §7): a
- * native modal `<dialog>` with a combobox and a listbox (WAI-ARIA APG) that draws the switcher
- * controller's snapshot. Keys inside stop at the dialog, so the shell's key controller never acts
- * behind it.
+ * native modal `<dialog>` with a combobox and a listbox (WAI-ARIA APG). Keys inside stop at the
+ * dialog, so the shell's key controller never acts behind it.
  */
 import type { WorkspaceStore } from "@/core";
 import { cn } from "@/lib/cn";
@@ -30,16 +29,14 @@ import { textButton } from "@/shell-common/dialog";
 import { h, iconElement, type IconResolver, summaryBadgeElement } from "@/shell-common/dom";
 import { landZooms } from "@/shell-common/zoomTransition";
 
-/** What the switcher's dialog draws with. */
 interface SwitcherSources {
   readonly store: WorkspaceStore;
   readonly strings: ShellStrings;
   readonly iconResolver: IconResolver | undefined;
-  /** Keyboard focus to the stage card's H1. */
   readonly focusStage: () => void;
 }
 
-/** The element that has keyboard focus, inside open shadow roots too. */
+/** Inside open shadow roots too. */
 function deepActive(): Element | null {
   let el = document.activeElement;
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
@@ -51,10 +48,9 @@ const marked = ([before, match, after]: Marked): (Node | string)[] =>
   match ? [before, h("span", { class: "font-semibold" }, match), after] : [before];
 
 /**
- * The switcher of `controller` in `host` (the shell's frame): a dialog built each time the
- * controller opens and removed when it closes, redrawn from every snapshot in between; a zoom still
- * waiting for its capture lands as it opens, so its commands are the new card's. Returns the
- * dispose.
+ * A dialog built each time the controller opens and removed when it closes, redrawn from every
+ * snapshot in between; a zoom still waiting for its capture lands as it opens, so its commands are
+ * the new card's. Returns the dispose.
  */
 export function switcherPart(
   host: Element,
@@ -98,10 +94,9 @@ export function switcherPart(
 }
 
 /**
- * One open switcher's dialog, drawn from `first`: `draw` redraws it from a later snapshot,
- * `shown` runs once it is in the page (modal, the input focused), `remove` takes it out.
- * `restore` is what had keyboard focus, which a dismissal returns it to. `drawn` is the form as
- * last drawn: its command, and its error while the form still shows it.
+ * One open switcher's dialog, drawn from `first`; `shown` runs once it is in the page. `restore` is
+ * what had keyboard focus, which a dismissal returns it to. `drawn` is the form as last drawn: its
+ * command, and its error while the form still shows it.
  */
 function switcherDialog(
   controller: SwitcherController,
@@ -236,7 +231,7 @@ function switcherDialog(
     } else input.removeAttribute("aria-activedescendant");
   };
 
-  /** The form for a command's remaining required arguments (spec 05-shell §7). */
+  /** The form for a command's remaining required arguments. */
   const drawForm = (form: FormState) => {
     const { command } = form;
     drawn = { command, error: form.error };
@@ -372,7 +367,7 @@ function switcherDialog(
     if (controller.key(event.key)) event.preventDefault();
   });
 
-  /** The user's dismissal: closes, and focus returns to what had it, else the stage H1. */
+  /** Focus returns to what had it, else the stage H1. */
   const dismiss = () => {
     controller.close();
     if (restore instanceof HTMLElement && restore.isConnected) restore.focus();

@@ -27,7 +27,7 @@ import { ROOT_ID } from "@/core/model";
 import { isRefusal } from "@/core/refusal";
 import { type CardTypeDef, registerCardType } from "@/core/registry";
 import type { BlobAccess } from "@/core/view";
-import { apply, build, card, harness, registerTestTypes, STAMP, stampAt } from "./fixtures";
+import { apply, build, card, harness, registerTestTypes, STAMP, stampAt, VIEW } from "./fixtures";
 
 registerTestTypes();
 
@@ -35,8 +35,6 @@ interface Doc {
   readonly blob: BlobInfo | null;
   readonly name: string;
 }
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 const docType: CardTypeDef<Doc> = {
   type: "doc",
@@ -110,7 +108,7 @@ describe("creating a type made from a file", () => {
       "blobsUnavailable",
     );
     const off = store(false);
-    const { registry } = harness(build(), () => off.api);
+    const { registry } = harness(build(), { blobs: () => off.api });
     expect(code(registry.callToolSync("workspace.card.create", args, "ui"))).toBe(
       "blobsUnavailable",
     );
@@ -118,7 +116,7 @@ describe("creating a type made from a file", () => {
 
   it("needs data, and is named after the file", () => {
     const { api } = store();
-    const { registry, store: ws } = harness(build(), () => api);
+    const { registry, store: ws } = harness(build(), { blobs: () => api });
     const bare = registry.callToolSync(
       "workspace.card.create",
       { parentId: ROOT_ID, type: "doc" },
@@ -142,10 +140,9 @@ describe("purges remove unreferenced blobs", () => {
   /** A workspace with a trash and doc `d1` holding `b1`, on a recording blob store. */
   function withDoc(trash: boolean) {
     const blobs = store();
-    const h = harness(
-      build(...(trash ? [["bin", ROOT_ID, "trash"] as const] : [])),
-      () => blobs.api,
-    );
+    const h = harness(build(...(trash ? [["bin", ROOT_ID, "trash"] as const] : [])), {
+      blobs: () => blobs.api,
+    });
     const made = h.registry.callToolSync(
       "workspace.card.create",
       { parentId: ROOT_ID, type: "doc", data: { blob: blob("b1"), name: "a.txt" } },
@@ -193,7 +190,7 @@ describe("purges remove unreferenced blobs", () => {
       { type: "trash", id: "d1", stamp: stampAt("2026-01-01T00:00:00.000Z") },
     );
     const blobs = store();
-    const { registry } = harness(state, () => blobs.api);
+    const { registry } = harness(state, { blobs: () => blobs.api });
     const purged = registry.callToolSync("workspace.trash.purge", {}, "ui");
     const content = purged.structuredContent;
     expect(isPlainObject(content) && content["deleted"]).toBe(1);
@@ -256,7 +253,7 @@ describe("orphans (decision 200)", () => {
     const blobs = store();
     const h = harness(
       build(["n", ROOT_ID, "note"], ...(trash ? [["bin", ROOT_ID, "trash"] as const] : [])),
-      () => blobs.api,
+      { blobs: () => blobs.api },
     );
     const off = collectHistoryOrphans(
       h.audit,

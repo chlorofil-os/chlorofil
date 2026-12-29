@@ -1,8 +1,7 @@
 /**
- * The Notifications settings sheet (spec 05-shell §5, decision 126) over the adapter's
- * notifications API: the preferences with digest and quiet hours, push on this device and the
- * status and failure lines, read on start; and the list of the cards the user watches. Its channel
- * lists are channelsController.ts's.
+ * The Notifications settings sheet (spec 05-shell §5) over the adapter's notifications API: the
+ * preferences, push on this device, the status and failure lines, and the cards the user watches.
+ * Its channel lists are channelsController.ts's.
  */
 import { messageOf, ROOT_ID, type Role, selectRole } from "@/core";
 import { subscribePush, unsubscribePush } from "@/core/browser/push";
@@ -28,7 +27,6 @@ import { WATCH_TOOL, type WatchRow, watchRows } from "./watches";
 /** The digest's choices, in order. */
 export const DIGESTS = ["instant", "hourly", "daily"] as const;
 
-/** Quiet hours as the inputs change them. */
 export type QuietChange = Partial<NonNullable<NotificationPreferences["quietHours"]>>;
 
 export interface NotificationSettingsSnapshot {

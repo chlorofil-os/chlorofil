@@ -1,9 +1,4 @@
-/**
- * The History dialog's rules (spec 07-commands §7.3, decision 162), framework-free for every
- * shell: a card's history (`workspace.card.history`, the card alone or its subtree) as rows of
- * who, when, what and the fields changed, and Restore of the version an entry left
- * (`workspace.card.history.restore`), offered while the registry accepts it.
- */
+/** The History dialog's rules for every shell (spec 07-commands §7.3). */
 import {
   CARD_HISTORY_OUTPUT,
   type CardHistoryEntry,
@@ -33,15 +28,13 @@ interface HistoryRow {
   readonly restorable: boolean;
 }
 
-/** The fields of `change` in the app's words. */
 function fieldText(strings: ShellStrings, fields: readonly string[]): string {
   return fields.map((f) => strings.historyFields[f] ?? f).join(", ");
 }
 
 /**
- * The rows of `entries` for card `cardId`: who (the principal unless the mount has none), the
- * tool's title, the fields changed (prefixed by each card's title when more than the card is
- * listed) and whether Restore applies (the entry left the card, `checkCall` accepts it).
+ * The rows of `entries` for card `cardId`; the fields are prefixed by each card's title when an
+ * entry changed other cards too.
  */
 export function historyRows(
   registry: CommandRegistry,
@@ -114,6 +107,5 @@ export async function restoreVersion(
   );
 }
 
-/** Whether `value` is a refusal rather than a history (for the dialogs). */
 export const historyFailed = (value: readonly CardHistoryEntry[] | Refusal): value is Refusal =>
   isRefusal(value);

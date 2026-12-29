@@ -1,7 +1,6 @@
 /**
- * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3; shareController.ts),
- * `<chlorofil-lit-share-dialog>`: People, Link access, Copy link. Without `actions.share` it only
- * lists access and copies the link.
+ * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3): People, Link access, Copy
+ * link. Without `actions.share` it only lists access and copies the link.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -24,7 +23,6 @@ import { inputValue, selectInput } from "@/shell-common/inputEvents";
 import { ShellElement, uniqueId } from "./element";
 import type { LitShell } from "./shell";
 
-/** A role `<select>` (native); `onChange` gets the role picked. */
 function roleSelect(
   value: Role,
   roles: readonly Role[],

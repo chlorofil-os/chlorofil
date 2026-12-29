@@ -1,7 +1,6 @@
 /**
- * The framework-free half of a shell's public mount (spec 09-architecture §5, §5.1), shared by
- * `mountChlorofil` and the native shells' mounts. The shell renders on top of it and hands over its own
- * teardown.
+ * The framework-free half of a shell's public mount (spec 09-architecture §5). The shell renders on
+ * top of it and hands over its own teardown.
  */
 import {
   type CommandRegistry,
@@ -32,27 +31,25 @@ import { applyTileGeometry } from "./tiles";
  * `sandboxOrigin` (spec 02-card-types §5.3) and `assistant` (spec 08-assistant §5): `false` for
  * none, the app's own `{ provider }`, or `{ endpoint }` serving the contract's assistant operation;
  * absent with a `backend`, the HTTP provider on the backend once it advertises
- * `features.assistant`. While no provider resolves (and no dev stub is set) the shell does not
- * offer the assistant: no menu or top-bar item, no palette command, no Plus entry (plan decision
- * 116). The shell options include `onError`, told of every view failure and a failed boot (spec
- * 09-architecture §5).
+ * `features.assistant`. While no provider resolves the shell does not offer the assistant.
  */
 export type MountOptions = BootOptions &
   ShellOptions &
   AppHostOptions & { readonly assistant?: AssistantOptions };
 
 /**
- * What a shell's mount returns (spec 09-architecture §5.1, decision 175), named as
- * `<chlorofil-workspace>`'s members: `store` and `commands` are the booted workspace's store and
- * command registry (undefined until the boot resolves, and after `unmount`), `ready` resolves once
- * the boot has attached its persistence loop and the caller's role on the root is known, at once
- * without access control (decision 267: from then on an application's own writes, such as an
- * idempotent seed of a backend workspace, are saved and checked against a known role; it never
- * rejects: a failed boot goes to `onError` and Try again can still boot; after `unmount` it no
- * longer resolves), `focusCard(id)` calls `workspace.nav.focus` as caller `ui`, `hold(reason)`
- * holds the page (spec 05-shell §1.5, decision 195: the shell shows `reason` and asks the browser
- * to confirm leaving until it is released; a no-op hold after `unmount`), `unmount()` removes the
- * shell and releases every hold.
+ * What a shell's mount returns (spec 09-architecture §5.1), named as `<chlorofil-workspace>`'s
+ * members.
+ *
+ * `store` and `commands`: the booted workspace's store and command registry; undefined until the
+ * boot resolves, and after `unmount`.
+ * `ready` resolves once an application's own writes (such as an idempotent seed of a backend
+ * workspace) are saved and checked against a known role. It never rejects: a failed boot goes to
+ * `onError`, and Try again can still boot. After `unmount` it no longer resolves.
+ * `focusCard(id)` calls `workspace.nav.focus` as caller `ui`.
+ * `hold(reason)` holds the page (spec 05-shell §1.5): the shell shows `reason` and asks the browser
+ * to confirm leaving until it is released; a no-op hold after `unmount`.
+ * `unmount()` removes the shell and releases every hold.
  */
 export interface ChlorofilMount {
   readonly store: WorkspaceStore | undefined;
@@ -68,9 +65,8 @@ interface MountRuntime {
   readonly handle: ChlorofilMount;
   /** Boots once (`createBoot`); the same promise on every call while it succeeds. */
   readonly boot: () => Promise<Boot>;
-  /** Where assistant cards get their model provider (spec 08-assistant §5), the dev stub first. */
+  /** Where assistant cards get their model provider, the dev stub first. */
   readonly assistant: AssistantSource;
-  /** The mount's page holds (spec 05-shell §1.5). */
   readonly holds: PageHolds;
 }
 
@@ -83,18 +79,11 @@ interface MountShell {
 }
 
 /**
- * Registers the types (`unmount()` removes them again), checks the root type (throws when it is not
- * registered: the mount fails), and prepares the boot without starting it; a given `motionScale`
- * goes on `element` as `--chlorofil-motion-scale` (decision 207), the `tiles` option's geometry as
- * `--chlorofil-tile-column`, `-row` and `-gap` (decision 212; `tiles` also reaches the boot, whose
- * `workspace.card.setTile` enforces it), the thin scrollbar's width as `--chlorofil-scrollbar`
- * (scrollbar.ts). The first boot that resolves starts the handle's `ready` (`whenReady`).
- * `unmount()` (idempotent) also stops the hourly trash purge and the persistence loop of the boot
- * that resolved (never starting a boot itself; one still loading stops when it resolves). The mount
- * guards the page while it holds (`guardUnload`). In dev builds the booted registry is
- * `window.__chlorofil.registry`, the handle `window.__chlorofil.mount`, and
- * `window.__chlorofil.assistant.useStub(script)` sets the assistant's scripted provider
- * (core/browser/providers/stub.ts, not in production builds).
+ * Registers the types and prepares the boot without starting it; throws when the root type is not
+ * registered. The motion scale, the tile geometry and the scrollbar's width go on `element` as CSS
+ * properties. `unmount()` is idempotent and never starts a boot itself; one still loading is
+ * disposed when it resolves. In dev builds `window.__chlorofil` holds the booted registry, the
+ * handle as `mount`, and `assistant.useStub(script)` for a scripted provider.
  */
 export function createMountRuntime(
   element: HTMLElement,

@@ -1,8 +1,7 @@
 /**
- * An icon (DS §3.8) the Solid shell draws: `{ svg }` sanitised inline, a name from the mount's
- * `iconResolver`, else the name's glyph (shell-common/dom.ts `iconElement`), decorative. The SVG is
- * rebuilt only when the glyph, size, class or resolver changes, not when an owner re-reads equal
- * props: a node swapped between pointerdown and pointerup loses the click.
+ * A decorative icon: sanitised inline SVG, a name from the mount's `iconResolver`, or the name's
+ * glyph. It is rebuilt only when the glyph, size, class or resolver changes, not when an owner
+ * re-reads equal props: a node swapped between pointerdown and pointerup loses the click.
  *
  * @jsxImportSource solid-js
  */

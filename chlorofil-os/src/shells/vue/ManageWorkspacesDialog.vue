@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
- * "Manage workspaces…" (spec 05-shell §1.2, decisions 108, 317, 318;
- * manageWorkspacesController.ts): the tenant picker, the tabs Workspaces and Members, and one row
- * per workspace. The title form replaces "New workspace…" while open and takes focus; Cancel
- * brings the button back with focus.
+ * "Manage workspaces…" (spec 05-shell §1.2): the tenant picker, the tabs Workspaces and Members,
+ * and one row per workspace. The title form replaces "New workspace…" while open and takes focus;
+ * Cancel brings the button back with focus.
  */
 import { nextTick, type PropType, ref, useId, watch } from "vue";
 import { useControllerSnapshot, useControllerStart } from "@/bindings/vue";

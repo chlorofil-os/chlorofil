@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * A confirmation (spec 05-shell §4.6), as the React shell's `ConfirmDialog`: title, message, the
- * default slot's details, Cancel (the default, focused button) and the confirm button, in the
- * `destructive` token for a permanent delete. Escape, the backdrop and Cancel emit `cancel`.
+ * A confirmation, focused on Cancel; the default slot holds its details. Escape, the backdrop and
+ * Cancel emit `cancel`.
  */
 import { ref, useId } from "vue";
 import { textButton } from "@/shell-common/dialogParts";

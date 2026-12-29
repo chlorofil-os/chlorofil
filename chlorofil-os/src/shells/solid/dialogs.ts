@@ -34,18 +34,15 @@ export function useFlash(ms: number): { readonly on: Accessor<boolean>; flash: (
   };
 }
 
-/** The workspace tree, re-read on every change. */
 export function useTree(shell: SolidShell): Accessor<CardNode> {
   return useWorkspace(shell.context.store, (state) => state.tree);
 }
 
-/** What the Empty trash confirmation counts: the bin items and the links they leave broken. */
 export function useTrashCounts(shell: SolidShell): Accessor<ReturnType<typeof trashCounts>> {
   const tree = useTree(shell);
   return createMemo(() => trashCounts(tree()));
 }
 
-/** The Settings dialog of a card (spec 05-shell §4.4). */
 interface CardSettingsState {
   readonly node: Accessor<CardNode | undefined>;
   readonly title: Accessor<string>;
@@ -56,7 +53,7 @@ interface CardSettingsState {
   readonly copyId: () => void;
 }
 
-/** The Settings dialog of card `id`: its fixed rows, the type's settings view, Copy card ID. */
+/** The Settings dialog of card `id` (spec 05-shell §4.4). */
 export function useCardSettings(shell: SolidShell, id: CardId): CardSettingsState {
   const { store, config } = shell.context;
   const state = useWorkspace(store, (now) => now);

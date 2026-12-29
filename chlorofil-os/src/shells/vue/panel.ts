@@ -1,4 +1,4 @@
-/** Vue bindings for the navigation panel; the rules are shell-common's panelPage and navTree. */
+/** Vue bindings for the navigation panel; the rules are panelPage.ts's and navTree.ts's. */
 import {
   computed,
   type ComputedRef,
@@ -55,7 +55,6 @@ export function usePanelResize(shell: VueShell, el: Readonly<Ref<HTMLElement | n
   onBeforeUnmount(() => detach?.());
 }
 
-/** What `useNavTree` gives the template. */
 interface NavTreeState extends NavTree {
   readonly rows: ComputedRef<readonly NavRow[]>;
   readonly focusRow: (id: CardId) => void;

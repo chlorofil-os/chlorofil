@@ -1,9 +1,7 @@
 /**
- * Core dock and tabs layout state (spec 05-shell §1.4, plan decisions 245–247):
- * - `tabs` layout: an 8th container layout with a tablist strip and active child view.
- * - `dock` card: system-managed card per slot (side / bottom), layout fixed to `tabs`.
- * - Link-based docking: docking a card adds a link card pointing to it into the slot's dock card
- *   and activates it. Undocking removes the link. Closing empty dock card removes it.
+ * The dock (spec 05-shell §1.4): one system-managed `dock` card per slot, its layout fixed to
+ * `tabs`. Docking a card adds a link card pointing to it and activates it; undocking removes the
+ * link, and an empty dock card goes.
  */
 import {
   type CardId,
@@ -28,22 +26,18 @@ import type { CardLayoutOptions } from "./view";
 
 export { DOCK_BOTTOM_ID, DOCK_SIDE_ID };
 
-/** The stable ID of the system dock card for `position`. */
 export function dockCardId(position: DockPosition = "side"): CardId {
   return position === "bottom" ? DOCK_BOTTOM_ID : DOCK_SIDE_ID;
 }
 
-/** Whether `id` is a system dock card ID. */
 export function isDockCardId(id: CardId): boolean {
   return id === DOCK_SIDE_ID || id === DOCK_BOTTOM_ID;
 }
 
-/** Whether `node` is a system dock card. */
 export function isDockCard(node: CardNode): boolean {
   return node.type === DOCK_TYPE;
 }
 
-/** The system dock card for `position`, if present. */
 export function selectDockNode(
   tree: CardNode,
   position: DockPosition = "side",
@@ -52,7 +46,6 @@ export function selectDockNode(
   return tree.children.find((c) => c.id === id && c.type === DOCK_TYPE);
 }
 
-/** The child link cards of the dock card for `position`. */
 export function selectDockLinks(
   tree: CardNode,
   position: DockPosition = "side",
@@ -83,7 +76,7 @@ function withTabs(
 /** Whether `link` is the tab `id` names: by its own id or its target's. */
 const isTabOf = (id: CardId) => (link: CardNode) => link.id === id || linkTargetId(link) === id;
 
-/** The ID of the active link card in the dock card for `position`. */
+/** The first tab when none is marked active. */
 export function selectDockActiveLinkId(
   tree: CardNode,
   position: DockPosition = "side",
@@ -93,7 +86,7 @@ export function selectDockActiveLinkId(
   return (links.find((l) => l.id === (dock && optionsOf(dock).active)) ?? links[0])?.id;
 }
 
-/** The target card ID of the active tab in the dock card for `position`. */
+/** The card the active tab points to. */
 export function selectDockActiveTargetId(
   tree: CardNode,
   position: DockPosition = "side",
@@ -103,7 +96,7 @@ export function selectDockActiveTargetId(
   return link && linkTargetId(link);
 }
 
-/** Creates a fresh system dock card; without a `stamp`, stamped `now` (the clock's by default). */
+/** Without a `stamp`, stamped `now` (the clock's by default). */
 export function createDockCard(
   position: DockPosition = "side",
   now?: Date,
@@ -132,8 +125,8 @@ export function createDockCard(
 }
 
 /**
- * Creates a link card for `targetId`, a dock card's tab: `id` (a UUID, as the contract requires),
- * a fresh one by default; without a `stamp`, stamped `now` (the clock's by default).
+ * A dock card's tab for `targetId`. `id` must be a UUID, as the contract requires; without a
+ * `stamp`, stamped `now` (the clock's by default).
  */
 export function createDockLink(
   targetId: CardId,
@@ -155,7 +148,6 @@ export function createDockLink(
   };
 }
 
-/** Result of docking a card. */
 export interface DockResult {
   readonly tree: CardNode;
   readonly dockCardId: CardId;
@@ -164,8 +156,8 @@ export interface DockResult {
 
 /**
  * The id of `cardId`'s tab in `position` when the caller gave none: always the same UUID for the
- * same card and slot (32-bit FNV-1a, four seeds), since the reducer makes no ids (spec 01-model
- * §3). A tab that changes slot is a new link, so each slot has its own.
+ * same card and slot (32-bit FNV-1a, four seeds), since the reducer makes no ids. A tab that
+ * changes slot is a new link, so each slot has its own.
  */
 function derivedLinkId(cardId: CardId, position: DockPosition): CardId {
   const word = (seed: number) => {
@@ -179,8 +171,8 @@ function derivedLinkId(cardId: CardId, position: DockPosition): CardId {
 }
 
 /**
- * Docks card `cardId` into `position` (decision 247). Pure: a new tab gets `linkId` and `stamp`,
- * which the tool gives; without them a derived id and `UNSTAMPED`.
+ * Pure: a new tab gets `linkId` and `stamp`, which the tool gives; without them a derived id and
+ * `UNSTAMPED`.
  */
 export function dockCardInTree(
   tree: CardNode,
@@ -209,7 +201,7 @@ export function dockCardInTree(
   };
 }
 
-/** Removes a dock link for `cardId` (or the active tab if omitted) from `position`. */
+/** Removes the tab of `cardId`, or the active one when omitted. */
 export function removeDockLink(
   tree: CardNode,
   cardId?: CardId,
@@ -232,7 +224,9 @@ export function removeDockLink(
   return withTabs(tree, dock, tabs, active === removed.id ? neighbour?.id : active);
 }
 
-/** Activates tab for `cardId` in `position`; the same tree when that tab shows already. */
+/**
+ * The same tree when that tab shows already. Without `position` the side dock is looked in first.
+ */
 export function activateDockTabInTree(
   tree: CardNode,
   cardId: CardId,
@@ -245,12 +239,12 @@ export function activateDockTabInTree(
   return withTabs(tree, dock, dock.children, link.id);
 }
 
-/** The tabs of `tree`: every card inside a dock card, by id. */
+/** Every card inside a dock card, by id. */
 function dockTabIds(tree: CardNode): CardId[] {
   return tree.children.filter(isDockCard).flatMap((d) => d.children.map((l) => l.id));
 }
 
-/** The tabs only one of `before` and `after` has: what docking, undocking or a prune changed. */
+/** The tabs only one of `before` and `after` has. */
 export function changedDockTabs(before: CardNode, after: CardNode): CardId[] {
   const was = new Set(dockTabIds(before));
   const now = new Set(dockTabIds(after));
@@ -258,9 +252,9 @@ export function changedDockTabs(before: CardNode, after: CardNode): CardId[] {
 }
 
 /**
- * `tree` ready for records that write or delete dock tabs (undo and redo, decision 247): the tabs
- * in `deletes` are closed as undocking does (their ids are left out of the returned `deletes`),
- * and a slot that gets a tab in `upserts` has its dock card, stamped by `stamp`, else as that tab.
+ * `tree` ready for records that write or delete dock tabs (undo and redo): the tabs in `deletes`
+ * are closed as undocking does (their ids are left out of the returned `deletes`), and a slot that
+ * gets a tab in `upserts` has its dock card, stamped by `stamp`, else as that tab.
  */
 export function prepareDockRecords(
   tree: CardNode,
@@ -289,9 +283,8 @@ export function prepareDockRecords(
 
 /**
  * `state` with a dock card for each slot whose `ui` names a card that is in none (a `ui` stored
- * before dock cards, or put on another tree; spec 05-shell §1.4), its tab a fresh id. For whoever
- * brings a whole workspace in (load, another tab's state): the reducer makes no ids, and empties
- * such a slot.
+ * before dock cards, or put on another tree), its tab a fresh id. For whoever brings a whole
+ * workspace in (load, another tab's state): the reducer makes no ids, and empties such a slot.
  */
 export function adoptDocked<S extends Pick<WorkspaceState, "tree" | "ui">>(state: S): S {
   let { tree } = state;
@@ -310,8 +303,8 @@ export function adoptDocked<S extends Pick<WorkspaceState, "tree" | "ui">>(state
 }
 
 /**
- * Prunes any dock links whose targets are no longer dockable in `tree`; an active link pruned
- * passes the tab to its right neighbour, else its left (spec 05-shell §1.4).
+ * Drops the dock tabs whose targets are no longer dockable; a dropped active tab passes to its
+ * right neighbour, else its left.
  */
 export function pruneDockTree(tree: CardNode): CardNode {
   let next = tree;

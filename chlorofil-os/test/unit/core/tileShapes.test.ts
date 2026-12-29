@@ -5,11 +5,8 @@
  * modes with its refusals, undo and round trip.
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog } from "@/core/audit";
 import type { JsonObject } from "@/core/jsonSchema";
-import { createCommandRegistry } from "@/core/commands";
 import { registerCardType, type CardTypeDef } from "@/core/registry";
-import { createStore } from "@/core/store";
 import { parseRecord, recordsOf, wireOf } from "@/core/sync/diff";
 import {
   gridOptionsProblem,
@@ -24,14 +21,10 @@ import {
   typeTileShape,
   withChildShape,
 } from "@/core/tiles";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
 import { parseWorkspace } from "@/core/validate";
-import { reducer } from "@/core/workspace";
-import { apply, build, card, registerTestTypes, STAMP } from "./fixtures";
+import { apply, build, card, registerTestTypes, STAMP, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 /** A container-like type of `{ layout?, layoutOptions? }` data with `fields` on top. */
 function tileType(type: string, fields: Partial<CardTypeDef<object>> = {}): CardTypeDef<object> {
@@ -56,19 +49,7 @@ const GRID = { layout: "grid" } as const;
 
 /** A registry over `state` with the workspace tools and `tiles`. */
 function setup(state: ReturnType<typeof build>, tiles?: TileOptions) {
-  const store = createStore(reducer, state);
-  const audit = createAuditLog();
-  const registry = createCommandRegistry(store, { audit, ...(tiles ? { tiles } : {}) });
-  registerWorkspaceTools(registry, {
-    audit,
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
-  });
+  const { store, registry } = harness(state, tiles ? { tiles } : {});
   const call = (args: JsonObject) => registry.callToolSync("workspace.card.setTile", args, "ui");
   return { store, registry, call };
 }

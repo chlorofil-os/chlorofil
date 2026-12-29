@@ -11,8 +11,8 @@
  * E2E_SHELL=<name>[,<name>…] names the shell host pages (hosts.mjs, spec 10-shell-conformance §1;
  * `react`, `wc`, `vue`, `svelte`, `solid`, `lit`, the `wc-<framework>` wrappers) the shell-generic
  * suites (`SHELL_SUITES`) run on; a name that is not registered fails the run here. Unset, each
- * keeps its hosts: `react` and `wc` for the suites with checks in both shells (`shellHosts()`),
- * `react` for the others (`suiteShell()` in lib.mjs). In such a suite the checks written for `wc`
+ * keeps its hosts: `react` and `wc` (on CI `react`) for the suites with checks in both shells
+ * (`shellHosts()`), `react` for the others (`suiteShell()` in lib.mjs). In such a suite the checks written for `wc`
  * only run when `wc` is named, and the React checks (`react`) on every other named host; checks
  * on a production build of the React app (variants, backend-dev, Rose) stay on it.
  *
@@ -28,13 +28,13 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer as createNetServer } from "node:net";
 import { join, relative } from "node:path";
 import { build as esbuild } from "esbuild";
 import { build, createServer } from "vite";
 import { chromium } from "@playwright/test";
 import { demoBuildPlugins } from "./fixtures/host/demoBuild.mjs";
 import { HOST_NAMES, host, requestedShells, unknownShells } from "./hosts.mjs";
+import { freePort } from "./ports.mjs";
 import { SUITE_BUILDS, selectedSuites, shardLine, suiteFile } from "./suites.mjs";
 
 const HERE = import.meta.dirname;
@@ -176,18 +176,6 @@ async function buildStory() {
     alias: { "@": join(APP, "src") },
     define: { "process.env.NODE_ENV": '"development"', "import.meta.env.DEV": "true" },
     logLevel: "warning",
-  });
-}
-
-/** A port nothing listens on right now. */
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const probe = createNetServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
-    });
   });
 }
 

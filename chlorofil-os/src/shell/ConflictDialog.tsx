@@ -4,9 +4,7 @@ import { Button, Modal } from "@/components/ui";
 import { fill, type ShellStrings } from "@/shell-common/strings";
 
 /**
- * The conflict dialog (spec 06-persistence-sync §7), open while `open` and conflicts are listed:
- * per card its title, the fields changed on both sides, "Keep mine" (the local values replace the
- * server's) and "Keep theirs" (the server's stay). Closing keeps theirs for every card still
+ * The conflict dialog (spec 06-persistence-sync §7). Closing keeps theirs for every card still
  * listed, since the losing local values are held only until the dialog is closed. Closes itself
  * when the list is empty.
  */

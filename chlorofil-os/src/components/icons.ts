@@ -1,8 +1,7 @@
 /**
- * `IconRef` resolution for the React shell (spec 02-card-types §2.1): any lucide name (the icons
- * the shell already bundles at once, any other loaded on first use through lucide-react's
- * `dynamicIconImports`, one chunk per icon, so the main chunk does not grow), or inline SVG markup
- * reduced to drawing elements and attributes before it is rendered.
+ * `IconRef` resolution for the React shell (spec 02-card-types §2.1): any lucide name, or inline
+ * SVG markup reduced to drawing elements and attributes before it is rendered. An icon the shell
+ * does not bundle is loaded on first use, one chunk per icon, so the main chunk does not grow.
  */
 import { createElement, forwardRef, useEffect, useState } from "react";
 import {
@@ -73,8 +72,8 @@ import type { IconRef } from "@/core";
 import { sanitizeSvg, SVG_NS } from "@/shell-common/svg";
 
 /**
- * Every lucide icon the shell already bundles (its chrome and the built-in types), drawn at once;
- * any other name loads by name.
+ * The icons the shell bundles (its chrome and the built-in types), drawn at once; any other name
+ * loads by name.
  */
 const NAMED: Readonly<Record<string, LucideIcon>> = {
   "app-window": AppWindow,
@@ -186,9 +185,9 @@ let iconImports: Promise<IconImports> | undefined;
 const loadedIcons = new Map<string, LucideIcon>();
 
 /**
- * The lucide icon `name` (kebab-case), loaded once: the name map is a lazy chunk itself; a name
- * lucide does not have is `UNKNOWN_ICON`. A failed load (the map's or the icon's chunk) resolves
- * undefined and is not kept, so the next request tries again.
+ * The lucide icon `name` (kebab-case), loaded once; a name lucide does not have is `UNKNOWN_ICON`.
+ * A failed load (the map's or the icon's chunk) resolves undefined and is not kept, so the next
+ * request tries again.
  */
 function loadIcon(name: string): Promise<LucideIcon | undefined> {
   iconImports ??= import("lucide-react/dynamicIconImports").then(
@@ -212,7 +211,7 @@ function loadIcon(name: string): Promise<LucideIcon | undefined> {
 
 const namedIcons = new Map<string, LucideIcon>();
 
-/** A lucide-compatible component for icon `name`: `UNKNOWN_ICON` until the icon has loaded. */
+/** `UNKNOWN_ICON` until the icon has loaded. */
 function namedIcon(name: string): LucideIcon {
   let icon = namedIcons.get(name);
   if (icon) return icon;
@@ -234,7 +233,6 @@ function namedIcon(name: string): LucideIcon {
   return icon;
 }
 
-/** The component for an `IconRef`. */
 export function resolveIcon(ref: IconRef): LucideIcon {
   if ("svg" in ref) return svgIcon(ref.svg);
   return (Object.hasOwn(NAMED, ref.name) ? NAMED[ref.name] : undefined) ?? namedIcon(ref.name);

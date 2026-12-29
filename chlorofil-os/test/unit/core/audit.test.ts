@@ -23,12 +23,9 @@ import {
   touchedBy,
 } from "@/core/audit";
 import type { Caller } from "@/core/commandTypes";
-import { createCommandRegistry } from "@/core/commands";
 import type { JsonValue } from "@/core/jsonSchema";
 import { ROOT_ID, type WorkspaceState } from "@/core/model";
 import { isRefusal, refusalOfResult } from "@/core/refusal";
-import { createStore } from "@/core/store";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
 import { reducer, type WorkspaceAction } from "@/core/workspace";
 import {
   apply,
@@ -241,24 +238,9 @@ describe("the audit log (spec 07-commands §7)", () => {
 describe("through the command registry (spec 07-commands §7)", () => {
   /** A registry with the workspace tools and an audit log, on a clock the test moves. */
   function boot() {
-    const store = createStore(reducer, build(["n", ROOT_ID, "note"]));
-    const audit = createAuditLog();
     let ms = 0;
-    let ids = 0;
-    const registry = createCommandRegistry(store, {
-      audit,
+    const { store, audit, registry } = harness(build(["n", ROOT_ID, "note"]), {
       now: () => new Date(T0 + ms),
-      newId: () => `id-${String((ids += 1))}`,
-    });
-    registerWorkspaceTools(registry, {
-      audit,
-      copyLink: () => Promise.resolve({ url: "", copied: false }),
-      history: {
-        back: () => undefined,
-        forward: () => undefined,
-        canGoBack: () => false,
-        canGoForward: () => false,
-      },
     });
     const type = (text: string, after: number) => {
       ms += after;

@@ -1,16 +1,7 @@
 /**
- * The Solid shell's dialogs, drawn from the dialog queue's controller
- * (shell-common/dialogController.ts) as the Vue and React shells draw them: the delete and Empty
- * trash confirmations (spec 05-shell §4.6), the import's confirmation (with more than one
- * workspace, "Import as new workspace" or "Replace current workspace", decision 108) and
- * failure notice (spec 06-persistence-sync §3), the copy-link fallback and the Share dialog
- * (§9.3), Settings (spec 05-shell §4.4), History (spec 07-commands §7.3), the Notifications
- * settings sheet (spec 05-shell §5.3), the card picker (Move / Copy / Link, §4.5, §4.9,
- * 04-facts-query §6) and the registry's confirmation (07-commands §4, answered through
- * `answerConfirm`); Manage workspaces, which the workspace menu opens (`manageWorkspaces`); and
- * the empty state of a tenant without workspaces (`EmptyTenantDialog`, decision 319).
- * Each mounts while its slot is open, afresh per request, and closing it closes the slot; the
- * answers go back to the controller.
+ * The shell's dialogs, drawn from the dialog controller's slots. Each mounts while its slot is
+ * open, afresh per request, and closing it closes the slot; the answers go back to the controller.
+ * The empty tenant dialog is always mounted and follows the workspaces' state instead.
  *
  * @jsxImportSource solid-js
  */

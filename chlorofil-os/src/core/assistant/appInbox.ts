@@ -1,24 +1,22 @@
 /**
- * What iframe app cards forward to the assistant (spec 02-card-types §5.2, 08-assistant §3, §6):
- * the content of an app's `ui/message` and `ui/update-model-context`, held per page for the
- * assistant card it went to, until that card's next turn puts it into the model context as
- * untrusted data. A message is queued (the newest `MAX_APP_MESSAGES` per assistant card kept) and
- * read by one user turn; a model context replaces the app's previous one and is read by every turn
- * until the app's view unmounts. Each content is cut to `MAX_APP_INPUT_CHARS` characters of JSON.
- * Nothing here starts a turn: only the user sends (spec 08-assistant §5). Pure.
+ * What iframe app cards forward to the assistant (spec 02-card-types §5.2, 08-assistant §3): held
+ * per page for the assistant card it went to, until that card's next turn puts it into the model
+ * context as untrusted data. A message is read by one user turn; a model context replaces the app's
+ * previous one and is read by every turn until the app's view unmounts. Nothing here starts a turn:
+ * only the user sends. Pure.
  */
 import type { JsonValue } from "../jsonSchema";
 import type { CardId } from "../model";
 
-/** Characters of one forwarded content's JSON the model sees. */
+/** Of one forwarded content's JSON. */
 export const MAX_APP_INPUT_CHARS = 2000;
 
-/** Messages held per assistant card; older ones are dropped. */
+/** Per assistant card; older ones are dropped. */
 export const MAX_APP_MESSAGES = 5;
 
 export type AppInputMethod = "ui/message" | "ui/update-model-context";
 
-/** One forwarded content: the app card it came from, the method, and the content as sent. */
+/** One forwarded content and the app card it came from. */
 export interface AppInput {
   readonly app: CardId;
   readonly method: AppInputMethod;
@@ -26,13 +24,13 @@ export interface AppInput {
 }
 
 export interface AppInbox {
-  /** Holds `input` for the assistant card `assistant`, its content cut to size. */
+  /** Holds `input` for `assistant`, its content cut to size. */
   post(assistant: CardId, input: AppInput): void;
-  /** Drops the model contexts of the app card `app` (its view unmounted). */
+  /** Drops the model contexts of `app` (its view unmounted). */
   forget(app: CardId): void;
-  /** The model contexts held for `assistant`, the least recently updated first. */
+  /** The least recently updated first. */
   contexts(assistant: CardId): readonly AppInput[];
-  /** The messages queued for `assistant`, which leave the queue. */
+  /** The messages queued for `assistant`; `takeMessages` also empties the queue. */
   pending?(assistant: CardId): readonly AppInput[];
   takeMessages(assistant: CardId): readonly AppInput[];
 }

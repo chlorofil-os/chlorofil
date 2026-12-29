@@ -1,20 +1,11 @@
 <script lang="ts">
   /**
-   * The one component that owns a card view's container (spec 03-views §1), as the React shell's
-   * `CardViewHost`: resolves the view (its type's, worded, or the Unknown type / Invalid data
-   * notice; a lazy one shows the DS skeleton meanwhile; at full size invalid data is
-   * shell-common's `invalidDataView`, the stored JSON and "Reset to default", mounted as the card's
-   * view), runs the shared mount loop on its box (views.svelte.ts `useMountedView`: a fresh
-   * container per mount, the context from core, updates, unmount) and shows "This card failed to
-   * render" with Reload card when it throws (rule 5). The layouts a view mounts
-   * (`ctx.mountLayout`) and its child icons (`ctx.mountChildIcons`) are the snippets `layout` and
-   * `icons`, moved into the elements the view handed over (dom.ts `portal`, inside a wrapper that
-   * stays, so no Svelte block ends on a moved node), as are its reference
-   * tokens' inline tiles (`ctx.renderTile`, `InlineTile`) and its runtime fields form
-   * (`ctx.mountFields`, `FieldsForm`). Full size with `recommended`: the type's
-   * recommended actions (DS §3.9), centred under an empty card, else a dismissable strip above it.
-   * The view's `ctx.confirm` and `ctx.pick` (spec 03-views §1.7) show the shell's `ConfirmDialog`
-   * and a `PopupMenu` of `menuitemradio` items under the anchor.
+   * The one component that owns a card view's container (spec 03-views §1): it resolves the view or
+   * the notice in its place, runs the shared mount loop on its box, and shows "This card failed to
+   * render" when the view throws. What the view mounts through its context (`layout` and `icons`
+   * are the parent's snippets) is moved into the elements it handed over (dom.ts `portal`, inside a
+   * wrapper that stays, so no Svelte block ends on a moved node). Full size with `recommended`: the
+   * type's recommended actions, centred under an empty card, else a dismissable strip above it.
    */
   import type { Snippet } from "svelte";
   import { type CardNode, type LayoutSpec, messageOf, type TileBox, type TileSpan } from "@/core";

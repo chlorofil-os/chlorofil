@@ -1,15 +1,7 @@
 /**
- * The `table` layout (spec 03-views §3.1, §3.2), `<chlorofil-lit-layout-table>`, as the Solid
- * shell's `LayoutTable`, `TableRow`, `CellInput` and layouts.ts `useTableSort`: a multi-selectable
- * `grid` (`data-layout-table`) named by the layout's owner; a header button per column
- * (`data-column`, `aria-sort`) cycles its sort ascending, descending, then the source's order. A
- * row per item: selectable (`data-layout-item`, a shell frame `data-chlorofil-card`, the roving tab
- * stop) with a cell per column (`data-cell`): the title cell its Open button and summary badge, a
- * cell with an editor (`cellEditor`) an inline `<chlorofil-lit-cell-input>` whose commit is one
- * registry call (a refusal posts a notice), a bin's fact columns (decision 198) and the rest
- * read-only text; the card menu opens from right-click, Shift+F10 and long-press. A cell input: a
- * checkbox or a select commits on change, a text or number input on Enter or blur (Escape drops the
- * draft); only a value that differs from the cell's is committed; keys and clicks stay in the cell.
+ * The `table` layout (spec 03-views §3.1, §3.2): a multi-selectable `grid` named by the layout's
+ * owner, with a header button per column that cycles its sort, and a selectable row per item. A
+ * cell's commit is one registry call; a refusal posts a notice.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -197,7 +189,11 @@ export class LitLayoutTable extends ShellElement {
   }
 }
 
-/** A table cell's inline editor (see the file header). */
+/**
+ * A table cell's inline editor (spec 03-views §3.2). Escape drops the draft; only a value that
+ * differs from the cell's is committed. A checkbox and a select show the cell's value again until
+ * the commit changes it, so a refused one leaves nothing behind. Keys and clicks stay in the cell.
+ */
 export class LitCellInput extends ShellElement {
   static override properties: PropertyDeclarations = {
     editor: { attribute: false },

@@ -1,15 +1,8 @@
 /**
- * Public mount of the Svelte shell (decision 222; spec 09-architecture §5): the native
- * Svelte 5 ChloroFilOS shell, `.svelte` components (runes) on the framework-free controllers
- * through the Svelte binding (decision 233), shipped in `@chlorofil-os/svelte`.
- * `mountChlorofilSvelte(element, options)` boots a workspace and renders the shell into `element`
- * as its own Svelte root; it returns the same `ChlorofilMount` handle as `mountChlorofil` (decision
- * 175) and takes the same options, plus `iconResolver`: the shell draws icons from the host's SVG
- * markup, as the Web Components shell does, so the package carries no icon library. App card types
- * register before it is called. The built-in types and the mount runtime are the ones every shell
- * shares (builtins/register.ts, shell-common/mountRuntime.ts).
- * The package's `./icons` export holds that markup for the names the shells draw, and this
- * module re-exports the host API of builtins/hostApi.ts (decision 282).
+ * Public mount of the Svelte shell (spec 09-architecture §5), shipped in `@chlorofil-os/svelte`,
+ * with the host API of builtins/hostApi.ts. The shell draws icons from the host's SVG markup, so
+ * the package carries no icon library; its `./icons` export holds that markup for the names the
+ * shells draw.
  */
 import { mount, unmount } from "svelte";
 import { registerTypesFor } from "@/builtins/register";
@@ -33,9 +26,8 @@ export type SvelteMountOptions = MountOptions & {
 };
 
 /**
- * Mounts the Svelte shell into `element` on the shared mount runtime (types, root check, boot,
- * page holds, the mount's custom properties, the handle and the dev globals) and returns its
- * handle; `unmount()` unmounts the Svelte root.
+ * Boots a workspace and renders the Svelte shell into `element` as its own Svelte root; returns its
+ * handle, whose `unmount()` unmounts the root. Register the app's card types before calling it.
  */
 export function mountChlorofilSvelte(
   element: HTMLElement,

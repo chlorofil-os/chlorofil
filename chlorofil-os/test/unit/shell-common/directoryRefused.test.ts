@@ -7,7 +7,7 @@ import type { JsonObject } from "@/core/jsonSchema";
 import { ROOT_ID } from "@/core/model";
 import { refusalOfResult } from "@/core/refusal";
 import { createBoot, NO_HISTORY } from "@/shell-common/boot";
-import { build, memoryStorage, registerTestTypes } from "../core/fixtures";
+import { build, registerTestTypes, stubPage } from "../core/fixtures";
 
 registerTestTypes();
 
@@ -32,10 +32,8 @@ const refused = (status: number, kind: string) =>
   Response.json({ type: `${PROBLEM}:${kind}`, title: `No: ${kind}`, status }, { status });
 
 beforeEach(() => {
-  const target = { addEventListener: () => undefined, removeEventListener: () => undefined };
-  vi.stubGlobal("document", { ...target, visibilityState: "visible", cookie: "" });
-  vi.stubGlobal("window", target);
-  vi.stubGlobal("localStorage", memoryStorage());
+  stubPage();
+  Object.assign(document, { cookie: "" });
   const { tree, ui } = build(["card", ROOT_ID]);
   const answer = (method: string, { pathname, searchParams }: URL): Response => {
     if (pathname === "/capabilities") return Response.json(CAPS);

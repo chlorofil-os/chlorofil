@@ -1,7 +1,7 @@
 /**
- * Tile spans in the shells (decisions 211, 212, DS §2.4.2): the CSS custom properties the mount, a grid
- * and a tile carry, the span each tile draws at, the column measurement, and the view box a thumbnail's
- * `ctx.tile` tells of. Geometry is CSS, so page CSS on any ancestor can set it.
+ * Tile spans in the shells: the CSS custom properties the mount, a grid and a tile carry, the span
+ * each tile draws at, and the grid and view box measurements. Geometry is CSS, so page CSS on any
+ * ancestor can set it.
  */
 import {
   BASE_BREAKPOINT,
@@ -33,7 +33,7 @@ import { setStyle } from "./dom";
 const TILE_COLUMN_PROPERTY = "--chlorofil-tile-column";
 const TILE_ROW_PROPERTY = "--chlorofil-tile-row";
 const TILE_GAP_PROPERTY = "--chlorofil-tile-gap";
-/** The custom properties a tile carries: its column and row span. */
+/** The custom properties a tile carries. */
 const TILE_COLS_PROPERTY = "--chlorofil-tile-cols";
 const TILE_ROWS_PROPERTY = "--chlorofil-tile-rows";
 
@@ -50,10 +50,7 @@ function geometryStyle(geometry: {
   return style;
 }
 
-/**
- * Puts the `tiles` option's geometry on `el` (the React mount's container, the element's host);
- * returns the function that removes what it put.
- */
+/** Puts the `tiles` option's geometry on `el`; returns the function that removes what it put. */
 export function applyTileGeometry(el: HTMLElement, config: TileConfig): () => void {
   const style = geometryStyle(config);
   setStyle(el, style);
@@ -67,7 +64,6 @@ export function gridStyleOf(options: CardLayoutOptions | undefined): Record<stri
   return options ? geometryStyle(options) : {};
 }
 
-/** The inline style a tile carries for its span. */
 export function tileSpanStyleOf(span: TileSpan): Record<string, string> {
   return { [TILE_COLS_PROPERTY]: String(span.cols), [TILE_ROWS_PROPERTY]: String(span.rows) };
 }
@@ -80,14 +76,14 @@ export function gridPacking(
   return options?.packing ?? config.packing;
 }
 
-/** A grid's row fit (decision 217): its container's `fit` option, else the mount's. */
+/** A grid's row fit: its container's `fit` option, else the mount's. */
 export function gridFit(config: TileConfig, options: CardLayoutOptions | undefined): TileFit {
   return options?.fit ?? config.fit;
 }
 
 /**
- * The grid a layout's tiles render in (`docked`: the dock's; `breakpoint`: its active one, decision
- * 259, none = `base`).
+ * The grid a layout's tiles render in. `docked`: the dock's; `breakpoint`: its active one, none =
+ * `base`.
  */
 export function tileGridFor(
   layout: string,
@@ -104,8 +100,8 @@ export function tileGridFor(
 }
 
 /**
- * What `node`'s tile draws at in `grid` with `columns` tracks: its span (core `resolveTileSpan`),
- * shape (`resolveTileShape`, decision 257) and the breakpoint read (decision 260).
+ * What `node`'s tile draws at in `grid` with `columns` tracks: its span, shape and the breakpoint
+ * read.
  */
 export function tileSpanIn(
   node: CardNode,
@@ -122,9 +118,8 @@ export function tileSpanIn(
 }
 
 /**
- * What `nodes`' tiles draw at, in order, in `grid` with `columns` tracks: each `tileSpanIn`, then
- * fitted across the row bands (core `fitTileRows`) when the grid's `fit` is `row` and it honours
- * spans (decision 217).
+ * What `nodes`' tiles draw at, in order: each `tileSpanIn`, then fitted across the row bands when
+ * the grid's `fit` is `row` and it honours spans.
  */
 export function tileSpansIn(
   nodes: readonly CardNode[],
@@ -139,10 +134,9 @@ export function tileSpansIn(
 }
 
 /**
- * How many columns `grid` has: its content width over its first track plus the column gap (the
- * explicit `auto-fill` tracks, whatever unit the page set them in; stretched tracks under
- * `fit: "row"` divide the width exactly, so a rounding hair under a whole count still counts); at
- * least 1.
+ * How many columns `grid` has, at least 1: its content width over its first track plus the column
+ * gap. Stretched tracks divide the width exactly, so a rounding hair under a whole count still
+ * counts.
  */
 export function gridColumnsOf(grid: HTMLElement): number {
   const style = getComputedStyle(grid);
@@ -153,19 +147,16 @@ export function gridColumnsOf(grid: HTMLElement): number {
   return Math.max(1, Math.floor((width + gap) / (track + gap) + 0.01));
 }
 
-/** A tile grid's measure: its column count and its active breakpoint (decision 259). */
+/** A tile grid's measure: its column count and its active breakpoint. */
 export interface GridMeasure {
   readonly columns: number;
   readonly breakpoint: string;
 }
 
-/** The attribute a tile grid carries its active breakpoint in (decision 259), with breakpoints. */
+/** The attribute a tile grid carries its active breakpoint in, with breakpoints. */
 export const TILE_BREAKPOINT_ATTR = "data-tile-breakpoint";
 
-/**
- * `grid`'s column count (`gridColumnsOf`) and active breakpoint: `tileBreakpointAt` its content
- * width (decision 259), `base` without `config.breakpoints`.
- */
+/** `grid`'s column count and active breakpoint, which is `base` without `config.breakpoints`. */
 export function gridMeasureOf(grid: HTMLElement, config: TileConfig): GridMeasure {
   return {
     columns: gridColumnsOf(grid),
@@ -177,10 +168,9 @@ export function gridMeasureOf(grid: HTMLElement, config: TileConfig): GridMeasur
 }
 
 /**
- * Calls `onChange` with `grid`'s column count and active breakpoint (`tileBreakpointAt` of its
- * content width, decision 259; `base` without `config.breakpoints`) now and whenever either
- * changes (one ResizeObserver), and keeps `data-tile-breakpoint` on `grid` while breakpoints are
- * configured; returns the function that stops.
+ * Calls `onChange` with `grid`'s measure now and whenever it changes, and keeps
+ * `data-tile-breakpoint` on `grid` while breakpoints are configured; returns the function that
+ * stops.
  */
 export function observeGridMeasure(
   grid: HTMLElement,
@@ -206,8 +196,8 @@ export function observeGridMeasure(
 }
 
 /**
- * `RegistryOptions.tileBreakpoint` of every shell (decision 260): the active breakpoint of the grid
- * the page draws card `cardId`'s tile in; undefined when there is none, or off the DOM.
+ * The active breakpoint of the grid the page draws card `cardId`'s tile in; undefined when there is
+ * none, or off the DOM.
  */
 export function domTileBreakpoint(cardId: CardId): string | undefined {
   if (typeof document === "undefined") return undefined;
@@ -227,7 +217,6 @@ export interface ValueCell<T> {
   readonly subscribe: (listener: () => void) => () => void;
 }
 
-/** A value cell holding `initial`; `same` decides what counts as a change. */
 export function valueCell<T>(
   initial: T,
   same: (a: T, b: T) => boolean = (a, b) => a === b,
@@ -248,17 +237,14 @@ export function valueCell<T>(
   };
 }
 
-/**
- * A tile's span cell: a change is a different `cols`, `rows`, shape or breakpoint (a
- * `ResolvedTile`'s, decisions 257, 260).
- */
+/** A tile's span cell: a change is a different `cols`, `rows`, shape or breakpoint. */
 export function tileSpanCell(initial: ResolvedTile): ValueCell<ResolvedTile> {
   return valueCell(initial, sameResolvedTile);
 }
 
 /**
- * The attributes a tile frame carries for its shape and breakpoint (decisions 258, 260):
- * `data-tile-shape` always, `data-tile-breakpoint` off `base`.
+ * The attributes a tile frame carries for its shape and breakpoint: `data-tile-breakpoint` off
+ * `base` only.
  */
 export function tileShapeAttrsOf(tile: ResolvedTile): Record<string, string> {
   const breakpoint = tile.breakpoint ?? BASE_BREAKPOINT;
@@ -269,8 +255,8 @@ export function tileShapeAttrsOf(tile: ResolvedTile): Record<string, string> {
 }
 
 /**
- * The tile frame around a thumbnail's view box on the default geometry (DS §2.4.2): the border,
- * the bar and the body's padding (`tileBody`: 12px vertical on a one-row tile, else 32px).
+ * The tile frame around a thumbnail's view box on the default geometry, in px: the border, the bar
+ * and the body's padding (`tileBody`; less on a one-row tile).
  */
 const FRAME = { border: 2, bar: 41, padX: 32, padY: 32, padYCompact: 12 } as const;
 
@@ -288,15 +274,13 @@ export function estimateTileBox(span: TileSpan): { width: number; height: number
   };
 }
 
-/**
- * The view box height of a 1×2 tile (`estimateTileBox`): the height the fixed counts were made for.
- */
+/** The view box height of a 1×2 tile: the height the fixed counts were made for. */
 const REGULAR_VIEW_HEIGHT = estimateTileBox(DEFAULT_TILE_SPAN).height;
 
 /**
- * Calls `onChange` with `el`'s content box in whole px whenever it changes (a ResizeObserver); a
- * zero box (an off-screen tile whose content `content-visibility` skips) is not reported. Returns
- * the function that stops.
+ * Calls `onChange` with `el`'s content box in whole px whenever it changes; a zero box (an
+ * off-screen tile whose content `content-visibility` skips) is not reported. Returns the function
+ * that stops.
  */
 export function observeViewBox(
   el: HTMLElement,
@@ -318,10 +302,7 @@ export function observeViewBox(
   return () => observer.disconnect();
 }
 
-/**
- * How many items of `size` px, `gap` px apart, fit in `room` px: at least `min` (default 1). For a
- * thumbnail's rows and lines from `ctx.tile.height` (decision 215).
- */
+/** How many items of `size` px, `gap` px apart, fit in `room` px: at least `min` (default 1). */
 export function fitCount(room: number, size: number, gap = 0, min = 1): number {
   return Math.max(min, Math.floor((room + gap) / (size + gap)));
 }
@@ -338,7 +319,6 @@ export function slotsForHeight(height: number, regular: number, pitch: number): 
 /** The custom property a thumbnail's clamped text reads its line count from (`tileLineClamp`). */
 const TILE_LINES_PROPERTY = "--chlorofil-tile-lines";
 
-/** The inline style of text clamped to `lines` lines (`tileLineClamp`). */
 export function tileLinesStyleOf(lines: number): Record<string, string> {
   return { [TILE_LINES_PROPERTY]: String(lines) };
 }
@@ -350,8 +330,7 @@ export function tileLinesStyleOf(lines: number): Record<string, string> {
 const SHORT_VIEW_HEIGHT = 140;
 
 /**
- * Whether a thumbnail has room beyond its main content (a summary line, an empty state's circle):
- * no `ctx.tile`, or one at least `SHORT_VIEW_HEIGHT` high.
+ * Whether a thumbnail has room beyond its main content (a summary line, an empty state's circle).
  */
 export function tileHasRoom(tile: TileBox | undefined): boolean {
   return !tile || tile.height >= SHORT_VIEW_HEIGHT;

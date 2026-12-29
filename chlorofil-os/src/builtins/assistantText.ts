@@ -1,15 +1,12 @@
 /**
- * The assistant's text as DOM (spec 08-assistant §6): plain text with minimal Markdown,
- * framework-free (decision 220). No HTML is interpreted and no remote image is loaded.
+ * The assistant's text as DOM (spec 08-assistant §6): plain text with minimal Markdown. No HTML is
+ * interpreted and no remote image is loaded.
  */
 import { cn } from "@/lib/cn";
 import { focusRing } from "@/shell-common/classes";
 import { h } from "@/shell-common/dom";
 
-/**
- * Inline Markdown the assistant card renders: code, links and images (as links), strong, emphasis,
- * URLs.
- */
+/** Code, links and images (as links), strong, emphasis, URLs. */
 const INLINE =
   /(`[^`\n]+`)|(!?\[[^\]\n]*\]\([^)\s]+\))|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|(https?:\/\/[^\s)<>]+)/g;
 
@@ -18,7 +15,7 @@ const LINK = /^(!?)\[([^\]]*)\]\(([^)\s]+)\)$/;
 const BULLET = /^\s*[-*]\s+/;
 const NUMBERED = /^\s*\d+[.)]\s+/;
 
-/** The card a link names (spec 05-shell §2.5, `#/c/<id>`); undefined for any other URL. */
+/** The card a link names (`#/c/<id>`); undefined for any other URL. */
 export function cardLinkId(url: string): string | undefined {
   const match = /^#\/c\/([^/?#\s]+)$/.exec(url);
   if (!match?.[1]) return undefined;
@@ -30,8 +27,8 @@ export function cardLinkId(url: string): string | undefined {
 }
 
 /**
- * A link as text with its full URL (spec 08-assistant §6): a button that asks before it opens. An
- * image is shown the same way, never loaded. A card link shows its label only and opens the card.
+ * A link as text with its full URL: a button that asks before it opens. An image is shown the same
+ * way, never loaded. A card link shows its label only and opens the card.
  */
 function linkText(label: string, url: string, onOpen: (url: string) => void): HTMLButtonElement {
   const card = cardLinkId(url);
@@ -79,9 +76,8 @@ function inline(text: string, onOpen: (url: string) => void): (Node | string)[] 
 }
 
 /**
- * The assistant's text (spec 08-assistant §6): paragraphs, bullet and numbered lists, fenced code,
- * inline code, strong and emphasis. Links and images show their full URL (a card link its label)
- * and open only through `onOpen`.
+ * Paragraphs, bullet and numbered lists, fenced code and inline marks. Links open only through
+ * `onOpen`.
  */
 export function assistantText(text: string, onOpen: (url: string) => void): HTMLElement {
   const root = h("div", { class: "space-y-2" });

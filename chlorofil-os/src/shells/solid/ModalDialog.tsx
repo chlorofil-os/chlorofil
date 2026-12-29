@@ -2,7 +2,6 @@
  * A modal dialog (spec 05-shell §2.4 rule 3): a native `<dialog>` opened with `showModal()` once
  * mounted. Escape and a press on the backdrop ask to dismiss it. Focus goes to `initialFocus` (a
  * getter), else the first focusable element, and returns on dispose to the element that had it.
- * `placement` `top` is the quick switcher's.
  *
  * @jsxImportSource solid-js
  */

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * A role `<select>` of the Share dialog (spec 06-persistence-sync §9.3), native so keyboard and
- * screen readers behave as everywhere; `change` carries the role picked, and the select shows
- * `value` until that changes (a refused role change).
+ * A role `<select>` of the Share dialog; it shows `value` until that changes, so a refused role
+ * change leaves nothing behind.
  */
 import type { PropType } from "vue";
 import type { Role } from "@/core";

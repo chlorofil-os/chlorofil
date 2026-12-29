@@ -5,14 +5,10 @@
  * with and without the host hooks, before and after the mount closes.
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog } from "@/core/audit";
-import { createCommandRegistry } from "@/core/commands";
 import { type ContextHost, contextBuilderFor } from "@/core/context";
 import { createPageHolds, NO_HOLD } from "@/core/pageHold";
-import { createStore } from "@/core/store";
 import { confirmProblem, type PickOptions, pickedValue, pickProblem } from "@/core/view";
-import { reducer } from "@/core/workspace";
-import { build, registerTestTypes } from "./fixtures";
+import { build, registerTestTypes, harness } from "./fixtures";
 
 registerTestTypes();
 
@@ -27,8 +23,7 @@ const OPTIONS: PickOptions<string> = {
 
 /** A full context of card `a` on a host with `extra`, and its builder. */
 function fullOf(extra: Partial<ContextHost> = {}) {
-  const store = createStore(reducer, build(["a", "root"]));
-  const registry = createCommandRegistry(store, { audit: createAuditLog() });
+  const { store, registry } = harness(build(["a", "root"]));
   const host: ContextHost = {
     store,
     registry,

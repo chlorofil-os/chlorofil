@@ -41,7 +41,6 @@ import {
 import { createLocalAuditStorage, createLocalStorageAdapter } from "./storage";
 import { followUserStream, STREAM_BACKOFF_MAX_MS } from "./userStream";
 
-/** The device prefs' key (decision 106). */
 export const DEVICE_KEY = "chlorofil:device";
 
 /** The title of a workspace created without one. */
@@ -51,7 +50,7 @@ const THEMES: readonly unknown[] = ["dark", "light", "system"];
 const LAYOUTS: readonly unknown[] = ["cards", "classic"];
 const SECTIONS: readonly unknown[] = ["pinned", "recent", "cards"];
 
-/** The stored device prefs, each field kept only when valid; `{}` when none or unreadable. */
+/** The stored device prefs, each field kept only when valid. */
 export function parseDevicePrefs(value: unknown): DevicePrefs {
   if (!isPlainObject(value)) return {};
   const { theme, shellLayout, panelVisible, collapsedSections, dockWidth, singleKeys } = value;
@@ -80,7 +79,7 @@ export function parseDevicePrefs(value: unknown): DevicePrefs {
   };
 }
 
-/** The `localStorage` item `key` as stored; undefined when missing, empty or unreadable. */
+/** Undefined when missing, empty or unreadable. */
 function readItem(key: string): string | undefined {
   try {
     const item = localStorage.getItem(key);
@@ -90,10 +89,10 @@ function readItem(key: string): string | undefined {
   }
 }
 
-/** Reads `key` as JSON; undefined when missing, unreadable or invalid. */
+/** Undefined when missing, unreadable or invalid. */
 const readJson = (key: string): unknown => parseJson(readItem(key) ?? "");
 
-/** Writes `value` to `key`; a failed write (storage full or disabled) is a warning. */
+/** A failed write (storage full or disabled) is a warning. */
 function writeJson(key: string, value: unknown): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
@@ -102,7 +101,9 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
-/** Calls `listener` with what another tab stored under `key`: undefined when removed or not JSON. */
+/**
+ * Calls `listener` with what another tab stored under `key`: undefined when removed or not JSON.
+ */
 function onStored(key: string, listener: (value: unknown) => void): () => void {
   const onStorage = (event: StorageEvent) => {
     if (event.storageArea !== localStorage || event.key !== key) return;
@@ -112,26 +113,22 @@ function onStored(key: string, listener: (value: unknown) => void): () => void {
   return () => window.removeEventListener("storage", onStorage);
 }
 
-/** The device prefs on this device (decision 106). */
 export function loadDevicePrefs(): DevicePrefs {
   return parseDevicePrefs(readJson(DEVICE_KEY));
 }
 
-/** Saves the device prefs; the store-only `systemTheme` stays out. */
+/** The store-only `systemTheme` stays out. */
 export function saveDevicePrefs(prefs: DevicePrefs): void {
   const { systemTheme: _system, ...saved } = prefs;
   writeJson(DEVICE_KEY, saved);
 }
 
-/**
- * Another tab's device prefs (the cross-tab rule of spec 06-persistence-sync §1.1: the last write
- * wins, the theme included). Returns the unsubscribe.
- */
+/** Another tab's device prefs: the last write wins. Returns the unsubscribe. */
 export function subscribeDevicePrefs(listener: (prefs: DevicePrefs) => void): () => void {
   return onStored(DEVICE_KEY, (value) => listener(parseDevicePrefs(value)));
 }
 
-/** The valid entries of a stored listing of tenant `tenantId`. */
+/** The valid entries of a stored listing. */
 function parseEntries(value: unknown, tenantId: TenantId): WorkspaceEntry[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item: unknown) =>
@@ -154,21 +151,21 @@ function parseEntries(value: unknown, tenantId: TenantId): WorkspaceEntry[] {
   );
 }
 
-/** The stored workspace with its root titled `title`; the same value when it has no tree. */
+/** The same value when it has no tree. */
 function retitledDocument(value: unknown, title: string): unknown {
   if (!isPlainObject(value) || !isPlainObject(value["tree"])) return value;
   return { ...value, tree: { ...value["tree"], title } };
 }
 
-/** The listing as stored: the entries without the tenant id their key already names. */
+/** The entries without the tenant id their key already names, and without `pending` and `role`. */
 const storedEntries = (entries: readonly WorkspaceEntry[]) =>
   entries.map(({ tenantId: _tenant, pending: _pending, role: _role, ...entry }) => entry);
 
 /**
- * The local directory (decisions 108, 250): one tenant `local`, every key under `prefix` (default
- * `chlorofil`, the app's; a page with workspaces of its own passes another). A stored workspace is
- * read only by its adapter's `load`; `rename` rewrites one only when this page has not loaded it
- * (the directory tool renames a loaded one through its slice).
+ * The local directory: one tenant `local`, every key under `prefix` (a page with workspaces of its
+ * own passes another). A stored workspace is read only by its adapter's `load`; `rename` rewrites
+ * one only when this page has not loaded it (the directory tool renames a loaded one through its
+ * slice).
  */
 export function createLocalWorkspaceDirectory(prefix = "chlorofil"): WorkspaceDirectory {
   const tenantId = LOCAL_TENANT.id;
@@ -240,12 +237,12 @@ export function createLocalWorkspaceDirectory(prefix = "chlorofil"): WorkspaceDi
   };
 }
 
-/** The active tenant on this device (decision 250). */
+/** The active tenant on this device. */
 const TENANT_KEY = "chlorofil:tenant:active";
-/** The user-stream event types the backend directory follows (decisions 252, 311). */
+/** The user-stream event types the backend directory follows. */
 const DIRECTORY_EVENTS = ["directory.changed", "membership.changed", "user.reset"] as const;
 
-/** A `TenantMember` of the wire as a `MemberEntry`; null when malformed. */
+/** A `TenantMember` of the wire; null when malformed. */
 function tenantMemberOf(item: unknown): MemberEntry | null {
   if (!isPlainObject(item) || typeof item["userId"] !== "string") return null;
   const { userId, name, email, role } = item;
@@ -257,7 +254,7 @@ function tenantMemberOf(item: unknown): MemberEntry | null {
   };
 }
 
-/** A `Tenant` of the wire as a `TenantEntry`; null when malformed. */
+/** A `Tenant` of the wire; null when malformed. */
 function tenantOf(item: unknown): TenantEntry | null {
   if (!isPlainObject(item) || typeof item["id"] !== "string") return null;
   const role = item["role"] === "admin" ? "admin" : "member";
@@ -266,12 +263,11 @@ function tenantOf(item: unknown): TenantEntry | null {
 }
 
 /**
- * The backend directory over `config`'s backend (decisions 107, 313). More than one workspace needs
- * L1; an L0 backend keeps its configured one. The first `/me` answer decides the user, the tenants
- * and whether the listing is scoped to one; until then the directory stays on tenant `local`. While
- * the backend cannot be reached it lists the one workspace the boot can open from its cache, and
- * asks again as long as someone listens. The first adapter of the configured workspace shares the
- * directory's client, so a boot asks for the capabilities once.
+ * The backend directory over `config`'s backend (spec 06-persistence-sync §5.5). More than one
+ * workspace needs L1; an L0 backend keeps its configured one. The first `/me` answer decides the
+ * user, the tenants and whether the listing is scoped to one; until then the directory stays on
+ * tenant `local`. The first adapter of the configured workspace shares the directory's client, so a
+ * boot asks for the capabilities once.
  */
 export function createBackendWorkspaceDirectory(config: HttpStorageConfig): WorkspaceDirectory {
   const client = createHttpClient(config);
@@ -332,8 +328,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     if (typeof window !== "undefined") window.removeEventListener("online", askAgain);
   };
   /**
-   * `what` (the capabilities, then the first `/me` answer) could not be read: listeners wait for
-   * it (the retry and `online`).
+   * `what` could not be read: it is asked for again (the retry and `online`) while someone listens.
    */
   const waitFor = (what: "capabilities" | "me") => {
     missing = what;
@@ -368,10 +363,9 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
   const tenantPath = (id: TenantId) => `/tenants/${encodeURIComponent(id)}`;
 
   /**
-   * `GET /me` read into `principal`; the first answer (capabilities without sign-in, or a user)
-   * decides whether the listing is scoped and picks the active tenant (decision 313), stored as
-   * the one chosen last for an offline start (decision 321), later ones only refresh it. Without
-   * the backend, or with `/me` failing, nothing is decided yet and it is asked again (`waitFor`),
+   * `GET /me` read into `principal`. The first answer decides whether the listing is scoped and
+   * picks the active tenant, stored for an offline start; later ones only refresh `principal`.
+   * Without the backend, or with `/me` failing, nothing is decided yet and it is asked again,
    * unless the answer is that nobody is signed in (401) or there is no `/me` (404, 501).
    */
   const readPrincipal = async () => {
@@ -411,8 +405,7 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
 
   /**
    * The one workspace listed without the backend's listing: at L0 the configured one; while the
-   * backend cannot be reached this device's last active one (of the tenant chosen last on it,
-   * else of the current one), else the configured one. Undefined when there is none.
+   * backend cannot be reached this device's last active one, else the configured one.
    */
   const soleId = (): WorkspaceId | undefined => {
     const configured = config.workspaceId || undefined;
@@ -639,9 +632,8 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
 }
 
 /**
- * A directory of exactly one workspace on `storage` (spec 09-architecture §5.1, decision 250), as
- * an L0 backend's: tenant `local`, no create or delete, a rename kept in memory (the root's title
- * travels with the workspace's own save).
+ * A directory of exactly one workspace on `storage`. A rename is kept in memory: the root's title
+ * travels with the workspace's own save.
  */
 export function createFixedWorkspaceDirectory(
   storage: WorkspaceStorage,

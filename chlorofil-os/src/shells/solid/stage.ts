@@ -1,11 +1,7 @@
 /**
- * The Solid shell's stage (spec 05-shell §1.1, §2.1), for `Stage.tsx`: the stage controller's
- * snapshot (the card shown, the zoom) through the Solid binding (decision 234), the card's node
- * and number, and the controller's `settle` once Solid has rendered a focus change: the new body
- * scrolls to its top and keyboard focus goes to the tile of the card just left, else to the stage
- * heading. The first render of a zoom mounts only the child tiles that paint (spec 05-shell §10,
- * `firstRenderTiles`), the rest once that frame has painted. Which card shows and where focus goes
- * are the controller's.
+ * The stage's state (spec 05-shell §2.1). The first render of a zoom mounts only the child tiles
+ * that paint, the rest once that frame has painted. Which card shows and where focus goes are the
+ * controller's (stageController.ts).
  */
 import { createMemo, createSignal, onCleanup } from "solid-js";
 import { type CardNode, selectDisplayNumber, selectNode } from "@/core";
@@ -16,7 +12,6 @@ import { stageMoves } from "@/shell-common/stageMoves";
 import { watch, watchPre } from "./reactive";
 import type { SolidShell } from "./shell";
 
-/** What the stage renders. */
 interface StageState {
   /** The focused card, the root when it is gone. */
   readonly node: CardNode;
@@ -28,7 +23,7 @@ interface StageState {
   readonly tileLimit: number;
 }
 
-/** The stage of `shell`; `main` and `body` give the rendered frame and its body. */
+/** The stage of `shell`; `main` and `body` are the rendered frame and its body. */
 export function useStage(
   shell: SolidShell,
   main: () => HTMLElement | undefined,

@@ -1,9 +1,6 @@
 /**
- * One navigation panel tree (spec 05-shell §2.3, 10-shell-conformance §3.4; WAI-ARIA APG tree
- * view): Pinned, Recent (flat) or Cards (the hierarchy, multi-selectable). 32px rows (44px on
- * coarse pointers) with the chevron (pointer-only, hidden from the accessibility tree), the type
- * icon, the title (the home path as tooltip, never a number), the summary badge and the hover `⋮`
- * (pointer-only too).
+ * One navigation panel tree (spec 05-shell §2.3; WAI-ARIA APG tree view). The chevron and the hover
+ * `⋮` are for the pointer only, hidden from the accessibility tree.
  *
  * @jsxImportSource solid-js
  */

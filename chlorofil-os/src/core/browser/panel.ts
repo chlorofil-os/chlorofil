@@ -1,19 +1,19 @@
 /**
- * Browser side of the navigation panel (spec 05-shell §2.3): the 1024px breakpoint that picks
- * docked or overlay in `classic`, and the hover peek. Each function attaches listeners and returns
- * a disposer; the state lives in core/panel.ts.
+ * Browser side of the navigation panel (spec 05-shell §2.3): the breakpoint that picks docked or
+ * overlay, and the hover peek. Each function attaches listeners and returns a disposer; the state
+ * lives in core/panel.ts.
  */
 import type { PanelState } from "../panel";
 
 const WIDE = "(min-width: 1024px)";
-/** A mouse that can hover (spec 05-shell §2.3): never touch or pen. */
+/** A mouse that can hover: never touch or pen. */
 const FINE_HOVER = "(hover: hover) and (pointer: fine)";
 
 const EDGE_PX = 8;
 const PEEK_DELAY_MS = 300;
 const HIDE_DELAY_MS = 400;
 
-/** The viewport is ≥ 1024px wide now; true without one (a server render). */
+/** True without a viewport (a server render). */
 export function isWideViewport(): boolean {
   return typeof matchMedia !== "function" || matchMedia(WIDE).matches;
 }
@@ -40,9 +40,9 @@ export interface HoverPeekOptions {
 }
 
 /**
- * Hover peek (spec 05-shell §2.3): a mouse resting within 8px of the viewport's left edge for 300ms
- * shows the closed panel; it hides 400ms after the pointer leaves it unless focus is inside. Never
- * moves focus, never writes `ui.panelVisible`, never runs for touch or pen input.
+ * Hover peek (spec 05-shell §2.3): a mouse resting at the viewport's left edge shows the closed
+ * panel; it hides after the pointer leaves it unless focus is inside. Never moves focus, never
+ * writes `ui.panelVisible`.
  */
 export function createHoverPeek(panel: PanelState, options: HoverPeekOptions): () => void {
   const fine = matchMedia(FINE_HOVER);

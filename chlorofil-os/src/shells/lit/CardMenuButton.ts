@@ -1,9 +1,6 @@
 /**
- * `⋮` "Card actions" (spec 05-shell §4.1, §3.1), `<chlorofil-lit-card-menu-button>`, as the Solid
- * shell's `CardMenuButton`, for the rows and placeholders without a card toolbar: a menu button
- * for the card menu (`data-card-menu-button` its card's id). A click opens the card menu under it,
- * Down on its first item, Up on the last; pressed again it closes. `aria-expanded` follows the card
- * menu's controller; disabled with `ui.cardMenu.open`'s reason, re-read on every tool list change.
+ * `⋮` "Card actions", for the rows and placeholders without a card toolbar: the menu button of the
+ * card menu (spec 05-shell §3.1). Down opens it on its first item, Up on the last.
  */
 import type { PropertyDeclarations, TemplateResult } from "lit";
 import { ControllerState } from "@/bindings/lit";

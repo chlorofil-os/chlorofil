@@ -16,15 +16,11 @@ import type { InboxController } from "@/shell-common/inboxController";
 import { type InboxModel, kindLabel } from "@/shell-common/notifications";
 import { fill, localDateTime, type ShellStrings } from "@/shell-common/strings";
 
-/** The inbox's state, re-rendered on every change. */
 function useInbox(inbox: InboxModel) {
   return useSyncExternalStore(inbox.subscribe, inbox.get);
 }
 
-/**
- * The bell in the workspace header: the unread count over it and in its label;
- * it opens the inbox (`ui.inbox.open`).
- */
+/** The bell in the workspace header: the unread count over it and in its label. */
 export function InboxButton({ inbox }: { inbox: InboxModel }) {
   const { strings } = useShellModel().actions.config;
   const call = useUiCall();
@@ -48,10 +44,8 @@ export function InboxButton({ inbox }: { inbox: InboxModel }) {
 }
 
 /**
- * The inbox: the user's notifications across workspaces, newest first, unread ones marked; a
- * notification whose card it can open (the inbox's controller, shell-common/inboxController.ts:
- * of this workspace and here, or of another listed one, opened first) opens it and is marked
- * read; with Mark read and Remove; Mark all read, Show older.
+ * The inbox: the user's notifications across workspaces, newest first. One whose card the
+ * controller can open (of another listed workspace too, opened first) opens it and is marked read.
  */
 export function InboxDialog({
   open,

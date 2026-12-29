@@ -1,17 +1,10 @@
 /**
- * A card title that can be renamed in place (spec 05-shell §4.3), `<chlorofil-lit-title>`, as the
- * Solid shell's `EditableText` with toolbar.ts `useTitleBinding` and `useCapabilities`: editable
- * while the card's capabilities (its type's, less what read-only takes away) allow a rename, a
- * button showing the title ("Click to rename" its tooltip) that turns into an input on a click or
- * `ui.card.beginRename` (the element is bound as that tool's target of its card while connected).
- * Enter or blur commits the trimmed draft (`workspace.card.rename`; blur in a microtask, a
- * re-render inside a store listener that removes the input blurs it); a whitespace-only draft
- * reverts (DS §2.2); until something is typed the input follows the title, a typed draft stays when
- * it changes; the draft is capped at the title's maximum. Enter and Escape are consumed (the
- * shell must not also zoom out, spec 05-shell §2.4). The input takes focus once rendered (the shell
- * flush); after Enter or Escape focus returns where the edit started: there inside the title's own
- * card, or a visible control outside every card (a docked panel's row) other than the stage
- * heading; else to the title (decision 242). Not editable: plain text.
+ * A card title that can be renamed in place (spec 05-shell §4.3): a button that turns into an input
+ * on a click or `ui.card.beginRename`; plain text while the card may not be renamed. Enter or blur
+ * commits the trimmed draft (blur in a microtask: a re-render inside a store listener that removes
+ * the input blurs it); a whitespace-only draft reverts. Until something is typed the input follows
+ * the title. Enter and Escape are consumed (the shell must not also zoom out), and focus returns to
+ * `returnTarget`, else to the title.
  */
 import { html, type PropertyDeclarations, type TemplateResult, nothing } from "lit";
 import { live } from "lit/directives/live.js";
@@ -33,7 +26,11 @@ import type { LitShell } from "./shell";
 const CARD = "[data-chlorofil-card]";
 const BASE = "block w-full truncate text-left text-sm";
 
-/** Where focus goes back after a rename that started on `from` (see the file header). */
+/**
+ * Where focus goes back after a rename that started on `from`: `from` inside the title's own card,
+ * or a visible control outside every card (a docked panel's row) other than the stage heading; else
+ * null (the title).
+ */
 function returnTarget(from: FocusTarget | null, title: HTMLElement | null): FocusTarget | null {
   if (!from) return null;
   if (title?.closest(CARD)?.contains(from)) return from;

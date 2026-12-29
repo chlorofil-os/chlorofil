@@ -1,8 +1,4 @@
-/**
- * `workspace.card.setTile` worked out on a state (decisions 214, 257, 260; spec 07-commands): the
- * span, shape and breakpoint asked for checked against the card, its parent's grid and the mount's
- * `tiles`, and the actions that store them where `tiles.storage` keeps them. Pure, no DOM.
- */
+/** `workspace.card.setTile` worked out on a state (decisions 214, 257, 260). Pure, no DOM. */
 import { jsonEqual } from "../jsonSchema";
 import type { CardId, CardNode, Stamp, WorkspaceState } from "../model";
 import { invalidArguments, isRefusal, type Refusal, refuse } from "../refusal";
@@ -39,7 +35,7 @@ import {
 import type { WorkspaceAction } from "../workspace";
 import { cardOrReason } from "./common";
 
-/** What a `setTile` call asks for: either axis, a shape, the breakpoint it writes. */
+/** What a `setTile` call asks for; `breakpoint` is the one it writes. */
 interface TileAsk {
   readonly cols?: number | undefined;
   readonly rows?: number | undefined;
@@ -65,7 +61,6 @@ function writeSpan(layer: TileOverride, span: TileSpan, breakpoint: string): Til
   return { ...layer, bp: { ...layer.bp, [breakpoint]: { cols, rows } } };
 }
 
-/** `layer` without its entry at `breakpoint` (`bp` dropped once empty). */
 function dropBreakpoint(layer: TileOverride, breakpoint: string): TileOverride {
   const { [breakpoint]: _gone, ...rest } = layer.bp ?? {};
   const { bp: _bp, ...bare } = layer;
@@ -81,11 +76,9 @@ interface LayerEdit {
 }
 
 /**
- * The card's override after `edit` (decisions 214, 257, 260): a span written at the breakpoint (a
- * card without an override starting from the layer below, so its other spans stay); a reset at a
- * name drops that entry, at `base` the whole span (a set shape stays, over the layer below's
- * spans); a shape equal to the one below is not stored, and an override left equal to the layer
- * below goes.
+ * The card's override after `edit`. A card without one starts from the layer below, so its other
+ * spans stay. A reset at a name drops that entry, at `base` the whole span (a set shape stays). A
+ * shape equal to the one below is not stored, and an override left equal to the layer below goes.
  */
 function nextOverride(
   existing: TileOverride | undefined,
@@ -106,7 +99,7 @@ function nextOverride(
   return sameTileOverride(rest, start()) ? undefined : rest;
 }
 
-/** A `childSpans` entry after `edit`: as `nextOverride`, without shapes. */
+/** As `nextOverride`, without shapes. */
 function nextChildSpan(
   entry: TileSpanLayer | undefined,
   below: TileSpanLayer,
@@ -119,7 +112,6 @@ function nextChildSpan(
     : entry && dropBreakpoint(entry, edit.breakpoint);
 }
 
-/** Why `asked` cannot be set within `limits`, as `invalidArguments` `{ details }`. */
 function outsideLimits(cardId: CardId, asked: TileSpan, limits: ResolvedTileLimits): Refusal {
   const { min, max } = limits;
   const range = `${min.cols}×${min.rows}–${max.cols}×${max.rows}`;
@@ -128,17 +120,11 @@ function outsideLimits(cardId: CardId, asked: TileSpan, limits: ResolvedTileLimi
 }
 
 /**
- * `workspace.card.setTile` worked out on `state` (decisions 214, 257, 260): the actions that store
- * the span, shape or reset where `tiles.storage` keeps them (none when it is already so) and what
- * the tile then resolves to; or the refusal: the card missing or the root (`notResizable`), in a
- * bin or locked, the parent locked when it stores them, a type with `resizable: false`
- * (`notResizable`), a parent whose grid does not honour spans (`layoutFixed`), a span outside the
- * resolved limits, a shape outside the type's `tileShapes` or an unknown breakpoint
- * (`invalidArguments`), a parent whose data cannot take the entry (`notEditable`). The breakpoint
- * is the one asked for, else `active(cardId)` (the shell's grid, only with breakpoints
- * configured), else `base`; a `canvas` grid is always `base` (G7). Stored in the parent, the card's
- * own override, which comes first (decision 211) and would hide the parent's entries, moves into
- * them.
+ * `workspace.card.setTile` worked out on `state`: the actions that store the change where
+ * `tiles.storage` keeps it and what the tile then resolves to; or the refusal. The breakpoint is
+ * the one asked for, else `active(cardId)` (the shell's grid), else `base`; a `canvas` grid is
+ * always `base`. Stored in the parent, the card's own override, which comes first and would hide
+ * the parent's entries, moves into them.
  */
 export function planTile(
   state: WorkspaceState,

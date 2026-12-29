@@ -1,11 +1,8 @@
 /**
- * The quick switcher and command palette (spec 05-shell §2.7, §7; 10-shell-conformance §3.5
- * "switcher"), as the React shell's `QuickSwitcher`: while the switcher controller is open, a
- * top-anchored modal "Jump to card" (built anew per opening) with a `combobox` input
- * (`aria-activedescendant`, `aria-autocomplete="list"`) over a `listbox` of the controller's
- * groups of options, or the argument form of a chosen command; its "N results" in a polite live
- * region. Escape or a press on the backdrop closes it, and focus returns where it was (the stage
- * heading when that is gone). The state, keys and choices are the controller's.
+ * The quick switcher and command palette (spec 05-shell §2.7, §7): a modal dialog, built anew per
+ * opening, with a `combobox` input over a `listbox` of the controller's groups, or the argument
+ * form of a chosen command. On dismiss focus returns where it was, or to the stage heading when
+ * that is gone.
  *
  * @jsxImportSource solid-js
  */

@@ -1,7 +1,4 @@
-/**
- * The card picker (spec 05-shell §4.5, §4.9, 04-facts-query §6) on the rules of picker.ts: the
- * mode, the filter, the rows with their refusals, the active and the lit row, and choosing one.
- */
+/** The card picker's controller (spec 05-shell §4.5), on the rules of picker.ts. */
 import { type CardId, type IconRef, selectLocation } from "@/core";
 import { callUi, type Controller, createController, follow, type ShellContext } from "./controller";
 import { typeIconRef } from "./icons";

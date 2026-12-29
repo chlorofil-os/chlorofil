@@ -1,8 +1,7 @@
 /**
- * The Web Components shell's "Manage workspaces…" dialog (spec 05-shell §1.2, decisions 108, 317,
- * 318; manageWorkspacesController.ts): the tenant picker, the tabs Workspaces and Members, and one
- * row per workspace. The title form replaces "New workspace…" while it is open and takes focus;
- * Cancel brings the button back with focus.
+ * The Web Components shell's "Manage workspaces…" dialog (spec 05-shell §1.2): the tenant picker,
+ * the tabs Workspaces and Members, and one row per workspace. The title form replaces "New
+ * workspace…" while it is open and takes focus; Cancel brings the button back with focus.
  */
 import type { WorkspacesHandle } from "@/core";
 import { cn } from "@/lib/cn";
@@ -33,7 +32,7 @@ import { newWorkspaceArgs, rootTypeChoices, type WorkspaceRow } from "@/shell-co
 import { drawController } from "./drawController";
 import { membersPanel, tenantPicker } from "./tenancy";
 
-/** Opens the dialog in `host`; `create` shows the new workspace's title field first. */
+/** `create` shows the new workspace's title field first. */
 export function openManageWorkspaces(
   host: Element,
   handle: WorkspacesHandle,
@@ -163,7 +162,7 @@ export function openManageWorkspaces(
     );
   };
   let drawnRows = "";
-  /** Draws the rows; an open rename field stays, drawn over once it ends. */
+  /** An open rename field stays, drawn over once it ends. */
   const drawRows = ({ rows, editing }: ManageWorkspacesSnapshot) => {
     const key = JSON.stringify(editing ? editing.id : rows);
     if (key === drawnRows) return;

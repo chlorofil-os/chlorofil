@@ -20,8 +20,8 @@ import {
 import { cn } from "@/lib/cn";
 
 /**
- * A ref for a grid and its measure, column count and active breakpoint (shell-common
- * `observeGridMeasure`, decision 259), undefined until the grid is mounted.
+ * A ref for a grid and its measure (column count and active breakpoint), undefined until the grid
+ * is mounted.
  */
 function useGridMeasure(
   tiles: TileConfig,
@@ -40,23 +40,19 @@ function useGridMeasure(
 }
 
 interface TileGridProps {
-  /** Where the tiles render: the layout, the container's options, whether in the dock. */
   readonly grid: TileGridSpec;
   readonly nodes: readonly CardNode[];
   readonly actions: CardActions;
   /** One tile at its resolved span, in `grid` (its resize handle's). */
   readonly render: (node: CardNode, span: ResolvedTile, grid: TileGridSpec) => ReactNode;
-  /** The grid's classes; default the stage's `tileGrid`. */
+  /** Default the stage's `tileGrid`. */
   readonly className?: string;
 }
 
 /**
- * A grid of child tiles (decisions 211, 212, DS §2.4.2): the grid geometry and packing of the
- * container's options over the mount's, each tile at the span `tileSpansIn` resolves for it, fitted
- * to the columns the grid has (measured, so `clamp: "shrink"` and `fit: "row"` follow a resize) and
- * read at its active breakpoint (decision 259, `data-tile-breakpoint`), each with its shape.
- * `render` gets the same `grid` object while its layout, options and dock flag stay, so memoised
- * tiles keep.
+ * A grid of child tiles. The spans are fitted to the measured columns, so `clamp: "shrink"` and
+ * `fit: "row"` follow a resize. `render` gets the same `grid` object while its layout, options,
+ * dock flag and breakpoint stay, so memoised tiles keep.
  */
 export function TileGrid({
   grid: given,

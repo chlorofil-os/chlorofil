@@ -1,11 +1,8 @@
 /**
- * Whether a shell offers the assistant (spec 08-assistant §1, §5; plan decision 116): only while a
- * model provider resolves from the mount option (`providerResolves`) or, in dev builds, the
- * console's stub provider is set. Offered, the shell registers `ui.assistant.open` (the workspace
- * menu's and top bar's "Assistant", the palette's "Open the assistant") and Plus lists the
- * assistant types (`offersType` in controls.ts reads that registration). Assistant cards already in
- * the workspace stay as they are either way; without a provider they show their unavailable state.
- * Also where a mount's provider comes from (`assistantOptions`), shared by all shells' options.
+ * Whether a shell offers the assistant (spec 08-assistant §5): only while a model provider
+ * resolves. Offered, the shell registers `ui.assistant.open` and Plus lists the assistant types
+ * (`offersType` in controls.ts reads that registration). Assistant cards already in the workspace
+ * stay as they are either way. Also where a mount's provider comes from (`assistantOptions`).
  */
 import { type CommandRegistry, getCardType } from "@/core";
 import type { AssistantOptions, AssistantSource } from "@/core/assistant/provider";
@@ -16,7 +13,7 @@ import { registerAssistantOpen } from "./tools/panelTools";
 /**
  * Registers `ui.assistant.open` for `type` while `source` offers a provider: at once when the
  * option says so, when a `requireFeature` backend answers yes, and while the dev override is set.
- * Nothing without a `source` or with `type` not registered. Returns the stop, which unregisters it.
+ * Returns the stop, which unregisters it.
  */
 export function offerAssistant(
   registry: CommandRegistry,
@@ -65,9 +62,9 @@ function devAssistant(): AssistantOptions | undefined {
 }
 
 /**
- * Where the assistant's provider comes from (spec 09-architecture §5, 08-assistant §5), for every
- * shell's mount options: dev builds' `?assistant=dev`, else the `assistant` option, else with a
- * `backend` the HTTP provider once the backend advertises `features.assistant`; undefined = none.
+ * Where the assistant's provider comes from: dev builds' `?assistant=dev`, else the `assistant`
+ * option, else with a `backend` the HTTP provider once the backend advertises `features.assistant`;
+ * undefined = none.
  */
 export function assistantOptions(options: {
   readonly assistant?: AssistantOptions | undefined;
@@ -82,10 +79,9 @@ export function assistantOptions(options: {
 }
 
 /**
- * A mount's assistant source options (spec 08-assistant §5): `assistantOptions`, except that the
- * default endpoint on the `backend` follows the active workspace (`active`, decisions 108, 250),
- * one options object per workspace so the backend's answer is asked once each; an explicit
- * `assistant` keeps its own `workspaceId`.
+ * A mount's assistant source options: `assistantOptions`, except that the default endpoint on the
+ * `backend` follows the active workspace, one options object per workspace so the backend's answer
+ * is asked once each; an explicit `assistant` keeps its own `workspaceId`.
  */
 export function assistantSourceOptions(
   options: Parameters<typeof assistantOptions>[0],

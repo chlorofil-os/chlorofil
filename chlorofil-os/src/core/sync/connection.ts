@@ -1,8 +1,6 @@
 /**
- * What both modes of `HttpStorageAdapter` share (spec 06-persistence-sync §1.1, §7–§8), with no I/O
- * and no browser globals: the connection state behind `SyncStatus` (failure, offline, backoff 1s →
- * 60s with ±20% jitter) and the channel to the persistence loop (external states, status listeners,
- * one-shot notices, a `save` arriving while a state is delivered).
+ * What both modes of `HttpStorageAdapter` share (spec 06-persistence-sync §7–§8): the connection
+ * state behind `SyncStatus` and the channel to the persistence loop. No I/O and no browser globals.
  */
 import { type CardId, SAVED_STATUS, type SyncConflict, type SyncStatus } from "../model";
 import { messageOf } from "../refusal";
@@ -21,31 +19,23 @@ import { createRetry } from "./retry";
 const BACKOFF_MAX_MS = 60_000;
 const SIGN_IN_REQUIRED = "Sign in required";
 
-/** What both transports share (contract/openapi.yaml): the capabilities and where to sign in. */
+/** What both transports share. */
 export interface BackendLink {
-  /** Whether the capabilities are known. */
   readonly ready: () => boolean;
   /** `GET /capabilities`. */
   readonly connect: () => Promise<void>;
   /**
-   * Publishes the registered card types (spec 06-persistence-sync §5.2) once per capabilities
-   * fetch; the connection calls it whenever the backend answered (`synced`), so a load or a
-   * reconnect publishes once.
+   * Publishes the registered card types once per capabilities fetch; the connection calls it
+   * whenever the backend answered, so a load or a reconnect publishes once.
    */
   readonly publishSchemas: () => void;
-  /**
-   * The `loginUrl` of the auth scheme the client uses, for a 401 (spec 06-persistence-sync §8,
-   * decision 272).
-   */
+  /** The `loginUrl` of the auth scheme the client uses, for a 401. */
   readonly loginUrl: () => string | undefined;
-  /**
-   * Advertises `features.import`: a replacing import goes to `POST …/import` (spec
-   * 06-persistence-sync §8).
-   */
+  /** Advertises `features.import`: a replacing import goes to `POST …/import`. */
   readonly imports: () => boolean;
 }
 
-/** The standing `error` status (spec 06-persistence-sync §8). */
+/** The standing `error` status. */
 interface Failure {
   readonly message: string;
   readonly loginUrl?: string;
@@ -57,8 +47,8 @@ interface Connection {
   readonly failure: () => Failure | null;
   readonly offline: () => boolean;
   /**
-   * Records a refusal as the status (spec 06-persistence-sync §8); 5xx and 429 are retried. Any
-   * other refusal of a write (`write`) is sticky: a later successful read does not clear it.
+   * Records a refusal as the status; 5xx and 429 are retried. Any other refusal of a write is
+   * sticky: a later successful read does not clear it.
    */
   readonly fail: (problem: Problem, write?: boolean) => void;
   /** Network failures (fetch's TypeError) go offline; anything else becomes the status. */
@@ -70,16 +60,15 @@ interface Connection {
   readonly unstick: () => void;
   /** `online`: the pending retry runs now. */
   readonly retryNow: () => void;
-  /** The status fields this state decides: `error`, `offline`, else `busy`'s answer. */
+  /** `error` or `offline`, else `busy`. */
   readonly status: (
     busy: SyncStatus["state"],
   ) => Pick<SyncStatus, "state" | "lastSyncedAt" | "message" | "loginUrl">;
 }
 
 /**
- * The connection state. `reconnect` runs after each backoff delay; `loginUrl` names where to sign
- * in after a 401; `onSynced` runs whenever the backend answered (schema publishing); `onOffline`
- * runs when the backend becomes unreachable (the stream closes).
+ * `reconnect` runs after each backoff delay, `onSynced` whenever the backend answered, `onOffline`
+ * when it becomes unreachable.
  */
 function createConnection(options: {
   readonly reconnect: () => Promise<void>;
@@ -147,9 +136,6 @@ function createConnection(options: {
   };
 }
 
-/**
- * A local change the server's state overrode, or a refused mutation (spec 06-persistence-sync §7).
- */
 type Dropped = NonNullable<SyncStatus["dropped"]>[number];
 type Rejected = NonNullable<SyncStatus["rejected"]>[number];
 
@@ -161,15 +147,14 @@ export interface Channel {
   readonly notice: (dropped: readonly Dropped[], rejected?: readonly Rejected[]) => void;
   /**
    * Hands `next` to the listeners. Returns the state a `save` handed in meanwhile (the persistence
-   * loop flushing its debounce, spec 06-persistence-sync §1.1), made on the state before `next`;
-   * null when none.
+   * loop flushing its debounce), made on the state before `next`; null when none.
    */
   readonly deliver: (next: Persisted) => Persisted | null;
   /** Whether `save` is called while a state is delivered: it is held for `deliver`. */
   readonly hold: (state: Persisted) => boolean;
 }
 
-/** The channel; `status` gives the mode's status without the one-shot notices. */
+/** `status` gives the mode's status without the one-shot notices. */
 function createChannel(status: () => SyncStatus): Channel {
   const listeners = new Set<(state: Persisted) => void>();
   const statusListeners = new Set<(status: SyncStatus) => void>();
@@ -227,7 +212,7 @@ interface Shell<T> {
   readonly connection: Connection;
   readonly channel: Channel;
   readonly mirror: CacheMirror<T>;
-  /** The workspace was deleted, or the caller lost access (decisions 314, 320): for good. */
+  /** The workspace was deleted, or the caller lost access: for good. */
   readonly gone: () => boolean;
   /** A failure: a gone workspace, else the connection's status. */
   readonly fail: (error: unknown) => void;
@@ -236,9 +221,9 @@ interface Shell<T> {
 }
 
 /**
- * The parts both modes wire the same way. `onGone` runs once, when the workspace is gone, before
- * the status reports it: the mode stops and forgets what it held. A deleted workspace's device
- * cache is cleared once its pending writes settled.
+ * The parts both modes wire the same way. `onGone` runs once, before the status reports it: the
+ * mode stops and forgets what it held. A deleted workspace's device cache is cleared once its
+ * pending writes settled.
  */
 export function createShell<T>(options: {
   readonly transport: BackendLink;
@@ -306,7 +291,7 @@ export function createShell<T>(options: {
   };
 }
 
-/** `list` with the entries of `more` replacing those of the same cards (one per card). */
+/** `list` with the entries of `more` replacing those of the same cards. */
 export function withConflicts<T extends { readonly id: CardId }>(
   list: readonly T[],
   more: readonly T[],
@@ -316,19 +301,17 @@ export function withConflicts<T extends { readonly id: CardId }>(
 }
 
 /**
- * One mode of `HttpStorageAdapter` (whole-workspace or sync), driven by the adapter: `load`
- * after the capabilities were asked for (with the error when that failed), `tick` on each poll
- * interval and when the page becomes visible, `online` on the `online` event, `start` / `stop`
- * with the first and last external-state listener; `replace` saves an imported workspace (with
- * `features.import`: `POST …/import`, else as `save`). `resync` reads the whole workspace again
- * (sync mode: from no checkpoint), for cards the caller can read since a redeemed link (spec
- * 06-persistence-sync §9.3); it resolves once the result was delivered.
+ * One mode of `HttpStorageAdapter`, driven by the adapter: `load` after the capabilities were asked
+ * for (with the error when that failed), `tick` on each poll interval and when the page becomes
+ * visible, `start` / `stop` with the first and last external-state listener. `resync` reads the
+ * whole workspace again (sync mode: from no checkpoint), for cards the caller can read since a
+ * redeemed link; it resolves once the result was delivered.
  */
 export interface SyncMode {
   readonly channel: Channel;
   readonly load: (capsError?: unknown) => Promise<Persisted | null>;
   readonly save: (state: Persisted) => void;
-  /** `save` of a whole-workspace replacement (an import, spec 06-persistence-sync §3, §8). */
+  /** `save` of a whole-workspace replacement (an import). */
   readonly replace: (state: Persisted) => void;
   readonly resolveConflict: (id: CardId, keep: "mine" | "theirs") => void;
   readonly tick: () => void;
@@ -339,8 +322,8 @@ export interface SyncMode {
   readonly start: () => void;
   readonly stop: () => void;
   /**
-   * Sync mode: whether card `id` is a local create the server has not applied yet (queued or in
-   * flight, not in the shadow). Document mode has none.
+   * Whether card `id` is a local create the server has not applied yet; absent in document mode,
+   * which has none.
    */
   readonly unsent?: (id: CardId) => boolean;
 }

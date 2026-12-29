@@ -1,14 +1,11 @@
 /**
- * Tool approval tools (spec 07-commands §5.3, decision 265): lists pre-approved `<CallerKind>:<tool>`
- * entries from the host policy, session set and device prefs (`ui.toolApprovals.list`), and grants
- * or revokes session and persistent device pre-approvals (`ui.toolApprovals.set`), and lists the
- * tool permission matrix (`ui.toolPermissions.list`, spec 07-commands §4.3, decision 273).
+ * Tool approval tools (spec 07-commands §5.3): the pre-approvals of the host policy, the session
+ * and this device, and the tool permission matrix (§4.3).
  */
 import { type CommandRegistry, isApprovalKey, type JsonValue } from "@/core";
 import { refuse } from "@/core/refusal";
 import { IDEMPOTENT, NO_ARGS, READ_ONLY } from "@/core/tools/common";
 
-/** A matrix cell as `ui.toolPermissions.list` returns it. */
 const PERMISSION_CELL = {
   type: "object",
   properties: {
@@ -30,10 +27,7 @@ const PERMISSION_CELL = {
   additionalProperties: false,
 } as const;
 
-/**
- * Registers `ui.toolApprovals.list`, `ui.toolApprovals.set` and `ui.toolPermissions.list`; returns
- * their unregister functions.
- */
+/** Returns the tools' unregister functions. */
 export function registerApprovalTools(registry: CommandRegistry): (() => void)[] {
   return [
     registry.register({

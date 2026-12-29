@@ -1,9 +1,6 @@
 /**
- * The generic form of a card's runtime fields (spec 03-views §3.4, decision 166),
- * `<chlorofil-lit-fields-form>`, in the Settings dialog and where a view calls `ctx.mountFields`
- * (`fieldsFormInto`), as the Solid shell's `FieldsForm`: a section headed "Fields" with one
- * `<chlorofil-lit-field-row>` per field of the parent's `fieldsFor` schema (`data-fields-form`),
- * disabled on a read-only card; nothing while no schema applies.
+ * The form of a card's runtime fields (spec 03-views §3.4), in the Settings dialog and where a view
+ * calls `ctx.mountFields`; disabled on a read-only card, nothing while no schema applies.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

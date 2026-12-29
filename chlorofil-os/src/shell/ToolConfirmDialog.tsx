@@ -7,12 +7,9 @@ import type { ShellStrings } from "@/shell-common/strings";
 import { cn } from "@/lib/cn";
 
 /**
- * The command registry's confirmation dialog (spec 07-commands §4): tool title, caller, target card
- * number (where `showNumber` allows it) and title, and behind a "Details" disclosure (closed for
- * each new request) the arguments as formatted JSON, strings cut at 200 characters with a "Show
- * all" toggle. Cancel is the default button; closing in any other way declines. Every word comes
- * from the shell's `strings` (`allow`, `allowSession`, `allowAlways`, `cancel`, `confirmDetails`,
- * `showAll`, `showLess`, and through shell-common/confirm.ts the title and sentence).
+ * The command registry's confirmation dialog (spec 07-commands §4). The arguments sit behind a
+ * "Details" disclosure, closed for each new request, long strings cut until "Show all". Cancel is
+ * the default button; closing in any other way declines.
  */
 export function ToolConfirmDialog({
   request,

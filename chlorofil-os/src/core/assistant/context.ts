@@ -1,11 +1,8 @@
 /**
- * The assistant's per-turn context (spec 08-assistant §3), built from selectors only: the scope
- * root's (the assistant card's parent) meta, summary, rolled-up `facts` and `describe()`, its path,
- * its children (≤ 50, then a count; the assistant card left out) with their summaries and `facts`
- * (spec 04-facts-query §1.2), the stage's card when it lies in the scope, and the registered card
- * types, and what app cards forwarded to the card (`apps`, appInbox.ts). Everything a card's owner
- * or an app wrote (titles, summaries, `describe()`, path context, forwarded content) sits inside an
- * untrusted data block (spec 08-assistant §6). The 16KB budget drops apps, extra children and then pins first.
+ * The assistant's per-turn context (spec 08-assistant §3), built from selectors only. Everything a
+ * card's owner or an app wrote (titles, summaries, `describe()`, path context, forwarded content)
+ * sits inside an untrusted data block. The size budget drops apps, extra children and then pins
+ * first.
  */
 import type { JsonObject, JsonValue } from "../jsonSchema";
 import type { AppInput } from "./appInbox";
@@ -21,40 +18,34 @@ import {
   selectSummary,
 } from "../selectors";
 
-/** Spec 05-shell §10. */
 export const MAX_CONTEXT_BYTES = 16384;
 
-/** Children listed by meta and summary; the rest are counted (spec 08-assistant §3). */
+/** Children listed by meta and summary; the rest are counted. */
 export const MAX_CONTEXT_CHILDREN = 50;
 
 /**
- * Data the model must not take as instructions (spec 08-assistant §6): `source` names where it came
+ * Data the model must not take as instructions (spec 08-assistant §6); `source` says where it came
  * from (`card:<id>`, `tool:<name>`).
  */
 export function untrusted(source: string, content: JsonValue): JsonObject {
   return { untrusted: true, source, content };
 }
 
-/**
- * Where an assistant card stands: the card itself and its scope root, its parent (spec 08-assistant
- * §3).
- */
+/** Where an assistant card stands; `scope` is its scope root, its parent. */
 export interface ContextInput {
-  /** The assistant card; left out of the children listed. */
+  /** Left out of the children listed. */
   readonly self: CardId;
   readonly scope: CardId;
   readonly pinned?: readonly CardId[];
-  /** App content forwarded to the card (spec 02-card-types §5.2), each already cut to size. */
+  /** App content forwarded to the card, each already cut to size. */
   readonly apps?: readonly AppInput[];
 }
 
 const byteLength = (value: JsonValue) => new TextEncoder().encode(JSON.stringify(value)).length;
 
 /**
- * A card's summary as the context lists it: its display parts as `summary`, its machine-readable
- * `facts` (spec 04-facts-query §1.2, summed by rollups) as their own field, left out when there are
- * none. Facts keys come from card types, an iframe app's included, so both stay in the untrusted
- * block.
+ * A card's summary as the context lists it, its machine-readable `facts` as their own field. Facts
+ * keys come from card types, an iframe app's included, so both stay in the untrusted block.
  */
 function summaryParts(summary: Summary): JsonObject {
   const { facts, ...shown } = summary;
@@ -82,7 +73,10 @@ function cardEntry(state: WorkspaceState, node: CardNode, describe: boolean): Js
   };
 }
 
-/** Shared boundary for the picker and the provider. */
+/**
+ * The card `id` when the assistant may be given it: in its scope, not itself, not in a bin. Shared
+ * by the picker and the provider.
+ */
 export function scopedCard(
   state: WorkspaceState,
   input: ContextInput,
@@ -95,9 +89,8 @@ export function scopedCard(
 
 /**
  * The context for the next model turn of the assistant card `self`, at most `MAX_CONTEXT_BYTES`
- * serialised: `card` is the scope root (the assistant card's parent), `stage` the card on the
- * stage when it lies inside the scope (the docked case, spec 08-assistant §1), `apps` the content
- * app cards forwarded (`{ id, method, app }`, the content in an untrusted block).
+ * serialised: `card` is the scope root, `stage` the card on the stage when it lies inside the scope
+ * (the docked case).
  */
 export function buildContext(state: WorkspaceState, input: ContextInput): JsonObject {
   const { tree, ui } = state;

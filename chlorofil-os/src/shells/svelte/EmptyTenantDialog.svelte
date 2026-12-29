@@ -1,9 +1,8 @@
 <script lang="ts">
   /**
-   * The empty state (spec 05-shell §1.3, decision 319), as the React shell's `EmptyTenantDialog`:
-   * while the active tenant has no workspace, a modal dialog that does not close (no `ondismiss`,
-   * so Escape and the backdrop leave it open), with its title and text, the tenant picker (more
-   * than one tenant) and a title field with New workspace (`workspace.directory.create`).
+   * The empty state while the active tenant has no workspace (spec 05-shell §1.3): a modal dialog
+   * that does not close (no `ondismiss`, so Escape and the backdrop leave it open), with the tenant
+   * picker and a title field with New workspace.
    */
   import { cn } from "@/lib/cn";
   import { fieldInput } from "@/shell-common/classes";

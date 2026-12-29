@@ -1,9 +1,8 @@
 /**
- * The synthetic root of partial access (spec 06-persistence-sync §5.2 L4), pure: no I/O, no browser
- * globals. A caller who cannot read the root gets no root record; the client shows a read-only root
- * titled with the workspace title holding the topmost readable cards (their parent is not among the
- * records), ordered by `orderKey`. Nothing of it is sent: the records of a tree shown that way go
- * back to their real places before the diff (`withoutSyntheticRoot`).
+ * The synthetic root of partial access (spec 06-persistence-sync §9.1), pure. A caller who cannot
+ * read the root gets no root record; the client shows a read-only root holding the topmost readable
+ * cards. Nothing of it is sent: the records of a tree shown that way go back to their real places
+ * before the diff.
  */
 import {
   type CardCapabilities,
@@ -15,14 +14,14 @@ import {
 } from "../model";
 import { sameRecord, type WireCard } from "./diff";
 
-/** Every capability off (spec 06-persistence-sync §9.1): what is put under it is never sent. */
+/** Every capability off: what is put under it is never sent. */
 const LOCKED: Partial<CardCapabilities> = Object.fromEntries(
   CAPABILITY_KEYS.map((key) => [key, false]),
 );
 
 /**
- * `records` as shown: without a root record, a synthetic root titled `title` holds every card
- * whose parent is not among them (also when there is none); with one, `records` itself.
+ * `records` as shown: without a root record, a synthetic one titled `title` holds every card whose
+ * parent is not among them (also when there is none).
  */
 export function withSyntheticRoot(
   records: ReadonlyMap<CardId, WireCard>,
@@ -49,10 +48,9 @@ export function withSyntheticRoot(
 }
 
 /**
- * The records of a tree shown with a synthetic root (`records`, depth-first) in their real
- * places: the root goes; a card under it takes its parent and key from `real` (the record itself
- * when nothing else changed); one not in `real` (added under the read-only root) goes with every
- * card inside it.
+ * The records of a tree shown with a synthetic root in their real places: a card under the root
+ * takes its parent and key from `real`; one not in `real` (added under the read-only root) goes
+ * with every card inside it.
  */
 export function withoutSyntheticRoot(
   records: ReadonlyMap<CardId, WireCard>,

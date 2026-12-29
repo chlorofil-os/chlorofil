@@ -1,9 +1,4 @@
-/**
- * The Settings dialog's fixed rows (spec 05-shell §4.4) as every shell draws them: the rows the
- * type's `settingsRows` names, in its order (default all), minus the number under `chrome.numbers:
- * false` or `display.number: false` and the UUID under `chrome.cardIds: false` or `display.cardId:
- * false`. Framework-free.
- */
+/** The Settings dialog's fixed rows (spec 05-shell §4.4) as every shell draws them. */
 import {
   type CardNode,
   getCardType,
@@ -24,19 +19,21 @@ import {
   typeLabel,
 } from "./strings";
 
-/** One fixed row: its label and value (the UUID row's value is the id; the shell adds Copy). */
+/** One fixed row (the UUID row's value is the id; the shell adds Copy). */
 export interface SettingsRowModel {
   readonly row: SettingsRow;
   readonly label: string;
   readonly value: string;
 }
 
-/** The dialog's heading for `node`. */
 export function settingsTitle(node: CardNode): string {
   return `Settings: ${node.title}`;
 }
 
-/** The fixed rows of `node`'s Settings dialog, in order. */
+/**
+ * The fixed rows of `node`: those its type's `settingsRows` names, in its order (default all),
+ * without the number or the UUID where the shell hides them.
+ */
 export function settingsRows(
   config: ShellConfig,
   tree: CardNode,

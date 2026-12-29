@@ -1,19 +1,22 @@
 /**
- * Core performance: consistency checks in the development build seeded with the skewed workspace
- * (`gen:workspace --profile skewed`): every auto-titled link follows the rename; the windowed
- * trash list: set size, scroll, a deep highlight and Shift+Tab, on the shell host page of
- * `suiteShell` (`react` unless E2E_SHELL names one). Timings are `npm run bench:core`'s, not
- * checked here.
- * Usage: npm run test:e2e -- core-performance-criteria   (env: ONLY=B1,B2, E2E_SHELL=<host>)
+ * Consistency at scale, on the skewed workspace of `gen:workspace --profile skewed`. Timings are `npm
+ * run bench:core`'s, not checked here.
  */
-import { V3_KEY, createReporter, launch, openStage, settleStage, suiteShell } from "./lib.mjs";
+import {
+  V3_KEY,
+  createReporter,
+  launch,
+  openStage,
+  settleStage,
+  suiteShell,
+  registryReady,
+} from "./lib.mjs";
 import { buildWorkspace } from "../../scripts/bench/workspace-shapes.mjs";
 
 await suiteShell();
 const R = createReporter("core-performance-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
-if (want("B1") || want("B2")) {
+const { want } = R;
+if (want("B1", "B2")) {
   const shapes = { profile: "skewed", seed: 1, wide: 2000, deep: 300, hot: 500, trashed: 500 };
   const { root, ids } = buildWorkspace(shapes);
   const links = [];
@@ -28,7 +31,7 @@ if (want("B1") || want("B2")) {
   const { page } = await openStage(browser, {
     seeds: { [V3_KEY]: JSON.stringify({ tree: root, ui }) },
   });
-  await page.waitForFunction(() => window.__chlorofil?.registry, null, { timeout: 15000 });
+  await registryReady(page);
   if (want("B1")) {
     const title = `Hot target renamed ${Date.now()}`;
     const renamed = await page.evaluate(

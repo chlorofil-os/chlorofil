@@ -1,55 +1,27 @@
 /**
- * Keyboard shortcuts card (plan decision 204: a singleton system card), in
- * each shell (`react` at `/`, `wc` at test/e2e/fixtures/host/elements.html). K1 Plus on a tile does not
- * offer "Keyboard shortcuts"; `ui.shortcuts.open` creates one `shortcuts` card under the root and
- * focuses it, a second call focuses the same card, and a second create is refused
- * `singletonExists`; K2 its tile counts the rows ("N shortcuts", the type's summary text too),
- * lists rows with distinct chords and "+N more"; K3 its full view holds the single-key shortcuts
- * checkbox and lists every group of `shortcutSections` (spec 05-shell §5.4) with all their rows,
- * in order; K4 in a short viewport the stage body (inside the card, thin scrollbar) is the one
- * scroller and the last row scrolls into view.
- *
- * Runs on the dev server. Tool calls go through the page's registry (`window.__chlorofil.registry`,
- * or the element's `commands`); the expected rows come from the page's own `shortcutSections`. The
- * shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react` and `wc`.
- * Usage: npm run test:e2e -- shortcuts-card-criteria   (env: ONLY=react,wc, DEBUG=1,
- * E2E_SHELL=<host>[,<host>…])
+ * The keyboard shortcuts card (decision 204: a singleton system card; spec 05-shell §5.4). The
+ * expected rows come from the page's own `shortcutSections`. ONLY names a shell.
  */
 import {
-  BASE_URL,
-  captureConsole,
   consoleCheck,
   createReporter,
+  DEVICE_KEY,
   frames,
   launch,
   J,
   until,
-  registryCall,
-  stageOf,
+  stageId,
+  openStage,
+  call,
+  create,
+  focus,
 } from "./lib.mjs";
 import { hostPage, shellHosts } from "./hosts.mjs";
 
 const R = createReporter("shortcuts-card-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 
 const log = [];
 const browser = await launch();
-
-/** In-page: the registry of either shell (`window.__tab.registry()`). */
-const PAGE_HELPERS = () => {
-  const registry = () =>
-    window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
-  window.__tab = { registry };
-};
-
-/** A `ui` tool call: `{ isError, text, data }`. */
-const call = registryCall({ registry: "window.__tab.registry()" });
-
-async function create(page, parentId, type, extra = {}) {
-  const r = await call(page, "workspace.card.create", { parentId, type, ...extra });
-  if (r.isError) throw new Error(`create ${type}: ${r.text}`);
-  return r.data.id;
-}
 
 /** The live children of `parentId` as `workspace.card.list` lists them: `{ id, type }`. */
 const children = async (page, parentId) =>
@@ -57,12 +29,6 @@ const children = async (page, parentId) =>
     id: c.meta.id,
     type: c.meta.type,
   }));
-
-async function focus(page, id) {
-  await call(page, "workspace.nav.focus", { cardId: id });
-  await until(async () => (await stageOf(page)) === id);
-  await frames(page, 3);
-}
 
 /** In-page: the sheet's sections as the default strings word them, and the type's summary text. */
 const expected = (page) =>
@@ -78,39 +44,13 @@ const expected = (page) =>
     return { sections, summary: getCardType("shortcuts")?.summarize({}).text ?? null };
   });
 
-let pageN = 0;
-
-/** A fresh context on `kind` with empty storage. */
-async function openShell(kind) {
-  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await context.addInitScript(() => {
-    if (window.name === "__tab_cleared__") return;
-    localStorage.clear();
-    window.name = "__tab_cleared__";
+const openShell = (kind) =>
+  openStage(browser, {
+    hash: hostPage(kind),
+    viewport: { width: 1400, height: 900 },
+    consoleLog: log,
+    tag: kind,
   });
-  await context.addInitScript(PAGE_HELPERS);
-  const page = await context.newPage();
-  captureConsole(page, log, `[${kind}${++pageN}] `);
-  await page.goto(`${BASE_URL}${hostPage(kind)}`, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__tab?.registry(), null, { timeout: 15000 });
-  await page.locator("main[data-chlorofil-card]").first().waitFor({ timeout: 15000 });
-  await frames(page, 2);
-  return { context, page };
-}
-
-async function block(tag, kind, body) {
-  if (ONLY && !ONLY.has(tag)) return;
-  let c;
-  try {
-    c = await openShell(kind);
-    await body(c.page);
-  } catch (e) {
-    R.record(`${tag} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
 
 async function shortcutsChecks(tag, page) {
   const want = await expected(page);
@@ -127,11 +67,11 @@ async function shortcutsChecks(tag, page) {
   await call(page, "ui.shortcuts.open");
   const made = await until(async () => {
     const kids = (await children(page, "root")).filter((c) => c.type === "shortcuts");
-    return kids.length === 1 && (await stageOf(page)) === kids[0].id ? kids[0].id : null;
+    return kids.length === 1 && (await stageId(page)) === kids[0].id ? kids[0].id : null;
   });
   await focus(page, "root");
   await call(page, "ui.shortcuts.open");
-  const again = await until(async () => ((await stageOf(page)) === made ? made : null));
+  const again = await until(async () => ((await stageId(page)) === made ? made : null));
   const count = (await children(page, "root")).filter((c) => c.type === "shortcuts").length;
   const second = await call(page, "workspace.card.create", { parentId: box, type: "shortcuts" });
   R.record(
@@ -184,10 +124,17 @@ async function shortcutsChecks(tag, page) {
   );
   const singleKeys = page.locator("main input[data-single-keys]");
   const checkbox = (await singleKeys.count()) === 1 && (await singleKeys.isChecked());
+  await singleKeys.uncheck();
+  const off = await until(() =>
+    page.evaluate(
+      (k) => JSON.parse(localStorage.getItem(k) ?? "{}").singleKeys === false,
+      DEVICE_KEY,
+    ),
+  );
   R.record(
-    `${tag} K3 the full view holds the single-key shortcuts checkbox (checked) and lists every group of shortcutSections (${want.sections.map((s) => s.label).join(", ")}) with all their rows, in order`,
-    checkbox && J(shown) === J(want.sections),
-    J({ checkbox, shown, want: want.sections }),
+    `${tag} K3 the full view holds the single-key shortcuts checkbox (checked; unchecking it stores singleKeys false) and lists every group of shortcutSections (${want.sections.map((s) => s.label).join(", ")}) with all their rows, in order`,
+    checkbox && !!off && J(shown) === J(want.sections),
+    J({ checkbox, off, shown, want: want.sections }),
   );
 
   await page.setViewportSize({ width: 1400, height: 400 });
@@ -236,7 +183,11 @@ async function shortcutsChecks(tag, page) {
 }
 
 for (const { id: kind } of shellHosts()) {
-  await block(kind, kind, (page) => shortcutsChecks(kind, page));
+  await R.block(
+    kind,
+    () => openShell(kind),
+    ({ page }) => shortcutsChecks(kind, page),
+  );
 }
 
 consoleCheck(

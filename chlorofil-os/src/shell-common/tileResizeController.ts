@@ -1,13 +1,7 @@
 /**
- * The tile resize controller (spec 05-shell §1.6, DS §2.4.2, plan decisions 211, 214, 222, 229),
- * for every shell: whether a tile shows its resize handle and with which attributes, and the
- * session a handle runs (shell-common/tileResize.ts `attachTileResize`) with its limits, keys,
- * value text and its one `workspace.card.setTile` per resize (with breakpoints, at the grid's active
- * one, decision 260). The resize session itself lives on
- * the handle (its outline layer and `data-resizing`), so the controller keeps no presentation
- * state: its snapshot is always null. It reads the workspace and the shell's options only through
- * the context it is given, so a card on its own (the Web Components `<chlorofil-card>` outside a
- * workspace) makes one from what it was given.
+ * Where a tile shows its resize handle, and the one `setTile` a resize makes (spec 05-shell §1.6).
+ * The running session lives on the handle (tileResize.ts), so the snapshot is always null. It reads
+ * only the context it is given, so a `<chlorofil-card>` outside a workspace can make one.
  */
 import { gridBreakpoint, selectNode, type CardId, type TileGrid, type TileSpan } from "@/core";
 import { callUi, type Controller, createController, type ShellContext } from "./controller";
@@ -20,7 +14,6 @@ import {
   type TileResizeOptions,
 } from "./tileResize";
 
-/** What the controller reads: the workspace, its registry and the shell's tile options. */
 type TileResizeContext = Pick<ShellContext, "store" | "registry" | "config">;
 
 /** One tile's handle as the shell draws it now. */
@@ -36,9 +29,8 @@ export interface TileResizeTile {
 
 export interface TileResizeController extends Controller<null> {
   /**
-   * The handle of `id`'s tile at `span` in `grid`: its attributes (`tileHandleAttrs`), or null
-   * where `tileHandleShown` gives it none (no grid, resizing off, a type not resizable, a grid
-   * that ignores spans, a locked card or bin item).
+   * The attributes of the handle of `id`'s tile at `span` in `grid`, or null where it has none
+   * (`tileHandleShown`).
    */
   readonly handle: (
     id: CardId,
@@ -46,8 +38,8 @@ export interface TileResizeController extends Controller<null> {
     grid: TileGrid | undefined,
   ) => Record<string, string> | null;
   /**
-   * What `attachTileResize` needs for `tile`: its limits in its grid (its own span alone while it
-   * has no grid or card), the keys option, the value text and the commit.
+   * What `attachTileResize` needs for `tile`; its limits are its own span alone while it has no
+   * grid or card.
    */
   readonly session: (tile: TileResizeTile) => TileResizeOptions;
 }

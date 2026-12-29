@@ -25,16 +25,15 @@ import { MembersPanel, TenantPicker } from "./Tenancy";
 import { useWorkspacesHandle } from "./useWorkspacesHandle";
 
 /**
- * "Manage workspaces…" (spec 05-shell §1.2, §1.3): the workspaces to open, rename and delete, and
- * "New workspace…"; the tenant picker with more than one tenant; a Members tab while member writes
- * are offered. It stays open on a rename or delete; opening or creating a workspace closes it.
+ * "Manage workspaces…" (spec 05-shell §1.2, §1.3). It stays open on a rename or delete; opening or
+ * creating a workspace closes it.
  */
 export function ManageWorkspacesDialog({
   create,
   config,
   onClose,
 }: {
-  /** Opens with the new workspace's title field ("New workspace…"). */
+  /** Opens with the new workspace's title field. */
   create: boolean;
   config: ShellConfig;
   onClose: () => void;

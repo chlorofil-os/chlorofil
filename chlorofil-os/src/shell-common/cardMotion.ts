@@ -1,27 +1,19 @@
 /**
- * Card move motion (decision 190, spec 05-shell §9, DS §1.7): when the set or order of the cards a
- * shell shows changes in place (a reorder, a move in or out, an add, a delete or restore, undo and
- * redo of those, a sync change), the tiles, icon cells, layout items and tree rows glide instead of
- * jumping. FLIP: every tracked element's layout position is kept (offsets, so transforms and
- * scrolling do not count); a DOM change that adds or removes a tracked element is seen by a
- * `MutationObserver` before the frame paints, the new positions are measured and each element that
- * stayed but moved plays a translate from its old place over `transition-state` (Web Animations
- * API, composited on top of its own transform); an element that appears fades and scales in from
- * 96% over `transition-enter`. A leaving tile (decision 197) fades and scales out to 96% over
- * `transition-enter`: the shell holds an inert copy of it as it leaves (`holdExit`, before its
- * content is torn down), and the scope that sees it removed shows the copy where the tile was,
- * non-interactive, out of the flow, until the exit ends. Other leaving elements (icon cells,
- * rows) go at once; the siblings closing the gap show the change.
+ * Card move motion (spec 05-shell §9): when the set or order of the cards a shell shows changes in
+ * place, its tiles, icon cells, layout items and tree rows glide instead of jumping. FLIP: every
+ * tracked element's layout position is kept (offsets, so transforms and scrolling do not count); a
+ * `MutationObserver` sees a DOM change before the frame paints, and each element that stayed but
+ * moved plays a translate from its old place, on top of its own transform. An element that appears
+ * fades and scales in. A leaving tile fades and scales out as an inert copy, which the shell holds
+ * before the tile's content is torn down (`holdExit`); other leaving elements go at once, as the
+ * siblings closing the gap show the change.
  *
  * Not a move: a change of scope (the stage's focused card: a zoom replaces the content), the first
- * render and the frames that settle it, the card being dragged (the drop places it, the browser's
- * drag image is its motion), more than `MAX_TRACKED` elements in the scope or `MAX_MOVED` moving at
- * once, and elements outside the viewport (exits likewise). Under `prefers-reduced-motion: reduce`
- * or the motion scale 0 nothing animates and no copy is held; every duration, and the settle
- * window after a scope change, is scaled by the motion scale (decision 207, `motionMs`).
- * A zoom can outlast the scaled settle window. The view transition and the paint that lifts
- * the React or Lit stage's data-zoom-pending tile limit also update positions without motion.
- * Framework-free: all shells call `cardMotion` on their own DOM.
+ * render and the frames that settle it, the card being dragged (the browser's drag image is its
+ * motion), more than `MAX_TRACKED` elements in the scope or `MAX_MOVED` moving at once, and
+ * elements outside the viewport. A zoom can outlast the scaled settle window, so changes during its
+ * view transition only update the positions, as does the paint that lifts the React or Lit stage's
+ * `data-zoom-pending` tile limit.
  */
 import { CARD_ATTR, SIZE_ATTR } from "@/core";
 import { cardExitLayer } from "./classes";
@@ -29,16 +21,15 @@ import { inertCopy } from "./inertCopy";
 import { motionAllowed, motionMs, motionScale, reducedMotion } from "./motion";
 import { ZOOM_EASE, ZOOM_MS, zoomSettled } from "./zoomTransition";
 
-/** `transition-enter` (DS §1.7): an element appearing. */
+/** The duration of an element appearing or leaving, before the motion scale. */
 export const ENTER_MS = 150;
-/** The curve of `transition-enter`. */
 export const ENTER_EASE = "ease-out";
-/** The scale an entering element starts from. */
+/** The scale an entering element starts from and a leaving one ends at. */
 const ENTER_SCALE = 0.96;
 
 /**
- * After a scope change or the first attach, changes only update the positions for this long,
- * before the motion scale: the zoom's own motion is settling.
+ * After a scope change or the first attach, changes only update the positions for this long, before
+ * the motion scale: the zoom's own motion is settling.
  */
 const SETTLE_MS = 300;
 /** A key gone for less than this and back is the same element redrawn, not an entry. */
@@ -49,30 +40,27 @@ const MAX_TRACKED = 600;
 const MAX_MOVED = 150;
 
 /**
- * What the motion tracks: the shells' card frames (tile, icon tile, preview and layout rows,
- * calendar and timeline items; not view containers, `data-size`, nor inline reference tiles), the
- * tree rows, and the Web Components shell's tile elements (`<chlorofil-card size="thumbnail">`).
+ * What the motion tracks: the shells' card frames (not view containers, `data-size`, nor inline
+ * reference tiles), the tree rows, and the Web Components shell's tile elements.
  */
 const MOTION_SELECTOR = `[${CARD_ATTR}]:not([${SIZE_ATTR}]):not([data-inline-tile]), [data-tree-id], [card-id][size="thumbnail"]`;
 
 /** Marks a scope's root element: tracked elements inside a nested scope are that scope's. */
 const MOTION_SCOPE_ATTR = "data-motion-scope";
 
-/** Marks a leaving tile's exit copy (decision 197); its value is the tile's card id. */
+/** Marks a leaving tile's exit copy; its value is the tile's card id. */
 const CARD_EXIT_ATTR = "data-card-exit";
 
 /**
  * Leaving tiles and their inert copies, until the scope that owned the tile plays one or the task
- * ends (decision 197).
+ * ends.
  */
 const held = new Map<Element, HTMLElement>();
 
 /**
- * Holds an inert copy of tile `el` for its exit (decision 197). A shell calls it as the tile
- * leaves the DOM, before its content is torn down: the Web Components tile from its
- * `disconnectedCallback`, the React tile from a layout-effect cleanup. The scope whose observer
- * sees `el` removed plays the copy; one no scope claims (a zoom, a move in place) is dropped after
- * the current task. Nothing is held under reduced motion.
+ * Holds an inert copy of tile `el` for its exit. A shell calls it as the tile leaves the DOM,
+ * before its content is torn down. The scope whose observer sees `el` removed plays the copy; one
+ * no scope claims (a zoom, a move in place) is dropped after the current task.
  */
 export function holdExit(el: HTMLElement): void {
   if (!motionAllowed(el)) return;
@@ -82,7 +70,7 @@ export function holdExit(el: HTMLElement): void {
   held.set(el, copy);
 }
 
-/** A held tile removed inside `node`, and the element it was removed from. */
+/** A held tile, and the element it was removed from. */
 interface Leaving {
   readonly el: Element;
   readonly copy: HTMLElement;
@@ -98,7 +86,6 @@ function heldIn(node: Node, from: Node): Leaving[] {
   return out;
 }
 
-/** The card id of a tracked element. */
 function idOf(el: Element): string {
   return (
     el.getAttribute(CARD_ATTR) ??
@@ -108,7 +95,10 @@ function idOf(el: Element): string {
   );
 }
 
-/** Where a tracked element was: its key's position relative to its reference, or when it left. */
+/**
+ * Where a tracked element was, relative to its reference; `gone` is when it left, 0 while it is
+ * there.
+ */
 interface Place {
   readonly x: number;
   readonly y: number;
@@ -117,7 +107,7 @@ interface Place {
   readonly gone: number;
 }
 
-/** A tracked element as measured now. */
+/** A tracked element as measured now; `twice`: another one has the same key. */
 interface Measured {
   readonly el: HTMLElement;
   readonly id: string;
@@ -132,7 +122,7 @@ interface Measured {
 interface CardMotionOptions {
   /**
    * The element whose size change re-measures the scope and the reference of top-level positions;
-   * default `root` itself (an element) or a shadow root's host.
+   * default `root` itself or a shadow root's host.
    */
   readonly box?: HTMLElement;
   /**
@@ -181,11 +171,10 @@ function inViewport(el: Element, dx = 0, dy = 0): boolean {
 }
 
 /**
- * The element that moves for tracked element `el`: a card's Open button in a table cell (a
- * thumbnail's `table` preview row, decision 189) moves as its row, whose `relative` box holds the
- * button's row-wide overlay; a transform on the button would make the button that overlay's
- * containing block and shrink the row's click target to the title cell while the motion runs. A
- * row that is tracked itself (a layout table row) keeps `el`.
+ * The element that moves for tracked element `el`: a card's Open button in a table cell moves as
+ * its row, whose `relative` box holds the button's row-wide overlay. A transform on the button
+ * would make it that overlay's containing block and shrink the row's click target to the title cell
+ * while the motion runs. A row that is tracked itself (a layout table row) keeps `el`.
  */
 function moverOf(el: HTMLElement): HTMLElement {
   const row = el.parentElement?.closest("td")?.parentElement;
@@ -203,7 +192,7 @@ function hasTracked(node: Node): boolean {
 
 /**
  * Animates the card moves inside `root` (an element or a shadow root) until the returned function
- * is called (decision 190). See the module comment for what moves and what does not.
+ * is called.
  */
 export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOptions = {}) {
   const box = options.box ?? (root instanceof ShadowRoot ? (root.host as HTMLElement) : root);
@@ -281,9 +270,9 @@ export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOp
   };
 
   /**
-   * Where a held tile leaving from `from` was: its key's last place and the element its position
-   * is relative to; null when it is not this scope's, still shown (a redraw or a move in place),
-   * dragged, or had no place.
+   * Where a held tile leaving from `from` was, and the element its position is relative to; null
+   * when it is not this scope's, still shown (a redraw or a move in place), dragged, or had no
+   * place.
    */
   const exitPlace = (leaving: Leaving, now: Map<string, Measured>) => {
     const { el, from } = leaving;
@@ -302,8 +291,7 @@ export function cardMotion(root: HTMLElement | ShadowRoot, options: CardMotionOp
 
   /**
    * Shows `copy` where the tile was (`was`, relative to `ref` or the box) inside `from`, the
-   * element it left, and fades and scales it out (decision 197) over `transition-enter` times the
-   * motion `scale`; the copy goes when it ends.
+   * element it left, and fades and scales it out.
    */
   const playExit = (
     copy: HTMLElement,

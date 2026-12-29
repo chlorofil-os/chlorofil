@@ -1,8 +1,8 @@
 /**
- * The sync-mode outbox and shadow (spec 06-persistence-sync §7), pure: no I/O, no browser globals.
- * The shadow is the last server-acknowledged record of each card; the outbox the local mutations
- * not yet applied by the server, coalesced per card until sent. What the client shows is the shadow
- * with the outbox applied on top (`viewOf`).
+ * The sync-mode outbox and shadow (spec 06-persistence-sync §7), pure. The shadow is the last
+ * server-acknowledged record of each card; the outbox the local mutations not yet applied by the
+ * server, coalesced per card until sent. What the client shows is the shadow with the outbox
+ * applied on top (`viewOf`).
  */
 import type { CardId, SyncConflict } from "../model";
 import {
@@ -21,7 +21,7 @@ export interface Pending {
   readonly mutationId: string;
   /** The server rev the change started from; null for a create. */
   readonly baseRev: string | null;
-  /** The record at `baseRev`: the base of the three-way merge (spec 06-persistence-sync §7). */
+  /** The record at `baseRev`: the base of the three-way merge. */
   readonly base: WireCard | null;
   readonly record: WireWrite;
   /** Sent at least once: never coalesced again, retried with the same `mutationId`. */
@@ -37,16 +37,13 @@ export interface SyncState {
 
 export const EMPTY_SYNC: SyncState = { shadow: new Map(), checkpoint: null, outbox: [] };
 
-/** A local change the server's state overrode, for the notice (spec 06-persistence-sync §7). */
+/** A local change the server's state overrode. */
 interface SyncNotice {
   readonly id: CardId;
   readonly title: string;
 }
 
-/**
- * A mutation the server refused (spec 06-persistence-sync §7 `rejected`): the Problem's slug and
- * title.
- */
+/** A mutation the server refused: the Problem's slug and title. */
 interface SyncRejection extends SyncNotice {
   readonly code: string;
   readonly message: string;
@@ -55,7 +52,6 @@ interface SyncRejection extends SyncNotice {
 /** A card's losing local values, by record field (`parentId` and `orderKey` for `place`). */
 export type HeldRecord = Partial<Omit<WireCard, "id" | "type">>;
 
-/** A parsed push response (contract `PushResponse`). */
 export interface PushOutcome {
   readonly applied: readonly {
     readonly mutationId: string;
@@ -78,7 +74,7 @@ interface Settled {
   readonly held: ReadonlyMap<CardId, HeldRecord>;
   readonly dropped: readonly SyncNotice[];
   readonly rejected: readonly SyncRejection[];
-  /** `[id, rev]` the server applied: their echoes are skipped (`receive`). */
+  /** What the server applied: their echoes are skipped (`receive`). */
   readonly acked: readonly (readonly [CardId, string])[];
 }
 
@@ -88,7 +84,6 @@ export function liveOf(record: ServerRecord | undefined): WireCard | null {
   return wireOf(record) as WireCard;
 }
 
-/** Whether `next` puts the card elsewhere than `queued` does, or deletes it. */
 const relocates = (queued: WireWrite, next: WireWrite): boolean =>
   isTombstone(next) || isTombstone(queued) || queued.parentId !== next.parentId;
 
@@ -127,11 +122,10 @@ function dropCreate(outbox: Pending[], at: number, reached: (id: CardId) => bool
 }
 
 /**
- * The outbox with `writes` (core/sync/diff.ts `changesBetween`) appended. A card with an unsent
- * mutation coalesces into it (latest record, first `baseRev`), in its place unless the change
- * moves or deletes the card: that goes last, after what it depends on (the create of its new
- * parent, the moves out of a deleted card). Deleting a card the server never had removes its
- * create and those inside it.
+ * The outbox with `writes` appended. A card with an unsent mutation coalesces into it (latest
+ * record, first `baseRev`), in its place unless the change moves or deletes the card: that goes
+ * last, after what it depends on (the create of its new parent, the moves out of a deleted card).
+ * Deleting a card the server never had removes its create and those inside it.
  */
 export function enqueue(
   state: SyncState,
@@ -161,10 +155,9 @@ export function enqueue(
 }
 
 /**
- * Pulled or streamed records into the shadow (spec 06-persistence-sync §7 step 4). A record with
- * the shadow's rev, or one the client's own push produced while the shadow holds another of its own
- * (a late echo), is skipped. Unsent edits of cards now deleted are dropped (delete wins) and
- * listed.
+ * Pulled or streamed records into the shadow. A record with the shadow's rev, or one the client's
+ * own push produced while the shadow holds another of its own (a late echo), is skipped. Unsent
+ * edits of cards now deleted are dropped (delete wins) and listed.
  */
 export function receive(
   state: SyncState,
@@ -191,7 +184,7 @@ export function receive(
   return { state: { ...state, shadow, outbox }, changed, dropped };
 }
 
-/** `mergeFields` of two records in sync mode, where parent and order key are one place. */
+/** In sync mode parent and order key are one place. */
 export const mergeRecord = (base: WireCard | null, local: WireCard, current: WireCard) =>
   mergeFields(base, local, current, ["parentId", "orderKey"]);
 
@@ -199,15 +192,17 @@ export const mergeRecord = (base: WireCard | null, local: WireCard, current: Wir
 const slugOf = (type: string) => type.slice(type.lastIndexOf(":") + 1);
 
 /**
- * A push response applied (spec 06-persistence-sync §7 step 3). `applied` → the shadow takes the
- * record with its new rev, `alsoDeleted` become tombstones, later mutations of the card start from
- * that rev. `conflicts` → the shadow takes `current`; a deleted `current` drops the local edit
- * (listed); otherwise the latest local record is merged and re-queued against `current.rev` when it
- * still differs. `rejected` → the card's mutations are dropped (with the creates queued under a
- * rejected create) and the card shows the shadow again. Mutations the response does not mention
- * stay queued. A record that reached the shadow since the push was first sent (`before` = each
- * card's rev then) at another rev than the response's is kept: it is newer, or the feed brings
- * what is.
+ * A push response applied (spec 06-persistence-sync §7.1).
+ * - `applied`: the shadow takes the record with its new rev; later mutations of the card start from
+ *   that rev.
+ * - `conflicts`: a deleted `current` drops the local edit (listed); otherwise the latest local
+ *   record is merged and re-queued against `current.rev` when it still differs.
+ * - `rejected`: the card's mutations are dropped (with the creates queued under a rejected create)
+ *   and the card shows the shadow again.
+ *
+ * Mutations the response does not mention stay queued. `before` is each card's rev when the push
+ * was first sent: a record that reached the shadow since then, at another rev than the response's,
+ * is kept, since it is newer or the feed brings what is.
  */
 export function settle(
   state: SyncState,
@@ -305,10 +300,9 @@ export function settle(
 }
 
 /**
- * What the client shows (spec 06-persistence-sync §7 `rebase`): the shadow's live records with the
- * outbox applied. An edit of a card the server deleted is not applied (delete wins). A local move
- * that leaves a card unreachable (a cycle with a move from elsewhere) shows the card at its server
- * place until the push settles it; cards whose parent is gone are left for `treeOf` to drop.
+ * What the client shows. An edit of a card the server deleted is not applied (delete wins). A local
+ * move that leaves a card unreachable (a cycle with a move from elsewhere) shows the card at its
+ * server place until the push settles it; cards whose parent is gone are left for `treeOf` to drop.
  */
 export function viewOf(state: SyncState): Map<CardId, WireCard> {
   const view = new Map<CardId, WireCard>();

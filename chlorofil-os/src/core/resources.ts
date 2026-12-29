@@ -1,7 +1,7 @@
 /**
  * Registry resources (spec 07-commands §8): read-only JSON views of the focus and of one card,
- * addressed by `chlorofil://` URIs. The command registry lists and reads them for its callers; the
- * scope check comes from it. Pure, no framework.
+ * addressed by `chlorofil://` URIs. The scope check comes from the command registry. Pure, no
+ * framework.
  */
 import { cardMeta, dataAsJson } from "./cardInfo";
 import type { Caller } from "./commandTypes";
@@ -81,14 +81,14 @@ const CARD_RESOURCES: readonly ResourceDescriptor[] = [
   },
 ];
 
-/** The resources a reader sees: an app frame has no focus resource. */
+/** An app frame has no focus resource. */
 export function listResources(iframe: boolean): readonly ResourceDescriptor[] {
   return iframe ? CARD_RESOURCES : [FOCUS_RESOURCE, ...CARD_RESOURCES];
 }
 
 /**
- * Reads `uri` in `state`; throws `ResourceNotFoundError` or `ResourceAccessError`. `data` over
- * 16KB serialised is left out and flagged `dataTruncated` (spec 07-commands §8).
+ * Throws `ResourceNotFoundError` or `ResourceAccessError`. `data` over 16KB serialised is left out
+ * and flagged `dataTruncated`.
  */
 export function readResource(
   state: WorkspaceState,

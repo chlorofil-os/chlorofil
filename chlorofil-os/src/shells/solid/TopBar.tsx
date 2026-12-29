@@ -1,10 +1,6 @@
 /**
- * The `classic` top bar (spec 05-shell §1.2), as the React shell's `TopBar`: `<header>` with the
- * panel toggle, the breadcrumb, Jump to card (`ui.switcher.open`), the theme toggle (naming and
- * showing the theme it switches to), Export, Import, the save status, Assistant while offered, the
- * inbox bell (`InboxButton`) and the workspace menu `[⋯]`; under the bar row, the storage banner
- * and the page-hold indicator (`Banners`). Each registry control disabled with its tool's reason
- * (decision 67). Swapped in one frame during a zoom (`data-zoom-swap`, decision 226).
+ * The `classic` top bar (spec 05-shell §1.2), each registry control disabled with its tool's
+ * reason, with the banners under the bar row.
  *
  * @jsxImportSource solid-js
  */

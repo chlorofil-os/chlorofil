@@ -71,10 +71,8 @@ import { WORKSPACE_MENU_BUTTON_ATTR } from "@/shell-common/workspaceMenuEntries"
 export const WORKSPACE_TAG = "chlorofil-workspace";
 
 /**
- * The element's `options`: the React mount's options (spec 09-architecture §5) without
- * `builtInTypes` (the element registers no types of its own; the host or `registry` does): the boot
- * and shell options, `sandboxOrigin` (spec 02-card-types §5.3) and `assistant` (spec 08-assistant
- * §5).
+ * The React mount's options without `builtInTypes`: the element registers no types of its own; the
+ * host or `registry` does.
  */
 type WorkspaceOptions = Omit<BootOptions, "builtInTypes"> &
   ShellOptions &
@@ -83,15 +81,14 @@ type WorkspaceOptions = Omit<BootOptions, "builtInTypes"> &
 const DEFAULT_STORAGE_PREFIX = "chlorofil";
 
 /**
- * Dev builds only: the console's scripted provider (core/browser/providers/stub.ts), shared by
- * every `<chlorofil-workspace>` on the page; it wins over `options.assistant` while set
- * (`AssistantSource.override`). Undefined in production builds.
+ * Dev builds only: the console's scripted provider, shared by every `<chlorofil-workspace>` on the
+ * page; it wins over `options.assistant` while set.
  */
 const devOverride = import.meta.env.DEV ? createValue<ModelProvider | null>(null) : undefined;
 
 /**
- * Dev builds only: puts `assistant` (`useStub`, `clearStub` on `devOverride`) on
- * `window.__chlorofil`, beside what a React mount on the page put there, unless one is there.
+ * Dev builds only: puts `assistant` on `window.__chlorofil`, beside what a React mount on the page
+ * put there, unless one is there.
  */
 function exposeDevAssistant(): void {
   if (!devOverride || window.__chlorofil?.assistant) return;
@@ -117,7 +114,6 @@ interface Pending {
   readonly settled: boolean;
 }
 
-/** A new unresolved `Pending`. */
 function pending(): Pending {
   let settle = (): void => undefined;
   const promise = new Promise<void>((resolve) => {
@@ -173,7 +169,7 @@ export class ChlorofilWorkspace extends ElementBase {
     }
   }
 
-  /** Card types registered while the element is connected (spec 02-card-types §2.1). */
+  /** Card types registered while the element is connected. */
   get registry(): readonly CardTypeDef[] {
     return this.#registry;
   }
@@ -216,8 +212,8 @@ export class ChlorofilWorkspace extends ElementBase {
 
   /**
    * Resolves once the workspace has booted with its persistence attached and the caller's role on
-   * the root known (decision 267, spec 09-architecture §5.2); never rejects. After it resolved, a
-   * restart hands out a new one for the next boot.
+   * the root known; never rejects. After it resolved, a restart hands out a new one for the next
+   * boot.
    */
   get ready(): Promise<void> {
     return this.#ready.promise;
@@ -229,8 +225,8 @@ export class ChlorofilWorkspace extends ElementBase {
   }
 
   /**
-   * Holds the page (spec 05-shell §1.5, decision 195): the shell shows `reason` and, while the
-   * element is connected, asks the browser to confirm leaving, until the hold is released.
+   * Holds the page: the shell shows `reason` and, while the element is connected, asks the browser
+   * to confirm leaving, until the hold is released.
    */
   hold(reason: string): PageHold {
     return this.#holds.hold(reason);
@@ -261,8 +257,8 @@ export class ChlorofilWorkspace extends ElementBase {
   }
 
   /**
-   * Puts the motion scale on the host (decision 207): the `motion-scale` attribute, else
-   * `options.motionScale`, as `--chlorofil-motion-scale`; neither (or not a number) sets nothing.
+   * The `motion-scale` attribute, else `options.motionScale`; neither (or not a number) sets
+   * nothing.
    */
   #applyMotion(): void {
     this.#clearMotion();
@@ -342,8 +338,8 @@ export class ChlorofilWorkspace extends ElementBase {
 
   /**
    * `directory`, else the local directory under a `storage-prefix` other than the default (unless
-   * `options` name a directory or a backend); undefined = `options.directory`, the backend's or
-   * the app's keys.
+   * `options` name a directory or a backend); undefined = `options.directory`, the backend's or the
+   * app's keys.
    */
   #bootDirectory(): WorkspaceDirectory | undefined {
     if (this.#directory) return this.#directory;
@@ -354,7 +350,7 @@ export class ChlorofilWorkspace extends ElementBase {
     return createLocalWorkspaceDirectory(prefix);
   }
 
-  /** The developer layout option (spec 05-shell §1.2): the attributes, else `options.layout`. */
+  /** The attributes, else `options.layout`. */
   #layout(): LayoutOptions {
     const attr = this.getAttribute("layout");
     const change = this.getAttribute("layout-user-can-change");
@@ -373,9 +369,8 @@ export class ChlorofilWorkspace extends ElementBase {
   }
 
   /**
-   * A failure the shell shows (spec 09-architecture §5 `onError`): `options.onError`, then the
-   * `error` event on the element, `detail` the error with its `ErrorInfo`. A throwing hook is
-   * logged.
+   * A failure the shell shows: `options.onError`, then the `error` event on the element. A throwing
+   * hook is logged.
    */
   #reportError(error: unknown, info: ErrorInfo): void {
     try {
@@ -386,7 +381,7 @@ export class ChlorofilWorkspace extends ElementBase {
     this.dispatchEvent(new CustomEvent("error", { detail: { error, ...info } }));
   }
 
-  /** The boot failed: what went wrong, and Try again (a fresh start). */
+  /** Try again is a fresh start. */
   #failed(frame: HTMLElement, message: string): void {
     const { strings } = shellConfigOf({ strings: this.#options.strings });
     const retry = textButton(strings.tryAgain, "primary");
@@ -407,12 +402,11 @@ export class ChlorofilWorkspace extends ElementBase {
   }
 
   /**
-   * The shell on a booted workspace. The hash sync starts before the first render, so a URL hash wins
-   * over the stored focus (spec 05-shell §2.5), and the inbox, the dialogs and the stage once the
-   * parts are in place. Focus after a zoom (spec 05-shell §2.1, `stageFocus`): the card just left, its
-   * tile or its icon inside the tile on its path (the tile when the icon never shows), once the new
-   * stage has mounted its grid; anything else the stage H1, unless the new view took focus itself (the
-   * trash's highlighted row).
+   * The shell on a booted workspace. The hash sync starts before the first render, so a URL hash
+   * wins over the stored focus, and the inbox, the dialogs and the stage once the parts are in
+   * place. After a zoom out, focus goes to the card just left (its tile, or its icon inside the
+   * tile on its path) once the new stage has mounted its grid; otherwise to the stage H1, unless
+   * the new view took focus itself.
    */
   #shell(boot: Boot, hash: boolean, frame: HTMLElement): void {
     const { store, registry, workspaces } = boot;
@@ -697,8 +691,8 @@ export class ChlorofilWorkspace extends ElementBase {
 }
 
 /**
- * Defines `<chlorofil-card>` and `<chlorofil-workspace>` once per page; in dev builds also the
- * console's `window.__chlorofil.assistant`.
+ * Defines the elements once per page; in dev builds also the console's
+ * `window.__chlorofil.assistant`.
  */
 export function defineChlorofilElements(): void {
   exposeDevAssistant();

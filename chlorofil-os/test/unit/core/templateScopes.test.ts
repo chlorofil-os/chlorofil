@@ -12,11 +12,9 @@ import { ROOT_ID, TEMPLATES_TYPE } from "@/core/model";
 import { refusalOfResult } from "@/core/refusal";
 import { registerCardType } from "@/core/registry";
 import { isTemplateScope } from "@/core/tools/templateTools";
-import { build, card, harness, registerTestTypes } from "./fixtures";
+import { build, card, harness, registerTestTypes, VIEW } from "./fixtures";
 
 registerTestTypes();
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 registerCardType<Record<string, unknown>>({
   type: TEMPLATES_TYPE,

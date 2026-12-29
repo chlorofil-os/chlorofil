@@ -1,8 +1,6 @@
 /**
- * The generic form of a card's runtime fields (spec 03-views §3.4, decision 166), in the Settings
- * dialog and where a view calls `ctx.mountFields`, as the React shell's `FieldsForm`: a section
- * headed "Fields" with one row per field of the parent's `fieldsFor` schema (`data-fields-form`),
- * disabled on a read-only card; nothing while no schema applies.
+ * The form of a card's runtime fields (spec 03-views §3.4), in the Settings dialog and where a view
+ * calls `ctx.mountFields`; disabled on a read-only card, nothing while no schema applies.
  *
  * @jsxImportSource solid-js
  */

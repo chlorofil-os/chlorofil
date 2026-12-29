@@ -1,24 +1,20 @@
 /**
- * Styling of the Web Components shell (spec 05-shell §9, 09-architecture §5). Document styles do
- * not reach into a shadow root, so every shadow root of the shell adopts one constructable
- * stylesheet: the app's stylesheet compiled from the `chlorofil` preset (its `content` covers
- * `src/elements`), without its token blocks. Token values are inherited custom properties: the host
- * page sets them (the default `index.css` tokens, or a pasted shadcn theme on `:root` and `.dark`).
- * The `dark` class is read from the host document's `<html>` and mirrored onto each shadow tree's
- * frame, so `dark:` variants match inside it, and each frame carries `controlScheme` so native
- * controls follow the theme even when the host page sets no `color-scheme`. While the class flips,
- * every frame carries `quietThemeChange` for one frame, so colours switch without transitions (spec
- * 05-shell §6.3). No hand-written CSS.
+ * Styling of the Web Components shell (spec 05-shell §9). Document styles do not reach into a
+ * shadow root, so every shadow root of the shell adopts one constructable stylesheet compiled from
+ * the `chlorofil` preset, without its token blocks: the host page sets the tokens, which are
+ * inherited. The host document's `dark` class is mirrored onto each shadow tree's frame, so `dark:`
+ * variants match inside it, and each frame carries `controlScheme` so native controls follow the
+ * theme even when the host page sets no `color-scheme`. No hand-written CSS.
  */
 import compiled from "@/index.css?inline";
 import { controlScheme, quietThemeChange } from "@/shell-common/classes";
 
-/** The token blocks of index.css (spec 05-shell §8): the host's own apply through inheritance. */
+/** The token blocks of index.css: the host's own apply through inheritance. */
 const TOKEN_SELECTORS = new Set([":root", ".dark"]);
 
 let sheet: CSSStyleSheet | undefined;
 
-/** The shared stylesheet, built on first use. */
+/** Built on first use. */
 function shellSheet(): CSSStyleSheet {
   if (sheet) return sheet;
   const made = new CSSStyleSheet();
@@ -43,8 +39,8 @@ const QUIET = quietThemeChange.split(" ");
 let quietFrame = 0;
 
 /**
- * Mirrors the host's `dark` class onto every frame when it changed, all of them quiet (no
- * transitions) until the next animation frame.
+ * Mirrors the host's `dark` class onto every frame when it changed, all of them without transitions
+ * until the next animation frame.
  */
 function flip(): void {
   const dark = hostIsDark();
@@ -61,9 +57,9 @@ function flip(): void {
 }
 
 /**
- * Adopts the shared stylesheet in `root`, then the app's `cardSheets` (decision 278, spec
- * 09-architecture §5.4), and keeps `frame`'s `dark` class equal to the host document's; returns
- * the function that stops the mirroring. One observer serves every frame.
+ * Adopts the shared stylesheet in `root`, then the app's `cardSheets`, and keeps `frame`'s `dark`
+ * class equal to the host document's; returns the function that stops the mirroring. One observer
+ * serves every frame.
  */
 export function adoptShellStyles(
   root: ShadowRoot,
@@ -84,9 +80,7 @@ export function adoptShellStyles(
   };
 }
 
-/**
- * Whether `root` adopted the shell's stylesheet (a tooltip can join it, shell-common/tooltips.ts).
- */
+/** Whether `root` adopted the shell's stylesheet (a tooltip can join it). */
 export function shellStyled(root: ShadowRoot): boolean {
   return root.adoptedStyleSheets.includes(shellSheet());
 }

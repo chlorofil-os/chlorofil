@@ -1,9 +1,4 @@
-/**
- * Quick switcher and command palette rules (spec 05-shell §2.7, §7): framework-free parts every
- * shell shares. Command mode, command naming, the argument form's values and checks, which commands
- * are offered, and the groups of rows: Recent and Pinned for an empty query; title matches, "In
- * content" and commands for a query; commands only after a leading `>`.
- */
+/** Quick switcher and command palette rules every shell shares (spec 05-shell §2.7, §7). */
 import {
   type CardNode,
   type CommandRegistry,
@@ -44,8 +39,7 @@ export interface Highlight {
 }
 
 /**
- * One row: a card by title (`card`), a card by content with its snippet (`content`), or a
- * command (spec 05-shell §7).
+ * One row: a card by title (`card`), a card by content with its snippet (`content`), or a command.
  */
 export type Option =
   | {
@@ -71,8 +65,8 @@ export interface Group {
 }
 
 /**
- * The command whose arguments are being filled in, the raw field values (each starting at what its
- * control shows: the first option, unticked, empty), the field messages and the tool's last error.
+ * The command whose arguments are being filled in, the raw field values, the field messages and the
+ * tool's last error.
  */
 export interface FormState {
   readonly command: PaletteCommand;
@@ -81,7 +75,10 @@ export interface FormState {
   readonly error: string | null;
 }
 
-/** A fresh form for `command`. */
+/**
+ * A fresh form for `command`; each value starts at what its control shows: the first option,
+ * unticked, empty.
+ */
 export function formFor(command: PaletteCommand): FormState {
   const values = Object.fromEntries(
     command.fields.map((f) => [f.name, f.options ? "0" : f.kind === "boolean" ? false : ""]),
@@ -97,10 +94,7 @@ export function hitsOf(result: ToolResult): Hits {
   return !result.isError && conforms(SEARCH_OUTPUT, content) ? content : NO_HITS;
 }
 
-/**
- * The control behind each card command (spec 02-card-types §2.1 `controls`): `never` leaves it out
- * here too.
- */
+/** The control behind each card command: a type's `never` leaves it out here too. */
 const CONTROL_OF_TOOL: Readonly<Partial<Record<string, ControlAction>>> = {
   "workspace.card.create": "add",
   "workspace.card.rename": "rename",
@@ -118,21 +112,20 @@ const CONTROL_OF_TOOL: Readonly<Partial<Record<string, ControlAction>>> = {
   "workspace.nav.zoomOut": "zoomOut",
 };
 
-/** The query after a leading `>` (command mode, spec 05-shell §7), else undefined. */
+/** The query after a leading `>` (command mode), else undefined. */
 export function commandQuery(query: string): string | undefined {
   const trimmed = query.trimStart();
   return trimmed.startsWith(">") ? trimmed.slice(1) : undefined;
 }
 
-/** "Append to note · 1.2 Misc" (spec 05-shell §7). */
+/** "Append to note · 1.2 Misc". */
 export function commandName({ title, target }: PaletteCommand): string {
   return target ? `${title} · ${target}` : title;
 }
 
 /**
- * The accessible name of a card's row (spec 05-shell §2.7), "<title>, in <parent path>[:
- * <snippet>][, current]" as `strings` word it: root has no location, and a display number is never
- * in it.
+ * The accessible name of a card's row, "<title>, in <parent path>[: <snippet>][, current]" as
+ * `strings` word it: root has no location, and a display number is never in it.
  */
 export function cardOptionName(
   option: Extract<Option, { kind: "card" | "content" }>,
@@ -147,10 +140,7 @@ export function cardOptionName(
 
 type FieldResult = { readonly value: FieldValue } | { readonly message: string };
 
-/**
- * A field's value as the tool takes it, or the field-level message why there is none, worded by
- * `strings` (`fieldChoose`, `fieldMissing`, `fieldNotNumber`, `fieldProblem`).
- */
+/** A field's value as the tool takes it, or the field-level message why there is none. */
 export function argOf(
   field: PaletteField,
   raw: string | boolean | undefined,
@@ -178,12 +168,9 @@ export function argOf(
 }
 
 /**
- * The commands offered for `query` (`core/palette.ts`): all that match in command mode, a few
- * after the cards otherwise, none for an empty query. The theme and layout already in effect are
- * not offered, nor a control the focused card's type sets to `never` (spec 02-card-types §2.1);
- * titles and numbers follow the shell's `config`. The templates that may arrive under the focused
- * card follow the tools, then the focused card's Watch commands by `watches`
- * (shell-common/watches.ts; the tool's own entry is left out).
+ * The commands offered for `query` (spec 05-shell §7): all that match in command mode, a few after
+ * the cards otherwise, none for an empty query. The theme and layout already in effect are not
+ * offered, nor a control the focused card's type sets to `never`.
  */
 export function switcherCommands(
   registry: CommandRegistry,
@@ -257,7 +244,7 @@ function matching(query: string, commands: readonly PaletteCommand[]): PaletteCo
   });
 }
 
-/** "Switch to tenant ▸ <name>" for each other tenant (spec 07-commands §5.1; none with one). */
+/** "Switch to tenant ▸ <name>" for each other tenant. */
 function tenantCommands(tenants: readonly TenantChoice[], strings: ShellStrings): PaletteCommand[] {
   return tenants
     .filter((tenant) => !tenant.checked)
@@ -270,7 +257,7 @@ function tenantCommands(tenants: readonly TenantChoice[], strings: ShellStrings)
     }));
 }
 
-/** "New workspace" and "Switch to workspace ▸ <title>" for each other one (decision 108). */
+/** "New workspace" and "Switch to workspace ▸ <title>" for each other one. */
 function workspaceCommands(
   directory: readonly WorkspaceEntry[] | undefined,
   activeId: WorkspaceId | null | undefined,
@@ -297,10 +284,7 @@ function workspaceCommands(
   ];
 }
 
-/**
- * "New from template ▸ <title>" for each template `workspace.template.use` accepts under the
- * focused card (spec 05-shell §7).
- */
+/** "New from template ▸ <title>" for each template accepted under the focused card. */
 function templateCommands(
   registry: CommandRegistry,
   tree: CardNode,
@@ -316,7 +300,6 @@ function templateCommands(
   }));
 }
 
-/** What the switcher's groups are built from: the query, its hits and commands, the workspace. */
 interface SwitcherInput {
   readonly query: string;
   readonly hits: Hits;
@@ -331,8 +314,7 @@ interface SwitcherInput {
 /**
  * The non-empty groups of rows (spec 05-shell §2.7, §7): Commands alone in command mode; Recent,
  * then Pinned (less the recent ones) for an empty query; otherwise the title matches, "In content"
- * with snippets (at most `CONTENT_LIMIT`), then Commands. A card deleted since the search is
- * skipped.
+ * with snippets, then Commands. A card deleted since the search is skipped.
  */
 export function switcherGroups({
   query,

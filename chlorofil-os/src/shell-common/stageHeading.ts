@@ -11,10 +11,9 @@ import {
 export const STAGE_HEADING_ID = "chlorofil-stage-title";
 
 /**
- * Keyboard focus to the stage card's H1 (spec 05-shell §2.1); never while a modal dialog is open,
- * which owns focus (a navigation that settles late must not pull focus out from under it). `root`
- * is where the heading is: the document (React shell), or the shadow root of the stage card (Web
- * Components shell, spec 09-architecture §5).
+ * Keyboard focus to the stage card's H1; never while a modal dialog is open, which owns focus (a
+ * navigation that settles late must not pull focus out from under it). `root` is where the heading
+ * is: the document, or the shadow root of the stage card.
  */
 export function focusStageHeading(root: Document | ShadowRoot = document): void {
   if (document.querySelector('[aria-modal="true"]')) return;
@@ -25,12 +24,10 @@ export function focusStageHeading(root: Document | ShadowRoot = document): void 
 const TILE_FOCUS_WAIT_MS = 1000;
 
 /**
- * Keyboard focus to the element `find` returns under `root` (spec 05-shell §2.1, the tile of the
- * card left after a zoom out): at once when it is there, else on the first DOM change under `root`
- * that shows it, which may come frames or tasks after the focus change (a layout or a
- * framework-free view mounts its tiles later); `fallback` when it has not shown within `wait` ms.
- * Stops without focusing once `current()` is false (the focus moved on) and never takes focus from
- * a modal dialog.
+ * Keyboard focus to the element `find` returns under `root`: at once when it is there, else on the
+ * first DOM change under `root` that shows it, which may come frames or tasks after the focus
+ * change; `fallback` when it has not shown within `wait` ms. Stops without focusing once
+ * `current()` is false (the focus moved on) and never takes focus from a modal dialog.
  */
 export function focusWhenShown(
   root: Node,
@@ -87,9 +84,9 @@ export function zoomOutTile(
 }
 
 /**
- * Which way the stage zoomed from `left` to `focusId` (spec 02-card-types §1 "Motion"): `out` when
- * the new focus is an ancestor of the card left, `in` for any other change (a zoom in or a jump),
- * `null` when the focus did not change.
+ * Which way the stage zoomed from `left` to `focusId`: `out` when the new focus is an ancestor of
+ * the card left, `in` for any other change (a zoom in or a jump), `null` when the focus did not
+ * change.
  */
 export function zoomDirection(tree: CardNode, focusId: string, left: string): "in" | "out" | null {
   if (focusId === left) return null;
@@ -110,10 +107,9 @@ export function firstPaintTiles(width: number, height: number): number {
 }
 
 /**
- * How many of `node`'s children the first render of a zoom from `left` mounts (spec 05-shell §10,
- * §2.1): all of them when they fit `firstPaint`, else `firstPaint`, stretched to include the tile
- * on the path of the card just left (the focus target after a zoom out). The rest mount after the
- * paint.
+ * How many of `node`'s children the first render of a zoom from `left` mounts: at least
+ * `firstPaint`, stretched to include the tile on the path of the card just left (the focus target
+ * after a zoom out). The rest mount after the paint.
  */
 export function firstRenderTiles(
   tree: CardNode,
@@ -128,9 +124,9 @@ export function firstRenderTiles(
 }
 
 /**
- * The selector of card `id`'s frame in a grid (spec 05-shell §2.1, §4.2): `tile` its thumbnail tile
- * (an `<article>`), `icon` its icon button inside a parent's tile, `any` either. Each shell queries
- * it in its own root (the document, or a shadow root).
+ * The selector of card `id`'s frame in a grid: `tile` its thumbnail tile, `icon` its icon button
+ * inside a parent's tile, `any` either. Each shell queries it in its own root (the document, or a
+ * shadow root).
  */
 export function tileSelector(id: CardId, scope: "tile" | "icon" | "any" = "tile"): string {
   const element =

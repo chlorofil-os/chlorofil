@@ -1,33 +1,29 @@
-/** Shared composer controls (decisions 286–291). The L5 case uses the backend-capable WC host. */
-import { spawn } from "node:child_process";
-import { join } from "node:path";
+/**
+ * Shared composer controls (decisions 286–291). A4 opens the `wc` host page against the contract
+ * fake at L5.
+ */
 import {
   appUrl,
   BASE_URL,
   captureConsole,
   consoleCheck,
   createReporter,
-  freePort,
   launch,
-  REPO,
-  registryCall,
   settleStage,
   suiteShell,
+  call,
 } from "./lib.mjs";
 import { hostPage } from "./hosts.mjs";
+import { workspaceOf } from "./seed.mjs";
+import { contractFake } from "./fake.mjs";
 
 const host = await suiteShell();
 const R = createReporter("assistant-composer-criteria");
 const browser = await launch();
 const log = [];
-const call = registryCall({
-  registry:
-    'window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands',
-});
-const only = process.env.ONLY?.split(",");
 const ws = "6b6b6b6b-6c1d-4e0a-9a51-6d3f0f4f2b10";
 const run = async (id, label, body) => {
-  if (only && !only.includes(id)) return;
+  if (!R.want(id)) return;
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(8000);
   page.setDefaultNavigationTimeout(60000);
@@ -144,45 +140,10 @@ await run("A6", "opt-in dictation never auto-sends", async (page) => {
 });
 if (host.id === "wc" || host.id === "react")
   await run("A4", "L5 upload, recording, backend validation and transcript", async (page) => {
-    const port = await freePort();
-    const url = "http://127.0.0.1:" + port;
-    const fake = spawn(process.execPath, [
-      join(REPO, "contract/fake/server.mjs"),
-      "--port",
-      String(port),
-      "--levels",
-      "L0,L5",
-      "--features",
-      "assistant",
-    ]);
+    const fake = await contractFake();
     try {
-      await new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error("fake startup")), 8000);
-        fake.stdout.on("data", (data) => {
-          if (String(data).includes("listening")) {
-            clearTimeout(timeout);
-            resolve();
-          }
-        });
-      });
-      const seed = {
-        tree: {
-          id: "root",
-          type: "container",
-          title: "Workspace",
-          data: {},
-          autoTitle: false,
-          children: [],
-          capabilities: { canDelete: false, canResize: false, canMove: false },
-        },
-        ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
-      };
-      const res = await fetch(url + "/workspaces/" + ws + "/document", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", "If-None-Match": "*" },
-        body: JSON.stringify(seed),
-      });
-      check(res.status === 201, "seed " + res.status);
+      await fake.start("L0,L5", ["--features", "assistant"]);
+      await fake.seed(ws, workspaceOf([]));
       await page.addInitScript(() => {
         Object.defineProperty(navigator, "mediaDevices", {
           value: {
@@ -213,7 +174,7 @@ if (host.id === "wc" || host.id === "react")
       });
       const { view, input } = await open(
         page,
-        BASE_URL + hostPage("wc") + "?backend=" + encodeURIComponent(url) + "&ws=" + ws,
+        BASE_URL + hostPage("wc") + fake.query(ws, { poll: 30 }),
         false,
       );
       await view.getByRole("button", { name: "Attach", exact: true }).waitFor();
@@ -236,15 +197,11 @@ if (host.id === "wc" || host.id === "react")
       );
       await view.locator('[data-assistant-item="assistant"]').waitFor();
       body.messages[0].content[0].mime = "application/zip";
-      const invalid = await fetch(url + "/workspaces/" + ws + "/assistant/turns", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const invalid = await fake.api("POST", `/workspaces/${ws}/assistant/turns`, null, body);
       check(invalid.status === 422, "unsupported attachment accepted");
     } finally {
       await page.goto("about:blank").catch(() => {});
-      fake.kill();
+      await fake.stop();
     }
   });
 await browser.close();

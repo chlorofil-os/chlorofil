@@ -1,16 +1,7 @@
 /**
- * Drag and drop: the reorder line (spec 03-views §4, decision 210, DS §3.3), on both shells (React
- * `/`, Web Components `test/e2e/fixtures/host/elements.html`). RL1 a drag over a stage tile's left edge
- * zone shows one vertical line in the gap before it, centred between it and its left neighbour, as
- * tall as the tile; RL2 its right edge zone: the gap after it; RL3 Alt (copy) shows the same line;
- * RL4 its centre shows the nest ring and no line; RL5 an invalid drop (a card beside its own child)
- * and a no-op reorder show none; RL6 leaving the tile, a drop and a cancelled drag take it away;
- * RL7 an icon cell's edge shows a vertical line beside the cell; RL8 a `list` preview row's top /
- * bottom quarter shows a horizontal line, as wide as the row, and a no-op row move none. Every
- * check also asserts at most one line is open. Drags are synthetic HTML5 DragEvents with a
- * constructed DataTransfer, as in dock-criteria. Target: BASE_URL, the dev server setup.mjs starts;
- * the shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL, else `react` and `wc`.
- * Usage: npm run test:e2e -- drag-drop-criteria   (env: ONLY=react,wc; DEBUG=1; E2E_SHELL=<host>[,<host>…])
+ * The reorder line (decision 210; spec 03-views §4, DS §3.3). Every check also asserts that at most
+ * one line is open. The drag is this suite's own (drag.mjs has the shared one): it reads the lines
+ * between the events.
  */
 import {
   V3_KEY,
@@ -21,23 +12,14 @@ import {
   openStage,
   settleAnimations,
   J,
+  call,
 } from "./lib.mjs";
 import { shellHosts } from "./hosts.mjs";
+import { cards, seedOf } from "./seed.mjs";
 
 /* ------------------------------------------------------------------ seed */
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = [], extra = {}) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...extra,
-});
 
+const { card } = cards();
 const A1 = card("A1");
 const A2 = card("A2");
 const A = card("A", [A1, A2]);
@@ -47,34 +29,18 @@ const F1 = card("F1");
 const F2 = card("F2");
 const F = card("F", [F1, F2], { data: { preview: "list" } });
 const S = card("Stage", [A, B, C, F]);
-const SEED = JSON.stringify({
-  tree: {
-    id: "root",
-    title: "Workspace",
-    type: "container",
-    data: {},
-    autoTitle: false,
-    capabilities: { canDelete: false, canResize: false, canMove: false },
-    children: [S],
-  },
-  ui: { focusId: S.id, expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
-});
+const SEED = seedOf([S], { focusId: S.id });
 
 const R = createReporter("drag-drop-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const log = [];
 const browser = await launch();
 
-/** In-page helpers over the document and every open shadow root (both shells). */
+/**
+ * In-page helpers (`window.__rl`): an element by its spec (`{ kind, id }`), its box, and the open
+ * reorder lines.
+ */
 const HELPERS = () => {
-  const roots = () => {
-    const out = [document];
-    for (let i = 0; i < out.length; i++) {
-      for (const el of out[i].querySelectorAll("*")) if (el.shadowRoot) out.push(el.shadowRoot);
-    }
-    return out;
-  };
-  const all = (sel) => roots().flatMap((r) => [...r.querySelectorAll(sel)]);
+  const { all } = window.__e2e;
   const el = (spec) => {
     if (spec.kind === "tile")
       return all(`article[data-chlorofil-card="${spec.id}"]`).find((a) => !a.closest("aside"));
@@ -106,7 +72,7 @@ const HELPERS = () => {
         pointer: getComputedStyle(e).pointerEvents,
         ...box(e),
       }));
-  window.__rl = { roots, all, el, box, lines };
+  window.__rl = { el, box, lines };
 };
 
 /**
@@ -194,29 +160,19 @@ const row = (id) => ({ kind: "row", id });
 const near = (a, b, tol = 1.5) => Math.abs(a - b) <= tol;
 /** A line's horizontal centre. */
 const centreX = (l) => l.left + l.w / 2;
-const kids = (page, id) =>
-  page.evaluate(
-    async ([id]) => {
-      const reg =
-        window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands;
-      const r = await reg.callTool("workspace.card.list", { parentId: id }, "ui");
-      return r.structuredContent.cards.map((c) => c.meta.title);
-    },
-    [id],
-  );
+/** The titles of card `id`'s children. */
+const kids = async (page, id) =>
+  (await call(page, "workspace.card.list", { parentId: id })).data.cards.map((c) => c.meta.title);
 
-/** One shell's block: `name` labels the criteria, `hash` the host page's path. */
-async function shell(name, hash) {
-  if (ONLY && !ONLY.has(name)) return;
-  let c;
-  try {
-    c = await openStage(browser, {
+for (const { id: name, path } of shellHosts()) {
+  const open = () =>
+    openStage(browser, {
       seeds: { [V3_KEY]: SEED },
       consoleLog: log,
-      hash,
+      hash: path,
       initScripts: [HELPERS],
     });
-    const { page } = c;
+  await R.block(name, open, async ({ page }) => {
     await page.waitForFunction(
       (ids) => ids.every((id) => window.__rl?.el({ kind: "tile", id })),
       [A.id, B.id, C.id, F.id],
@@ -286,7 +242,10 @@ async function shell(name, hash) {
     const l4 = await drag(page, tile(C.id), tile(B.id), { xFrac: 0.5, end: "cancel" });
     R.record(
       `RL4 [${name}] C over B's centre: nest ring on B, no line`,
-      l4.prevented && l4.ring.includes("ring-primary") && l4.lines.length === 0,
+      l4.prevented &&
+        l4.ring.includes("ring-primary") &&
+        l4.ring.includes("ring-2") &&
+        l4.lines.length === 0,
       J({ l4 }),
     );
 
@@ -363,15 +322,20 @@ async function shell(name, hash) {
         l8c.lines.length === 0,
       J({ l8a, l8b, l8c }),
     );
-  } catch (e) {
-    R.record(`${name} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
 
-for (const { id, path } of shellHosts()) await shell(id, path);
+    const draggable = await page.evaluate(
+      (spec) => window.__rl.el(spec).getAttribute("draggable"),
+      row(F1.id),
+    );
+    const l9 = await drag(page, tile(C.id), row(F1.id), { end: "drop" });
+    const nested = await kids(page, F1.id);
+    R.record(
+      `RL9 [${name}] a list preview row is draggable; a tile dropped on its middle nests into that child, no line`,
+      draggable === "true" && l9.prevented && l9.lines.length === 0 && J(nested) === J(["C"]),
+      J({ draggable, l9, nested }),
+    );
+  });
+}
 
 consoleCheck(R, log);
 await browser.close();

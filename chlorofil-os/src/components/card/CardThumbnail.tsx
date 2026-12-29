@@ -46,25 +46,18 @@ interface CardThumbnailProps {
   node: CardNode;
   number: string;
   actions: CardActions;
-  /** The tile's span in its grid (decision 211, `tileSpanIn`); default 1×2. */
+  /** The tile's span in its grid; default 1×2. */
   cols?: number;
   rows?: number;
-  /** Its resolved shape (decision 257) and the breakpoint its span is at (260); default rect, base. */
+  /** Its resolved shape and the breakpoint its span is at; default rect, base. */
   shape?: TileShape | undefined;
   breakpoint?: string | undefined;
-  /**
-   * The tile grid it is in (`tileGridFor`), for its resize handle (spec 05-shell §1.6); none = no
-   * handle.
-   */
+  /** The tile grid it is in, for its resize handle; none = no handle. */
   grid?: TileGrid | undefined;
-  /** Appended last to the tile frame's classes (spec 05-shell §9; precedence: `cn`). */
+  /** Appended last to the tile frame's classes. */
   className?: string | undefined;
 }
 
-/**
- * The frame attributes of a tile of `cols` × `rows`: its size class, span and the span's custom
- * properties.
- */
 function spanProps(cols: number, rows: number) {
   return {
     "data-tile-size": tileSizeClass({ cols, rows }),
@@ -74,10 +67,9 @@ function spanProps(cols: number, rows: number) {
 }
 
 /**
- * A child of the focused card (spec 02-card-types §1): its frame with one bar over the type's
- * thumbnail view. The tile takes focus when the stage zooms out of this card (spec 05-shell §2.1).
- * A drag source and drop target (spec 03-views §4), but a press that begins on the title or an
- * input never starts a drag. The UUID is only the number's tooltip.
+ * A child of the focused card (spec 02-card-types §1). The tile takes focus when the stage zooms
+ * out of this card. A drag source and drop target, but a press that begins on the title or an input
+ * never starts a drag.
  */
 export const CardThumbnail = memo(function CardThumbnail({
   node,
@@ -195,14 +187,13 @@ export const CardThumbnail = memo(function CardThumbnail({
   );
 });
 
-/** Whether card `id` is in the multi-selection (`inSelection`, spec 03-views §3.3). */
 function useInSelection(id: string): boolean {
   return useWorkspace((state) => inSelection(state, id));
 }
 
 /**
- * A tile's rollup count (decision 181): the number of live children, its words ("3 cards") as the
- * tooltip and the accessible text; none without children.
+ * The number of live children, its words ("3 cards") as the tooltip and the accessible text; none
+ * without children.
  */
 function RollupCount({ n, strings }: { n: number; strings: ShellStrings }) {
   if (n === 0) return null;
@@ -217,8 +208,7 @@ function RollupCount({ n, strings }: { n: number; strings: ShellStrings }) {
 
 /**
  * The docked card's tile in its parent's grid (spec 05-shell §1.4): a placeholder, never a second
- * live view; its body is a button that moves focus into the dock. A drop target like a thumbnail,
- * never a drag source: Undock takes it out.
+ * live view. A drop target like a thumbnail, never a drag source: Undock takes it out.
  */
 const DockedTile = memo(function DockedTile({
   node,

@@ -6,8 +6,6 @@
  * its parent's subtree.
  */
 import { describe, expect, it } from "vitest";
-import { createAuditLog } from "@/core/audit";
-import { createCommandRegistry } from "@/core/commands";
 import { contextBuilderFor } from "@/core/context";
 import { isPlainObject } from "@/core/jsonSchema";
 import { ROOT_ID } from "@/core/model";
@@ -23,18 +21,13 @@ import {
 import { csvCell, csvValue, toCsv } from "@/core/csv";
 import { isRefusal, type Refusal } from "@/core/refusal";
 import { type CardTypeDef, registerCardType } from "@/core/registry";
-import { createStore } from "@/core/store";
-import { registerWorkspaceTools } from "@/core/tools/workspace";
-import { reducer } from "@/core/workspace";
-import { apply, build, registerTestTypes, STAMP, stampAt } from "./fixtures";
+import { apply, build, registerTestTypes, STAMP, stampAt, VIEW, harness } from "./fixtures";
 
 registerTestTypes();
 
 interface Todo {
   readonly open: boolean;
 }
-
-const VIEW = { mount: () => ({ update: () => undefined, unmount: () => undefined }) };
 
 const todoType: CardTypeDef<Todo> = {
   type: "todo",
@@ -377,19 +370,7 @@ describe("cardQuerier", () => {
  * card `a`.
  */
 function setup(state = workspace()) {
-  const store = createStore(reducer, state);
-  const audit = createAuditLog();
-  const registry = createCommandRegistry(store, { audit, assistantScope: () => "a" });
-  registerWorkspaceTools(registry, {
-    audit,
-    copyLink: () => Promise.resolve({ url: "", copied: false }),
-    history: {
-      back: () => undefined,
-      forward: () => undefined,
-      canGoBack: () => false,
-      canGoForward: () => false,
-    },
-  });
+  const { store, registry } = harness(state, { assistantScope: () => "a" });
   const host = {
     store,
     registry,

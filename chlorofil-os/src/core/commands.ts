@@ -1,8 +1,8 @@
 /**
  * Command registry (spec 07-commands): an in-process MCP-shaped tool server with no transport.
- * Every caller — toolbar, keys, tree, menus, the console, the assistant and iframe apps — calls
- * tools here; tools validate, check scope and confirmation, then dispatch spec 01-model §3 actions.
- * The reducer stays the only state transition. No framework, no DOM (spec 09-architecture §1).
+ * Every caller — toolbar, keys, menus, the assistant and iframe apps — calls tools here; tools
+ * validate, check scope and confirmation, then dispatch. The reducer stays the only state
+ * transition. No framework, no DOM.
  */
 import { readOnlyProblem, writeProblem } from "./access";
 import type { AuditApproval, AuditLog } from "./audit";
@@ -64,16 +64,8 @@ import {
 } from "./toolResults";
 import { reducer, type WorkspaceAction, type WorkspaceStore } from "./workspace";
 
-/* -------------------------------------------------------------------------- */
-/* Rules (spec 07-commands §3)                                                         */
-/* -------------------------------------------------------------------------- */
-
 const NAME_PATTERN = /^[A-Za-z0-9_.-]{1,60}$/;
 const MAX_DESCRIPTION = 500;
-
-/* -------------------------------------------------------------------------- */
-/* Registry                                                                   */
-/* -------------------------------------------------------------------------- */
 
 interface Bound {
   readonly args: JsonValue;
@@ -86,7 +78,7 @@ interface Bound {
 interface Entry {
   readonly name: string;
   readonly descriptor: ToolDescriptor;
-  /** The tool has `confirmWhen` (the permission matrix, spec 07-commands §4.3). */
+  /** The tool has `confirmWhen` (for the permission matrix). */
   readonly confirmWhen: boolean;
   /** Validates `args`; on failure pushes the errors and returns undefined. */
   readonly bind: (args: unknown, env: ToolEnv, errors: SchemaError[]) => Bound | undefined;
@@ -99,9 +91,8 @@ interface Change {
 }
 
 /**
- * One call in progress: its id, caller, start state and the accepted dispatches; the store and
- * audit log it is bound to (with `RegistryOptions.workspaces`, the workspace active when it began,
- * `workspaceId`).
+ * One call in progress, with the store and audit log it is bound to and the accepted dispatches.
+ * `workspaceId`: the workspace active when it began.
  */
 interface Call {
   readonly id: string;
@@ -118,13 +109,9 @@ type Checked =
   | { readonly ok: false; readonly refusal: Refusal; readonly structured?: JsonObject }
   | { readonly ok: true; readonly bound: Bound };
 
-/**
- * The workspace a confirmed call was bound to was unloaded or deleted while the dialog was open.
- */
+/** For a confirmed call whose workspace was unloaded or deleted while the dialog was open. */
 const WORKSPACE_GONE = refuse("notFound", "The workspace of this call is no longer open");
-/**
- * The handler's answer, or false as soon as `signal` aborts (decision 307); a rejection is false.
- */
+/** The handler's answer, or false as soon as `signal` aborts; a rejection is false. */
 function untilAborted(
   handler: ConfirmHandler,
   request: ConfirmRequest,
@@ -169,8 +156,8 @@ export function createCommandRegistry(
   const sessionAllowed = new Set<string>();
   let confirmHandler: ConfirmHandler | null = null;
   /**
-   * Store reuse (core/store.ts): a revision counter for `listChanged`, and the last finished
-   * call for `onToolCalled` (a new object per call, so every call notifies).
+   * A revision counter for `listChanged`, and the last finished call for `onToolCalled` (a new
+   * object per call, so every call notifies).
    */
   const revision = createStore((n: number) => n + 1, 0);
   const sessionRevision = createStore((n: number) => n + 1, 0);
@@ -215,9 +202,9 @@ export function createCommandRegistry(
   };
 
   /**
-   * A call's dispatch records each accepted change. With roles (L4, spec 06-persistence-sync §9.3)
-   * it first runs the reducer on the side: a change to a card the caller may only view throws the
-   * `readOnly` refusal instead, whichever tool dispatched it.
+   * A call's dispatch records each accepted change. With roles it first runs the reducer on the
+   * side: a change to a card the caller may only view throws the `readOnly` refusal instead,
+   * whichever tool dispatched it.
    */
   const callOn = (
     caller: Caller,
@@ -254,7 +241,7 @@ export function createCommandRegistry(
     };
   };
 
-  /** A call bound to `workspaceId` (`RegistryOptions.workspaces`); undefined when not loaded. */
+  /** Undefined when `workspaceId` is not loaded. */
   const callIn = (
     caller: Caller,
     workspaceId: WorkspaceId,
@@ -269,11 +256,7 @@ export function createCommandRegistry(
     (binding && callIn(caller, binding.active(), signal)) ??
     callOn(caller, store, audit, undefined, signal);
 
-  /**
-   * Steps up to and including `canCall` (spec 07-commands §2): exposure, schema, scope, the
-   * caller's roles (a change to a card it may only view, spec 06-persistence-sync §9.3),
-   * precondition.
-   */
+  /** The steps of a call up to and including `canCall` (spec 07-commands §2). */
   const check = (entry: Entry, args: unknown, env: ToolEnv): Checked => {
     const { caller } = env;
     if (!visibleTo(entry.descriptor, caller)) {
@@ -308,7 +291,7 @@ export function createCommandRegistry(
   const refusal = (checked: Extract<Checked, { ok: false }>): ToolResult =>
     refusalResult(checked.refusal, checked.structured);
 
-  /** Resolves the tool for a call; throws `ToolNotFoundError` or `ReentrantCallError`. */
+  /** Throws `ToolNotFoundError` or `ReentrantCallError`. */
   const resolve = (name: string): Entry => {
     const entry = tools.get(name);
     if (!entry) throw new ToolNotFoundError(name);
@@ -318,7 +301,9 @@ export function createCommandRegistry(
     return entry;
   };
 
-  /** Audit entry (spec 07-commands §7) and `onToolCalled`; returns the result unchanged. */
+  /**
+   * Writes the audit entry and tells the `onToolCalled` listeners; returns the result unchanged.
+   */
   const finish = (
     entry: Entry,
     call: Call,
@@ -372,9 +357,9 @@ export function createCommandRegistry(
   };
 
   /**
-   * Audit "before" is the state before the call's first change (decision 304), and a confirmed call
-   * starts after its dialog, so `check` runs again after a confirmation. An async handler that
-   * settles after its call aborted, having changed nothing, is `declined` (decision 304).
+   * Audit "before" is the state before the call's first change, and a confirmed call starts after
+   * its dialog, so `check` runs again after a confirmation. An async handler that settles after its
+   * call aborted, having changed nothing, is `declined`.
    */
   const execute = (
     entry: Entry,
@@ -419,8 +404,8 @@ export function createCommandRegistry(
   };
 
   /**
-   * Rechecks after the dialog: the workspace may have changed while it was open, and the tool
-   * may be gone. `onRun` marks that the call passed both and runs.
+   * Rechecks after the dialog: the workspace may have changed while it was open, and the tool may
+   * be gone. `onRun` marks that the call passed both and runs.
    */
   const askThenExecute = async (
     entry: Entry,
@@ -526,10 +511,7 @@ export function createCommandRegistry(
     return Promise.resolve(execute(entry, call, checked.bound));
   };
 
-  /**
-   * A misuse throws rather than returning a result: the caller picked the wrong method (spec
-   * 07-commands §2).
-   */
+  /** A misuse throws rather than returning a result: the caller picked the wrong method. */
   const callToolSync = (name: string, args: JsonValue, caller: Caller): ToolResult => {
     const entry = resolve(name);
     if (!entry.descriptor.sync) throw new Error(`${name} is not synchronous; use callTool`);
@@ -617,8 +599,6 @@ export function createCommandRegistry(
     }
     return list;
   };
-
-  /* Resources (spec 07-commands §8) ------------------------------------------------- */
 
   const read = (uri: string, caller: Caller): ResourceContents => {
     const state = store.getState();

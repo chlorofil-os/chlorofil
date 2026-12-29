@@ -33,9 +33,8 @@ import { drawController, showText } from "./drawController";
 import type { Part } from "./panel";
 
 /**
- * The toast stack (spec 05-shell §5; toastController.ts): a polite live region, an error toast
- * `role="alert"`; hover and focus pause a toast's clear timer. A manual popover; the workspace has
- * it join the open modal dialog (`joinModals`, decision 196).
+ * A polite live region, an error toast `role="alert"`; hover and focus pause a toast's clear timer.
+ * A manual popover; the workspace has it join the open modal dialog.
  */
 export function toastStack(
   controller: ToastController,
@@ -113,10 +112,8 @@ export function toastStack(
 }
 
 /**
- * A modal sheet: a native `<dialog>` titled `title` with a Close button (`footer` before it, at
- * the start of the row), appended to `host` and removed when it closes; Escape closes it. Keys
- * inside stop at the dialog. Focus returns to what had it. Also the notification sheets' frame
- * (elements/notifications.ts).
+ * A modal sheet: a native `<dialog>` with a Close button (`footer` before it), removed when it
+ * closes. Keys inside stop at the dialog. Focus returns to what had it.
  */
 export function openSheet(
   host: Element,
@@ -151,10 +148,7 @@ export function openSheet(
   return sheet;
 }
 
-/**
- * The History dialog of card `cardId` (spec 07-commands §7.3, decision 162; historyController.ts):
- * who changed it, when and what, newest first, the subtree switch and Restore on an entry.
- */
+/** Who changed card `cardId`, when and what, newest first, with a subtree switch and Restore. */
 export function openHistoryDialog(host: Element, context: ShellContext, cardId: CardId): Modal {
   const { strings } = context.config;
   const history = createHistoryController(context, cardId);

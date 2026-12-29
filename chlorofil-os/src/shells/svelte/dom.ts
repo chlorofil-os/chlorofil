@@ -1,10 +1,9 @@
-/**
- * `portal`: moves the element it is on into an element a card view handed over (`ctx.mountLayout`,
- * `ctx.renderTile`, `ctx.mountChildIcons`); the element goes with its block.
- */
 import type { Attachment } from "svelte/attachments";
 
-/** Moves the element into `target` while it is mounted. */
+/**
+ * Moves the element into `target`, an element a card view handed over, while it is mounted; the
+ * element goes with its block.
+ */
 export function portal(target: HTMLElement): Attachment<HTMLElement> {
   return (element) => {
     target.append(element);

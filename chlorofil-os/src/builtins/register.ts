@@ -1,15 +1,11 @@
 /**
- * The built-in half of a shell mount's boot (decision 220): every shell's mount registers the
- * framework-free built-in types through it (React: mount.tsx; Vue: shells/vue/mount.ts).
+ * The built-in half of a shell mount's boot: every shell's mount registers the built-in types
+ * through it.
  */
 import type { BootOptions } from "@/shell-common/boot";
 import { registerA2uiType, registerBuiltInCardTypes } from "./index";
 
-/**
- * Registers the built-in card types unless `builtInTypes` is false, and the declarative UI type
- * `a2ui` when flag `assistant.a2ui` is on; returns the function that removes them
- * again.
- */
+/** Returns the function that removes the types again. */
 export function registerTypesFor({ builtInTypes = true, flags }: BootOptions): () => void {
   const offBuiltIn = builtInTypes ? registerBuiltInCardTypes() : () => undefined;
   const offA2ui = flags?.["assistant.a2ui"] ? registerA2uiType() : () => undefined;

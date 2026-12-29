@@ -1,10 +1,3 @@
-/**
- * A reference token's inline tile in the Solid shell (spec 03-views §1.6, decision 168), for
- * `InlineTile.tsx`, as the React shell's `InlineTile`: what `ctx.renderTile` renders, the target's
- * resolution (`resolveRef`) and node read live from the store, the text it shows (shell-common
- * `inlineTileText`), its type icon and the focus a click asks (`workspace.nav.focus`, so a leaf
- * reveals in its parent).
- */
 import { createMemo } from "solid-js";
 import { type CardId, type IconRef, resolveRef, selectNode } from "@/core";
 import { useWorkspace } from "@/bindings/solid";
@@ -20,11 +13,11 @@ interface InlineTileState {
   readonly text: string;
   /** The target's type icon when it resolves and is in the tree, else null (no button). */
   readonly icon: IconRef | null;
-  /** Focuses the target. */
+  /** Focuses the target; a leaf is revealed in its parent. */
   readonly open: () => void;
 }
 
-/** The inline tile of card `id` in `shell`. */
+/** The inline tile of card `id`, read live from the store. */
 export function useInlineTile(shell: SolidShell, id: () => CardId): InlineTileState {
   const { store, registry, config } = shell.context;
   const state = useWorkspace(store, (now) => now);

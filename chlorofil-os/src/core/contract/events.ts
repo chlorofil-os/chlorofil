@@ -1,6 +1,6 @@
 /**
- * CloudEvent types of the user stream `GET /me/stream` (contract/asyncapi.yaml, spec
- * 06-persistence-sync §7), hand-written. The client ignores unknown event types.
+ * CloudEvent types of the user stream `GET /me/stream` (contract/asyncapi.yaml), hand-written. The
+ * client ignores unknown event types.
  */
 import type { components } from "./openapi";
 
@@ -34,11 +34,11 @@ export type WatchChangedEvent = CloudEvent<"watch.changed", Watch>;
 export type WatchDeletedEvent = CloudEvent<"watch.deleted", { id: string; workspaceId: string }>;
 export type UserResetEvent = CloudEvent<"user.reset", { reason: "unknown-position" | "retention" }>;
 
-/** A tenant's workspace list changed: re-list it (spec 06-persistence-sync §9.6). */
+/** A tenant's workspace list changed: re-list it. */
 export type DirectoryChangedEvent = CloudEvent<"directory.changed", { tenantId: string }>;
 /**
  * The user's root role in `workspaceId`, or without it the tenant role, is now `role`; `null` is
- * lost access (spec 06-persistence-sync §9.6).
+ * lost access.
  */
 export type MembershipChangedEvent = CloudEvent<
   "membership.changed",

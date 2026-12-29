@@ -1,43 +1,32 @@
 /**
- * Phase 13a — data and query (plan decisions 148–153, 160, 163). Exit criteria of
- * plan phase 13a. IDs: C<n> =
- * exit criterion n (C2c: a query table with more than 3 columns). The unit side is test/unit/core/{query,refs,functions,rollups,workspace}.test.ts
- * (in `npm run check`).
- *
- * C1–C8 (local parts) run on the dev server's app: in-page fixture types registered through
- * `window.__chlorofil.registerCardType` (views hand their `ctx` to `window.__fxdq`, keyed by card
- * id) and functions through `registerFunction`; tool calls through `window.__chlorofil.registry`.
- * C1's L2 round trip and C6's L4 reads run on the backend variant built in development mode
- * (test/e2e/out/builds/backend-dev) against the contract fake (contract/fake/server.mjs), started on a
- * free port by the suite: two profiles (`user:a`, `user:b`).
- * Usage: npm run test:e2e -- data-query-criteria   (env: ONLY=C1,C2,..., DEBUG=1)
+ * JSON facts, filters, references, functions and timed summaries (plan phase 13a; decisions 148–153,
+ * 160, 163). Fixture types register through `window.__chlorofil.registerCardType` and hand their `ctx`
+ * to `window.__fxdq`. The L2 round trip of C1 and the L4 reads of C6 run on the backend-dev build
+ * against the contract fake.
  */
-import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  BASE_URL,
   BUILDS,
-  REPO,
-  captureConsole,
   consoleCheck,
   createReporter,
-  frames,
   launch,
   settleStage,
-  waitStage,
   J,
   sleep,
   until,
-  registryCall,
-  freePort,
   serveBuild,
+  openStage,
+  call,
+  create,
+  focus,
+  getCard as get,
 } from "./lib.mjs";
+import { cardNode, rootNode } from "./seed.mjs";
+import { contractFake } from "./fake.mjs";
 
 const R = createReporter("data-query-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
-const FAKE = join(REPO, "contract", "fake", "server.mjs");
+const { want } = R;
 const DIST = join(BUILDS, "backend-dev");
 const WS = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d";
 
@@ -45,24 +34,6 @@ const log = [];
 const browser = await launch();
 
 /* ------------------------------------------------------------------ helpers */
-
-const call = registryCall();
-
-/** Creates a card; returns its id. */
-async function create(page, parentId, type, extra = {}) {
-  const r = await call(page, "workspace.card.create", { parentId, type, ...extra });
-  if (r.isError) throw new Error(`create ${type}: ${r.text}`);
-  return r.data.id;
-}
-
-/** `workspace.card.get` of `id`: `{ meta, summary, data }`. */
-const get = async (page, id) => (await call(page, "workspace.card.get", { cardId: id })).data;
-
-async function focus(page, id) {
-  await call(page, "workspace.nav.focus", { cardId: id });
-  await waitStage(page, id);
-  await frames(page, 2);
-}
 
 /**
  * The fixture types and functions, registered in the page (again after every load):
@@ -181,38 +152,17 @@ function registerFixtures(page) {
   });
 }
 
-let pageN = 0;
-
-/** A fresh context on the dev server's app with empty storage and the fixtures registered. */
+/** The dev server's app from empty storage with the fixtures registered. */
 async function openLocal() {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  await context.addInitScript(() => {
-    if (window.name === "__fxdq_cleared__") return;
-    localStorage.clear();
-    window.name = "__fxdq_cleared__";
+  const opened = await openStage(browser, {
+    viewport: { width: 1280, height: 900 },
+    consoleLog: log,
   });
-  const page = await context.newPage();
-  captureConsole(page, log, `[l${++pageN}] `);
-  await page.goto(BASE_URL, { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-  await registerFixtures(page);
-  return { context, page };
+  await registerFixtures(opened.page);
+  return opened;
 }
 
-async function block(id, body) {
-  if (!want(id)) return;
-  let c;
-  try {
-    c = await openLocal();
-    await body(c);
-  } catch (e) {
-    R.record(`${id} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const block = (id, body) => R.block(id, openLocal, body);
 
 /** A ctx member call on card `id`'s mounted view (`window.__fxdq`). */
 const onCtx = (page, id, fn, arg) =>
@@ -617,98 +567,27 @@ await block("C8", async ({ page }) => {
 
 /* ================================================================== backend: C1 (L2), C6 (L4) */
 
-let fake = null;
-let fakeLog = [];
-let fakeUrl = "";
-
-function startFake(levels) {
-  fakeLog = [];
-  return new Promise((resolve, reject) => {
-    freePort().then((port) => {
-      fakeUrl = `http://127.0.0.1:${port}`;
-      const child = spawn(process.execPath, [FAKE, "--port", String(port), "--levels", levels]);
-      const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
-      child.stdout.on("data", (chunk) => {
-        for (const line of String(chunk).split("\n").filter(Boolean)) {
-          fakeLog.push(line);
-          if (process.env.DEBUG) console.log(`fake: ${line}`);
-          if (line.startsWith("listening")) {
-            clearTimeout(timer);
-            resolve();
-          }
-        }
-      });
-      child.stderr.on("data", (chunk) => fakeLog.push(`stderr: ${chunk}`));
-      fake = child;
-    }, reject);
-  });
-}
-
-function stopFake() {
-  return new Promise((resolve) => {
-    if (!fake || fake.exitCode !== null) return resolve();
-    fake.once("exit", () => resolve());
-    fake.kill("SIGTERM");
-    fake = null;
-  });
-}
-
-const api = (method, path, user = "a", body, headers = {}) =>
-  fetch(`${fakeUrl}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer user:${user}`,
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-      ...headers,
-    },
-    ...(body === undefined ? {} : { body: J(body) }),
-  });
-
-const node = (id, title, type = "container", data = {}, children = []) => ({
-  id,
-  title,
-  type,
-  data,
-  autoTitle: false,
-  capabilities: {},
-  children,
-});
+const fake = await contractFake("a");
+const { api } = fake;
 
 /** A fresh fake at `levels` holding `children` under the root, created by user a. */
 async function freshFake(levels, children) {
-  await stopFake();
-  await startFake(levels);
-  const res = await api(
-    "PUT",
-    `/workspaces/${WS}/document`,
-    "a",
-    {
-      tree: {
-        id: "root",
-        title: "Workspace",
-        type: "container",
-        data: {},
-        autoTitle: false,
-        capabilities: { canDelete: false, canResize: false, canMove: false },
-        children,
-      },
-    },
-    { "If-None-Match": "*" },
-  );
-  if (res.status !== 201) throw new Error(`seeding the fake: ${res.status}`);
+  await fake.start(levels);
+  await fake.seed(WS, { tree: rootNode(children) });
 }
 
 /** A profile on the backend-dev build as `user`, with the fixtures registered. */
 async function profile(app, user, hash = "") {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const page = await context.newPage();
-  captureConsole(page, log, `[${user}${++pageN}] `);
-  const url = `${app.url}?backend=${encodeURIComponent(fakeUrl)}&ws=${WS}&poll=1&token=user:${user}${hash}`;
-  await page.goto(url, { waitUntil: "load" });
-  await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-  await page.locator("main").waitFor({ timeout: 10000 });
-  await registerFixtures(page);
-  return { context, page };
+  const url = app.url + fake.query(WS, { poll: 1, user });
+  const opened = await openStage(browser, {
+    url,
+    hash,
+    viewport: { width: 1280, height: 900 },
+    consoleLog: log,
+    tag: user,
+  });
+  await registerFixtures(opened.page);
+  return opened;
 }
 
 const ID = {
@@ -720,12 +599,11 @@ const ID = {
   hidden: "00000000-0000-4000-8000-00000013a006",
 };
 
-if (want("C1") || want("C6")) {
-  let app = null;
+await R.run(["C1", "C6"], async () => {
+  const app = await serveBuild(DIST);
   try {
-    app = await serveBuild(DIST);
     if (want("C1")) {
-      await freshFake("L0,L1,L2", [node(ID.holder, "Holder")]);
+      await freshFake("L0,L1,L2", [cardNode(ID.holder, "Holder")]);
       const A = await profile(app, "a");
       const F = await create(A.page, ID.holder, "fxdq-facts", {
         title: "Synced",
@@ -781,16 +659,21 @@ if (want("C1") || want("C6")) {
     }
     if (want("C6")) {
       await freshFake("L0,L1,L2,L3,L4", [
-        node(ID.project, "Project", "fxdq-project", {}, [
-          node(ID.section, "Section", "container", {}, [
-            node(ID.scoped, "Scoped", "fxdq-scoped", {
-              granted: { ref: ID.granted },
-              hidden: { ref: ID.hidden },
-            }),
-          ]),
-        ]),
-        node(ID.granted, "Granted", "fxdq-facts", { n: 1 }),
-        node(ID.hidden, "Hidden", "fxdq-facts", { n: 2 }),
+        cardNode(
+          ID.project,
+          "Project",
+          [
+            cardNode(ID.section, "Section", [
+              cardNode(ID.scoped, "Scoped", [], {
+                type: "fxdq-scoped",
+                data: { granted: { ref: ID.granted }, hidden: { ref: ID.hidden } },
+              }),
+            ]),
+          ],
+          { type: "fxdq-project" },
+        ),
+        cardNode(ID.granted, "Granted", [], { type: "fxdq-facts", data: { n: 1 } }),
+        cardNode(ID.hidden, "Hidden", [], { type: "fxdq-facts", data: { n: 2 } }),
       ]);
       for (const cardId of [ID.project, ID.granted]) {
         const res = await api("POST", `/workspaces/${WS}/cards/${cardId}/grants`, "a", {
@@ -839,14 +722,11 @@ if (want("C1") || want("C6")) {
       );
       await B.context.close();
     }
-  } catch (e) {
-    R.record("backend setup/flow", false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
   } finally {
-    await stopFake();
-    app?.close();
+    await fake.stop();
+    app.close();
   }
-}
+});
 
 consoleCheck(
   R,
@@ -857,6 +737,5 @@ consoleCheck(
       ),
   ),
 );
-if (process.env.DEBUG) for (const line of fakeLog) console.log(`fake: ${line}`);
 await browser.close();
 R.finish();

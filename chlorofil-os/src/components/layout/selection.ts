@@ -8,7 +8,6 @@ import {
 } from "@/bindings/react";
 import { createSelectionController, selectionView } from "@/shell-common/selectionController";
 
-/** What a layout's items share for selection and keyboard moves (spec 03-views §3.3). */
 export interface LayoutSelection {
   readonly selected: readonly CardId[];
   /** The item holding the roving tab stop. */
@@ -16,23 +15,15 @@ export interface LayoutSelection {
   readonly setActive: (id: CardId) => void;
   /** Ctrl/Cmd-click toggles, Shift-click extends; a plain click is the caller's. True = handled. */
   readonly onItemClick: (e: MouseEvent<HTMLElement>, id: CardId) => boolean;
-  /**
-   * ↑/↓ move the tab stop, Shift+↑/↓ extend the selection, Space toggles, Escape clears a
-   * selection; `open` runs on Enter. True = handled.
-   */
+  /** `open` runs on Enter. True = handled. */
   readonly onItemKey: (e: KeyboardEvent<HTMLElement>, id: CardId, open: () => void) => boolean;
 }
 
-/** The DOM element of item `id` in the layout `root`. */
 function itemElement(root: Element | null, id: CardId): HTMLElement | null {
   return root?.querySelector<HTMLElement>(`[data-layout-item="${CSS.escape(id)}"]`) ?? null;
 }
 
-/**
- * Selection in a layout (spec 03-views §3.3, decision 157) over its items `ordered` in display
- * order: the selection controller (shell-common/selectionController.ts) rendered, its key outcomes
- * carried out on the layout's DOM.
- */
+/** Selection in a layout (spec 03-views §3.3) over its items `ordered` in display order. */
 export function useLayoutSelection(ordered: readonly CardId[]): LayoutSelection {
   const registry = useCommandRegistry();
   const store = useWorkspaceStore();

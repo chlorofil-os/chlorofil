@@ -1,8 +1,7 @@
 /**
  * Command palette entries (spec 05-shell §7): the tools caller `ui` may call now, for the focused
- * card, matched and ranked by title like card titles. Each names the arguments it binds and the
- * form fields (spec 07-commands §10 primitive subset) the user still has to fill in. Pure apart
- * from the registry's `checkCall`, which runs each tool's `canCall` on the current state.
+ * card, matched and ranked like card titles. Each names the arguments it binds and the form fields
+ * the user still has to fill in. Pure apart from the registry's `checkCall`.
  */
 import type { CommandRegistry, ToolDescriptor } from "./commandTypes";
 import type { JsonObject, JsonSchema } from "./jsonSchema";
@@ -11,7 +10,7 @@ import { showsNumber } from "./registry";
 import { matchText, type TextMatch } from "./search";
 import { selectDisplayNumber, selectNode } from "./selectors";
 
-/** Commands listed at most after a leading `>` and after cards (spec 05-shell §7). */
+/** After a leading `>`, and after cards. */
 export const COMMAND_LIMIT = 30;
 export const MIXED_COMMAND_LIMIT = 10;
 
@@ -35,18 +34,17 @@ export interface PaletteCommand {
   readonly title: string;
   /** "1.2 Misc": the focused card when an argument names it. */
   readonly target?: string;
-  /** Bound arguments: the focused card (or the selection as `cardIds`), an enum value. */
+  /** The focused card (or the selection as `cardIds`), an enum value. */
   readonly args: JsonObject;
   readonly fields: readonly PaletteField[];
   readonly match?: TextMatch;
 }
 
 /**
- * How the shell presents commands (spec 05-shell §4.1, §1.2): `numbers: false` leaves the outline
- * number out of the target; `titles` renames tools in the app's words (tool name → title, a key
- * `<tool>:<type>` first for a focused card of that type: "Rename task") and `values` the enum
- * values of one-field tools (tool name → value → label, "Layout: Cards"); the query matches the
- * renamed title.
+ * How the shell presents commands: `numbers: false` leaves the outline number out of the target;
+ * `titles` renames tools (tool name → title, a key `<tool>:<type>` first for a focused card of that
+ * type) and `values` the enum values of one-field tools (tool name → value → label). The query
+ * matches the renamed title.
  */
 export interface PaletteDisplay {
   readonly numbers?: boolean;
@@ -56,10 +54,8 @@ export interface PaletteDisplay {
 
 /**
  * Not commands a user picks: read tools whose result the palette cannot show, the palette itself
- * (it opens cards by search; "Open card" would name the card already open), and shell plumbing
- * behind other controls (panel sections, tree rows, the card menu, the in-place rename that
- * "Rename card" already starts, dismissing a suggestions strip, posting and dismissing notices),
- * and the trash purge, which runs by itself (spec 05-shell §4.6).
+ * (it opens cards by search), shell plumbing behind other controls, and the trash purge, which runs
+ * by itself.
  */
 const UNLISTED = new Set([
   "workspace.card.get",
@@ -85,7 +81,7 @@ const FOCUS_ARGS = ["cardId", "parentId"];
 
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** The field for a required property, or undefined when a form cannot fill it in. */
+/** Undefined when a form cannot fill the property in. */
 function fieldOf(name: string, schema: JsonSchema): PaletteField | undefined {
   const label = schema.title ?? capitalise(name);
   const values = schema.enum;
@@ -116,10 +112,7 @@ function sampleOf({ kind, schema, options }: PaletteField): FieldValue {
   return Math.min(Math.max(0, Math.ceil(schema.minimum ?? 0)), schema.maximum ?? Infinity);
 }
 
-/**
- * The cards a command acts on (spec 05-shell §7): the multi-selection when there is one (bulk and
- * `batch` tools take it, decision 157), else the focused card.
- */
+/** The cards a command acts on: the multi-selection when there is one, else the focused card. */
 function actedOn(state: WorkspaceState): readonly CardId[] {
   const selection = state.ui.selection ?? [];
   return selection.length > 0 ? selection : [state.ui.focusId];
@@ -192,12 +185,10 @@ function commandsOf(
 }
 
 /**
- * Commands for `query` (spec 05-shell §7): every `ui` tool that `canCall` accepts for the focused
- * card (form fields given sample values) and `hide` does not reject (the shell hides values already
- * in effect, such as the current theme), `card.<type>.*` only for the focused card's type, ranked
- * by title like card titles, then in registration order (a stable sort). A tool whose one form
- * field is a string enum becomes one entry per value ("Set layout" → "Layout: Cards"). A blank
- * query lists them all.
+ * Commands for `query`: every listed `ui` tool that `canCall` accepts for the focused card and
+ * `hide` does not reject (the shell hides values already in effect, such as the current theme),
+ * ranked by title, then in registration order. A tool whose one form field is a string enum becomes
+ * one entry per value ("Set layout" → "Layout: Cards"). A blank query lists them all.
  */
 export function paletteCommands(
   registry: CommandRegistry,

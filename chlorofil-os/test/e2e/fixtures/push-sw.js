@@ -1,5 +1,5 @@
 /**
- * A host page's service worker for backend-notify-criteria `NOTIFY C8` (spec 06-persistence-sync §4, plan
+ * A host page's service worker for backend-notify-criteria C8 (spec 06-persistence-sync §4, plan
  * decision 147): the framework registers no service worker, the host page does. A `push` shows the
  * backend's payload `{ title, body, cardId?, workspaceId? }` as a notification; a click on it
  * focuses an open window of the app and posts it `{ type: "chlorofil:open", cardId, workspaceId }`

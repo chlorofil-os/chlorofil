@@ -8,7 +8,7 @@ import { createPersistence, type PersistedState } from "@/core/browser/storage";
 import { persistedUi, ROOT_ID, samePersistedUi } from "@/core/model";
 import { createStore } from "@/core/store";
 import { reducer } from "@/core/workspace";
-import { apply, build, registerTestTypes } from "./fixtures";
+import { apply, build, registerTestTypes, stubPage } from "./fixtures";
 
 registerTestTypes();
 
@@ -16,13 +16,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-
-/** The page events the save loop listens to, as no-ops (Node has no DOM). */
-function stubPage(): void {
-  const target = { addEventListener: () => undefined, removeEventListener: () => undefined };
-  vi.stubGlobal("document", { ...target, visibilityState: "visible" });
-  vi.stubGlobal("window", target);
-}
 
 describe("persisted ui (decision 157)", () => {
   const s = build(["a", ROOT_ID], ["b", ROOT_ID]);

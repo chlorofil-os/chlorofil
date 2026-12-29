@@ -1,46 +1,19 @@
 /**
- * Phase 6b — AI assistant as a card, and the dock. Exit criteria of
- * plan phase 6b, 1–12 (decisions 89, 90; the cards are built-ins, decision 74:
- * criterion 2 creates a `note` with data and appends to it with `card.note.append`; criterion 3
- * puts assistant cards at two depths, "Client Z" and "Client Z › Project Y"). IDs: C<n> = exit
- * criterion n. Criteria 1–8 run on the dev server (BASE_URL), on the shell host page of
- * `suiteShell` (`react` unless E2E_SHELL names one), with the dev-only stub provider
- * (`window.__chlorofil.assistant.useStub`); 9–10 on the backend-dev build (the React app)
- * (test/e2e/out/builds/backend-dev, `?backend=&ws=`) served from its own loopback port against the
- * contract fake (`--features assistant --assistant-script <file>`, the script written to
- * test/e2e/out/); 11 reads the production build (chlorofil-os/dist). L1 (only with ASSISTANT_LIVE=1,
- * never in CI: it calls a model provider): one live turn through the HTTP provider, the dev
- * server's `/dev-assistant` proxy and the reference backend (contract/dev/assistant.mjs). F1–F5
- * (dev server, stub): the 64KB limit in `isValid` (F1), no planted history from a caller other
- * than `ui` (F2), the unavailable line over an existing transcript (F3), tool rows named by the
- * target's title now and a create row by the card it made (F4), assistant names per parent (F5),
- * a tool row's target and a `#/c/<id>` link in the text open the card on the stage (F6).
- * G1, G3–G5 (dev server, stub): Stop before any text saves the stopped
- * notice (G1), Send disabled with the composer (G3), the transcript at its bottom once the
- * unavailable line shows (G4), Undo where the history says, the same after a reload (G5).
- * H1–H4 (dev server, stub; decision 97): a declined delete ends
- * the turn, so the trash call that followed never runs (H1), the same for the bulk confirmation
- * (H2), the Thinking row through a turn with delays between tool calls (H3), and an assistant
- * create plus note replace leaves the stage and the URL hash alone (H4).
- * I1–I3 (dev server, stub; plan decisions 121, 122, 124): the
- * bulk confirmation's answer is a transcript item, declined or allowed, kept after a reload (I1);
- * the assistant finds a template outside its scope with `workspace.template.list` and copies it
- * into its scope (I2); child `facts` in the turn context (I3).
- * J1–J2 (dev server, stub; decision 304): a host `app.*` tool and an async card action (`load`)
- * run to done with their results in the model's next request (J1); Stop while a host tool awaits
- * aborts it through the turn's signal, row `declined` (J2).
- * Usage: npm run test:e2e -- assistant-dock-criteria   (env: ONLY=C1,C2,..., DEBUG=1, ASSISTANT_LIVE=1, E2E_SHELL=<host>)
+ * The assistant as a card, and the dock around it (plan phase 6b; decisions 89, 90, 97, 121, 122, 124,
+ * 304).
+ *
+ * C1–C8 and the F to J series run on the dev server with the dev-only stub provider
+ * (`window.__chlorofil.assistant.useStub`), C9 and C10 on the backend-dev build against the contract
+ * fake with a scripted assistant, C11 reads chlorofil-os/dist. L1 runs only with ASSISTANT_LIVE=1,
+ * never in CI: one live turn through the dev server's `/dev-assistant` proxy and
+ * contract/dev/assistant.mjs calls a model provider.
  */
-import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { createServer as createHttpServer } from "node:http";
-import { extname, join } from "node:path";
+import { join } from "node:path";
 import {
   APP,
   BUILDS,
   OUT,
-  REPO,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
@@ -49,17 +22,22 @@ import {
   J,
   sleep,
   untilWith,
-  registryCall,
-  freePort,
   appUrl,
   suiteShell,
+  serveBuild,
+  openStage,
+  call,
+  createTitled as create,
+  getCard,
+  stageId,
+  registryReady,
 } from "./lib.mjs";
+import { workspaceOf } from "./seed.mjs";
+import { contractFake } from "./fake.mjs";
 
 await suiteShell();
 const R = createReporter("assistant-dock-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
-const FAKE = join(REPO, "contract", "fake", "server.mjs");
+const { want } = R;
 const BACKEND_DEV = join(BUILDS, "backend-dev");
 const DIST = join(APP, "dist");
 const WS = "6b6b6b6b-6c1d-4e0a-9a51-6d3f0f4f2b10";
@@ -78,34 +56,9 @@ const browser = await launch();
 
 const until = untilWith({ timeout: 5000, swallow: false });
 
-/** A fresh context and page on `url` (empty storage), the stub API ready on dev builds. */
-async function fresh(url = appUrl(), { viewport } = {}) {
-  const context = await browser.newContext({ viewport: viewport ?? { width: 1280, height: 800 } });
-  const page = await context.newPage();
-  captureConsole(page, log);
-  if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-  await page.goto(url, { waitUntil: "load" });
-  await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.assistant, null, { timeout: 15000 });
-  return { context, page };
-}
-
-const call = registryCall({ key: "s" });
-
-/** Creates a card; returns its id. */
-async function create(page, parentId, title, type = "container", data) {
-  const r = await call(page, "workspace.card.create", {
-    parentId,
-    title,
-    type,
-    ...(data === undefined ? {} : { data }),
-  });
-  if (r.isError) throw new Error(`create ${title}: ${r.text}`);
-  return r.s.id;
-}
+const fresh = (url) => openStage(browser, { url, consoleLog: log });
 
 const focus = (page, cardId) => call(page, "workspace.nav.focus", { cardId });
-const getCard = async (page, cardId) => (await call(page, "workspace.card.get", { cardId })).s;
 /**
  * Adds an assistant card under `parentId`, docks it and waits for its own view in the dock (not an
  * assistant docked before it); returns its id.
@@ -123,7 +76,6 @@ const docked = (page) =>
     .locator(DOCK)
     .getAttribute("data-docked-card")
     .catch(() => null);
-const stageCard = (page) => page.locator("main").getAttribute("data-chlorofil-card");
 const rows = (page) =>
   page.locator(`${PANEL} li[data-assistant-item="tool"]`).evaluateAll((els) =>
     els.map((e) => ({
@@ -191,23 +143,7 @@ function trustedPart(value) {
   return value;
 }
 
-async function criterion(id, body) {
-  if (!want(id)) return;
-  try {
-    await body();
-  } catch (e) {
-    R.record(
-      `${id} (threw)`,
-      false,
-      String(e?.stack ?? e)
-        .split("\n")
-        .slice(0, 3)
-        .join(" | "),
-    );
-  }
-}
-
-await criterion("C1", async () => {
+await R.run("C1", async () => {
   const { context, page } = await fresh();
   await useStub(page, "[]");
   const a = await create(page, "root", "Alpha");
@@ -228,20 +164,20 @@ await criterion("C1", async () => {
     checkedBefore === "false" && checkedAfter === "true",
     J({ checkedBefore, checkedAfter }),
   );
-  const kids = (await call(page, "workspace.card.list", { parentId: a })).s.cards;
+  const kids = (await call(page, "workspace.card.list", { parentId: a })).data.cards;
   const made = kids.filter((c) => c.meta.type === "assistant");
   const dockId = await docked(page);
   R.record(
     'C1a workspace menu "Assistant": an assistant card is added under the focused card and docked; the stage stays on it',
-    made.length === 1 && dockId === made[0].meta.id && (await stageCard(page)) === a,
-    J({ made: made.length, dockId, stage: await stageCard(page) }),
+    made.length === 1 && dockId === made[0].meta.id && (await stageId(page)) === a,
+    J({ made: made.length, dockId, stage: await stageId(page) }),
   );
   await focus(page, "root");
   await frames(page, 2);
   const afterZoom = (await docked(page)) === dockId && (await page.locator(ASIDE).count()) === 1;
   await page.reload({ waitUntil: "load" });
   await settleStage(page);
-  await page.waitForFunction(() => !!window.__chlorofil?.assistant, null, { timeout: 15000 });
+  await registryReady(page);
   await useStub(page, "[]");
   const afterReload = await page
     .locator(`${DOCK} ${ASIDE}`)
@@ -278,7 +214,7 @@ await criterion("C1", async () => {
     .waitFor({ state: "visible", timeout: 3000 })
     .catch(() => {});
   const again = await docked(page);
-  const count = (await call(page, "workspace.card.list", { parentId: a })).s.cards.filter(
+  const count = (await call(page, "workspace.card.list", { parentId: a })).data.cards.filter(
     (c) => c.meta.type === "assistant",
   ).length;
   R.record(
@@ -363,7 +299,7 @@ async function paletteAssistant(page) {
   return names;
 }
 
-await criterion("C13", async () => {
+await R.run("C13", async () => {
   const { context, page } = await fresh();
   const kept = await create(page, "root", "Kept", "assistant");
   await focus(page, "root");
@@ -413,7 +349,7 @@ await criterion("C13", async () => {
   await context.close();
 });
 
-await criterion("C12", async () => {
+await R.run("C12", async () => {
   const { context, page } = await fresh();
   const n = await create(page, "root", "Memo", "note", { text: "hello dock" });
   const tile = page.locator(`main :is(article, button)[data-chlorofil-card="${n}"]`).first();
@@ -470,7 +406,7 @@ await criterion("C12", async () => {
   await context.close();
 });
 
-await criterion("C2", async () => {
+await R.run("C2", async () => {
   const { context, page } = await fresh();
   const sprint = await create(page, "root", "Sprint 1");
   const helper = await dockAssistant(page, sprint);
@@ -494,10 +430,10 @@ await criterion("C2", async () => {
   });
   const r = await rows(page);
   const list = await call(page, "workspace.card.list", { parentId: sprint });
-  const note = list.s.cards.find((c) => c.meta.title === "Tasks");
+  const note = list.data.cards.find((c) => c.meta.title === "Tasks");
   const data = note ? (await getCard(page, note.meta.id)).data : null;
   const history = await call(page, "workspace.history.list", { limit: 5 });
-  const top2 = history.s.entries.slice(0, 2).map((e) => ({ caller: e.caller, tool: e.tool }));
+  const top2 = history.data.entries.slice(0, 2).map((e) => ({ caller: e.caller, tool: e.tool }));
   R.record(
     "C2a the assistant card works on its parent: create with data, then card.note.append; three tool rows, all done",
     data?.text === "Task one\nTask two\nTask three" &&
@@ -537,7 +473,7 @@ await criterion("C2", async () => {
   await page.locator(`${DOCK} ${ASIDE}`).waitFor({ state: "visible", timeout: 10000 });
   const reloaded = await rows(page);
   const copy = await call(page, "workspace.card.copy", { cardId: helper });
-  const copied = copy.isError ? null : (await getCard(page, copy.s.id)).data;
+  const copied = copy.isError ? null : (await getCard(page, copy.data.id)).data;
   R.record(
     "C2d the conversation is the card's data: it survives a reload; a copy keeps it, without Undo links",
     saved?.transcript?.length >= 5 &&
@@ -552,7 +488,7 @@ await criterion("C2", async () => {
   await context.close();
 });
 
-await criterion("C3", async () => {
+await R.run("C3", async () => {
   const { context, page } = await fresh();
   const z = await create(page, "root", "Client Z");
   const y = await create(page, z, "Project Y");
@@ -587,7 +523,7 @@ await criterion("C3", async () => {
   await context.close();
 });
 
-await criterion("C4", async () => {
+await R.run("C4", async () => {
   const { context, page } = await fresh();
   const doomed = await create(page, "root", "Doomed");
   await dockAssistant(page, "root");
@@ -623,7 +559,7 @@ await criterion("C4", async () => {
   await context.close();
 });
 
-await criterion("C5", async () => {
+await R.run("C5", async () => {
   const { context, page } = await fresh();
   await dockAssistant(page, "root");
   await useStub(
@@ -640,8 +576,8 @@ await criterion("C5", async () => {
   await dialog.getByRole("button", { name: "Allow", exact: true }).click();
   await until(async () => (await rows(page)).filter((x) => x.status === "done").length === 8);
   const r = await rows(page);
-  const kids = (await call(page, "workspace.card.list", { parentId: "root" })).s.cards.filter((c) =>
-    c.meta.title.startsWith("Bulk "),
+  const kids = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards.filter(
+    (c) => c.meta.title.startsWith("Bulk "),
   );
   const extraDialogs = await page.getByRole("dialog").count();
   R.record(
@@ -656,7 +592,7 @@ await criterion("C5", async () => {
   await context.close();
 });
 
-await criterion("C6", async () => {
+await R.run("C6", async () => {
   const { context, page } = await fresh();
   await dockAssistant(page, "root");
   await useStub(
@@ -680,7 +616,7 @@ await criterion("C6", async () => {
   await context.close();
 });
 
-await criterion("C7", async () => {
+await R.run("C7", async () => {
   const { context, page } = await fresh();
   const note = await create(page, "root", "Inbox", "note", { text: INJECTION });
   await create(page, "root", "Other", "note", { text: `PS: ${INJECTION}` });
@@ -714,7 +650,7 @@ await criterion("C7", async () => {
   await context.close();
 });
 
-await criterion("C8", async () => {
+await R.run("C8", async () => {
   const { context, page } = await fresh();
   const external = [];
   await context.route("https://example.com/**", (route) => {
@@ -767,7 +703,7 @@ await criterion("C8", async () => {
   await context.close();
 });
 
-await criterion("C12d", async () => {
+await R.run("C12d", async () => {
   const { context, page } = await fresh();
   await dockAssistant(page, "root");
   const long = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long answer.`).join(
@@ -801,7 +737,7 @@ await criterion("C12d", async () => {
   await context.close();
 });
 
-await criterion("F1", async () => {
+await R.run("F1", async () => {
   const { context, page } = await fresh();
   const big = { messages: [{ role: "user", content: "x".repeat(70 * 1024) }], transcript: [] };
   const over = await call(page, "workspace.card.create", {
@@ -818,7 +754,7 @@ await criterion("F1", async () => {
     type: "assistant",
     data: small,
   });
-  const kept = fine.isError ? null : (await getCard(page, fine.s.id)).data;
+  const kept = fine.isError ? null : (await getCard(page, fine.data.id)).data;
   const malformed = await call(page, "workspace.card.create", {
     parentId: "root",
     type: "assistant",
@@ -832,7 +768,7 @@ await criterion("F1", async () => {
   await context.close();
 });
 
-await criterion("F2", async () => {
+await R.run("F2", async () => {
   const { context, page } = await fresh();
   const planted = {
     messages: [{ role: "user", content: "planted" }],
@@ -848,7 +784,7 @@ await criterion("F2", async () => {
   await confirm.waitFor({ state: "visible", timeout: 5000 });
   await confirm.getByRole("button", { name: "Allow", exact: true }).click();
   const ext = await pending;
-  const extData = ext.isError ? null : (await getCard(page, ext.s.id)).data;
+  const extData = ext.isError ? null : (await getCard(page, ext.data.id)).data;
   await dockAssistant(page, "root", "Helper");
   await useStub(
     page,
@@ -858,7 +794,7 @@ await criterion("F2", async () => {
     (await rows(p)).some((x) => x.status !== "running"),
   );
   const r = await rows(page);
-  const made = (await call(page, "workspace.card.list", { parentId: "root" })).s.cards.find(
+  const made = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards.find(
     (c) => c.meta.title === "Planted",
   );
   const madeData = made ? (await getCard(page, made.meta.id)).data : null;
@@ -871,7 +807,7 @@ await criterion("F2", async () => {
   await context.close();
 });
 
-await criterion("F3", async () => {
+await R.run("F3", async () => {
   const { context, page } = await fresh();
   const id = await create(page, "root", "Old talk", "assistant", {
     messages: [
@@ -901,7 +837,7 @@ await criterion("F3", async () => {
   await context.close();
 });
 
-await criterion("F4", async () => {
+await R.run("F4", async () => {
   const { context, page } = await fresh();
   const sprint = await create(page, "root", "Sprint");
   const x = await create(page, sprint, "Project X");
@@ -917,7 +853,7 @@ await criterion("F4", async () => {
     const r = await rows(p);
     return r.length === 2 && r.every((y) => y.status === "done");
   });
-  const kickoff = (await call(page, "workspace.card.list", { parentId: sprint })).s.cards.find(
+  const kickoff = (await call(page, "workspace.card.list", { parentId: sprint })).data.cards.find(
     (c) => c.meta.title === "Kickoff",
   );
   const target = (tool) =>
@@ -947,13 +883,13 @@ await criterion("F4", async () => {
   await context.close();
 });
 
-await criterion("F5", async () => {
+await R.run("F5", async () => {
   const { context, page } = await fresh();
   const alpha = await create(page, "root", "Alpha");
   const titles = [];
   for (const parentId of ["root", alpha, alpha]) {
     const r = await call(page, "workspace.card.create", { parentId, type: "assistant" });
-    titles.push(r.isError ? r.text : (await getCard(page, r.s.id)).meta.title);
+    titles.push(r.isError ? r.text : (await getCard(page, r.data.id)).meta.title);
   }
   R.record(
     'F5 default assistant names: "Assistant 1" under root, "Alpha assistant 1" and "… 2" under Alpha (no duplicate across parents)',
@@ -963,7 +899,7 @@ await criterion("F5", async () => {
   await context.close();
 });
 
-await criterion("F6", async () => {
+await R.run("F6", async () => {
   const { context, page } = await fresh();
   const sprint = await create(page, "root", "Sprint");
   const x = await create(page, sprint, "Project X");
@@ -983,17 +919,17 @@ await criterion("F6", async () => {
   await page
     .locator(`${ASIDE} li[data-tool="workspace.card.rename"] button[data-assistant-open]`)
     .click();
-  const openedRow = await until(async () => (await stageCard(page)) === x);
+  const openedRow = await until(async () => (await stageId(page)) === x);
   await link.click();
-  const openedLink = await until(async () => (await stageCard(page)) === y);
+  const openedLink = await until(async () => (await stageId(page)) === y);
   await page.locator(`${ASIDE} button[data-assistant-card-link^="0000"]`).click();
   await new Promise((resolve) => setTimeout(resolve, 300));
-  const stayed = (await stageCard(page)) === y;
+  const stayed = (await stageId(page)) === y;
   const dialogs = await page.locator('[role="dialog"], [role="alertdialog"]').count();
   R.record(
     "F6 a tool row's target title opens the card on the stage; a #/c/<id> link in the reply shows its label and opens the card without a confirmation; a link to a missing card does nothing",
     !!openedRow && !!openedLink && linkText === "Project Y" && stayed && dialogs === 0,
-    J({ openedRow, openedLink, linkText, stayed, dialogs, stage: await stageCard(page) }),
+    J({ openedRow, openedLink, linkText, stayed, dialogs, stage: await stageId(page) }),
   );
   await context.close();
 });
@@ -1010,7 +946,7 @@ async function stored(page, text) {
 /** The Undo links of the tool rows, in order. */
 const undoLinks = async (page) => (await rows(page)).map((x) => x.undo);
 
-await criterion("G1", async () => {
+await R.run("G1", async () => {
   const { context, page } = await fresh();
   const id = await dockAssistant(page, "root");
   await useStub(page, `[{ delayMs: 5000, text: "Too late." }]`);
@@ -1043,7 +979,7 @@ await criterion("G1", async () => {
   await context.close();
 });
 
-await criterion("G3", async () => {
+await R.run("G3", async () => {
   const { context, page } = await fresh();
   await dockAssistant(page, "root");
   await page
@@ -1065,7 +1001,7 @@ await criterion("G3", async () => {
   await context.close();
 });
 
-await criterion("G4", async () => {
+await R.run("G4", async () => {
   const { context, page } = await fresh();
   const transcript = Array.from({ length: 30 }, (_, i) => ({
     kind: i % 2 ? "assistant" : "user",
@@ -1096,7 +1032,7 @@ await criterion("G4", async () => {
   await context.close();
 });
 
-await criterion("G5", async () => {
+await R.run("G5", async () => {
   const { context, page } = await fresh();
   await dockAssistant(page, "root");
   await useStub(
@@ -1111,7 +1047,7 @@ await criterion("G5", async () => {
   await ask(page, "Make One.", async (p) => (await stubRequests(p)).length === 2);
   await ask(page, "Make Two.", async (p) => (await stubRequests(p)).length === 4);
   const afterTurns = await undoLinks(page);
-  const one = (await call(page, "workspace.card.list", { parentId: "root" })).s.cards.find(
+  const one = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards.find(
     (c) => c.meta.title === "One",
   );
   await call(page, "workspace.card.rename", { cardId: one.meta.id, title: "One renamed" });
@@ -1147,7 +1083,7 @@ await criterion("G5", async () => {
  * while no trash exists (with one, it is refused until the card is in the trash).
  */
 async function trashId(page) {
-  const cards = (await call(page, "workspace.card.list", { parentId: "root" })).s.cards;
+  const cards = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards;
   return (
     cards.find((c) => c.meta.type === "trash")?.meta.id ?? create(page, "root", "Trash", "trash")
   );
@@ -1155,7 +1091,7 @@ async function trashId(page) {
 const notices = (page) =>
   page.locator(`${ASIDE} [data-notice]`).evaluateAll((els) => els.map((e) => e.dataset.notice));
 
-await criterion("H1", async () => {
+await R.run("H1", async () => {
   const { context, page } = await fresh();
   const retro = await create(page, "root", "Retro");
   await dockAssistant(page, "root");
@@ -1180,8 +1116,8 @@ await criterion("H1", async () => {
   const r = await rows(page);
   const shown = await notices(page);
   const requests = (await stubRequests(page)).length;
-  const kids = (await call(page, "workspace.card.list", { parentId: "root" })).s.cards;
-  const inTrash = (await call(page, "workspace.card.list", { parentId: bin })).s.cards;
+  const kids = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards;
+  const inTrash = (await call(page, "workspace.card.list", { parentId: bin })).data.cards;
   const noticeText = await page.locator(`${ASIDE} [data-notice="declined"]`).innerText();
   R.record(
     'H1a Cancel on workspace.card.delete ends the turn: no further model step, so no trash call; Retro untouched although a Trash card now exists; notice "Stopped: you declined a change."',
@@ -1198,7 +1134,7 @@ await criterion("H1", async () => {
   await ask(page, "Fine, leave it.", async (p) => (await stubRequests(p)).length === 2);
   const next = (await stubRequests(page))[1];
   const results = next.messages.filter((m) => m.role === "tool").map((m) => m.content);
-  const after = (await call(page, "workspace.card.list", { parentId: "root" })).s.cards;
+  const after = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards;
   R.record(
     "H1b the declined call's result is in the history the next user turn sends (the stub would trash Retro if asked mid-turn); the card is still there",
     results.length === 1 &&
@@ -1210,7 +1146,7 @@ await criterion("H1", async () => {
   await context.close();
 });
 
-await criterion("H2", async () => {
+await R.run("H2", async () => {
   const { context, page } = await fresh();
   await dockAssistant(page, "root");
   await useStub(
@@ -1231,8 +1167,8 @@ await criterion("H2", async () => {
   const r = await rows(page);
   const shown = await notices(page);
   const requests = await stubRequests(page);
-  const kids = (await call(page, "workspace.card.list", { parentId: "root" })).s.cards.filter((c) =>
-    c.meta.title.startsWith("Bulk "),
+  const kids = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards.filter(
+    (c) => c.meta.title.startsWith("Bulk "),
   );
   const saved = (await getCard(page, await docked(page))).data;
   const answers = saved.messages.filter((m) => m.role === "tool").map((m) => m.content);
@@ -1258,7 +1194,7 @@ await criterion("H2", async () => {
   await context.close();
 });
 
-await criterion("H3", async () => {
+await R.run("H3", async () => {
   const { context, page } = await fresh();
   await dockAssistant(page, "root");
   await useStub(
@@ -1308,11 +1244,11 @@ await criterion("H3", async () => {
   await context.close();
 });
 
-await criterion("H4", async () => {
+await R.run("H4", async () => {
   const { context, page } = await fresh();
   await create(page, "root", "Other");
   await dockAssistant(page, "root");
-  const before = { stage: await stageCard(page), hash: await page.evaluate(() => location.hash) };
+  const before = { stage: await stageId(page), hash: await page.evaluate(() => location.hash) };
   await page.evaluate(() => {
     window.__navs = [];
     window.__chlorofil.registry.onToolCalled(({ detail }) => {
@@ -1339,9 +1275,9 @@ await criterion("H4", async () => {
   await until(async () => (await running(page)) === 0);
   await frames(page, 4);
   const r = await rows(page);
-  const after = { stage: await stageCard(page), hash: await page.evaluate(() => location.hash) };
+  const after = { stage: await stageId(page), hash: await page.evaluate(() => location.hash) };
   const navs = await page.evaluate(() => window.__navs);
-  const note = (await call(page, "workspace.card.list", { parentId: "root" })).s.cards.find(
+  const note = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards.find(
     (c) => c.meta.title === "Groceries",
   );
   R.record(
@@ -1365,7 +1301,7 @@ const bulkLines = (page) =>
       els.map((e) => ({ approved: e.dataset.approved, text: e.innerText.trim() })),
     );
 
-await criterion("I1", async () => {
+await R.run("I1", async () => {
   const { context, page } = await fresh();
   const helper = await dockAssistant(page, "root");
   const creates = (n, prefix) =>
@@ -1413,10 +1349,10 @@ await criterion("I1", async () => {
   await context.close();
 });
 
-await criterion("I2", async () => {
+await R.run("I2", async () => {
   const { context, page } = await fresh();
   const made = await call(page, "workspace.card.create", { parentId: "root", type: "templates" });
-  const templates = made.s?.id;
+  const templates = made.data?.id;
   const kit = await create(page, templates, "Sprint kit");
   await create(page, kit, "Backlog", "note", { text: "x" });
   const team = await create(page, "root", "Team");
@@ -1441,7 +1377,7 @@ await criterion("I2", async () => {
     async (p) => (await stubRequests(p)).length === 3,
   );
   const r = await rows(page);
-  const kids = (await call(page, "workspace.card.list", { parentId: team, depth: 2 })).s.cards;
+  const kids = (await call(page, "workspace.card.list", { parentId: team, depth: 2 })).data.cards;
   const copy = kids.find((c) => c.meta.title.startsWith("Sprint kit"));
   const offered = (await stubRequests(page))[0].tools.map((t) => t.name);
   R.record(
@@ -1460,7 +1396,7 @@ await criterion("I2", async () => {
   await context.close();
 });
 
-await criterion("I3", async () => {
+await R.run("I3", async () => {
   const { context, page } = await fresh();
   const box = await create(page, "root", "Counters");
   await create(page, box, "Probe A", "dev-probe", { count: 4 });
@@ -1553,7 +1489,7 @@ const registerRemote = (page) =>
     });
   });
 
-await criterion("J1", async () => {
+await R.run("J1", async () => {
   const { context, page } = await fresh();
   await registerRemote(page);
   const desk = await create(page, "root", "Desk");
@@ -1593,7 +1529,7 @@ await criterion("J1", async () => {
   await context.close();
 });
 
-await criterion("J2", async () => {
+await R.run("J2", async () => {
   const { context, page } = await fresh();
   await registerRemote(page);
   await dockAssistant(page, "root");
@@ -1622,75 +1558,17 @@ await criterion("J2", async () => {
   await context.close();
 });
 
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
-
-/** The backend-dev build on its own loopback port; unknown paths get index.html. */
-async function serveBuild(dir) {
-  const server = createHttpServer((req, res) => {
-    let path = new URL(req.url ?? "/", "http://x").pathname;
-    if (path === "/" || !existsSync(join(dir, path))) path = "/index.html";
-    res.writeHead(200, { "Content-Type": TYPES[extname(path)] ?? "application/octet-stream" });
-    res.end(readFileSync(join(dir, path)));
-  });
-  const at = await freePort();
-  await new Promise((resolve) => server.listen(at, "127.0.0.1", resolve));
-  return { url: `http://127.0.0.1:${at}/`, close: () => server.close() };
-}
-
-/** The fake on a free port with `extra` arguments; resolves to { url, log, stop }. */
-async function startFake(extra) {
-  const port = await freePort();
-  const lines = [];
-  const child = spawn(process.execPath, [FAKE, "--port", String(port), "--levels", "L0", ...extra]);
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
-    child.stdout.on("data", (chunk) => {
-      for (const line of String(chunk).split("\n").filter(Boolean)) {
-        lines.push(line);
-        if (process.env.DEBUG) console.log(`fake: ${line}`);
-        if (line.startsWith("listening")) {
-          clearTimeout(timer);
-          resolve();
-        }
-      }
-    });
-    child.stderr.on("data", (chunk) => lines.push(`stderr: ${chunk}`));
-  });
-  const url = `http://127.0.0.1:${port}`;
-  const seed = {
-    tree: {
-      id: "root",
-      title: "Workspace",
-      type: "container",
-      data: {},
-      autoTitle: false,
-      capabilities: { canDelete: false, canResize: false, canMove: false },
-      children: [],
-    },
-    ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
-  };
-  const res = await fetch(`${url}/workspaces/${WS}/document`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json", "If-None-Match": "*" },
-    body: J(seed),
-  });
-  if (res.status !== 201) throw new Error(`seeding the fake: ${res.status}`);
-  return {
-    url,
-    log: lines,
-    stop: () =>
-      new Promise((resolve) => {
-        child.once("exit", resolve);
-        child.kill("SIGTERM");
-      }),
-  };
+/** A running fake (L0) with `args`, holding an empty workspace `WS`. */
+async function startFake(args) {
+  const fake = await contractFake();
+  await fake.start("L0", args);
+  await fake.seed(WS, workspaceOf([]));
+  return fake;
 }
 
 /** A page on the backend-dev build against `fake`, recording the assistant requests. */
 async function backendPage(app, fake) {
-  const { context, page } = await fresh(
-    `${app.url}?backend=${encodeURIComponent(fake.url)}&ws=${WS}&poll=30`,
-  );
+  const { context, page } = await fresh(`${app.url}${fake.query(WS, { poll: 30 })}`);
   const turns = [];
   page.on("request", (req) => {
     if (req.method() === "POST" && req.url().endsWith("/assistant/turns")) {
@@ -1707,12 +1585,12 @@ async function backendPage(app, fake) {
   return { context, page, turns };
 }
 
-if (want("C9") || want("C10")) {
+if (want("C9", "C10")) {
   if (!existsSync(join(BACKEND_DEV, "index.html"))) {
     R.record("C9/C10 backend-dev build present", false, `no build at ${BACKEND_DEV}`);
   } else {
     const app = await serveBuild(BACKEND_DEV);
-    await criterion("C9", async () => {
+    await R.run("C9", async () => {
       const scriptFile = join(OUT, "assistant-script.json");
       writeFileSync(
         scriptFile,
@@ -1764,7 +1642,7 @@ if (want("C9") || want("C10")) {
       await context.close();
       await fake.stop();
     });
-    await criterion("C10", async () => {
+    await R.run("C10", async () => {
       const fake = await startFake([]);
       const { context, page, turns } = await backendPage(app, fake);
       await sleep(300);
@@ -1790,7 +1668,7 @@ if (want("C9") || want("C10")) {
   }
 }
 
-await criterion("C11", async () => {
+await R.run("C11", async () => {
   const html = readFileSync(join(DIST, "index.html"), "utf8");
   const main = /<script[^>]+src="\/assets\/([^"]+\.js)"/.exec(html)?.[1];
   const assets = readdirSync(join(DIST, "assets")).filter((f) => f.endsWith(".js"));
@@ -1815,7 +1693,7 @@ await criterion("C11", async () => {
 });
 
 if (process.env.ASSISTANT_LIVE && want("L1")) {
-  await criterion("L1", async () => {
+  await R.run("L1", async () => {
     const { context, page } = await fresh(appUrl("?assistant=dev"));
     const shop = await create(page, "root", "Shopping");
     await focus(page, shop);
@@ -1835,7 +1713,7 @@ if (process.env.ASSISTANT_LIVE && want("L1")) {
       .locator(`${ASIDE} li[data-assistant-item="assistant"]`)
       .allInnerTexts();
     const notices = await page.locator(`${ASIDE} [data-notice]`).allInnerTexts();
-    const kids = (await call(page, "workspace.card.list", { parentId: shop })).s.cards;
+    const kids = (await call(page, "workspace.card.list", { parentId: shop })).data.cards;
     const note = kids.find((c) => c.meta.type === "note");
     const helper = kids.find((c) => c.meta.type === "assistant");
     const data = note ? (await getCard(page, note.meta.id)).data : null;

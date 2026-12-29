@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /**
- * The Vue shell's root component (decision 222), what `mountChlorofilVue` mounts: boots
- * the workspace once (the mount runtime's `boot`), draws the blank desktop surface until it
- * resolves, then `Workspace`; when the boot fails, what went wrong and Try again (a new boot; a
- * failed one is not kept), and the failure goes to `onError` (spec 09-architecture §5).
+ * The shell's root component: the blank surface while the workspace boots, then `Workspace`, or
+ * what went wrong with Try again (a new boot; a failed one is not kept). A failed boot also goes to
+ * `onError`.
  */
 import { type PropType, ref, shallowRef } from "vue";
 import { messageOf } from "@/core";

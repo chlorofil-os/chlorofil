@@ -1,9 +1,7 @@
 <script setup lang="ts">
 /**
- * A breadcrumb separator (spec 05-shell §2.2): `ChevronRight` (12) on a 28×28 target, a menu button
- * for "Cards in {title}", the owner's children in child order with their type icons; the one on the
- * current path is checked and `aria-current="true"` and takes focus when the menu opens. Choosing
- * one navigates there as a zoom (shell-common `crumbMenuEntries`). Nothing without an owner (`at`).
+ * A breadcrumb separator (spec 05-shell §2.2): a menu button for the owner's children. The one on
+ * the current path is checked and takes focus when the menu opens. Nothing without an owner (`at`).
  */
 import { computed, type PropType } from "vue";
 import { CRUMB_MENU_HEIGHT } from "@/shell-common/breadcrumb";

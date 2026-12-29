@@ -18,7 +18,7 @@ import {
   rootTypeProblem,
   whenReady,
 } from "@/shell-common/boot";
-import { build, card, memoryStorage, registerTestTypes } from "../core/fixtures";
+import { build, card, registerTestTypes, stubPage } from "../core/fixtures";
 
 registerTestTypes();
 
@@ -26,14 +26,6 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-
-/** The page the save loop and the device prefs listen to, as no-ops (Node has no DOM). */
-function stubPage(): void {
-  const target = { addEventListener: () => undefined, removeEventListener: () => undefined };
-  vi.stubGlobal("document", { ...target, visibilityState: "visible" });
-  vi.stubGlobal("window", target);
-  vi.stubGlobal("localStorage", memoryStorage());
-}
 
 /** An adapter loading `start` (null: nothing stored) that records each save. */
 function recording(start: WorkspaceState | null): StorageAdapter & { saved: PersistedState[] } {

@@ -1,8 +1,7 @@
 /**
- * The shells' side of `ctx.confirm` and `ctx.pick` (spec 03-views §1.7, decision 195): one open
- * prompt per kind and view mount, settled once — with the user's answer, or with the fallback when
- * the view unmounts (its signal aborts) or asks again before the answer — and the wording both
- * shells give it. Each shell draws the prompt with its own confirmation dialog and menu.
+ * The shells' side of `ctx.confirm` and `ctx.pick` (spec 03-views §1.7): one open prompt per kind
+ * and view mount, settled once, with the user's answer, or with the fallback when the view unmounts
+ * (its signal aborts) or asks again before the answer.
  */
 import type { ConfirmOptions, PickOptions } from "@/core";
 import type { ShellStrings } from "./strings";
@@ -13,8 +12,8 @@ type ShowPrompt<T> = (answer: (value: T) => void) => () => void;
 /** A view mount's slot for one kind of prompt. */
 interface PromptSlot<T> {
   /**
-   * Answers the open prompt with the fallback, then shows the new one; resolves with its answer,
-   * or the fallback once `signal` aborts (the prompt is hidden then).
+   * Answers the open prompt with the fallback, then shows the new one; resolves with its answer, or
+   * the fallback once `signal` aborts (the prompt is hidden then).
    */
   readonly open: (signal: AbortSignal, show: ShowPrompt<T>) => Promise<T>;
 }
@@ -57,7 +56,6 @@ interface ConfirmShown {
   readonly destructive: boolean;
 }
 
-/** `request` with `strings.confirm` and `strings.cancel` as its default labels. */
 export function confirmShown(strings: ShellStrings, request: ConfirmOptions): ConfirmShown {
   return {
     title: request.title,
@@ -68,12 +66,12 @@ export function confirmShown(strings: ShellStrings, request: ConfirmOptions): Co
   };
 }
 
-/** The picker's accessible name: `options.label`, else `strings.pickLabel`. */
+/** The picker's accessible name. */
 export function pickLabelOf(strings: ShellStrings, options: PickOptions): string {
   return options.label ?? strings.pickLabel;
 }
 
-/** The key of item `index` in the shells' menus, and of the selected one (`initialKey`). */
+/** The key of item `index` in the shells' menus. */
 export function pickKey(index: number): string {
   return `pick-${index}`;
 }

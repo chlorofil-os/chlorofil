@@ -1,9 +1,6 @@
 /**
- * The Solid shell's dock (spec 05-shell §1.4), for `DockedCard.tsx`, `DockedTile.tsx` and the
- * layout bodies: a dock controller's snapshot (which card, slot, size, beside or over the stage)
- * through the Solid binding (decision 234) with the docked card's node and number, and the resize
- * handle on shell-common's `attachDockResize`. Which card, the size, the save and Undock are
- * the controller's (shell-common/dockController.ts).
+ * A dock's state for its components (spec 05-shell §1.4). Which card, the size, the save and Undock
+ * are the controller's (dockController.ts).
  */
 import { createEffect, createMemo, onCleanup, untrack } from "solid-js";
 import {
@@ -26,22 +23,21 @@ import {
 import { attachDockResize } from "@/shell-common/dockResize";
 import type { SolidShell } from "./shell";
 
-/** What a dock's frame renders. */
 interface DockState {
   readonly snapshot: DockSnapshot;
-  /** The active card ID shown in the dock (`data-docked-card`), undefined when closed. */
+  /** The card shown in the dock (`data-docked-card`), undefined when closed. */
   readonly dockedId: string | undefined;
-  /** The dock card (when > 1 tabs) or the docked card itself; undefined: no dock shows. */
+  /** The dock card (with more than one tab) or the docked card itself; undefined: no dock shows. */
   readonly node: CardNode | undefined;
   readonly number: string;
   readonly below: boolean;
-  /** The frame's inline width (`dockFrameWidth`). */
+  /** The frame's inline width. */
   readonly width: string;
-  /** The frame's inline height (`dockFrameHeight`). */
+  /** The frame's inline height. */
   readonly height: string;
 }
 
-/** `controller` (default `shell.dock`) of `shell`. */
+/** The state of `controller`, by default the side dock's. */
 export function useDock(shell: SolidShell, controller: DockController = shell.dock): DockState {
   const snapshot = useControllerSnapshot(controller);
   const tree = useWorkspace(shell.context.store, (state) => state.tree);
@@ -88,8 +84,8 @@ export function useDock(shell: SolidShell, controller: DockController = shell.do
 }
 
 /**
- * The dock slot holding card `id`, across both docks and every tab of their dock cards (decision
- * 247): a grid draws any docked child as a placeholder tile.
+ * The dock slot holding card `id`, across both docks and every tab: a grid draws any docked child
+ * as a placeholder tile.
  */
 export function useDockSlots(shell: SolidShell): (id: string) => DockPosition | undefined {
   const key = useWorkspace(shell.context.store, dockedKey);

@@ -1,20 +1,10 @@
 /**
- * Phase 1b exit criteria 1–9,
- * plan phase 1b, plus UI checks (U*) of toolbar disabled state vs canCall and keyboard undo
- * (rename / add / delete-with-descendants / reorder, immediately and after a reload, and the
- * two-tab "changed since" refusal).
- * Dev server (BASE_URL, started by setup.mjs) for everything browser-side.
- * Seed: fixtures/baseline-storage.txt via seedFromBaseline (focus root, unversioned shape).
- * Any console error / pageerror in any page fails the run (final check).
- * Rename and Delete are in the card menu ("Card actions"), whose items carry aria-disabled, not
- * `disabled`. ui.assistant.open is registered only while a model provider resolves (decision
- * 116), so not on the dev server without one.
- * C2a: EXPECTED_UI_TOOLS is the whole ui tool list (decision 216 added ui.debug.open and
- * ui.debug.set, decision 273 ui.toolPermissions.list, decision 254 workspace.card.setPosition,
- * decision 306 workspace.notify.batch, decision 250 the workspace.directory.* tools of every
- * mount, decisions 315 and 316 the tenant and member tools); the check compares the registry
- * against it both ways.
- * Usage: npm run test:e2e -- card-toolbar-criteria   (env: ONLY=C2,U1,..., E2E_SHELL=<host>)
+ * The command registry behind the title bar and tiles: tool lists, disabled state against `canCall`,
+ * the audit log and undo (plan phase 1b). Seeded with fixtures/baseline-storage.txt.
+ *
+ * EXPECTED_UI_TOOLS is the whole ui tool list, compared with the registry both ways.
+ * `ui.assistant.open` is registered only while a model provider resolves (decision 116), so not on the
+ * dev server.
  */
 import {
   E2E_AUDIT_KEY,
@@ -40,6 +30,7 @@ import {
 
 await suiteShell();
 const R = createReporter("card-toolbar-criteria");
+const { want } = R;
 const BASELINE = readBaseline();
 const B = JSON.parse(BASELINE);
 const ROOT_SEED = seedFromBaseline(BASELINE);
@@ -62,8 +53,6 @@ const NAMES = Object.fromEntries(
 );
 const short = (s) =>
   typeof s !== "string" ? s : Object.entries(NAMES).reduce((a, [id, n]) => a.replaceAll(id, n), s);
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 
 /** Baseline tree as {id,title,children} for comparisons. */
 const shape = (n) => ({ id: n.id, title: n.title, children: n.children.map(shape) });
@@ -74,29 +63,9 @@ const browser = await launch();
 const ctx = (opts = {}) =>
   openStage(browser, { seeds: { [V3_KEY]: ROOT_SEED }, consoleLog: log, ...opts });
 
-async function criterion(name, opts, body) {
-  if (!want(name)) return;
-  let c;
-  try {
-    c = await ctx(opts);
-    await waitRegistry(c.page);
-    await body(c);
-  } catch (e) {
-    R.record(
-      `${name} setup/flow`,
-      false,
-      `threw: ${short(String(e?.message ?? e).split("\n")[0])}`,
-    );
-    if (process.env.DEBUG) console.log(e);
-  } finally {
-    await c?.context.close().catch(() => {});
-  }
-}
+const criterion = (name, opts, body) => R.block(name, () => ctx(opts), body);
 
 /* ------------------------------------------------------------------ page helpers */
-
-const waitRegistry = (page) =>
-  page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 5000 });
 
 /** Live tree from the registry (workspace.card.get/list, caller ui, read-only). */
 const liveTree = (page) =>
@@ -539,7 +508,6 @@ await criterion("C7", {}, async ({ page }) => {
 
 await criterion("C8", {}, async ({ page: a, newPage }) => {
   const b = await newPage();
-  await waitRegistry(b);
   await renameTile(a, ID.c3, "Tab A title");
   const bSaw = await until(async () => (await tileTitle(b, ID.c3)) === "Tab A title", 4000);
   if (!bSaw)
@@ -849,7 +817,6 @@ await criterion("U3", {}, async ({ page }) => {
     `stored tools=${JSON.stringify((await storedAudit(page))?.map((e) => e.tool))} orderAfterMove=${short(afterMove.join(","))}`,
   );
   await reloadStage(page);
-  await waitRegistry(page);
   const steps = [
     [
       "Undid Delete card",
@@ -886,7 +853,6 @@ await criterion("U3", {}, async ({ page }) => {
     `events=${JSON.stringify(ev.map((e) => e.tool))}`,
   );
   await reloadStage(page);
-  await waitRegistry(page);
   const final = await liveTree(page);
   const finalAudit = await storedAudit(page);
   const changes = finalAudit.filter((e) => tools.includes(e.tool));

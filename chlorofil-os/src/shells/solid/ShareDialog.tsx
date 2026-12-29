@@ -1,6 +1,6 @@
 /**
- * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3; shareController.ts): People,
- * Link access, Copy link. Without `actions.share` it only lists access and copies the link.
+ * The Share dialog of an L4 backend (spec 06-persistence-sync §9.3): People, Link access, Copy
+ * link. Without `actions.share` it only lists access and copies the link.
  *
  * @jsxImportSource solid-js
  */

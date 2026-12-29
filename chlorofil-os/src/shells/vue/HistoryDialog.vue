@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The History dialog of a card (spec 07-commands §7.3, decision 162; historyController.ts): who
- * changed it, when and what, newest first, the subtree switch and Restore on an entry.
+ * The History dialog of a card (spec 07-commands §7.3): who changed it, when and what, newest
+ * first, the switch for the cards inside, and Restore on an entry.
  */
 import { type PropType, useId } from "vue";
 import type { CardId } from "@/core";

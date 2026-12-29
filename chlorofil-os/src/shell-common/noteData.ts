@@ -1,7 +1,6 @@
 /**
- * The built-in note type's framework-free half (spec 02-card-types §4): its data (plain or rich
- * text, decision 168), the text helpers its views share, and `noteDefinition`, the definition
- * without views that the React and the Web Components built-ins complete (decision 177).
+ * The built-in note type's framework-free half (spec 02-card-types §4): its data, the text helpers
+ * its views share, and the definition without views that each shell's built-ins complete.
  */
 import {
   type CardRef,
@@ -14,18 +13,17 @@ import {
 } from "@/core";
 import { numberedTitle } from "./numberedTitle";
 
-/** The built-in note type's name (spec 02-card-types §4). */
 export const NOTE_TYPE = "note";
 
 /**
- * Rich text (spec 03-views §1.6, decision 168): text runs and reference tokens `{ ref }` in reading
- * order. Plain JSON, so backlinks, copies and the read provision see the references.
+ * Rich text (spec 03-views §1.6): text runs and reference tokens `{ ref }` in reading order. Plain
+ * JSON, so backlinks, copies and the read provision see the references.
  */
 export type RichText = readonly (string | CardRef)[];
 
 /**
- * A note's text (spec 02-card-types §4): plain text, or rich text holding reference tokens, at most
- * `NOTE_MAX_LENGTH` characters in its edited form (`plainText`).
+ * A note's text: plain, or rich text holding reference tokens, at most `NOTE_MAX_LENGTH` characters
+ * in its edited form (`plainText`).
  */
 export interface NoteData {
   readonly text: string | RichText;
@@ -80,9 +78,8 @@ function isNoteData(data: unknown): data is NoteData {
 const SUMMARY_LENGTH = 140;
 
 /**
- * The summary text (spec 02-card-types §3, ≤ 140 characters): the whole note, or its start cut at
- * the last word boundary that leaves room for "…" (mid-word only when the first 139 characters hold
- * none after the 100th).
+ * The summary text: the whole note, or its start cut at the last word boundary that leaves room for
+ * "…" (mid-word only when the first 139 characters hold none after the 100th).
  */
 function excerpt(text: string): string {
   if (text.length <= SUMMARY_LENGTH) return text;
@@ -130,14 +127,7 @@ function appendText(text: string | RichText, added: string): string | RichText {
     : [...text, joinText(plainText(text), added).slice(plainText(text).length)];
 }
 
-/**
- * The built-in `note` without its views (spec 02-card-types §4): plain text, or rich text with
- * reference tokens (spec 03-views §1.6, decision 168), no children. The thumbnail shows the first
- * 140 characters from the summary (a token as `@card`); the full view is a textarea saved through
- * `ctx.setData` on every input (plan decision 71), tokens written `[[<card id>]]`, with the text
- * and the tokens' inline tiles (`ctx.renderTile`) under it. `append` and `replace` (spec
- * 07-commands §5) edit it without the view. A new one is named "Note <k>" (spec 02-card-types §6).
- */
+/** The built-in `note` without its views. `append` and `replace` edit it without the view. */
 export const noteDefinition: Omit<CardTypeDef<NoteData>, "views"> = {
   type: NOTE_TYPE,
   label: "Note",

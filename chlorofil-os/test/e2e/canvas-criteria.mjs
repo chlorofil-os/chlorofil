@@ -1,88 +1,38 @@
 /**
- * The `canvas` layout (decisions 254–256; spec 03-views §3.1, 05-shell §1.7). A container P in the
- * `canvas` layout on the stage with children A, B, C, made and moved through the command registry
- * and the move handles, read through the DOM contract only (`data-canvas`, `data-canvas-item`,
- * `data-canvas-x` / `-y` / `-z`, `data-canvas-auto`, `data-canvas-move`), so the suite runs on any
- * shell host (`suiteShell`, E2E_SHELL).
- *
- * K1 unplaced children are auto-placed in tree order (cells 0,0 · 1,0 · 2,0), drawn at those grid
- * lines, with a move handle each; K2 `workspace.card.setPosition` stores the cell in P's
- * `layoutOptions.positions` and the tile is drawn at it, no longer auto-placed; K3 a tile placed on
- * another overlaps it and stacks above it (`z` raised); K4 a drag of the move handle moves the
- * tile by whole cells and the release stores the cell; K5 Escape during a drag cancels it; K6
- * arrows on the focused handle step one cell, Shift+arrows four (held at 0), the handle keeps
- * focus; K7 the cells survive a reload; K8 a cell set in one profile reaches a second profile of
- * the same backend workspace by sync, and a key move there comes back (the contract fake,
- * L0–L3; the React host on the backend-dev build, the others on their host page with
- * `?backend=`); K9 a docked child's tile is the docked placeholder (05-shell §1.4) at its cell.
- *
- * Runs on the dev server (BASE_URL, the one setup.mjs starts).
- * Usage: npm run test:e2e -- canvas-criteria   (env: ONLY=K1,K2,..., DEBUG=1, E2E_SHELL=<host>)
+ * The `canvas` layout (decisions 254–256; spec 03-views §3.1, 05-shell §1.7), read through its DOM
+ * contract only (`data-canvas…`), so it runs on any shell host. K8 syncs two profiles through the
+ * contract fake: the backend-dev build on `react`, the host page with `?backend=` on the others.
  */
-import { spawn } from "node:child_process";
 import { join } from "node:path";
 import {
   BUILDS,
-  REPO,
   appUrl,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
-  freePort,
   J,
   launch,
-  registryCall,
   serveBuild,
   settleStage,
   suiteShell,
   untilWith,
+  openStage,
+  registryReady,
+  call,
+  createTitled as create,
 } from "./lib.mjs";
+import { cardNode, rootNode } from "./seed.mjs";
+import { contractFake } from "./fake.mjs";
 
 const SHELL = await suiteShell(["react", "wc"]);
 const R = createReporter("canvas-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
 
 const log = [];
 const browser = await launch();
 const until = untilWith({ timeout: 4000 });
-const REGISTRY =
-  "window.__chlorofil?.registry ?? document.querySelector('chlorofil-workspace')?.commands";
-const call = registryCall({ registry: REGISTRY, key: "s" });
 
-/** Waits until the page's registry is there. */
-const registryReady = (page) =>
-  page.waitForFunction(
-    () =>
-      !!(window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands),
-    null,
-    { timeout: 15000 },
-  );
-
-/** A fresh context and page (empty storage) at `url`, the registry ready. */
-async function fresh(url = appUrl()) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await context.newPage();
-  captureConsole(page, log);
-  if (process.env.DEBUG) page.on("console", (m) => console.log(`[page] ${m.type()} ${m.text()}`));
-  await page.goto(url, { waitUntil: "load" });
-  await settleStage(page);
-  await registryReady(page);
-  return { context, page };
-}
-
-/** Creates a card through `workspace.card.create`; returns its id. */
-async function create(page, parentId, title, type = "container", data) {
-  const r = await call(page, "workspace.card.create", {
-    parentId,
-    title,
-    type,
-    ...(data === undefined ? {} : { data }),
-  });
-  if (r.isError) throw new Error(`create ${title}: ${r.text}`);
-  return r.s.id;
-}
+const fresh = (url) =>
+  openStage(browser, { url, viewport: { width: 1440, height: 900 }, consoleLog: log });
 
 /** A fresh page with canvas P under the root holding A, B, C; P on the stage, its tiles drawn. */
 async function canvasStage() {
@@ -126,7 +76,8 @@ const itemAt = async (page, id, x, y, timeout = 4000) =>
   }, timeout)) ?? (await itemOf(page, id));
 /** P's stored `layoutOptions.positions`. */
 const positions = async (page, p) =>
-  (await call(page, "workspace.card.get", { cardId: p })).s?.data?.layoutOptions?.positions ?? {};
+  (await call(page, "workspace.card.get", { cardId: p })).data?.data?.layoutOptions?.positions ??
+  {};
 /** The canvas's cell pitch in px: column + column gap, row + row gap. */
 const pitch = (page) =>
   page
@@ -164,27 +115,11 @@ async function dragBy(page, id, dx, dy) {
   await frames(page, 2);
 }
 
-async function criterion(id, body) {
-  if (!want(id)) return;
-  try {
-    await body();
-  } catch (e) {
-    R.record(
-      `${id} (threw)`,
-      false,
-      String(e?.stack ?? e)
-        .split("\n")
-        .slice(0, 3)
-        .join(" | "),
-    );
-  }
-}
-
 /** One canvas stage the checks K1–K7 share, in order. */
 let shared = null;
 const stage = async () => (shared ??= await canvasStage());
 
-await criterion("K1", async () => {
+await R.run("K1", async () => {
   const { page, ids } = await stage();
   const got = await items(page);
   const cells = got.map((i) => [i.id, i.x, i.y, i.auto, i.col, i.row, i.handle]);
@@ -196,7 +131,7 @@ await criterion("K1", async () => {
   );
 });
 
-await criterion("K2", async () => {
+await R.run("K2", async () => {
   const { page, p, ids } = await stage();
   const [a] = ids;
   const r = await call(page, "workspace.card.setPosition", { cardId: a, x: 3, y: 1 });
@@ -205,16 +140,16 @@ await criterion("K2", async () => {
   R.record(
     "K2 setPosition stores the cell in layoutOptions.positions and the tile is drawn at grid line 4 / 2, not auto-placed",
     !r.isError &&
-      J(r.s) === J({ id: a, x: 3, y: 1, z: 0 }) &&
+      J(r.data) === J({ id: a, x: 3, y: 1, z: 0 }) &&
       J(stored[a]) === J({ x: 3, y: 1, z: 0 }) &&
       drawn?.col === "4" &&
       drawn?.row === "2" &&
       drawn?.auto === false,
-    J({ r: r.s ?? r.text, stored, drawn }),
+    J({ r: r.data ?? r.text, stored, drawn }),
   );
 });
 
-await criterion("K3", async () => {
+await R.run("K3", async () => {
   const { page, ids } = await stage();
   const [a, b] = ids;
   const r = await call(page, "workspace.card.setPosition", { cardId: b, x: 3, y: 1 });
@@ -233,7 +168,7 @@ await criterion("K3", async () => {
   R.record(
     "K3 a tile placed on another overlaps it and stacks above it (z raised to 1)",
     !r.isError &&
-      r.s?.z === 1 &&
+      r.data?.z === 1 &&
       top?.z === 1 &&
       Number(top?.zIndex) > Number(under?.zIndex) &&
       !!overlap,
@@ -241,7 +176,7 @@ await criterion("K3", async () => {
   );
 });
 
-await criterion("K4", async () => {
+await R.run("K4", async () => {
   const { page, p, ids } = await stage();
   const [a] = ids;
   await call(page, "workspace.card.setPosition", { cardId: a, x: 0, y: 2 });
@@ -263,7 +198,7 @@ await criterion("K4", async () => {
   );
 });
 
-await criterion("K5", async () => {
+await R.run("K5", async () => {
   const { page, p, ids } = await stage();
   const [a] = ids;
   const before = await positions(page, p);
@@ -285,7 +220,7 @@ await criterion("K5", async () => {
   );
 });
 
-await criterion("K6", async () => {
+await R.run("K6", async () => {
   const { page, p, ids } = await stage();
   const [a] = ids;
   await handle(page, a).focus();
@@ -310,7 +245,7 @@ await criterion("K6", async () => {
   );
 });
 
-await criterion("K7", async () => {
+await R.run("K7", async () => {
   const { page, p, ids } = await stage();
   const [a, b, c] = ids;
   const before = await items(page);
@@ -337,7 +272,7 @@ await criterion("K7", async () => {
 
 if (shared) await shared.context.close();
 
-await criterion("K9", async () => {
+await R.run("K9", async () => {
   const { context, page, ids } = await canvasStage();
   const [a, b] = ids;
   await call(page, "ui.card.dock", { cardId: a });
@@ -380,64 +315,20 @@ const P = "00000000-0000-4000-8000-00000000c0a1";
 const A = "00000000-0000-4000-8000-00000000c0a2";
 const B = "00000000-0000-4000-8000-00000000c0a3";
 
-/** The contract fake (L0–L3) on `port`; resolves to its process once it listens. */
-function startFake(port) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [
-      join(REPO, "contract", "fake", "server.mjs"),
-      "--port",
-      String(port),
-      "--levels",
-      "L0,L1,L2,L3",
-    ]);
-    const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
-    child.stdout.on("data", (chunk) => {
-      for (const line of String(chunk).split("\n").filter(Boolean)) {
-        if (process.env.DEBUG) console.log(`fake: ${line}`);
-        if (line.startsWith("listening")) {
-          clearTimeout(timer);
-          resolve(child);
-        }
-      }
-    });
-  });
-}
-
-const node = (id, title, data = {}, children = []) => ({
-  id,
-  title,
-  type: "container",
-  data,
-  autoTitle: false,
-  capabilities: {},
-  children,
-});
-
-await criterion("K8", async () => {
-  const port = await freePort();
-  const FAKE_URL = `http://127.0.0.1:${port}`;
-  const fake = await startFake(port);
+await R.run("K8", async () => {
+  const fake = await contractFake();
+  await fake.start("L0,L1,L2,L3");
   const app = SHELL.id === "react" ? await serveBuild(join(BUILDS, "backend-dev")) : null;
   const contexts = [];
   try {
-    const seed = {
-      tree: {
-        id: "root",
-        title: "Workspace",
-        type: "container",
-        data: {},
-        autoTitle: false,
-        capabilities: { canDelete: false, canResize: false, canMove: false },
-        children: [node(P, "Board", { layout: "canvas" }, [node(A, "Alpha"), node(B, "Bravo")])],
-      },
-    };
-    const res = await fetch(`${FAKE_URL}/workspaces/${WS}/document`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "If-None-Match": "*" },
-      body: J(seed),
+    await fake.seed(WS, {
+      tree: rootNode([
+        cardNode(P, "Board", [cardNode(A, "Alpha"), cardNode(B, "Bravo")], {
+          data: { layout: "canvas" },
+        }),
+      ]),
     });
-    if (res.status !== 201) throw new Error(`seeding the fake: ${res.status}`);
-    const query = `?backend=${encodeURIComponent(FAKE_URL)}&ws=${WS}&poll=1`;
+    const query = fake.query(WS, { poll: 1 });
     const url = app ? `${app.url}${query}` : appUrl(query);
     const one = await fresh(url);
     const two = await fresh(url);
@@ -454,12 +345,12 @@ await criterion("K8", async () => {
     R.record(
       `K8 a cell set in one profile is drawn in a second profile of the backend workspace after sync, and a key move there comes back (${SHELL.id})`,
       !set.isError && there?.x === 4 && there?.y === 2 && back?.x === 4 && back?.y === 0,
-      J({ set: set.s ?? set.text, there, back }),
+      J({ set: set.data ?? set.text, there, back }),
     );
   } finally {
     for (const context of contexts) await context.close();
     await app?.close();
-    fake.kill("SIGTERM");
+    await fake.stop();
   }
 });
 

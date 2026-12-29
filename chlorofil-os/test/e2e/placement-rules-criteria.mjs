@@ -1,51 +1,38 @@
 /**
- * Phase 5c — placement rules (plan decision 95). Exit criteria of
- * plan phase 5c: E<n> = exit criterion n (E16 covers the fake's 400; the contract file is
- * `contract:check`, which runs in `npm run check`; `contract:fuzz` is not run here; E21 is
- * `npm run check`). The fixture types (test/e2e/fixtures/placement/types.ts) are bundled with esbuild
- * into an init script (global `__placement`) and registered with the page's own `registerCardType`
- * before the mount: the dev server's /src/main.tsx and /test/e2e/fixtures/host/elements.ts are served
- * with one statement prepended. A `fxpr-fixed` type with `controls.copy: "never"` is registered
- * beside them (E8). Restrictions are seeded through `chlorofil:workspace`. "Tool" =
- * `registry.callTool` with caller `ui`, `assistant` (focus on the root: in scope) and `external`,
- * each expecting the same code. E17–E18 start the contract fake (contract/fake/server.mjs) on a
- * free port; E18's profiles are the backend variant built in development mode
- * (test/e2e/out/builds/backend-dev), which registers the fixture types through
- * `window.__chlorofil.registerCardType`. The shells are `shellHosts()` (test/e2e/hosts.mjs): E2E_SHELL,
- * else `react` and `wc`; E19 runs on `wc`, the other browser checks on each other shell (any host's
- * mount entry gets the statement prepended), E18 on its build.
- * Usage: npm run test:e2e -- placement-rules-criteria   (env: ONLY=E1,E2,..., DEBUG=1,
- * E2E_SHELL=<host>[,<host>…])
+ * Placement rules (plan phase 5c, decision 95). The fixture types
+ * (test/e2e/fixtures/placement/types.ts) are bundled into an init script and registered before the
+ * mount by a statement prepended to the host page's mount entry. "Tool" means `callTool` as `ui`,
+ * `assistant` and `external`, each expecting the same code. E19 runs on `wc`; E18 on the backend-dev
+ * build against the contract fake, whose own refusals are test/unit/core/contractFake.test.ts.
  */
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { createServer as createHttpServer } from "node:http";
-import { extname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { build as esbuild } from "esbuild";
 import {
   BASE_URL,
   BUILDS,
   FIXTURES,
-  REPO,
-  V3_KEY,
-  captureConsole,
   consoleCheck,
   createReporter,
   frames,
   launch,
   settleStage,
-  settleAnimations,
-  waitStage,
   J,
   sleep,
   untilWith,
-  freePort,
+  serveBuild,
+  openStage,
+  focus,
+  call,
+  registryReady,
 } from "./lib.mjs";
 import { host, hostPage, shellHosts } from "./hosts.mjs";
+import { cards, rootNode, seedOf } from "./seed.mjs";
+import { contractFake } from "./fake.mjs";
+import { drag } from "./drag.mjs";
 
 const R = createReporter("placement-rules-criteria");
-const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
-const want = (id) => !ONLY || ONLY.has(id);
+const { want } = R;
 const log = [];
 const browser = await launch();
 /** The shells of this run: E2E_SHELL, else `react` and `wc` (test/e2e/hosts.mjs). */
@@ -128,41 +115,15 @@ const entryFor = { react: reactEntry, wc: elementsEntry };
 
 /* ------------------------------------------------------------------ seeds */
 
-let k = 0;
-const uid = () => `00000000-0000-4000-8000-${(++k).toString(16).padStart(12, "0")}`;
-const card = (title, children = [], extra = {}) => ({
-  id: uid(),
-  title,
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: {},
-  children,
-  ...extra,
-});
+const { card } = cards();
 const typed = (type, title, children = []) => card(title, children, { type });
 const caps = (capabilities) => ({ capabilities });
 const trashCard = (children = []) =>
   card("Trash", children, { type: "trash", data: { retentionDays: 30 }, autoTitle: true });
-const ROOT = (children) => ({
-  id: "root",
-  title: "Workspace",
-  type: "container",
-  data: {},
-  autoTitle: false,
-  capabilities: { canDelete: false, canResize: false, canMove: false },
-  children,
-});
-const seedOf = (children) =>
-  J({
-    tree: ROOT(children),
-    ui: { focusId: "root", expandedRows: ["root"], recent: [], pinned: [], theme: "dark" },
-  });
 
 /** The main seed: one card per restriction (their ids in `S` once built). */
 const S = {};
 const mainSeed = () => {
-  k = 0;
   S.r = card("R", [], caps({ canMoveOut: false }));
   S.s1 = card("S1");
   S.s2 = card("S2");
@@ -222,76 +183,27 @@ const MAIN = mainSeed();
 
 /* ------------------------------------------------------------------ browser helpers */
 
-let pageN = 0;
-async function open({ seed = MAIN, shell = "react", consoleLog = log } = {}) {
-  const context = await browser.newContext({
+const open = ({ seed = MAIN, shell = "react", consoleLog = log } = {}) =>
+  openStage(browser, {
+    hash: hostPage(shell),
+    seed,
     viewport: { width: 1280, height: 900 },
-    acceptDownloads: true,
+    consoleLog,
+    tag: shell,
+    initScripts: [{ content: INIT }],
+    setup: entryFor[shell] ?? ((context) => hostEntry(context, shell)),
   });
-  await context.addInitScript(INIT);
-  await context.addInitScript(
-    ({ key, value, origin }) => {
-      if (location.origin !== origin || localStorage.getItem("__pw_seeded__") !== null) return;
-      localStorage.setItem(key, value);
-      localStorage.setItem("__pw_seeded__", "1");
-    },
-    { key: V3_KEY, value: seed, origin: new URL(BASE_URL).origin },
-  );
-  await (entryFor[shell] ?? ((c) => hostEntry(c, shell)))(context);
-  const page = await context.newPage();
-  captureConsole(page, consoleLog, `[p${++pageN}] `);
-  if (process.env.DEBUG)
-    page.on("console", (m) => console.log(`[p${pageN}] ${m.type()} ${m.text()}`));
-  await page.goto(BASE_URL + hostPage(shell), {
-    waitUntil: "load",
-  });
-  await settleStage(page);
-  await page.waitForFunction(
-    () =>
-      !!(window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace")?.commands),
-    null,
-    { timeout: 10000 },
-  );
-  await frames(page, 2);
-  return { context, page };
-}
 /**
  * Runs check `id` in a fresh context: with `elements` (E19) on `wc`, otherwise on every other
  * shell of `SHELLS`, each when the run includes it.
  */
 async function block(id, { elements = false, ...opts }, body) {
-  if (!want(id)) return;
   for (const { id: shell } of SHELLS.filter((h) => (h.id === "wc") === elements)) {
-    let c;
-    try {
-      c = await open({ ...opts, shell });
-      await body(c);
-    } catch (e) {
-      const tag = shell === (elements ? "wc" : "react") ? id : `${id} [${shell}]`;
-      R.record(`${tag} setup/flow`, false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-      if (process.env.DEBUG) console.log(e);
-    } finally {
-      await c?.context.close().catch(() => {});
-    }
+    const tag = shell === (elements ? "wc" : "react") ? id : `${id} [${shell}]`;
+    await R.block(id, () => open({ ...opts, shell }), body, tag);
   }
 }
 
-const call = (page, name, args = {}, caller = "ui") =>
-  page.evaluate(
-    async ([n, a, c]) => {
-      const reg =
-        window.__chlorofil?.registry ?? document.querySelector("chlorofil-workspace").commands;
-      const r = await reg.callTool(n, a, c);
-      return {
-        isError: !!r.isError,
-        text: r.content[0]?.text ?? "",
-        code: r.structuredContent?.code ?? null,
-        params: r.structuredContent?.params ?? null,
-        structured: r.structuredContent ?? null,
-      };
-    },
-    [name, args, caller],
-  );
 /** The same refused call as `ui`, `assistant` and `external`: their codes (and the ui result). */
 async function tool3(page, name, args, callers = ["ui", "assistant", "external"]) {
   const results = [];
@@ -315,15 +227,10 @@ const focusOf = (page) =>
     return JSON.parse(r.contents[0].text).id;
   });
 const kids = async (page, id) =>
-  (await call(page, "workspace.card.list", { parentId: id })).structured.cards.map((c) => c.meta);
+  (await call(page, "workspace.card.list", { parentId: id })).data.cards.map((c) => c.meta);
 const kidIds = async (page, id) => (await kids(page, id)).map((m) => m.id);
 const parentOf = async (page, id) =>
-  (await call(page, "workspace.card.get", { cardId: id })).structured?.path?.at(-1)?.id ?? null;
-const focus = async (page, id) => {
-  await call(page, "workspace.nav.focus", { cardId: id });
-  await waitStage(page, id);
-  await frames(page, 2);
-};
+  (await call(page, "workspace.card.get", { cardId: id })).data?.path?.at(-1)?.id ?? null;
 const tileSel = (id) => `main article[data-chlorofil-card="${id}"]`;
 const iconWrapSel = (id) => `main button[data-chlorofil-card="${id}"]`;
 const CRUMB = 'main nav[aria-label="Card path"] button[data-crumb]';
@@ -410,58 +317,6 @@ async function pressWatched(page, chord, key) {
   });
 }
 
-/**
- * Synthetic HTML5 drag from `src` onto `dst` at `xFrac` of its width: dragstart, dragover (the
- * cursor: `prevented` and `dropEffect`), drop when the dragover accepted it, dragend.
- */
-async function drag(
-  page,
-  src,
-  dst,
-  { xFrac = 0.5, alt = false, srcIcon = false, drop = true } = {},
-) {
-  await settleAnimations(page);
-  const r = await page.evaluate(
-    ([src, dst, xFrac, alt, srcIcon, drop]) => {
-      const s0 = document.querySelector(src);
-      const s = srcIcon ? s0?.parentElement : s0;
-      const d = document.querySelector(dst);
-      if (!s || !d) return { error: `missing ${!s ? src : dst}` };
-      const dt = new DataTransfer();
-      const effects = { dropEffect: "none", effectAllowed: "none" };
-      for (const key of Object.keys(effects)) {
-        Object.defineProperty(dt, key, {
-          get: () => effects[key],
-          set: (v) => {
-            effects[key] = v;
-          },
-        });
-      }
-      const rect = d.getBoundingClientRect();
-      const opts = {
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-        dataTransfer: dt,
-        clientX: rect.left + rect.width * xFrac,
-        clientY: rect.top + rect.height / 2,
-        altKey: alt,
-      };
-      const draggable = s.getAttribute("draggable");
-      s.dispatchEvent(new DragEvent("dragstart", { ...opts, clientX: 0, clientY: 0 }));
-      effects.dropEffect = "none";
-      const over = new DragEvent("dragover", opts);
-      d.dispatchEvent(over);
-      const res = { prevented: over.defaultPrevented, dropEffect: effects.dropEffect, draggable };
-      if (drop && over.defaultPrevented) d.dispatchEvent(new DragEvent("drop", opts));
-      s.dispatchEvent(new DragEvent("dragend", opts));
-      return res;
-    },
-    [src, dst, xFrac, alt, srcIcon, drop],
-  );
-  await frames(page, 2);
-  return r;
-}
 const noDrop = (r) => !r.error && !r.prevented;
 
 const picker = (page) => page.getByRole("dialog").filter({ has: page.getByRole("listbox") });
@@ -610,7 +465,7 @@ await block("E4", {}, async ({ page }) => {
   const leave = await tool3(page, "workspace.card.move", { cardId: S.l1, newParentId: "root" });
   const items = (await menuItems(page, S.l1)).map((i) => i.t);
   const made = await call(page, "workspace.card.create", { parentId: S.l, title: "New", index: 0 });
-  const madeFirst = (await kidIds(page, S.l))[0] === made.structured?.id;
+  const madeFirst = (await kidIds(page, S.l))[0] === made.data?.id;
   const moveIn = await call(page, "workspace.card.move", { cardId: S.free, newParentId: S.l });
   const before = await kidIds(page, S.l);
   const at = before.indexOf(S.l2);
@@ -734,9 +589,9 @@ await block("E7", {}, async ({ page }) => {
       noDrop(altDrop) &&
       pick.code === "notCopyable" &&
       all(copy.codes, "notCopyable") &&
-      copy.first.params?.cardId === S.x &&
+      copy.first.data?.params?.cardId === S.x &&
       all(copyParent.codes, "notCopyable") &&
-      copyParent.first.params?.cardId === S.x &&
+      copyParent.first.data?.params?.cardId === S.x &&
       !moves.isError,
     J({
       xItems,
@@ -746,7 +601,7 @@ await block("E7", {}, async ({ page }) => {
       altDrop,
       pick: pick.code,
       copy: copy.codes,
-      copyParent: copyParent.first.params,
+      copyParent: copyParent.first.data?.params,
       moves: moves.text,
     }),
   );
@@ -754,12 +609,7 @@ await block("E7", {}, async ({ page }) => {
 
 await block("E8", {}, async ({ page }) => {
   const made = await call(page, "workspace.card.create", { parentId: "root", type: "fxpr-fixed" });
-  const copy = await call(
-    page,
-    "workspace.card.copy",
-    { cardId: made.structured?.id },
-    "assistant",
-  );
+  const copy = await call(page, "workspace.card.copy", { cardId: made.data?.id }, "assistant");
   R.record(
     'E8 tool copy (assistant) of a card whose type sets controls.copy: "never" fails notCopyable',
     !made.isError && copy.isError && copy.code === "notCopyable",
@@ -848,8 +698,8 @@ await block("E11", {}, async ({ page }) => {
       plus.disabled &&
       plus.reason === "Board cards hold at most 3 cards" &&
       all(create.codes, "parentFull") &&
-      create.first.params?.parent === "Board" &&
-      create.first.params?.max === 3 &&
+      create.first.data?.params?.parent === "Board" &&
+      create.first.data?.params?.max === 3 &&
       moveIn.code === "parentFull" &&
       dup?.disabled === true &&
       dup?.reason === "Board cards hold at most 3 cards" &&
@@ -861,7 +711,7 @@ await block("E11", {}, async ({ page }) => {
     J({
       plus,
       create: create.codes,
-      params: create.first.params,
+      params: create.first.data?.params,
       moveIn: moveIn.code,
       dup,
       dupTool: dupTool.code,
@@ -882,7 +732,7 @@ await block("E12", {}, async ({ page }) => {
     "E12 a second cover under one card parentFull {child} (all callers) and Plus there no longer lists Cover; under another card Plus lists Cover and the create works",
     !one.isError &&
       all(two.codes, "parentFull") &&
-      two.first.params?.child === "Cover" &&
+      two.first.data?.params?.child === "Cover" &&
       Array.isArray(plusA3.types) &&
       !plusA3.types.includes("Cover") &&
       Array.isArray(plusA4.types) &&
@@ -891,7 +741,7 @@ await block("E12", {}, async ({ page }) => {
     J({
       one: one.text,
       two: two.codes,
-      params: two.first.params,
+      params: two.first.data?.params,
       a3: plusA3.types,
       a4: plusA4.types,
       other: other.text,
@@ -905,7 +755,7 @@ await block("E13", {}, async ({ page }) => {
   const after = await plusState(page, S.a3);
   const second = await tool3(page, "workspace.card.create", { parentId: S.a3, type: "prefs" });
   const copy = await call(page, "workspace.card.copy", { cardId: S.ph });
-  const old = first.structured?.id;
+  const old = first.data?.id;
   const trashed = await call(page, "workspace.card.trash", { cardId: old });
   const fresh = await call(page, "workspace.card.create", { parentId: "root", type: "prefs" });
   const restore = await tool3(page, "workspace.card.restore", { cardId: old }, ["ui", "assistant"]);
@@ -946,7 +796,6 @@ await block("E13", {}, async ({ page }) => {
 
 const V = {};
 const violationSeed = () => {
-  k = 900;
   V.cols = [1, 2, 3, 4, 5].map((i) => typed("column", `V${i}`));
   V.bx = typed("board", "BX", V.cols);
   V.by = typed("board", "BY");
@@ -961,7 +810,7 @@ if (want("E14")) {
   await block("E14", { seed: violationSeed(), consoleLog: own }, async ({ page }) => {
     await page.reload({ waitUntil: "load" });
     await settleStage(page);
-    await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
+    await registryReady(page);
     await page.locator(tileSel(V.task.id)).waitFor({ timeout: 5000 });
     await frames(page, 3);
     const warns = own.filter((l) => l.kind === "console.warning" || l.kind === "console.error");
@@ -1033,7 +882,6 @@ await block("E15", {}, async ({ page }) => {
 
 const W = {};
 const elementsSeed = () => {
-  k = 700;
   const c = card("WC", [], caps({ canAddChildren: false }));
   const board = typed(
     "board",
@@ -1081,7 +929,7 @@ await block("E19", { seed: elementsSeed(), elements: true }, async ({ page }) =>
 });
 
 await block("E20", {}, async ({ page }) => {
-  await page.waitForFunction(() => !!window.__chlorofil?.assistant, null, { timeout: 10000 });
+  await registryReady(page);
   const ASIDE = "[data-chlorofil-assistant]";
   const DOCK = "aside[data-docked-card]";
   const made = await call(page, "workspace.card.create", {
@@ -1089,7 +937,7 @@ await block("E20", {}, async ({ page }) => {
     type: "assistant",
     title: "Helper",
   });
-  await call(page, "ui.card.dock", { cardId: made.structured.id });
+  await call(page, "ui.card.dock", { cardId: made.data.id });
   await page.locator(`${DOCK} ${ASIDE}`).waitFor({ state: "visible", timeout: 10000 });
   await page.evaluate((script) => {
     window.__stub = window.__chlorofil.assistant.useStub(new Function(`return ${script}`)());
@@ -1114,58 +962,26 @@ await block("E20", {}, async ({ page }) => {
   );
 });
 
-/* ================================================================== E16–E18 contract and fake */
+/* ================================================================== E18 two profiles */
 
-const FAKE = join(REPO, "contract", "fake", "server.mjs");
+const SYNC_LOG = () => {
+  window.__syncLog = [];
+  const push = (e) => window.__syncLog.push(e.detail);
+  document.addEventListener("chlorofil-sync-status", push, true);
+};
 const WSID = "5c5c5c5c-5c5c-4c5c-8c5c-5c5c5c5c5c5c";
 
-const port = await freePort();
-const FAKE_URL = `http://127.0.0.1:${port}`;
-let fake = null;
-function startFake(levels) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [FAKE, "--port", String(port), "--levels", levels]);
-    const timer = setTimeout(() => reject(new Error("fake did not start")), 10000);
-    child.stdout.on("data", (chunk) => {
-      for (const line of String(chunk).split("\n").filter(Boolean)) {
-        if (process.env.DEBUG) console.log(`fake: ${line}`);
-        if (line.startsWith("listening")) {
-          clearTimeout(timer);
-          resolve();
-        }
-      }
-    });
-    fake = child;
-  });
-}
-function stopFake() {
-  return new Promise((resolve) => {
-    if (!fake || fake.exitCode !== null) return resolve();
-    fake.once("exit", () => resolve());
-    fake.kill("SIGTERM");
-    fake = null;
-  });
-}
-const api = async (method, path, body, headers = {}) => {
-  const res = await fetch(`${FAKE_URL}/workspaces/${WSID}${path}`, {
-    method,
-    headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
-    ...(body === undefined ? {} : { body: J(body) }),
-  });
-  const text = await res.text();
-  let json = null;
-  try {
-    json = JSON.parse(text);
-  } catch {}
+const fake = await contractFake();
+/** A request under the suite's workspace: its status, ETag and parsed body (null without one). */
+const api = async (method, path, body, headers) => {
+  const res = await fake.api(method, `/workspaces/${WSID}${path}`, null, body, headers);
+  const json = await res.json().catch(() => null);
   return { status: res.status, etag: res.headers.get("ETag"), json };
 };
-const slug = (r) => String(r.json?.type ?? "").replace("urn:chlorofil:problem:", "");
-/** A fresh fake at `levels` holding `seed` (a document tree). */
-async function freshFake(levels, seed) {
-  await stopFake();
-  await startFake(levels);
-  const res = await api("PUT", "/document", seed, { "If-None-Match": "*" });
-  if (res.status !== 201) throw new Error(`seeding the fake: ${res.status}`);
+/** A fresh fake at `levels` holding `children` under the root. */
+async function freshFake(levels, children) {
+  await fake.start(levels);
+  await fake.seed(WSID, { tree: rootNode(children) });
 }
 /** The fixture types' SchemaInfo, merged over what the fake holds. */
 const FIXTURE_SCHEMAS = {
@@ -1182,197 +998,21 @@ async function publishFixtures() {
   return api("PUT", "/schemas", { types }, { "If-Match": current.etag });
 }
 
-if (want("E16")) {
-  try {
-    k = 1000;
-    const box = card("Box");
-    await freshFake("L0,L1", { tree: ROOT([box]) });
-    const base = {
-      parentId: box.id,
-      orderKey: "V",
-      type: "container",
-      title: "N",
-      autoTitle: false,
-      data: {},
-    };
-    const unknown = await api("POST", "/cards", {
-      ...base,
-      id: uid(),
-      capabilities: { canFly: true },
-    });
-    const nonBool = await api("POST", "/cards", {
-      ...base,
-      id: uid(),
-      capabilities: { canCopy: "no" },
-    });
-    const ok = await api("POST", "/cards", {
-      ...base,
-      id: uid(),
-      capabilities: { canCopy: false, canMoveOut: false },
-    });
-    R.record(
-      "E16 the fake answers 400 (the contract's status) for an unknown or non-boolean capability and accepts the placement flags canCopy and canMoveOut",
-      unknown.status === 400 && nonBool.status === 400 && ok.status === 201,
-      J({ unknown: unknown.status, nonBool: nonBool.status, ok: ok.status }),
-    );
-  } catch (e) {
-    R.record("E16 setup/flow", false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-  }
-}
-
-if (want("E17")) {
-  try {
-    k = 1100;
-    const F = {};
-    F.r1 = card("R1", [], caps({ canMoveOut: false }));
-    F.q1 = card("Q1");
-    F.p1 = card("P1", [F.r1, F.q1]);
-    F.k1 = card("K1");
-    F.p2 = card("P2", [F.k1], caps({ canMoveChildrenOut: false }));
-    F.l1 = card("L1");
-    F.l2 = card("L2");
-    F.p3 = card("P3", [F.l1, F.l2], caps({ canMoveChildren: false }));
-    F.p4 = card("P4", [], caps({ canAddChildren: false }));
-    F.board = typed(
-      "board",
-      "Board",
-      [1, 2, 3].map((i) => typed("column", `C${i}`)),
-    );
-    F.cover = typed("cover", "Cover");
-    F.d = card("D", [F.cover]);
-    F.prefs = typed("prefs", "Prefs");
-    F.e = card("E");
-    await freshFake("L0,L1,L2", {
-      tree: ROOT([F.p1, F.p2, F.p3, F.p4, F.board, F.d, F.prefs, F.e]),
-    });
-    const published = await publishFixtures();
-    const record = async (id) => {
-      const r = await api("GET", `/cards/${id}`);
-      return { ...r.json.records[0], etag: r.etag };
-    };
-    const move = async (id, newParentId, orderKey = "zV") => {
-      const r = await record(id);
-      return slug(
-        await api("POST", `/cards/${id}/move`, { newParentId, orderKey }, { "If-Match": r.etag }),
-      );
-    };
-    const create = async (parentId, type) =>
-      slug(
-        await api("POST", "/cards", {
-          id: uid(),
-          parentId,
-          orderKey: "zV",
-          type,
-          title: type,
-          autoTitle: false,
-          data: {},
-        }),
-      );
-    const pushOne = async (rec, baseRev) => {
-      const r = await api("POST", "/sync/push", {
-        mutations: [{ mutationId: crypto.randomUUID(), baseRev, record: rec }],
-      });
-      const p =
-        r.json?.rejected?.[0]?.problem?.type ??
-        (r.json?.applied?.length ? "applied" : `status ${r.status}`);
-      return String(p).replace("urn:chlorofil:problem:", "");
-    };
-    const pushMove = async (id, parentId, orderKey = "zV") => {
-      const { rev, etag: _e, ...rest } = await record(id);
-      const { id: _id, parentId: _p, orderKey: _o, updatedAt: _u, deleted: _d, ...fields } = rest;
-      return pushOne({ id, parentId, orderKey, ...fields }, rev);
-    };
-    const pushCreate = (parentId, type) =>
-      pushOne(
-        {
-          id: uid(),
-          parentId,
-          orderKey: "zV",
-          type,
-          title: type,
-          autoTitle: false,
-          data: {},
-          capabilities: {},
-        },
-        null,
-      );
-    const cases = {
-      kept: [await move(F.r1.id, F.e.id), await pushMove(F.r1.id, F.e.id)],
-      keptByParent: [await move(F.k1.id, F.e.id), await pushMove(F.k1.id, F.e.id)],
-      reorderLocked: [await move(F.l1.id, F.p3.id, "zzV"), await pushMove(F.l1.id, F.p3.id, "zzV")],
-      leaveLocked: [await move(F.l1.id, F.e.id), await pushMove(F.l1.id, F.e.id)],
-      closedCreate: [await create(F.p4.id, "container"), await pushCreate(F.p4.id, "container")],
-      closedMove: [await move(F.q1.id, F.p4.id), await pushMove(F.q1.id, F.p4.id)],
-      fourthColumn: [await create(F.board.id, "column"), await pushCreate(F.board.id, "column")],
-      secondCover: [await create(F.d.id, "cover"), await pushCreate(F.d.id, "cover")],
-      secondPrefs: [await create(F.e.id, "prefs"), await pushCreate(F.e.id, "prefs")],
-      columnInContainer: [await create(F.e.id, "column"), await pushCreate(F.e.id, "column")],
-    };
-    const expect = {
-      kept: "card-kept",
-      keptByParent: "card-kept",
-      reorderLocked: "card-immovable",
-      leaveLocked: "card-immovable",
-      closedCreate: "parent-closed",
-      closedMove: "parent-closed",
-      fourthColumn: "parent-full",
-      secondCover: "parent-full",
-      secondPrefs: "singleton-exists",
-      columnInContainer: "type-not-accepted",
-    };
-    const wrong = Object.entries(cases).filter(([key, got]) => got.some((g) => g !== expect[key]));
-    R.record(
-      "E17 fake refusals, the same on moveCard / createCard and sync push: canMoveOut false or parent canMoveChildrenOut false → card-kept; reorder or leave under canMoveChildren false → card-immovable; under canAddChildren false → parent-closed; after PUT …/schemas a fourth column or a second cover → parent-full, a second prefs → singleton-exists, a column under a container → type-not-accepted",
-      published.status === 200 && wrong.length === 0,
-      J({ published: published.status, wrong }),
-    );
-  } catch (e) {
-    R.record("E17 setup/flow", false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
-  }
-}
-
-if (want("E18")) {
-  const DIST = join(BUILDS, "backend-dev");
-  const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
-  let app = null;
+await R.run("E18", async () => {
+  const app = await serveBuild(join(BUILDS, "backend-dev"));
   const profiles = [];
   try {
-    if (!existsSync(join(DIST, "index.html"))) {
-      throw new Error(`no build at ${DIST} (run the suite through npm run test:e2e)`);
-    }
-    const server = createHttpServer((req, res) => {
-      let path = new URL(req.url ?? "/", "http://x").pathname;
-      if (path === "/" || !existsSync(join(DIST, path))) path = "/index.html";
-      res.writeHead(200, { "Content-Type": TYPES[extname(path)] ?? "application/octet-stream" });
-      res.end(readFileSync(join(DIST, path)));
-    });
-    const at = await freePort();
-    await new Promise((resolve) => server.listen(at, "127.0.0.1", resolve));
-    app = { url: `http://127.0.0.1:${at}/`, close: () => server.close() };
-
     /** A profile on the backend-dev build with the fixture types registered. */
     const profile = async (name) => {
-      const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-      await context.addInitScript(INIT);
-      await context.addInitScript(() => {
-        window.__syncLog = [];
-        document.addEventListener(
-          "chlorofil-sync-status",
-          (e) => window.__syncLog.push(e.detail),
-          true,
-        );
+      const url = app.url + fake.query(WSID);
+      const p = await openStage(browser, {
+        url,
+        consoleLog: log,
+        tag: name,
+        initScripts: [{ content: INIT }, SYNC_LOG],
       });
-      const page = await context.newPage();
-      captureConsole(page, log, `[${name}] `);
-      await page.goto(`${app.url}?backend=${encodeURIComponent(FAKE_URL)}&ws=${WSID}&poll=2`, {
-        waitUntil: "load",
-      });
-      await page.waitForFunction(() => !!window.__chlorofil?.registry, null, { timeout: 10000 });
-      await page.evaluate(() => window.__registerPlacement(window.__chlorofil.registerCardType));
-      await page.locator("main").waitFor({ timeout: 5000 });
-      const p = { name, context, page };
       profiles.push(p);
+      await p.page.evaluate(() => window.__registerPlacement(window.__chlorofil.registerCardType));
       return p;
     };
     const prefsCount = async (page) =>
@@ -1395,7 +1035,7 @@ if (want("E18")) {
       await goOnline(A);
       const pushed = landed
         ? await until(
-            async () => (await api("GET", `/cards/${a.structured?.id}`)).status === 200,
+            async () => (await api("GET", `/cards/${a.data?.id}`)).status === 200,
             15000,
             250,
           )
@@ -1405,9 +1045,8 @@ if (want("E18")) {
       return [a, b, !!pushed];
     };
 
-    k = 1200;
     const home = card("Home");
-    await freshFake("L0,L1,L2,L3", { tree: ROOT([home]) });
+    await freshFake("L0,L1,L2,L3", [home]);
     let A = await profile("A");
     let B = await profile("B");
     await sleep(1000);
@@ -1455,7 +1094,7 @@ if (want("E18")) {
     );
     for (const p of profiles.splice(0)) await p.context.close();
 
-    await freshFake("L0,L1", { tree: ROOT([home]) });
+    await freshFake("L0,L1", [home]);
     A = await profile("A1");
     B = await profile("B1");
     await sleep(1000);
@@ -1479,16 +1118,13 @@ if (want("E18")) {
         b: await prefsCount(B.page),
       }),
     );
-  } catch (e) {
-    R.record("E18 setup/flow", false, `threw: ${String(e?.message ?? e).split("\n")[0]}`);
-    if (process.env.DEBUG) console.log(e);
   } finally {
     for (const p of profiles) await p.context.close().catch(() => {});
-    app?.close();
+    app.close();
+    await fake.stop();
   }
-}
+});
 
-await stopFake();
 consoleCheck(
   R,
   log.filter((l) => !l.text.includes("ERR_INTERNET_DISCONNECTED")),

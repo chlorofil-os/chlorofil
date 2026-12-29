@@ -1,9 +1,8 @@
 /**
- * Which of the shell's dialogs is open and with what request, one slot each; each shell draws the open
- * slots and reports a dialog it closed (`close`). The confirmations' answers run here. While started,
- * the controller is the command registry's confirm handler (spec 07-commands §4): one request at a time,
- * a newer one declines the open one, a stop declines it, and the call's signal aborting closes it
- * unanswered (decision 307).
+ * Which of the shell's dialogs is open and with what request, one slot each; each shell draws the
+ * open slots and reports a dialog it closed (`close`). While started, the controller is the command
+ * registry's confirm handler (spec 07-commands §4): one request at a time, a newer one declines the
+ * open one, and a stop or the call's signal aborting declines it too.
  */
 import {
   type CallerKind,
@@ -20,38 +19,29 @@ import type { PickerRequest } from "./tools/ui";
 /** The card picker's request; `key` is new on every open, so a shell redraws it from scratch. */
 export type PickerDialog = PickerRequest & { readonly key: number };
 
-/** The sheets behind the bell and the workspace menu (spec 05-shell §5). */
+/** The sheets behind the bell and the workspace menu. */
 export type SheetName = "inbox" | "notifications";
 
 /** What is open: null (or false) for a closed slot. */
 export interface DialogSnapshot {
-  /** The delete confirmation (spec 05-shell §4.6). */
   readonly delete: PendingDelete | null;
-  /** The Empty trash confirmation (spec 05-shell §4.6). */
   readonly emptyTrash: boolean;
-  /** The import's confirmation (spec 06-persistence-sync §3). */
+  /** The import's confirmation. */
   readonly import: PendingImport | null;
   /** The "Import failed" notice's message. */
   readonly importError: string | null;
-  /** The link the copy-link fallback shows (spec 06-persistence-sync §9.3). */
+  /** The link the copy-link fallback shows. */
   readonly shareFallback: string | null;
-  /** The card of the Share dialog (L4, spec 06-persistence-sync §9.3). */
   readonly share: CardId | null;
-  /** The card of the Settings dialog (spec 05-shell §4.4). */
   readonly settings: CardId | null;
-  /** The card of the History dialog (spec 07-commands §7.3). */
   readonly history: CardId | null;
-  /** The card picker (spec 05-shell §4.5, 04-facts-query §6). */
   readonly picker: PickerDialog | null;
-  /** The conflict dialog (spec 06-persistence-sync §7). */
   readonly conflicts: boolean;
-  /** The inbox or the Notifications settings sheet. */
   readonly sheet: SheetName | null;
-  /** The registry's confirmation waiting for its answer (spec 07-commands §4). */
+  /** The registry's confirmation waiting for its answer. */
   readonly confirm: ConfirmRequest | null;
 }
 
-/** A slot of the snapshot. */
 export type DialogSlot = keyof DialogSnapshot;
 
 export interface DialogOptions {
@@ -79,19 +69,16 @@ export interface DialogController extends Controller<DialogSnapshot> {
    * it.
    */
   readonly close: <K extends DialogSlot>(slot: K, which?: DialogSnapshot[K]) => void;
-  /** Delete confirmed: closes the dialog, then removes the card. */
   readonly confirmDelete: (pending: PendingDelete) => void;
-  /** Empty trash confirmed: closes the dialog, then `workspace.trash.empty`. */
   readonly confirmEmptyTrash: () => void;
-  /** The import confirmed, `into` a new workspace or the current one: closes, then imports. */
+  /** The import confirmed, `into` a new workspace or the current one. */
   readonly confirmImport: (pending: PendingImport, into?: "new" | "current") => void;
   /** Answers the registry's open confirmation and closes it. */
   readonly answerConfirm: (confirmed: ConfirmAnswer) => void;
-  /** Declines the open confirmation when a caller of `kind` asked for it (spec 08-assistant §2). */
+  /** Declines the open confirmation when a caller of `kind` asked for it. */
   readonly declineConfirm: (kind: CallerKind) => void;
 }
 
-/** Nothing open. */
 const NO_DIALOGS: DialogSnapshot = {
   delete: null,
   emptyTrash: false,
@@ -213,10 +200,9 @@ export type DialogDrawers = {
 };
 
 /**
- * Keeps an imperative shell's dialogs in step with `dialogs` (the Web Components shell): a slot
- * that opens or changes its request is drawn by its drawer (the dialog of an older request is taken
- * down first), a slot that closes takes its dialog down, and a dialog the user closed closes its
- * slot. Returns the stop, which takes every drawn dialog down.
+ * Keeps an imperative shell's dialogs in step with `dialogs`: a slot that opens or changes its
+ * request is drawn by its drawer, a slot that closes takes its dialog down, and a dialog the user
+ * closed closes its slot. Returns the stop, which takes every drawn dialog down.
  */
 export function drawDialogs(dialogs: DialogController, drawers: DialogDrawers): () => void {
   const drawn = new Map<DialogSlot, { readonly value: unknown; readonly dialog: DrawnDialog }>();
