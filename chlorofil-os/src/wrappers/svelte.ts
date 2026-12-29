@@ -1,15 +1,10 @@
 /**
- * `<ChlorofilWorkspace>` for Svelte 5 (decision 222; spec 09-architecture §5.5): the Web
- * Components shell (`<chlorofil-workspace>`, §5.2) as a Svelte component
- * (`ChlorofilWorkspace.svelte`, compiled by `@sveltejs/vite-plugin-svelte`). Its props are the
- * element's inputs in camelCase (wrappers/workspace.ts), `class`, and one lowercase callback prop
- * per event, Svelte 5's way (`onfocuschange`, `onthemechange`, `onsaveerror`, `onsyncstatus`,
- * `ontoolcalled`, `onworkspacechange`, `onerror`), each called with the event's `detail`. Through
- * `bind:this` it gives `element()` (the `<chlorofil-workspace>`, with its read-only `store` and
- * `commands`), `focusCard(id)` and `hold(reason)`. The host registers the card types
- * (`registerBuiltInCardTypes` from `@chlorofil-os/elements`, its own) before mounting it, or passes
- * them as `registry`. `tsc` sees a `.svelte` import as an untyped component, so this module gives
- * it its props' and exports' types.
+ * `<ChlorofilWorkspace>` for Svelte 5 (spec 09-architecture §5.5): the Web Components shell as a
+ * Svelte component. Props: the element's inputs in camelCase, `class`, and one lowercase callback
+ * per event (`onfocuschange`, `onerror`, …), called with the event's `detail`. The host registers
+ * the card types (`registerBuiltInCardTypes` from `@chlorofil-os/elements`, its own) before
+ * mounting it, or passes them as `registry`. `tsc` sees a `.svelte` import as an untyped component,
+ * so this module gives it its props' and exports' types.
  */
 import type { Component } from "svelte";
 import type { PageHold } from "@/core";
@@ -24,12 +19,10 @@ export type {
   WorkspaceRouting,
 } from "./workspace";
 
-/** One event's callback prop: called with its `detail`. */
 type Callback<K extends keyof WorkspaceEventDetails> =
   | ((detail: WorkspaceEventDetails[K]) => void)
   | undefined;
 
-/** The props of `<ChlorofilWorkspace>`. */
 export interface ChlorofilWorkspaceProps extends WorkspaceInputs {
   /** Classes on the `<chlorofil-workspace>` element (it needs a size, e.g. `block h-full`). */
   readonly class?: string | undefined;
@@ -44,11 +37,11 @@ export interface ChlorofilWorkspaceProps extends WorkspaceInputs {
 
 /** What a `bind:this` on `<ChlorofilWorkspace>` gives. */
 export interface ChlorofilWorkspaceExports {
-  /** The `<chlorofil-workspace>` element; undefined before mount. */
+  /** Undefined before mount. */
   element(): WorkspaceElement | undefined;
-  /** `workspace.nav.focus` on card `id` (the element's `focusCard`). */
+  /** `workspace.nav.focus` on card `id`. */
   focusCard(id: string): void;
-  /** A page hold (spec 05-shell §1.5); undefined before mount. */
+  /** A page hold; undefined before mount. */
   hold(reason: string): PageHold | undefined;
 }
 

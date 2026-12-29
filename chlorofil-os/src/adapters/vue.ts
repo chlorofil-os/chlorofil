@@ -1,13 +1,10 @@
 /**
  * Vue 3 adapter (spec 03-views §2): turns a Vue component taking the prop `ctx` into a DOM-level
- * card view with its own app per mount, so no Vue `provide` crosses into the card (spec 03-views
- * §2.1). The app mounts into an element the adapter creates inside the container and removes on
- * unmount, so Vue's `data-v-app` never lands on the shell's container (spec 03-views §1 rule 1).
- * Root props are not reactive, so `ctx` lives in a `shallowRef` the root render function reads;
- * `update` assigns it and Vue re-renders on its own scheduler (the next microtask), not
- * synchronously. Every error Vue catches (a render during `mount` or a later update, a lifecycle
- * hook) goes from the app's `errorHandler` to `ctx.reportError`, so the host shows its render
- * failure (spec 03-views §1 rule 5). Components are typed setup-function components
+ * card view with its own app per mount, so no Vue `provide` crosses into the card. The app mounts
+ * into an element inside the container, so Vue's `data-v-app` never lands on the shell's container.
+ * Root props are not reactive, so `ctx` lives in a `shallowRef`; Vue re-renders on its own
+ * scheduler, not synchronously. Every error Vue catches goes to `ctx.reportError`. Components are
+ * typed setup-function components
  * (`defineComponent((props: { ctx: C }) => …, { props: ["ctx"] })`), so the `ctx` prop must match
  * `C`.
  */

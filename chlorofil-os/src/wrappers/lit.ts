@@ -1,18 +1,13 @@
 /**
- * `<chlorofil-lit-workspace>` (decision 222; spec 09-architecture §5.5): the Web
- * Components shell (`<chlorofil-workspace>`, §5.2) as a Lit element, defined by
- * `defineChlorofilLitWorkspace()`. Its reactive properties are the element's inputs in camelCase
- * (wrappers/workspace.ts), the attribute ones also read from the same attributes
- * (`storage-prefix`, `routing`, `layout`, `layout-user-can-change`, `workspace-id`,
- * `motion-scale`); before each update the changed ones are put on the inner element (a property
- * only when it changes identity), which it renders into its light DOM, so it starts once with the
- * first ones. The outbound events (spec 09-architecture §6) bubble out of it as they are; the
- * inner element's `error` is dispatched again on it. `element`, `store`, `commands`,
- * `focusCard(id)` and `hold(reason)` reach the inner element. It adds no styles: the host sizes
- * it and the inner element (e.g. `block h-full [&>chlorofil-workspace]:block
- * [&>chlorofil-workspace]:h-full`). The host registers the card types
- * (`registerBuiltInCardTypes` from `@chlorofil-os/elements`, its own) before it connects, or
- * passes them as `registry`.
+ * `<chlorofil-lit-workspace>` (spec 09-architecture §5.5): the Web Components shell as a Lit
+ * element, defined by `defineChlorofilLitWorkspace()`. Its reactive properties are the inner
+ * element's inputs in camelCase, the attribute ones also read from the same attributes; the changed
+ * ones are put on the inner `<chlorofil-workspace>` before each update, so it starts once with the
+ * first ones. The outbound events bubble out of it as they are; the inner element's `error` is
+ * dispatched again on it. It adds no styles: the host sizes it and the inner element (e.g.
+ * `block h-full [&>chlorofil-workspace]:block [&>chlorofil-workspace]:h-full`). The host registers
+ * the card types (`registerBuiltInCardTypes` from `@chlorofil-os/elements`, its own) before it
+ * connects, or passes them as `registry`.
  */
 import { LitElement, type PropertyDeclarations, type PropertyValues } from "lit";
 import type { CommandRegistry, PageHold, ShellLayout, WorkspaceStore } from "@/core";
@@ -107,7 +102,7 @@ export class ChlorofilLitWorkspace extends LitElement {
     this.#workspace.focusCard(id);
   }
 
-  /** A page hold (spec 05-shell §1.5) until it is released. */
+  /** Holds the page until it is released. */
   hold(reason: string): PageHold {
     return this.#workspace.hold(reason);
   }
@@ -117,7 +112,6 @@ export class ChlorofilLitWorkspace extends LitElement {
     return this;
   }
 
-  /** The changed inputs onto the inner element, before it is rendered (first) or kept. */
   protected override willUpdate(changed: PropertyValues<this>): void {
     for (const key of changed.keys()) {
       if (isPropertyKey(key)) setWorkspaceProperty(this.#workspace, key, this[key]);

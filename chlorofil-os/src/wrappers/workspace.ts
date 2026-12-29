@@ -1,15 +1,11 @@
 /**
- * The framework-free half of the native wrappers around `<chlorofil-workspace>` (spec
- * 09-architecture §5.2, §5.5; decision 222): the inputs every wrapper takes (the element's
- * properties and attributes as camelCase props), how one is put on the element, and the element's
- * events as camelCase names with their `detail` types. Each wrapper (`vue.ts`, `svelte.ts`,
- * `solid.ts`, `lit.ts`) maps these onto its framework's props and events; the element itself, its
- * behaviour and its DOM are the Web Components shell's.
+ * The framework-free half of the wrappers around `<chlorofil-workspace>` (spec 09-architecture
+ * §5.2, §5.5): the inputs every wrapper takes, how one is put on the element, and the element's
+ * events with their `detail` types.
  *
- * A property is set only when its value changes identity, so a re-render passing the same objects
- * never restarts the shell (each property set does, spec 09-architecture §5.2); an unset
- * `registry` or `options` is the shared empty value. An attribute is written as the element reads
- * it: `layout-user-can-change` `"true"` / `"false"`, the rest as text, `undefined` removing it.
+ * A property is set only when its value changes identity, since each set restarts the shell; an
+ * unset `registry` or `options` is the shared empty value. An attribute is written as the element
+ * reads it, `undefined` removing it.
  */
 import {
   type ErrorInfo,
@@ -36,11 +32,11 @@ import {
 /** `routing`: `hash` (default) or `none`, the host owning the URL. */
 export type WorkspaceRouting = "hash" | "none";
 
-/** The element's input properties (spec 09-architecture §5.2), each set on it as a property. */
+/** The element's input properties, each set on it as a property. */
 export interface WorkspaceProperties {
   /** Card types registered while the element is connected. */
   readonly registry?: ChlorofilWorkspace["registry"] | undefined;
-  /** The workspaces' directory (decision 250), over `options.directory`. */
+  /** The workspaces' directory, over `options.directory`. */
   readonly directory?: ChlorofilWorkspace["directory"] | undefined;
   /** The boot and shell options of the React mount; the attribute inputs win over them. */
   readonly options?: ChlorofilWorkspace["options"] | undefined;
@@ -48,7 +44,7 @@ export interface WorkspaceProperties {
   readonly iconResolver?: ChlorofilWorkspace["iconResolver"] | undefined;
 }
 
-/** The element's attributes (spec 09-architecture §5.2) as camelCase inputs. */
+/** The element's attributes as camelCase inputs. */
 export interface WorkspaceAttributes {
   /** `storage-prefix`, the local directory's key prefix, default `chlorofil`. */
   readonly storagePrefix?: string | undefined;
@@ -58,11 +54,10 @@ export interface WorkspaceAttributes {
   readonly layoutUserCanChange?: boolean | undefined;
   /** The active workspace the host sets; a change opens it. */
   readonly workspaceId?: string | undefined;
-  /** The motion scale (decision 207), over `options.motionScale`; applies in place. */
+  /** Over `options.motionScale`; applies in place. */
   readonly motionScale?: number | undefined;
 }
 
-/** Everything a wrapper puts on the element. */
 export type WorkspaceInputs = WorkspaceProperties & WorkspaceAttributes;
 
 export type WorkspacePropertyKey = keyof WorkspaceProperties;
@@ -75,7 +70,6 @@ export const WORKSPACE_PROPERTY_KEYS: readonly WorkspacePropertyKey[] = [
   "iconResolver",
 ];
 
-/** Each attribute input and the attribute it writes. */
 export const WORKSPACE_ATTRIBUTE_NAMES: Readonly<Record<WorkspaceAttributeKey, string>> = {
   storagePrefix: "storage-prefix",
   routing: "routing",
@@ -89,10 +83,10 @@ export const WORKSPACE_ATTRIBUTE_KEYS = Object.keys(
   WORKSPACE_ATTRIBUTE_NAMES,
 ) as readonly WorkspaceAttributeKey[];
 
-/** The `error` event's `detail` (spec 09-architecture §5.2): the error with its `ErrorInfo`. */
+/** The `error` event's `detail`: the error with its `ErrorInfo`. */
 export type WorkspaceErrorDetail = { readonly error: unknown } & ErrorInfo;
 
-/** Each event a wrapper forwards, by its camelCase name: the `detail` it carries. */
+/** The `detail` each forwarded event carries, by its camelCase name. */
 export interface WorkspaceEventDetails {
   readonly focusChange: FocusChangeDetail;
   readonly themeChange: ThemeChangeDetail;
@@ -105,14 +99,13 @@ export interface WorkspaceEventDetails {
 
 export type WorkspaceEventKey = keyof WorkspaceEventDetails;
 
-/** React's and Solid's callback props: one per event, `on` + its capitalised name, called with its `detail`. */
+/** React's and Solid's callback props: one per event, called with its `detail`. */
 export type ChlorofilWorkspaceCallbacks = {
   readonly [K in WorkspaceEventKey as `on${Capitalize<K>}`]?:
     | ((detail: WorkspaceEventDetails[K]) => void)
     | undefined;
 };
 
-/** Each event's callback prop. */
 export const WORKSPACE_CALLBACKS: Readonly<
   Record<WorkspaceEventKey, keyof ChlorofilWorkspaceCallbacks>
 > = {
@@ -125,7 +118,7 @@ export const WORKSPACE_CALLBACKS: Readonly<
   error: "onError",
 };
 
-/** Each forwarded event's DOM name: the outbound events (spec 09-architecture §6) and `error`. */
+/** The outbound events and `error`, by their DOM names. */
 export const WORKSPACE_EVENT_NAMES = {
   focusChange: FOCUS_CHANGE_EVENT,
   themeChange: THEME_CHANGE_EVENT,
@@ -143,7 +136,7 @@ export const WORKSPACE_EVENT_KEYS = Object.keys(
 const NO_TYPES: ChlorofilWorkspace["registry"] = [];
 const NO_OPTIONS: ChlorofilWorkspace["options"] = {};
 
-/** A property's value as the element takes it: `registry` and `options` never undefined. */
+/** `registry` and `options` are never undefined on the element. */
 export function workspacePropertyValue<K extends WorkspacePropertyKey>(
   key: K,
   value: WorkspaceProperties[K],
@@ -153,7 +146,7 @@ export function workspacePropertyValue<K extends WorkspacePropertyKey>(
   return value as ChlorofilWorkspace[K];
 }
 
-/** An attribute input as the attribute's text; undefined = the attribute absent. */
+/** Undefined = the attribute absent. */
 export function workspaceAttributeValue(
   value: WorkspaceAttributes[WorkspaceAttributeKey],
 ): string | undefined {
@@ -161,7 +154,7 @@ export function workspaceAttributeValue(
   return String(value);
 }
 
-/** Every attribute input of `inputs` by its attribute name, absent ones as undefined. */
+/** Every attribute input by its attribute name, absent ones as undefined. */
 export function workspaceAttributes(
   inputs: WorkspaceAttributes,
 ): Readonly<Record<string, string | undefined>> {
@@ -173,7 +166,6 @@ export function workspaceAttributes(
   );
 }
 
-/** Sets property `key` on `el` unless it already holds that value. */
 export function setWorkspaceProperty<K extends WorkspacePropertyKey>(
   el: ChlorofilWorkspace,
   key: K,
@@ -183,7 +175,6 @@ export function setWorkspaceProperty<K extends WorkspacePropertyKey>(
   if (el[key] !== next) el[key] = next;
 }
 
-/** Writes attribute input `key` on `el` unless it already reads so. */
 export function setWorkspaceAttribute<K extends WorkspaceAttributeKey>(
   el: ChlorofilWorkspace,
   key: K,
@@ -196,13 +187,12 @@ export function setWorkspaceAttribute<K extends WorkspaceAttributeKey>(
   else el.setAttribute(name, next);
 }
 
-/** Puts every input of `inputs` on `el` (properties and attributes alike). */
 export function applyWorkspaceInputs(el: ChlorofilWorkspace, inputs: WorkspaceInputs): void {
   for (const key of WORKSPACE_PROPERTY_KEYS) setWorkspaceProperty(el, key, inputs[key]);
   for (const key of WORKSPACE_ATTRIBUTE_KEYS) setWorkspaceAttribute(el, key, inputs[key]);
 }
 
-/** The `detail` of a forwarded event (a `CustomEvent`'s; undefined for any other event). */
+/** Undefined for an event that is no `CustomEvent`. */
 export function workspaceEventDetail<K extends WorkspaceEventKey>(
   _key: K,
   event: Event,
@@ -211,8 +201,8 @@ export function workspaceEventDetail<K extends WorkspaceEventKey>(
 }
 
 /**
- * Listens to every forwarded event on `el`, calling `handler` with its camelCase name and
- * `detail`; returns the function that stops listening.
+ * Calls `handler` with each forwarded event's camelCase name and `detail`; returns the function
+ * that stops listening.
  */
 export function listenWorkspaceEvents(
   el: EventTarget,
@@ -229,8 +219,7 @@ export function listenWorkspaceEvents(
 }
 
 /**
- * Defines the Web Components shell's elements (once per page) and returns a new, not yet
- * connected `<chlorofil-workspace>`, so the inputs are on it before its first start.
+ * A new, not yet connected `<chlorofil-workspace>`, so the inputs are on it before its first start.
  */
 export function createWorkspaceElement(): ChlorofilWorkspace {
   defineChlorofilElements();

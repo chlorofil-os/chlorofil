@@ -1,15 +1,12 @@
 /**
- * `<ChlorofilWorkspace>` for Solid (decision 222; spec 09-architecture §5.5): the Web
- * Components shell (`<chlorofil-workspace>`, §5.2) as a Solid component, written without JSX (as
- * the Solid adapter). It creates the element, puts every input on it before returning it (so it
- * starts once with them), and keeps each input in step with its own render effect, which sets a
- * property only when it changes identity (wrappers/workspace.ts). Props: the element's inputs in
- * camelCase, `class`, `ref` (the element) and one callback per event, Solid's way
- * (`onFocusChange`, `onThemeChange`, `onSaveError`, `onSyncStatus`, `onToolCalled`,
- * `onWorkspaceChange`, `onError`), each called with the event's `detail`. The element gives
- * `store`, `commands`, `focusCard(id)` and `hold(reason)` through `ref`. The host registers the
- * card types (`registerBuiltInCardTypes` from `@chlorofil-os/elements`, its own) before rendering
- * it, or passes them as `registry`.
+ * `<ChlorofilWorkspace>` for Solid (spec 09-architecture §5.5): the Web Components shell as a Solid
+ * component, written without JSX. It puts every input on the element before returning it, so it
+ * starts once with them, and keeps each in step with its own render effect.
+ *
+ * Props: the element's inputs in camelCase, `class`, `ref` (the element, with `store`, `commands`,
+ * `focusCard(id)` and `hold(reason)`) and one callback per event (`onFocusChange`, `onError`, …),
+ * called with the event's `detail`. The host registers the card types (`registerBuiltInCardTypes`
+ * from `@chlorofil-os/elements`, its own) before rendering it, or passes them as `registry`.
  */
 import { createRenderEffect, type JSX, onCleanup } from "solid-js";
 import type { ChlorofilWorkspace as WorkspaceElement } from "@/elements/workspace";
@@ -35,7 +32,6 @@ export type {
   WorkspaceRouting,
 } from "./workspace";
 
-/** The props of `<ChlorofilWorkspace>`. */
 export interface ChlorofilWorkspaceProps extends WorkspaceInputs, ChlorofilWorkspaceCallbacks {
   /** Classes on the `<chlorofil-workspace>` element (it needs a size, e.g. `block h-full`). */
   readonly class?: string | undefined;

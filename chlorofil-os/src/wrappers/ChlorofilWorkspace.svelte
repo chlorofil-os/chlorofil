@@ -1,10 +1,9 @@
 <script lang="ts">
   /**
-   * `<ChlorofilWorkspace>` for Svelte 5 (decision 222): `<chlorofil-workspace>` with the
-   * props of svelte.ts. Each property input is a `$derived` value, so the element gets it again
-   * only when it changes identity; Svelte sets custom-element properties and attributes before
-   * the element is inserted, so it starts once with them. The element's events call the
-   * lowercase callback props with their `detail`.
+   * `<ChlorofilWorkspace>` for Svelte 5: the props are in svelte.ts. Each property input is a
+   * `$derived` value, so the element gets it again only when it changes identity; Svelte sets
+   * custom-element properties and attributes before the element is inserted, so it starts once with
+   * them.
    */
   import {
     type ChlorofilWorkspace as WorkspaceElement,

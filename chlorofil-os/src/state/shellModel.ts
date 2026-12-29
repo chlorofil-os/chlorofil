@@ -8,9 +8,9 @@ import type { ShellModel } from "@/shell-common/shellModel";
 interface ShellParts extends Pick<ShellModel, "panel" | "stage" | "dock" | "bottomDock"> {
   readonly layout: LayoutOptions;
   readonly actions: CardActions;
-  /** The notification inbox; null without. */
+  /** Null without. */
   readonly inbox: InboxModel | null;
-  /** Opens the conflict dialog (spec 06-persistence-sync §7). */
+  /** Opens the conflict dialog. */
   readonly onConflicts: () => void;
 }
 
