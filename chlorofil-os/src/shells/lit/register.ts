@@ -1,8 +1,3 @@
-/**
- * The Lit shell's custom elements (`chlorofil-lit-*`), each defined once. The Lit
- * wrapper around the Web Components shell owns `chlorofil-lit-workspace`, so the shell's workspace
- * element is `chlorofil-lit-frame` and its root `chlorofil-lit-shell`.
- */
 import { LitAddButton } from "./AddButton";
 import { LitCardMenuButton } from "./CardMenuButton";
 import { LitCardPicker } from "./CardPicker";
@@ -54,7 +49,10 @@ import { LitCanvas } from "./Canvas";
 import { LitWorkspace } from "./Workspace";
 import { LitWorkspaceMenu } from "./WorkspaceMenu";
 
-/** Defines every element of the Lit shell that is not defined yet. */
+/**
+ * Defines every element of the Lit shell that is not defined yet. The Lit wrapper around the Web Components shell owns
+ * `chlorofil-lit-workspace`, so the shell's workspace element is `chlorofil-lit-frame`.
+ */
 export function defineLitShellElements(): void {
   defineShellElement("chlorofil-lit-shell", LitShellRoot);
   defineShellElement("chlorofil-lit-frame", LitWorkspace);

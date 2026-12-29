@@ -1,14 +1,8 @@
 /**
- * Drag and drop and tile motion in the Lit shell (spec 03-views §4, plan decisions 94, 95,
- * 192–194, 197, 210), as the Solid shell's drag.ts, motion.ts, `ReorderLine` and
- * `TrashDropOverlay`: element directives that put the drag controller's handlers (shell-common
- * dragController.ts) on a tile, crumb, stage body or dock body as native listeners, attached once
- * per card and target (a re-render never re-attaches); `markOf`, what a tile shows of
- * the drag snapshot its owner reads; `exitCopy`, which holds a leaving tile's exit copy while its
- * part is cleared and the tile is still on the page (shell-common/cardMotion.ts `holdExit`);
- * `trashOverlay`, the trash's drop highlight; and `<chlorofil-lit-reorder-line>`, the one reorder
- * line, painted from the controller's `line` without a re-render. The session, the drop rules,
- * the line's place and the snap-back are the controller's.
+ * Drag and drop and tile motion in the Lit shell (spec 03-views §4): element directives that put the drag controller's
+ * handlers on an element as native listeners, attached once per card and target (a re-render never re-attaches), and
+ * what an element highlights from its snapshot. The session and the drop rules are the controller's
+ * (dragController.ts).
  */
 import { html, noChange, type TemplateResult } from "lit";
 import { type ElementPart, type PartInfo, PartType } from "lit/directive.js";
@@ -34,7 +28,6 @@ export interface DragMark {
   readonly trashing: boolean;
 }
 
-/** No drag. */
 export const NO_MARK: DragMark = { dragging: false, nesting: false, trashing: false };
 
 /** What card `id`'s tile shows of `drag`. */
@@ -52,7 +45,7 @@ export function dragState(
   return new ControllerState(host, shell.drag);
 }
 
-/** The trash's drop highlight over a `relative` parent (DS §3.11), its label for assistive tech. */
+/** The trash's drop highlight over a `relative` parent, `label` for assistive tech. */
 export function trashOverlay(label: string): TemplateResult {
   return html`<span role="status" class=${trashTint}><span class="sr-only">${label}</span></span>`;
 }
@@ -91,7 +84,6 @@ abstract class ListenDirective extends AsyncDirective {
   }
 }
 
-/** A crumb, the stage body or the dock body of `id`: appends into it (`intoProps`). */
 class DropIntoDirective extends ListenDirective {
   override render(...values: [LitShell, CardId, Exclude<DropTarget, "tile">]): unknown {
     void values;
@@ -109,13 +101,9 @@ class DropIntoDirective extends ListenDirective {
   }
 }
 
-/** `dropInto(shell, id, target)` on a crumb, the stage body or the dock body. */
+/** `dropInto(shell, id, target)` on a crumb, the stage body or the dock body of `id`: appends into it. */
 export const dropInto = directive(DropIntoDirective);
 
-/**
- * The crumb of `id` while `focusId` is on the stage: appends into it and, unless it is the stage's
- * card, springs to it after a rest (decision 192) through the shell's zoom.
- */
 class CrumbDropDirective extends ListenDirective {
   override render(...values: [LitShell, CardId, CardId | undefined]): unknown {
     void values;
@@ -136,25 +124,20 @@ class CrumbDropDirective extends ListenDirective {
   }
 }
 
-/** `crumbDrop(shell, id, focusId)` on a crumb. */
+/**
+ * `crumbDrop(shell, id, focusId)` on the crumb of `id` while `focusId` is on the stage: appends into it and, unless it
+ * is the stage's card, springs to it after a rest through the shell's zoom.
+ */
 export const crumbDrop = directive(CrumbDropDirective);
 
-/** How a tile takes part in a drag. */
 interface TileDragOptions {
   /** Its edge zones split along `x` (tiles, icon cells) or `y` (rows). */
   readonly axis?: DropAxis;
-  /** Whether it may be a drag source at all (the docked card's tile is a target only). */
+  /** Whether it may be a drag source at all; default true. */
   readonly source?: boolean;
 }
 
-/**
- * Card `id`'s thumbnail, icon cell, placeholder tile or preview row (spec 03-views §4): a drop
- * target whose edges along `axis` reorder and whose middle nests, and with `source` a drag source
- * while `canDrag` lets the card move or copy (`draggable`, set on every render of its owner, read
- * again at `dragstart`). A press that begins on the title box or an input (`input,
- * [data-no-drag]`) never starts a drag. The docked card's tile is a target only: a drag started
- * on it is stopped, so it drags no enclosing tile either.
- */
+/** Whether it is a source now is set on every render of its owner (`draggable`) and read again at `dragstart`. */
 class TileDragDirective extends ListenDirective {
   private shell: LitShell | undefined;
   private id: CardId = "";
@@ -226,14 +209,14 @@ class TileDragDirective extends ListenDirective {
   }
 }
 
-/** `tileDrag(shell, id, options?)` on a tile, icon cell or row. */
+/**
+ * `tileDrag(shell, id, options?)` on card `id`'s thumbnail, icon cell, placeholder tile or preview row (spec 03-views
+ * §4): a drop target whose edges along `axis` reorder and whose middle nests, and with `source` a drag source while
+ * the card may move or copy. A press that begins on the title box or an input (`input, [data-no-drag]`) never starts a
+ * drag. The docked card's tile is a target only: a drag started on it is stopped, so it drags no enclosing tile either.
+ */
 export const tileDrag = directive(TileDragDirective);
 
-/**
- * Holds the exit copy of its element as its part is cleared (decision 197): Lit clears a removed
- * item's parts before it takes the nodes out, so the copy is taken while the tile and its views
- * are still on the page; an element already off the page (its owner moved or removed) holds none.
- */
 class ExitCopyDirective extends AsyncDirective {
   private el: HTMLElement | undefined;
 
@@ -256,13 +239,19 @@ class ExitCopyDirective extends AsyncDirective {
   }
 }
 
-/** `exitCopy()` on a tile frame. */
+/**
+ * `exitCopy()` on a tile frame: holds its exit copy as its part is cleared. Lit clears a removed item's parts before it
+ * takes the nodes out, so the copy is taken while the tile and its views are still on the page; an element already off
+ * the page (its owner moved or removed) holds none.
+ */
 export const exitCopy = directive(ExitCopyDirective);
 
-/** The manual popover and its test marker. */
 const LINE_ATTRS = { popover: "manual", [REORDER_LINE_ATTR]: "" };
 
-/** The reorder line of a card drag (decision 210), `<chlorofil-lit-reorder-line>`. */
+/**
+ * The reorder line of a card drag (reorderLine.ts), painted from the controller's `line` whenever it changes, without a
+ * re-render.
+ */
 export class LitReorderLine extends ShellElement {
   static override properties = { shell: { attribute: false } };
 

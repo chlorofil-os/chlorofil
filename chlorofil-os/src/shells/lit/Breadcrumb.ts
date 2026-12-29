@@ -1,16 +1,8 @@
 /**
- * The card path (spec 05-shell §2.2, 10-shell-conformance §3.4 "Card path"),
- * `<chlorofil-lit-breadcrumb>`, as the Solid shell's `Breadcrumb`, `CrumbMenu` and crumbs.ts:
- * root .. current, ancestors as buttons (`data-crumb`), the current card as text
- * (`aria-current="page"`), with `chrome.crumbTrail` the forward trail after it dimmed (decision
- * 186). Every separator is a crumb menu of the preceding card's
- * children in child order with their type icons, the one on the path checked and
- * `aria-current="true"`, focused when it opens. Folded ancestors sit in a `…` menu of the hidden
- * path (shell-common/breadcrumb.ts: five items at most, then one more folded while the row
- * overflows, re-fitted after each render and when the space around it changes). Never wraps. A
- * crumb navigates as a zoom. The browser keeps its own context menu here. Each crumb is a drop
- * target that appends the dropped card to its card (spec 03-views §4), ringed while a drop would,
- * and springs to it after a rest (decision 192, drag.ts `crumbDrop`).
+ * The card path (spec 05-shell §2.2): the ancestors, the current card and the forward trail. Every separator is a
+ * crumb menu of the preceding card's children; folded ancestors sit in a `…` menu. The browser keeps its own context
+ * menu here. Each crumb is a drop target, and all but the current one zoom to their card while a drag rests on them.
+ * The fold is refitted after each render and when the space around the row changes.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -128,12 +120,10 @@ export class LitBreadcrumb extends ShellElement {
     });
   }
 
-  /** The crumb of `id` as a drop target (drag.ts `crumbDrop`). */
   private drop(id: string): unknown {
     return crumbDrop(this.shell, id, this.focusId?.value);
   }
 
-  /** The nest ring while a drop would append into the crumb of `id`. */
   private ringed(id: string): string | undefined {
     return id === this.highlight?.value ? nestRing : undefined;
   }

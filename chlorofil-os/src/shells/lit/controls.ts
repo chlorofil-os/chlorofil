@@ -1,11 +1,4 @@
-/**
- * The Lit shell's small controls, template functions as the Solid shell's `IconButton`: an icon
- * button (spec 05-shell §4.1) named by `label`, which is also its themed tooltip
- * (`data-chlorofil-tip`, §6.4). With `reason` it is disabled for now (`aria-disabled`, still in the
- * tab order, decision 67): the reason follows the label in the tooltip and is its
- * `aria-description`, and a click does nothing. `attrs` are the button's other attributes (ARIA of
- * a menu button, data marks), `onKeyDown` its keys. `icon` is an icon name or an `IconRef`.
- */
+/** The Lit shell's icon buttons and decorative icons, as template functions. */
 import { html, nothing, type TemplateResult } from "lit";
 import { type IconRef, TIP_ATTR } from "@/core";
 import { cn } from "@/lib/cn";
@@ -13,7 +6,6 @@ import { iconButton as iconButtonClass, iconButtonPad } from "@/shell-common/cla
 import type { IconResolver } from "@/shell-common/dom";
 import { attrs as attrsOf, icon as iconOf } from "./element";
 
-/** `iconButton`'s options. */
 interface IconButtonOptions {
   readonly icon: string | IconRef;
   readonly label: string;
@@ -37,7 +29,10 @@ export function definedAttrs(
   return out;
 }
 
-/** An icon button (spec 05-shell §4.1). */
+/**
+ * An icon button named by `label`, which is also its themed tooltip. With `reason` it stays focusable but does nothing,
+ * and the reason shows in its tooltip. `attrs` are the button's other attributes.
+ */
 export function iconButton(options: IconButtonOptions): TemplateResult {
   const size = options.size ?? "sm";
   const ref: IconRef = typeof options.icon === "string" ? { name: options.icon } : options.icon;

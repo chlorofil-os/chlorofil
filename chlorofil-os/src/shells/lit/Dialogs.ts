@@ -1,16 +1,6 @@
 /**
- * The Lit shell's dialogs (spec 05-shell §4.4–§4.9, §5.3, 06-persistence-sync §3, §7, §9.3,
- * 07-commands §4, §7.3), `<chlorofil-lit-dialogs>`, as the Solid shell's `Dialogs`,
- * `ConfirmDialog`, `NoticeDialog`, `ImportDialog`, `ShareFallbackDialog` and
- * `ToolConfirmDialog`: drawn from the dialog queue's controller (shell-common/dialogController.ts)
- * and Manage workspaces (`manageWorkspaces`). The delete and Empty trash confirmations; the
- * import's confirmation (with more than one workspace "Import as new workspace" or "Replace
- * current workspace", decision 108) and failure notice; the copy-link fallback (the link
- * selected in a read-only input); the registry's confirmation (tool, caller, target, and behind
- * "Details" the arguments, strings cut at 200 characters with "Show all"; Cancel declines); and the
- * dialogs with state of their own: Share, Settings, History, the inbox, the Notifications settings,
- * the card picker, the conflicts and Manage workspaces. Each renders while its slot is open, afresh
- * per request (`keyed` by the slot's key), and closing it closes the slot. A dialog whose slot
+ * The shell's dialogs, drawn from the dialog controller's slots and `manageWorkspaces`. Each renders while its slot is
+ * open, afresh per request, and closing it closes the slot; the answers go back to the controller. A dialog whose slot
  * closes takes its exit copy while it is still on the page (`willUpdate`).
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
@@ -37,7 +27,7 @@ import type { LitShell } from "./shell";
 /** The attribute naming a rendered dialog's slot key. */
 const SLOT_ATTR = "data-dialog-slot";
 
-/** One dialog to draw: its key (a new key is a new dialog) and its template. */
+/** One dialog to draw; a new key is a new dialog. */
 interface Shown {
   readonly key: string;
   readonly view: () => unknown;

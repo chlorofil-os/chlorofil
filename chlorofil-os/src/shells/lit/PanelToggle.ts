@@ -1,8 +1,6 @@
 /**
- * The navigation panel toggle (spec 05-shell §1.2, §2.3), `<chlorofil-lit-panel-toggle>`, as the
- * Solid shell's `PanelToggle`: `[≡]` in the stage title bar (`cards`) or the top bar (`classic`),
- * `ui.panel.toggle` through the panel controller; its label and icon follow the open state, it
- * controls `#chlorofil-nav-panel`, and a press on it is not "outside" the overlay panel.
+ * The navigation panel toggle, in the stage title bar (`cards`) or the top bar (`classic`); a press on it is not
+ * "outside" the overlay panel.
  */
 import { nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { ControllerState } from "@/bindings/lit";

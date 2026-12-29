@@ -32,7 +32,6 @@ export class Flash implements ReactiveController {
   }
 }
 
-/** What a confirmation shows and does. */
 interface ConfirmOptions {
   readonly title: string;
   readonly message: string;
@@ -46,7 +45,7 @@ interface ConfirmOptions {
   readonly onConfirm: () => void;
 }
 
-/** A confirmation (spec 05-shell §4.6): Escape, the backdrop and Cancel call `onCancel`. */
+/** A confirmation, focused on Cancel. Escape, the backdrop and Cancel call `onCancel`. */
 export function confirmDialog(options: ConfirmOptions): unknown {
   const titleId = uniqueId();
   const messageId = uniqueId();
@@ -93,9 +92,7 @@ export function confirmDialog(options: ConfirmOptions): unknown {
   ></chlorofil-lit-modal>`;
 }
 
-/**
- * A message with a Close button (an import refused); Escape, the backdrop and Close call `onClose`.
- */
+/** A message with a Close button; Escape and the backdrop call `onClose` too. */
 export function noticeDialog(
   title: string,
   message: string,

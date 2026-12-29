@@ -1,18 +1,7 @@
 /**
- * A card's toolbar (spec 05-shell §4.1, 10-shell-conformance §3.9 "Card toolbar"),
- * `<chlorofil-lit-card-toolbar>`, as the Solid shell's `CardToolbar`, `AddButton`,
- * `CardMenuButton` and toolbar.ts `useToolbar`, `useAddButton`, `useShareButton`. Thumbnail:
- * [Add] | [type entry] [⋮] | [Open], `xs` buttons, shown on demand (decision 181); full (the
- * stage): [Add] | [type entries ≤ 3] [Share] [⋮] | [Zoom out]; dock: no Zoom out (spec 05-shell
- * §1.4). A button the card cannot use now is disabled with its tool's reason (decision 67a); one
- * it can never use is left out with its divider (67b, 67c; decision 95), by shell-common's
- * `toolbarModel`, re-read on every workspace, tool list and card type change. Plus (§4.2), named
- * by the default child type: with at most one entry the card accepts now it adds it (or does
- * nothing) without a menu; with more it is a menu button listing them, then "New from template ▸
- * <title>", and carries the menu button's ARIA only then. Share copies the link (or opens the
- * Share dialog) and reads "Link copied" for 2s after a copy. `⋮` "Card actions" opens the card
- * menu under it (`data-card-menu-button`), Up on its last item; `aria-expanded` follows the card
- * menu's controller.
+ * A card's toolbar (spec 05-shell §4.1). A button the card cannot use now is disabled with its tool's reason; one it
+ * can never use is left out with its divider (`toolbarModel`). Thumbnail: Add, one type entry, the menu, Open. Full:
+ * Add, up to 3 type entries, Share, the menu, Zoom out. Dock: as full, without Zoom out.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -84,7 +73,7 @@ export class LitCardToolbar extends ShellElement {
     if (!this.classList.contains("bg-inherit")) this.classList.add("bg-inherit");
   }
 
-  /** Plus's entries now (spec 05-shell §4.2), each adding through the card actions. */
+  /** Plus's menu entries; each adds through the card actions. */
   private addEntries(): MenuEntry[] {
     const { registry, store, config } = this.shell.context;
     const node = this.node;

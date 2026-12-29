@@ -1,29 +1,9 @@
 /**
- * A shell-owned layout of a set of cards (spec 03-views §3, decision 154, 10-shell-conformance
- * §3.6), what `ctx.mountLayout` renders in the Lit shell, `<chlorofil-lit-layout>`, as the Solid
- * shell's `CardLayout`, `LayoutItems`, `LayoutRows`, `LayoutRow`, `LayoutBoard`,
- * `LayoutTimeline` and `BulkBar`: the frame (`data-layout`, `data-layout-owner`,
- * `data-layout-count`) over the items of the spec (shell-common `layoutSource`; the card's
- * children or its query's matches). `grid`: the non-leaf items as a grid of thumbnails
- * (`<chlorofil-lit-tile-grid>`, numbered as the tree numbers them; a bin's items as `data-bin-tile`
- * thumbnails captioned with their facts, decision 198), the leaf cards as rows under it (decision
- * 156); on the stage the card's own grid mounts the first `tileLimit` tiles (a zoom's first
- * render, spec 05-shell §10), in the dock (`docked`) the dock's one column. `icons`: every item an
- * icon cell (decision 209). `canvas`: `<chlorofil-lit-canvas>` (decision 254), leaf rows under
- * it. `list`: rows in a multi-selectable listbox named by the owner, each an
- * `option` (`data-layout-item`, a shell frame `data-chlorofil-card`) with type icon, title (its
- * Open button), summary badge and the summary line, or a leaf's thumbnail view; a query's match
- * shows its location, a bin item its facts; the card menu from `⋮`, right-click, Shift+F10 and
- * long-press. `table`: `<chlorofil-lit-layout-table>`. `board`: a lane (`data-lane`) per value of
- * `by` with its count, each item a one-column thumbnail (decision 211); dropping a tile on another
- * lane calls its type's `dropAction` (layoutState.ts `LayoutDrop`). `calendar`:
- * `<chlorofil-lit-layout-calendar>`. `timeline`: a row per card with a `start`, its bar placed in
- * the range of all bars, opening its card. With `group`, a `data-layout-group` section per group
- * under its heading. Above them, while some items are selected, the bulk bar (`data-bulk-bar`, a
- * `toolbar` with the count as a polite live line and the `bulkItems`, a refused one
- * `aria-disabled` with its reason). Ctrl/Cmd- and Shift-clicks on any item select before the item
- * sees them (decision 201), in the layout's drawn order (`layoutOrder`); the selection controller
- * is started with the element (layoutState.ts `LayoutSelection`).
+ * What `ctx.mountLayout` renders: the items of a layout spec (spec 03-views §3), with the bulk bar above them while
+ * some are selected. A modified click selects in the capture phase, before the item sees it. `docked`: the layout of
+ * the docked card. `tileLimit`: how many child tiles the stage's grid mounts now (a zoom's first render, spec 05-shell
+ * §10). `grid` and `canvas` show the leaf cards as rows under the tiles; a bin's tiles are captioned with their facts.
+ * On a `board`, dropping a tile on another lane calls its type's `dropAction`.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

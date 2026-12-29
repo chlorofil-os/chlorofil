@@ -1,9 +1,7 @@
 /**
- * The workspace menu's button (spec 05-shell §1.3), `<chlorofil-lit-workspace-menu>`: `[⋯]` in the
- * stage title bar (`cards`) or the top bar (`classic`), or with `header` the panel's workspace
- * header, the root card's title as a menu button. Both open the same menu, end-aligned under
- * `[⋯]`. Its entries are read at open and on every workspace, tool list, panel and directory
- * change: a refusal is the registry's answer at open, not at mount.
+ * The workspace menu's button (spec 05-shell §1.3): `[⋯]` in the title bar or top bar, or with `header` the panel's
+ * workspace header, the root card's title as a menu button. Both open the same menu. Its entries are read at open and
+ * on every change: a refusal is the registry's answer at open, not at mount.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";

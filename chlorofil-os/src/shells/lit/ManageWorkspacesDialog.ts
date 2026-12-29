@@ -1,8 +1,7 @@
 /**
- * "Manage workspaces…" (spec 05-shell §1.2, decisions 108, 317, 318; manageWorkspacesController.ts),
- * `<chlorofil-lit-manage-workspaces>`: the tenant picker, the tabs Workspaces and Members, and one
- * row per workspace. The title form replaces "New workspace…" while open and takes focus; Cancel
- * brings the button back with focus. Focus moves after the shell flush.
+ * "Manage workspaces…" (spec 05-shell §1.2): the tenant picker, the tabs Workspaces and Members, and one row per
+ * workspace. The title form replaces "New workspace…" while open and takes focus; Cancel brings the button back with
+ * focus.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -158,7 +157,7 @@ export class LitManageWorkspaces extends ShellElement {
     </li>`;
   }
 
-  /** The root type select, with more than one of the mount's `rootTypes` (decision 298). */
+  /** The root type select, with more than one of the mount's `rootTypes`. */
   private rootTypes(): TemplateResult | typeof nothing {
     const { strings } = this.shell.context.config;
     const types = rootTypeChoices(this.shell.workspaces, strings);
@@ -188,7 +187,7 @@ export class LitManageWorkspaces extends ShellElement {
     if (play) void this.updateComplete.then(play);
   }
 
-  /** The tabs Workspaces and Members while member writes are offered (decision 318). */
+  /** The tabs Workspaces and Members while member writes are offered. */
   private tabs(
     manage: ManageWorkspacesController,
     { tabs, tab }: ManageWorkspacesSnapshot,

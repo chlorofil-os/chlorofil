@@ -1,10 +1,6 @@
 /**
- * A reference token's inline tile (spec 03-views §1.6, decision 168), what `ctx.renderTile`
- * renders in the Lit shell, `<chlorofil-lit-inline-tile>`, as the Solid shell's `InlineTile` and
- * inlineTile.ts: the target's resolution (`resolveRef`) read live from the store, its type icon and
- * live title (shell-common `inlineTileText`) in a shell frame (`data-chlorofil-card`), a button
- * that focuses it (`workspace.nav.focus`, so a leaf reveals in its parent); a target in a bin, gone
- * or without a grant shows that state instead, not a button.
+ * What `ctx.renderTile` renders for a reference token (spec 03-views §1.6): a button with the target's icon and live
+ * title that focuses it; a target in a bin, gone or without a grant shows that state instead, not a button.
  */
 import { html, type PropertyDeclarations, type TemplateResult } from "lit";
 import { type CardId, resolveRef, selectNode, type WorkspaceState } from "@/core";

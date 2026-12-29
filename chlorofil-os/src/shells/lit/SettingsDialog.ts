@@ -1,8 +1,6 @@
 /**
- * The Settings dialog (spec 05-shell §4.4), `<chlorofil-lit-settings-dialog>`: the card's fixed rows
- * with Copy card ID, the runtime fields form while a schema applies (spec 03-views §3.4) and the
- * type's Settings view. A field row's select, checkbox or date commits at once, text and number on
- * Enter or blur; a refusal shows under it.
+ * The Settings dialog of a card (spec 05-shell §4.4): the fixed rows, the runtime fields form while a schema applies,
+ * then the type's `views.settings` if it has one. A card that is gone draws nothing.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -146,7 +144,9 @@ export class LitSettingsDialog extends ShellElement {
   }
 }
 
-/** A type's `views.settings`, mounted with a full context in a `data-chlorofil-card` box. */
+/**
+ * A type's `views.settings` in the Settings dialog, mounted with a full context; a view that fails shows its message.
+ */
 export class LitSettingsView extends ShellElement {
   static override properties: PropertyDeclarations = {
     shell: { attribute: false },
@@ -230,7 +230,10 @@ export class LitSettingsView extends ShellElement {
   }
 }
 
-/** One control of the runtime field form (see the file header). */
+/**
+ * One control of the runtime field form (spec 03-views §3.4) labelled by its field: a select, checkbox or date commits
+ * at once, text and number on Enter or blur; a refusal shows under it.
+ */
 export class LitFieldRow extends ShellElement {
   static override properties: PropertyDeclarations = {
     shell: { attribute: false },

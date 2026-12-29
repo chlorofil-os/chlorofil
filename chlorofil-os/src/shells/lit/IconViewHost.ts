@@ -1,10 +1,7 @@
 /**
- * A type's own icon view (spec 02-card-types §2.1 `views.icon`, §1.1), `<chlorofil-lit-icon-view>`,
- * as the Solid shell's `IconViewHost`: the shared mount loop (`mountCardView`) into a container
- * `data-size="icon"` with the classes of the shell's default icon (`boxClass`). The `fallback`,
- * the shell's default icon, shows instead when the type has no icon view, while a lazy one loads,
- * and in place of one that fails: the cell has no room for the render-failure message (rule 5);
- * the failure still reaches `onViewError`.
+ * A type's own icon view (spec 02-card-types §1.1). The `fallback`, the shell's default icon, shows instead when the
+ * type has none, while a lazy one loads, and in place of one that fails: the cell has no room for the render-failure
+ * message, and the failure still reaches `onViewError`.
  */
 import { html, type PropertyDeclarations, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";

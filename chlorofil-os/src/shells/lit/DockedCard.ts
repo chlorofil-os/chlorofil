@@ -1,19 +1,9 @@
 /**
- * The dock (spec 05-shell §1.4, 10-shell-conformance §3.3), `<chlorofil-lit-dock>`, as the Solid
- * shell's `DockedCard` and dock.ts: the card in `ui.dockedCardId` (or `ui.bottomDockedCardId` when
- * `controller` is the bottom dock) in the standard full-size frame (`data-docked-card`, named by
- * its H2): one title bar row (type icon, number, the editable title, the card toolbar without stage
- * navigation, Undock always last), then its full view (`<chlorofil-lit-view>`, a fresh element per
- * docked card), a container's children as one column of thumbnails (`docked` layout). Sized by the
- * dock controller's width or height, resized by the `separator` on its edge (shell-common
- * `attachResizeHandle`: a drag previews through the controller's draft, one `ui.dock.setWidth` or
- * `ui.dock.setHeight` on release, arrows, Home / End, double click resets). `overlay`: drawn over
- * the stage card's body (below 1024px). A right-click on the bar opens the card menu, except on an
- * edited title. Nothing renders while nothing is docked. The assistant docks as any card does
- * (spec 08-assistant). Its tiles and layout items move with the card motion, scoped to the docked
- * card. Its body is a drop target that appends into the docked card (drag.ts `dropInto`), the frame
- * ringed while a drop would nest, the trash highlight over the body while a drop would move the
- * card to the trash.
+ * A dock (spec 05-shell §1.4), the side one or, by `controller`, the bottom one: the docked card in the full-size
+ * frame, its size resized by the `separator` on its edge. `overlay`: drawn over the stage card's body, so the stage
+ * title bar and the `classic` top bar stay uncovered. A right-click on the bar opens the card menu, except on an edited
+ * title. Its body is a drop target: a drop appends to the docked card, or on a docked trash moves the card there. Its
+ * tiles and layout items move with the card motion, a change of the docked card not being a move.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";

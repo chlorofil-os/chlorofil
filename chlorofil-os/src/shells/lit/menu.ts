@@ -1,9 +1,4 @@
-/**
- * The Lit shell's menus: `popupMenu` renders one open menu (`<chlorofil-lit-menu>`) moved into the
- * shell root or the modal holding its anchor, and `MenuButton` is a menu button's state. The rules
- * are shell-common/menuSession.ts. A menu takes its props once, when it connects (closing clears the
- * state an owner draws it from before focus returns); only `entries` is read live.
- */
+/** The Lit shell's menus (WAI-ARIA APG menu pattern, spec 05-shell §3.2); the rules are menuSession.ts's. */
 import {
   html,
   nothing,
@@ -54,10 +49,12 @@ import { captureExit } from "@/shell-common/overlays";
 import { iconSpan } from "./controls";
 import { attrs, movedInto, ShellElement } from "./element";
 
-/** The tag of one open menu. */
 export const MENU_TAG = "chlorofil-lit-menu";
 
-/** What a menu takes: everything but `entries` read once, when it connects. */
+/**
+ * What a menu takes: everything but `entries` is read once, when it connects, as closing clears the state an owner
+ * draws it from before focus returns.
+ */
 interface PopupMenuProps {
   readonly id: string;
   readonly label: string;
@@ -81,7 +78,6 @@ interface PopupMenuProps {
 
 const checkable = (entry: MenuItemEntry) => (entry.role ?? "menuitem") !== "menuitem";
 
-/** One menu item. */
 function itemTemplate(
   item: MenuItemEntry,
   submenu: string | null,
@@ -165,8 +161,8 @@ export function menuEntries(
 const leaveMenu = (el: Element) => el.querySelector<LitPopupMenu>(`:scope > ${MENU_TAG}`)?.leave();
 
 /**
- * A menu moved into the modal holding its anchor, else the shell root (`menuHost`); the menu is
- * its own template, so its props are set before it connects in the moved wrapper.
+ * A menu moved into the modal holding its anchor, else the shell root (`menuHost`); the menu is its own template, so
+ * its props are set before it connects in the moved wrapper.
  */
 export function popupMenu(props: PopupMenuProps): TemplateResult {
   return html`<div class="contents">
@@ -223,9 +219,7 @@ export class LitPopupMenu extends ShellElement {
     return this.querySelector<HTMLElement>(":scope > [role=menu]");
   }
 
-  /**
-   * Takes the exit copy and hides the popover; returns the copy's play (element.ts `movedInto`).
-   */
+  /** Takes the exit copy and hides the popover; returns the copy's play (element.ts `movedInto`). */
   leave(): (() => void) | null {
     const menu = this.popup();
     if (!menu) return null;
@@ -287,8 +281,8 @@ export class LitPopupMenu extends ShellElement {
 }
 
 /**
- * A menu button (shell-common/menuSession.ts `createMenuButton`) of a Lit host. Each opening is a
- * new `session`: the owner keys its menu by it.
+ * A menu button (menuSession.ts `createMenuButton`) of a Lit host. Each opening is a new `session`: the owner keys its
+ * menu by it.
  */
 export class MenuButton {
   readonly id: string;
@@ -311,7 +305,6 @@ export class MenuButton {
     return this.button.snapshot().session;
   }
 
-  /** The trigger's ARIA. */
   aria(): Record<string, string | undefined> {
     return this.button.snapshot().aria;
   }

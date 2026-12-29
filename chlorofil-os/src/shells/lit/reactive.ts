@@ -1,13 +1,4 @@
-/**
- * The Lit shell's reactive reads besides the Lit binding's (`WorkspaceController`,
- * `ControllerState`, `ControllerStart`): `CardTypesRevision`, a reactive controller that requests
- * its host's update whenever card types are registered or removed (views, icons and summaries read
- * the registry), and `Attachments`, stable `ref` callbacks per key that attach imperative behaviour
- * (a tile's resize session) to the element a keyed template renders and stop it when the element
- * goes, so a re-render never re-attaches (Lit's `ref` detaches on a disconnect and attaches again
- * on a reconnect); and `Listen`, a host update on any subscription's change (the tool
- * list, a core `Value`, the watches, the workspace directory).
- */
+/** The Lit shell's reactive reads besides the Lit binding's. */
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { cardTypesRevision, type CommandRegistry, onCardTypesChanged } from "@/core";
 
@@ -47,7 +38,10 @@ interface Slot {
   stop: (() => void) | undefined;
 }
 
-/** Stable `ref` callbacks by key, each running `attach` on the element it gets until it goes. */
+/**
+ * Stable `ref` callbacks by key, each running `attach` on the element it gets until it goes, so a re-render never
+ * re-attaches (Lit's `ref` detaches on a disconnect and attaches again on a reconnect).
+ */
 export class Attachments {
   private readonly slots = new Map<string, Slot>();
 
@@ -71,9 +65,7 @@ export class Attachments {
   }
 }
 
-/**
- * Requests a host update whenever `listen`'s callback runs, subscribed while the host is connected.
- */
+/** Requests a host update whenever `listen`'s callback runs, subscribed while the host is connected. */
 export class Listen implements ReactiveController {
   private readonly host: ReactiveControllerHost;
   private readonly listen: (changed: () => void) => () => void;
@@ -98,9 +90,7 @@ export class Listen implements ReactiveController {
   }
 }
 
-/**
- * Requests a host update whenever a tool is registered or removed (anything reading the tool list).
- */
+/** Requests a host update whenever a tool is registered or removed, for anything that reads the tool list. */
 export function toolsListen(host: ReactiveControllerHost, registry: CommandRegistry): Listen {
   return new Listen(host, (changed) => registry.onListChanged(changed));
 }

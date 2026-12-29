@@ -1,23 +1,11 @@
 /**
- * The single stage (spec 05-shell §1.1, §2.1), `<chlorofil-lit-stage>`, as the Solid shell's
- * `Stage` and stage.ts: the focused card, root included, in the one full-size card frame, not a
- * dialog but `<main>` (spec 05-shell §6.1) named by its H1. The title bar (type icon, number,
- * badge, the H1 the stage focuses after a zoom, the UUID line with `chrome.cardIdLine`, the card
- * toolbar `<chlorofil-lit-card-toolbar>`), swapped in (`data-zoom-swap`, decision 226); `leading`
- * and `trailing` are the layout's parts of the bar (`cards`: the panel toggle and breadcrumb, the
- * workspace menu). A right-click on the bar opens the card menu at the pointer (spec 05-shell §3),
- * except on a text field. The H1 holds the title renamed in place (`<chlorofil-lit-title>`);
- * `banner` is what sits under the bar (the banners), `overlay` what is drawn over the body (the
- * dock below 1024px). The body is the focused card's full view
- * (`<chlorofil-lit-view>`), a fresh element per focused card (`keyed`), so its zoom animation runs
- * once per zoom; a container's layout of its children is `<chlorofil-lit-layout>`. The first
- * render of a zoom mounts only the child tiles that paint (spec 05-shell §10, `firstRenderTiles`),
- * the rest two frames later. After a focus change has rendered (the shell flush) the
- * stage controller's `settle` scrolls the body to its top and moves keyboard focus to the tile of
- * the card just left, else to the stage heading. Tiles, icon cells and preview rows move with the
- * card motion (shell-common/cardMotion.ts) inside `<main>`. The body is a drop target that appends
- * into the focused card (drag.ts `dropInto`); the trash's body shows the trash highlight while a
- * drop would move the card there.
+ * The stage (spec 05-shell §1.1): the focused card in the full-size frame, a `<main>` named by its H1. `leading` and
+ * `trailing` are the layout's parts of the title bar, `banner` what sits under it, `overlay` what is drawn over the
+ * body. A right-click on the bar opens the card menu, except on an edited title. The body is a fresh element per
+ * focused card, so its zoom animation runs once per zoom. The first render of a zoom mounts only the child tiles that
+ * paint, the rest two frames later. It is a drop target: a card dropped outside any tile goes last into the focused
+ * card, or on the trash's body to the trash. Its tiles and layout items move with the card motion, a zoom not being a
+ * move. Where focus goes after a zoom is the controller's (stageController.ts).
  */
 import {
   html,
@@ -53,7 +41,6 @@ import type { LitShell } from "./shell";
 import { cardLeading } from "./tiles";
 import { cardMenuTriggers } from "./toolbar";
 
-/** The stage title bar's zoom swap mark (decision 226). */
 const BAR_ATTRS = { [ZOOM_SWAP_ATTR]: "stage-bar" };
 
 export class LitStage extends ShellElement {

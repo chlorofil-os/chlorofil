@@ -1,15 +1,4 @@
-/**
- * The Lit shell's tile parts (decisions 181, 189, 209, 211–215, DS §2.4.2, spec 05-shell §4.11),
- * as the Solid shell's tiles.ts, `CardLeading`, `SummaryBadge`, `CardIconCell` and `PreviewRow`:
- * template functions the stage, tile grid, icon grid and layouts render. A card's type icon,
- * number and summary badge leading a bar; a
- * child's icon (`childIconOf`: "Open <number> <title> <badge>", Open's refusal) as an icon cell or
- * a preview row (`list`, `table`), whose Open zooms in from the clicked element through the stage
- * controller (`openChild`), and which opens its card menu (toolbar.ts `cardMenuTriggers`); icon
- * cells and rows are drag sources and drop targets (drag.ts `tileDrag`, rows on the `y` axis),
- * showing the `DragMark` their owner reads; a tile frame's attributes from its span. The rules are
- * shell-common's and core's.
- */
+/** The Lit shell's tile parts, as template functions; the rules are shell-common's and core's. */
 import { html, nothing, type TemplateResult } from "lit";
 import {
   type CardNode,
@@ -61,10 +50,7 @@ import { icon } from "./element";
 import type { LitShell } from "./shell";
 import { cardMenuTriggers } from "./toolbar";
 
-/**
- * A tile frame's size class, span, the span's custom properties, its shape and its breakpoint
- * (undefined at `base`; decisions 258, 260).
- */
+/** A tile frame's attributes from its span; `breakpoint` is undefined at `base`. */
 export function tileSpanAttrs(span: ResolvedTile): {
   readonly size: ThumbnailSize;
   readonly span: string;
@@ -82,7 +68,7 @@ export function tileSpanAttrs(span: ResolvedTile): {
   };
 }
 
-/** A card's summary badge: its text and tone, the text also its tooltip; nothing without one. */
+/** A card's summary badge (spec 05-shell §4.11), its text also the tooltip; nothing without one. */
 export function summaryBadgeOf(summary: Summary, extra?: string): TemplateResult | typeof nothing {
   const shown = badgeOf(summary);
   if (!shown) return nothing;
@@ -94,7 +80,6 @@ export function summaryBadgeOf(summary: Summary, extra?: string): TemplateResult
   >`;
 }
 
-/** What `cardLeading` shows besides the card. */
 interface LeadingOptions {
   readonly number: string;
   readonly numberId?: string | undefined;
@@ -104,7 +89,7 @@ interface LeadingOptions {
   readonly danger?: boolean;
 }
 
-/** A card's type icon, number (outline, or the subtle tile number) and summary badge. */
+/** A card's type icon, number and summary badge, leading its thumbnail bar (`subtle`) and its full title bar. */
 export function cardLeading(
   shell: LitShell,
   tree: CardNode,
@@ -135,7 +120,7 @@ export function cardLeading(
   </div>`;
 }
 
-/** The corner Open glyph (decision 208), with `chrome.openGlyph` only. */
+/** The corner Open glyph, with `chrome.openGlyph` only. */
 function openGlyph(shell: LitShell, title: string, cls: string): TemplateResult | typeof nothing {
   if (!shell.context.config.chrome.openGlyph) return nothing;
   return html`<span aria-hidden="true" data-icon-open="" title=${title} class=${cls}
@@ -148,10 +133,8 @@ function openGlyph(shell: LitShell, title: string, cls: string): TemplateResult 
 }
 
 /**
- * One card icon (spec 02-card-types §1, 05-shell §6.1), as the Solid shell's `CardIconCell`: the
- * whole cell the one Open button; inside it the type's own icon view (`<chlorofil-lit-icon-view>`)
- * or the shell's default icon. As a layout item (`item`) the button is `data-layout-item` and the
- * cell `data-selected` while its card is in the multi-selection.
+ * One card icon, in a thumbnail and as an `item` of the `icons` layout. The whole cell is the Open button, a drop
+ * target, and a drag source while the card may move or copy.
  */
 export function iconCell(
   shell: LitShell,
@@ -217,7 +200,11 @@ export function iconCell(
   </div>`;
 }
 
-/** A child's row in a thumbnail's `list` or `table` preview (decision 189), as `PreviewRow`. */
+/**
+ * A child's row in a thumbnail's child preview: one Open button, or as a `table` row a `<tr>` whose title cell's Open
+ * button covers the row. The row is a drop target whose top and bottom edges reorder and whose middle nests, and a drag
+ * source while the card may move or copy.
+ */
 export function previewRow(
   shell: LitShell,
   child: ChildIcon,

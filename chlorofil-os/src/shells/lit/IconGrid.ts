@@ -1,10 +1,6 @@
 /**
- * The icons of a thumbnail's children (spec 02-card-types §1, 05-shell §10), what
- * `ctx.mountChildIcons` renders, `<chlorofil-lit-icon-grid>`, as the Solid shell's `IconGrid` and
- * tiles.ts `useIconGrid`: the cells that fit the tile (`iconGridFit` of its `ctx.tile`; without
- * one, two rows for its size class), each an icon cell, then "+N more"; or, as the parent's type's
- * `childPreview` says (decision 189), the `list` rows or the `table` (header Title, Type, Changed)
- * that fit, each a preview row (`data-child-preview`). Keyed by card id.
+ * What `ctx.mountChildIcons` renders: the children that fit a thumbnail as icon cells, `list` rows or a `table`, as the
+ * parent's type says (`childPreview`), then "+N more".
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

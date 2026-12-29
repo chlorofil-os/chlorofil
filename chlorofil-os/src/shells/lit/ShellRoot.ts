@@ -1,9 +1,6 @@
 /**
- * The Lit shell's root element, `<chlorofil-lit-shell>`, what `mountChlorofilLit`
- * appends, as the Solid shell's `Shell`: boots the workspace once (the mount runtime's `boot`),
- * draws the blank desktop surface until it resolves, then `<chlorofil-lit-frame>`; when the boot
- * fails, what went wrong and Try again (a new boot; a failed one is not kept), and the failure goes
- * to `onError` (spec 09-architecture §5).
+ * The Lit shell's root element: the blank surface while the workspace boots, then `<chlorofil-lit-frame>`, or what went
+ * wrong with Try again (a new boot; a failed one is not kept). A failed boot also goes to `onError`.
  */
 import { html, type PropertyDeclarations, type TemplateResult } from "lit";
 import { messageOf } from "@/core";
@@ -102,8 +99,8 @@ export class LitShellRoot extends ShellElement {
 }
 
 /**
- * A `<chlorofil-lit-shell>` (defined: register.ts) that boots with `boot` and renders with
- * `options`.
+ * A `<chlorofil-lit-shell>` that boots with `boot` and renders with `options`; the element must be defined already
+ * (register.ts).
  */
 export function createShellElement(
   boot: () => Promise<Boot>,

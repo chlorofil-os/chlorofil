@@ -1,9 +1,6 @@
 /**
- * The `canvas` layout (decisions 254–256, spec 05-shell §1.7), `<chlorofil-lit-canvas>`, as the
- * Solid shell's `CanvasLayout`: a tile grid (`LitTileGrid`, its thumbnails, resize handles and
- * drag marks) whose tiles each sit in a `data-canvas-item` frame at their cell, with a move handle
- * where they can be moved; the docked card's is its placeholder (`dockedTile`, §1.4). Model and
- * behaviour are shell-common's (`canvas.ts`), attached to the frame while it is rendered.
+ * The `canvas` layout (spec 05-shell §1.7): each child's thumbnail at its cell, with a move handle where it can be
+ * moved. Its model and behaviour are canvas.ts's.
  */
 import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

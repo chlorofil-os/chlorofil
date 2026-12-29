@@ -1,13 +1,3 @@
-/**
- * The `classic` top bar (spec 05-shell §1.2), as the Solid shell's
- * `TopBar`: `<header>` with the panel toggle, the breadcrumb, Jump to card (`ui.switcher.open`),
- * the theme toggle (naming and showing the theme it switches to), Export, Import, the save status
- * (`<chlorofil-lit-sync-indicator>`), Assistant while offered, the inbox bell and the workspace
- * menu `[⋯]`, each registry control disabled with its tool's reason
- * (decision 67), re-read on every tool list and theme change. Swapped in one frame during a zoom
- * (`data-zoom-swap`, decision 226). Under the bar row, the storage banner and the page-hold
- * indicator (`banners(shell)`).
- */
 import { html, nothing, type TemplateResult } from "lit";
 import { type JsonObject, selectThemeMode } from "@/core";
 import { modKeyShortcut } from "@/lib/dom";
@@ -22,7 +12,10 @@ import type { LitShell } from "./shell";
 
 const BAR_ATTRS = { [ZOOM_SWAP_ATTR]: "top-bar" };
 
-/** Renders the classic top bar header. */
+/**
+ * The `classic` top bar (spec 05-shell §1.2), each registry control disabled with its tool's reason, with the banners
+ * under the bar row.
+ */
 export function topBar(shell: LitShell): TemplateResult {
   const { context } = shell;
   const { registry, config, store } = context;

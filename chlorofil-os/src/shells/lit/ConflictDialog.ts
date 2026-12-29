@@ -1,10 +1,7 @@
 /**
- * The conflict dialog (spec 06-persistence-sync §7), `<chlorofil-lit-conflict-dialog>`, as the
- * Solid shell's `ConflictDialog` and banners.ts `useConflicts`, what the dialog queue's
- * `conflicts` slot opens: per card its title, the fields changed on both sides, "Keep mine" (the
- * local values replace the server's) and "Keep theirs". Closing keeps theirs for every card still
- * listed (the losing local values are held only until the dialog closes); it calls `onClose`
- * itself once the list is empty.
+ * The conflict dialog (spec 06-persistence-sync §7): "Keep mine" replaces the server's values with the local ones.
+ * Closing keeps theirs for every card still listed, since the losing local values are held only until the dialog is
+ * closed; it closes itself once the list is empty.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";

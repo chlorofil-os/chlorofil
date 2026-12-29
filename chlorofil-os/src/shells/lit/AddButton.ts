@@ -1,7 +1,6 @@
 /**
- * Plus (spec 05-shell §4.2), `<chlorofil-lit-add-button>`, as the Solid shell's `AddButton`: named
- * `label`; with at most one entry the card accepts now it adds it without a menu, else opens a
- * `PopupMenu` listing them.
+ * Plus (spec 05-shell §4.2). With at most one entry the card accepts now it adds it (or does nothing) without a menu;
+ * with more it is a menu button listing them, and carries a menu button's ARIA only then.
  */
 import { html, nothing, type PropertyDeclarations, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
