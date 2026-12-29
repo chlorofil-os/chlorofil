@@ -1,9 +1,7 @@
 /**
- * The dev-server URL parameters of the host pages (src/main.tsx, test/e2e/fixtures/host/elements.html):
- * `?reset`, `?workspace=<name>`, `?maxLoaded=<n>`, `?rootTypes=`, `?flags=`, `?chrome=`,
- * `?motion=`, `?tiles=`, `?confirm=`, `?webmcpTools=`, `?strings=`, `?locale=` and `?dock=` (docs/dev-reference.md
- * "Dev-build URL params"). None does anything in a production build; an `…Asked` function returns
- * undefined without its parameter or when the value is invalid.
+ * The dev-server URL parameters every host page reads (src/main.tsx, test/e2e/fixtures/host;
+ * docs/dev-reference.md "Dev-build URL params"). None does anything in a production build; an
+ * `…Asked` function returns undefined without its parameter or when the value is invalid.
  */
 import { isAutoAllowPolicy } from "./core/callerPolicy";
 import type { AutoAllowPolicy } from "./core/commandTypes";
@@ -113,13 +111,13 @@ function jsonAsked<T>(
 }
 
 /** `?maxLoaded=<n>`: the mount option `maxLoaded` (decision 250), a positive integer. */
-export function maxLoadedAsked(): number | undefined {
+function maxLoadedAsked(): number | undefined {
   const maxLoaded = Number(param("maxLoaded"));
   return Number.isInteger(maxLoaded) && maxLoaded > 0 ? maxLoaded : undefined;
 }
 
 /** `?rootTypes=<type>,<type>`: the mount option `rootTypes` (decision 298). */
-export function rootTypesAsked(): readonly string[] | undefined {
+function rootTypesAsked(): readonly string[] | undefined {
   return listAsked("rootTypes");
 }
 
@@ -127,7 +125,7 @@ export function rootTypesAsked(): readonly string[] | undefined {
  * `?flags=<name>,<name>`: the feature flags (`core/flags.ts`) the host page turns on, e.g.
  * `?flags=external.webmcp,iframe.appTools`; unknown names are ignored.
  */
-export function flagsAsked(): Partial<Flags> | undefined {
+function flagsAsked(): Partial<Flags> | undefined {
   const value = param("flags");
   return value === null ? undefined : parseFlags(value);
 }
@@ -140,7 +138,7 @@ const CHROME_SWITCHES = ["numbers", "cardIds", "cardIdLine", "crumbTrail", "open
  * `?chrome=cardIdLine`; a name prefixed `-` turns it off (`?chrome=-crumbTrail`), unknown names are
  * ignored.
  */
-export function chromeAsked(): ShellChrome | undefined {
+function chromeAsked(): ShellChrome | undefined {
   const value = param("chrome");
   if (value === null) return undefined;
   const chrome: Record<string, boolean> = {};
@@ -164,7 +162,7 @@ export function motionScaleAsked(): number | undefined {
 }
 
 /** `?locale=<bcp47>`: the mount option `locale` (decision 221), e.g. `?locale=de-DE`. */
-export function localeAsked(): string | undefined {
+function localeAsked(): string | undefined {
   const locale = param("locale")?.trim();
   return locale === "" ? undefined : locale;
 }
@@ -173,12 +171,12 @@ export function localeAsked(): string | undefined {
  * `?strings=<json>`: wording overrides (`ShellStrings`, spec 05-shell §1.2) the host page passes as
  * the mount option `strings`, e.g. `?strings={"binDelete":"Remove","typeNames":{"note":"Memo"}}`.
  */
-export function stringsAsked(): Partial<ShellStrings> | undefined {
+function stringsAsked(): Partial<ShellStrings> | undefined {
   return jsonAsked("strings", isPlainObject, "is not a JSON object");
 }
 
 /** `?tiles=<json>`: the mount option `tiles` (decision 212), e.g. `?tiles={"maxCols":4}`. */
-export function tilesAsked(): TileOptions | undefined {
+function tilesAsked(): TileOptions | undefined {
   return jsonAsked("tiles", isPlainObject, "is not a JSON object");
 }
 
@@ -186,7 +184,7 @@ export function tilesAsked(): TileOptions | undefined {
  * `?confirm=<json>`: the mount option `confirm` (decision 265), e.g.
  * `?confirm={"allow":[{"caller":"external","tools":"*"}]}`.
  */
-export function confirmAsked(): AutoAllowPolicy | undefined {
+function confirmAsked(): AutoAllowPolicy | undefined {
   return jsonAsked("confirm", isAutoAllowPolicy, "is not a valid auto-allow policy");
 }
 
@@ -194,13 +192,13 @@ const isDock = (value: unknown): value is ShellDock =>
   isPlainObject(value) && ["undefined", "boolean"].includes(typeof value["bottom"]);
 
 /** `?dock=bottom` or `?dock=<json>`: the mount option `dock` (decision 239). */
-export function dockAsked(): ShellDock | undefined {
+function dockAsked(): ShellDock | undefined {
   if (param("dock")?.trim() === "bottom") return { bottom: true };
   return jsonAsked("dock", isDock, "is neither 'bottom' nor a JSON object");
 }
 
 /** `?webmcpTools=<origin>,<origin>`: the mount option `webmcpTools` (decision 308), its `fromOrigins`. */
-export function webmcpToolsAsked(): WebMcpToolsOptions | undefined {
+function webmcpToolsAsked(): WebMcpToolsOptions | undefined {
   const fromOrigins = listAsked("webmcpTools");
   return fromOrigins && { fromOrigins };
 }

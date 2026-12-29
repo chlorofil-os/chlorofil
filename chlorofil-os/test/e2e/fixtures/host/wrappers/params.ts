@@ -1,34 +1,18 @@
 /**
- * What the native wrappers' demo pages share (decision 238, phase F4; dev server only): each page
- * (`vue.html`, `svelte.html`, `solid.html`, `lit.html` here) mounts the Web Components shell
- * through its framework's wrapper (src/wrappers) as the Web Components host page (../elements.ts)
- * mounts `<chlorofil-workspace>`: the built-in and fixture card types registered first, the same
- * dev-build URL parameters (`?reset`, `?workspace`, `?maxLoaded`, `?flags`, `?chrome`, `?motion`,
- * `?tiles`, `?strings`, `?locale`, `?routing=none`, `?layout=`) as the same inputs, the icons of
- * `iconMarkup.ts`, and `html.dark` following the theme-change event. Each event a wrapper hands its
- * page is kept in `window.__chlorofilWrapper.events` (camelCase name and `detail`), for the
- * `wrappers` suite. `?cardSheet` passes `options.cardStyleSheets` one sheet (decision 278), kept as
- * `window.__chlorofilWrapper.cardSheet`, that sets `--wrapper-card-sheet: applied` on every stage
- * `<main>`.
+ * What the wrappers' demo pages share (decision 238; dev server only): each page mounts the Web
+ * Components shell through its framework's wrapper (src/wrappers) with the inputs of the URL, as
+ * ../elements.ts sets them on `<chlorofil-workspace>`. Each event a wrapper hands its page is kept in
+ * `window.__chlorofilWrapper.events` for the `wrappers` suite. `?cardSheet` passes
+ * `options.cardStyleSheets` one sheet (decision 278), kept as `window.__chlorofilWrapper.cardSheet`.
  */
 import { registerBuiltInCardTypes } from "@/builtins";
 import type { ThemeChangeDetail } from "@/core";
-import {
-  chromeAsked,
-  confirmAsked,
-  flagsAsked,
-  loadWorkspaceIfAsked,
-  localeAsked,
-  motionScaleAsked,
-  resetIfAsked,
-  stringsAsked,
-  tilesAsked,
-  maxLoadedAsked,
-  webmcpToolsAsked,
-} from "@/devParams";
+import { motionScaleAsked, optionsAsked } from "@/devParams";
 import type { WorkspaceEventKey, WorkspaceInputs } from "@/wrappers/workspace";
-import { ICON_MARKUP } from "../iconMarkup";
+import { iconResolver, preparePage } from "../page";
 import { registerFixtureTypes } from "../types";
+
+export { rootElement } from "../page";
 
 /** The wrapper's framework and the events it handed the page, oldest first. */
 export interface WrapperRecord {
@@ -56,8 +40,7 @@ declare global {
  * and starts `window.__chlorofilWrapper` for `framework`; then the wrapper's inputs from the URL.
  */
 export async function prepareWrapperPage(framework: string): Promise<WorkspaceInputs> {
-  resetIfAsked();
-  await loadWorkspaceIfAsked();
+  await preparePage();
   registerBuiltInCardTypes();
   registerFixtureTypes();
   const query = new URLSearchParams(location.search);
@@ -65,23 +48,8 @@ export async function prepareWrapperPage(framework: string): Promise<WorkspaceIn
   window.__chlorofilWrapper = { framework, events: [], ...(cardSheet ? { cardSheet } : {}) };
   const layout = query.get("layout");
   const motionScale = motionScaleAsked();
-  const maxLoaded = maxLoadedAsked();
-  const flags = flagsAsked();
-  const chrome = chromeAsked();
-  const tiles = tilesAsked();
-  const confirm = confirmAsked();
-  const webmcpTools = webmcpToolsAsked();
-  const strings = stringsAsked();
-  const locale = localeAsked();
   const options = {
-    ...(maxLoaded !== undefined ? { maxLoaded } : {}),
-    ...(flags ? { flags } : {}),
-    ...(chrome ? { chrome } : {}),
-    ...(tiles ? { tiles } : {}),
-    ...(confirm ? { confirm } : {}),
-    ...(webmcpTools ? { webmcpTools } : {}),
-    ...(strings ? { strings } : {}),
-    ...(locale ? { locale } : {}),
+    ...optionsAsked(),
     ...(cardSheet ? { cardStyleSheets: [cardSheet] } : {}),
   };
   return {
@@ -89,7 +57,7 @@ export async function prepareWrapperPage(framework: string): Promise<WorkspaceIn
     ...(layout === "classic" || layout === "cards" ? { layout } : {}),
     ...(motionScale !== undefined ? { motionScale } : {}),
     ...(Object.keys(options).length > 0 ? { options } : {}),
-    iconResolver: (name: string) => ICON_MARKUP[name] ?? "",
+    iconResolver,
   };
 }
 
@@ -104,11 +72,4 @@ export function recordEvent(key: WorkspaceEventKey, detail: unknown): void {
 export function followTheme(detail: ThemeChangeDetail): void {
   recordEvent("themeChange", detail);
   document.documentElement.classList.toggle("dark", detail.mode === "dark");
-}
-
-/** The page's mount point, `#root`. */
-export function rootElement(): HTMLElement {
-  const root = document.getElementById("root");
-  if (!root) throw new Error("the wrapper demo page has no #root element");
-  return root;
 }
