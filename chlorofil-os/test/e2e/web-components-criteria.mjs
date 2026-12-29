@@ -373,7 +373,16 @@ async function startFake() {
  */
 async function conflictCheck() {
   const fake = await startFake();
-  const doc = `${fake.url}/workspaces/2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b11/document`;
+  try {
+    await conflictOn(fake.url);
+  } finally {
+    fake.child.kill("SIGTERM");
+  }
+}
+
+/** `conflictCheck` against the fake at `url`. */
+async function conflictOn(url) {
+  const doc = `${url}/workspaces/2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b11/document`;
   const put = async (body, headers) => {
     const res = await fetch(doc, {
       method: "PUT",
@@ -383,7 +392,7 @@ async function conflictCheck() {
     if (!res.ok) throw new Error(`PUT document: ${res.status}`);
   };
   await put(JSON.parse(ROOT_SEED), { "If-None-Match": "*" });
-  const query = `?layout=classic&backend=${encodeURIComponent(fake.url)}&ws=${doc.split("/").at(-2)}&poll=600`;
+  const query = `?layout=classic&backend=${encodeURIComponent(url)}&ws=${doc.split("/").at(-2)}&poll=600`;
   await criterion("K1", { seeds: {}, hash: `${DEMO}${query}` }, async ({ page }) => {
     await tile(page, "5 New Card").waitFor({ timeout: 5000 });
     const res = await fetch(doc);
@@ -427,7 +436,6 @@ async function conflictCheck() {
       }),
     );
   });
-  fake.child.kill("SIGTERM");
 }
 if (want("K1")) await conflictCheck();
 
