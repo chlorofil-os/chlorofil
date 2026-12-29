@@ -22,7 +22,18 @@ const E2E = join(import.meta.dirname, "..", "test", "e2e");
 const REPO = join(import.meta.dirname, "..", "..");
 
 /** test/e2e/*.mjs files that are not suites. */
-const NOT_SUITES = new Set(["drag", "fake", "lib", "native", "ports", "record", "seed", "setup", "suites", "worker"]);
+const NOT_SUITES = new Set([
+  "drag",
+  "fake",
+  "lib",
+  "native",
+  "ports",
+  "record",
+  "seed",
+  "setup",
+  "suites",
+  "worker",
+]);
 
 /** A reporter call whose first argument is the check id. */
 const CALL = /\b(?:R|REPORT|reporter)\.(?:record|check)\(/g;

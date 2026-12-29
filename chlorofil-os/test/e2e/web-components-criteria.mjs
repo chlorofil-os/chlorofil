@@ -347,8 +347,5 @@ await criterion("L1", {}, async ({ page }) => {
 });
 
 await browser.close();
-consoleCheck(
-  R,
-  log,
-);
+consoleCheck(R, log);
 R.finish();

@@ -571,7 +571,7 @@ await everywhere("U10", async (page, shell) => {
  * U11, on every shell: another client saves new titles for both cards, then the page, which has not
  * polled, renames both: its save merges and both cards are conflicts.
  */
-if (R.want("U11")) {
+async function conflictCheck() {
   const ws = "2f9b8a3e-6c1d-4e0a-9a51-6d3f0f4f2b11";
   const doc = `/workspaces/${ws}/document`;
   const ids = [ID.a, ID.c];
@@ -592,7 +592,8 @@ if (R.want("U11")) {
         const theirs = await res.json();
         for (const card of theirs.tree.children) card.title = `Theirs ${card.title}`;
         await fake.api("PUT", doc, null, theirs, { "If-Match": res.headers.get("ETag") });
-        for (const cardId of ids) await call(page, "workspace.card.rename", { cardId, title: "Mine" });
+        for (const cardId of ids)
+          await call(page, "workspace.card.rename", { cardId, title: "Mine" });
         await page.getByRole("button", { name: "2 conflicts", exact: true }).click();
         const dialog = page.getByRole("dialog", { name: "Changed elsewhere too" });
         const items = dialog.getByRole("listitem");
@@ -623,6 +624,7 @@ if (R.want("U11")) {
   await fake.stop();
   await app?.close();
 }
+if (R.want("U11")) await conflictCheck();
 
 consoleCheck(
   R,
