@@ -1,6 +1,6 @@
 /**
- * The assistant card's data (spec 08-assistant §1): the conversation, as `core/assistant/loop.ts`
- * keeps it. Pure checks only, so the type's registration loads none of the loop.
+ * The assistant card's data (spec 08-assistant §1). Pure checks only, so the type's registration
+ * loads none of the turn loop.
  */
 import { isPlainObject } from "@/core";
 import { isUserContent } from "@/core/assistant/parts";
@@ -22,14 +22,13 @@ const NOTICES = new Set([
 
 const isString = (value: unknown): value is string => typeof value === "string";
 
-/** `value` is absent, or passes `check`. */
 const optional = (value: unknown, check: (v: unknown) => boolean) =>
   value === undefined || check(value);
 
 /** A proposed call kept in the history: string id and name, any arguments. */
 const isCall = (c: unknown) => isPlainObject(c) && isString(c["id"]) && isString(c["name"]);
 
-/** One provider message (spec 08-assistant §5 `AssistantMessage`), with the fields of its role. */
+/** One provider message, with the fields of its role. */
 function isMessage(m: unknown): boolean {
   if (!isPlainObject(m)) return false;
   if (m["role"] === "user") return isUserContent(m["content"]);
@@ -44,11 +43,10 @@ function isMessage(m: unknown): boolean {
   }
 }
 
-/** A tool row's target: the card's id, number and title. */
 const isTarget = (t: unknown) =>
   isPlainObject(t) && isString(t["id"]) && isString(t["number"]) && isString(t["title"]);
 
-/** A refusal as a tool row keeps it: its code, reason and params. */
+/** A refusal as a tool row keeps it. */
 const isRefusal = (r: unknown) =>
   isPlainObject(r) && isString(r["code"]) && isString(r["reason"]) && isPlainObject(r["params"]);
 
@@ -84,9 +82,8 @@ function isItem(t: unknown): boolean {
 }
 
 /**
- * Whether `data` is a conversation: `messages` (each a known role with that role's fields) and
- * `transcript` (each a known kind with that kind's fields), so the views and the summary can read
- * any item an import or a sync brings.
+ * Checks every message and item by its role or kind, so the views and the summary can read any item
+ * an import or a sync brings.
  */
 export function isConversation(data: unknown): data is Conversation {
   if (!isPlainObject(data)) return false;
@@ -102,7 +99,7 @@ export function isConversation(data: unknown): data is Conversation {
 /** The verdicts of `withinLimit`, per data object (the data is immutable). */
 const sized = new WeakMap<object, boolean>();
 
-/** Whether `data` fits the data limit (spec 08-assistant §1), serialised as UTF-8. */
+/** Serialised as UTF-8. */
 export function withinLimit(data: Conversation): boolean {
   let fits = sized.get(data);
   if (fits === undefined) {
@@ -112,6 +109,5 @@ export function withinLimit(data: Conversation): boolean {
   return fits;
 }
 
-/** The type's `isValid`: a conversation (`isConversation`) within the data limit. */
 export const isAssistantData = (data: unknown): data is Conversation =>
   isConversation(data) && withinLimit(data);

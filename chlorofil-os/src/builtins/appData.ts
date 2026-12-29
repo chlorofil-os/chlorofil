@@ -1,7 +1,3 @@
-/**
- * `app` card data (spec 02-card-types §5.1): its shape, check, source and the label a card without
- * an app-supplied summary text shows. Pure.
- */
 import {
   type AppSource,
   type AppStateData,

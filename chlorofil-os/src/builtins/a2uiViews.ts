@@ -1,10 +1,7 @@
 /**
- * Views of the declarative UI card (spec 08-assistant §4, decision 179), framework-free DOM
- * (decision 220). The thumbnail renders the summary only (spec 02-card-types §1.1); the full view
- * renders the surface's components from the root with the fixed catalogue (core/a2ui.ts), nothing
- * else: no markup, scripts, styles or URLs from the data reach the DOM. Inputs write their path
- * through the `updateData` action and buttons record `userAction`, both as caller `ui`; a
- * read-only card (`ctx.readOnly`) disables them.
+ * Views of the declarative UI card (spec 08-assistant §4). The full view renders the surface's
+ * components with the fixed catalogue, nothing else: no markup, scripts, styles or URLs from the
+ * data reach the DOM.
  */
 import {
   type A2uiComponent,
@@ -27,7 +24,6 @@ import { h } from "@/shell-common/dom";
 import type { ShellStrings } from "@/shell-common/strings";
 import { drawnView } from "./drawn";
 
-/** The thumbnail: the summary text, or `strings`' wording of an empty surface. */
 export const a2uiThumbnail = (strings: ShellStrings): CardView<ThumbnailContext> =>
   drawnView(
     (ctx) => ctx.summary.text ?? "",
@@ -55,7 +51,6 @@ const TEXT_CLASSES: Readonly<Record<string, string>> = {
 /** Brings a drawn component up to date with the current data model and read-only state. */
 type Patch = (model: JsonObject, readOnly: boolean) => void;
 
-/** What drawing a surface needs: the live `ctx`, the components by id, and where patches go. */
 interface Draw {
   readonly ctx: () => FullContext<A2uiData>;
   readonly byId: ReadonlyMap<string, A2uiComponent>;
@@ -63,9 +58,9 @@ interface Draw {
 }
 
 /**
- * One component and, through `childIds`, its children; null for an unknown id. Values read from
- * the data model are set by patches, so a new data model updates the elements in place (a
- * TextField keeps its focus and caret).
+ * One component and, through `childIds`, its children; null for an unknown id. Values read from the
+ * data model are set by patches, so a new data model updates the elements in place (a TextField
+ * keeps its focus and caret).
  */
 function component(draw: Draw, id: string): HTMLElement | null {
   const entry = draw.byId.get(id);
@@ -174,10 +169,7 @@ function component(draw: Draw, id: string): HTMLElement | null {
   return h("div", marks, h("label", { class: "flex flex-col gap-1 text-sm" }, caption, input));
 }
 
-/**
- * The surface from its root; `strings` words an empty one. Drawn again when the root or the
- * components change; a new data model or read-only state patches the drawn elements.
- */
+/** Drawn again only when the root or the components change. */
 export function a2uiFull(strings: ShellStrings): CardView<FullContext<A2uiData>> {
   return {
     mount(container, first) {

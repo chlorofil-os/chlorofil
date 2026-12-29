@@ -1,7 +1,7 @@
 /**
- * The built-in `query` type (spec 02-card-types §4, 04-facts-query §3): the cards of its parent's
- * subtree that match its types and filters, live, under the filter editor. Its summary has no facts, so
- * its parents never count the matches twice.
+ * The built-in `query` type (spec 04-facts-query §3): the cards of its parent's subtree that match
+ * its types and filters, live, under the filter editor. Its summary has no facts, so its parents
+ * never count the matches twice.
  */
 import {
   type CardQueryResult,
@@ -51,7 +51,7 @@ import {
   type QueryViewData,
 } from "./queryData";
 
-/** The icons the query views draw, as inline lucide SVG bodies. */
+/** Inline lucide SVG bodies. */
 const QUERY_ICONS = {
   listFilter: {
     svg: '<path d="M3 6h18"/><path d="M7 12h10"/><path d="M10 18h4"/>',
@@ -59,10 +59,9 @@ const QUERY_ICONS = {
   x: { svg: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>' },
 } as const satisfies Record<string, IconRef>;
 
-/** Summary text at most (spec 02-card-types §2.1). */
 const SUMMARY_LENGTH = 140;
 
-/** At most this many filters (the query schema's `where.maxItems`). */
+/** The query schema's `where.maxItems`. */
 const MAX_FILTERS = 10;
 
 const OPS = Object.keys(OP_SIGNS) as FilterOp[];
@@ -70,22 +69,19 @@ const OPS = Object.keys(OP_SIGNS) as FilterOp[];
 /** The field select's value for a fact (its key comes from the Fact input). */
 const FACT_FIELD = "fact";
 
-/**
- * A thumbnail line of the filters' text (`text-sm`, 20px) and the mark's row above it (20px + 8px
- * gap).
- */
+/** Px heights: a line of the filters' text, and the mark's row above it with its gap. */
 const QUERY_LINE = 20;
 const QUERY_MARK = 28;
 
-/** The class of a filter or column chip. */
+/** A filter or column chip. */
 const CHIP = "flex items-center gap-1 rounded-sm bg-muted py-0.5 pl-2 text-xs text-foreground";
 
-/** The class of a label holding a caption and its control. */
+/** A label holding a caption and its control. */
 const CAPTION = "flex flex-col gap-1 text-xs text-muted-foreground";
 
 let nextId = 0;
 
-/** A document-unique id prefix for one mounted view's label targets. */
+/** For one mounted view's label targets. */
 function uniqueId(): string {
   nextId += 1;
   return `chlorofil-query-${nextId}`;
@@ -100,7 +96,7 @@ function showAfter(anchor: Element, node: Element, show: boolean): void {
 /** The options each select holds now, as the JSON of its `[value, text]` pairs. */
 const optionKeys = new WeakMap<HTMLSelectElement, string>();
 
-/** Sets a select's options to `[value, text]` pairs (only when they changed) and its value. */
+/** Replaces a select's options only when they changed. */
 function setOptions(
   select: HTMLSelectElement,
   options: readonly (readonly [string, string])[],
@@ -117,10 +113,7 @@ function setOptions(
 const tileLines = (ctx: ThumbnailContext) =>
   ctx.tile ? fitCount(ctx.tile.height - QUERY_MARK, QUERY_LINE) : 4;
 
-/**
- * Tile: the list-filter mark and the filters in words (the summary text), clamped to the lines the
- * tile's height holds (`ctx.tile`, decision 215; without one, 4).
- */
+/** Tile: the filters in words, clamped to the lines the tile's height holds (without one, 4). */
 const queryThumbnail = drawnView<ThumbnailContext>(
   (ctx) => `${tileLines(ctx)}:${ctx.summary.text ?? ""}`,
   (ctx) => {
@@ -164,9 +157,8 @@ interface Part {
 }
 
 /**
- * A list of chips (`data-<attr>`), each a text with a remove button labelled by `labelOf`, kept
- * in place by `reconcile` (keyed by index and text); the caller shows the list only while it has
- * items.
+ * A list of chips (`data-<attr>`), each a text with a remove button labelled by `labelOf`; the
+ * caller shows the list only while it has items.
  */
 function chipList(
   attr: string,
@@ -195,11 +187,9 @@ function chipList(
 }
 
 /**
- * The types to list (every registered type but the trash, templates, activity, shortcuts,
- * approvals, debug and dock types, plus any other type the data names) and the filters, with a form
- * that adds one: a fact (by key) or a meta field, an operator, and an operand typed as JSON
- * (`true`, `12`, `2026-10-01`, a comma-separated list for `in`; none for `exists`). Each change is
- * one `ctx.setData`.
+ * The types to list (the system types left out, plus any other type the data names) and the
+ * filters, with a form that adds one. The operand is typed as JSON, a comma-separated list for
+ * `in`.
  */
 function queryEditor(initial: FullContext<QueryViewData>, strings: ShellStrings): Part {
   let ctx = initial;
@@ -346,10 +336,8 @@ function queryEditor(initial: FullContext<QueryViewData>, strings: ShellStrings)
 }
 
 /**
- * The saved view's sort, group, layout and columns (spec 04-facts-query §5, decision 155), each
- * change one `ctx.setData`: sort by a field (or outline order) with its direction, group by a field
- * (or none), the layout, and table columns added by field (a fact key, or `meta:<field>`) and
- * removed as chips.
+ * The saved view's sort, group, layout and columns (spec 04-facts-query §5). A column is added as a
+ * fact key or `meta:<field>`.
  */
 function viewSettings(initial: FullContext<QueryViewData>, strings: ShellStrings): Part {
   let ctx = initial;
@@ -485,9 +473,8 @@ function viewSettings(initial: FullContext<QueryViewData>, strings: ShellStrings
 }
 
 /**
- * The count (a polite live line) and the matches in the saved layout (spec 03-views §3, decision
- * 155): the shell's layout of the query's matches, mounted again only when its spec changes; a
- * refusal in words instead.
+ * The count (a polite live line) and the matches in the saved layout, mounted again only when its
+ * spec changes; a refusal in words instead.
  */
 function queryResults(
   host: HTMLElement,
@@ -550,11 +537,7 @@ function queryResults(
   return { render, unmount: unmountLayout };
 }
 
-/**
- * Stage: where it reads, the editor (not for a viewer, spec 06-persistence-sync §9.3), and the live
- * result list, which follows `ctx.watch` of its query. The read scope is the parent's subtree
- * (`readScope: "parent"`), named by the parent's title.
- */
+/** Stage: where it reads, the editor (not for a viewer), and the live results. */
 function queryFull(strings: ShellStrings): CardView<FullContext<QueryViewData>> {
   return {
     mount(container, first) {
@@ -607,11 +590,7 @@ const queryViews: WordedViews<QueryViewData> = oncePerStrings((strings) => ({
   full: queryFull(strings),
 }));
 
-/**
- * `{ types, where }`, both empty by default (every card of the parent's subtree), with optional
- * sort, group, layout and columns; no children. Registered with the other built-in types; an app
- * booted with `builtInTypes: false` opts in by registering `queryType` itself.
- */
+/** Both lists are empty by default: every card of the parent's subtree. */
 export const queryType: CardTypeDef<QueryViewData> = {
   type: QUERY_TYPE,
   label: "Filtered view",

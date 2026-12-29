@@ -1,14 +1,8 @@
 /**
- * The built-in `shortcuts` type (spec 02-card-types §4, 05-shell §6.2, decisions 204, 220): the
- * keyboard shortcut list as a card, in place of a dialog. One card under the root, which the
- * workspace menu's "Keyboard shortcuts", `?` and Ctrl/Cmd+/ (`ui.shortcuts.open`) focus, creating
- * it first when there is none; Plus never offers it. Its framework-free views read the shell's
- * shortcut rows (`shortcutSections`, the single source) and its full view the device's single-key
- * switch (`ctx.singleKeys`, WCAG 2.1.4), not its data, so its data is `{}`. The tile counts the
- * shortcuts and lists rows with distinct chords, then how many it leaves out; the full view holds
- * the checkbox above the groups, laid out in columns that fill the card's width, and does not
- * scroll on its own (the stage body is the one scroller). Worded by the shell's `strings` (spec
- * 05-shell §1.2), with the platform's modifier names.
+ * The built-in `shortcuts` type (spec 02-card-types §4, 05-shell §6.2): the keyboard shortcut list
+ * as a system card, opened by the workspace menu's "Keyboard shortcuts", `?` and Ctrl/Cmd+/. Its
+ * views read the shell's shortcut rows (`shortcutSections`, the single source) and the device's
+ * single-key switch (`ctx.singleKeys`, WCAG 2.1.4), not its data.
  */
 import {
   type CardView,
@@ -31,10 +25,7 @@ import { drawnView, type NoData, oncePerStrings, systemCard } from "./drawn";
  */
 const TILE_ROWS = 8;
 
-/**
- * The tile's count and "+N more" lines with their gaps (2 × (16 + 8)px), a row (22px) and its gap
- * (4px).
- */
+/** Px heights: the tile's count and "+N more" lines with their gaps, a row and its gap. */
 const TILE_LINES = 48;
 const TILE_ROW = 22;
 const TILE_ROW_GAP = 4;
@@ -53,8 +44,8 @@ function distinctRows(rows: readonly ShortcutRow[], limit: number): readonly Sho
 }
 
 /**
- * A row's chords as separate key caps: chords of one row (`" / "`-joined by `shortcutSections`)
- * get a muted slash between their caps, so "Ctrl+/" and "?" do not read as one cap.
+ * A row's chords as separate key caps, with a muted slash between them, so "Ctrl+/" and "?" do not
+ * read as one cap.
  */
 function keysOf(keys: string): HTMLElement {
   const el = h("span", { class: "flex shrink-0 items-center gap-1" });
@@ -65,10 +56,7 @@ function keysOf(keys: string): HTMLElement {
   return el;
 }
 
-/**
- * Tile body: "N shortcuts", rows with distinct chords (what it does, the chord), as many as the
- * tile's height holds (`ctx.tile`, decision 215), "+N more".
- */
+/** As many rows with distinct chords as the tile's height holds, then "+N more". */
 const shortcutsThumbnail = (strings: ShellStrings) => {
   const limitOf = (ctx: ThumbnailContext) =>
     ctx.tile ? fitCount(ctx.tile.height - TILE_LINES, TILE_ROW, TILE_ROW_GAP) : TILE_ROWS;
@@ -114,7 +102,7 @@ const shortcutsThumbnail = (strings: ShellStrings) => {
   );
 };
 
-/** The groups with their rows, in columns at least 22rem wide that share the card's width. */
+/** In columns at least 22rem wide that share the card's width. */
 function shortcutList(strings: ShellStrings): HTMLElement {
   const list = h("div", {
     "data-shortcuts-list": "",
@@ -150,9 +138,8 @@ function shortcutList(strings: ShellStrings): HTMLElement {
 }
 
 /**
- * Full view: the single-key shortcuts checkbox (absent without `ctx.singleKeys`), then every group
- * with its rows (up to a readable maximum width); labels wrap, chords stay on one line. A refused
- * switch shows the device's setting again.
+ * Full view: the single-key shortcuts checkbox (absent without `ctx.singleKeys`), then every group.
+ * A refused switch shows the device's setting again.
  */
 const shortcutsFull = (strings: ShellStrings): CardView<FullContext<NoData>> => ({
   mount(container, first) {
@@ -200,7 +187,7 @@ const shortcutsViews: WordedViews<NoData> = oncePerStrings((strings) => ({
   full: shortcutsFull(strings),
 }));
 
-/** The number of rows the card lists (the same on every platform); counted once. */
+/** The same on every platform; counted once. */
 let rowCount: number | undefined;
 function shortcutCount(): number {
   rowCount ??= shortcutSections(DEFAULT_SHELL_STRINGS, false).reduce(
@@ -210,7 +197,6 @@ function shortcutCount(): number {
   return rowCount;
 }
 
-/** Its summary is the row count only, with no facts. */
 export const shortcutsType = systemCard(
   { type: SHORTCUTS_TYPE, label: DEFAULT_SHELL_STRINGS.shortcutsTitle, icon: { name: "keyboard" } },
   shortcutsViews,

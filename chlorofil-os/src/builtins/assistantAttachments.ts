@@ -1,4 +1,4 @@
-/** L5 uploads and transcript previews. The loop only sees references (decision 288). */
+/** L5 uploads and transcript previews. The turn loop only sees references. */
 import { formatBytes, isRefusal, type FullContext } from "@/core";
 import { MAX_FILE_PARTS } from "@/core/assistant/limits";
 import type { AssistantBridge } from "@/core/assistant/provider";

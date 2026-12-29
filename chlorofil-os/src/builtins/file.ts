@@ -1,14 +1,8 @@
 /**
- * The built-in `file` type (spec 02-card-types §4, 06-persistence-sync §10, decisions 164, 220): a
- * leaf holding one stored blob and its file name. Made from an upload (`fromFile`: Plus picks and
- * uploads the file, `ui.file.add`), so it is offered only while the backend advertises level L5;
- * without it an existing file card shows the file as unavailable. Copies share the blob; the purge
- * that removes the last card holding it removes the blob (`blobs`). Named after the file. Its
- * framework-free thumbnail (a leaf row embeds it) renders the summary only, "name · size"; in a
- * roomy tile under a file glyph that fills it. The full view (also the Settings view, as a leaf
- * never reaches the stage) previews an image, downloads the file and replaces it, through
- * `ctx.blobs`; it touches no DOM outside its container (spec 03-views §1 rule 8): the picker input
- * and the download link are its own.
+ * The built-in `file` type (spec 02-card-types §4, 06-persistence-sync §10): a leaf holding one
+ * stored blob and its file name. Made from an upload (`fromFile`), so it is offered only while the
+ * backend advertises level L5; without it an existing file card shows the file as unavailable.
+ * Copies share the blob; the purge that removes the last card holding it removes the blob.
  */
 import {
   type CardTypeDef,
@@ -43,15 +37,15 @@ import {
 import { INLINE_ICONS } from "./inlineIcons";
 
 /**
- * The glyph's share of the tile's free side, its bounds in px, and the name line under it (20 +
- * 8px).
+ * The glyph's share of the tile's free side, its bounds in px, and the height of the name line
+ * under it.
  */
 const GLYPH_SHARE = 0.6;
 const GLYPH_MIN = 24;
 const GLYPH_MAX = 160;
 const NAME_LINE = 28;
 
-/** The glyph's px size in `ctx.tile`, or 0 for the one-line form (no tile, or a 1×1). */
+/** The glyph's px size, or 0 for the one-line form (no tile, or a 1×1). */
 function glyphSize(ctx: ThumbnailContext): number {
   const { tile } = ctx;
   if (!tile || !tileHasRoom(tile)) return 0;
@@ -59,16 +53,14 @@ function glyphSize(ctx: ThumbnailContext): number {
   return Math.round(Math.max(GLYPH_MIN, Math.min(GLYPH_MAX, side)));
 }
 
-/** Whether the summary's `mime` fact names an image. */
 function imageMime(ctx: ThumbnailContext): boolean {
   const mime = ctx.summary.facts?.["mime"];
   return typeof mime === "string" && mime.startsWith("image/");
 }
 
 /**
- * Icon and "name · size" from the summary (spec 02-card-types §1.1: no data). In a tile with room
- * (`ctx.tile`, decision 215; not a 1×1) a file glyph (an image's for an image `mime` fact) fills
- * the tile above the name, sized by the tile's box; else one line.
+ * "name · size" from the summary: under a file glyph that fills a tile with room, else in one line
+ * with an icon.
  */
 const fileThumbnail = (): CardView<ThumbnailContext> =>
   drawnView<ThumbnailContext>(
@@ -109,12 +101,9 @@ const fileThumbnail = (): CardView<ThumbnailContext> =>
   );
 
 /**
- * Image preview, Download and Replace (spec 02-card-types §4). Download reads the blob and saves
- * it under the file name through the view's own link; Replace picks a file, uploads it (a file
- * over `limits.maxBlobBytes` is refused before it is sent, the limit worded) and writes the new
- * blob with `ctx.setData`. Without a blob store (no backend, or one without L5) the file shows as
- * unavailable; a viewer (`ctx.readOnly`) gets no Replace. The image's object URL is read through
- * `ctx.blobs` and revoked when the blob changes or the view unmounts.
+ * Image preview, Download and Replace. The picker input and the download link are the view's own,
+ * since it touches no DOM outside its container. The image's object URL is revoked when the blob
+ * changes or the view unmounts.
  */
 const fileFull = (strings: ShellStrings): CardView<FullContext<FileData>> => ({
   mount(container, first) {
@@ -271,11 +260,7 @@ const fileViews: WordedViews<FileData> = oncePerStrings((strings) => {
   return { thumbnail: fileThumbnail(), full, settings: full };
 });
 
-/**
- * `{ blob: BlobInfo, name }`, leaf. Summary "name · size" with facts `{ mime, size }`; its
- * full view (also its Settings view) previews an image and offers Download and Replace; its card
- * menu offers Download (`ui.file.download`, decision 199) while the mount has a blob store.
- */
+/** Its card menu offers Download while the card holds a file. */
 export const fileType: CardTypeDef<FileData> = {
   type: FILE_TYPE,
   label: "File",

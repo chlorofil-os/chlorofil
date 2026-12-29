@@ -1,10 +1,8 @@
 /**
  * The built-in `templates` type (spec 02-card-types §4): one card under the root whose direct
- * children are templates, copied on use (`workspace.template.use`, "New from template ▸" in Plus
- * and the palette). The workspace menu's "Templates" creates it once; Plus never offers it. It
- * moves only among the root's children and is not copied. Its summary carries no facts, so
- * templates leave every rollup; search, the switcher and the Markdown export skip its subtree.
- * Its data may scope templates to a subtree or to parent types (`scopes`, decision 303).
+ * children are templates, copied on use (`workspace.template.use`). It moves only among the root's
+ * children and is not copied. Its summary carries no facts, so templates leave every rollup. Its
+ * data may scope templates (`scopes`).
  */
 import { type CardTypeDef, isPlainObject, isTemplateScopes, TEMPLATES_TYPE } from "@/core";
 import { containerType } from "./types";

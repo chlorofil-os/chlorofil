@@ -1,4 +1,4 @@
-/** What the framework-free built-in views and types of src/builtins share. */
+/** What the framework-free built-in views and types share. */
 import {
   type CardTypeDef,
   type CardView,
@@ -12,16 +12,16 @@ import { h, iconElement } from "@/shell-common/dom";
 import { DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-common/strings";
 import { registerWordedViews, type WordedViews } from "@/shell-common/wordedViews";
 
-/** What a draw made: the element appended to the view's container and what to release with it. */
+/** The element a draw made and what to release with it. */
 interface Drawn {
   readonly el: Element;
   readonly unmount?: () => void;
 }
 
 /**
- * A view whose content `draw` makes again (a fresh element in the container, no wrapper) only
- * when `keyOf` of the context changes, once what the last one held is released; `refresh` brings it
- * up to date otherwise. `draw` returning null shows nothing.
+ * A view whose content `draw` makes again only when `keyOf` of the context changes, once what the
+ * last one held is released; `refresh` brings it up to date otherwise. `draw` returning null shows
+ * nothing.
  */
 export function drawnView<C>(
   keyOf: (ctx: C) => string,
@@ -80,7 +80,6 @@ const TONE: Readonly<Record<SummaryTone, string>> = {
   danger: "bg-destructive/15 text-destructive",
 };
 
-/** A status pill in its summary tone. */
 export function statusPill(label: string, tone: SummaryTone): HTMLElement {
   return h(
     "span",
@@ -90,8 +89,8 @@ export function statusPill(label: string, tone: SummaryTone): HTMLElement {
 }
 
 /**
- * DS §3.8: `icon` in a muted circle (not with `circle` false, a short tile) above the copy (italic
- * for a text); `compact` in a tile, else padded by `padding`.
+ * `icon` in a muted circle (not with `circle` false, a short tile) above the copy; `compact` in a
+ * tile, else padded by `padding`.
  */
 export function iconEmptyState(
   icon: IconRef,
@@ -124,12 +123,12 @@ export function iconEmptyState(
   );
 }
 
-/** The data of a system card: none. */
+/** A system card holds no data. */
 export type NoData = Readonly<Record<string, never>>;
 
 /**
- * A system card, its `views` registered as worded: one per workspace, without data or children, that
- * stays where it is made and is not copied.
+ * A system card: one per workspace, without data or children, that stays where it is made and is
+ * not copied.
  */
 export function systemCard(
   card: Pick<CardTypeDef, "type" | "label" | "icon">,

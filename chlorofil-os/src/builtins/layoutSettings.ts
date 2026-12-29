@@ -1,7 +1,7 @@
 /**
- * The layout settings of a built-in's Settings view (spec 05-shell §4.4): the model of
- * `shell-common/layoutSettings.ts`, redrawn on every update with the focused control and its typed
- * text kept; each change is one `ctx.setData` of `layout` / `layoutOptions`.
+ * The layout settings of a built-in's Settings view (spec 05-shell §4.4), redrawn on every update
+ * with the focused control and its typed text kept; each change is one `ctx.setData` of `layout` /
+ * `layoutOptions`. The model is in shell-common/layoutSettings.ts.
  */
 import type {
   CardLayoutOptions,
@@ -66,10 +66,7 @@ interface LayoutSettingsOptions {
   readonly ownView?: boolean;
 }
 
-/**
- * What the settings remember between redraws: the open custom inputs, the lane problem, the add
- * drafts.
- */
+/** What the settings remember between redraws. */
 interface PickerState {
   readonly custom: Set<SourceSetting>;
   readonly invalid: Set<SourceSetting>;
@@ -79,7 +76,7 @@ interface PickerState {
   focus: string | null;
 }
 
-/** The layout settings drawn into `host`: `render` redraws them from the current `ctx`. */
+/** `render` redraws the settings in `host` from the current `ctx`. */
 export function layoutSettings<D extends LayoutData>(
   host: HTMLElement,
   strings: ShellStrings,
@@ -115,10 +112,8 @@ export function layoutSettings<D extends LayoutData>(
 }
 
 /**
- * The layout picker of a card with its own view of its children (the trash, decision 188): the
- * layout select with `ownView` (that view's name) first, chosen while `layout` is unset and
- * removing `layout` when chosen, then the chosen layout's settings (`layoutSettings`). `render`
- * redraws it from the current `ctx`.
+ * The layout picker of a card with its own view of its children (the trash): `ownView`, that view's
+ * name, comes first and removes `layout` when chosen.
  */
 export function ownViewPicker<D extends LayoutData>(
   strings: ShellStrings,
@@ -153,7 +148,7 @@ export function ownViewPicker<D extends LayoutData>(
   };
 }
 
-/** The labelled select of layout setting `setting`; `focusKey` names it over redraws. */
+/** `focusKey` names the select over redraws. */
 function settingSelect<V extends string>(
   label: string,
   setting: string,
@@ -170,7 +165,7 @@ function settingSelect<V extends string>(
   return h("label", { class: LABEL }, label, selectOf(attrs, options, value, onChange));
 }
 
-/** The settings' elements for `ctx`; `redraw` draws again after a change of local state only. */
+/** `redraw` draws again after a change of local state only. */
 function draw<D extends LayoutData>(
   ctx: FullContext<D>,
   strings: ShellStrings,
@@ -275,9 +270,8 @@ function draw<D extends LayoutData>(
 }
 
 /**
- * A number field of the grid (`GRID_NUMBERS`): empty shows "Default" and removes the key; a value
- * the grid options refuse is marked invalid, its label and range shown in `problem` (a full-width
- * line after the fields), and not written.
+ * A number field of the grid: empty removes the key; a value the grid options refuse is marked
+ * invalid, shown in `problem`, and not written.
  */
 function gridNumberField(
   field: (typeof GRID_NUMBERS)[number],
@@ -317,7 +311,6 @@ function gridNumberField(
   return h("label", { class: LABEL }, strings.layoutGridNumbers[field.key], input);
 }
 
-/** `<optgroup>`s of `groups` appended to `select`. */
 function appendGroups(select: HTMLSelectElement, groups: readonly SourceGroup[]): void {
   for (const g of groups) {
     const group = h("optgroup", { label: g.label });
@@ -326,7 +319,7 @@ function appendGroups(select: HTMLSelectElement, groups: readonly SourceGroup[])
   }
 }
 
-/** A source setting's grouped select (`sourceChoice`) with "Custom…" and its text input. */
+/** A source setting's grouped select with "Custom…" and its text input. */
 function sourceSelect(
   label: string,
   setting: SourceSetting,
@@ -383,9 +376,7 @@ function sourceSelect(
   return wrap;
 }
 
-/**
- * A text input committed (trimmed, when changed) on Enter or blur; a detached input never commits.
- */
+/** Committed (trimmed, when changed) on Enter or blur; a detached input never commits. */
 function commitInput(
   label: string,
   value: string,
@@ -412,7 +403,6 @@ function commitInput(
   return input;
 }
 
-/** A text button (DS §2.9). */
 function textButton(
   label: string,
   attrs: Readonly<Record<string, string | null>>,
@@ -428,7 +418,7 @@ function textButton(
   return button;
 }
 
-/** Move up, move down and remove buttons of entry `at` named `name` of `list`. */
+/** Move up, move down and remove buttons of entry `at` of `list`. */
 function listButtons(
   list: "lane" | "column",
   name: string,
@@ -470,7 +460,6 @@ function listButtons(
   return [up.element, down.element, remove.element];
 }
 
-/** The board's lanes (`laneList`). */
 function laneEditor(
   options: CardLayoutOptions,
   groups: readonly SourceGroup[],
@@ -569,7 +558,7 @@ function laneEditor(
   return fieldset;
 }
 
-/** The table's columns (`columnList`); the title column has no Remove (decision 276). */
+/** The title column has no Remove. */
 function columnEditor(
   options: CardLayoutOptions,
   groups: readonly SourceGroup[],

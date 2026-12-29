@@ -1,15 +1,7 @@
 /**
- * The built-in `debug` type (spec 02-card-types §4, 05-shell §5.2, decisions 216, 220): this
- * device's debug modes (`DEBUG_MODES`) and a command runner as a system card, on the pattern of the
- * shortcuts card (decision 204). One card under the root, which the workspace menu's "Debug"
- * (`ui.debug.open`) focuses, creating it first when there is none; Plus and the query type picker
- * never offer it. Its full view reads the device's switches (`ctx.debug`), not its data, so its
- * data is `{}`. The tile counts the modes the device offers (a thumbnail gets no `ctx.debug`, so
- * it cannot say which are on); the full view holds a checkbox per mode (calling `ui.debug.set`)
- * with the line saying what it draws, then the command runner: a command of the registry callable
- * as the user (`ctx.debug.tools`), its arguments as a JSON object prefilled from its input schema,
- * Run (`ctx.debug.run`, caller `ui`) and the result. Framework-free, worded by the shell's
- * `strings` (spec 05-shell §1.2).
+ * The built-in `debug` type (spec 02-card-types §4, 05-shell §5.2): this device's debug modes and a
+ * command runner as a system card, opened by the workspace menu's "Debug". Its full view reads the
+ * device's switches (`ctx.debug`), not its data.
  */
 import {
   type CardView,
@@ -32,7 +24,10 @@ import { counted, DEFAULT_SHELL_STRINGS, type ShellStrings } from "@/shell-commo
 import type { WordedViews } from "@/shell-common/wordedViews";
 import { drawnView, type NoData, oncePerStrings, systemCard } from "./drawn";
 
-/** Tile body: how many debug modes the device offers ("2 debug modes available"). */
+/**
+ * How many debug modes the device offers; a thumbnail gets no `ctx.debug`, so it cannot say which
+ * are on.
+ */
 const debugThumbnail = (strings: ShellStrings) =>
   drawnView<ThumbnailContext>(
     () => "",
@@ -78,17 +73,16 @@ function exampleOf(schema: unknown): JsonValue {
   return out;
 }
 
-/** The arguments text a command starts with: its required properties, indented. */
+/** The arguments a command starts with: its required properties. */
 const argsTextOf = (tool: ToolDescriptor | undefined): string =>
   JSON.stringify(tool ? exampleOf(tool.inputSchema) : {}, null, 2);
 
-/** What the runner shows after a run. */
 interface RunOutcome {
   readonly ok: boolean;
   readonly text: string;
 }
 
-/** A run's result as the runner shows it: the structured content, else the text content. */
+/** The structured content, else the text content. */
 function outcomeOf(result: ToolResult | Refusal): RunOutcome {
   if (isRefusal(result)) return { ok: false, text: `${result.code}: ${result.reason}` };
   const text =
@@ -100,14 +94,12 @@ function outcomeOf(result: ToolResult | Refusal): RunOutcome {
 
 let runnerIds = 0;
 
-/** The registry's tools as the runner lists them, by name. */
 const sortedTools = (debug: DebugSwitch): readonly ToolDescriptor[] =>
   [...debug.tools()].sort((a, b) => a.name.localeCompare(b.name));
 
 /**
- * The command runner of the debug card's full view: `refresh` takes the next `ctx.debug` (its
- * tools listed again, the chosen command kept while it is still there); `dispose` drops a run
- * still in flight.
+ * `refresh` lists the tools of the next `ctx.debug` again and keeps the chosen command while it is
+ * still there; `dispose` drops a run still in flight.
  */
 function commandRunner(
   first: DebugSwitch,
@@ -254,9 +246,6 @@ function commandRunner(
   };
 }
 
-/**
- * The full view's content while `ctx.debug` is there: its root, the mode checkboxes, the runner.
- */
 interface DrawnDebug {
   readonly el: HTMLElement;
   readonly boxes: ReadonlyMap<string, HTMLInputElement>;
@@ -264,8 +253,8 @@ interface DrawnDebug {
 }
 
 /**
- * Full view: a checkbox per debug mode with its hint, then the command runner; nothing without
- * `ctx.debug`. A refused switch shows the device's setting again.
+ * Full view: a checkbox per debug mode, then the command runner. A refused switch shows the
+ * device's setting again.
  */
 const debugFull = (strings: ShellStrings): CardView<FullContext<NoData>> => ({
   mount(container, first) {
@@ -339,7 +328,6 @@ const debugViews: WordedViews<NoData> = oncePerStrings((strings) => ({
   full: debugFull(strings),
 }));
 
-/** Its summary is the number of debug modes, with no facts. */
 export const debugType = systemCard(
   { type: DEBUG_TYPE, label: DEFAULT_SHELL_STRINGS.debugTitle, icon: { name: "bug" } },
   debugViews,

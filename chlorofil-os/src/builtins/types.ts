@@ -1,6 +1,6 @@
 /**
- * The built-in `container` and `note` types (spec 02-card-types §4): the shared view-less definitions
- * (shell-common/containerData.ts, shell-common/noteData.ts) with DOM views for every shell.
+ * The built-in `container` and `note` types (spec 02-card-types §4): the shared view-less
+ * definitions with DOM views for every shell.
  */
 import {
   CHILD_PREVIEWS,
@@ -37,13 +37,12 @@ import { drawnView, iconEmptyState, oncePerStrings } from "./drawn";
 import { BUILTIN_ICONS } from "./icons";
 import { layoutSettings } from "./layoutSettings";
 
-/** A thumbnail line of note text (`leading-5`). */
+/** Px height of a thumbnail line of note text. */
 const NOTE_LINE = 20;
 
 /**
- * Thumbnail body: the shell's child icons (as many as fit `ctx.tile`), then the rollup line ("3
- * cards"), or the compact empty state. A short tile (a 1×1) drops the line and the empty state's
- * circle.
+ * Thumbnail body: the shell's child icons, then the rollup line ("3 cards"), or the compact empty
+ * state. A short tile (a 1×1) drops the line and the empty state's circle.
  */
 const containerThumbnail = (strings: ShellStrings) =>
   drawnView<ThumbnailContext>(
@@ -79,18 +78,15 @@ const containerThumbnail = (strings: ShellStrings) =>
     },
   );
 
-/**
- * The layout spec of the container's full view (decision 154): its data's layout, grid by default.
- */
 function layoutOf(data: ContainerData): LayoutSpec {
   const options = data.layoutOptions;
   return { source: "children", layout: data.layout ?? "grid", ...(options ? { options } : {}) };
 }
 
 /**
- * What remounts the container's layout: its spec, without a `tabs` layout's `active` (spec 03-views
- * §3.1) or a `canvas` layout's `positions` (decision 256), which their renderers read from the card
- * itself, so activating a tab or moving a tile keeps the layout and the focus in it.
+ * What remounts the container's layout: its spec, without a `tabs` layout's `active` or a `canvas`
+ * layout's `positions`, which their renderers read from the card itself, so activating a tab or
+ * moving a tile keeps the layout and the focus in it.
  */
 function layoutKey(data: ContainerData): string {
   const spec = layoutOf(data);
@@ -100,10 +96,7 @@ function layoutKey(data: ContainerData): string {
   return JSON.stringify(Object.keys(options).length > 0 ? { ...bare, options } : bare);
 }
 
-/**
- * Full view: the shell's layout of the children (spec 03-views §3), or the empty state (the root's
- * own copy) under which the shell renders the recommended actions.
- */
+/** Full view: the shell's layout of the children, or the empty state (the root's own copy). */
 const containerFull = (strings: ShellStrings) =>
   drawnView<FullContext<ContainerData>>(
     (ctx) => (ctx.meta.childCount > 0 ? layoutKey(ctx.data) : ""),
@@ -125,10 +118,8 @@ const containerFull = (strings: ShellStrings) =>
   );
 
 /**
- * Settings view (spec 05-shell §4.4, decisions 172, 202): the layout picker, not for a viewer. The
- * layout and its settings (`layoutSettings`: the sources a board, calendar or timeline reads, the
- * drop action, a board's lanes, a table's columns); then the thumbnail's "Tile preview" (decision
- * 189: Icons, the default, removes `preview`). Each change is one `ctx.setData`.
+ * Settings view (spec 05-shell §4.4): the layout picker and its settings, then the thumbnail's
+ * "Tile preview"; hidden for a viewer. Icons is the default preview and removes `preview`.
  */
 const containerSettings = (strings: ShellStrings): CardView<FullContext<ContainerData>> => ({
   mount(container, first) {
@@ -177,20 +168,18 @@ const containerSettings = (strings: ShellStrings): CardView<FullContext<Containe
   },
 });
 
-/** The container views worded by `strings`; the same object per strings object, which `dock` shares. */
+/** `dock` shares them. */
 export const containerViews: WordedViews<ContainerData> = oncePerStrings((strings) => ({
   thumbnail: containerThumbnail(strings),
   full: containerFull(strings),
   settings: containerSettings(strings),
 }));
 
-/** The built-in `container` with vanilla DOM views (decision 177). */
 export const containerType: CardTypeDef<ContainerData> = {
   ...containerDefinition,
   views: containerViews(DEFAULT_SHELL_STRINGS),
 };
 
-/** The note thumbnail: the summary (the first 140 characters), or the empty note's wording. */
 function noteThumbnail(strings: ShellStrings): CardView<ThumbnailContext> {
   const linesOf = (ctx: ThumbnailContext) =>
     ctx.tile ? fitCount(ctx.tile.height, NOTE_LINE) : undefined;
@@ -219,8 +208,8 @@ function noteThumbnail(strings: ShellStrings): CardView<ThumbnailContext> {
 }
 
 /**
- * The rich text's preview (spec 03-views §1.6, decision 168): text runs, and each reference token a
- * frame `ctx.renderTile` fills with the target's live icon and title.
+ * The rich text's preview (spec 03-views §1.6): text runs, and for each reference token a frame
+ * `ctx.renderTile` fills with the target's live icon and title.
  */
 function richPreview(ctx: FullContext<NoteData>, text: RichText): Disposable & { el: HTMLElement } {
   const tiles: Disposable[] = [];
@@ -247,9 +236,8 @@ function richPreview(ctx: FullContext<NoteData>, text: RichText): Disposable & {
 }
 
 /**
- * The note's full view: a textarea saving every input through `ctx.setData` (plan decision 71),
- * tokens written `[[<card id>]]`. While it has focus the typed text wins; otherwise a new
- * `ctx.data` replaces what is shown. Read-only on a card the caller may only view. Escape in the
+ * The note's full view: a textarea saving every input, tokens written `[[<card id>]]`. While it has
+ * focus the typed text wins; otherwise a new `ctx.data` replaces what is shown. Escape in the
  * textarea leaves it for the view's wrapper, consumed, so the next Escape reaches the shell.
  */
 function noteFull(strings: ShellStrings): CardView<FullContext<NoteData>> {
@@ -317,7 +305,6 @@ const noteViews: WordedViews<NoteData> = oncePerStrings((strings) => ({
   full: noteFull(strings),
 }));
 
-/** The built-in `note` with vanilla DOM views (decision 177). */
 export const noteType: CardTypeDef<NoteData> = {
   ...noteDefinition,
   views: noteViews(DEFAULT_SHELL_STRINGS),

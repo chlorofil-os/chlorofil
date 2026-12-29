@@ -1,14 +1,7 @@
 /**
- * The built-in `activity` type (spec 02-card-types §4, 05-shell §5.2, decisions 187, 220): the
- * workspace's recent changes as a card, in place of a dialog. One card under the root, which the
- * workspace menu's "Activity" (`ui.activity.open`) focuses, creating it first when there is none;
- * Plus never offers it. Its framework-free views read the shell's feed (`ctx.activity`: this
- * device's audit log, or the backend's with `features.activity`), not its data, so its data is
- * `{}` and its summary carries no facts; both re-read the feed whenever it may have changed. The
- * tile counts the recent changes and names the newest; the full view lists the newest 50 as the
- * trash lists its items (DS §3.11 rows): what happened, when and who, the cards touched as links
- * that open them (plain text for a card gone since), and Undo on the entry `workspace.undo` would
- * reverse now. Worded by the shell's `strings` (spec 05-shell §1.2).
+ * The built-in `activity` type (spec 02-card-types §4, 05-shell §5.2): the workspace's recent
+ * changes as a system card, opened by the workspace menu's "Activity". Its views read the shell's
+ * feed (`ctx.activity`), not its data, and read it again whenever it may have changed.
  */
 import {
   ACTIVITY_TYPE,
@@ -31,15 +24,14 @@ import type { WordedViews } from "@/shell-common/wordedViews";
 import { iconEmptyState, type NoData, oncePerStrings, systemCard } from "./drawn";
 import { INLINE_ICONS } from "./inlineIcons";
 
-/** The tile's count line (20px and a 4px gap) and an entry's two lines (20 + 16px, 4px apart). */
+/** Px heights: the tile's count line with its gap, and an entry's two lines. */
 const ACTIVITY_COUNT = 24;
 const ACTIVITY_ENTRY = 36;
 const ACTIVITY_GAP = 4;
 
 /**
  * The feed's newest entries for a mount: `onEntries` with each read, re-read on every change the
- * feed reports; `follow` takes the context's feed (subscribing again when it is another one),
- * `stop` ends it.
+ * feed reports; `follow` subscribes again when the feed is another one.
  */
 function feedReader(onEntries: (entries: readonly ActivityEntry[]) => void): {
   follow: (feed: ActivityFeed | undefined) => void;
@@ -73,15 +65,14 @@ function feedReader(onEntries: (entries: readonly ActivityEntry[]) => void): {
   };
 }
 
-/** "<time> · <who>" of an entry: the actor's name, else its kind's word ("You" for the user). */
+/** "<time> · <who>" of an entry: the actor's name, else its kind's word. */
 function whenWho(strings: ShellStrings, entry: ActivityEntry): string {
   return `${localDateTime(entry.at)} · ${entry.actor.name ?? strings.activityActors[entry.actor.kind]}`;
 }
 
 /**
- * Tile body: "N recent changes", then the newest entries that fit the tile's height (`ctx.tile`,
- * decision 215; without one, the newest), each its text and "<time> · <who>"; or the empty copy.
- * Nothing until the first read.
+ * Tile body: the count, then as many of the newest entries as fit (without a tile, the newest);
+ * nothing until the first read.
  */
 const activityThumbnail = (strings: ShellStrings): CardView<ThumbnailContext> => ({
   mount(container, first) {
@@ -164,9 +155,8 @@ interface Row {
 }
 
 /**
- * One change: the icon of the first card it touched (the history icon when that card is gone),
- * what happened, "<time> · <who>", the cards as links (a card that is missing or not readable is
- * plain text), and Undo while `workspace.undo` would reverse it.
+ * One change. The icon is the first touched card's (the history icon when that card is gone); a
+ * card that is missing or not readable is plain text, not a link.
  */
 function activityRow(
   ctx: FullContext,
@@ -240,8 +230,8 @@ function rowKey(ctx: FullContext, strings: ShellStrings, entry: ActivityEntry): 
 }
 
 /**
- * Full view: the newest changes as rows (the trash's row style), or the empty state; nothing until
- * the first read. A refused Undo shows its reason above the list.
+ * Full view: the newest changes as rows; nothing until the first read. A refused Undo shows its
+ * reason above the list.
  */
 const activityFull = (strings: ShellStrings): CardView<FullContext<NoData>> => ({
   mount(container, first) {

@@ -1,9 +1,6 @@
 /**
  * The built-in `app` type (spec 02-card-types §4, §5.1): an iframe app card for an existing web
- * tool (`src`) or a small inline HTML app (`html`), with the domains it may reach, its persisted
- * `state` and the `summary` it supplies. Pure part: summary and the `card.app.*` actions (data
- * checks in appData.ts); the views are framework-free DOM (decision 220), lazy (appView.ts,
- * core/browser/appHost.ts).
+ * tool (`src`) or a small inline HTML app (`html`). Pure part; the views are lazy.
  */
 import {
   type AppSource,
@@ -19,12 +16,9 @@ import { oncePerStrings } from "./drawn";
 import { type AppCardData, isAppCardData, sourceLabel } from "./appData";
 import { numberedTitle } from "@/shell-common/numberedTitle";
 
-/**
- * The full and Settings views and the host, in one chunk loaded on the first mount of an app card.
- */
+/** One chunk, loaded on the first mount of an app card. */
 const appChunk = () => import("./appView");
 
-/** The app views worded by `strings` (the host picks them), all three lazy. */
 export const appViews: WordedViews<AppCardData> = oncePerStrings((strings) => ({
   thumbnail: () => import("@/core/browser/appHost").then((m) => m.appThumbnail),
   full: () => appChunk().then(({ appFull }) => appFull(strings)),
@@ -34,10 +28,8 @@ export const appViews: WordedViews<AppCardData> = oncePerStrings((strings) => ({
 const DOMAINS = { type: "array", maxItems: 20, items: { type: "string", maxLength: 200 } } as const;
 
 /**
- * The `app` type: a card without a source asks for a URL in its full view ("Add app…"); its
- * Settings view takes a URL or a pasted document (spec 02-card-types §5.1). Its summary text is the
- * app's text followed by the source host, both on the thumbnail (spec 02-card-types §5.5).
- * `setSource` is not exposed to the app's own frame (spec 07-commands §5).
+ * The summary text is the app's own followed by the source host. `setSource` is not exposed to the
+ * app's own frame.
  */
 export const appType: CardTypeDef<AppCardData> = {
   type: "app",

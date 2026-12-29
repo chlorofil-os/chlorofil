@@ -1,13 +1,7 @@
 /**
- * What a native shell package exports for a host besides its mount (decision 282; spec
- * 09-architecture §7), the names `@chlorofil-os/react` exports: the localStorage factories for a
- * fixed directory's storage under an app's own keys, the workspace directories for `directory`, the
- * built-in type definitions an app with `builtInTypes: false` registers itself (`dockType` too,
- * which the dock needs; decision 285), the type ids of the built-ins core does not name, the mount
- * and shell option types, what a view needs for the shell prompts, page holds and tooltips
- * (decision 195), and the stage heading's id with `focusStageHeading` for app code that moves
- * focus the way the shell does (decision 285). Every native mount module
- * (`shells/<framework>/mount.ts`) re-exports this module.
+ * What a native shell package exports for a host besides its mount (spec 09-architecture §7), the
+ * names `@chlorofil-os/react` exports. Every native mount module (`shells/<framework>/mount.ts`)
+ * re-exports this module.
  */
 export {
   type AuditStorage,

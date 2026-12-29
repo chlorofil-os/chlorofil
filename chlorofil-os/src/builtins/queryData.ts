@@ -1,7 +1,6 @@
 /**
- * The built-in `query` type's data (spec 02-card-types §4, 04-facts-query §3, §5, decisions 141,
- * 149): the card types and filters of a query view, nothing domain-specific. Filters compare any
- * JSON on a summary fact or a meta field. Pure, no views.
+ * The built-in `query` type's data (spec 04-facts-query §3, §5), nothing domain-specific. Pure, no
+ * views.
  */
 import {
   type CardLayoutOptions,
@@ -20,13 +19,13 @@ import {
 } from "@/core";
 
 /**
- * A saved view (spec 04-facts-query §5, decision 155): the types and filters it matches, its sort
- * and group, the layout its matches show in (default `list`) and the table's columns.
+ * A saved view: what it matches, its sort and group, the layout its matches show in (default
+ * `list`) and the table's columns.
  */
 export interface QueryViewData {
-  /** Card types to list; empty = any type. */
+  /** Empty = any type. */
   readonly types: readonly string[];
-  /** Filters that must all hold. */
+  /** All must hold. */
   readonly where: readonly Filter[];
   readonly sort?: readonly SortKey[];
   readonly group?: FieldRef;
@@ -35,7 +34,6 @@ export interface QueryViewData {
   readonly columns?: readonly FieldRef[];
 }
 
-/** The keys a saved view's data may hold. */
 const KEYS = new Set(["types", "where", "sort", "group", "layout", "columns"]);
 
 export const QUERY_TYPE = "query";
@@ -43,7 +41,6 @@ export const QUERY_TYPE = "query";
 /** Results a query view lists. */
 const QUERY_VIEW_LIMIT = 100;
 
-/** The sign or word a filter shows, by operator. */
 export const OP_SIGNS: Readonly<Record<FilterOp, string>> = {
   eq: "=",
   ne: "≠",
@@ -75,7 +72,6 @@ export function isQueryViewData(data: unknown): data is QueryViewData {
   );
 }
 
-/** The query a view with `data` runs: its types, filters and sort, at most `QUERY_VIEW_LIMIT`. */
 export function queryOf(data: QueryViewData): CardQuery {
   return {
     ...(data.types.length > 0 ? { types: data.types } : {}),
@@ -85,7 +81,7 @@ export function queryOf(data: QueryViewData): CardQuery {
   };
 }
 
-/** The query whose matches the summary counts for the badge (decision 155): up to 500. */
+/** The query whose matches the summary counts for the badge. */
 export function countQueryOf(data: QueryViewData): CardQuery {
   return {
     ...(data.types.length > 0 ? { types: data.types } : {}),
@@ -94,10 +90,7 @@ export function countQueryOf(data: QueryViewData): CardQuery {
   };
 }
 
-/**
- * The layout a saved view mounts (spec 03-views §3, 04-facts-query §5): its query as the source,
- * its layout (default `list`), sort, group and columns.
- */
+/** The layout a saved view mounts, its query as the source. */
 export function layoutOf(data: QueryViewData): LayoutSpec {
   const options: CardLayoutOptions = {
     ...(data.group ? { group: data.group } : {}),
@@ -110,12 +103,12 @@ export function layoutOf(data: QueryViewData): LayoutSpec {
   };
 }
 
-/** A field's name: the fact key, or the meta field's. */
+/** The fact key, or the meta field's name. */
 export function fieldText(field: FieldRef): string {
   return "fact" in field ? field.fact : field.meta;
 }
 
-/** An operand as shown: numbers, booleans and null plain, strings quoted, the rest as JSON. */
+/** Numbers, booleans and null plain, the rest as JSON (strings quoted). */
 function operandText(value: JsonValue): string {
   return typeof value === "number" || typeof value === "boolean" || value === null
     ? String(value)
@@ -129,14 +122,14 @@ export function filterText(filter: Filter): string {
   return `${field} ${OP_SIGNS[filter.op]} ${operandText(filter.value)}`;
 }
 
-/** The filters in words, for the summary and `describe`: "task · tasks.open > 0". */
+/** For the summary and `describe`: "task · tasks.open > 0". */
 export function queryText(data: QueryViewData): string {
   return [...data.types, ...data.where.map(filterText)].join(" · ");
 }
 
 /**
- * One typed operand: `true` / `false` / `null`, a number, else the text as a string (quotes
- * around it are dropped). Undefined for blank text.
+ * One typed operand: `true` / `false` / `null`, a number, else the text as a string (quotes around
+ * it are dropped). Undefined for blank text.
  */
 function scalar(text: string): JsonValue | undefined {
   const t = text.trim();
@@ -147,10 +140,7 @@ function scalar(text: string): JsonValue | undefined {
   return /^".*"$/.test(t) ? t.slice(1, -1) : t;
 }
 
-/**
- * The filter the editor's inputs make, or undefined while they make none: `in` takes a
- * comma-separated list, `exists` no operand, `lt` / `lte` / `gt` / `gte` a number or a string.
- */
+/** The filter the editor's inputs make, or undefined while they make none. */
 export function filterFrom(field: FieldRef, op: FilterOp, text: string): Filter | undefined {
   if (op === "exists") return { ...field, op };
   if (op === "in") {

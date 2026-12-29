@@ -1,6 +1,5 @@
 /**
- * The assistant card's full view (spec 08-assistant §1), framework-free DOM (decision 220), loaded
- * as a lazy chunk with the turn loop (assistant.ts `assistantViews`).
+ * The assistant card's full view (spec 08-assistant §1), loaded as a lazy chunk with the turn loop.
  */
 import {
   type CardId,
@@ -48,7 +47,7 @@ import { messageBlobs } from "@/core/assistant/parts";
 import { composer, composerButton, type Draft } from "./assistantComposer";
 import { assistantText, cardLinkId } from "./assistantText";
 
-/** The icons the view draws, as inline lucide SVG bodies (ISC licence). */
+/** Inline lucide SVG bodies (ISC licence). */
 const ICONS = {
   send: {
     svg: '<path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/>',
@@ -78,10 +77,10 @@ function maxResultChars(options: AssistantOptions | undefined): { maxResultChars
 }
 
 /**
- * One session per assistant card for the page (spec 08-assistant §1), kept per bridge: a turn goes
- * on while the card's view is unmounted (zoomed away, undocked), and its result is saved to the
- * card. A holder is disposed and dropped once its card is gone from the workspace (deleted for
- * good, replaced by an import); the bridge's map goes with its last holder.
+ * One session per assistant card for the page, kept per bridge: a turn goes on while the card's
+ * view is unmounted (zoomed away, undocked), and its result is saved to the card. A holder is
+ * disposed and dropped once its card is gone from the workspace; the bridge's map goes with its
+ * last holder.
  */
 const sessions = new WeakMap<AssistantBridge, Map<CardId, Holder>>();
 
@@ -152,7 +151,6 @@ function holderFor(bridge: AssistantBridge, cardId: CardId): Holder {
   return holder;
 }
 
-/** The resolved provider of the mount option of `source`, looked up once a page. */
 function providerOf(source: AssistantSource): Promise<ModelProvider | null> {
   let found = providers.get(source);
   if (!found) {
@@ -165,7 +163,7 @@ function providerOf(source: AssistantSource): Promise<ModelProvider | null> {
 /** Ends of sentences, for the live region's sentence-sized chunks. */
 const SENTENCE_END = /[.!?\n][^.!?\n]*$/;
 
-/** The status words of a tool row; a row left running by an earlier page reads as stopped. */
+/** A row left running by an earlier page reads as stopped. */
 function statusText(strings: ShellStrings, row: ToolRow, running: boolean): string {
   if (row.undone) return strings.assistantUndone;
   switch (row.status) {
@@ -182,7 +180,6 @@ function statusText(strings: ShellStrings, row: ToolRow, running: boolean): stri
   }
 }
 
-/** The words of a turn notice. */
 function noticeText(strings: ShellStrings, item: Extract<TranscriptItem, { kind: "notice" }>) {
   switch (item.notice) {
     case "budget":
@@ -208,7 +205,6 @@ const MAX_ROWS = 8;
 
 let ids = 0;
 
-/** A fresh element id for the composer's label and hint. */
 function freshId(name: string): string {
   ids += 1;
   return `chlorofil-assistant-${name}-${ids}`;
@@ -225,10 +221,7 @@ interface EntryInput {
   readonly onOpenCard: (id: CardId) => void;
 }
 
-/**
- * A tool row's target title now (the recorded one once the card is gone), whether the target can
- * be opened (live, not in a bin) and whether the row offers Undo.
- */
+/** `target` is the title now (the recorded one once the card is gone). */
 function toolView(
   input: EntryInput,
   item: ToolRow,
@@ -242,10 +235,8 @@ function toolView(
 }
 
 /**
- * A transcript entry. A user message is a primary-coloured bubble at the end of the line, the
- * assistant's text plain on the card. A tool row names its target by the card's title now, a
- * button that opens the card while it is live and out of the bin; its Undo is hidden while a turn runs, whose next save would overwrite the row's "Undone". The
- * answer to the bulk confirmation reads as a notice.
+ * A transcript entry. A tool row's Undo is hidden while a turn runs, whose next save would
+ * overwrite the row's "Undone".
  */
 function entry(input: EntryInput): HTMLLIElement {
   const { item, strings } = input;
@@ -351,24 +342,15 @@ function entry(input: EntryInput): HTMLLIElement {
   }
 }
 
-/** Whether two entry signatures are the same, element by element. */
 const sameSignature = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((value, i) => value === b[i]);
 
 /**
- * The conversation of an assistant card whose `ctx` has the shell's channel: the conversation
- * (messages, tool-call rows with Undo, turn notices), the input, and Send or Stop. It works on the
- * card's parent subtree; the conversation is the card's data, shown ahead of the save while a turn
- * runs. The provider comes from the mount option (`providerFor`), or the dev stub while one is
- * set; tool calls run through the registry (core/assistant/loop.ts), the bulk confirmation and
- * link opening through `registry.confirm`. Read-only (viewer role, a card in trash) or without a
- * provider, the input is disabled, Send with it; without a provider a line above it says why.
- * While a turn runs: "Thinking… {n}s" whenever no text is streaming, a labelled Stop (Escape in
- * the input too), and Enter keeps the draft. The input grows to 8 rows and keeps focus after Send
- * and Stop. The transcript keeps to its bottom as items, the Thinking row or the line above the
- * input come and go. The session's values are drawn once per animation frame (the latest wins),
- * tool rows again after every audited tool call and workspace change. Streamed text is announced
- * politely in sentence-sized chunks, the rest once the turn is over.
+ * The conversation, the input, and Send or Stop. The conversation is the card's data, shown ahead
+ * of the save while a turn runs. The input is disabled for a viewer, a card in a bin and without a
+ * provider, when a line above it says why. While a turn runs, Enter keeps the draft and Escape
+ * stops. The session's values are drawn at most once per animation frame (the latest wins).
+ * Streamed text is announced politely in sentence-sized chunks, the rest once the turn is over.
  */
 function conversationView(
   container: HTMLElement,
@@ -811,11 +793,7 @@ function unavailableView(
   return { update: () => undefined, unmount: () => p.remove() };
 }
 
-/**
- * The assistant card's full view worded by `strings`: the conversation (`conversationView`), or a
- * line saying the assistant is unavailable while `ctx.assistant` is absent; drawn again when that
- * channel changes.
- */
+/** Drawn again when `ctx.assistant` changes. */
 export function assistantFull(strings: ShellStrings): CardView<FullContext<Conversation>> {
   const open = (container: HTMLElement, ctx: FullContext<Conversation>) =>
     ctx.assistant
