@@ -37,7 +37,6 @@ export const SUITE_SECONDS = {
   "tool-registry-criteria": 33,
   "packaging-criteria": 53,
   "web-components-criteria": 20,
-  "web-components-parity-a-criteria": 20,
   "web-components-parity-b-criteria": 39,
   "framework-counters-criteria": 29,
   "assistant-dock-criteria": 52,

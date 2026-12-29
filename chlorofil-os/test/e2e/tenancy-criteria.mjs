@@ -18,7 +18,8 @@
  * switch a server notice keeps its card. On all six framework shells: T10 a refused tenant switch
  * or role change puts the select back; T11 the Members tab appears in a dialog opened before the
  * backend answered; T12 an open rename field survives a list change; T13 the New workspace form's
- * root type select (`?rootTypes=`); T14 the empty state says why the last workspace is gone.
+ * root type select (`?rootTypes=`); T14 the empty state says why the last workspace is gone. T15,
+ * without a backend: no tenant chrome at all.
  * Usage: npm run test:e2e -- tenancy-criteria   (env: ONLY=T1,T2,..., E2E_SHELL, DEBUG=1)
  */
 import { spawn } from "node:child_process";
@@ -636,6 +637,26 @@ for (const host of HOSTS) {
       notifying.stop();
     }
   }
+}
+
+for (const host of want("T15") ? HOSTS : []) {
+  const { context, page } = await openPage(BASE_URL + host.path);
+  await openMenu(page);
+  const group =
+    (await page.locator('[data-menu-item][data-label="Local"]').count()) +
+    (await page.getByText("Tenants ·").count());
+  await escape(page);
+  const dialog = await openManage(page);
+  await dialog.locator("[data-workspace-row]").first().waitFor({ timeout: 5000 });
+  const chrome = await dialog
+    .locator("[data-workspaces-tab], [data-tenant-picker], [data-empty-tenant]")
+    .count();
+  R.record(
+    `${host.id} T15 locally (one tenant, no L4) the workspace menu has no Tenants group and Manage workspaces no tenant picker, no Members tab, no empty state (decisions 317–319)`,
+    group === 0 && chrome === 0,
+    J({ group, chrome }),
+  );
+  await context.close();
 }
 
 for (const host of shellHosts(["react", "wc", "vue", "svelte", "solid", "lit"])) {

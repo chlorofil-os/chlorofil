@@ -11,8 +11,8 @@
  * E2E_SHELL=<name>[,<name>…] names the shell host pages (hosts.mjs, spec 10-shell-conformance §1;
  * `react`, `wc`, `vue`, `svelte`, `solid`, `lit`, the `wc-<framework>` wrappers) the shell-generic
  * suites (`SHELL_SUITES`) run on; a name that is not registered fails the run here. Unset, each
- * keeps its hosts: `react` and `wc` for the suites with checks in both shells (`shellHosts()`),
- * `react` for the others (`suiteShell()` in lib.mjs). In such a suite the checks written for `wc`
+ * keeps its hosts: `react` and `wc` (on CI `react`) for the suites with checks in both shells
+ * (`shellHosts()`), `react` for the others (`suiteShell()` in lib.mjs). In such a suite the checks written for `wc`
  * only run when `wc` is named, and the React checks (`react`) on every other named host; checks
  * on a production build of the React app (variants, backend-dev, Rose) stay on it.
  *

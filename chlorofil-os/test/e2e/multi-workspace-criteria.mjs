@@ -13,9 +13,7 @@
  * menu's size (decision 144); U2 that both shells draw the workspace menu and the dialog alike
  * (shell-common's model and classes): icons, Ctrl hints, the status line, checks at the right end,
  * the same width; trash icon Delete, untruncated names, "New workspace…" with its icon, a `primary`
- * Add. U3 runs on every host `E2E_SHELL` names (default `react` and `wc`; the other checks stay on
- * those two): locally no tenant chrome, no Members tab, no empty state (decisions 317–319); the
- * backend side is tenancy-criteria.
+ * Add. Both shells run in one process; the tenant chrome is tenancy-criteria's.
  * Usage: npm run test:e2e -- multi-workspace-criteria   (env: ONLY=E1,E2,..., DEBUG=1)
  */
 import { spawn } from "node:child_process";
@@ -36,7 +34,7 @@ import {
   freePort,
   serveBuild,
 } from "./lib.mjs";
-import { hostPage, shellHosts } from "./hosts.mjs";
+import { hostPage } from "./hosts.mjs";
 
 const R = createReporter("multi-workspace-criteria");
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
@@ -846,17 +844,16 @@ await criterion("U1", async () => {
 const MENU_SHAPE = (m) => {
   const items = [...m.querySelectorAll('[role^="menuitem"]')];
   const label = (i) => i.dataset.label ?? i.textContent.trim();
-  const checked = items.find((i) => i.getAttribute("aria-checked") === "true");
-  const checkRight = (() => {
-    if (!checked) return false;
-    const text = [...checked.children].find((c) => c.textContent.trim() === label(checked));
-    const last = checked.lastElementChild;
+  const checked = items.filter((i) => i.getAttribute("aria-checked") === "true");
+  const checkRight = checked.map((i) => {
+    const text = [...i.children].find((c) => c.textContent.trim() === label(i));
+    const last = i.lastElementChild;
     return (
       !!text &&
       last?.tagName.toLowerCase() === "svg" &&
       last.getBoundingClientRect().left >= text.getBoundingClientRect().right
     );
-  })();
+  });
   const status = m.getRootNode().getElementById(m.getAttribute("aria-describedby") ?? "");
   return {
     width: m.offsetWidth,
@@ -934,7 +931,8 @@ await criterion("U2", async () => {
       m.icons.length === m.labels.length - 4 &&
         m.hints.join("|") ===
           "Jump to card…=Ctrl K|Show navigation panel=Ctrl \\|Keyboard shortcuts=Ctrl /" &&
-        m.checkRight &&
+        m.checkRight.length === 3 &&
+        m.checkRight.every(Boolean) &&
         m.status === "Saved" &&
         m.statusSpans &&
         d.rows === 2 &&
@@ -1163,32 +1161,6 @@ await criterion("E13", async () => {
   } finally {
     fake.kill("SIGTERM");
     app.close();
-  }
-});
-
-await criterion("U3", async () => {
-  for (const host of shellHosts()) {
-    const url = host.id === "react" ? MULTI : `${BASE_URL}${host.path}`;
-    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-    const page = await context.newPage();
-    captureConsole(page, log);
-    await page.goto(url, { waitUntil: "load" });
-    await settleStage(page);
-    await page.getByRole("button", { name: "Workspace menu", exact: true }).first().click();
-    await page.locator("[data-menu-item]").first().waitFor({ state: "visible", timeout: 5000 });
-    const tenantItems = await page.locator('[data-menu-item][data-label="Local"]').count();
-    const tenantLabel = await page.getByText("Tenants ·").count();
-    await page.locator('[data-menu-item][data-label="Manage workspaces…"]').first().click();
-    await page.locator("[data-workspace-row]").first().waitFor({ state: "visible", timeout: 5000 });
-    const tabs = await page.locator("[data-workspaces-tab]").count();
-    const picker = await page.locator("[data-tenant-picker]").count();
-    const empty = await page.locator("[data-empty-tenant]").count();
-    R.record(
-      `U3 ${host.id}: locally (one tenant, no L4) the workspace menu has no Tenants group and Manage workspaces no tenant picker, no Members tab, no empty state (decisions 317–319)`,
-      tenantItems === 0 && tenantLabel === 0 && tabs === 0 && picker === 0 && empty === 0,
-      J({ tenantItems, tenantLabel, tabs, picker, empty }),
-    );
-    await context.close();
   }
 });
 
