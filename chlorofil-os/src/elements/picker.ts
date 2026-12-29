@@ -1,8 +1,7 @@
 /**
- * The card picker of the Web Components shell (spec 05-shell §4.5, 04-facts-query §6;
- * pickerController.ts): the Move / Copy radio group (none in link mode), the filter (APG combobox)
- * and the list of cards. The rows are made again when the list changes, and repainted when only the
- * active or the lit row does.
+ * The card picker of the Web Components shell (spec 05-shell §4.5): the Move / Copy radio group
+ * (none in link mode), the filter (APG combobox) and the list of cards. The rows are made again
+ * when the list changes, and repainted when only the active or the lit row does.
  */
 import { cn } from "@/lib/cn";
 import { fieldInput, focusRing, scrollArea } from "@/shell-common/classes";
@@ -18,7 +17,6 @@ import {
 import type { PickerRequest } from "@/shell-common/tools/ui";
 import { drawController, showText } from "./drawController";
 
-/** Opens the picker for `request` in `host`. */
 export function openPicker(
   host: Element,
   context: ShellContext,

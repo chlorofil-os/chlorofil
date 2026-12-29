@@ -1,12 +1,8 @@
 /**
- * The editable card title of the Web Components shell (spec 05-shell §4.3), as the React shell's
- * `EditableText`: a button showing the title (click to rename), an input while editing. Enter
- * commits, Escape cancels; both are consumed (`preventDefault`), so the shell's key controller
- * does not also zoom out (spec 05-shell §2.4); blur commits, in a microtask: a re-render inside a
- * store listener that removes the input blurs it, and a tool call from there is refused
- * (`ReentrantCall`). After Enter or Escape focus returns where the rename started
- * (`returnTarget`), else to the title. The draft is held to 200 characters after trimming
- * (`capTitleDraft`).
+ * The editable card title of the Web Components shell (spec 05-shell §4.3). Enter commits, Escape
+ * cancels; both are consumed, so the shell's key controller does not also zoom out. Blur commits in
+ * a microtask: a re-render inside a store listener that removes the input blurs it, and a tool call
+ * from there is refused (`ReentrantCall`).
  */
 import { capTitleDraft } from "@/core";
 import { cn } from "@/lib/cn";
@@ -24,22 +20,21 @@ interface EditableTitleOptions {
   /** The displayed text's tooltip. */
   readonly hint: string;
   /**
-   * A committed title, an unchanged one too (a commit is the user's choice, spec 05-shell §4.3); a
-   * whitespace-only draft reverts without one (DS §2.2).
+   * A committed title, an unchanged one too (a commit is the user's choice); a whitespace-only
+   * draft reverts without one.
    */
   readonly onChange: (title: string) => void;
 }
 
 /**
- * Where a card binds the titles it shows as the targets of `ui.card.beginRename` (spec 05-shell
- * §4.3): the workspace's card actions (shell-common/cardActionsController.ts `bindTitle`); `bind`
- * returns the unbind.
+ * Where a card binds the titles it shows as the targets of `ui.card.beginRename`; `bind` returns
+ * the unbind.
  */
 export interface TitleTargets {
   readonly bind: (id: string, title: EditableTitle) => () => void;
 }
 
-/** The targets of a card without a workspace shell: nothing to bind to. */
+/** For a card without a workspace shell. */
 export const NO_TITLE_TARGETS: TitleTargets = { bind: () => () => undefined };
 
 /** The card frames `el` is drawn in, the nearest first, through slots and shadow roots. */
@@ -55,9 +50,8 @@ function cardsAround(el: Element): Element[] {
 }
 
 /**
- * Where focus goes back after a rename that started on `from`, as in every shell: `from` inside the
- * title's own card, or a visible control outside every card (a docked panel's row); else null (the
- * title).
+ * Where focus goes back after a rename that started on `from`: `from` inside the title's own card,
+ * or a visible control outside every card (a docked panel's row); else null (the title).
  */
 function returnTarget(from: HTMLElement | null, title: Element): HTMLElement | null {
   if (!from || from === document.body) return null;

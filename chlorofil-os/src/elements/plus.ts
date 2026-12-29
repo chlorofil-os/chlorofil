@@ -1,4 +1,6 @@
-/** Plus (spec 05-shell §4.2) of a card's toolbar and of a tabs strip in the Web Components shell. */
+/**
+ * Plus (spec 05-shell §4.2) of a card's toolbar and of a tabs strip in the Web Components shell.
+ */
 import {
   type CardId,
   type CardNode,
@@ -20,7 +22,7 @@ import type { ShellStrings } from "@/shell-common/strings";
 import type { CardActions } from "./actions";
 import { openListMenu, openOnArrows } from "./menu";
 
-/** What Plus works with; `actions` is the shell's, none for a card on its own. */
+/** `actions` is the shell's, none for a card on its own. */
 interface PlusSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;

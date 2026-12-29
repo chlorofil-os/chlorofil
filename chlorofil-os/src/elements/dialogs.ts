@@ -1,6 +1,6 @@
 /**
- * The Web Components shell's dialogs: one drawer per slot of the dialog queue
- * (dialogController.ts `drawDialogs`), each a native modal `<dialog>` in the shell's frame.
+ * The Web Components shell's dialogs: one drawer per slot of the dialog queue, each a native modal
+ * `<dialog>` in the shell's frame.
  */
 import { selectTrashItems } from "@/core";
 import { nothingFocused } from "@/lib/dom";
@@ -26,15 +26,14 @@ import { openPicker } from "./picker";
 import { openShareDialog } from "./share";
 import { openHistoryDialog } from "./sheets";
 
-/** What the dialogs work with. */
 type DialogShell = Pick<
   ShellModel,
   "context" | "dialogs" | "iconResolver" | "inbox" | "notifications" | "resolveConflict" | "share"
 >;
 
 /**
- * Draws the open slots of `shell.dialogs` in `host` until the returned stop; the context functions of
- * a Settings view go to `stage`.
+ * Draws the open slots of `shell.dialogs` in `host` until the returned stop; the context functions
+ * of a Settings view go to `stage`.
  */
 export function drawShellDialogs(
   shell: DialogShell,
@@ -104,10 +103,7 @@ export function drawShellDialogs(
   return drawDialogs(dialogs, drawers);
 }
 
-/**
- * The import's confirmation with more than one workspace (decision 108): Cancel, "Replace
- * current workspace" and "Import as new workspace" (the default); `choose` runs after it closed.
- */
+/** The import's confirmation with more than one workspace; `choose` runs after it closed. */
 function importChoice(
   host: Element,
   strings: ShellStrings,

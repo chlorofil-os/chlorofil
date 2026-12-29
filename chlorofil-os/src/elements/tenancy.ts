@@ -1,8 +1,6 @@
 /**
- * The Web Components shell's tenant and member UI (spec 05-shell §1.3, decisions 317–319), as the
- * React shell's (shell/Tenancy.tsx): the tenant picker, the Members tab drawn from shell-common's
- * `createMembersController`, and the empty state, a modal dialog that does not close while the
- * active tenant has no workspace. Every action is a registry call with caller `ui`.
+ * The Web Components shell's tenant and member UI (spec 05-shell §1.3): the tenant picker, the
+ * Members tab and the empty state. Every action is a registry call with caller `ui`.
  */
 import { type CommandRegistry, watch, type WorkspacesHandle } from "@/core";
 import { cn } from "@/lib/cn";
@@ -30,10 +28,7 @@ import {
 } from "@/shell-common/tenancy";
 import { drawController } from "./drawController";
 
-/**
- * The tenant picker (decision 317): a labelled `select` following the tenants, a choice a
- * `workspace.tenant.open` call, hidden with one tenant. Returns the element and its stop.
- */
+/** A labelled `select` following the tenants, hidden with one tenant. */
 export function tenantPicker(
   handle: WorkspacesHandle,
   registry: CommandRegistry,
@@ -65,11 +60,7 @@ export function tenantPicker(
   return { element, stop };
 }
 
-/**
- * The Members tab's panel (decision 318): the scope select (tenant admins), one row per member
- * (name, "You", email, role select, Remove), the inline refusal and the invite form. Returns the
- * element and its stop.
- */
+/** The Members tab's panel; the scope select shows for tenant admins. */
 export function membersPanel(
   handle: WorkspacesHandle,
   registry: CommandRegistry,
@@ -207,10 +198,8 @@ export function membersPanel(
 }
 
 /**
- * The empty state (decision 319): while the active tenant has no workspace, a modal dialog in
- * `host` that does not close, with its title and text, the tenant picker and a title field with
- * New workspace (`workspace.directory.create`); it closes once a workspace is active. Returns the
- * stop.
+ * The empty state: while the active tenant has no workspace, a modal dialog in `host` that does not
+ * close until a workspace is active. Returns the stop.
  */
 export function followEmptyTenant(
   host: Element,

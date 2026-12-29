@@ -6,7 +6,6 @@ import { revealItem } from "@/shell-common/reveal";
 import type { ShellPage } from "@/shell-common/shellModel";
 import type { ChlorofilCard } from "./card";
 
-/** What the page finds its parts with. */
 interface ShellPageParts {
   readonly store: WorkspaceStore;
   readonly stage: Pick<

@@ -1,8 +1,7 @@
 /**
  * `<chlorofil-card>`: one card in its own shadow root, as the full frame, the stage (`stage`), the
  * dock's frame (`dock`) or a tile (`size="thumbnail"`). Properties and slots: spec 09-architecture
- * §5.3. Without `actions` (a card used on its own) it has no `⋮`, and Plus and Share call their tools
- * directly.
+ * §5.3.
  */
 import {
   CARD_ATTR,
@@ -198,39 +197,35 @@ import { EditableTitle, NO_TITLE_TARGETS, type TitleTargets } from "./title";
 export const CARD_TAG = "chlorofil-card";
 
 /**
- * Dispatched (bubbling, composed) by a card whose view failed and shows the render failure (spec
- * 09-architecture §5 `onError`): `detail` is the error with the card, type and size.
- * `<chlorofil-workspace>` turns it into its `error` event.
+ * Dispatched (bubbling, composed) by a card whose view failed; `detail` is the error with the card,
+ * type and size. `<chlorofil-workspace>` turns it into its `error` event.
  */
 export const VIEW_ERROR_EVENT = "chlorofil-view-error";
 
 /** The view box: fills the frame's body; the view container gets the same classes. */
 const VIEW_BOX = "flex min-h-0 flex-1 flex-col";
 
-/** The icon tile's view box: the shell's default icon, or the type's icon view container. */
+/** The icon tile's view box, for the shell's default icon and the type's icon view container. */
 const ICON_VIEW_BOX = "flex w-full flex-col items-center gap-1.5";
 
 /** An icon view gets no child grid or icons; the context's mounts are never called. */
 const NO_CHILDREN: Disposable = { unmount: () => undefined };
 
-/** The dock frame's H2 (spec 05-shell §1.4), in the docked card's own shadow root. */
+/** In the docked card's own shadow root. */
 const DOCK_HEADING_ID = "chlorofil-dock-heading";
 
-/**
- * `ctx.app`, `ctx.assistant` and `ctx.activity` for the views a card mounts (spec 02-card-types §5,
- * 08-assistant §1, decision 187).
- */
+/** The `ctx` channels of the views a card mounts. */
 export interface ViewBridges {
   readonly app?: ContextHost["app"];
   readonly assistant?: ContextHost["assistant"];
   readonly activity?: ContextHost["activity"];
-  /** `ctx.blobs` (decision 164), while the mount has a backend. */
+  /** While the mount has a backend. */
   readonly blobs?: ContextHost["blobs"];
-  /** `ctx.holdPage` (spec 05-shell §1.5): the workspace's page holds. */
+  /** The workspace's page holds. */
   readonly hold?: ContextHost["hold"];
 }
 
-/** Where the dock's frame sits (`dockPlacement`) and its CSS size: the height `below`, else the width. */
+/** Where the dock's frame sits and its CSS size: the height `below`, else the width. */
 interface DockPlace {
   readonly at: keyof typeof dockPlacement;
   readonly size: string;
@@ -240,9 +235,9 @@ interface DockPlace {
 interface Chrome {
   readonly icon: HTMLElement;
   readonly badge: HTMLElement;
-  /** The summary `badge` after the number (spec 05-shell §4.11). */
+  /** The summary `badge` after the number. */
   readonly summaryBadge: HTMLElement;
-  /** The type's toolbar entries and their divider (spec 05-shell §4.11). */
+  /** The type's toolbar entries and their divider. */
   readonly entries: HTMLElement;
   readonly entriesGroup: readonly Placed[];
   readonly title: EditableTitle;
@@ -254,7 +249,7 @@ interface Chrome {
   readonly middleGroup: readonly Placed[];
   readonly last: IconButtonHandle;
   readonly lastGroup: readonly Placed[];
-  /** A tile's bar: the number is the subtle one, and the rollup count shows (decision 181). */
+  /** A tile's bar: the number is the subtle one, and the rollup count shows. */
   readonly tile?: { readonly count: HTMLElement; readonly titleId: string };
   readonly uuid?: HTMLElement;
   /** The dock frame: `last` is Undock, always shown. */
@@ -281,7 +276,7 @@ export class ChlorofilCard extends ElementBase {
 
   /**
    * Teardowns running now: a tile disconnected inside one (a zoom, a card redrawn) leaves with its
-   * card, so it holds no exit copy (decision 197).
+   * card, so it holds no exit copy.
    */
   static #tearing = 0;
 
@@ -295,24 +290,21 @@ export class ChlorofilCard extends ElementBase {
   #actions: CardActions | undefined;
   #drag: DragController | undefined;
   #bridges: ViewBridges = {};
-  /** The stage's controller the shell gave (`stageController`), else its own (`#stageControl`). */
+  /** The stage's controller the shell gave, else its own (`#stageControl`). */
   #stageController: StageController | undefined;
   #ownStageController: StageController | undefined;
   #span: ResolvedTile = DEFAULT_TILE_SPAN;
   #tileGrid: TileGrid | undefined;
   #dockPlace: DockPlace | undefined;
-  /** Redraws the tile's resize handle (shown, its value) while the tile is rendered. */
+  /** Redraws the tile's resize handle while the tile is rendered. */
   #syncResize: (() => void) | null = null;
-  /** The span for the tile's view (`ctx.tile`, decision 215), kept in step with `#span`. */
+  /** The span for the tile's view (`ctx.tile`), kept in step with `#span`. */
   #spanCell = tileSpanCell(DEFAULT_TILE_SPAN);
   #frame: HTMLElement | null = null;
   #grids = new Set<Map<string, ChlorofilCard>>();
   #stops: (() => void)[] = [];
   #refreshQueued = false;
-  /**
-   * The stage's previous `card-id` until its next full frame plays the zoom (spec 02-card-types §1
-   * "Motion").
-   */
+  /** The stage's previous `card-id` until its next full frame plays the zoom. */
   #zoomFrom: string | null = null;
   /**
    * The card a zoom left, until the stage's grid has capped its first render (spec 05-shell §10).
@@ -324,12 +316,12 @@ export class ChlorofilCard extends ElementBase {
    */
   #scope: HTMLElement | null = null;
   /**
-   * The stage's title bar, one node kept across re-renders and refilled (`#titleBar`): a zoom in
-   * carries it as its own layer that swaps old card for new at 15% (decision 226), which needs the
-   * same element, with a layout box, before and after the scoped transition's update.
+   * The stage's title bar, one node kept across re-renders and refilled: a zoom in carries it as
+   * its own layer that swaps old card for new, which needs the same element, with a layout box,
+   * before and after the scoped transition's update.
    */
   #stageBar: HTMLElement | null = null;
-  /** Stops the card move motion in this card's shadow root (decision 190). */
+  /** Stops the card move motion in this card's shadow root. */
   #stopMotion: (() => void) | null = null;
 
   constructor() {
@@ -353,7 +345,7 @@ export class ChlorofilCard extends ElementBase {
     this.#refresh();
   }
 
-  /** The command registry every change goes through (spec 07-commands). */
+  /** The command registry every change goes through. */
   get commands(): CommandRegistry | undefined {
     return this.#commands;
   }
@@ -395,7 +387,7 @@ export class ChlorofilCard extends ElementBase {
     this.#refresh();
   }
 
-  /** What the card asks of its workspace's shell (elements/actions.ts); none on its own. */
+  /** What the card asks of its workspace's shell; none on its own. */
   get actions(): CardActions | undefined {
     return this.#actions;
   }
@@ -404,7 +396,7 @@ export class ChlorofilCard extends ElementBase {
     this.#refresh();
   }
 
-  /** The workspace's drag state (spec 03-views §4); undefined = no drag and drop. */
+  /** The workspace's drag state; undefined = no drag and drop. */
   get drag(): DragController | undefined {
     return this.#drag;
   }
@@ -413,7 +405,7 @@ export class ChlorofilCard extends ElementBase {
     this.#refresh();
   }
 
-  /** `ctx.app` and `ctx.assistant` for the views this card and its tiles mount. */
+  /** The `ctx` channels of the views this card and its tiles mount. */
   get bridges(): ViewBridges {
     return this.#bridges;
   }
@@ -423,9 +415,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * A tile: its span in its grid (decision 211), carried on the host as `--chlorofil-tile-cols` and
-   * `-rows`, its shape and breakpoint (decisions 257, 260); a new size class or shape redraws the
-   * tile (a focused resize handle keeps focus).
+   * A tile's span, shape and breakpoint in its grid. A new size class or shape redraws the tile (a
+   * focused resize handle keeps focus).
    */
   get span(): ResolvedTile {
     return this.#span;
@@ -449,8 +440,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * A tile: the grid it is in (`tileGridFor`; its grid sets it), for its resize handle (spec
-   * 05-shell §1.6); undefined = no handle (a board lane, a bin).
+   * The grid a tile is in, set by that grid, for its resize handle; undefined = no handle (a board
+   * lane, a bin).
    */
   get tileGrid(): TileGrid | undefined {
     return this.#tileGrid;
@@ -471,17 +462,14 @@ export class ChlorofilCard extends ElementBase {
     this.#syncResize?.();
   }
 
-  /**
-   * Puts the span on the host's style (`tileSpanStyleOf`); a shaped tile's host takes no pointer
-   * events, so only the shape is hit (decision 258).
-   */
+  /** A shaped tile's host takes no pointer events, so only the shape is hit. */
   #applySpan(): void {
     setStyle(this, tileSpanStyleOf(this.#span));
     this.classList.toggle("pointer-events-none", (this.#span.shape ?? "rect") !== "rect");
     this.#spanCell.set(this.#span);
   }
 
-  /** The dock (attribute `dock`): where its frame sits and its size (spec 05-shell §1.4). */
+  /** The dock: where its frame sits and its size. */
   get dockPlace(): DockPlace | undefined {
     return this.#dockPlace;
   }
@@ -501,15 +489,13 @@ export class ChlorofilCard extends ElementBase {
     frame.style.height = place.at === "below" ? place.size : "";
   }
 
-  /**
-   * The dock's motion is its frame's (`#render`): its host has no box (elements/dock.ts).
-   */
+  /** The dock's motion is its frame's (`#render`): its host has no box. */
   connectedCallback(): void {
     this.#render();
     if (!this.hasAttribute("dock")) this.#stopMotion ??= this.#motion(this);
   }
 
-  /** The card move motion of this card's shadow root (decision 190), measured against `box`. */
+  /** The card move motion of this card's shadow root, measured against `box`. */
   #motion(box: HTMLElement): () => void {
     return cardMotion(this.#root, {
       box,
@@ -517,10 +503,7 @@ export class ChlorofilCard extends ElementBase {
     });
   }
 
-  /**
-   * An atomic move (`moveBefore`: a zoom's parked tile, `#parkZoomCaptures`) keeps the tile as
-   * drawn.
-   */
+  /** An atomic move (`moveBefore`: a zoom's parked tile) keeps the tile as drawn. */
   connectedMoveCallback(): void {
     return;
   }
@@ -548,15 +531,13 @@ export class ChlorofilCard extends ElementBase {
     this.#refresh();
   }
 
-  /** Keyboard focus to the full frame's H1 (spec 05-shell §2.1). */
   focusHeading(): void {
     focusStageHeading(this.#root);
   }
 
   /**
-   * Keyboard focus to the tile of child `id` in this card's grid, or with `icon` (another id) to
-   * that card's icon inside the tile, or to `id`'s cell in an `icons` layout (decision 209); false
-   * when there is no such tile, icon or cell.
+   * Keyboard focus to the tile of child `id` in this card's grid, with `icon` (another id) to that
+   * card's icon inside the tile, or to `id`'s cell in an `icons` layout; false when there is none.
    */
   focusTile(id: string, icon: string = id): boolean {
     for (const tiles of this.#grids) {
@@ -568,23 +549,21 @@ export class ChlorofilCard extends ElementBase {
     return !!cell;
   }
 
-  /** The Open button of card `id`'s cell in this card's `icons` layout (decision 209), or null. */
+  /** The Open button of card `id`'s cell in this card's `icons` layout, or null. */
   #layoutIconOf(id: string): HTMLElement | null {
     return this.#root.querySelector<HTMLElement>(`[data-layout-icons] ${tileSelector(id, "icon")}`);
   }
 
-  /** Keyboard focus to this card's frame (a tile: the zoom-out target, spec 05-shell §2.1). */
+  /** Keyboard focus to this card's frame: a tile is the zoom-out target. */
   focusFrame(): boolean {
     this.#frame?.focus();
     return !!this.#frame;
   }
 
   /**
-   * The stage: its page for the stage controller (shell-common/stageController.ts). The stage end
-   * of a zoom is the stage body; the tile of a card is the one on its path, in a grid or as an
-   * `icons` layout cell (decision 209); a zoom is a view transition scoped to the frame holder (a
-   * document transition does not see names inside shadow trees); a change has rendered once the
-   * views the new stage mounts are in place (`settled`).
+   * The stage's page for its controller. The tile of a card is the one on its path, in a grid or as
+   * an `icons` layout cell; a zoom is a view transition scoped to the frame holder, since a
+   * document transition does not see names inside shadow trees.
    */
   get stagePage(): StagePage {
     return {
@@ -608,9 +587,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * The stage's controller (shell-common/stageController.ts), which Open and Zoom out of this
-   * card and its tiles go through: the workspace shell's; a stage card on its own makes one from
-   * its store and commands.
+   * The controller Open and Zoom out of this card and its tiles go through: the workspace shell's;
+   * a stage card on its own makes one.
    */
   get stageController(): StageController | undefined {
     return this.#stageController;
@@ -631,10 +609,7 @@ export class ChlorofilCard extends ElementBase {
     return this.#layoutIconOf(id);
   }
 
-  /**
-   * Keyboard focus to the child icon of card `id` in this tile (spec 05-shell §2.1); false when
-   * none.
-   */
+  /** Keyboard focus to the child icon of card `id` in this tile; false when there is none. */
   focusIcon(id: string): boolean {
     const icon = this.#root.querySelector<HTMLElement>(tileSelector(id, "icon"));
     icon?.focus();
@@ -657,7 +632,6 @@ export class ChlorofilCard extends ElementBase {
     });
   }
 
-  /** The size class this tile draws at (`tileSizeClass` of its span). */
   #tileSize() {
     return tileSizeClass(this.#span);
   }
@@ -684,12 +658,11 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * Moves each scoped zoom's old-state element in `scope` whose capture is not done yet
-   * (shell-common/zoomTransition.ts `zoomCaptures`: the tile or stage body zoomed from) into an
-   * invisible, inert box the teardown keeps, so the redraw does not take its layout box away and
-   * abort the transition; the box goes once the capture is done. The move is atomic
-   * (`moveBefore`, where the browser has it): a parked tile is not redrawn; nothing parked plays a
-   * keyframe animation. Runs inside a teardown: a tile moved or removed here holds no exit copy.
+   * Moves each scoped zoom's old-state element whose capture is not done yet into an invisible,
+   * inert box the teardown keeps, so the redraw does not take its layout box away and abort the
+   * transition; the box goes once the capture is done. The move is atomic (`moveBefore`, where the
+   * browser has it), so a parked tile is not redrawn. Runs inside a teardown: a tile moved or
+   * removed here holds no exit copy.
    */
   #parkZoomCaptures(scope: HTMLElement): void {
     for (const { el, done } of zoomCaptures(scope)) {
@@ -716,7 +689,7 @@ export class ChlorofilCard extends ElementBase {
     }
   }
 
-  /** Where the frame goes: the stage's kept scope (created once), else the shadow root. */
+  /** The stage's kept scope (created once), else the shadow root. */
   #frameParent(): ParentNode {
     if (!this.hasAttribute("stage")) return this.#root;
     if (!this.#scope) {
@@ -794,10 +767,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * The full-size frame (spec 02-card-types §1 "Full"): title bar, banner slot, body with the view
-   * box and the `overlay` slot. The stage's body is a drop target that appends to the card (the
-   * trash's soft-deletes); the dock's (attribute `dock`) appends too, with the frame's ring (spec
-   * 03-views §4).
+   * The full-size frame: title bar, banner slot, body with the view box and the `overlay` slot. The
+   * stage's and the dock's bodies are drop targets that append to the card.
    */
   #fullFrame(id: string, add: PlusHandle) {
     const { strings } = this.#config;
@@ -971,9 +942,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * A full frame's title bar with `children`: the stage's (`kept`) is `#stageBar`, created once,
-   * marked `data-zoom-swap="stage-bar"` (shell-common/zoomTransition.ts `ZOOM_SWAP_ATTR`) and
-   * refilled in place; any other a new `<header>`.
+   * A full frame's title bar. The stage's (`kept`) is `#stageBar`, created once and refilled in
+   * place; any other is a new `<header>`.
    */
   #titleBar(kept: boolean, className: string, ...children: Child[]): HTMLElement {
     if (!kept) return h("header", { class: className }, ...children);
@@ -985,9 +955,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * The tile (spec 02-card-types §1 "Thumbnail", decision 181): one bar (icon, number, title,
-   * rollup count, toolbar) over the view body, sized by its span. A drop target and, while the card
-   * may move or copy, a drag source (spec 03-views §4).
+   * The tile: one bar over the view body, sized by its span; a drop target and, while the card may
+   * move or copy, a drag source.
    */
   #thumbnailFrame(id: string, add: PlusHandle) {
     const { strings } = this.#config;
@@ -1072,11 +1041,9 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * A tile's resize handle (spec 05-shell §1.6, DS §2.4.2): the corner grip shell-common
-   * `attachTileResize` drives with the tile resize controller's session (each resize one
-   * `workspace.card.setTile`); `sync` shows it where the controller gives it attributes (hidden
-   * otherwise) and writes them. The controller is made from the card's own store, registry and
-   * options, so a card on its own has the handle too.
+   * A tile's resize handle (spec 05-shell §1.6); `sync` shows it where the controller gives it
+   * attributes. The controller is made from the card's own store, registry and options, so a card
+   * on its own has the handle too.
    */
   #tileResize(id: string, frame: HTMLElement) {
     const handle = h("span", {
@@ -1118,9 +1085,7 @@ export class ChlorofilCard extends ElementBase {
     return { handle, sync };
   }
 
-  /**
-   * A tile frame's drag wiring (spec 03-views §4), when the card has the workspace's drag state.
-   */
+  /** A tile frame's drag wiring, when the card has the workspace's drag state. */
   #tileDrop(id: string, frame: HTMLElement, icon: Element, docked = false) {
     const drag = this.#drag;
     if (!drag) return undefined;
@@ -1137,8 +1102,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * A tile re-renders when its card is docked or undocked (spec 05-shell §1.4): the placeholder
-   * replaces the live tile and back. `shown` is what it shows now.
+   * A tile re-renders when its card is docked or undocked: the placeholder replaces the live tile
+   * and back. `shown` is what it shows now.
    */
   #watchDocked(shown: boolean): void {
     const store = this.#store;
@@ -1152,10 +1117,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * The docked card's tile (spec 05-shell §1.4): a placeholder, never a second live view. Its frame
-   * keeps the tile's size and number; the body (dimmed, a "Docked" badge) is a button that switches
-   * to the dock (`workspace.nav.focus` on the docked card); the card menu (`⋮` and the context-menu
-   * entry points) offers Undock. A drop target like a tile, never a drag source (plan decision 94).
+   * The docked card's tile (spec 05-shell §1.4): a placeholder, never a second live view. Its body
+   * is a button that switches to the dock. A drop target like a tile, never a drag source.
    */
   #placeholder(id: string): void {
     const store = this.#store;
@@ -1271,8 +1234,7 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * The `⋮` "Card actions" menu button (spec 05-shell §4.1, §3) when the card has `actions`: Enter,
-   * Space or Down open the menu on its first item, Up on its last. `anchor`: a menu no entry point
+   * The `⋮` "Card actions" menu button when the card has `actions`. `anchor`: a menu no entry point
    * asked for opens under it (not under the docked card's placeholder: the dock has the button).
    */
   #menuButton(id: string, size: "xs" | "sm", anchor = true): IconButtonHandle | undefined {
@@ -1300,7 +1262,7 @@ export class ChlorofilCard extends ElementBase {
     return button;
   }
 
-  /** Share (spec 06-persistence-sync §9.3): "Link copied" on the button for 2s after a copy. */
+  /** "Link copied" shows on the button for 2s after a copy. */
   #share(id: string, button: IconButtonHandle): void {
     const { strings } = this.#config;
     const done = this.#actions
@@ -1421,9 +1383,8 @@ export class ChlorofilCard extends ElementBase {
   };
 
   /**
-   * Where the context functions of a view of card `id` go (spec 03-views §1), or undefined before
-   * the card has its store and commands: this card's bridges, layouts, prompts and error report.
-   * The Settings dialog's views take the stage card's.
+   * Where the context functions of a view of card `id` go, or undefined before the card has its
+   * store and commands. The Settings dialog's views take the stage card's.
    */
   viewHost(
     id: string,
@@ -1469,11 +1430,9 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * Mounts the view `source` of the card into `box`: the type's view (a lazy one shows the
-   * skeleton until it loads), the Invalid data full view (elements/fallbacks.ts), else the Unknown
-   * type or Invalid data notice; a view that throws shows the render failure with Reload card
-   * (spec 03-views §1 rule 5). `tile`: a tile's span, for `ctx.tile` (decision 215); the child
-   * icons fit the latest `ctx.tile`. Returns the unmount.
+   * Mounts the view `source` into `box`, else the Unknown type or Invalid data notice; a view that
+   * throws shows the render failure with Reload card. `tile` is a tile's span, for `ctx.tile`.
+   * Returns the unmount.
    */
   #mountView(
     id: string,
@@ -1546,10 +1505,7 @@ export class ChlorofilCard extends ElementBase {
     return () => stop();
   }
 
-  /**
-   * The Unknown type notices and the Invalid data thumbnail (spec 02-card-types §2.1), in the
-   * shell's wording.
-   */
+  /** The Unknown type notices and the Invalid data thumbnail. */
   #fallback(node: CardNode, size: HostSize, source: ViewSource<HostSize>): HTMLElement {
     const { strings } = this.#config;
     const unknown = source.kind === "unknown";
@@ -1573,8 +1529,7 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * `ctx.confirm`'s dialog (spec 03-views §1.7): the shell's confirmation in this card's frame, so
-   * its styles and theme apply; Cancel focused, Escape and the backdrop cancel. Returns its close.
+   * `ctx.confirm`'s dialog, in this card's frame, so its styles and theme apply. Returns its close.
    */
   #confirmPrompt(request: ConfirmOptions, answer: (yes: boolean) => void): () => void {
     const frame = this.#frame;
@@ -1594,9 +1549,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * `ctx.pick`'s picker (spec 03-views §1.7): the shell's menu under `anchor`, one
-   * `menuitemradio` per item, the selected one checked and focused; Escape, a press outside and
-   * Tab answer null. Returns its close.
+   * `ctx.pick`'s picker: the shell's menu under `anchor`; closing it any other way answers null.
+   * Returns its close.
    */
   #pickPrompt(
     anchor: HTMLElement,
@@ -1632,9 +1586,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * `ctx.mountLayout` (spec 03-views §3, decision 154; `ctx.mountChildGrid` too): the layout of the
-   * card's children or a query's matches (elements/layout.ts); a grid of the children is this
-   * card's own grid of tiles, with leaf cards as rows under it.
+   * `ctx.mountLayout` and `ctx.mountChildGrid`. A grid of the children is this card's own grid of
+   * tiles, with leaf cards as rows under it.
    */
   #mountLayout(id: string, el: HTMLElement, spec: LayoutSpec): Disposable {
     const store = this.#store;
@@ -1660,9 +1613,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * Card `id`'s icon cell as an `icons` layout item (decision 209): the icon tile of a thumbnail
-   * (`#iconTile`), drawn by this card; its drag wiring and icon view are the cell's to refresh and
-   * unmount.
+   * Card `id`'s icon tile as an `icons` layout item, drawn by this card; its drag wiring and icon
+   * view are the cell's to refresh and unmount.
    */
   #layoutIcon(id: string): LayoutIconCell {
     const tree = this.#store?.getState().tree;
@@ -1685,11 +1637,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * The card's grid of child tiles: one tile per child but the leaf cards (decision 156), kept in
-   * child order (spec 02-card-types §1); in the dock the dock's grid (spec 05-shell §1.4). Each
-   * tile at the span `tileSpansIn` resolves for it in `spec`'s grid (decisions 211, 217), fitted to
-   * the columns the grid has (measured, so `clamp: "shrink"` and `fit: "row"` follow a resize); the
-   * container's geometry and packing options over the mount's.
+   * The card's grid of child tiles, the leaf cards left out, in child order. The spans are fitted
+   * to the measured columns, so `clamp: "shrink"` and `fit: "row"` follow a resize.
    */
   #mountGrid(id: string, el: HTMLElement, spec: LayoutSpec): Disposable {
     const store = this.#store;
@@ -1803,11 +1752,9 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * `ctx.mountChildIcons`: the grandchildren as Open buttons (spec 02-card-types §1, 05-shell
-   * §6.1), as icons or, as the card's type's `childPreview` says (decision 189), `list` rows or a
-   * `table`. Redrawn when the children, the docked card, the preview or a shown child's summary
-   * changes (its badge, as React's icon tile subscribes to it) or the fit of the view's `ctx.tile`
-   * (`tile`, `iconGridFit`) changes; a focused Open button is focused again after a redraw.
+   * `ctx.mountChildIcons`: the grandchildren as Open buttons, or as `list` rows or a `table`
+   * (`childPreview`). Redrawn when what they show or the fit of `ctx.tile` changes; a focused Open
+   * button is focused again after.
    */
   #mountIcons(id: string, el: HTMLElement, tile: ValueCell<TileBox | undefined>): Disposable {
     const store = this.#store;
@@ -1902,7 +1849,7 @@ export class ChlorofilCard extends ElementBase {
     };
   }
 
-  /** Why Open on `node` is refused (spec 05-shell §6.1), or null. */
+  /** Why Open on `node` is refused, or null. */
   #openWhy(node: CardNode): string | null {
     const registry = this.#commands;
     const { strings } = this.#config;
@@ -1911,19 +1858,15 @@ export class ChlorofilCard extends ElementBase {
       : null;
   }
 
-  /** `node`'s summary badge (spec 02-card-types §2.7), if any. */
   #badgeOf(node: CardNode) {
     return this.#store ? badgeOf(selectSummary(this.#store.getState().tree, node.id)) : undefined;
   }
 
   /**
-   * Wires a child's Open control in a thumbnail, an icon tile or a preview row: "Open <number>
-   * <title> <badge>" with the refusal `why` as tooltip and description; the click opens the card
-   * unless refused; with `actions` its context-menu entry points open that card's menu (spec
-   * 05-shell §3). Its `frame` is a drag source and drop target like a thumbnail (spec 03-views §4),
-   * `trashClasses` its trash highlight (without `relative` on a positioned row), `axis` its edge
-   * zones' axis (`y` for a preview row; default `x`); the docked card's is a drop target only (plan
-   * decision 94). `wired` gets its drag wiring.
+   * Wires a child's Open control in a thumbnail, an icon tile or a preview row: its name, the
+   * refusal `why`, the click, the card menu and the drag. The docked card's `frame` is a drop
+   * target only. `trashClasses` leaves out `relative` on a positioned row; `axis` is the edge
+   * zones' axis (`y` for a preview row). `wired` gets the drag wiring.
    */
   #wireOpener(
     node: CardNode,
@@ -1970,9 +1913,7 @@ export class ChlorofilCard extends ElementBase {
     }
   }
 
-  /**
-   * A `list` or `table` preview row of `node` (decision 189), opening it as its icon tile would.
-   */
+  /** A `list` or `table` preview row of `node`, opening it as its icon tile would. */
   #previewRow(
     kind: Exclude<ChildPreview, "icons">,
     node: CardNode,
@@ -1996,10 +1937,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * One icon tile: the whole tile is the Open button, "Open <number> <title>" (spec 05-shell §6.1),
-   * with the type's icon view or the shell's default icon, and with `chrome.openGlyph` `Maximize2`
-   * in its corner (spec 05-shell §4.1, decision 208), wired by `#wireOpener`. `wired` gets its drag
-   * wiring and the icon view's unmount.
+   * One icon tile: the whole tile is the Open button, with the type's icon view or the shell's
+   * default icon. `wired` gets its drag wiring and the icon view's unmount.
    */
   #iconTile(
     node: CardNode,
@@ -2063,10 +2002,9 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * A type's own icon view (spec 02-card-types §2.1 `views.icon`) in place of the shell's default
-   * icon `fallback`, through the shared mount loop into a container `data-size="icon"`. The default
-   * shows while a lazy view loads and in place of one that fails (the 72px cell has no room for the
-   * render failure, rule 5); the failure still reaches `onError`. Returns the unmount.
+   * A type's own icon view in place of the default icon `fallback`. The default shows while a lazy
+   * view loads and in place of one that fails, since the cell has no room for the render failure;
+   * the failure still reaches `onError`. Returns the unmount.
    */
   #mountIconView(
     id: string,
@@ -2101,10 +2039,8 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * Open = zoom in (spec 05-shell §4.8), the stage controller's: a zoom from `from` to the stage
-   * body: this tile (its host element, for an icon too), or an `icons` layout cell on the stage
-   * (decision 209). A card outside a stage calls `workspace.nav.focus` (a link card on its target,
-   * spec 04-facts-query §6).
+   * Open = zoom in, from `from` to the stage body. A card outside a stage calls
+   * `workspace.nav.focus`.
    */
   #open(id: string, from: Element = this): void {
     const control = this.#stageControl();
@@ -2118,17 +2054,16 @@ export class ChlorofilCard extends ElementBase {
   }
 
   /**
-   * The stage end of a zoom view transition: the stage body under the title bar, so the bar (which
-   * stays in place) is not part of the morphing snapshot; the frame while there is no body.
+   * The stage end of a zoom view transition: the stage body under the title bar, so the bar, which
+   * stays in place, is not part of the morphing snapshot.
    */
   #zoomEnd(): Element | null {
     return this.#frame?.querySelector("[data-stage-body]") ?? this.#frame;
   }
 
   /**
-   * The controller of the stage this card is in: the one the shell gave the stage card, else one
-   * the stage card makes from its store and commands (never started: its zooms need no watch);
-   * null outside a stage.
+   * The controller of the stage this card is in: the shell's, else one the stage card makes (never
+   * started: its zooms need no watch); null outside a stage.
    */
   #stageControl(): StageController | null {
     const stage = this.#stageCard();
@@ -2176,7 +2111,7 @@ const HANDLE_ATTRS = [
   "aria-hidden",
 ];
 
-/** A span as the tile's `data-tile-span` writes it: "2x3". */
+/** As the tile's `data-tile-span` writes it: "2x3". */
 function spanText(span: TileSpan): string {
   return `${span.cols}x${span.rows}`;
 }

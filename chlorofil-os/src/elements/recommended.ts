@@ -1,12 +1,7 @@
 /**
- * Recommended actions (DS §3.9, spec 04-facts-query §6, 05-shell §4.2) on the Web Components
- * shell's stage, in vanilla DOM on shell-common/recommended.ts, as the React shell's: the card
- * type's actions for the full view's context, centred under the view while the card is empty (no
- * children, but it may hold some), else a strip above it with a dismiss button
- * (`ui.actions.dismiss`, kept per card). Each runs its `onClick` with the context, or makes its
- * `tool` call with caller `ui`; a refusal shows in a polite live line under them. Redrawn only when
- * the actions, their place or the dismissal change, so a focused button survives the change it
- * causes.
+ * Recommended actions on the Web Components shell's stage (spec 05-shell §4.2): centred under the
+ * view while the card is empty, else a strip above it with a dismiss button. Redrawn only when the
+ * actions, their place or the dismissal change, so a focused button survives the change it causes.
  */
 import {
   type CardId,
@@ -27,13 +22,12 @@ import type { ShellStrings } from "@/shell-common/strings";
 import { textButton } from "@/shell-common/dialog";
 import { h, iconButton, iconElement, type IconResolver } from "@/shell-common/dom";
 
-/** What the actions work with. */
 interface RecommendedSources {
   readonly store: WorkspaceStore;
   readonly registry: CommandRegistry;
   readonly strings: ShellStrings;
   readonly iconResolver: IconResolver | undefined;
-  /** Keyboard focus to the stage H1 (after a dismiss took the focused button away). */
+  /** Used after a dismiss took the focused button away. */
   readonly focusHeading: () => void;
 }
 
@@ -43,13 +37,13 @@ interface RecommendedSlots {
   readonly before: HTMLElement;
   /** Under the view (the empty state's actions). */
   readonly after: HTMLElement;
-  /** A new context from the view's mount (`onContext`). */
+  /** A new context from the view's mount. */
   readonly setContext: (ctx: FullContext) => void;
   /** Re-reads the dismissal (every store change). */
   readonly sync: () => void;
 }
 
-/** The slots of card `id`'s actions; `onLayout` runs when the placement changes. */
+/** `onLayout` runs when the placement changes. */
 export function recommendedSlots(
   sources: RecommendedSources,
   id: CardId,

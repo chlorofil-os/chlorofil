@@ -1,6 +1,6 @@
 /**
- * The Web Components shell's notification UI (spec 05-shell §5): the bell with the unread count, the
- * inbox sheet and the Notifications settings sheet with its channel lists.
+ * The Web Components shell's notification UI (spec 05-shell §5): the bell, the inbox sheet and the
+ * Notifications settings sheet with its channel lists.
  */
 import type { CommandRegistry } from "@/core";
 import type { NotificationsApi } from "@/core/browser/services";
@@ -59,14 +59,13 @@ const call = (registry: CommandRegistry, tool: string) => {
   void registry.callTool(tool, {}, "ui");
 };
 
-/** A text button styled as a toast action. */
+/** Styled as a toast action. */
 function actionButton(label: string, onClick: () => void, attrs: Record<string, string> = {}) {
   const button = h("button", { type: "button", class: toastAction, ...attrs }, label);
   button.addEventListener("click", onClick);
   return button;
 }
 
-/** The bell: the unread count over it and in its label; opens the inbox. */
 export function inboxBell(
   inbox: InboxModel,
   registry: CommandRegistry,
@@ -95,11 +94,7 @@ export function inboxBell(
   return { element, dispose: inbox.subscribe(draw) };
 }
 
-/**
- * The inbox sheet: the user's notifications, newest first; one whose card the inbox's controller
- * (shell-common/inboxController.ts) can open (of this workspace and here, or with more than one
- * workspace of another listed one, opened first) opens it (and is marked read).
- */
+/** Newest first; one whose card the controller can open opens it (and is marked read). */
 export function openInboxSheet(
   host: Element,
   strings: ShellStrings,
@@ -181,7 +176,7 @@ export function openInboxSheet(
   return sheet;
 }
 
-/** A primary text button, `self-start` in a form. */
+/** `self-start` in a form. */
 function primaryButton(
   label: string,
   attrs: Record<string, string> = {},
@@ -205,10 +200,7 @@ function primaryButton(
 
 let fieldIds = 0;
 
-/**
- * One generated field: its input element (holding `value`), label, help and error line;
- * `placeholder` for a kept secret.
- */
+/** One generated field; `placeholder` for a kept secret. */
 function fieldRow(
   field: ChannelField,
   strings: ShellStrings,
@@ -315,7 +307,6 @@ function formFields(
   };
 }
 
-/** What one channel section works with. */
 type ChannelSectionOptions = Parameters<typeof createChannelSection>[0] & {
   readonly heading: string;
   readonly hint?: string;
@@ -323,8 +314,8 @@ type ChannelSectionOptions = Parameters<typeof createChannelSection>[0] & {
 };
 
 /**
- * One list of channels of `target` (channelsController.ts): each row with Edit, Send test and
- * Remove, then Add. The open edit form keeps its draft while the list is drawn again.
+ * One list of channels of `target`. The open edit form keeps its draft while the list is drawn
+ * again.
  */
 function channelSection(options: ChannelSectionOptions): {
   readonly element: HTMLElement;
@@ -604,7 +595,6 @@ function preferenceMatrix(
   return { element, draw };
 }
 
-/** What the push section shows in `state`. */
 function pushControls(
   settings: NotificationSettingsController,
   strings: ShellStrings,
@@ -630,7 +620,6 @@ function pushControls(
   }
 }
 
-/** One watched card with Stop watching. */
 function watchRow(row: WatchRow, strings: ShellStrings, stopWatching: () => void): HTMLElement {
   const note = (shown: boolean, tone: string, text: string) =>
     shown ? h("span", { class: `ml-2 text-xs ${tone}` }, text) : null;
@@ -658,9 +647,7 @@ function watchRow(row: WatchRow, strings: ShellStrings, stopWatching: () => void
 }
 
 /**
- * The Notifications settings sheet (notificationSettingsController.ts): the user's channels, the
- * workspace's (for an owner of the root, or below L4 while the backend lists them), preferences,
- * the watched cards and push.
+ * The workspace's channels show for an owner of the root, or below L4 while the backend lists them.
  */
 export function openNotificationSettings(
   host: Element,

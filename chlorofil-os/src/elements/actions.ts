@@ -1,7 +1,4 @@
-/**
- * What the cards of a `<chlorofil-workspace>` ask of their shell, and the open card menu drawn (spec
- * 05-shell §3).
- */
+/** What the cards of a `<chlorofil-workspace>` ask of their shell, and the open card menu drawn. */
 import type { CardId } from "@/core";
 import { nothingFocused } from "@/lib/dom";
 import type { CardActionsController } from "@/shell-common/cardActionsController";
@@ -13,38 +10,32 @@ import { CARD_MENU_ID, cardMenuEntry } from "@/shell-common/menuEntries";
 import type { ShellModel } from "@/shell-common/shellModel";
 import { contextMenuTriggers, openPopupMenu, type PopupMenu } from "./menu";
 
-/** An entry point asking for the card menu (spec 05-shell §3). */
 export type MenuRequest = CardMenuRequest<HTMLElement>;
 
 /**
- * What a card asks of its workspace's shell (`<chlorofil-card>`'s `actions`). A card used on its
- * own has none: it shows no `⋮`, and Plus and Share call their tools directly.
+ * What a card asks of its workspace's shell. A card used on its own has none: it shows no `⋮`, and
+ * Plus and Share call their tools directly.
  */
 export interface CardActions {
-  /** `ui.cardMenu.open` from one of its entry points; the same opener again closes it. */
+  /** Opens the card menu; the same opener again closes it. */
   readonly openMenu: (request: MenuRequest) => void;
-  /** The card's `⋮`, the anchor of a `ui.cardMenu.open` no entry point asked for. */
+  /** The card's `⋮` anchors a menu no entry point asked for. */
   readonly bindMenuButton: (id: CardId, button: HTMLElement) => () => void;
-  /**
-   * Plus's entry (spec 05-shell §4.2): the new card's tile then takes focus with its title in edit
-   * mode.
-   */
+  /** Plus's entry: the new card's tile then takes focus with its title in edit mode. */
   readonly add: (parentId: CardId, entry: AddEntry, onAdded?: (id: CardId) => void) => void;
-  /** Delete, with its confirmation when needed (spec 05-shell §4.6). */
+  /** With its confirmation when needed. */
   readonly requestDelete: CardActionsController<HTMLElement>["requestDelete"];
   /**
-   * Share (spec 06-persistence-sync §9.3): the Share dialog at L4, else `workspace.share.copyLink`
-   * (the dialog with the link when the clipboard is unavailable). Resolves true when the link was
-   * copied.
+   * The Share dialog at L4, else a copied link (the dialog with the link when the clipboard is
+   * unavailable). Resolves true when the link was copied.
    */
   readonly share: (id: CardId) => Promise<boolean>;
-  /** What Share calls: `ui.share.open` at L4, else `workspace.share.copyLink`. */
   readonly shareTool: () => string;
 }
 
 /**
- * The context-menu entry points of `element` for card `cardId` (spec 05-shell §3), none without a
- * shell's `actions`; `pinned` on a Pinned row. Returns the function that removes them.
+ * The context-menu entry points of `element` for card `cardId`, none without a shell's `actions`.
+ * Returns the function that removes them.
  */
 export function cardMenuTriggers(
   element: HTMLElement,
@@ -64,7 +55,6 @@ export function cardMenuTriggers(
   );
 }
 
-/** The cards' `⋮` buttons on screen. */
 interface MenuButtons {
   readonly get: (id: CardId) => HTMLElement | undefined;
   readonly bind: CardActions["bindMenuButton"];
@@ -84,8 +74,8 @@ export function cardMenuButtons(): MenuButtons {
 }
 
 /**
- * Draws the card menu `shell` has open (spec 05-shell §3) in `host`, and takes down one it closed;
- * `focusStage` takes the focus when the opener is gone. The returned stop closes the menu.
+ * Draws the card menu `shell` has open in `host`; `focusStage` takes the focus when the opener is
+ * gone. The returned stop closes the menu.
  */
 export function drawCardMenu(
   shell: Pick<ShellModel, "context" | "cardMenu" | "actions" | "watches" | "iconResolver">,

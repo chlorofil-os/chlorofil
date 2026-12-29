@@ -1,7 +1,6 @@
 /**
- * The Share dialog of the Web Components shell for an L4 backend (spec 06-persistence-sync §9.3;
- * shareController.ts): People, Link access and Copy link. Focus stays on its control over a redraw,
- * and goes to Close when the control is gone.
+ * The Share dialog of the Web Components shell for an L4 backend (spec 06-persistence-sync §9.3).
+ * Focus stays on its control over a redraw, and goes to Close when the control is gone.
  */
 import type { CardId, Role } from "@/core";
 import { copyText } from "@/core/browser/history";
@@ -26,7 +25,6 @@ import {
 import { fill, type ShellStrings } from "@/shell-common/strings";
 import { drawController, showText } from "./drawController";
 
-/** A native role `<select>` of `roles`, `value` chosen. */
 function roleSelect<R extends Role>(
   strings: ShellStrings,
   roles: readonly R[],
@@ -44,7 +42,7 @@ function roleSelect<R extends Role>(
   );
 }
 
-/** The grants of the card, inherited ones read-only. */
+/** Inherited ones are read-only. */
 function grantList(controller: ShareController, view: ShareSnapshot, strings: ShellStrings) {
   if (view.grants.length === 0) {
     return h("p", { class: "mt-2 text-sm text-muted-foreground" }, strings.shareNobody);
@@ -84,7 +82,6 @@ function grantList(controller: ShareController, view: ShareSnapshot, strings: Sh
   );
 }
 
-/** The active links, each with Revoke. */
 function linkList(controller: ShareController, view: ShareSnapshot, strings: ShellStrings) {
   if (view.links.length === 0) {
     return h("p", { class: "mt-2 text-sm text-muted-foreground" }, strings.shareNoLinks);
@@ -129,7 +126,6 @@ function createdLink(created: NonNullable<ShareSnapshot["created"]>, strings: Sh
   );
 }
 
-/** Opens the Share dialog of card `cardId` in `host`. */
 export function openShareDialog(
   host: Element,
   context: ShellContext,

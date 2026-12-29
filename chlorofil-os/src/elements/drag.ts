@@ -1,9 +1,6 @@
 /**
- * Drag and drop in the Web Components shell (spec 03-views §4, plan decisions 94 and 95): the drag
- * controller's handlers (shell-common/dragController.ts) added as listeners to the shell's
- * elements, and the highlights drawn from its snapshot: the `accent` ring on the nest target, the
- * destructive ring and tint on the trash a drop would move the card to (DS §3.11), the reorder line
- * beside a tile (decision 210, one overlay for the whole shell), the dragged tile at 30% opacity.
+ * Drag and drop in the Web Components shell (spec 03-views §4): the drag controller's handlers
+ * added as listeners to the shell's elements, and the highlights drawn from its snapshot.
  */
 import type { CardId } from "@/core";
 import { listenDrag, type ZoomTo } from "@/shell-common/cardDrag";
@@ -22,23 +19,22 @@ function toggleClasses(el: Element, classes: string, on: boolean): void {
 export interface DropHighlight {
   /** Carries the `accent` ring while a drop would nest here; null = no ring (the stage body). */
   readonly ring: Element | null;
-  /** The nest ring's classes on `ring`; `nestRing` when absent. */
+  /** Default `nestRing`. */
   readonly ringClasses?: string;
   /** Carries `trashClasses` while a drop would move the card to the trash. */
   readonly trash: Element;
-  /** The trash highlight's classes on `trash` (a ring, `relative` when it is not positioned). */
+  /** A ring, with `relative` when `trash` is not positioned. */
   readonly trashClasses: string;
-  /** The card's icon, in `danger` while the trash highlight shows (DS §3.11); absent = none. */
+  /** The card's icon, in `danger` while the trash highlight shows. */
   readonly icon?: Element | undefined;
-  /** Gets the tint (and its "Drop to move to the trash" status) while the trash highlight shows. */
+  /** Gets the tint (and its status text) while the trash highlight shows. */
   readonly tint: Element;
   readonly tintLabel: string;
 }
 
 /**
- * Shows the highlights of `id` from the drag's `dropMark`: the ring while a drop would nest into
- * `id`, the trash highlight and tint while it would move the card to the trash `id`; redrawn only
- * when the mark changes. Returns the stop.
+ * Shows the highlights of `id` from the drag's `dropMark`, redrawn only when the mark changes.
+ * Returns the stop.
  */
 function highlight(drag: DragController, id: CardId, where: DropHighlight): () => void {
   let tint: HTMLElement | null = null;
@@ -70,8 +66,8 @@ function highlight(drag: DragController, id: CardId, where: DropHighlight): () =
 }
 
 /**
- * A drop target that appends into card `id` (spec 03-views §4): a crumb, the stage's body or the
- * dock's body; the trash's body soft-deletes. Returns the stop.
+ * A drop target that appends into card `id`: a crumb, the stage's body or the dock's body; the
+ * trash's body soft-deletes. Returns the stop.
  */
 export function dropInto(
   drag: DragController,
@@ -89,9 +85,8 @@ export function dropInto(
 }
 
 /**
- * Crumb `el` of card `id` (spec 03-views §4, 05-shell §2.2): appends into `id`, ringed while a drop
- * would; spring-loaded unless `id` is `focusId`, the stage's card: a card drag resting on it calls
- * `open`, the shell's zoom (decision 192). Returns the stop.
+ * Crumb `el` of card `id`: appends into `id`; unless `id` is `focusId`, the stage's card, a card
+ * drag resting on it calls `open`, the shell's zoom. Returns the stop.
  */
 export function dropOnCrumb(
   drag: DragController,
@@ -114,16 +109,12 @@ export function dropOnCrumb(
   };
 }
 
-/** What a tile's drag wiring needs to know beyond the card. */
 interface TileDragOptions {
-  /**
-   * The tile's highlights (spec 03-views §4); its ring and trash highlight go on the tile itself.
-   */
+  /** Its ring and trash highlight go on the tile itself. */
   readonly where: DropHighlight;
   /**
-   * Whether the card is docked (spec 05-shell §1.4, plan decision 94): its placeholder and icon are
-   * drop targets only, and a drag started on its icon is cancelled rather than dragging the
-   * enclosing tile.
+   * Whether the card is docked: its placeholder and icon are drop targets only, and a drag started
+   * on its icon is cancelled rather than dragging the enclosing tile.
    */
   readonly docked: () => boolean;
   /** The edge zones' axis: `x` (default) for tiles and icon cells, `y` for preview rows. */
@@ -131,11 +122,9 @@ interface TileDragOptions {
 }
 
 /**
- * Card `id`'s thumbnail or icon tile `el` (spec 03-views §4): a drop target (edges reorder, middle
- * nests) and, while `checkCall` lets the card move or copy (`drag.canDrag`, re-read on `refresh`),
- * a drag source (`draggable`, `data-dragging` while it is the dragged card). A press that begins on
- * the footer title or an input (`input, [data-no-drag]`) never starts a drag. Returns `refresh`
- * (call it on every store or type change) and the stop.
+ * Card `id`'s thumbnail or icon tile `el`: a drop target (edges reorder, middle nests) and, while
+ * the card may move or copy, a drag source. A press that begins on the title or an input never
+ * starts a drag. Call `refresh` on every store or type change.
  */
 export function tileDrag(
   drag: DragController,
@@ -191,9 +180,8 @@ export function tileDrag(
 }
 
 /**
- * The shell's one reorder line (spec 03-views §4, decision 210): a manual-popover overlay painted
- * from the drag controller's `line` (shell-common `paintLine`) whenever it changes. Returns the
- * element (append it to the shell) and the stop.
+ * The shell's one reorder line: a manual-popover overlay painted from the drag controller's `line`.
+ * Append the element to the shell.
  */
 export function reorderLine(drag: DragController): {
   readonly element: HTMLElement;

@@ -1,7 +1,7 @@
 /**
  * The Web Components shell's one menu (spec 05-shell §3.2, WAI-ARIA APG menu pattern) and the
- * context-menu entry points of an element. A manual `popover` in the top layer, so a tile's clipping
- * does not cut it; its keys and submenus are shell-common/menuController.ts's.
+ * context-menu entry points of an element. A manual `popover` in the top layer, so a tile's
+ * clipping does not cut it; its keys and submenus are shell-common/menuController.ts's.
  */
 import type { IconRef } from "@/core";
 import { cn } from "@/lib/cn";
@@ -58,13 +58,13 @@ interface PopupMenuOptions {
   readonly anchor: MenuAnchor;
   /** Never "outside": its own click toggles the menu. Focus returns here. */
   readonly opener: HTMLElement;
-  /** Focused on open (default the `current` item, else the first). */
+  /** Default the `current` item, else the first. */
   readonly initialFocus?: "first" | "last";
-  /** Focused on open instead: the item with this key (the picked value, spec 03-views §1.7). */
+  /** The item focused on open instead (the picked value). */
   readonly initialKey?: string | undefined;
   /** Under the opener's `end` (default) or `start` edge. */
   readonly align?: "start" | "end";
-  /** The height limit (default 60vh). */
+  /** Default 60vh. */
   readonly heightClass?: string;
   /**
    * Where the popup is appended at a pointer position (a shadow root's frame, so the shell's styles
@@ -81,7 +81,7 @@ interface PopupMenuOptions {
   readonly onSubmenuTab?: () => void;
 }
 
-/** An open menu: `close` moves no focus; `element` is its popup. */
+/** `close` moves no focus; `element` is the popup. */
 export interface PopupMenu {
   readonly close: () => void;
   /** Draws other entries in the open menu; what stays the same is left alone. */
@@ -90,9 +90,8 @@ export interface PopupMenu {
 }
 
 /**
- * The element a popup under `anchor` joins: the open modal dialog holding `anchor` (`modalOf`, the
- * rest of the page is inert), else the root `anchor` is in (its shadow root, else the document
- * body), so the anchor name the popup reads is in its tree.
+ * The element a popup under `anchor` joins: the open modal dialog holding `anchor` (the rest of the
+ * page is inert), else the root `anchor` is in, so the anchor name the popup reads is in its tree.
  */
 function anchorHost(anchor: HTMLElement): ParentNode {
   const modal = modalOf(anchor);
@@ -101,7 +100,6 @@ function anchorHost(anchor: HTMLElement): ParentNode {
   return root instanceof ShadowRoot ? root : document.body;
 }
 
-/** The element of a menu item: icon, label, key hint, and the check of a checked or current one. */
 function itemElement(entry: MenuItemEntry, resolver: IconResolver | undefined): HTMLButtonElement {
   const role = entry.role ?? "menuitem";
   const why = entry.disabledReason ?? null;
@@ -142,7 +140,7 @@ function itemElement(entry: MenuItemEntry, resolver: IconResolver | undefined): 
   );
 }
 
-/** A menu entry's element, its items in keyboard order. */
+/** Its items are in keyboard order. */
 function entryElement(entry: MenuEntry, resolver: IconResolver | undefined): HTMLElement {
   const inner = (entries: readonly MenuEntry[]) =>
     entries.map((nested) => entryElement(nested, resolver));
@@ -187,7 +185,7 @@ function entryElement(entry: MenuEntry, resolver: IconResolver | undefined): HTM
 /** The menus `openPopupMenu` has open, wherever they were appended. */
 const openPopups = new Set<HTMLElement>();
 
-/** Whether a menu of `openPopupMenu` is open (the hover peek waits, spec 05-shell §2.3). */
+/** The hover peek waits while one is open. */
 export function popupMenuOpen(): boolean {
   return openPopups.size > 0;
 }
@@ -343,7 +341,6 @@ export function openPopupMenu(options: PopupMenuOptions): PopupMenu {
   return { close, update, element: popup };
 }
 
-/** A menu item of `openListMenu`. */
 interface ListMenuItem {
   readonly label: string;
   readonly icon?: IconRef;
@@ -352,8 +349,8 @@ interface ListMenuItem {
 }
 
 /**
- * Down on the menu button `button` opens its menu on the first item, Up on the last (spec 05-shell
- * §3.2; Enter and Space are its click); nothing while it is disabled or opens no menu.
+ * Down on the menu button opens its menu on the first item, Up on the last (Enter and Space are its
+ * click); nothing while it is disabled or opens no menu.
  */
 export function openOnArrows(button: HTMLElement, open: (focusLast: boolean) => void): void {
   button.addEventListener("keydown", (event) => {
@@ -369,10 +366,8 @@ export function openOnArrows(button: HTMLElement, open: (focusLast: boolean) => 
 const listMenus = new WeakMap<HTMLElement, PopupMenu>();
 
 /**
- * A menu of `items` from the menu button `anchor` (Plus, crumb menus, spec 05-shell §2.2, §4.2),
- * named `label`: `openPopupMenu` in the anchor's shadow root (else the document body), at most
- * `CRUMB_MENU_HEIGHT` tall; `aria-expanded` and `aria-controls` on the anchor while it is open, and
- * a second press on the anchor closes it. `focusLast` opens it on its last item.
+ * A menu of `items` from the menu button `anchor` (Plus, crumb menus); a second press on the anchor
+ * closes it.
  */
 export function openListMenu(
   anchor: HTMLElement,
@@ -421,10 +416,7 @@ export function openListMenu(
   listMenus.set(anchor, menu);
 }
 
-/**
- * Text fields, editable text and `[data-native-menu]` keep the browser's own menu (spec 05-shell
- * §3).
- */
+/** Text fields, editable text and `[data-native-menu]` keep the browser's own menu. */
 function keepsNativeMenu(event: Event): boolean {
   const target = event.composedPath()[0];
   return (
@@ -437,9 +429,8 @@ function keepsNativeMenu(event: Event): boolean {
 
 /**
  * Every context-menu entry point of `element` (spec 05-shell §3): right-click (at the pointer),
- * Shift+F10 or the ContextMenu key while it or a descendant has focus, and a touch long-press (at
- * the press; the click that follows is swallowed). `open` gets the opener (`element`) and the
- * position, if any. Returns the function that removes the listeners.
+ * Shift+F10 or the ContextMenu key, and a touch long-press (at the press; the click that follows is
+ * swallowed). Returns the function that removes the listeners.
  */
 export function contextMenuTriggers(
   element: HTMLElement,

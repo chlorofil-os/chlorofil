@@ -1,7 +1,6 @@
 /**
- * A thumbnail's child previews besides the icon grid in the Web Components shell (decision 189):
- * the `list` and `table` frames and a row's content, the React shell's `CardPreview` in vanilla
- * DOM. The card element builds each row's Open button and wiring (`ChlorofilCard`).
+ * A thumbnail's `list` and `table` child previews in the Web Components shell. The card element
+ * wires each row's Open button.
  */
 import type { CardNode, ChildPreview } from "@/core";
 import { cn } from "@/lib/cn";
@@ -24,9 +23,7 @@ import {
 import { localDateTime, type ShellStrings, shortWhen, typeNameOf } from "@/shell-common/strings";
 import { h } from "@/shell-common/dom";
 
-/**
- * A preview row's parts: its frame (drag source and drop target), the Open button, the tint's host.
- */
+/** A preview row's parts: `frame` is the drag source and drop target, `tint` hosts the tint. */
 interface PreviewRow {
   readonly frame: HTMLElement;
   readonly button: HTMLElement;
@@ -35,12 +32,7 @@ interface PreviewRow {
   readonly icon?: HTMLElement;
 }
 
-/**
- * One child's row in a `list` or `table` preview: `button` gets the label, refusal and wiring from
- * the card element. A list row: type icon (`icon`), title, summary badge (`badge`), Open mark
- * (`open`, given only with `chrome.openGlyph`, decision 208); a table row: the title cell's button
- * covering the row, the type label, the last change.
- */
+/** One child's row; `button` gets the label, refusal and wiring from the card element. */
 export function previewRow(
   kind: Exclude<ChildPreview, "icons">,
   node: CardNode,
@@ -92,7 +84,7 @@ export function previewRow(
   return { frame, button, tint: title };
 }
 
-/** The `list` or `table` preview of `rows` (frames), with the "+N more" line `more`. */
+/** `rows` are frames, `more` the "+N more" line. */
 export function previewBody(
   kind: Exclude<ChildPreview, "icons">,
   rows: readonly HTMLElement[],

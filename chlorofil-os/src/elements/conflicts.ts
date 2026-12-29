@@ -13,9 +13,8 @@ import { fill, type ShellStrings } from "@/shell-common/strings";
 const selectConflicts = (state: WorkspaceState) => selectSyncStatus(state).conflicts;
 
 /**
- * Opens it in `host`, null without a conflict: per card its title, the fields changed on both
- * sides, "Keep mine" and "Keep theirs". Closing keeps theirs for every card still listed, since the
- * local values are held only until then; it closes itself once the list is empty.
+ * Null without a conflict. Closing keeps theirs for every card still listed, since the local values
+ * are held only until then; it closes itself once the list is empty.
  */
 export function openConflictDialog(
   host: Element,

@@ -1,7 +1,6 @@
 /**
- * The `tabs` layout of the Web Components shell (spec 03-views §3.1, 10-shell-conformance §3.6,
- * plan decisions 245–247): a tablist strip with roving tabindex, close buttons, Plus new-tab button
- * and "+N" overflow, and the active child's view in the tabpanel.
+ * The `tabs` layout of the Web Components shell (spec 03-views §3.1): a tablist strip with a roving
+ * tabindex and "+N" overflow, and the active child's view in the tabpanel.
  */
 import {
   type CardId,
@@ -54,17 +53,12 @@ import { plusButton } from "./plus";
 
 let tabsUid = 0;
 
-/** The mounted `tabs` layout controller. */
 export interface TabsLayoutHandle {
   readonly element: HTMLElement;
   readonly draw: (state: WorkspaceState) => void;
   readonly dispose: () => void;
 }
 
-/**
- * Mounts the `tabs` layout for `ownerId` and returns its root element, store-driven redraw and
- * teardown.
- */
 export function createTabsLayout(options: {
   readonly ownerId: CardId;
   readonly spec: LayoutSpec;
