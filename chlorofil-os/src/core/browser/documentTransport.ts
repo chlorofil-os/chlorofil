@@ -1,6 +1,7 @@
 /**
- * Document mode's network over the HTTP client. `PUT …/document` names the one tool call behind the
- * save in the body's `meta`, for the activity feed; an `importAsync` job is polled to its end.
+ * Document mode's network over the HTTP client. `PUT …/document` sends the tree, never `ui`
+ * (decision 327), and names the one tool call behind the save in the body's `meta`, for the
+ * activity feed; an `importAsync` job is polled to its end.
  * Browser module: nothing runs at import time.
  */
 import { exportFile } from "../exportImport";
@@ -85,15 +86,12 @@ export function createDocumentTransport(
       if (res.status === 404) return "missing";
       return { body: await jsonOf(res), etag: res.headers.get("ETag") };
     },
-    async putDocument(doc, etag) {
+    async putDocument(tree, etag) {
       const headers: Record<string, string> = etag
         ? { "If-Match": etag }
         : { "If-None-Match": "*" };
-      const ui: { -readonly [K in keyof Persisted["ui"]]: Persisted["ui"][K] } = { ...doc.ui };
-      delete ui.toolApprovals;
-      const wireDoc: Persisted = { tree: doc.tree, ui };
       const taken = etag ? takeMeta?.() : undefined;
-      const body = taken?.meta ? { ...wireDoc, meta: taken.meta } : wireDoc;
+      const body = taken?.meta ? { tree, meta: taken.meta } : { tree };
       const res = await client.request("PUT", path, { body, headers }).catch((error: unknown) => {
         taken?.restore();
         throw error;

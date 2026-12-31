@@ -24,6 +24,7 @@ import {
   J,
   sleep,
   serveBuild,
+  stageId,
   untilWith,
   openStage,
 } from "./lib.mjs";
@@ -500,6 +501,83 @@ if (want("S6")) {
     );
     await P.context.close();
   }
+}
+
+/** Puts card `id` on `page`'s stage the way a link does: by its hash. */
+async function openByHash(page, id) {
+  await page.evaluate((card) => {
+    location.hash = card === "root" ? "#/" : `#/c/${card}`;
+  }, id);
+  return waitFor(async () => (await stageId(page)) === id, 3000);
+}
+
+/** The Cards tree row titled `title` in `page`'s navigation panel, opened first when hidden. */
+async function cardsRow(page, title) {
+  const nav = page.getByRole("navigation", { name: "Workspace" });
+  if (!(await nav.isVisible())) await page.keyboard.press("Control+Backslash");
+  await nav.waitFor({ state: "visible", timeout: 2000 });
+  return nav
+    .getByRole("tree", { name: "Cards", exact: true })
+    .getByRole("treeitem", { name: title, exact: true });
+}
+
+if (want("E5")) {
+  await fake.start("L0");
+  const K = "00000000-0000-4000-8000-0000000000b1";
+  await fake.seed(
+    WS,
+    workspaceOf(
+      [cardNode(X, "Xray", [cardNode(K, "Kilo")]), cardNode(Y, "Yankee"), cardNode(Z, "Zulu")],
+      { shellLayout: "classic" },
+    ),
+  );
+  const A = await profile("E5A");
+  const B = await profile("E5B");
+  const starts = [A.requests.length, B.requests.length];
+  const aOpened = await openByHash(A.page, Y);
+  const bOpened = await openByHash(B.page, Z);
+  await openByHash(A.page, "root");
+  const xray = await cardsRow(A.page, "Xray");
+  await xray.focus();
+  await A.page.keyboard.press("ArrowRight");
+  const expanded = await waitFor(async () => (await xray.getAttribute("aria-expanded")) === "true");
+  await openByHash(A.page, Y);
+  await sleep(3000);
+  const puts = [A, B].flatMap((p, i) =>
+    p.requests.slice(starts[i]).filter((r) => r.method === "PUT" && r.path.endsWith("/document")),
+  );
+  const doc = await serverDoc();
+  await R.check(
+    "E5a document mode: focusing cards and expanding a Cards row in two profiles makes no PUT …/document; the server's ui is untouched (decision 327)",
+    () => ({
+      ok:
+        !!aOpened &&
+        !!bOpened &&
+        !!expanded &&
+        puts.length === 0 &&
+        doc?.ui?.focusId === "root" &&
+        J(doc?.ui?.expandedRows) === J(["root"]),
+      detail: J({ aOpened, bOpened, expanded, puts: puts.length, serverUi: doc?.ui }),
+    }),
+  );
+  const plain = app.url + fake.query(WS, { poll: POLL });
+  await A.page.goto(plain, { waitUntil: "load" });
+  await B.page.goto(plain, { waitUntil: "load" });
+  await settleStage(A.page);
+  await settleStage(B.page);
+  const aStage = await waitFor(async () => (await stageId(A.page)) === Y, 3000);
+  const bStage = await waitFor(async () => (await stageId(B.page)) === Z, 3000);
+  const aRow = await (await cardsRow(A.page, "Xray")).getAttribute("aria-expanded");
+  const bRow = await (await cardsRow(B.page, "Xray")).getAttribute("aria-expanded");
+  await R.check(
+    "E5b reopened without a hash, each profile shows its own focus (A Yankee, B Zulu) and its own Cards rows (Xray expanded in A only)",
+    async () => ({
+      ok: !!aStage && !!bStage && aRow === "true" && bRow === "false",
+      detail: J({ a: await stageId(A.page), b: await stageId(B.page), aRow, bRow }),
+    }),
+  );
+  await A.context.close();
+  await B.context.close();
 }
 await fake.stop();
 
