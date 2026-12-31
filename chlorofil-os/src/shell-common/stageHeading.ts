@@ -11,13 +11,16 @@ import {
 export const STAGE_HEADING_ID = "chlorofil-stage-title";
 
 /**
- * Keyboard focus to the stage card's H1; never while a modal dialog is open, which owns focus (a
- * navigation that settles late must not pull focus out from under it). `root` is where the heading
- * is: the document, or the shadow root of the stage card.
+ * Keyboard focus to the stage card's H1; never while a modal dialog is open, which owns focus, nor
+ * while focus is already in the heading, e.g. its title being renamed (a navigation that settles
+ * late must not pull focus out from under either). `root` is where the heading is: the document,
+ * or the shadow root of the stage card.
  */
 export function focusStageHeading(root: Document | ShadowRoot = document): void {
   if (document.querySelector('[aria-modal="true"]')) return;
-  root.getElementById(STAGE_HEADING_ID)?.focus({ preventScroll: true });
+  const heading = root.getElementById(STAGE_HEADING_ID);
+  if (!heading || heading.contains(root.activeElement)) return;
+  heading.focus({ preventScroll: true });
 }
 
 /** How long a zoom out waits for the tile of the card left to show before focusing the H1. */
