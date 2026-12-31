@@ -1,6 +1,6 @@
 /**
- * `ui.toolApprovals` never leaves the device (decision 265): stripped from PUT bodies in
- * document mode / `HttpStorageAdapter`, and local approvals are kept when adopting a server
+ * `ui.toolApprovals` never leaves the device (decision 265): no `ui` is in a PUT body in document
+ * mode / `HttpStorageAdapter` (decision 327), and local approvals are kept when adopting a server
  * document (ignoring any `toolApprovals` planted by the server).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,13 +57,13 @@ describe("document mode & HttpStorageAdapter toolApprovals isolation (decision 2
       stamp: { at: "2026-01-01T00:00:00.000Z", by: "other" },
     }).tree,
     ui: {
-      ...apply(base, { type: "setTheme", theme: "dark" }).ui,
+      ...apply(base, { type: "setTheme", theme: "light" }).ui,
       toolApprovals: ["external:workspace.card.delete"],
     },
   };
 
-  it("createDocumentMode strips toolApprovals from putDocument and keeps local on server adopt", async () => {
-    const putDocs: Persisted[] = [];
+  it("createDocumentMode puts the tree alone and keeps the device's ui on server adopt", async () => {
+    const putDocs: Persisted["tree"][] = [];
     let currentServer: { body: unknown; etag: string } = {
       body: { tree: base.tree, ui: base.ui },
       etag: "e1",
@@ -94,7 +94,7 @@ describe("document mode & HttpStorageAdapter toolApprovals isolation (decision 2
     currentServer = { body: withServerPlantedApproval, etag: "e2" };
     const loaded = await mode.load(undefined);
     expect(loaded?.tree.children[0]?.title).toBe("Server A");
-    expect(loaded?.ui.theme).toBe("dark");
+    expect(loaded?.ui.theme).toBe(withLocalApproval.ui.theme);
     expect(loaded?.ui.toolApprovals).toEqual(["external:workspace.card.rename"]);
 
     mode.save({
@@ -104,10 +104,10 @@ describe("document mode & HttpStorageAdapter toolApprovals isolation (decision 2
     await vi.waitFor(() => {
       expect(putDocs).toHaveLength(1);
     });
-    expect(putDocs[0] ? "toolApprovals" in putDocs[0].ui : true).toBe(false);
+    expect(putDocs[0]?.id).toBe(ROOT_ID);
   });
 
-  it("HttpStorageAdapter strips toolApprovals from PUT body and keeps local value on load", async () => {
+  it("HttpStorageAdapter sends no ui in the PUT body and keeps the local approvals on load", async () => {
     stubBrowserGlobals();
     const putBodies: Record<string, unknown>[] = [];
     const caps = {
@@ -164,8 +164,7 @@ describe("document mode & HttpStorageAdapter toolApprovals isolation (decision 2
     await vi.waitFor(() => {
       expect(putBodies).toHaveLength(1);
     });
-    const sentUi = putBodies[0]?.["ui"] as Record<string, unknown>;
-    expect("toolApprovals" in sentUi).toBe(false);
+    expect(Object.keys(putBodies[0] ?? {})).toEqual(["tree"]);
 
     const secondAdapter = createHttpStorageAdapter({
       baseUrl: "https://backend.test/api",
