@@ -108,7 +108,7 @@ function collect(p, out) {
 const files = paths.flatMap((p) => collect(p, []));
 
 const DIRECTIVE =
-  /^(\/\/\/\s*<reference|\/\/\s*(eslint-|@ts-|prettier-ignore|#region|#endregion)|\/\*\s*(eslint[- ]|global |@vite-ignore|prettier-ignore))/;
+  /^(\/\/\/\s*<reference|\/\/\s*(eslint-|@ts-|prettier-ignore|#region|#endregion)|\/\*\s*(eslint[- ]|global |@vite-ignore|prettier-ignore|[@#]__PURE__))/;
 
 const CODE =
   /^(const|let|var|return|if|for|while|import|export|await|function|throw)\b|^[\w$.]+ ?=[^=>]|^[)}\]];?$|^[\w$.]+\(.*\);?$|^<\/?[A-Za-z]/;

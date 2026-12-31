@@ -21,7 +21,7 @@
     "contract:lint": "node scripts/contract.mjs lint",
     "contract:check": "node scripts/contract.mjs check",
     "contract:fuzz": "node scripts/contract-fuzz.mjs",
-    "check": "node scripts/path-case.mjs && npm run lint && npm run format:check && npm run build && npm run test:unit && npm run audit:comments && npm run build:packages && node scripts/package-frameworks.mjs && node scripts/size-budget.mjs && npm run contract:check",
+    "check": "node scripts/path-case.mjs && npm run lint && npm run format:check && npm run build && npm run test:unit && npm run audit:comments && npm run build:packages && node scripts/package-frameworks.mjs && node scripts/size-budget.mjs && node scripts/tree-shake.mjs && npm run contract:check",
     "test:e2e": "vitest run -c vitest.config.e2e.mjs",
     "test:e2e:fast": "E2E_RECORD=0 vitest run -c vitest.config.e2e.mjs",
     "test:unit": "vitest run",
