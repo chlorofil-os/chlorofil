@@ -48,6 +48,10 @@ classic: top bar: [≡] │ breadcrumb │ [jump][theme][export][status][import]
   Switching changes no focus, URL or history. `ui.panelVisible` unset = layout default (`cards`
   false, `classic` true); `togglePanel` writes it, `setShellLayout` clears it. Shells read
   `selectShellLayout(state, layout)` / `selectPanelOpen(state, layout)` only.
+- `transfer?: { import?: boolean; export?: boolean }` (default both true, decision 325): false
+  leaves that half out of the workspace menu, the classic top bar and the palette, and its tools
+  (`workspace.import`; `workspace.export`, `workspace.export.markdown`) refuse every caller
+  `refused`.
 - Other mount options: `chrome` (§4.1), `strings: Partial<ShellStrings>` (§11), `locale` (BCP 47,
   §11; decision 221), `cardStyleSheets` (the app's constructable sheets the Web Components shell
   adopts in its shadow roots; the light-DOM shells need none, 09-architecture §5.4, decision 278).
@@ -55,15 +59,17 @@ classic: top bar: [≡] │ breadcrumb │ [jump][theme][export][status][import]
 ### 1.3 Workspace menu
 
 One `role="menu"` opened by `[⋯]` (`Ellipsis`, `workspaceMenu`) and the panel's workspace header;
-menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their tool is registered:
+menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their tool is registered;
+an item whose tool is refused `unknownType` (its system type not registered, `builtInTypes: false`)
+is left out, not disabled (decision 323):
 
 | Group | Items |
 | --- | --- |
 | Tenants | "Tenants · {me.name}": a `menuitemradio` per tenant (`workspace.tenant.open`, the active one checked); more than one tenant only (decision 317) |
-| Workspaces | per workspace a `menuitemradio` (`workspace.directory.open`); New workspace…; Manage workspaces… |
+| Workspaces | per workspace a `menuitemradio` (`workspace.directory.open`); New workspace… (only while the directory manages workspaces, decision 324); Manage workspaces… |
 | Navigate | Jump to card… (`ui.switcher.open`); Show / Hide navigation panel (`ui.panel.toggle`); Templates; Activity (`ui.activity.open`, focuses the activity card, §5.2); Notification settings… (`ui.notifications.open`); Keyboard shortcuts (`ui.shortcuts.open`, focuses the shortcuts card, §5.4); Tool approvals (`ui.approvals.open`, focuses the approvals card, §5.6); Debug (`ui.debug.open`, focuses the debug card, §5.5) |
 | View | Theme (`ui.theme.set`); Layout: Cards / Classic (`menuitemradio`, `ui.layout.set`) |
-| Data | Export (`workspace.export`), Export as Markdown, Import… (`workspace.import`) |
+| Data | Export (`workspace.export`), Export as Markdown, Import… (`workspace.import`); each half left out with `transfer: { export: false }` / `{ import: false }`, the group with its last item (decision 325) |
 | Assistant | `menuitemcheckbox` (`ui.assistant.open`; checked while an assistant card is docked, unchecking calls `ui.card.undock`) |
 | Status | save status; sync status at L2+ (non-focusable) |
 
@@ -74,6 +80,8 @@ menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their too
   a `tablist` Workspaces | Members while `workspace.members.setRole` passes `canCall` (decision 318):
   - **Workspaces**: open; rename; delete (confirmed, never the last, only with root `owner` or
     tenant `admin`); create by title and, with more than one of the mount's `rootTypes`, root type.
+    A directory whose `manages()` is false only lists and opens: no New, Rename or Delete
+    (decision 324).
   - **Members** (`workspace.members.*`): scope Workspace (the active workspace's root grants) or
     Tenant (tenant `admin` only); name, email, role select, Remove (no confirmation); invite by
     email; "You" on the user's own row; inherited roles read-only, all read-only without the role;
@@ -93,8 +101,10 @@ menu pattern §3.2. No global "Add card" (DS §3.8). Items exist while their too
 
 ### 1.4 Dock
 
-Decisions 90, 93, 94, 123, 136, 239, 246, 247, 322. A card with `canDock` (default true), not root, not a
-leaf, shows its full view in a side slot (toolbar, card menu, Undock).
+Decisions 90, 93, 94, 123, 136, 239, 246, 247, 322, 323. A card with `canDock` (default true), not root, not a
+leaf, shows its full view in a side slot (toolbar, card menu, Undock). Docking needs the `dock`
+type: without it (`builtInTypes: false` and no `dockType`) `ui.card.dock` is refused `unknownType`
+and the card menu has no Dock items (decision 323).
 
 - The slot shows one docked card, `ui.dockedCardId` (persisted; dropped on delete, trash,
   archive, `canDock` turning false, import); further docked cards are tabs (Dock tabs, below).
@@ -343,7 +353,8 @@ A container whose layout is `canvas` (03-views §3.1) draws its child tiles at t
 - Contents: workspace header (root title, `ChevronsUpDown`, `workspaceMenuOf`) and Hide; Jump to…
   (search-styled button, `jumpShort`, hint "Ctrl K" / "⌘K" `aria-hidden`, `aria-keyshortcuts`,
   named by its text with no `aria-label` (§6.1), `ui.switcher.open`); then scrolling sections
-  Pinned (`ui.pinned`), Recent (first 5), Cards (tree). Empty sections hide. Section headings are disclosures; collapse in
+  Pinned (`ui.pinned`), Recent (first 5; none with `chrome.recent: false`, decision 325), Cards
+  (tree). Empty sections hide. Section headings are disclosures; collapse in
   `ui.collapsedSections` (`ui.panel.setSection`).
 - Rows: icon (16), title (`title` = home path), badge (§4.11); no numbers; 32px (44px coarse).
   Named by their content (title, bin suffix, badge), no `aria-label` (§6.1). The focused
@@ -485,7 +496,7 @@ Shift+F10 / ContextMenu on a focused tile or row, long-press, a row's hover `⋮
 | 3 | Copy link (`workspace.share.copyLink`; at L4 Share… `ui.share.open`); Copy card ID (clipboard, no tool; `chrome.cardIds`); Watch / Stop watching, Watch subtree (`workspace.watch`, §5.3) |
 | 4 | Move to… (`ui.movePicker.open`); Duplicate (`workspace.card.copy`, Ctrl/Cmd+D); Archive (`workspace.card.archive`, §4.7) |
 | 5 | type entries (decision 161, §4.11) |
-| 6 | History (`workspace.card.history` in the History dialog: who, when, what; the subtree switch; Restore = `workspace.card.history.restore`, toast with Undo; 07-commands §7.3); Settings (`ui.settings.open`) |
+| 6 | History (`workspace.card.history` in the History dialog: who, when, what; the subtree switch; Restore = `workspace.card.history.restore`, toast with Undo; 07-commands §7.3; `controls.history`, decision 326); Settings (`ui.settings.open`) |
 | 7 | Restore (`workspace.card.restore`; bin items only, decision 188); Delete (`workspace.card.trash`, `destructive`; "Delete permanently" = `workspace.card.delete` on a bin item) |
 
 Size (decision 214) is a submenu "Size of {title}":
@@ -542,11 +553,16 @@ dialog then opener, Delete → next sibling tile, else previous, else H1).
 | thumbnail | `[Add] \| [type entry] [⋮] \| [Open]` | rename: the bar's title; move: drag |
 | full | `[Add] \| [type entries] [Share] [⋮] \| [Zoom out]` | rename: H1 |
 
+The click-to-rename title (stage H1, dock, tile bar) is editable exactly when the card menu
+offers Rename: not with `controls.rename: "never"`, not while `workspace.card.rename` is refused
+(a lock, the bin, read-only access, `canRename: false`); then it is plain text (shell-common
+`titleEditable`, decision 326).
+
 - `⋮`: `EllipsisVertical`, distinct from the workspace `[⋯]`. Thumbnail bar budget 264px: icon
   20, subtle number ~24, three `xs` buttons 72, gaps and dividers ≈ 150px; the title takes the
   rest and truncates, the rollup count at the bar's right end, under the on-demand toolbar
   (decision 181).
-- `chrome: { numbers?, cardIds?, cardIdLine?, crumbTrail?, openGlyph?, dragOpacity?, dragSourceOpacity? }`
+- `chrome: { numbers?, cardIds?, cardIdLine?, crumbTrail?, recent?, openGlyph?, dragOpacity?, dragSourceOpacity? }`
   and type `display.number` / `display.cardId`:
   - `numbers`, `cardIds` (default true): false drops `NumberBadge`s, or Copy card ID (card menu)
     and the Settings UUID row.
@@ -554,6 +570,8 @@ dialog then opener, Delete → next sibling tile, else previous, else H1).
     title, where `cardIds` and `display.cardId` allow it.
   - `crumbTrail` (default true, decision 186): the breadcrumb's forward trail (§2.2); false
     drops it.
+  - `recent` (default true, decision 325): the navigation panel's Recent section (§2.3); false
+    drops it (`ui.recent` is still kept and still ranks the switcher).
   - `openGlyph` (default false, decision 208): the decorative `Maximize2` (aria-hidden, 12) in a
     child icon cell's top-right corner and at the end of a `list` preview row; the cell or row
     stays the one Open button either way.

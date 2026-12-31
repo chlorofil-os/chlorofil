@@ -256,6 +256,13 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      the palette follow; `workspace.template.list { parentId? }` keeps the usable ones and names each
      `scope`. In data rather than on the template, so a template stays plain data of its own type
      and a copy carries no scope — 02-card-types §4, 07-commands §5.1.
+326. **History is a control; the title rename follows Rename** (amends 67). `ControlAction` gains
+     `history`: `controls.history: "never"` leaves the card menu's History and its palette entry
+     out, `"hide"` / `"disable"` act on History's refusal like the other controls. The
+     click-to-rename title (stage, dock, tile; every shell, shell-common `titleEditable`) follows
+     the card menu's Rename: plain text when the type's `controls.rename` is `never` or
+     `workspace.card.rename` is refused now (a lock, the bin, read-only access, `canRename: false`),
+     where it read `canRename` and the role only — 02-card-types §2.8, 05-shell §3, §4.1.
 
 ## 03 Views
 
@@ -1070,6 +1077,22 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      and two devices of a new deployment create the same one (`POST /workspaces` is idempotent).
      A 409 (the id is taken, e.g. by a deleted workspace) falls back to a new id; any later
      workspace gets a new id — 06-persistence-sync §2.2.
+323. **Unregistered system types are left out** (amends 67, 285). A workspace menu item whose
+     tool is refused `unknownType` (Templates, Activity, Keyboard shortcuts, Tool approvals, Debug
+     while the app registered no such type, `builtInTypes: false`) is left out, not disabled; the
+     palette and `?` / Ctrl/Cmd+/ already skip a refused tool. The `dock` type is one of the
+     built-in types `builtInTypes: false` leaves out (02-card-types §4, decision 285): docking needs
+     it, so without it `ui.card.dock` and `ui.assistant.open` are refused `unknownType`
+     `{ type: "dock" }`, the card menu has no Dock items and no dock card is written; an app that
+     docks registers `dockType` — 05-shell §1.3, §1.4, 07-commands §5.3.
+325. **Transfer and Recent switches** (Defaulted). Mount option
+     `transfer?: { import?: boolean; export?: boolean }`, default both true, in every shell:
+     `import: false` leaves Import out of the workspace menu, the classic top bar and the palette,
+     and `workspace.import` refuses every caller `refused` ("This app does not offer import");
+     `export: false` the same for Export and Export as Markdown (`workspace.export`,
+     `workspace.export.markdown`). The Data group goes with its last item. `chrome.recent?: boolean`
+     (default true): false leaves the navigation panel's Recent section out (`ui.recent` is still
+     kept, the switcher still ranks by it) — 05-shell §1.2, §2.3, 09-architecture §5.
 271. **Lost-focus adds do not rename** (Defaulted; see 83). A `ui` add that is not Plus
      (`workspace.card.create` / `workspace.template.use` from app code, `ctx.addChild`, inbound
      events) moves focus to the new tile (else its icon, else the stage heading) only when nothing
@@ -1489,6 +1512,15 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      its role and the writes are refused `refused`. "Audited" is the backend's record: they change
      no tree, so they write no local audit entry, and are not undoable. Exposed to ui and assistant;
      `remove` is destructive — 07-commands §5.1.
+324. **A directory that does not manage workspaces is read-only** (amends 108). With
+     `WorkspaceDirectory.manages()` false (an L0 backend, `createFixedWorkspaceDirectory`, or an
+     app's own directory saying so; `managesWorkspaces`) `workspace.directory.create`, `.rename`
+     and `.delete` refuse every caller `refused` "This app does not let you add, rename or delete
+     workspaces", and so does `workspace.import` into a new workspace (it asks
+     `workspace.directory.create`), while one into the current workspace still runs. The workspace
+     menu has no New workspace…, the palette no New workspace, Manage workspaces only lists and
+     opens (no New, Rename, Delete), and the import's confirmation does not ask where the file goes
+     (`PendingImport.asNew`) — 05-shell §1.3, 06-persistence-sync §3, 07-commands §5.1.
 
 ## 08 Assistant
 
