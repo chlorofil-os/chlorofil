@@ -1291,6 +1291,20 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      then opens the directory's tenant (not the first of `me.tenants`), with no lost-access notice
      when it leaves `local`. On the L3 stream a root tombstone makes the engine pull at once, so the
      deletion's 410 reaches an open tab — 06-persistence-sync §1.4, §9.6.
+327. **View state stays on the device in document mode** (Defaulted; review of 0.7.1; amends
+     the HTTP paragraph of 06-persistence-sync §1.1, extends 265 and 268). Document mode keeps
+     `ui` as sync mode does: a `PUT …/document` carries the tree alone (`ui` is optional in
+     `WorkspaceDocument`), a save that changes only `ui` (focus, pins, Recent, expanded rows, dock,
+     dismissed actions…) writes the device cache record `ui` and no `PUT`, and every state the
+     mode loads, adopts or merges carries the device's `ui`, pruned to its tree. The server
+     document's `ui` is read only when the device has none (its first load, a document an older
+     client wrote; a cache from before this decision takes its cached document's `ui`), pruned,
+     `toolApprovals` dropped; a document without a valid `ui` loads with the initial one. A 412
+     merges the trees and keeps the device's `ui` whole, `ui.theme` included (sync mode never
+     takes a theme from the server either; across tabs the device prefs carry it, 68, 250). The
+     import's follow-up `PUT` stays: an export file leaves the dock cards out. Before, browsing
+     wrote the shared document and the last writer's view became every new device's start view —
+     06-persistence-sync §1.1, §3.3, §7.3.
 
 ## 07 Commands
 

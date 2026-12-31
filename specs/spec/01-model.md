@@ -123,7 +123,8 @@ export interface WorkspaceState {
 }
 ```
 
-Store-only fields are never persisted, exported or logged.
+Store-only fields are never persisted, exported or logged. `ui` is the device's: the local adapter
+stores it with the tree, a backend never gets it (06-persistence-sync §1.1, decision 327).
 
 ## 2 Selectors
 

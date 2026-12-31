@@ -44,8 +44,9 @@ A key/value store with an ETag per workspace is a valid backend.
 
 `PUT /workspaces/{ws}/document` stores the body when `If-Match` equals the current `ETag`
 (`If-None-Match: *` creates the workspace) and answers the new `ETag`; otherwise it answers 412
-and the client resolves the conflict. Bodies, headers and Problem types are in `openapi.yaml`
-(`getDocument`, `putDocument`).
+and the client resolves the conflict. The client puts the tree alone: each device keeps its own
+view state (focus, pins, expanded rows, theme), so browsing writes nothing to the backend. Bodies,
+headers and Problem types are in `openapi.yaml` (`getDocument`, `putDocument`).
 
 ## Connect the shell
 

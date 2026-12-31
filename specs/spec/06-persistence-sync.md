@@ -33,11 +33,17 @@ resolves.
   …/document` (ETag), `save` = `PUT` with `If-Match` (`If-None-Match: *` first), `subscribe`
   polls with `If-None-Match` every `max(pollSeconds, limits.pollMinSeconds)` while visible (from
   the capabilities on when they arrive late); a 200 or a 412 merges (§7.3). L2/L3 **sync mode**:
-  `save` diffs into the outbox, the engine pushes, pulls and (L3) streams (§7). `ui` travels in the
-  document at L0/L1, stays per device in sync mode.
+  `save` diffs into the outbox, the engine pushes, pulls and (L3) streams (§7).
+- **`ui` stays on the device** in both modes (decision 327). Document mode `PUT`s the tree alone (no
+  `ui`; `ui` is optional in the contract's `WorkspaceDocument`), and a save that changes only `ui`
+  writes only the cache, no `PUT`. `load` and every adopted or merged server document use the
+  device's cached `ui`, pruned to the tree; the server document's `ui` (pruned, `toolApprovals`
+  dropped) only when the device has none: its first load, or a document written by an older
+  client. `ui.theme` is device `ui` like the rest: another device's theme never applies. The
+  local adapter is unchanged: `ui` is stored with the tree.
 - **Cache** (decision 268): IndexedDB, database `chlorofil-cache`, store `records`, keys `[scope,
   key]`; scope `chlorofil:cache:<origin-hash>:<ws>[:<principal>]` (document mode: records `etag`,
-  `server`, `pending`) or `…:sync` (sync mode: one record per shadow card `s:<id>` and per outbox
+  `server`, `pending`, device `ui`; a cache without `ui` takes the cached document's) or `…:sync` (sync mode: one record per shadow card `s:<id>` and per outbox
   entry `o:<mutationId>` with its place in the outbox, plus `checkpoint`, `title`, device `ui`).
   - A change writes only the records it touched, the changes of one turn in one transaction. `load`
     reads the cache before the mode starts and resolves offline; pending edits survive reload.
@@ -187,8 +193,9 @@ plain text when not exported. Bins and the templates card are left out. No subtr
 ### 3.3 With a backend
 
 Export stays client-side. Import calls `StorageAdapter.replace`: with `features.import`, `POST
-…/import` with `If-Match` (document mode on its ETag, then `PUT` for `ui`; sync mode reads the
-ETag from `GET …/document`, imports, rereads from no checkpoint); else the normal save path.
+…/import` with `If-Match` (document mode on its ETag, then a `PUT` of the tree, for the dock cards
+an export file leaves out; sync mode reads the ETag from `GET …/document`, imports, rereads from
+no checkpoint); else the normal save path.
 
 ## 4 Offline shell and Web Push
 
@@ -426,9 +433,10 @@ null → delete wins. `mergeRecord` (`core/sync/outbox.ts`, place = `(parentId, 
 
 ### 7.3 Document mode
 
-On 412 or a changed poll: flatten base, local and current, merge, `PUT` with the new ETag. Sibling
-order follows the side that reordered, the other side's additions after their predecessor; a merged
-cycle takes the server parent; orphans dropped; a result failing §2.2 → server's. Into the trash
+On 412 or a changed poll: flatten base, local and current, merge (keeping the device's `ui`, §1.1),
+`PUT` the tree with the new ETag. Sibling order follows the side that reordered, the other side's
+additions after their predecessor; a merged cycle takes the server parent; orphans dropped; a
+result failing §2.2 → server's. Into the trash
 without `binned` → `{ bin: "trash", from: root, index: 0, at: now }`; out → removed. Overridden
 local edits go to `SyncStatus.dropped` (warning toast "`<title>` was deleted on another device; your
 change to it was not kept."). A 4xx other than 409/412 is a sticky `error` until the next save; 5xx
