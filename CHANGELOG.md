@@ -11,6 +11,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
 ### Added
 
 - `dock: { placeholder: false }`, in every shell: a docked card is left out of its parent's grid and
@@ -28,7 +30,7 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ### Changed
 
-- Behaviour change: on a document-mode backend (L0/L1) the view state (`ui`: focus, pins, Recent,
+- **Breaking:** on a document-mode backend (L0/L1) the view state (`ui`: focus, pins, Recent,
   expanded rows, dock, dismissed actions, theme) stays on each device, as in sync mode. A
   `PUT …/document` carries the tree alone, browsing makes no `PUT`, and a page opens on its own
   device's last view; the document's `ui` only seeds a device that has none. Local storage is
@@ -41,10 +43,11 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
   shells' markup.
 - Web Components: Notification settings shows the saved quiet hours after Save; Share follows a rename
   while it is open.
-- With `builtInTypes: false`, workspace menu items for system types the app did not register
+- **Breaking:** with `builtInTypes: false`, workspace menu items for system types the app did not register
   (Templates, Activity, Keyboard shortcuts, Tool approvals, Debug) are left out instead of disabled.
   Without `dockType` the card menu has no Dock items and `ui.card.dock` is refused `unknownType`.
-- A directory whose `manages()` is false is read-only everywhere: `workspace.directory.rename` is
+- **Breaking:** a directory whose `manages()` is false is read-only everywhere (this includes
+  `createFixedWorkspaceDirectory`, which now reports `manages()` false): `workspace.directory.rename` is
   refused like create and delete, Manage workspaces only lists and opens, the palette and the
   workspace menu offer no New workspace, and an import goes into the current workspace only. The
   refusal reads "This app does not let you add, rename or delete workspaces".
