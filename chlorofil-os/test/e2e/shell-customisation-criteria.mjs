@@ -91,6 +91,7 @@ registerCardType({
 registerCardType({
   type: "project", label: "Project", icon: { name: "file-text" },
   defaultData: () => ({}), isValid: isObj, acceptsChildren: ["task"], defaultChildType: "task",
+  locked: (d) => d.closed === true,
   summarize: (_d, ch) => ({ text: ch.length + " tasks" }),
   settingsRows: ["type", "homePath"],
   recommendedActions: () => [{ label: "Add a task", icon: { name: "file-text" }, onClick: (ctx) => { const r = ctx.addChild("task", undefined, { title: "From strip" }); return typeof r === "string" ? undefined : r; } }],
@@ -100,7 +101,7 @@ registerCardType({
   type: "task", label: "Task", icon: { name: "sticky-note" },
   defaultData: () => ({ done: false }), isValid: (d) => isObj(d) && typeof d.done === "boolean",
   acceptsChildren: false, thumbnailSize: "compact",
-  controls: { share: "never", pin: "never", settings: "never" },
+  controls: { share: "never", pin: "never", settings: "never", history: "never" },
   messages: { invalidData: "That is not a task" },
   summarize: (d) => ({ text: d.done ? "Done" : "Open" }),
   actions: { toggle: { title: "Toggle done", description: "Flips done.", inputSchema: ACTION_SCHEMA, annotations: ANN, run: (d) => ({ data: { done: !d.done }, result: { done: !d.done } }) } },
@@ -113,6 +114,7 @@ registerCardType({
   type: "widget", label: "Widget", icon: { name: "folder" },
   defaultData: () => ({}), isValid: isObj, acceptsChildren: false,
   summarize: () => ({ text: "widget" }), display: { recommendedActions: false },
+  controls: { rename: "never" },
   recommendedActions: () => [{ label: "Should not show", icon: { name: "folder" }, onClick: () => {} }],
   views: { thumbnail: textView(summary), full: textView(() => "widget view") },
 });
@@ -921,6 +923,165 @@ await block("A11", { variant: "app", viewport: { width: 560, height: 800 } }, as
       detail: `${size} ${box.width}, track ${tr.col}`,
     };
   });
+});
+
+/* ------------------------------------------------------------------ app gates */
+/** The `[data-menu-item]` labels of the open menu. */
+const menuLabels = (page) =>
+  page
+    .getByRole("menu")
+    .locator("[data-menu-item]")
+    .evaluateAll((els) => els.map((e) => e.dataset.label ?? e.textContent.trim()));
+const RENAME_TITLE = 'button[title="Click to rename"]';
+
+await block("G", { variant: "app" }, async ({ page }) => {
+  const ids = {};
+  for (const t of ["Acme", "Site", "T2", "Empty project", "Gadget"]) ids[t] = await idOf(page, t);
+  const header = page.locator("main > header");
+
+  await R.check(
+    "G1a builtInTypes: false (decision 323): the workspace menu leaves out Templates, Activity, Keyboard shortcuts, Tool approvals and Debug, not disabled; ? opens nothing",
+    async () => {
+      await focus(page, "root");
+      await header.getByRole("button", { name: "Workspace menu", exact: true }).click();
+      const labels = await menuLabels(page);
+      await page.keyboard.press("Escape");
+      const gone = ["Templates", "Activity", "Keyboard shortcuts", "Tool approvals", "Debug"];
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press("Control+Slash");
+      await page.keyboard.press("Shift+Slash");
+      await frames(page, 3);
+      const kids = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards;
+      return {
+        ok:
+          labels.includes("Manage workspaces…") &&
+          gone.every((label) => !labels.some((l) => l.startsWith(label))) &&
+          kids.length === 1,
+        detail: JSON.stringify({ labels, kids: kids.map((c) => c.meta.type) }),
+      };
+    },
+  );
+  await R.check(
+    "G1b builtInTypes: false without dockType (decision 323): no Dock to side on the card menu, ui.card.dock refused, no dock card written",
+    async () => {
+      await focus(page, "root");
+      await page.locator(`[data-card-menu-button="${ids.Acme}"]`).click();
+      const labels = await menuLabels(page);
+      await page.keyboard.press("Escape");
+      const why = await canCall(page, "ui.card.dock", { cardId: ids.Acme });
+      await call(page, "ui.card.dock", { cardId: ids.Acme });
+      const written = await page.evaluate(() =>
+        window.__chlorofil.mount.store.getState().tree.children.some((c) => c.type === "dock"),
+      );
+      return {
+        ok:
+          labels.length > 0 &&
+          !labels.some((l) => /^Dock/.test(l)) &&
+          why === "Unknown card type dock" &&
+          !written,
+        detail: JSON.stringify({ labels, why, written }),
+      };
+    },
+  );
+  await R.check(
+    "G2a a directory that does not manage workspaces (decision 324): no New workspace… in the workspace menu; Manage workspaces offers no New, Rename or Delete, rows still open",
+    async () => {
+      await header.getByRole("button", { name: "Workspace menu", exact: true }).click();
+      const labels = await menuLabels(page);
+      await page.getByRole("menuitem", { name: "Manage workspaces…" }).click();
+      const dialog = page.getByRole("dialog", { name: "Manage workspaces" });
+      await dialog.waitFor();
+      const seen = {
+        labels,
+        newButton: await dialog.getByRole("button", { name: "New workspace…" }).count(),
+        rename: await dialog.getByRole("button", { name: "Rename", exact: true }).count(),
+        remove: await dialog.getByRole("button", { name: "Delete workspace" }).count(),
+        rows: await dialog.locator("[data-workspace-row] button").allInnerTexts(),
+      };
+      await page.keyboard.press("Escape");
+      return {
+        ok:
+          labels.includes("Manage workspaces…") &&
+          !labels.includes("New workspace…") &&
+          seen.newButton === 0 &&
+          seen.rename === 0 &&
+          seen.remove === 0 &&
+          seen.rows.length === 1,
+        detail: JSON.stringify(seen),
+      };
+    },
+  );
+  await R.check(
+    "G2b workspace.directory.rename is refused like create and delete, in words that name the app (decision 324)",
+    async () => {
+      const id = (await call(page, "workspace.directory.list", {})).data.workspaces[0].id;
+      const why = await canCall(page, "workspace.directory.rename", {
+        workspaceId: id,
+        title: "X",
+      });
+      const create = await canCall(page, "workspace.directory.create", {});
+      const text = "This app does not let you add, rename or delete workspaces";
+      return { ok: why === text && create === text, detail: JSON.stringify({ why, create }) };
+    },
+  );
+  await R.check(
+    'G3 controls.history: "never" (decision 326): no History on the task\'s card menu or in the palette; the project keeps it',
+    async () => {
+      await focus(page, ids.Acme);
+      await page.locator(`[data-card-menu-button="${ids.Site}"]`).click();
+      const project = await menuLabels(page);
+      await page.keyboard.press("Escape");
+      await focus(page, ids.Site);
+      await page.locator(`[data-card-menu-button="${ids.T2}"]`).click();
+      const task = await menuLabels(page);
+      await page.keyboard.press("Escape");
+      await focus(page, ids.T2);
+      await call(page, "ui.switcher.open", { query: ">History" });
+      const dialog = page.getByRole("dialog", { name: "Find" });
+      await dialog.waitFor();
+      const opts = await dialog
+        .getByRole("option")
+        .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+      await page.keyboard.press("Escape");
+      return {
+        ok:
+          !task.includes("History") &&
+          project.includes("History") &&
+          !opts.some((o) => /^History/.test(o ?? "")),
+        detail: JSON.stringify({ task, project, opts }),
+      };
+    },
+  );
+  await R.check(
+    'G4 the click-to-rename title follows Rename (decision 326): none on a controls.rename "never" tile or a locked project (tile and stage), one on an open project',
+    async () => {
+      await focus(page, ids.Acme);
+      const titleButton = (id) =>
+        page.locator(`main article[data-chlorofil-card="${id}"] ${RENAME_TITLE}`);
+      const before = {
+        gadget: await titleButton(ids.Gadget).count(),
+        project: await titleButton(ids["Empty project"]).count(),
+      };
+      await call(page, "workspace.card.setData", {
+        cardId: ids["Empty project"],
+        data: { closed: true },
+      });
+      await until(async () => (await titleButton(ids["Empty project"]).count()) === 0);
+      const locked = await titleButton(ids["Empty project"]).count();
+      await focus(page, ids["Empty project"]);
+      const stage = await header.locator(RENAME_TITLE).count();
+      const menu = await canCall(page, "ui.card.beginRename", { cardId: ids["Empty project"] });
+      return {
+        ok:
+          before.gadget === 0 &&
+          before.project === 1 &&
+          locked === 0 &&
+          stage === 0 &&
+          menu !== true,
+        detail: JSON.stringify({ before, locked, stage, menu }),
+      };
+    },
+  );
 });
 
 /* ------------------------------------------------------------------ stored root type */

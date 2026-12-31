@@ -22,6 +22,7 @@ import {
   stageId,
   waitStage,
   call,
+  check,
 } from "./lib.mjs";
 import { cards, seedOf } from "./seed.mjs";
 
@@ -2019,6 +2020,150 @@ await block("F3", { hash: `#/c/${C.id}` }, async ({ page }) => {
     }),
   );
 });
+
+/* ------------------------------------------------------------------ app gates (323–325) */
+/** The labels of the workspace menu, opened from the panel's workspace header. */
+async function workspaceMenuLabels(page) {
+  await openPanel(page);
+  await page.getByRole("button", { name: "Workspace menu: Workspace", exact: true }).click();
+  await waitMenu(page);
+  const labels = (await menuItems(page)).map((item) => item.name);
+  await page.keyboard.press("Escape");
+  return labels;
+}
+const startsAny = (labels, prefixes) => prefixes.filter((p) => labels.some((l) => l.startsWith(p)));
+
+await block("G1", { url: appUrl("?builtInTypes=container,note,link") }, async ({ page }) => {
+  const labels = await workspaceMenuLabels(page);
+  const shown = startsAny(labels, [
+    "Templates",
+    "Activity",
+    "Keyboard shortcuts",
+    "Tool approvals",
+    "Debug",
+  ]);
+  const why = {
+    shortcuts: await check(page, "ui.shortcuts.open", {}),
+    dock: await check(page, "ui.card.dock", { cardId: C.id }),
+  };
+  await row(page, "Cards", "C").focus();
+  await page.keyboard.press("Shift+F10");
+  await waitMenu(page);
+  const cardMenu = (await menuItems(page)).map((item) => item.name);
+  await page.keyboard.press("Escape");
+  await R.check(
+    `G1 [${SHELL.id}] builtInTypes: false with container, note and link only (decision 323): the workspace menu leaves Templates, Activity, Keyboard shortcuts, Tool approvals and Debug out (not disabled), the card menu has no Dock item, the tools stay refused unknownType`,
+    () => ({
+      ok:
+        labels.some((l) => l.startsWith("Jump to card")) &&
+        shown.length === 0 &&
+        cardMenu.length > 0 &&
+        !cardMenu.some((l) => l.startsWith("Dock")) &&
+        why.shortcuts === "unknownType" &&
+        why.dock === "unknownType",
+      detail: J({ labels, shown, cardMenu, why }),
+    }),
+  );
+});
+
+await block("G2", { url: appUrl("?manages=false") }, async ({ page }) => {
+  const labels = await workspaceMenuLabels(page);
+  await page.getByRole("button", { name: "Workspace menu: Workspace", exact: true }).click();
+  await waitMenu(page);
+  await page.getByRole("menuitem", { name: "Manage workspaces…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Manage workspaces" });
+  await dialog.waitFor({ timeout: 3000 });
+  const seen = {
+    labels,
+    newButton: await dialog.getByRole("button", { name: "New workspace…" }).count(),
+    rename: await dialog.getByRole("button", { name: "Rename", exact: true }).count(),
+    remove: await dialog.getByRole("button", { name: "Delete workspace" }).count(),
+    rows: await dialog.locator("[data-workspace-row]").count(),
+  };
+  await page.keyboard.press("Escape");
+  const id = (await call(page, "workspace.directory.list", {})).data.workspaces[0]?.id;
+  seen.rename = [
+    seen.rename,
+    await check(page, "workspace.directory.rename", { workspaceId: id, title: "X" }),
+  ];
+  await call(page, "ui.switcher.open", { query: ">New workspace" });
+  await switcher(page).waitFor({ timeout: 2000 });
+  seen.palette = await switcher(page)
+    .getByRole("option")
+    .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.textContent.trim()));
+  await page.keyboard.press("Escape");
+  await R.check(
+    `G2 [${SHELL.id}] a directory that does not manage workspaces (decision 324): no New workspace… in the workspace menu or the palette; Manage workspaces lists the rows with no New, Rename or Delete; workspace.directory.rename refused`,
+    () => ({
+      ok:
+        labels.includes("Manage workspaces…") &&
+        !labels.includes("New workspace…") &&
+        seen.newButton === 0 &&
+        seen.rename[0] === 0 &&
+        seen.rename[1] === "refused" &&
+        seen.remove === 0 &&
+        seen.rows >= 1 &&
+        !seen.palette.some((o) => /^New workspace/.test(o ?? "")),
+      detail: J(seen),
+    }),
+  );
+});
+
+for (const [half, query, gone, kept] of [
+  ["import", '{"import":false}', ["Import…"], ["Export", "Export as Markdown"]],
+  ["export", '{"export":false}', ["Export", "Export as Markdown"], ["Import…"]],
+]) {
+  await block(
+    "G3",
+    { url: appUrl(`?transfer=${encodeURIComponent(query)}`), ui: { shellLayout: "classic" } },
+    async ({ page }) => {
+      const labels = await workspaceMenuLabels(page);
+      const buttons = {
+        export: await page.getByRole("button", { name: "Export", exact: true }).count(),
+        import: await page.getByRole("button", { name: "Import", exact: true }).count(),
+      };
+      const tools =
+        half === "import"
+          ? [
+              await check(page, "workspace.import", {}),
+              await check(page, "workspace.import", {}, "assistant"),
+            ]
+          : [
+              await check(page, "workspace.export", {}),
+              await check(page, "workspace.export.markdown", {}),
+            ];
+      await R.check(
+        `G3 [${SHELL.id}] transfer: { ${half}: false } (decision 325): the workspace menu and the classic top bar leave ${half} out, its tools refuse every caller; the other half stays`,
+        () => ({
+          ok:
+            gone.every((l) => !labels.includes(l)) &&
+            kept.every((l) => labels.includes(l)) &&
+            buttons[half] === 0 &&
+            buttons[half === "import" ? "export" : "import"] === 1 &&
+            tools.every((t) => t === "refused"),
+          detail: J({ labels, buttons, tools }),
+        }),
+      );
+    },
+  );
+}
+
+await block(
+  "G4",
+  { ui: { recent: [C.id, C2.id] }, url: appUrl("?chrome=-recent") },
+  async ({ page }) => {
+    await openPanel(page);
+    const headings = (await navPanel(page).locator("h2").allTextContents()).map((t) => t.trim());
+    const recent = (await stored(page))?.ui.recent ?? [];
+    await R.check(
+      `G4 [${SHELL.id}] chrome: { recent: false } (decision 325): the navigation panel has no Recent section while ui.recent holds cards; Cards stays`,
+      () => ({
+        ok: !headings.includes("Recent") && headings.includes("Cards") && recent.length > 0,
+        detail: J({ headings, recent }),
+      }),
+    );
+  },
+);
 
 await browser.close();
 consoleCheck(R, log, "console: no errors or pageerrors in any page");
