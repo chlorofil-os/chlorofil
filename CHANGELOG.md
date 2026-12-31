@@ -21,6 +21,11 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ### Changed
 
+- Behaviour change: on a document-mode backend (L0/L1) the view state (`ui`: focus, pins, Recent,
+  expanded rows, dock, dismissed actions, theme) stays on each device, as in sync mode. A
+  `PUT …/document` carries the tree alone, browsing makes no `PUT`, and a page opens on its own
+  device's last view; the document's `ui` only seeds a device that has none. Local storage is
+  unchanged.
 - React and Web Components render from the same shell model as the native shells. No public export
   changed.
 - The shells share one controller each for Share, the card picker, Notification settings, Manage

@@ -42,6 +42,11 @@ activity,notifications` with `--auth bearer` or L4), `history` (L1+; the fake: `
 history`), `directoryEvents` (auth other than `none`; the fake: `--features directoryEvents`) and
 `tenantCreate` (L1; the fake advertises it at L1).
 
+**Document `ui`.** The client's `PUT …/document` body is `tree` (plus `meta`), never `ui`: view
+state (focus, pins, expanded rows…) stays on each device (plan decision 327). `ui` stays optional
+and opaque: a server stores one an older client sends and answers it on `GET`, and the client reads
+it only to seed a device that has none.
+
 **Card meta.** Every live `CardRecord` carries `createdAt` / `createdBy` (set on
 create) and `updatedAt` / `updatedBy` (set on every write); they are read-only and
 server-assigned, values a client sends are ignored, and `*By` (the principal id) is absent without
