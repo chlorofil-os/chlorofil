@@ -13,7 +13,7 @@ import { loadJson } from "./core/browser/runtimeConfig";
 import { createLocalWorkspaceDirectory } from "./core/browser/workspaces";
 import { initialState } from "./core/workspace";
 import type { MountOptions } from "./shell-common/mountRuntime";
-import type { ShellChrome, ShellDock, ShellStrings } from "./shell-common/strings";
+import type { ShellChrome, ShellDock, ShellStrings, ShellTransfer } from "./shell-common/strings";
 import type { TileOptions } from "./core/tiles";
 import { isPlainObject } from "./core/jsonSchema";
 
@@ -131,7 +131,14 @@ function flagsAsked(): Partial<Flags> | undefined {
 }
 
 /** The `ShellChrome` switches `?chrome=` may name. */
-const CHROME_SWITCHES = ["numbers", "cardIds", "cardIdLine", "crumbTrail", "openGlyph"] as const;
+const CHROME_SWITCHES = [
+  "numbers",
+  "cardIds",
+  "cardIdLine",
+  "crumbTrail",
+  "recent",
+  "openGlyph",
+] as const;
 
 /**
  * `?chrome=<name>,<name>`: the `ShellChrome` switches the host page turns on, e.g.
@@ -198,6 +205,33 @@ function dockAsked(): ShellDock | undefined {
   return jsonAsked("dock", isDock, "is neither 'bottom' nor a JSON object");
 }
 
+const isTransfer = (value: unknown): value is ShellTransfer =>
+  isPlainObject(value) &&
+  ["import", "export"].every((key) => ["undefined", "boolean"].includes(typeof value[key]));
+
+/** `?transfer=<json>`: the mount option `transfer` (decision 325), e.g. `?transfer={"import":false}`. */
+function transferAsked(): ShellTransfer | undefined {
+  return jsonAsked("transfer", isTransfer, "is not a JSON object of booleans");
+}
+
+/**
+ * `?manages=false`: the local directory as an app's own that does not let users manage workspaces
+ * (decision 324), as the mount option `directory`.
+ */
+function directoryAsked(): Pick<MountOptions, "directory"> {
+  if (param("manages") !== "false") return {};
+  return { directory: { ...createLocalWorkspaceDirectory(), manages: () => false } };
+}
+
+/**
+ * `?builtInTypes=<type>,<type>`: the mount option `builtInTypes: false`, with only these built-in
+ * types, which the host page registers before the mount (decision 323), e.g.
+ * `?builtInTypes=container,note,link`.
+ */
+export function builtInTypesAsked(): readonly string[] | undefined {
+  return listAsked("builtInTypes");
+}
+
 /** `?webmcpTools=<origin>,<origin>`: the mount option `webmcpTools` (decision 308), its `fromOrigins`. */
 function webmcpToolsAsked(): WebMcpToolsOptions | undefined {
   const fromOrigins = listAsked("webmcpTools");
@@ -217,7 +251,10 @@ export function optionsAsked(): MountOptions {
   const strings = stringsAsked();
   const locale = localeAsked();
   const dock = dockAsked();
+  const transfer = transferAsked();
   return {
+    ...directoryAsked(),
+    ...(builtInTypesAsked() ? { builtInTypes: false } : {}),
     ...(maxLoaded === undefined ? {} : { maxLoaded }),
     ...(rootTypes ? { rootTypes } : {}),
     ...(flags ? { flags } : {}),
@@ -229,5 +266,6 @@ export function optionsAsked(): MountOptions {
     ...(strings ? { strings } : {}),
     ...(locale ? { locale } : {}),
     ...(dock ? { dock } : {}),
+    ...(transfer ? { transfer } : {}),
   };
 }

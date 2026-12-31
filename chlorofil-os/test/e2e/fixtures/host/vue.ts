@@ -7,8 +7,9 @@ import { optionsAsked } from "@/devParams";
 import { mountChlorofilVue } from "@/shells/vue/mount";
 import "@/index.css";
 import { backendAsked, iconResolver, preparePage, rootElement } from "./page";
-import { registerFixtureTypes } from "./types";
+import { registerAskedBuiltIns, registerFixtureTypes } from "./types";
 
 await preparePage();
+registerAskedBuiltIns();
 mountChlorofilVue(rootElement(), { ...optionsAsked(), ...backendAsked(), iconResolver });
 registerFixtureTypes();

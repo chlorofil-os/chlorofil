@@ -10,8 +10,9 @@ import { optionsAsked } from "@/devParams";
 import { mountChlorofilLit } from "@/shells/lit/mount";
 import "@/index.css";
 import { backendAsked, iconResolver, preparePage, rootElement } from "./page";
-import { registerFixtureTypes } from "./types";
+import { registerAskedBuiltIns, registerFixtureTypes } from "./types";
 
 await preparePage();
+registerAskedBuiltIns();
 mountChlorofilLit(rootElement(), { ...optionsAsked(), ...backendAsked(), iconResolver });
 registerFixtureTypes();

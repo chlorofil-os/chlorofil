@@ -16,5 +16,6 @@ resetIfAsked();
 await loadWorkspaceIfAsked();
 const fixtures = import.meta.env.DEV ? await import("../test/e2e/fixtures/host/types") : undefined;
 const options = optionsAsked();
+fixtures?.registerAskedBuiltIns();
 mountChlorofil(container, options);
 fixtures?.registerFixtureTypes();

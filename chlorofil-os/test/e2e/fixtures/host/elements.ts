@@ -11,7 +11,7 @@ import { motionScaleAsked, optionsAsked } from "@/devParams";
 import { defineChlorofilElements } from "@/elements/workspace";
 import "@/index.css";
 import { backendAsked, iconResolver, preparePage } from "./page";
-import { registerFixtureTypes } from "./types";
+import { registerAskedBuiltIns, registerFixtureTypes } from "./types";
 
 const workspace = document.querySelector("chlorofil-workspace");
 if (!workspace) throw new Error("elements.html has no <chlorofil-workspace>");
@@ -28,6 +28,6 @@ workspace.addEventListener(THEME_CHANGE_EVENT, (event) => {
   document.documentElement.classList.toggle("dark", stringProp(detail, "mode") === "dark");
 });
 await preparePage();
-registerBuiltInCardTypes();
+if (!registerAskedBuiltIns()) registerBuiltInCardTypes();
 registerFixtureTypes();
 defineChlorofilElements();

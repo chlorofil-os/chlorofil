@@ -7,8 +7,9 @@ import { optionsAsked } from "@/devParams";
 import { mountChlorofilSvelte } from "@/shells/svelte/mount";
 import "@/index.css";
 import { backendAsked, iconResolver, preparePage, rootElement } from "./page";
-import { registerFixtureTypes } from "./types";
+import { registerAskedBuiltIns, registerFixtureTypes } from "./types";
 
 await preparePage();
+registerAskedBuiltIns();
 mountChlorofilSvelte(rootElement(), { ...optionsAsked(), ...backendAsked(), iconResolver });
 registerFixtureTypes();
