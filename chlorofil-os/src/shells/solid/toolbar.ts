@@ -3,18 +3,10 @@
  * shell-common's.
  */
 import { type Accessor, createMemo, onCleanup } from "solid-js";
-import {
-  type CardCapabilities,
-  type CardId,
-  type CardNode,
-  type CardTypeDef,
-  effectiveCapabilities,
-  selectReadOnly,
-  selectSummary,
-} from "@/core";
+import { type CardId, type CardNode, type CardTypeDef, selectSummary } from "@/core";
 import { useControllerSelect, useWorkspace } from "@/bindings/solid";
 import { cardMenuEvents } from "@/shell-common/contextMenu";
-import { addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
+import { addEntries, templateChoices, titleEditable, toolbarModel } from "@/shell-common/controls";
 import {
   type CardMenuModel,
   cardMenuModel,
@@ -174,16 +166,11 @@ export function useCardMenu(
   };
 }
 
-/** The card's capabilities now: its type's, less what read-only takes away. */
-export function useCapabilities(
-  shell: SolidShell,
-  node: () => CardNode,
-): Accessor<CardCapabilities> {
-  const state = useWorkspace(shell.context.store, (now) => now);
-  return createMemo(() => {
-    const current = node();
-    return effectiveCapabilities(current, selectReadOnly(state(), current.id));
-  });
+/** Whether the card's title is a click-to-rename button now (`titleEditable`, decision 326). */
+export function useTitleEditable(shell: SolidShell, node: () => CardNode): Accessor<boolean> {
+  const { registry, store } = shell.context;
+  const state = useWorkspace(store, (now) => now);
+  return createMemo(() => titleEditable(registry, state(), node().id));
 }
 
 /** An editable title on screen, as `EditableText.tsx` hands it to its `ref`. */

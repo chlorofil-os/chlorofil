@@ -106,7 +106,7 @@ const submitCreate = (event: Event) => {
         {{ strings.manageWorkspacesTitle }}
       </h2>
       <button
-        v-if="!view.creating && !view.onMembers"
+        v-if="!view.creating && !view.onMembers && view.manages"
         ref="newButton"
         type="button"
         :class="textButton('secondary', 'inline-flex shrink-0 items-center gap-1.5')"
@@ -203,7 +203,7 @@ const submitCreate = (event: Event) => {
         </div>
         <div class="flex shrink-0 items-center gap-1">
           <button
-            v-if="view.editing?.id !== row.id"
+            v-if="view.editing?.id !== row.id && view.manages"
             type="button"
             :class="textButton('ghost', workspaceRowRename)"
             @click="manage.startRename(row)"
@@ -211,6 +211,7 @@ const submitCreate = (event: Event) => {
             {{ strings.rename }}
           </button>
           <button
+            v-if="view.manages"
             type="button"
             :aria-label="strings.deleteWorkspace"
             :disabled="row.deleteReason !== null"

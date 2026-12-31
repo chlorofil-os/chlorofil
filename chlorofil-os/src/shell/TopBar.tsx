@@ -21,7 +21,7 @@ import { ThemeToggleButton, WorkspaceMenu } from "./WorkspaceMenu";
  */
 export function TopBar() {
   const { actions, inbox, onConflicts } = useShellModel();
-  const { strings } = actions.config;
+  const { strings, transfer } = actions.config;
   const call = useUiCall();
   const registry = useCommandRegistry();
   const assistantOffered = useToolList("ui").some((t) => t.name === "ui.assistant.open");
@@ -43,20 +43,24 @@ export function TopBar() {
           onClick={() => void call("ui.switcher.open")}
         />
         <ThemeToggleButton />
-        <IconButton
-          icon={Download}
-          label={strings.exportLabel}
-          disabledReason={why("workspace.export")}
-          className="shrink-0"
-          onClick={() => void call("workspace.export")}
-        />
-        <IconButton
-          icon={Upload}
-          label={strings.importLabelShort}
-          disabledReason={why("workspace.import")}
-          className="shrink-0"
-          onClick={() => void call("workspace.import")}
-        />
+        {transfer.export ? (
+          <IconButton
+            icon={Download}
+            label={strings.exportLabel}
+            disabledReason={why("workspace.export")}
+            className="shrink-0"
+            onClick={() => void call("workspace.export")}
+          />
+        ) : null}
+        {transfer.import ? (
+          <IconButton
+            icon={Upload}
+            label={strings.importLabelShort}
+            disabledReason={why("workspace.import")}
+            className="shrink-0"
+            onClick={() => void call("workspace.import")}
+          />
+        ) : null}
         <SyncIndicator strings={strings} className="shrink-0 gap-1.5" onConflicts={onConflicts} />
         {assistantOffered ? (
           <IconButton

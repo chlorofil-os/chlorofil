@@ -4,9 +4,10 @@
 import { describe, expect, it } from "vitest";
 import { DOCK_BOTTOM_ID, DOCK_SIDE_ID, ROOT_ID } from "@/core";
 import { dropPlan } from "@/shell-common/drop";
-import { apply, build, registerTestTypes } from "../core/fixtures";
+import { apply, build, registerTestTypes, registerDockType } from "../core/fixtures";
 
 registerTestTypes();
+registerDockType();
 
 /** The tree of a workspace with `x` undocked, `y` docked at the side and `z` at the bottom. */
 function withDocks() {

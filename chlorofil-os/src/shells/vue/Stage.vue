@@ -18,7 +18,7 @@ import { useCardMotion } from "./motion";
 import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
 import type { VueShell } from "./shell";
 import { useStage } from "./stage";
-import { contextMenuHandlers, type TitleRef, useCapabilities, useTitleBinding } from "./toolbar";
+import { contextMenuHandlers, type TitleRef, useTitleEditable, useTitleBinding } from "./toolbar";
 import CardLayout from "./CardLayout.vue";
 import CardLeading from "./CardLeading.vue";
 import CardToolbar from "./CardToolbar.vue";
@@ -37,7 +37,7 @@ const { node, number, zoomClass, tileLimit } = useStage(props.shell, main, body)
 const barAttrs = { [ZOOM_SWAP_ATTR]: "stage-bar" };
 const title = ref<TitleRef | null>(null);
 useTitleBinding(props.shell, () => node.value.id, title);
-const caps = useCapabilities(props.shell, () => node.value);
+const titleEditable = useTitleEditable(props.shell, () => node.value);
 const { onContextmenu } = contextMenuHandlers(props.shell, () => node.value.id);
 const rename = (value: string) => props.shell.actions.rename(node.value.id, value);
 const mark = useDropMark(props.shell, () => node.value.id);
@@ -73,7 +73,7 @@ useCardMotion(main);
             :key="node.id"
             ref="title"
             :value="node.title"
-            :editable="caps.canRename"
+            :editable="titleEditable"
             :label="config.strings.titleLabel"
             :hint="config.strings.clickToRename"
             text-class="text-2xl font-semibold"

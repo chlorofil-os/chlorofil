@@ -49,22 +49,26 @@ export function topBar(shell: LitShell): TemplateResult {
         resolver: shell.iconResolver,
         onPress: call("ui.theme.set", { mode: next }),
       })}
-      ${iconButton({
-        icon: "download",
-        label: strings.exportLabel,
-        reason: why("workspace.export"),
-        buttonClass: "shrink-0",
-        resolver: shell.iconResolver,
-        onPress: call("workspace.export"),
-      })}
-      ${iconButton({
-        icon: "upload",
-        label: strings.importLabelShort,
-        reason: why("workspace.import"),
-        buttonClass: "shrink-0",
-        resolver: shell.iconResolver,
-        onPress: call("workspace.import"),
-      })}
+      ${config.transfer.export
+        ? iconButton({
+            icon: "download",
+            label: strings.exportLabel,
+            reason: why("workspace.export"),
+            buttonClass: "shrink-0",
+            resolver: shell.iconResolver,
+            onPress: call("workspace.export"),
+          })
+        : nothing}
+      ${config.transfer.import
+        ? iconButton({
+            icon: "upload",
+            label: strings.importLabelShort,
+            reason: why("workspace.import"),
+            buttonClass: "shrink-0",
+            resolver: shell.iconResolver,
+            onPress: call("workspace.import"),
+          })
+        : nothing}
       <chlorofil-lit-sync-indicator .shell=${shell}></chlorofil-lit-sync-indicator>
       ${offered
         ? iconButton({

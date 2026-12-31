@@ -7,10 +7,18 @@ import {
   useRef,
   useState,
 } from "react";
+import { useCommandRegistry, useWorkspace } from "@/bindings/react";
 import type { CardActions } from "@/components/cardActions";
 import type { EditableTextHandle } from "@/components/ui";
-import type { CardId } from "@/core";
+import type { CardId, CardNode } from "@/core";
 import { cardMotion, holdExit } from "@/shell-common/cardMotion";
+import { titleEditable } from "@/shell-common/controls";
+
+/** Whether `node`'s title is a click-to-rename button now (`titleEditable`, decision 326). */
+export function useTitleEditable(node: CardNode): boolean {
+  const registry = useCommandRegistry();
+  return useWorkspace((state) => titleEditable(registry, state, node.id));
+}
 
 /** A ref that always holds the latest `value`, for listeners registered once. */
 export function useLatest<T>(value: T): MutableRefObject<T> {

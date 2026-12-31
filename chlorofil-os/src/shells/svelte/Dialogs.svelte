@@ -67,7 +67,7 @@
   <ImportDialog
     {pending}
     {strings}
-    hasDirectory={shell.workspaces !== null}
+    hasDirectory={!!pending.asNew}
     oncancel={() => dialogs.close("import")}
     onconfirm={(into) => dialogs.confirmImport(pending, into)}
   />

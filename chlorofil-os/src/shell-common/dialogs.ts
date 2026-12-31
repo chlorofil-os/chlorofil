@@ -39,11 +39,15 @@ export interface PendingDelete {
   readonly permanent: boolean;
 }
 
-/** A checked import file waiting for its confirmation: `n` cards now, `m` in it. */
+/**
+ * A checked import file waiting for its confirmation: `n` cards now, `m` in it; `asNew`: it may go
+ * into a new workspace, so the confirmation asks where (decision 324).
+ */
 export interface PendingImport {
   readonly file: JsonValue;
   readonly n: number;
   readonly m: number;
+  readonly asNew?: boolean;
 }
 
 /**
@@ -98,7 +102,9 @@ export function deleteNeighbour(tree: CardNode, id: CardId): CardNode | undefine
 
 /**
  * An import file's text checked as `workspace.import` would: the error, else the confirmation's
- * counts. `rootTypes`: the mount's, which an import as new may have.
+ * counts. `rootTypes`: the mount's, which an import as new may have; `asNew`: the shell imports as
+ * a new workspace, offered while `workspace.import` accepts `into: "new"`, else the file must fit
+ * the current one.
  */
 export function checkImport(
   registry: CommandRegistry,
@@ -106,6 +112,7 @@ export function checkImport(
   tree: CardNode,
   text: string,
   rootTypes: readonly string[] = [],
+  asNew = false,
 ): { readonly error: string } | { readonly pending: PendingImport } {
   let raw: unknown;
   try {
@@ -114,11 +121,14 @@ export function checkImport(
     return { error: strings.importNotJson };
   }
   if (!isJsonValue(raw)) return { error: strings.importNotJson };
-  const allowed = registry.checkCall("workspace.import", { file: raw }, "ui");
+  const intoNew = asNew && registry.checkCall("workspace.import", { file: raw }, "ui") === true;
+  const allowed =
+    intoNew || registry.checkCall("workspace.import", { file: raw, into: "current" }, "ui");
   if (allowed !== true) return { error: refusalText(strings, allowed) };
-  const parsed = parseImport(raw, [tree.type, ...rootTypes]);
+  const parsed = parseImport(raw, intoNew ? [tree.type, ...rootTypes] : [tree.type]);
   if (!parsed.ok) return { error: strings.importNotJson };
-  return { pending: { file: raw, n: cardCount(tree), m: cardCount(parsed.tree) } };
+  const counts = { file: raw, n: cardCount(tree), m: cardCount(parsed.tree) };
+  return { pending: intoNew ? { ...counts, asNew: true } : counts };
 }
 
 export function importConfirm(strings: ShellStrings, pending: PendingImport): ConfirmWording {

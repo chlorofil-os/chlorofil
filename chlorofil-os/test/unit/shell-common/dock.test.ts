@@ -34,10 +34,11 @@ import { watchDockFocus } from "@/shell-common/dockFocus";
 import { resizeKeyWidth } from "@/shell-common/resizeHandle";
 import { DEFAULT_SHELL_STRINGS, shellConfigOf } from "@/shell-common/strings";
 import { registerDockTools } from "@/shell-common/tools/panelTools";
-import { build, harness, registerTestTypes } from "../core/fixtures";
+import { build, harness, registerTestTypes, registerDockType } from "../core/fixtures";
 import { flush } from "./fixtures";
 
 registerTestTypes();
+registerDockType();
 
 /** A dock controller over a workspace with cards `a` and `b`, with the dock tools registered. */
 function dockOf(wide = true, focus?: DockFocus) {

@@ -106,6 +106,7 @@ const CONTROL_OF_TOOL: Readonly<Partial<Record<string, ControlAction>>> = {
   "workspace.card.trash": "delete",
   "workspace.share.copyLink": "share",
   "ui.settings.open": "settings",
+  "workspace.card.history": "history",
   "ui.pins.add": "pin",
   "ui.pins.remove": "pin",
   "ui.pins.move": "pin",
@@ -228,7 +229,7 @@ export function switcherCommands(
     ...matching(text, [
       ...(focused ? templateCommands(registry, state.tree, focused, strings) : []),
       ...(focused ? watchCommands(registry, strings, focused, watches, target) : []),
-      ...workspaceCommands(workspaces?.directory, workspaces?.activeId, strings),
+      ...workspaceCommands(registry, workspaces?.directory, workspaces?.activeId, strings),
       ...tenantCommands(workspaces?.tenants ?? [], strings),
     ]),
   ].slice(0, limit);
@@ -257,21 +258,29 @@ function tenantCommands(tenants: readonly TenantChoice[], strings: ShellStrings)
     }));
 }
 
-/** "New workspace" and "Switch to workspace ▸ <title>" for each other one. */
+/**
+ * "New workspace" while `workspace.directory.create` passes `canCall` (decision 324), and "Switch
+ * to workspace ▸ <title>" for each other one.
+ */
 function workspaceCommands(
+  registry: CommandRegistry,
   directory: readonly WorkspaceEntry[] | undefined,
   activeId: WorkspaceId | null | undefined,
   strings: ShellStrings,
 ): PaletteCommand[] {
   if (!directory || directory.length === 0) return [];
+  const create = { tool: "workspace.directory.create", args: { open: true } };
   return [
-    {
-      key: "workspace:new",
-      tool: "workspace.directory.create",
-      title: strings.newWorkspace.replace(/…$/, ""),
-      args: { open: true },
-      fields: [],
-    },
+    ...(registry.checkCall(create.tool, create.args, "ui") === true
+      ? [
+          {
+            key: "workspace:new",
+            ...create,
+            title: strings.newWorkspace.replace(/…$/, ""),
+            fields: [],
+          },
+        ]
+      : []),
     ...directory
       .filter((entry) => entry.id !== activeId)
       .map((entry) => ({

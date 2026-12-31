@@ -115,7 +115,7 @@ export function NavContent(props: { shell: SolidShell; view: PanelView }): JSX.E
             />
           </NavSection>
         </Show>
-        <Show when={recent().length > 0}>
+        <Show when={recent().length > 0 && context.config.chrome.recent}>
           <NavSection
             shell={shell}
             section="recent"

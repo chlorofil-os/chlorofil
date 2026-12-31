@@ -73,6 +73,23 @@ export function isHidden(
   return control === "add" && (accepts === false || (Array.isArray(accepts) && !accepts.length));
 }
 
+/**
+ * Whether the title of card `id` is a click-to-rename button (spec 05-shell §4.1, decision 326):
+ * by the card menu's Rename rule, its type's `controls.rename` is not `never` and a rename passes
+ * `canCall` now, so a lock, the bin, read-only access and `canRename: false` each leave it plain
+ * text.
+ */
+export function titleEditable(
+  registry: CommandRegistry,
+  state: WorkspaceState,
+  id: CardId,
+): boolean {
+  const node = selectNode(state.tree, id);
+  if (!node || isHidden(node, "rename", null)) return false;
+  const args = { cardId: id, title: node.title || "x" };
+  return registry.checkCall("workspace.card.rename", args, "ui") === true;
+}
+
 /** The types the workspace menu or core creates, so no Add offers them. */
 export const SYSTEM_TYPES: ReadonlySet<string> = new Set([
   TEMPLATES_TYPE,

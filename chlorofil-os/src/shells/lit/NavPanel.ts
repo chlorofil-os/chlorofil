@@ -213,7 +213,7 @@ export class LitNavPanel extends ShellElement {
         ${pinned.length > 0
           ? this.section("pinned", strings.pinnedSection, pinned, collapsed)
           : nothing}
-        ${recent.length > 0
+        ${recent.length > 0 && context.config.chrome.recent
           ? this.section("recent", strings.recentSection, recent, collapsed)
           : nothing}
         ${this.section("cards", strings.cardsSection, cards, collapsed)}

@@ -30,7 +30,7 @@ import { useTileDrag } from "./drag";
 import { useExitCopy } from "./motion";
 import type { VueShell } from "./shell";
 import { tileSpanAttrs, useTileBar } from "./tiles";
-import { contextMenuHandlers, type TitleRef, useCapabilities, useTitleBinding } from "./toolbar";
+import { contextMenuHandlers, type TitleRef, useTitleEditable, useTitleBinding } from "./toolbar";
 import CardLeading from "./CardLeading.vue";
 import CardToolbar from "./CardToolbar.vue";
 import EditableText from "./EditableText.vue";
@@ -67,7 +67,7 @@ const count = computed(() => liveChildren(props.node).length);
 const ids = { number: `${props.node.id}-tile-number`, title: `${props.node.id}-tile-title` };
 const title = ref<TitleRef | null>(null);
 useTitleBinding(props.shell, () => props.node.id, title);
-const caps = useCapabilities(props.shell, () => props.node);
+const titleEditable = useTitleEditable(props.shell, () => props.node);
 const { strings } = props.shell.context.config;
 const menuTriggers = contextMenuHandlers(props.shell, () => props.node.id);
 const rename = (value: string) => props.shell.actions.rename(props.node.id, value);
@@ -116,7 +116,7 @@ useExitCopy(frame);
           ref="title"
           :text-id="ids.title"
           :value="node.title"
-          :editable="caps.canRename"
+          :editable="titleEditable"
           :label="strings.titleLabel"
           :hint="strings.clickToRename"
           @change="rename"

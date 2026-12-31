@@ -347,7 +347,7 @@ const PanelContent = memo(function PanelContent({
             />
           </Section>
         ) : null}
-        {recent.length > 0 ? (
+        {recent.length > 0 && actions.config.chrome.recent ? (
           <Section section="recent" title={strings.recentSection} collapsed={isCollapsed("recent")}>
             <NavTree
               id={NAV_TREE_IDS.recent}

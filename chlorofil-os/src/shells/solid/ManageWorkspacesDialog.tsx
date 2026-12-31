@@ -100,7 +100,7 @@ export function ManageWorkspacesDialog(props: {
         <h2 id={titleId} class="text-lg font-semibold text-foreground">
           {strings.manageWorkspacesTitle}
         </h2>
-        <Show when={!view().creating && !view().onMembers}>
+        <Show when={!view().creating && !view().onMembers && view().manages}>
           <button
             ref={newButton}
             type="button"
@@ -238,7 +238,7 @@ export function ManageWorkspacesDialog(props: {
                 </Show>
               </div>
               <div class="flex shrink-0 items-center gap-1">
-                <Show when={view().editing?.id !== row().id}>
+                <Show when={view().editing?.id !== row().id && view().manages}>
                   <button
                     type="button"
                     class={textButton("ghost", workspaceRowRename)}
@@ -249,23 +249,25 @@ export function ManageWorkspacesDialog(props: {
                     {strings.rename}
                   </button>
                 </Show>
-                <button
-                  type="button"
-                  aria-label={strings.deleteWorkspace}
-                  disabled={row().deleteReason !== null}
-                  title={row().deleteReason ?? strings.deleteWorkspace}
-                  aria-description={row().deleteReason ?? undefined}
-                  class={textButton("ghost", workspaceRowDelete)}
-                  on:click={() => {
-                    manage.askDelete(row());
-                  }}
-                >
-                  <Icon
-                    icon={{ name: "trash-2" }}
-                    resolver={shell.iconResolver}
-                    iconClass="h-4 w-4"
-                  />
-                </button>
+                <Show when={view().manages}>
+                  <button
+                    type="button"
+                    aria-label={strings.deleteWorkspace}
+                    disabled={row().deleteReason !== null}
+                    title={row().deleteReason ?? strings.deleteWorkspace}
+                    aria-description={row().deleteReason ?? undefined}
+                    class={textButton("ghost", workspaceRowDelete)}
+                    on:click={() => {
+                      manage.askDelete(row());
+                    }}
+                  >
+                    <Icon
+                      icon={{ name: "trash-2" }}
+                      resolver={shell.iconResolver}
+                      iconClass="h-4 w-4"
+                    />
+                  </button>
+                </Show>
               </div>
             </li>
           )}

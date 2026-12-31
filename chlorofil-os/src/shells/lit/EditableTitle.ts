@@ -8,17 +8,11 @@
  */
 import { html, type PropertyDeclarations, type TemplateResult, nothing } from "lit";
 import { live } from "lit/directives/live.js";
-import {
-  capTitleDraft,
-  type CardNode,
-  effectiveCapabilities,
-  MAX_TITLE_LENGTH,
-  selectNode,
-  selectReadOnly,
-} from "@/core";
+import { capTitleDraft, type CardNode, MAX_TITLE_LENGTH } from "@/core";
 import { WorkspaceController } from "@/bindings/lit";
 import { cn } from "@/lib/cn";
 import { activeFocusTarget, type FocusTarget } from "@/lib/dom";
+import { titleEditable } from "@/shell-common/controls";
 import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
 import { flushShell, ShellElement, text } from "./element";
 import type { LitShell } from "./shell";
@@ -68,11 +62,10 @@ export class LitEditableTitle extends ShellElement {
   }
 
   override connectedCallback(): void {
-    this.editable ??= new WorkspaceController(this, this.shell.context.store, (state) => {
-      const id = this.node.id;
-      const node = selectNode(state.tree, id) ?? this.node;
-      return effectiveCapabilities(node, selectReadOnly(state, id)).canRename;
-    });
+    const { registry, store } = this.shell.context;
+    this.editable ??= new WorkspaceController(this, store, (state) =>
+      titleEditable(registry, state, this.node.id),
+    );
     super.connectedCallback();
     this.bind();
   }

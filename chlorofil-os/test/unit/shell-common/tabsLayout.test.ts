@@ -22,9 +22,18 @@ import {
 } from "@/shell-common/tabsLayout";
 import { deleteToolFor } from "@/shell-common/controls";
 import { shellConfigOf } from "@/shell-common/strings";
-import { apply, build, card, harness, registerTestTypes, STAMP } from "../core/fixtures";
+import {
+  apply,
+  build,
+  card,
+  harness,
+  registerTestTypes,
+  STAMP,
+  registerDockType,
+} from "../core/fixtures";
 
 registerTestTypes();
+registerDockType();
 
 /** A workspace whose card `t` holds the cards `ids` as tabs, with `layoutOptions` when given. */
 function tabsOf(

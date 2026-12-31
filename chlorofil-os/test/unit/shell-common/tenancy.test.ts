@@ -172,11 +172,13 @@ describe("tenant chrome (decision 317)", () => {
           theme: "dark",
           layout: "cards",
           layoutOptions: DEFAULT_LAYOUT_OPTIONS,
+          transfer: { import: true, export: true },
           panelOpen: true,
           assistantOpen: false,
           tree: () => boot.store.getState().tree,
           workspaces: {
             directory: state.directory,
+            manages: true,
             active: state.active,
             manage: () => undefined,
             tenants,

@@ -35,7 +35,12 @@ interface TransferToolHooks {
   readonly importAsNew?: (tree: CardNode) => Promise<void>;
   /** The types a new workspace's root may have; absent: the open workspace's. */
   readonly rootTypes?: readonly string[];
+  /** The mount option `transfer` (decision 325): false refuses that half to every caller. */
+  readonly transfer?: { readonly import: boolean; readonly export: boolean };
 }
+
+const EXPORT_OFF = refuse("refused", "This app does not offer export");
+const IMPORT_OFF = refuse("refused", "This app does not offer import");
 
 /**
  * An import file checked against `rootTypes`, the types its root may have: with another, the
@@ -73,15 +78,17 @@ function withoutConversations(node: CardNode): CardNode {
 
 /**
  * Registers the export and import tools; returns their unregister function. Import replaces the
- * whole workspace (no merge) with fresh UI state, or with `importAsNew` adds it as a new one; a
- * `ui` caller without `file` opens the shell's import instead.
+ * whole workspace (no merge) with fresh UI state, or with `importAsNew` adds it as a new one, which
+ * `workspace.directory.create`, where registered, must accept for the caller (decision 324); a `ui`
+ * caller without `file` opens the shell's import instead.
  */
 export function registerTransferTools(
   registry: CommandRegistry,
-  { openImport, flush, replaced, importAsNew, rootTypes }: TransferToolHooks,
+  { openImport, flush, replaced, importAsNew, rootTypes, transfer }: TransferToolHooks,
 ): () => void {
   const rootTypesFor = (into: "new" | "current" | undefined, state: WorkspaceState) =>
     importAsNew && into !== "current" && rootTypes ? rootTypes : [state.tree.type];
+  const exports = () => (transfer?.export === false ? EXPORT_OFF : true);
   const offs = [
     registry.register({
       name: "workspace.export",
@@ -91,6 +98,7 @@ export function registerTransferTools(
       inputSchema: NO_ARGS,
       annotations: READ_ONLY,
       exposedTo: ["ui", "assistant"],
+      canCall: exports,
       handler: (_args, { state, now: clock }) => {
         flush();
         const now = clock();
@@ -109,6 +117,7 @@ export function registerTransferTools(
       inputSchema: NO_ARGS,
       annotations: READ_ONLY,
       exposedTo: ["ui", "assistant"],
+      canCall: exports,
       handler: (_args, { state, now }) => {
         const name = exportFileName(now(), importAsNew ? state.tree.title : undefined).replace(
           /\.json$/,
@@ -136,9 +145,11 @@ export function registerTransferTools(
       annotations: DESTRUCTIVE,
       exposedTo: ["ui", "assistant"],
       /**
-       * An imported tree is gated like a created card (`assistant.htmlApps`, spec 08-assistant §4).
+       * An imported tree is gated like a created card (`assistant.htmlApps`, spec 08-assistant §4),
+       * and one as a new workspace like a new workspace.
        */
       canCall: ({ file, into }, env) => {
+        if (transfer?.import === false) return IMPORT_OFF;
         if (file === undefined) {
           const reason = "Invalid arguments: file is required";
           return env.caller === "ui"
@@ -147,6 +158,11 @@ export function registerTransferTools(
         }
         const parsed = parseImport(file, rootTypesFor(into, env.state));
         if (!parsed.ok) return invalidImport(parsed.error);
+        if (importAsNew && into !== "current") {
+          const args = { rootType: parsed.tree.type };
+          const creates = registry.checkCall("workspace.directory.create", args, env.caller);
+          if (creates !== true && creates.code !== "unknownTool") return creates;
+        }
         return htmlAppProblem(env, "workspace.import", parsed.tree);
       },
       handler: async ({ file, into }, env) => {

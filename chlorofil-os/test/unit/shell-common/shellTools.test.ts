@@ -15,10 +15,11 @@ import {
   type ShellToolOffers,
 } from "@/shell-common/shellToolsController";
 import { shellConfigOf } from "@/shell-common/strings";
-import { build, harness, registerTestTypes } from "../core/fixtures";
+import { build, harness, registerTestTypes, registerDockType } from "../core/fixtures";
 import { flush } from "./fixtures";
 
 registerTestTypes();
+registerDockType();
 
 /** A shell tools controller over root > a with recording hooks; `offers` is read on each start. */
 function toolsOf(
@@ -177,7 +178,7 @@ describe("shell tools controller", () => {
     await registry.callTool("workspace.import", {}, "ui");
     await flush();
     expect(dialogs.importFailed).not.toHaveBeenCalled();
-    expect(dialogs.confirmImport).toHaveBeenCalledWith({ file, n: 1, m: 0 });
+    expect(dialogs.confirmImport).toHaveBeenCalledWith({ file, n: 1, m: 0, asNew: true });
     tools.runImport(file, "new");
     await flush();
     expect(importAsNew).toHaveBeenCalledTimes(1);

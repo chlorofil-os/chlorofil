@@ -62,9 +62,15 @@ export function drawShellDialogs(
       });
     },
     import: (pending) =>
-      importChoice(host, strings, importConfirm(strings, pending), (into) =>
-        dialogs.confirmImport(pending, into),
-      ),
+      pending.asNew
+        ? importChoice(host, strings, importConfirm(strings, pending), (into) =>
+            dialogs.confirmImport(pending, into),
+          )
+        : confirmDialog(host, importConfirm(strings, pending), {
+            name: "import",
+            cancelLabel: strings.cancel,
+            onConfirm: () => dialogs.confirmImport(pending, "current"),
+          }),
     importError: (message) =>
       noticeDialog(host, strings.importFailed, message, strings.close, "import-failed"),
     shareFallback: (url) => openShareFallback(host, strings, url),

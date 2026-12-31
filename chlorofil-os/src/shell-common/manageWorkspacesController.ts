@@ -1,8 +1,14 @@
 /**
  * "Manage workspaces…" (spec 05-shell §1.2). Each change is a `workspace.directory.*` call; opening
- * or creating a workspace closes the dialog.
+ * or creating a workspace closes the dialog. A directory that does not manage workspaces offers
+ * open only (decision 324).
  */
-import type { JsonObject, WorkspaceId, WorkspacesHandle } from "@/core";
+import {
+  type JsonObject,
+  managesWorkspaces,
+  type WorkspaceId,
+  type WorkspacesHandle,
+} from "@/core";
 import { callUi, type Controller, createController, type ShellContext } from "./controller";
 import { membersOffered } from "./tenancy";
 import { type WorkspaceRow, workspaceRows } from "./workspaces";
@@ -19,6 +25,11 @@ export type ManageTab = (typeof MANAGE_TABS)[number];
 
 export interface ManageWorkspacesSnapshot {
   readonly rows: readonly WorkspaceRow[];
+  /**
+   * The directory lets users add, rename and delete workspaces; false: the rows only open theirs
+   * (decision 324).
+   */
+  readonly manages: boolean;
   readonly editing: WorkspaceRef | null;
   /** The New workspace form shows. */
   readonly creating: boolean;
@@ -67,18 +78,31 @@ export function createManageWorkspacesController(
     const tabs = membersOffered(registry);
     return {
       rows: workspaces ? workspaceRows(workspaces, registry, config.strings) : [],
+      manages: !!workspaces && managesWorkspaces(workspaces.directory),
       tabs,
       tab,
       onMembers: tabs && tab === "members",
     };
   };
   const { controller, state } = createController<ManageWorkspacesSnapshot>(
-    { ...listed("workspaces"), editing: null, creating: create, newTitle: "", pendingDelete: null },
+    {
+      ...listed("workspaces"),
+      editing: null,
+      creating: create && !!workspaces && managesWorkspaces(workspaces.directory),
+      newTitle: "",
+      pendingDelete: null,
+    },
     () => {
-      const read = () => patch(listed(state.get().tab));
-      const { rows, tabs } = state.get();
+      const read = () => {
+        const next = listed(state.get().tab);
+        patch(
+          next.manages ? next : { ...next, editing: null, creating: false, pendingDelete: null },
+        );
+      };
+      const { rows, tabs, manages } = state.get();
       const now = listed("workspaces");
-      if (tabs !== now.tabs || JSON.stringify(rows) !== JSON.stringify(now.rows)) read();
+      const moved = tabs !== now.tabs || manages !== now.manages;
+      if (moved || JSON.stringify(rows) !== JSON.stringify(now.rows)) read();
       return [
         registry.onListChanged(read),
         ...(workspaces ? [workspaces.root.subscribe(read)] : []),
@@ -93,7 +117,9 @@ export function createManageWorkspacesController(
   return {
     ...controller,
     selectTab: (tab) => patch(listed(tab)),
-    startRename: ({ id, title }) => patch({ editing: { id, title } }),
+    startRename: ({ id, title }) => {
+      if (state.get().manages) patch({ editing: { id, title } });
+    },
     setRename: (title) =>
       state.update((now) => (now.editing ? { ...now, editing: { ...now.editing, title } } : now)),
     saveRename: () => {
@@ -105,7 +131,9 @@ export function createManageWorkspacesController(
       patch({ editing: null });
     },
     cancelRename: () => patch({ editing: null }),
-    startCreate: () => patch({ creating: true }),
+    startCreate: () => {
+      if (state.get().manages) patch({ creating: true });
+    },
     setNewTitle: (newTitle) => patch({ newTitle }),
     cancelCreate: () => patch({ creating: false, newTitle: "" }),
     submitCreate: (args) => {
@@ -117,7 +145,9 @@ export function createManageWorkspacesController(
       if (!active) call("open", { workspaceId: id });
       close();
     },
-    askDelete: ({ id, title }) => patch({ pendingDelete: { id, title } }),
+    askDelete: ({ id, title }) => {
+      if (state.get().manages) patch({ pendingDelete: { id, title } });
+    },
     cancelDelete: () => patch({ pendingDelete: null }),
     confirmDelete: () => {
       const { pendingDelete } = state.get();

@@ -7,11 +7,10 @@ import {
   useState,
 } from "react";
 import type { CardId, CardNode } from "@/core";
-import { useCapabilities } from "@/bindings/react";
 import { CardLeading } from "@/components/card/CardLeading";
 import { CardToolbar } from "@/components/card/CardToolbar";
 import type { CardActions } from "@/components/cardActions";
-import { useLatest, useTitleBinding } from "@/components/hooks";
+import { useLatest, useTitleBinding, useTitleEditable } from "@/components/hooks";
 import { typeIconFor } from "@/components/typeIcon";
 import { cn } from "@/lib/cn";
 import { ZOOM_SWAP_ATTR } from "@/shell-common/zoomTransition";
@@ -64,7 +63,7 @@ export function CardTitleBar({
   const Heading = level === 1 ? "h1" : "h2";
   const docked = level === 2;
   const { config } = actions;
-  const caps = useCapabilities(node);
+  const editable = useTitleEditable(node);
   const withId = showsCardId(config, node);
   const titleRef = useTitleBinding(actions, node.id);
   const headerRef = useRef<HTMLElement>(null);
@@ -104,7 +103,7 @@ export function CardTitleBar({
             ref={titleRef}
             value={node.title}
             onChange={(title) => actions.rename(node.id, title)}
-            editable={caps.canRename}
+            editable={editable}
             label={config.strings.titleLabel}
             hint={config.strings.clickToRename}
             className={level === 1 ? "text-2xl font-semibold" : "text-lg font-semibold"}

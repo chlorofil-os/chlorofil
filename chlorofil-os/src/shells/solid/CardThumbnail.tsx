@@ -32,7 +32,7 @@ import { useTileDrag } from "./drag";
 import { useExitCopy } from "./motion";
 import type { SolidShell } from "./shell";
 import { tileSpanAttrs, useTileBar } from "./tiles";
-import { contextMenuHandlers, type TitleRef, useCapabilities, useTitleBinding } from "./toolbar";
+import { contextMenuHandlers, type TitleRef, useTitleEditable, useTitleBinding } from "./toolbar";
 import { CardLeading } from "./CardLeading";
 import { CardToolbar } from "./CardToolbar";
 import { CardView } from "./CardView";
@@ -82,7 +82,7 @@ export function CardThumbnail(props: {
     () => props.node.id,
     () => title,
   );
-  const caps = useCapabilities(shell, () => props.node);
+  const titleEditable = useTitleEditable(shell, () => props.node);
   const menuTriggers = contextMenuHandlers(shell, () => props.node.id);
   const drag = useTileDrag(shell, () => props.node.id);
   const [frame, setFrame] = createSignal<HTMLElement>();
@@ -126,7 +126,7 @@ export function CardThumbnail(props: {
             }}
             textId={ids.title}
             value={props.node.title}
-            editable={caps().canRename}
+            editable={titleEditable()}
             label={strings.titleLabel}
             hint={strings.clickToRename}
             onChange={rename}
