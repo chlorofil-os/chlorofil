@@ -72,18 +72,19 @@ Options (`MountOptions`, [09-architecture §5.1](../specs/spec/09-architecture.m
 
 | Option | What |
 | --- | --- |
-| `directory` | the workspace directory (decision 250); default the local one on the `chlorofil:*` keys, or the backend's with `backend`. `createFixedWorkspaceDirectory({ workspace, audit })` is one workspace on the app's own storage |
+| `directory` | the workspace directory (decision 250); default the local one on the `chlorofil:*` keys, or the backend's with `backend`. `createFixedWorkspaceDirectory({ workspace, audit })` is one workspace on the app's own storage. A directory whose `manages()` answers false is read-only: no New workspace, Manage workspaces only opens, and create, rename, delete and import as a new workspace are refused (decision 324) |
 | `backend` | `{ baseUrl, workspaceId, credentials?, getToken?, pollSeconds? }`: store the workspaces on a backend implementing [the contract](../contract/) (L0–L5); `directory` wins |
 | `maxLoaded` | how many workspaces stay loaded (default 5) |
 | `seed` | `(registry) => void \| Promise<void>`: builds a fresh workspace through registry calls |
 | `rootType` | the root card's type in a fresh workspace (default `container`; must be registered) |
 | `rootTypes` | the root types a workspace may have (default `[rootType]`; decision 298); a directory entry's `rootType` picks one |
-| `builtInTypes` | `false`: register none of the built-in types, only the app's (and any of `containerType`, `noteType`, `linkType`, `trashType`, `templatesType`, `queryType`, `fileType`, `assistantType`, `appType`, `activityType`, and `dockType`, which docking needs (decision 285), from `@chlorofil-os/react`) |
+| `builtInTypes` | `false`: register none of the built-in types, only the app's (and any of `containerType`, `noteType`, `linkType`, `trashType`, `templatesType`, `queryType`, `fileType`, `assistantType`, `appType`, `activityType`, and `dockType`, which docking needs (decision 285), from `@chlorofil-os/react`). Without `dockType` the card menu has no Dock items and `ui.card.dock` is refused; menu items for system types left unregistered (Templates, Activity, Keyboard shortcuts, Tool approvals, Debug) are left out (decision 323) |
 | `flags` | feature flags, each off unless set: `external.webmcp` (WebMCP), `iframe.appTools` (tools an app declares), `assistant.a2ui` (the declarative `a2ui` card), `assistant.htmlApps` (inline-HTML apps from the assistant); dev builds also take `?flags=a,b` |
 | `webmcpTools` | `{ fromOrigins, source? }`: offer the WebMCP tools those origins expose to this page as `workspace.webmcp.list` / `.call`, each origin used only after the user consents (decision 308) |
 | `layout` | `{ default: "cards" \| "classic", userCanChange }` |
 | `motionScale` | every motion's duration times this (default 1; 1.5 slower, 0.5 faster, 0 none); sets `--chlorofil-motion-scale` on the container, which page CSS on any ancestor can set instead (DS [§1.7](../specs/design-system.md)). The card that morphs on a zoom is `card`-coloured with no edge; page CSS sets `--chlorofil-zoom-surface` (a fill) and `--chlorofil-zoom-edge` (a `box-shadow`) to tint it, e.g. `color-mix(in srgb, hsl(var(--card)), hsl(var(--primary)) 14%)` and `0 0 0 1px hsl(var(--primary) / 0.45)` |
-| `chrome`, `strings` | which chrome shows (`numbers`, `cardIds`, `cardIdLine`, `crumbTrail`, `openGlyph`, `dragOpacity`, `dragSourceOpacity`; spec [05-shell §4.1](../specs/spec/05-shell.md)), and the shell's wording |
+| `chrome`, `strings` | which chrome shows (`numbers`, `cardIds`, `cardIdLine`, `crumbTrail`, `recent` (the navigation panel's Recent section), `openGlyph`, `dragOpacity`, `dragSourceOpacity`; spec [05-shell §4.1](../specs/spec/05-shell.md)), and the shell's wording |
+| `transfer` | `{ import?, export? }`, both default true: `false` leaves Import, or Export and Export as Markdown, out of the workspace menu, the top bar and the palette, and refuses the tools for every caller (decision 325) |
 | `sandboxOrigin` | the origin iframe app cards are served from ([02-card-types §5.3](../specs/spec/02-card-types.md)); it serves `@chlorofil-os/core/sandbox-proxy.html` at `/sandbox-proxy.html` |
 | `tiles` | tile grid geometry, spans, packing and resize affordances ([Configure tile grids](#configure-tile-grids)) |
 | `assistant` | `false`, `{ provider }` (a `ModelProvider`) or `{ endpoint }` |

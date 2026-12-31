@@ -103,7 +103,8 @@ Only with `MountOptions.backend` (`HttpStorageConfig`,
 | Bottom dock height (when enabled) | `280px` initial (`min: 200`, `max: 480`) | `core/model.ts` (`DOCK_HEIGHT`) |
 | Routing | Browser hash sync (`historySteps`) | `shell-common/boot.ts`, `elements/workspace.ts` |
 | Theme | `"dark"` (`"system"` falls back to `"dark"` without `matchMedia`) | `core/workspace.ts`, `core/selectors.ts` |
-| `ShellChrome` | `numbers: true`, `cardIds: true`, `crumbTrail: true`, `cardIdLine: false`, `openGlyph: false`, `dragOpacity: 0.7`, `dragSourceOpacity: 0.3` | `shell-common/strings.ts` (`shellConfigOf`) |
+| `ShellChrome` | `numbers: true`, `cardIds: true`, `crumbTrail: true`, `recent: true`, `cardIdLine: false`, `openGlyph: false`, `dragOpacity: 0.7`, `dragSourceOpacity: 0.3` | `shell-common/strings.ts` (`shellConfigOf`) |
+| Transfer (`ShellTransfer`) | `{ import: true, export: true }` | `shell-common/strings.ts` (`shellConfigOf`) |
 | Strings & locale | `DEFAULT_SHELL_STRINGS` (English), `locale: undefined` (browser locale) | `shell-common/strings.ts` |
 | Motion scale | Unset on mount (inherits `--chlorofil-motion-scale`, fallback `1`; `0` when `prefers-reduced-motion: reduce`) | `shell-common/motion.ts` |
 | Single-key shortcuts (`?`) | On (`ui.singleKeys` unset; `false` disables) | `core/model.ts`, `core/browser/keys.ts` |
