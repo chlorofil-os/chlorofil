@@ -1058,6 +1058,12 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      leave docked cards out instead of drawing the "Docked" tile; the card stays in the tree and in
      every other list, keeps its canvas cell, and its tile returns on Undock. A note replaces the
      tiles when every card there is docked — 05-shell §1.4, 09-architecture §5.
+328. **A mount-only app drops the Web Components shell** (amends 238). A shell package's
+     `<ChlorofilWorkspace>` wrapper is built in pure expressions (`/* @__PURE__ */`, no top-level
+     property assignment), so an app that imports only `mountChlorofil` does not bundle
+     `@chlorofil-os/elements`. `scripts/tree-shake.mjs` in `npm run check` bundles such an app for
+     every shell package and fails when it does; the comment audit allows the annotation —
+     09-architecture §5.5.
 329. **The first workspace takes the configured id** (amends 108). A backend directory's
      `create` posts the configured `workspaceId` while the tenant's listing is empty, so the
      workspace the boot creates in an empty directory is the one §2.2 opens first on every device,

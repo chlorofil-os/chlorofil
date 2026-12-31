@@ -348,7 +348,9 @@ element's inputs as camelCase props (`registry`, `directory`, `options`, `iconRe
 `storagePrefix`, `routing`, `layout`, `layoutUserCanChange`, `workspaceId`, `motionScale`), puts
 them on the element before it is inserted (it starts once with them) and sets a property again only
 when it changes identity (each property set restarts the shell). The events reach the framework's
-handlers with the event's `detail`.
+handlers with the event's `detail`. A wrapper is built in pure expressions, so an app that imports
+only its package's `mountChlorofil` bundles neither the wrapper nor `@chlorofil-os/elements`
+(decision 328, checked by `scripts/tree-shake.mjs`).
 
 | Framework | Package | Export | Events | Element access |
 | --- | --- | --- | --- | --- |

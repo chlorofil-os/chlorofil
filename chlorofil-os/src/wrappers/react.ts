@@ -84,5 +84,11 @@ function Workspace(props: ChlorofilWorkspaceProps, ref: Ref<WorkspaceElement>): 
   return createElement("div", { ref: host, style: CONTENTS });
 }
 
-export const ChlorofilWorkspace = forwardRef<WorkspaceElement, ChlorofilWorkspaceProps>(Workspace);
-ChlorofilWorkspace.displayName = "ChlorofilWorkspace";
+/**
+ * The component, built in one pure expression so an app that never renders it drops it and the
+ * Web Components shell it creates (decision 328).
+ */
+export const ChlorofilWorkspace = /* @__PURE__ */ Object.assign(
+  /* @__PURE__ */ forwardRef<WorkspaceElement, ChlorofilWorkspaceProps>(Workspace),
+  { displayName: "ChlorofilWorkspace" },
+);

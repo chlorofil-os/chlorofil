@@ -32,6 +32,10 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ### Fixed
 
+- An app that imports only `mountChlorofil` from `@chlorofil-os/react` (or `mountChlorofilVue` from
+  `@chlorofil-os/vue`) no longer bundles the Web Components shell, about 550 KiB minified (React) and
+  1 MiB unminified (Vue): their `<ChlorofilWorkspace>` is now tree-shakable. `npm run check` checks
+  this for every shell package.
 - With an L1 backend, the first workspace in an empty directory is created under the configured
   `workspaceId` instead of a new id, so every device opens the same first workspace.
 - `workspace.card.copy` of several cards into their own parent puts the copies in the asked place,

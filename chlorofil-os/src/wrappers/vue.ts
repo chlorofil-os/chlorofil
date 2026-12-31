@@ -54,7 +54,7 @@ export interface ChlorofilWorkspaceExposed {
   hold(reason: string): PageHold | undefined;
 }
 
-export const ChlorofilWorkspace = defineComponent({
+export const ChlorofilWorkspace = /* @__PURE__ */ defineComponent({
   name: "ChlorofilWorkspace",
   props: {
     registry: { type: Array as PropType<WorkspaceInputs["registry"]>, default: undefined },
