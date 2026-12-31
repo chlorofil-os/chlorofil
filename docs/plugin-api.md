@@ -381,6 +381,8 @@ picker, Plus, Duplicate, restore); a shell only reflects `checkCall`.
 | `singleton?: true` | at most one card of this type outside the bins | `singletonExists { child }` |
 | `defaultCapabilities?` | `Partial<CardCapabilities>` stamped on a new card by `addChild` | — |
 | `controls.move` / `controls.copy: "never"` | a core rule for every caller | `notMovable` / `notCopyable` |
+| `controls.rename: "never"` | no Rename in the card menu and a plain-text title (no click-to-rename) | — |
+| `controls.history: "never"` | no History in the card menu or the palette (decision 326) | — |
 
 ### Card flags
 

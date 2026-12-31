@@ -79,7 +79,10 @@ builds only.
 | `?maxLoaded=<n>` | the mount option `maxLoaded` (default 5 loaded workspaces) |
 | `?rootTypes=<type>,<type>` | the mount option `rootTypes` (decision 298), e.g. `?rootTypes=container,note` |
 | `?flags=<name>,<name>` | feature flags (`core/flags.ts`), e.g. `external.webmcp,iframe.appTools` |
-| `?chrome=<name>,-<name>` | `ShellChrome` switches on, or off with `-`, e.g. `?chrome=cardIdLine,-crumbTrail` |
+| `?chrome=<name>,-<name>` | `ShellChrome` switches on, or off with `-`, e.g. `?chrome=cardIdLine,-crumbTrail,-recent` |
+| `?transfer=<json>` | the mount option `transfer`, e.g. `?transfer={"import":false}` |
+| `?manages=false` | the local directory with `manages()` false: a read-only directory (decision 324) |
+| `?builtInTypes=<type>,<type>` | `builtInTypes: false` with only those built-in types registered, e.g. `?builtInTypes=container,note,link` (decision 323) |
 | `?motion=<n>` | the motion scale (`--chlorofil-motion-scale`) |
 | `?tiles=<json>` | the mount option `tiles`, e.g. `?tiles={"packing":"dense","maxCols":4}` |
 | `?confirm=<json>` | the mount option `confirm`, e.g. `?confirm={"allow":[{"caller":"external","tools":"*"}]}` |

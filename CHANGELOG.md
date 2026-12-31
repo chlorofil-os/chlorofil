@@ -16,6 +16,13 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 - `dock: { placeholder: false }`, in every shell: a docked card is left out of its parent's grid and
   canvas instead of leaving a "Docked" tile there; Undock brings its tile back. The default is
   unchanged.
+- `transfer: { import?: false, export?: false }`, in every shell: leaves Import, or Export and Export
+  as Markdown, out of the workspace menu, the top bar and the palette, and refuses the tools for every
+  caller. Both default to true.
+- `chrome: { recent: false }`: the navigation panel shows no Recent section.
+- `controls.history: "never"` on a card type: no History in its card menu or the palette.
+- `@chlorofil-os/core` exports `managesWorkspaces(directory)`: whether a directory lets users add,
+  rename and delete workspaces (`manages()`, default true).
 - Web Components: "N conflicts" opens the Conflicts dialog (Keep mine, Keep theirs), as in the other
   shells; the workspace menu finds an item by typing.
 
@@ -34,6 +41,15 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
   shells' markup.
 - Web Components: Notification settings shows the saved quiet hours after Save; Share follows a rename
   while it is open.
+- With `builtInTypes: false`, workspace menu items for system types the app did not register
+  (Templates, Activity, Keyboard shortcuts, Tool approvals, Debug) are left out instead of disabled.
+  Without `dockType` the card menu has no Dock items and `ui.card.dock` is refused `unknownType`.
+- A directory whose `manages()` is false is read-only everywhere: `workspace.directory.rename` is
+  refused like create and delete, Manage workspaces only lists and opens, the palette and the
+  workspace menu offer no New workspace, and an import goes into the current workspace only. The
+  refusal reads "This app does not let you add, rename or delete workspaces".
+- Vue: the import confirmation asks whether to import as a new workspace or replace the current one,
+  as the other shells do.
 
 ### Fixed
 
@@ -43,6 +59,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
   this for every shell package.
 - With an L1 backend, the first workspace in an empty directory is created under the configured
   `workspaceId` instead of a new id, so every device opens the same first workspace.
+- The click-to-rename card title follows the card menu's Rename: it is plain text for a type with
+  `controls.rename: "never"` and while the rename is refused (a locked card, read-only access).
 - `workspace.card.copy` of several cards into their own parent puts the copies in the asked place,
   last if omitted.
 - An open History dialog lists the new entry right after Restore, and drops an old error once a read
