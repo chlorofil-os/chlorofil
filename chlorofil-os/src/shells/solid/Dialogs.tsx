@@ -81,7 +81,7 @@ export function Dialogs(props: { shell: SolidShell }): JSX.Element {
           <ImportDialog
             pending={pending()}
             strings={strings}
-            hasDirectory={shell.workspaces !== null}
+            hasDirectory={!!pending().asNew}
             onCancel={() => {
               dialogs.close("import");
             }}

@@ -8,6 +8,7 @@ import { type Refusal, refuse } from "../refusal";
 import { must } from "../toolResults";
 import {
   LOCAL_TENANT,
+  managesWorkspaces,
   type TenantId,
   type WorkspaceDirectory,
   type WorkspaceEntry,
@@ -46,7 +47,10 @@ const NOT_OWNER = refuse(
   "notAllowed",
   "Only an owner of the workspace or a tenant admin can delete it",
 );
-const NOT_MANAGED = refuse("refused", "Workspaces can be added or deleted with an L1 backend only");
+export const NOT_MANAGED = refuse(
+  "refused",
+  "This app does not let you add, rename or delete workspaces",
+);
 
 const TITLE = { type: "string", minLength: 1, maxLength: 200 } as const;
 const TENANT_ID = { type: "string", minLength: 1, maxLength: 128 } as const;
@@ -82,7 +86,7 @@ export function registerDirectoryTools(
   const { root, directory } = lifecycle;
   const known = (id: WorkspaceId): true | Refusal =>
     root.getState().directory.some((entry) => entry.id === id) ? true : WORKSPACE_NOT_FOUND;
-  const manages = () => directory.manages?.() ?? true;
+  const manages = () => managesWorkspaces(directory);
   const member = (id: TenantId | undefined): true | Refusal =>
     id === undefined || root.getState().tenants.some((t) => t.id === id) ? true : NOT_MEMBER;
   const { rootTypes = [DEFAULT_CARD_TYPE] } = lifecycle;
@@ -198,7 +202,7 @@ export function registerDirectoryTools(
       },
       annotations: IDEMPOTENT,
       exposedTo: ["ui", "assistant"],
-      canCall: ({ workspaceId }) => known(workspaceId),
+      canCall: ({ workspaceId }) => (manages() ? known(workspaceId) : NOT_MANAGED),
       handler: async ({ workspaceId, title }) => {
         await via(() => lifecycle.rename(workspaceId, title));
         return { workspaceId, title };

@@ -25,10 +25,11 @@ import { registerDockTools } from "@/shell-common/tools/panelTools";
 import { registerUiTools } from "@/shell-common/tools/ui";
 import { EMPTY_WATCHES } from "@/core/notifications";
 import type { CardMenuActions } from "@/shell-common/cardMenu";
-import { build, harness, registerTestTypes } from "../core/fixtures";
+import { build, harness, registerTestTypes, registerDockType } from "../core/fixtures";
 import { flush } from "./fixtures";
 
 registerTestTypes();
+registerDockType();
 
 /** Items "Apple", "Banana", "Berry" (a submenu) and "Cherry" (disabled), recording choices. */
 function itemsOf(chosen: string[]): MenuItemModel[] {

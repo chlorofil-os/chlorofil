@@ -27,7 +27,7 @@ import { useDock, useDockResize } from "./dock";
 import { intoListeners, useDropMark } from "./drag";
 import { useCardMotion } from "./motion";
 import type { VueShell } from "./shell";
-import { contextMenuHandlers, type TitleRef, useCapabilities, useTitleBinding } from "./toolbar";
+import { contextMenuHandlers, type TitleRef, useTitleEditable, useTitleBinding } from "./toolbar";
 import CardLayout from "./CardLayout.vue";
 import CardLeading from "./CardLeading.vue";
 import CardToolbar from "./CardToolbar.vue";
@@ -57,7 +57,7 @@ const idOf = () => node.value?.id ?? "";
 const dockedOf = () => dockedId.value ?? "";
 useTitleBinding(props.shell, idOf, title);
 const tree = props.shell.context.store.getState().tree;
-const caps = useCapabilities(props.shell, () => node.value ?? tree);
+const titleEditable = useTitleEditable(props.shell, () => node.value ?? tree);
 const { onContextmenu } = contextMenuHandlers(props.shell, idOf);
 const rename = (value: string) => {
   if (node.value) props.shell.actions.rename(node.value.id, value);
@@ -116,7 +116,7 @@ useCardMotion(frame, dockedOf);
             :key="node.id"
             ref="title"
             :value="node.title"
-            :editable="caps.canRename"
+            :editable="titleEditable"
             :label="strings.titleLabel"
             :hint="strings.clickToRename"
             text-class="text-lg font-semibold"

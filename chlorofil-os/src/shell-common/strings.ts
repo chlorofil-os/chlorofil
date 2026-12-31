@@ -1676,7 +1676,8 @@ export const DEFAULT_SHELL_STRINGS: ShellStrings = {
 
 /**
  * Card mechanics the chrome shows (spec 05-shell §4.1). Default `true`: `numbers`, `cardIds` (Copy
- * card ID and the Settings UUID row) and `crumbTrail` (the breadcrumb's forward trail). Default
+ * card ID and the Settings UUID row), `crumbTrail` (the breadcrumb's forward trail) and `recent`
+ * (the navigation panel's Recent section, decision 325). Default
  * `false`: `cardIdLine` (the UUID line under the full-view title) and `openGlyph` (a decorative
  * icon in child icon cells and preview rows). `dragOpacity` (default 0.7) is the opacity of the
  * drag image and `dragSourceOpacity` (default 0.3) that of the tile left in place, each clamped to
@@ -1687,6 +1688,7 @@ export interface ShellChrome {
   readonly cardIds?: boolean;
   readonly cardIdLine?: boolean;
   readonly crumbTrail?: boolean;
+  readonly recent?: boolean;
   readonly openGlyph?: boolean;
   readonly dragOpacity?: number;
   readonly dragSourceOpacity?: number;
@@ -1729,11 +1731,22 @@ export interface ShellDock {
   readonly placeholder?: boolean;
 }
 
+/**
+ * Moving whole workspaces in and out (decision 325): `import: false` leaves Import out of the shell
+ * and refuses `workspace.import` to every caller; `export: false` the same for Export and Export as
+ * Markdown. Default true each.
+ */
+export interface ShellTransfer {
+  readonly import?: boolean;
+  readonly export?: boolean;
+}
+
 /** The developer's shell options (spec 09-architecture §5). */
 export interface ShellOptions {
   readonly layout?: Partial<LayoutOptions>;
   readonly chrome?: ShellChrome;
   readonly dock?: ShellDock;
+  readonly transfer?: ShellTransfer;
   readonly strings?: Partial<ShellStrings>;
   /**
    * Every shell motion's duration times this: 1.5 slower, 0.5 faster, 0 none. Given, the mount's
@@ -1770,6 +1783,7 @@ export interface ShellOptions {
 export interface ShellConfig {
   readonly chrome: Required<ShellChrome>;
   readonly dock: Required<ShellDock>;
+  readonly transfer: Required<ShellTransfer>;
   readonly strings: ShellStrings;
   readonly tiles: TileConfig;
   /** Undefined = the browser's. */
@@ -1777,12 +1791,19 @@ export interface ShellConfig {
   readonly cardStyleSheets: readonly CSSStyleSheet[];
 }
 
-type ConfigOption = "chrome" | "strings" | "tiles" | "locale" | "dock" | "cardStyleSheets";
+type ConfigOption =
+  | "chrome"
+  | "strings"
+  | "tiles"
+  | "locale"
+  | "dock"
+  | "transfer"
+  | "cardStyleSheets";
 
 export function shellConfigOf(
   options: { readonly [K in ConfigOption]?: ShellOptions[K] | undefined } = {},
 ): ShellConfig {
-  const { chrome, strings, tiles, locale, dock, cardStyleSheets } = options;
+  const { chrome, strings, tiles, locale, dock, transfer, cardStyleSheets } = options;
   const valid = typeof locale === "string" && locale.trim() !== "" ? locale : undefined;
   return {
     chrome: {
@@ -1790,11 +1811,13 @@ export function shellConfigOf(
       cardIds: chrome?.cardIds ?? true,
       cardIdLine: chrome?.cardIdLine ?? false,
       crumbTrail: chrome?.crumbTrail ?? true,
+      recent: chrome?.recent ?? true,
       openGlyph: chrome?.openGlyph ?? false,
       dragOpacity: opacityOf(chrome?.dragOpacity, DRAG_OPACITY),
       dragSourceOpacity: opacityOf(chrome?.dragSourceOpacity, DRAG_SOURCE_OPACITY),
     },
     dock: { bottom: dock?.bottom === true, placeholder: dock?.placeholder !== false },
+    transfer: { import: transfer?.import !== false, export: transfer?.export !== false },
     strings: { ...DEFAULT_SHELL_STRINGS, ...strings },
     tiles: tileConfigOf(tiles),
     locale: valid,

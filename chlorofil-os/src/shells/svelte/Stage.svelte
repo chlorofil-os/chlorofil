@@ -21,7 +21,7 @@
   import {
     contextMenuHandlers,
     type TitleRef,
-    useCapabilities,
+    useTitleEditable,
     useTitleBinding,
   } from "./toolbar.svelte";
   import CardLayout from "./CardLayout.svelte";
@@ -62,7 +62,7 @@
     () => node.id,
     () => title,
   );
-  const caps = useCapabilities(shell, () => node);
+  const titleEditable = useTitleEditable(shell, () => node);
   const { oncontextmenu } = contextMenuHandlers(shell, () => node.id);
   const rename = (value: string) => shell.actions.rename(node.id, value);
   const mark = useDropMark(shell, () => node.id);
@@ -100,7 +100,7 @@
           <EditableText
             bind:this={title}
             value={node.title}
-            editable={caps.current.canRename}
+            editable={titleEditable.current}
             label={config.strings.titleLabel}
             hint={config.strings.clickToRename}
             textClass="text-2xl font-semibold"

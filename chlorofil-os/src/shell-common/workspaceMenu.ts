@@ -85,14 +85,20 @@ interface WorkspaceMenuInput {
   readonly theme: ThemePreference;
   readonly layout: ShellLayout;
   readonly layoutOptions: LayoutOptions;
+  /** The mount option `transfer`: Export, Export as Markdown and Import while on. */
+  readonly transfer: Readonly<Record<"import" | "export", boolean>>;
   readonly panelOpen: boolean;
   /** An assistant card is docked: Assistant is checked and undocks it. */
   readonly assistantOpen: boolean;
   /** The workspace tree now, also read when an item is chosen. */
   readonly tree: () => CardNode;
-  /** `manage` opens "Manage workspaces…"; with `create` on the new workspace's title field. */
+  /**
+   * `manage` opens "Manage workspaces…"; with `create` on the new workspace's title field.
+   * `manages`: the directory lets users add workspaces (`managesWorkspaces`).
+   */
   readonly workspaces: {
     readonly directory: readonly WorkspaceEntry[];
+    readonly manages: boolean;
     readonly active: WorkspaceId;
     readonly manage: (create: boolean) => void;
     readonly tenants: readonly TenantEntry[];
@@ -103,7 +109,9 @@ interface WorkspaceMenuInput {
 
 /**
  * The workspace menu's groups (spec 05-shell §1.2); Tenants only with more than one. An item is
- * disabled with its tool's refusal; choosing the current radio item does nothing.
+ * disabled with its tool's refusal, or left out when that is the want of a card type (a system card
+ * the app did not register) or the directory's (it does not manage workspaces) or the mount's
+ * (`transfer`); choosing the current radio item does nothing.
  */
 export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGroup[] {
   const { registry, strings, workspaces } = input;
@@ -125,6 +133,15 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
       disabledReason: toolReason(registry, strings, name, args),
       onSelect: () => call(name, args),
     };
+  };
+  /** `item()`, unless `name` is refused for want of its card type (decision 323). */
+  const typed = (
+    name: string,
+    args: JsonObject,
+    item: () => WorkspaceMenuItem,
+  ): WorkspaceMenuItem[] => {
+    const allowed = registry.checkCall(name, args, "ui");
+    return allowed !== true && allowed.code === "unknownType" ? [] : [item()];
   };
   const templates = templatesCall(input.tree());
   const assistantId = input.assistantOpen ? dockedOfType(input.tree(), ASSISTANT_TYPE) : undefined;
@@ -154,10 +171,14 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
       ...ws.directory.map(({ id, title }) =>
         radio(`ws-${id}`, title, id === ws.active, "workspace.directory.open", { workspaceId: id }),
       ),
-      {
-        ...tool("new-workspace", strings.newWorkspace, "plus", "workspace.directory.create"),
-        onSelect: () => ws.manage(true),
-      },
+      ...(ws.manages
+        ? [
+            {
+              ...tool("new-workspace", strings.newWorkspace, "plus", "workspace.directory.create"),
+              onSelect: () => ws.manage(true),
+            },
+          ]
+        : []),
       {
         key: "manage-workspaces",
         label: strings.manageWorkspaces,
@@ -193,14 +214,16 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
           input.panelOpen ? "panel-left-close" : "panel-left-open",
           "ui.panel.toggle",
         ),
-        {
+        ...typed(templates.tool, templates.args, () => ({
           key: "templates",
           label: strings.templatesMenu,
           icon: "layout-template",
           disabledReason: toolReason(registry, strings, templates.tool, templates.args),
           onSelect: () => void openTemplates(registry, input.tree()),
-        },
-        tool("activity", strings.activityTitle, "history", "ui.activity.open"),
+        })),
+        ...typed("ui.activity.open", {}, () =>
+          tool("activity", strings.activityTitle, "history", "ui.activity.open"),
+        ),
         ...(offered.has("ui.notifications.open")
           ? [
               tool(
@@ -211,9 +234,15 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
               ),
             ]
           : []),
-        tool("shortcuts", strings.shortcutsTitle, "keyboard", "ui.shortcuts.open"),
-        tool("approvals", strings.approvalsTitle, "shield-check", "ui.approvals.open"),
-        tool("debug", strings.debugTitle, "bug", "ui.debug.open"),
+        ...typed("ui.shortcuts.open", {}, () =>
+          tool("shortcuts", strings.shortcutsTitle, "keyboard", "ui.shortcuts.open"),
+        ),
+        ...typed("ui.approvals.open", {}, () =>
+          tool("approvals", strings.approvalsTitle, "shield-check", "ui.approvals.open"),
+        ),
+        ...typed("ui.debug.open", {}, () =>
+          tool("debug", strings.debugTitle, "bug", "ui.debug.open"),
+        ),
       ],
     },
     {
@@ -245,15 +274,7 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
           },
         ]
       : []),
-    {
-      key: "data",
-      label: strings.dataGroup,
-      items: [
-        tool("export", strings.exportLabel, "download", "workspace.export"),
-        tool("markdown", strings.exportMarkdown, "file-text", "workspace.export.markdown"),
-        tool("import", strings.importLabel, "upload", "workspace.import"),
-      ],
-    },
+    ...dataGroup(strings, input.transfer, tool),
     ...(offered.has("ui.assistant.open")
       ? [
           {
@@ -276,6 +297,24 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
         ]
       : []),
   ];
+}
+
+/** The Data group: what `transfer` leaves on (decision 325), none when it leaves nothing. */
+function dataGroup(
+  strings: ShellStrings,
+  transfer: WorkspaceMenuInput["transfer"],
+  tool: (key: string, label: string, icon: string, name: string) => WorkspaceMenuItem,
+): WorkspaceMenuGroup[] {
+  const items = [
+    ...(transfer.export
+      ? [
+          tool("export", strings.exportLabel, "download", "workspace.export"),
+          tool("markdown", strings.exportMarkdown, "file-text", "workspace.export.markdown"),
+        ]
+      : []),
+    ...(transfer.import ? [tool("import", strings.importLabel, "upload", "workspace.import")] : []),
+  ];
+  return items.length > 0 ? [{ key: "data", label: strings.dataGroup, items }] : [];
 }
 
 /** The docked card of `type`: among the tabs the two slots show, then among their other tabs. */

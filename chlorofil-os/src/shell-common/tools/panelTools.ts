@@ -8,6 +8,7 @@ import {
   type WorkspaceState,
   type CardNode,
   DOCK_HEIGHT,
+  DOCK_TYPE,
   DOCK_WIDTH,
   type LayoutOptions,
   PANEL_WIDTH,
@@ -15,6 +16,7 @@ import {
   ROOT_ID,
 } from "@/core/model";
 import { NOT_FOUND, type Refusal, refuse } from "@/core/refusal";
+import { getCardType } from "@/core/registry";
 import { addChildProblem, dockProblem } from "@/core/rules";
 import {
   selectDocked,
@@ -33,6 +35,17 @@ const NOTHING_DOCKED = refuse("refused", "Nothing is docked");
 
 const notDocked = (cardId: string): Refusal =>
   refuse("notDocked", "This card is not docked", { cardId });
+
+/**
+ * Why card `id` cannot be docked now, or true: `dockProblem`, after the `dock` card type itself,
+ * which the slots need and an app with `builtInTypes: false` registers (decisions 285, 323).
+ */
+function dockingProblem(tree: CardNode, id: CardId): true | Refusal {
+  if (!getCardType(DOCK_TYPE)) {
+    return refuse("unknownType", `Unknown card type ${DOCK_TYPE}`, { type: DOCK_TYPE });
+  }
+  return dockProblem(tree, id);
+}
 
 const SECTION = { enum: ["pinned", "recent", "cards"] } as const;
 
@@ -240,7 +253,7 @@ export function registerDockTools(registry: CommandRegistry, bottom = false): ((
       annotations: IDEMPOTENT,
       exposedTo: ["ui"],
       sync: true,
-      canCall: ({ cardId }, { state }) => dockProblem(state.tree, cardId),
+      canCall: ({ cardId }, { state }) => dockingProblem(state.tree, cardId),
       handler: ({ cardId, position }, env) => {
         env.dispatch({
           type: "dock",
@@ -367,11 +380,13 @@ export function registerAssistantOpen(registry: CommandRegistry, type: string): 
     canCall: (_args, { state }) => {
       const { tree, ui } = state;
       const found = nearestOfType(tree, ui.focusId, type);
-      if (found !== undefined) return dockProblem(tree, found);
+      if (found !== undefined) return dockingProblem(tree, found);
       const parent = parentFor(tree, ui.focusId, type);
       if (typeof parent !== "string") return parent;
-      const docking = dockProblem(tree, parent);
-      return docking !== true && docking.code === "readOnly" ? docking : true;
+      const docking = dockingProblem(tree, parent);
+      return docking !== true && (docking.code === "readOnly" || docking.code === "unknownType")
+        ? docking
+        : true;
     },
     handler: (_args, env) => {
       const { tree, ui } = env.state;

@@ -5,6 +5,7 @@
 import {
   ASSISTANT_TYPE,
   type IconRef,
+  managesWorkspaces,
   selectShellLayout,
   selectSyncStatus,
   type SyncStatus,
@@ -91,12 +92,14 @@ export function workspaceMenuView(shell: WorkspaceMenuShell, statusId: string): 
     theme: now.ui.theme,
     layout: selectShellLayout(now, layout),
     layoutOptions: layout,
+    transfer: config.transfer,
     panelOpen: shell.panel.snapshot().view.open,
     assistantOpen: assistantDocked(now, ASSISTANT_TYPE),
     tree: () => store.getState().tree,
     workspaces: directory
       ? {
           directory: directory.directory,
+          manages: !!shell.workspaces && managesWorkspaces(shell.workspaces.directory),
           active: directory.active,
           manage: (create) => shell.manageWorkspaces.set(create ? "create" : "list"),
           tenants: directory.tenants,

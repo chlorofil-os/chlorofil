@@ -114,7 +114,8 @@ export function createShellToolsController(
       (text) => {
         if (text === null) return;
         const { tree } = store.getState();
-        const checked = checkImport(registry, strings, tree, text, options.offers().rootTypes);
+        const { rootTypes, importAsNew } = options.offers();
+        const checked = checkImport(registry, strings, tree, text, rootTypes, !!importAsNew);
         if ("error" in checked) dialogs.showImportError(checked.error);
         else dialogs.showImport(checked.pending);
       },
@@ -142,6 +143,7 @@ export function createShellToolsController(
         openImport,
         flush: () => void persistence.flush(),
         replaced: persistence.replaced,
+        transfer: config.transfer,
         ...(importAsNew ? { importAsNew } : {}),
         ...(rootTypes ? { rootTypes } : {}),
       }),

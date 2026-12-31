@@ -62,22 +62,26 @@
       resolver={shell.iconResolver}
       onclick={() => call("ui.theme.set", { mode: next })}
     />
-    <IconButton
-      icon="download"
-      label={strings.exportLabel}
-      reason={why("workspace.export")}
-      buttonClass="shrink-0"
-      resolver={shell.iconResolver}
-      onclick={() => call("workspace.export")}
-    />
-    <IconButton
-      icon="upload"
-      label={strings.importLabelShort}
-      reason={why("workspace.import")}
-      buttonClass="shrink-0"
-      resolver={shell.iconResolver}
-      onclick={() => call("workspace.import")}
-    />
+    {#if config.transfer.export}
+      <IconButton
+        icon="download"
+        label={strings.exportLabel}
+        reason={why("workspace.export")}
+        buttonClass="shrink-0"
+        resolver={shell.iconResolver}
+        onclick={() => call("workspace.export")}
+      />
+    {/if}
+    {#if config.transfer.import}
+      <IconButton
+        icon="upload"
+        label={strings.importLabelShort}
+        reason={why("workspace.import")}
+        buttonClass="shrink-0"
+        resolver={shell.iconResolver}
+        onclick={() => call("workspace.import")}
+      />
+    {/if}
     <SyncIndicator {shell} />
     {#if offered}
       <IconButton

@@ -29,7 +29,7 @@
   import {
     contextMenuHandlers,
     type TitleRef,
-    useCapabilities,
+    useTitleEditable,
     useTitleBinding,
   } from "./toolbar.svelte";
   import CardLayout from "./CardLayout.svelte";
@@ -59,7 +59,7 @@
   const dockedOf = () => dock.dockedId ?? "";
   useTitleBinding(shell, idOf, () => title);
   const tree = shell.context.store.getState().tree;
-  const caps = useCapabilities(shell, () => dock.node ?? tree);
+  const titleEditable = useTitleEditable(shell, () => dock.node ?? tree);
   const { oncontextmenu } = contextMenuHandlers(shell, idOf);
   const rename = (value: string) => {
     if (dock.node) shell.actions.rename(dock.node.id, value);
@@ -112,7 +112,7 @@
             <EditableText
               bind:this={title}
               value={node.title}
-              editable={caps.current.canRename}
+              editable={titleEditable.current}
               label={strings.titleLabel}
               hint={strings.clickToRename}
               textClass="text-lg font-semibold"

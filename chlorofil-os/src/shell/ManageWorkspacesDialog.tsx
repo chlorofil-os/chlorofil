@@ -26,7 +26,7 @@ import { useWorkspacesHandle } from "./useWorkspacesHandle";
 
 /**
  * "Manage workspaces…" (spec 05-shell §1.2, §1.3). It stays open on a rename or delete; opening or
- * creating a workspace closes it.
+ * creating a workspace closes it. Without `manages` the rows only open (decision 324).
  */
 export function ManageWorkspacesDialog({
   create,
@@ -46,7 +46,7 @@ export function ManageWorkspacesDialog({
   );
   useControllerStart(dialog);
   const view = useControllerSnapshot(dialog);
-  const { creating, tab, onMembers, editing, pendingDelete } = view;
+  const { creating, tab, onMembers, editing, pendingDelete, manages } = view;
   const titleId = useId();
   const tabsId = useId();
   const titleRef = useRef<HTMLInputElement>(null);
@@ -71,7 +71,7 @@ export function ManageWorkspacesDialog({
         <h2 id={titleId} className="text-lg font-semibold text-foreground">
           {strings.manageWorkspacesTitle}
         </h2>
-        {creating || tab === "members" ? null : (
+        {creating || tab === "members" || !manages ? null : (
           <Button
             ref={newButtonRef}
             variant="secondary"
@@ -198,7 +198,7 @@ export function ManageWorkspacesDialog({
               ) : null}
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              {editing?.id === row.id ? null : (
+              {editing?.id === row.id || !manages ? null : (
                 <Button
                   variant="ghost"
                   className={workspaceRowRename}
@@ -207,17 +207,19 @@ export function ManageWorkspacesDialog({
                   {strings.rename}
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                aria-label={strings.deleteWorkspace}
-                disabled={row.deleteReason !== null}
-                title={row.deleteReason ?? strings.deleteWorkspace}
-                {...(row.deleteReason === null ? {} : { "aria-description": row.deleteReason })}
-                className={workspaceRowDelete}
-                onClick={() => dialog.askDelete(row)}
-              >
-                <Trash2 className="h-4 w-4 shrink-0" aria-hidden />
-              </Button>
+              {manages ? (
+                <Button
+                  variant="ghost"
+                  aria-label={strings.deleteWorkspace}
+                  disabled={row.deleteReason !== null}
+                  title={row.deleteReason ?? strings.deleteWorkspace}
+                  {...(row.deleteReason === null ? {} : { "aria-description": row.deleteReason })}
+                  className={workspaceRowDelete}
+                  onClick={() => dialog.askDelete(row)}
+                >
+                  <Trash2 className="h-4 w-4 shrink-0" aria-hidden />
+                </Button>
+              ) : null}
             </div>
           </li>
         ))}

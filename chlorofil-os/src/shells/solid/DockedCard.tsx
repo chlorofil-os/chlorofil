@@ -29,7 +29,7 @@ import { intoListeners, useDropMark } from "./drag";
 import { Keyed } from "./dom";
 import { useCardMotion } from "./motion";
 import type { SolidShell } from "./shell";
-import { contextMenuHandlers, type TitleRef, useCapabilities, useTitleBinding } from "./toolbar";
+import { contextMenuHandlers, type TitleRef, useTitleEditable, useTitleBinding } from "./toolbar";
 import { CardLayout } from "./CardLayout";
 import { CardLeading } from "./CardLeading";
 import { CardToolbar } from "./CardToolbar";
@@ -61,7 +61,7 @@ export function DockedCard(props: {
   const dockedOf = () => dock.dockedId ?? "";
   useTitleBinding(shell, idOf, () => title);
   const tree = () => shell.context.store.getState().tree;
-  const caps = useCapabilities(shell, () => dock.node ?? tree());
+  const titleEditable = useTitleEditable(shell, () => dock.node ?? tree());
   const menuTriggers = contextMenuHandlers(shell, idOf);
   const mark = useDropMark(shell, () => dock.node?.id);
   const bodyDrop = () => (dock.node ? intoListeners(shell, dock.node.id, "dock") : {});
@@ -127,7 +127,7 @@ export function DockedCard(props: {
                           title = given;
                         }}
                         value={node().title}
-                        editable={caps().canRename}
+                        editable={titleEditable()}
                         label={strings.titleLabel}
                         hint={strings.clickToRename}
                         textClass="text-lg font-semibold"

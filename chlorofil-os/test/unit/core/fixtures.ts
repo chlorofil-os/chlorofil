@@ -17,6 +17,7 @@ import { registerWorkspaceTools } from "@/core/tools/workspace";
 import {
   type CardId,
   type CardNode,
+  DOCK_TYPE,
   type Stamp,
   TRASH_TYPE,
   type WorkspaceState,
@@ -240,6 +241,25 @@ const BAG_TYPES: readonly CardTypeDef<Bag>[] = [
   bagType("form", { label: "Form", fieldsFor: () => ({ entry: ENTRY_FIELDS }) }),
   bagType("latch", { label: "Latch", locked: (data) => data["shut"] === true }),
 ];
+
+/**
+ * A stand-in for the built-in `dock` type (src/builtins/dock.ts), which the dock tools need
+ * (decision 323): registered by the tests that dock through them. Returns its removal.
+ */
+export function registerDockType(): () => void {
+  return registerCardType(
+    bagType(DOCK_TYPE, {
+      label: "Dock",
+      acceptsChildren: ["link"],
+      defaultCapabilities: {
+        canMoveOut: false,
+        canMoveChildrenOut: false,
+        canCopy: false,
+        canAddChildren: false,
+      },
+    }),
+  );
+}
 
 /** Registers the test types; returns the function that removes them. */
 export function registerTestTypes(): () => void {

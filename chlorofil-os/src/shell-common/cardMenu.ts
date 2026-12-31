@@ -2,6 +2,7 @@
 import {
   BASE_BREAKPOINT,
   capabilitiesOf,
+  DOCK_TYPE,
   getCardType,
   gridBreakpoint,
   isTileSpan,
@@ -125,6 +126,7 @@ const CONTROL_OF: Readonly<Record<string, ControlAction>> = {
   move: "move",
   duplicate: "copy",
   settings: "settings",
+  history: "history",
   delete: "delete",
 };
 
@@ -271,7 +273,7 @@ export function cardMenuEntries(input: CardMenuInput, actions: CardMenuActions):
       const icon = bottom ? "panel-bottom-close" : "panel-right-close";
       return [item(key, strings.undock, "ui.card.undock", args, { icon })];
     }
-    if (!capabilitiesOf(node).canDock || cardId === ROOT_ID) return [];
+    if (!capabilitiesOf(node).canDock || cardId === ROOT_ID || !getCardType(DOCK_TYPE)) return [];
     const label = bottom ? strings.dockToBottom : strings.dockToSide;
     const icon = bottom ? "panel-bottom" : "panel-right";
     return [item(key, label, "ui.card.dock", args, { icon })];

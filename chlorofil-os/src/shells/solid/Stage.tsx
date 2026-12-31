@@ -20,7 +20,7 @@ import { useCardMotion } from "./motion";
 import { STAGE_HEADING_ID } from "@/shell-common/stageHeading";
 import type { SolidShell } from "./shell";
 import { useStage } from "./stage";
-import { contextMenuHandlers, type TitleRef, useCapabilities, useTitleBinding } from "./toolbar";
+import { contextMenuHandlers, type TitleRef, useTitleEditable, useTitleBinding } from "./toolbar";
 import { CardLayout } from "./CardLayout";
 import { CardLeading } from "./CardLeading";
 import { CardToolbar } from "./CardToolbar";
@@ -52,7 +52,7 @@ export function Stage(props: {
     () => node().id,
     () => title,
   );
-  const caps = useCapabilities(shell, node);
+  const titleEditable = useTitleEditable(shell, node);
   const menuTriggers = contextMenuHandlers(shell, () => node().id);
   const mark = useDropMark(shell, () => node().id);
   const bodyDrop = () => intoListeners(shell, node().id, "stage");
@@ -91,7 +91,7 @@ export function Stage(props: {
                     title = given;
                   }}
                   value={node().title}
-                  editable={caps().canRename}
+                  editable={titleEditable()}
                   label={config.strings.titleLabel}
                   hint={config.strings.clickToRename}
                   textClass="text-2xl font-semibold"

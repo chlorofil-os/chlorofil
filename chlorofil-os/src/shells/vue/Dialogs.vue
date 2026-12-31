@@ -64,7 +64,7 @@ const confirmKey = requestKeys();
     v-if="open.import"
     :pending="open.import"
     :strings="strings"
-    :has-directory="shell.workspaces !== null"
+    :has-directory="!!open.import.asNew"
     @cancel="dialogs.close('import')"
     @confirm="dialogs.confirmImport(open.import, $event)"
   />

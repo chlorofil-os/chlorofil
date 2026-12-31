@@ -584,6 +584,7 @@ export {
   isDeviceAction,
   LOCAL_TENANT,
   LOCAL_USER,
+  managesWorkspaces,
   nextAfterRemove,
   selectSlice,
   slicesToUnload,

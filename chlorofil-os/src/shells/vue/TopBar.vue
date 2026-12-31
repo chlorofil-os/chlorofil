@@ -67,6 +67,7 @@ const jumpAttrs = { "aria-keyshortcuts": modKeyShortcut("K") };
         @click="call('ui.theme.set', { mode: next })"
       />
       <IconButton
+        v-if="config.transfer.export"
         icon="download"
         :label="strings.exportLabel"
         :reason="why('workspace.export')"
@@ -75,6 +76,7 @@ const jumpAttrs = { "aria-keyshortcuts": modKeyShortcut("K") };
         @click="call('workspace.export')"
       />
       <IconButton
+        v-if="config.transfer.import"
         icon="upload"
         :label="strings.importLabelShort"
         :reason="why('workspace.import')"

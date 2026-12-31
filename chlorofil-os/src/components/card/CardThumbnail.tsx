@@ -9,9 +9,9 @@ import {
   type TileShape,
   tileSizeClass,
 } from "@/core";
-import { useCapabilities, useCardTypesRevision, useIsDocked, useWorkspace } from "@/bindings/react";
+import { useCardTypesRevision, useIsDocked, useWorkspace } from "@/bindings/react";
 import type { CardActions } from "@/components/cardActions";
-import { useExitCopy, useTitleBinding } from "@/components/hooks";
+import { useExitCopy, useTitleBinding, useTitleEditable } from "@/components/hooks";
 import { CardViewHost } from "@/components/host/CardViewHost";
 import { typeIconFor } from "@/components/typeIcon";
 import { useCardMenuTriggers } from "@/components/useLongPress";
@@ -84,7 +84,7 @@ export const CardThumbnail = memo(function CardThumbnail({
 }: CardThumbnailProps) {
   useCardTypesRevision();
   const { config } = actions;
-  const caps = useCapabilities(node);
+  const editable = useTitleEditable(node);
   const shown = shownNumber(config, node, number);
   const uid = showsCardId(config, node) ? node.id : undefined;
   const size = tileSizeClass({ cols, rows });
@@ -154,7 +154,7 @@ export const CardThumbnail = memo(function CardThumbnail({
             id={titleId}
             value={node.title}
             onChange={(title) => actions.rename(node.id, title)}
-            editable={caps.canRename}
+            editable={editable}
             label={config.strings.titleLabel}
             hint={config.strings.clickToRename}
           />

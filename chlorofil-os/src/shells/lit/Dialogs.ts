@@ -124,7 +124,7 @@ export class LitDialogs extends ShellElement {
     const cancel = () => {
       dialogs.close("import");
     };
-    if (this.shell.workspaces === null) {
+    if (!pending.asNew) {
       return confirmDialog({
         ...wording,
         cancelLabel: strings.cancel,

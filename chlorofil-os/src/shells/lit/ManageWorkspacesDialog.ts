@@ -128,7 +128,7 @@ export class LitManageWorkspaces extends ShellElement {
           : nothing}
       </div>
       <div class="flex shrink-0 items-center gap-1">
-        ${editing
+        ${editing || !view.manages
           ? nothing
           : html`<button
               type="button"
@@ -140,19 +140,21 @@ export class LitManageWorkspaces extends ShellElement {
             >
               ${strings.rename}
             </button>`}
-        <button
-          type="button"
-          aria-label=${strings.deleteWorkspace}
-          ?disabled=${row.deleteReason !== null}
-          title=${row.deleteReason ?? strings.deleteWorkspace}
-          aria-description=${row.deleteReason ?? nothing}
-          class=${textButton("ghost", workspaceRowDelete)}
-          @click=${() => {
-            manage.askDelete(row);
-          }}
-        >
-          ${iconSpan({ name: "trash-2" }, 16, "h-4 w-4", shell.iconResolver)}
-        </button>
+        ${view.manages
+          ? html`<button
+              type="button"
+              aria-label=${strings.deleteWorkspace}
+              ?disabled=${row.deleteReason !== null}
+              title=${row.deleteReason ?? strings.deleteWorkspace}
+              aria-description=${row.deleteReason ?? nothing}
+              class=${textButton("ghost", workspaceRowDelete)}
+              @click=${() => {
+                manage.askDelete(row);
+              }}
+            >
+              ${iconSpan({ name: "trash-2" }, 16, "h-4 w-4", shell.iconResolver)}
+            </button>`
+          : nothing}
       </div>
     </li>`;
   }
@@ -225,7 +227,7 @@ export class LitManageWorkspaces extends ShellElement {
         <h2 id=${this.titleId} class="text-lg font-semibold text-foreground">
           ${strings.manageWorkspacesTitle}
         </h2>
-        ${view.creating || members
+        ${view.creating || members || !view.manages
           ? nothing
           : html`<button
               type="button"

@@ -102,7 +102,7 @@ const jumpClass = cn(
         />
       </NavSection>
       <NavSection
-        v-if="recent.length > 0"
+        v-if="recent.length > 0 && context.config.chrome.recent"
         :shell="shell"
         section="recent"
         :title="strings.recentSection"

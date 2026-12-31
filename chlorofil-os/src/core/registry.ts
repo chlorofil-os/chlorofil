@@ -162,7 +162,7 @@ export type RecommendedAction = {
 
 /**
  * Toolbar buttons and card-menu items a type may override. `share` covers every share entry: the
- * toolbar's Share button and the menu's Copy link.
+ * toolbar's Share button and the menu's Copy link; `history` the menu's History (decision 326).
  */
 export type ControlAction =
   | "add"
@@ -173,6 +173,7 @@ export type ControlAction =
   | "share"
   | "pin"
   | "delete"
+  | "history"
   | "open"
   | "zoomOut";
 

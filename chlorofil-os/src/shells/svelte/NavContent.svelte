@@ -97,7 +97,7 @@
         />
       </NavSection>
     {/if}
-    {#if recent.current.length > 0}
+    {#if recent.current.length > 0 && context.config.chrome.recent}
       <NavSection
         {shell}
         section="recent"

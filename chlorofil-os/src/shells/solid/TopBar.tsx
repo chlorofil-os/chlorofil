@@ -68,22 +68,26 @@ export function TopBar(props: { shell: SolidShell; children?: JSX.Element }): JS
             call("ui.theme.set", { mode: next() })();
           }}
         />
-        <IconButton
-          icon="download"
-          label={strings.exportLabel}
-          reason={why("workspace.export")}
-          buttonClass="shrink-0"
-          resolver={shell.iconResolver}
-          onPress={call("workspace.export")}
-        />
-        <IconButton
-          icon="upload"
-          label={strings.importLabelShort}
-          reason={why("workspace.import")}
-          buttonClass="shrink-0"
-          resolver={shell.iconResolver}
-          onPress={call("workspace.import")}
-        />
+        <Show when={config.transfer.export}>
+          <IconButton
+            icon="download"
+            label={strings.exportLabel}
+            reason={why("workspace.export")}
+            buttonClass="shrink-0"
+            resolver={shell.iconResolver}
+            onPress={call("workspace.export")}
+          />
+        </Show>
+        <Show when={config.transfer.import}>
+          <IconButton
+            icon="upload"
+            label={strings.importLabelShort}
+            reason={why("workspace.import")}
+            buttonClass="shrink-0"
+            resolver={shell.iconResolver}
+            onPress={call("workspace.import")}
+          />
+        </Show>
         <SyncIndicator shell={shell} />
         <Show when={offered()}>
           <IconButton

@@ -69,7 +69,10 @@ export function EmptyTrashDialog({
   );
 }
 
-/** The import confirmation, open while `pending` is set. */
+/**
+ * The import confirmation, open while `pending` is set; it asks where the file goes when it may go
+ * into a new workspace.
+ */
 export function ImportDialog({
   pending,
   strings,
@@ -97,12 +100,20 @@ export function ImportDialog({
         <Button variant="secondary" onClick={onCancel}>
           {strings.cancel}
         </Button>
-        <Button variant="secondary" onClick={() => onConfirm("current")}>
-          {strings.importIntoCurrent}
-        </Button>
-        <Button variant="primary" onClick={() => onConfirm("new")}>
-          {strings.importIntoNew}
-        </Button>
+        {pending?.asNew ? (
+          <>
+            <Button variant="secondary" onClick={() => onConfirm("current")}>
+              {strings.importIntoCurrent}
+            </Button>
+            <Button variant="primary" onClick={() => onConfirm("new")}>
+              {strings.importIntoNew}
+            </Button>
+          </>
+        ) : (
+          <Button variant="primary" onClick={() => onConfirm("current")}>
+            {wording?.confirmLabel ?? ""}
+          </Button>
+        )}
       </div>
     </Modal>
   );

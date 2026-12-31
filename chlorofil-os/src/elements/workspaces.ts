@@ -121,7 +121,7 @@ export function openManageWorkspaces(
     });
     return field;
   };
-  const rowElement = (row: WorkspaceRow, field: HTMLInputElement | null) => {
+  const rowElement = (row: WorkspaceRow, field: HTMLInputElement | null, manages: boolean) => {
     const name = h("button", { type: "button", class: workspaceRowName }, row.title);
     name.addEventListener("click", () => manage.open(row));
     const rename = textButton(strings.rename, "ghost", {}, workspaceRowRename);
@@ -158,18 +158,18 @@ export function openManageWorkspaces(
                 : null,
             ]),
       ),
-      h("div", { class: "flex shrink-0 items-center gap-1" }, rename, remove),
+      h("div", { class: "flex shrink-0 items-center gap-1" }, ...(manages ? [rename, remove] : [])),
     );
   };
   let drawnRows = "";
   /** An open rename field stays, drawn over once it ends. */
-  const drawRows = ({ rows, editing }: ManageWorkspacesSnapshot) => {
-    const key = JSON.stringify(editing ? editing.id : rows);
+  const drawRows = ({ rows, editing, manages }: ManageWorkspacesSnapshot) => {
+    const key = JSON.stringify([manages, editing ? editing.id : rows]);
     if (key === drawnRows) return;
     drawnRows = key;
     const field = editing ? renameField(editing.title) : null;
     list.replaceChildren(
-      ...rows.map((row) => rowElement(row, row.id === editing?.id ? field : null)),
+      ...rows.map((row) => rowElement(row, row.id === editing?.id ? field : null, manages)),
     );
     field?.focus();
     field?.select();
@@ -233,7 +233,7 @@ export function openManageWorkspaces(
     const adding = creating && !onMembers;
     form.classList.toggle("flex", adding);
     form.classList.toggle("hidden", !adding);
-    newButton.hidden = adding || onMembers;
+    newButton.hidden = adding || onMembers || !view.manages;
     newButton.classList.toggle("hidden", newButton.hidden);
     drawRows(view);
   };

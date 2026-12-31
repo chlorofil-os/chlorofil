@@ -105,7 +105,7 @@
     <h2 id={titleId} class="text-lg font-semibold text-foreground">
       {strings.manageWorkspacesTitle}
     </h2>
-    {#if !view.creating && !view.onMembers}
+    {#if !view.creating && !view.onMembers && view.manages}
       <button
         bind:this={newButton}
         type="button"
@@ -200,7 +200,7 @@
           {/if}
         </div>
         <div class="flex shrink-0 items-center gap-1">
-          {#if view.editing?.id !== row.id}
+          {#if view.editing?.id !== row.id && view.manages}
             <button
               type="button"
               class={textButton("ghost", workspaceRowRename)}
@@ -209,17 +209,19 @@
               {strings.rename}
             </button>
           {/if}
-          <button
-            type="button"
-            aria-label={strings.deleteWorkspace}
-            disabled={row.deleteReason !== null}
-            title={row.deleteReason ?? strings.deleteWorkspace}
-            aria-description={row.deleteReason ?? undefined}
-            class={textButton("ghost", workspaceRowDelete)}
-            onclick={() => manage.askDelete(row)}
-          >
-            <Icon icon={{ name: "trash-2" }} resolver={shell.iconResolver} iconClass="h-4 w-4" />
-          </button>
+          {#if view.manages}
+            <button
+              type="button"
+              aria-label={strings.deleteWorkspace}
+              disabled={row.deleteReason !== null}
+              title={row.deleteReason ?? strings.deleteWorkspace}
+              aria-description={row.deleteReason ?? undefined}
+              class={textButton("ghost", workspaceRowDelete)}
+              onclick={() => manage.askDelete(row)}
+            >
+              <Icon icon={{ name: "trash-2" }} resolver={shell.iconResolver} iconClass="h-4 w-4" />
+            </button>
+          {/if}
         </div>
       </li>
     {/each}

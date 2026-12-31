@@ -30,7 +30,6 @@ import {
   liveChildren,
   messageOf,
   onCardTypesChanged,
-  selectCapabilities,
   selectChildren,
   selectDisplayNumber,
   selectDockSlot,
@@ -98,7 +97,13 @@ import {
   trashRing,
   zoomMotion,
 } from "@/shell-common/classes";
-import { openArgs, openRefusal, toolbarModel, toolReason } from "@/shell-common/controls";
+import {
+  openArgs,
+  openRefusal,
+  titleEditable,
+  toolbarModel,
+  toolReason,
+} from "@/shell-common/controls";
 import { dockedKey } from "@/shell-common/dockController";
 import {
   foldIconGrid,
@@ -745,7 +750,7 @@ export class ChlorofilCard extends ElementBase {
       dragging?.refresh();
       if (size === "thumbnail")
         setAttrs(frame, { "data-selected": inSelection(state, id) ? "true" : null });
-      this.#updateChrome(chrome, current, selectCapabilities(state, id)?.canRename ?? false);
+      this.#updateChrome(chrome, current, titleEditable(registry, state, id));
       parts.resize?.sync();
       recommended?.sync();
       const source = viewSourceOf(current, size, this.#config.strings);

@@ -3,18 +3,10 @@
  * shell-common's.
  */
 import { onDestroy } from "svelte";
-import {
-  type CardCapabilities,
-  type CardId,
-  type CardNode,
-  type CardTypeDef,
-  effectiveCapabilities,
-  selectReadOnly,
-  selectSummary,
-} from "@/core";
+import { type CardId, type CardNode, type CardTypeDef, selectSummary } from "@/core";
 import { controllerState } from "@/bindings/svelte";
 import { cardMenuEvents } from "@/shell-common/contextMenu";
-import { addEntries, templateChoices, toolbarModel } from "@/shell-common/controls";
+import { addEntries, templateChoices, titleEditable, toolbarModel } from "@/shell-common/controls";
 import {
   type CardMenuModel,
   cardMenuModel,
@@ -203,19 +195,14 @@ export function useCardMenu(
   };
 }
 
-/** The card's capabilities now: its type's, less what read-only takes away. */
-export function useCapabilities(
-  shell: SvelteShell,
-  node: () => CardNode,
-): Current<CardCapabilities> {
-  const state = workspaceCurrent(shell.context.store, (now) => now);
-  const caps = $derived.by(() => {
-    const current = node();
-    return effectiveCapabilities(current, selectReadOnly(state.current, current.id));
-  });
+/** Whether the card's title is a click-to-rename button now (`titleEditable`, decision 326). */
+export function useTitleEditable(shell: SvelteShell, node: () => CardNode): Current<boolean> {
+  const { registry, store } = shell.context;
+  const state = workspaceCurrent(store, (now) => now);
+  const editable = $derived(titleEditable(registry, state.current, node().id));
   return {
     get current() {
-      return caps;
+      return editable;
     },
   };
 }

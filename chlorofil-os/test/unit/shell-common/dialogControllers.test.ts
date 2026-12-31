@@ -48,7 +48,7 @@ function shellOf(answer: (name: string) => ToolResult | Promise<ToolResult> = ()
 }
 
 describe("Manage workspaces (decision 108)", () => {
-  const manageOf = (create = false) => {
+  const manageOf = (create = false, manages = true) => {
     const { shell, calls } = shellOf();
     const entry = (id: string) => ({ id, title: id, createdAt: AT, openedAt: AT });
     const root = createStore(workspacesReducer, {
@@ -62,7 +62,7 @@ describe("Manage workspaces (decision 108)", () => {
     } as unknown as Parameters<typeof workspacesReducer>[0]);
     const close = vi.fn();
     const manage = createManageWorkspacesController(shell, {
-      workspaces: { root } as unknown as WorkspacesHandle,
+      workspaces: { root, directory: { manages: () => manages } } as unknown as WorkspacesHandle,
       create,
       close,
     });
@@ -110,6 +110,23 @@ describe("Manage workspaces (decision 108)", () => {
       ["workspace.directory.open", { workspaceId: "B" }],
     ]);
     expect(close).toHaveBeenCalledTimes(3);
+  });
+
+  it("offers open only where the directory does not manage workspaces (decision 324)", () => {
+    const { manage, calls, close, row } = manageOf(true, false);
+    expect(manage.snapshot()).toMatchObject({ manages: false, creating: false });
+    manage.startCreate();
+    manage.startRename(row("B"));
+    manage.askDelete(row("B"));
+    manage.confirmDelete();
+    expect(manage.snapshot()).toMatchObject({
+      creating: false,
+      editing: null,
+      pendingDelete: null,
+    });
+    manage.open(row("B"));
+    expect(calls).toEqual([["workspace.directory.open", { workspaceId: "B" }]]);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it("deletes only after the answer", () => {

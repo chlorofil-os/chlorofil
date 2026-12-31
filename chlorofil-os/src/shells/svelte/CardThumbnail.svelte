@@ -32,7 +32,7 @@
   import {
     contextMenuHandlers,
     type TitleRef,
-    useCapabilities,
+    useTitleEditable,
     useTitleBinding,
   } from "./toolbar.svelte";
   import CardLeading from "./CardLeading.svelte";
@@ -80,7 +80,7 @@
     () => node.id,
     () => title,
   );
-  const caps = useCapabilities(shell, () => node);
+  const titleEditable = useTitleEditable(shell, () => node);
   const { strings } = shell.context.config;
   const menuTriggers = contextMenuHandlers(shell, () => node.id);
   const rename = (value: string) => shell.actions.rename(node.id, value);
@@ -125,7 +125,7 @@
         bind:this={title}
         textId={ids.title}
         value={node.title}
-        editable={caps.current.canRename}
+        editable={titleEditable.current}
         label={strings.titleLabel}
         hint={strings.clickToRename}
         onchange={rename}

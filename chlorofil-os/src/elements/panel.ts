@@ -459,7 +459,9 @@ export function navPanel(
   );
   const sections = [
     section(sources, "pinned", strings.pinnedSection, selectPinnedRows, activate, true),
-    section(sources, "recent", strings.recentSection, selectRecentRows, activate, true),
+    ...(config.chrome.recent
+      ? [section(sources, "recent", strings.recentSection, selectRecentRows, activate, true)]
+      : []),
     cards,
   ];
   const nav = h(

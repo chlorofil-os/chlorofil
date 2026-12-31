@@ -102,6 +102,37 @@ describe("workspace.directory.delete by role (decision 249)", () => {
   });
 });
 
+describe("a directory that does not manage workspaces (decision 324)", () => {
+  const unmanaged = () => setup({ directory: { manages: () => false } }).registry;
+  const calls = [
+    ["workspace.directory.create", {}],
+    ["workspace.directory.rename", { workspaceId: "w2", title: "Two" }],
+    ["workspace.directory.delete", { workspaceId: "w2" }],
+  ] as const;
+
+  it("refuses create, rename and delete to every caller, in words that name the app", () => {
+    const registry = unmanaged();
+    for (const [name, args] of calls) {
+      for (const caller of ["ui", "assistant"] as const) {
+        if (caller === "assistant" && name === "workspace.directory.delete") continue;
+        const checked = registry.checkCall(name, args, caller);
+        expect(checked === true ? name : checked.reason).toBe(
+          "This app does not let you add, rename or delete workspaces",
+        );
+      }
+    }
+  });
+
+  it("still lists and opens them, and a managed one renames", () => {
+    const registry = unmanaged();
+    expect(registry.checkCall("workspace.directory.list", {}, "ui")).toBe(true);
+    expect(registry.checkCall("workspace.directory.open", { workspaceId: "w2" }, "ui")).toBe(true);
+    const managed = setup().registry;
+    const rename = { workspaceId: "w2", title: "Two" };
+    expect(managed.checkCall("workspace.directory.rename", rename, "ui")).toBe(true);
+  });
+});
+
 describe("a backend refusal of a directory call (spec 07-commands §5.1)", () => {
   const problem = (slug: string) => ({
     type: `urn:chlorofil:problem:${slug}`,

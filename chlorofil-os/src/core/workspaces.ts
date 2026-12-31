@@ -603,8 +603,16 @@ export interface WorkspaceDirectory {
   readonly subscribe?: (listener: (entries: readonly WorkspaceEntry[]) => void) => () => void;
   readonly subscribePrincipal?: (listener: (principal: WorkspacePrincipal) => void) => () => void;
   readonly tenants?: TenantClient;
-  /** False: only the configured workspace, no create or delete. */
+  /**
+   * False: the listed workspaces only; no create, rename or delete, by any tool or dialog
+   * (decision 324). An L0 backend's directory says false, and so may an app's own.
+   */
   readonly manages?: () => boolean;
+}
+
+/** Whether users may add, rename and delete workspaces in `directory`: `manages()`, default true. */
+export function managesWorkspaces(directory: Pick<WorkspaceDirectory, "manages">): boolean {
+  return directory.manages?.() ?? true;
 }
 
 /**
