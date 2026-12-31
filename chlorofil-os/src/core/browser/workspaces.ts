@@ -434,6 +434,18 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     return items.flatMap((item) => entryOf(item, times, tenant) ?? []);
   };
 
+  /**
+   * The id a new workspace of `tenant` takes from the config (spec 06-persistence-sync §2.2,
+   * decision 329): the configured `workspaceId` while that tenant's listing is empty, so the
+   * first workspace is the one every device opens first; else undefined (a new id).
+   */
+  const firstId = async (tenant: TenantId): Promise<WorkspaceId | undefined> => {
+    const configured = config.workspaceId || undefined;
+    if (configured === undefined) return undefined;
+    const entries = await list(tenant).catch(() => null);
+    return entries?.length === 0 ? configured : undefined;
+  };
+
   let closeStream: (() => void) | null = null;
   const relist = () => {
     const tenant = tenantId;
@@ -554,15 +566,23 @@ export function createBackendWorkspaceDirectory(config: HttpStorageConfig): Work
     list,
     create: async ({ title, rootType, tenantId: tenant = tenantId } = {}) => {
       if (!(await hasL1())) throw new Error("Creating a workspace needs an L1 backend");
-      const id = newId();
-      const res = await client.request("POST", "/workspaces", {
-        body: {
-          id,
-          title: title ?? UNTITLED,
-          ...(rootType === undefined ? {} : { rootType }),
-          ...(scoped ? { tenantId: tenant } : {}),
-        },
-      });
+      const post = (id: WorkspaceId) =>
+        client.request("POST", "/workspaces", {
+          body: {
+            id,
+            title: title ?? UNTITLED,
+            ...(rootType === undefined ? {} : { rootType }),
+            ...(scoped ? { tenantId: tenant } : {}),
+          },
+        });
+      const configured = await firstId(tenant);
+      let id = configured ?? newId();
+      let res = await post(id);
+      if (configured !== undefined && res.status === 409) {
+        void res.body?.cancel();
+        id = newId();
+        res = await post(id);
+      }
       const item = await jsonOf(res);
       const now = new Date().toISOString();
       const entry = entryOf(item, { [id]: now }, tenant);

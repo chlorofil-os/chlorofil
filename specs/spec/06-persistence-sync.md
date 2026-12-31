@@ -152,7 +152,8 @@ the directory with a root without children (a backend's `POST /workspaces`), whi
 place and saved at once (decision 267); without a backend also the only listed workspace when
 nothing valid is stored for it (a fixed directory's, decision 250). Any other listed workspace is
 never seeded. A backend directory opens the configured `workspaceId` first on a device that has no
-last active workspace.
+last active workspace, and creates the first workspace of an empty listing under that id (a new
+id when the backend answers 409) (decision 329).
 
 ## 3 Export and import
 

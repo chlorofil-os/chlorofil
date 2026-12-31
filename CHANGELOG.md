@@ -32,6 +32,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ### Fixed
 
+- With an L1 backend, the first workspace in an empty directory is created under the configured
+  `workspaceId` instead of a new id, so every device opens the same first workspace.
 - `workspace.card.copy` of several cards into their own parent puts the copies in the asked place,
   last if omitted.
 - An open History dialog lists the new entry right after Restore, and drops an old error once a read
