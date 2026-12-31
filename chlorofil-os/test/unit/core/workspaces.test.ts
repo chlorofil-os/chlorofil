@@ -605,6 +605,74 @@ describe("the backend directory (decision 107)", () => {
     expect(directory.manages?.()).toBe(true);
   });
 
+  /** An L1 backend with no workspaces; `taken` answers 409 to a POST of that id. */
+  function emptyBackend(taken?: string) {
+    const posted: string[] = [];
+    vi.stubGlobal("localStorage", memoryStorage());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string, init?: RequestInit) => {
+        const url = new URL(input);
+        const json = (body: unknown, status = 200) =>
+          Promise.resolve(
+            new Response(JSON.stringify(body), {
+              status,
+              headers: { "Content-Type": "application/json" },
+            }),
+          );
+        if (url.pathname === "/capabilities")
+          return json({
+            levels: ["L0", "L1"],
+            features: {},
+            auth: [{ type: "none" }],
+            conflictPolicy: "client",
+            limits: {},
+          });
+        if (init?.method !== "POST") return json({ items: [], next: null });
+        const { id, title } = JSON.parse(init.body as string) as { id: string; title: string };
+        posted.push(id);
+        if (id === taken)
+          return json({ type: "urn:chlorofil:problem:id-conflict", status: 409 }, 409);
+        return json({ id, title, createdAt: T0 }, 201);
+      }),
+    );
+    return posted;
+  }
+
+  it("creates the first workspace under the configured id (decision 329)", async () => {
+    const posted = emptyBackend();
+    const directory = createBackendWorkspaceDirectory({
+      baseUrl: "https://b.test",
+      workspaceId: "A",
+    });
+    expect((await directory.create({ title: "First" })).id).toBe("A");
+    expect(posted).toEqual(["A"]);
+  });
+
+  it("takes a new id when the configured one is taken", async () => {
+    const posted = emptyBackend("A");
+    const directory = createBackendWorkspaceDirectory({
+      baseUrl: "https://b.test",
+      workspaceId: "A",
+    });
+    const created = await directory.create({ title: "First" });
+    expect(posted[0]).toBe("A");
+    expect(created.id).not.toBe("A");
+    expect(posted).toEqual(["A", created.id]);
+  });
+
+  it("gives a workspace created beside others a new id", async () => {
+    const seen = backend(["L0", "L1"]);
+    const directory = createBackendWorkspaceDirectory({
+      baseUrl: "https://b.test",
+      workspaceId: "A",
+    });
+    await directory.create({ title: "Next" }).catch(() => undefined);
+    expect(seen.filter((s) => s.startsWith("POST"))).toHaveLength(1);
+    const post = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "POST");
+    expect((JSON.parse(post?.[1]?.body as string) as { id: string }).id).not.toBe("A");
+  });
+
   it("opens the configured workspace first on a device with no last active one", () => {
     vi.stubGlobal("localStorage", memoryStorage());
     const directory = createBackendWorkspaceDirectory({

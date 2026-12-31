@@ -1058,6 +1058,12 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      leave docked cards out instead of drawing the "Docked" tile; the card stays in the tree and in
      every other list, keeps its canvas cell, and its tile returns on Undock. A note replaces the
      tiles when every card there is docked — 05-shell §1.4, 09-architecture §5.
+329. **The first workspace takes the configured id** (amends 108). A backend directory's
+     `create` posts the configured `workspaceId` while the tenant's listing is empty, so the
+     workspace the boot creates in an empty directory is the one §2.2 opens first on every device,
+     and two devices of a new deployment create the same one (`POST /workspaces` is idempotent).
+     A 409 (the id is taken, e.g. by a deleted workspace) falls back to a new id; any later
+     workspace gets a new id — 06-persistence-sync §2.2.
 271. **Lost-focus adds do not rename** (Defaulted; see 83). A `ui` add that is not Plus
      (`workspace.card.create` / `workspace.template.use` from app code, `ctx.addChild`, inbound
      events) moves focus to the new tile (else its icon, else the stage heading) only when nothing
