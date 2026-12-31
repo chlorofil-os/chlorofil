@@ -239,7 +239,9 @@ interface BootOptions {
 interface ShellOptions {
   layout?: { default: "cards" | "classic"; userCanChange: boolean };
   chrome?: { numbers?: boolean; cardIds?: boolean; cardIdLine?: boolean; crumbTrail?: boolean;
+    recent?: boolean;           // decision 325: false = no Recent section in the navigation panel
     openGlyph?: boolean; dragOpacity?: number; dragSourceOpacity?: number }; // drag opacities 0–1, default 0.7 / 0.3
+  transfer?: { import?: boolean; export?: boolean }; // decision 325: false = that half left out and refused
   dock?: { bottom?: boolean;    // decision 239: adds the bottom dock slot, a row under the stage, 05-shell §1.4
     placeholder?: boolean };    // decision 322: false = no "Docked" tile for a docked card; default true
   strings?: Partial<ShellStrings>;

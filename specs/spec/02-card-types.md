@@ -196,7 +196,7 @@ interface CardTypeDef<D = unknown> {
     full: Lazy<CardView<FullContext<D>>>; settings?: Lazy<CardView<FullContext<D>>> };
 }
 type ControlAction = "add" | "rename" | "move" | "copy" | "settings" | "share" | "pin" | "delete"
-  | "open" | "zoomOut";
+  | "open" | "zoomOut" | "history";
 type SettingsRow = "uuid" | "type" | "number" | "homePath" | "childCount" | "links";
 type RecommendedAction = { label: string; icon: IconRef; intent?: "primary" | "secondary" }
   & ({ onClick(ctx: FullContext): Refusal | undefined }
@@ -304,6 +304,8 @@ type CommandEntries = { menu?: CommandEntry[]; toolbar?: CommandEntry[]; palette
   also blocks drag, Alt-drop, Ctrl/Cmd+D (still `preventDefault`ed) and Alt+Shift+←/→. `controls`
   never enables what `canCall` rejects.
 - `move` / `copy: "never"` refuse every caller `notMovable` / `notCopyable` (decision 95).
+- `history` (decision 326) acts on the card menu's History and its palette entry. The
+  click-to-rename title follows `rename` and Rename's refusals (05-shell §4.1).
 - Permanent refusals (`notMovable`, `cannotLeave`, `childrenLocked`, `childrenKept`, `notCopyable`,
   `childrenClosed`, `acceptsNone`) hide the control. In Plus, `parentFull` by `maxPerParent` and
   `singletonExists` drop the type, a full `maxChildren` disables Plus; Duplicate, Restore and Move
@@ -333,7 +335,8 @@ with dismiss (`strings.dismissSuggestions`, `ui.actions.dismiss`, per card in
 ## 4 Built-in types
 
 Domain-free (decision 110), framework-free DOM views (decision 220), opt-out with
-`builtInTypes: false` (then registered by the app from the exports `containerType` … `fileType`).
+`builtInTypes: false` (then registered by the app from the exports `containerType` … `fileType`;
+`dockType` too where the app docks: without it docking is refused `unknownType`, decision 323).
 Views take shell wording per definition object.
 
 | Type | data | Children | Summary | Full view |

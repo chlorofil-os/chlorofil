@@ -179,7 +179,11 @@ id when the backend answers 409) (decision 329).
   pinned / expanded but root), device prefs kept, undo cleared. Replace, never merge (decision 14);
   placement rules unchecked (decision 95).
 - Multi-workspace (decision 108): `into: "new" | "current"` (default `new`, "Import as new
-  workspace"): a new workspace with the title and root type of the file's root, ids kept.
+  workspace"): a new workspace with the title and root type of the file's root, ids kept. An
+  import as new asks `workspace.directory.create` and is refused with it (a directory that does
+  not manage workspaces, decision 324); the confirmation then offers only "into the current
+  workspace". `transfer: { import: false }` / `{ export: false }` refuse import / both exports
+  for every caller (decision 325).
 
 ### 3.2 Markdown
 

@@ -286,9 +286,9 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.nav.zoomOut` | — | — | `focus` / client | U A | `atTop`, `notResizable` |
 | `workspace.nav.sibling` | `offset` −1\|1 | — | `focus` / client | U A | `noSiblings`, `firstSibling`, `lastSibling` |
 | `workspace.nav.back` / `.forward` | — | — | `history.back()` / `.forward()` | U | `nothingBack` / `nothingForward` (Navigation API; assumed possible without it) |
-| `workspace.export` | — | R | — / `exportWorkspace` | U A | `ToolFile` `chlorofil.workspace` (decision 167) |
-| `workspace.export.markdown` | — | R | — / client | U A | `ToolFile` Markdown (decision 167) |
-| `workspace.import` | `file`, `into?` `new`\|`current` | D | `replaceWorkspace` / `importWorkspace` | U A | non-object → `invalidImport`; `ui` without `file` opens the picker (`null`); `{ cards }` |
+| `workspace.export` | — | R | — / `exportWorkspace` | U A | `ToolFile` `chlorofil.workspace` (decision 167); `refused` with `transfer.export` false (decision 325) |
+| `workspace.export.markdown` | — | R | — / client | U A | `ToolFile` Markdown (decision 167); `refused` with `transfer.export` false (decision 325) |
+| `workspace.import` | `file`, `into?` `new`\|`current` | D | `replaceWorkspace` / `importWorkspace` | U A | `refused` with `transfer.import` false (decision 325); `into: "new"` refused as `workspace.directory.create` is (decision 324); non-object → `invalidImport`; `ui` without `file` opens the picker (`null`); `{ cards }` |
 | `workspace.undo` | `entryId?` | — | `applyRecords` / client | U A | §7.2 |
 | `workspace.redo` | — | — | `applyRecords` / client | U A | §7.2 (decision 284) |
 | `workspace.history.list` | `limit?` ≤ 50 | R | — / client | U A | entries without snapshots, plus `cards` `{ id, title }[]`, `undoable` |
@@ -311,8 +311,8 @@ boot has them and purges after load. The shell (`shell-common/tools/`) registers
 | `workspace.tenant.open` | `tenantId` | — | — | U | the tenant switch (decision 313): flushes every loaded slice (`notSaved`), opens its last active workspace; `notMember` |
 | `workspace.tenant.create` | `name` 1–200, `open?` | — | — / `createTenant` | U A | feature `tenantCreate` (else `refused`, decision 315); the caller its admin; opened unless `open: false` |
 | `workspace.directory.list` | `tenantId?` | R | — | U A E | `{ workspaces: [{ id, tenantId, title, rootType?, role?, createdAt, openedAt, pending?, active? }] }`; the active tenant by default; `notMember` |
-| `workspace.directory.create` | `title?`, `open?`, `tenantId?`, `rootType?` | — | — | U A | refused without L1; `rootType` one of the mount's `rootTypes` (decision 298), else `invalidArguments`; `notAllowed` without the tenant role; `notMember`; in another tenant opened after a tenant switch (decision 315) |
-| `workspace.directory.rename` | `workspaceId`, `title` | I | — | U A | the root's title |
+| `workspace.directory.create` | `title?`, `open?`, `tenantId?`, `rootType?` | — | — | U A | refused without L1 or while the directory does not manage workspaces (`manages()` false; with `.rename` and `.delete`, decision 324); `rootType` one of the mount's `rootTypes` (decision 298), else `invalidArguments`; `notAllowed` without the tenant role; `notMember`; in another tenant opened after a tenant switch (decision 315) |
+| `workspace.directory.rename` | `workspaceId`, `title` | I | — | U A | the root's title; `refused` while the directory does not manage workspaces (decision 324) |
 | `workspace.directory.open` | `workspaceId` | — | — | U | `notSaved`, `notFound` |
 | `workspace.directory.delete` | `workspaceId` | D | — | U | `lastWorkspace` for the tenant's last one (only one lost or deleted elsewhere leaves the tenant empty, decision 319), `notAllowed` (root `owner` or tenant `admin` at L4); active → most recently opened other |
 | `workspace.members.list` | `scope` `workspace`\|`tenant`, `workspaceId?`, `tenantId?` | R | — / `listGrants` / `listTenantMembers` | U A | `{ members: [{ id, name, email?, role, inherited? }] }`; without L4 the user alone (locally `[local]`); workspace scope on a loaded workspace (decision 316), else `notFound` |
@@ -375,7 +375,7 @@ All client-only, exposed U unless noted; none logged.
 | `ui.toolApprovals.set` | `key`, `scope` `session`\|`always`, `allowed` | I | grants or revokes session or `ui.toolApprovals` pre-approval (decision 265) |
 | `ui.toolPermissions.list` | — | R | `{ rows }`: the permission matrix of §4.3, `ui` only, `clientOnly` (decision 273) |
 | `ui.debug.set` | `mode` `grid`\|`spacing`, `on` | I | device pref `ui.debugModes` (decision 216) |
-| `ui.card.dock` / `.undock` | `cardId`, `position?` / `cardId?`, `position?` | I | `position` `side`\|`bottom` only with the bottom slot (decision 239); `notDockable`; decision 247: `ui.card.dock {cardId, position?}` adds a link to the slot's dock card and activates it (already docked there: activates; in the other slot: moves); `ui.card.undock {cardId?, position?}` deletes one link: `cardId` (X) wherever docked, else the active tab of `position`'s slot (unnamed: side, else bottom); `notDocked` `{ cardId }`; both logged as the link's create / delete (one entry, undoable) |
+| `ui.card.dock` / `.undock` | `cardId`, `position?` / `cardId?`, `position?` | I | `position` `side`\|`bottom` only with the bottom slot (decision 239); `notDockable`; `unknownType` `{ type: "dock" }` without the dock type (decision 323); decision 247: `ui.card.dock {cardId, position?}` adds a link to the slot's dock card and activates it (already docked there: activates; in the other slot: moves); `ui.card.undock {cardId?, position?}` deletes one link: `cardId` (X) wherever docked, else the active tab of `position`'s slot (unnamed: side, else bottom); `notDocked` `{ cardId }`; both logged as the link's create / delete (one entry, undoable) |
 | `ui.dock.activate` | `cardId`, `position?` | I | makes X's tab active in its slot (the dock card's `layoutOptions.active`), not logged; `notDocked` `{ cardId }` |
 | `ui.dock.setWidth` | `width` 280–640 | I | |
 | `ui.dock.setHeight` | `height` 200–480 | I | only with the bottom slot (decision 239); there `ui.card.dock` / `.undock` and `ui.dock.activate` also take `position?` |
