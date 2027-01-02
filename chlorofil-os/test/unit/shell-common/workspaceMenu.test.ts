@@ -12,6 +12,7 @@ import {
 } from "@/core/model";
 import { DEFAULT_LAYOUT_OPTIONS } from "@/core";
 import type { CommandRegistry } from "@/core/commandTypes";
+import type { TenantEntry } from "@/core/workspaces";
 import { DEFAULT_SHELL_STRINGS as S } from "@/shell-common/strings";
 import { assistantDocked, workspaceMenuGroups } from "@/shell-common/workspaceMenu";
 import { getCardType, registerCardType } from "@/core/registry";
@@ -162,8 +163,8 @@ describe("system card items without their type (decision 323)", () => {
 });
 
 describe("workspace menu options of the mount and the directory (decisions 324, 325, 330)", () => {
-  const tenant = (id: string) => ({ id, name: id });
-  const workspaces = (manages: boolean, tenants: ReturnType<typeof tenant>[] = []) => ({
+  const tenant = (id: string): TenantEntry => ({ id, name: id, role: "member" });
+  const workspaces = (manages: boolean, tenants: TenantEntry[] = []) => ({
     directory: [{ id: "w1", tenantId: "local", title: "One", createdAt: "", openedAt: "" }],
     manages,
     active: "w1",
