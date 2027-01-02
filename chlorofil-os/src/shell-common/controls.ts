@@ -50,11 +50,15 @@ const PERMANENT: ReadonlySet<RefusalCode> = new Set<RefusalCode>([
   "acceptsNone",
 ]);
 
+/** Controls a `locked` refusal leaves out rather than disables (spec 05-shell §4.5). */
+const HIDDEN_WHILE_LOCKED: ReadonlySet<ControlAction> = new Set<ControlAction>(["move"]);
+
 /**
  * Whether a control is left out rather than shown: always when the card's type says `never`;
  * otherwise only while it is unavailable (`reason` set), and then as the type says in `controls`,
- * or by default when the refusal's `code` is a permanent placement code or the type can never use
- * it (Add on a type that accepts no children). The root keeps Move to… and Duplicate, disabled.
+ * or by default when the refusal's `code` is a permanent placement code, a lock on Move to…, or
+ * the type can never use it (Add on a type that accepts no children). The root keeps Move to… and
+ * Duplicate, disabled.
  */
 export function isHidden(
   node: CardNode,
@@ -69,6 +73,7 @@ export function isHidden(
   if (override) return override === "hide";
   const rootOwn = node.id === ROOT_ID && (code === "notMovable" || code === "notCopyable");
   if (code && PERMANENT.has(code) && !rootOwn) return true;
+  if (code === "locked" && HIDDEN_WHILE_LOCKED.has(control)) return true;
   const accepts = def?.acceptsChildren;
   return control === "add" && (accepts === false || (Array.isArray(accepts) && !accepts.length));
 }

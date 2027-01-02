@@ -2068,24 +2068,9 @@ await block("G1", { url: appUrl("?builtInTypes=container,note,link") }, async ({
 
 await block("G2", { url: appUrl("?manages=false") }, async ({ page }) => {
   const labels = await workspaceMenuLabels(page);
-  await page.getByRole("button", { name: "Workspace menu: Workspace", exact: true }).click();
-  await waitMenu(page);
-  await page.getByRole("menuitem", { name: "Manage workspaces…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Manage workspaces" });
-  await dialog.waitFor({ timeout: 3000 });
-  const seen = {
-    labels,
-    newButton: await dialog.getByRole("button", { name: "New workspace…" }).count(),
-    rename: await dialog.getByRole("button", { name: "Rename", exact: true }).count(),
-    remove: await dialog.getByRole("button", { name: "Delete workspace" }).count(),
-    rows: await dialog.locator("[data-workspace-row]").count(),
-  };
-  await page.keyboard.press("Escape");
+  const seen = { labels };
   const id = (await call(page, "workspace.directory.list", {})).data.workspaces[0]?.id;
-  seen.rename = [
-    seen.rename,
-    await check(page, "workspace.directory.rename", { workspaceId: id, title: "X" }),
-  ];
+  seen.rename = await check(page, "workspace.directory.rename", { workspaceId: id, title: "X" });
   await call(page, "ui.switcher.open", { query: ">New workspace" });
   await switcher(page).waitFor({ timeout: 2000 });
   seen.palette = await switcher(page)
@@ -2093,16 +2078,12 @@ await block("G2", { url: appUrl("?manages=false") }, async ({ page }) => {
     .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.textContent.trim()));
   await page.keyboard.press("Escape");
   await R.check(
-    `G2 [${SHELL.id}] a directory that does not manage workspaces (decision 324): no New workspace… in the workspace menu or the palette; Manage workspaces lists the rows with no New, Rename or Delete; workspace.directory.rename refused`,
+    `G2 [${SHELL.id}] a directory that does not manage workspaces (decisions 324, 330): no New workspace… in the workspace menu or the palette; no Manage workspaces… with one tenant and no Members tab; workspace.directory.rename refused`,
     () => ({
       ok:
-        labels.includes("Manage workspaces…") &&
+        !labels.includes("Manage workspaces…") &&
         !labels.includes("New workspace…") &&
-        seen.newButton === 0 &&
-        seen.rename[0] === 0 &&
-        seen.rename[1] === "refused" &&
-        seen.remove === 0 &&
-        seen.rows >= 1 &&
+        seen.rename === "refused" &&
         !seen.palette.some((o) => /^New workspace/.test(o ?? "")),
       detail: J(seen),
     }),

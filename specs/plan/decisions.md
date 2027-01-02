@@ -1128,6 +1128,11 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      the tenant picker with more than one tenant). A re-listing that brings workspaces back opens
      the most recently opened one. The first boot still creates one (decisions 108, 267) — 05-shell
      §1.3, 06-persistence-sync §1.4.
+330. **No Manage workspaces… that only repeats the menu** (amends 324). With a directory that
+     does not manage workspaces, no Members tab (`workspace.members.setRole` refused) and one
+     tenant, the dialog would list the same workspaces the menu's radio items already open, so the
+     workspace menu leaves Manage workspaces… out. Any one of management, the Members tab or a
+     second tenant brings it back; the menu reads them when it opens — 05-shell §1.3.
 
 ## 06 Persistence and sync
 

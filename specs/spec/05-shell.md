@@ -66,7 +66,7 @@ is left out, not disabled (decision 323):
 | Group | Items |
 | --- | --- |
 | Tenants | "Tenants · {me.name}": a `menuitemradio` per tenant (`workspace.tenant.open`, the active one checked); more than one tenant only (decision 317) |
-| Workspaces | per workspace a `menuitemradio` (`workspace.directory.open`); New workspace… (only while the directory manages workspaces, decision 324); Manage workspaces… |
+| Workspaces | per workspace a `menuitemradio` (`workspace.directory.open`); New workspace… (only while the directory manages workspaces, decision 324); Manage workspaces… (left out while its dialog would only list them: a directory that does not manage workspaces, no Members tab, one tenant; decision 330) |
 | Navigate | Jump to card… (`ui.switcher.open`); Show / Hide navigation panel (`ui.panel.toggle`); Templates; Activity (`ui.activity.open`, focuses the activity card, §5.2); Notification settings… (`ui.notifications.open`); Keyboard shortcuts (`ui.shortcuts.open`, focuses the shortcuts card, §5.4); Tool approvals (`ui.approvals.open`, focuses the approvals card, §5.6); Debug (`ui.debug.open`, focuses the debug card, §5.5) |
 | View | Theme (`ui.theme.set`); Layout: Cards / Classic (`menuitemradio`, `ui.layout.set`) |
 | Data | Export (`workspace.export`), Export as Markdown, Import… (`workspace.import`); each half left out with `transfer: { export: false }` / `{ import: false }`, the group with its last item (decision 325) |
@@ -81,7 +81,8 @@ is left out, not disabled (decision 323):
   - **Workspaces**: open; rename; delete (confirmed, never the last, only with root `owner` or
     tenant `admin`); create by title and, with more than one of the mount's `rootTypes`, root type.
     A directory whose `manages()` is false only lists and opens: no New, Rename or Delete
-    (decision 324).
+    (decision 324); without a Members tab or a tenant picker the menu leaves the dialog out
+    (decision 330).
   - **Members** (`workspace.members.*`): scope Workspace (the active workspace's root grants) or
     Tenant (tenant `admin` only); name, email, role select, Remove (no confirmation); invite by
     email; "You" on the user's own row; inherited roles read-only, all read-only without the role;

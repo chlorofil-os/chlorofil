@@ -23,7 +23,7 @@ import {
 import { toolReason } from "./controls";
 import { modKeyOf } from "./shortcuts";
 import { fill, type ShellStrings } from "./strings";
-import { tenantChoices } from "./tenancy";
+import { membersOffered, tenantChoices } from "./tenancy";
 import { openTemplates, templatesCall } from "./tools/templateTools";
 
 export type WorkspaceMenuGroupKey =
@@ -111,7 +111,9 @@ interface WorkspaceMenuInput {
  * The workspace menu's groups (spec 05-shell §1.2); Tenants only with more than one. An item is
  * disabled with its tool's refusal, or left out when that is the want of a card type (a system card
  * the app did not register) or the directory's (it does not manage workspaces) or the mount's
- * (`transfer`); choosing the current radio item does nothing.
+ * (`transfer`). Manage workspaces… is left out when its dialog would only repeat the menu's
+ * workspace list: no management, no Members tab, one tenant (decision 330). Choosing the current
+ * radio item does nothing.
  */
 export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGroup[] {
   const { registry, strings, workspaces } = input;
@@ -179,13 +181,17 @@ export function workspaceMenuGroups(input: WorkspaceMenuInput): WorkspaceMenuGro
             },
           ]
         : []),
-      {
-        key: "manage-workspaces",
-        label: strings.manageWorkspaces,
-        icon: "settings",
-        disabledReason: null,
-        onSelect: () => ws.manage(false),
-      },
+      ...(ws.manages || membersOffered(registry) || tenantChoices(ws)
+        ? [
+            {
+              key: "manage-workspaces",
+              label: strings.manageWorkspaces,
+              icon: "settings",
+              disabledReason: null,
+              onSelect: () => ws.manage(false),
+            },
+          ]
+        : []),
     ],
   });
   const tenantGroup = (ws: NonNullable<WorkspaceMenuInput["workspaces"]>): WorkspaceMenuGroup[] => {
