@@ -72,7 +72,7 @@ Options (`MountOptions`, [09-architecture §5.1](../specs/spec/09-architecture.m
 
 | Option | What |
 | --- | --- |
-| `directory` | the workspace directory (decision 250); default the local one on the `chlorofil:*` keys, or the backend's with `backend`. `createFixedWorkspaceDirectory({ workspace, audit })` is one workspace on the app's own storage. A directory whose `manages()` answers false is read-only: no New workspace, Manage workspaces only opens, and create, rename, delete and import as a new workspace are refused (decision 324) |
+| `directory` | the workspace directory (decision 250); default the local one on the `chlorofil:*` keys, or the backend's with `backend`. `createFixedWorkspaceDirectory({ workspace, audit })` is one workspace on the app's own storage. A directory whose `manages()` answers false is read-only: no New workspace, Manage workspaces only opens (and is left out with one tenant and no Members tab, decision 330), and create, rename, delete and import as a new workspace are refused (decision 324) |
 | `backend` | `{ baseUrl, workspaceId, credentials?, getToken?, pollSeconds? }`: store the workspaces on a backend implementing [the contract](../contract/) (L0–L5); `directory` wins |
 | `maxLoaded` | how many workspaces stay loaded (default 5) |
 | `seed` | `(registry) => void \| Promise<void>`: builds a fresh workspace through registry calls |

@@ -954,7 +954,7 @@ await block("G", { variant: "app" }, async ({ page }) => {
       const kids = (await call(page, "workspace.card.list", { parentId: "root" })).data.cards;
       return {
         ok:
-          labels.includes("Manage workspaces…") &&
+          labels.length > 0 &&
           gone.every((label) => !labels.some((l) => l.startsWith(label))) &&
           kids.length === 1,
         detail: JSON.stringify({ labels, kids: kids.map((c) => c.meta.type) }),
@@ -984,30 +984,16 @@ await block("G", { variant: "app" }, async ({ page }) => {
     },
   );
   await R.check(
-    "G2a a directory that does not manage workspaces (decision 324): no New workspace… in the workspace menu; Manage workspaces offers no New, Rename or Delete, rows still open",
+    "G2a a directory that does not manage workspaces (decisions 324, 330): no New workspace… in the workspace menu, and no Manage workspaces… with one tenant and no Members tab; the workspace rows stay",
     async () => {
       await header.getByRole("button", { name: "Workspace menu", exact: true }).click();
       const labels = await menuLabels(page);
-      await page.getByRole("menuitem", { name: "Manage workspaces…" }).click();
-      const dialog = page.getByRole("dialog", { name: "Manage workspaces" });
-      await dialog.waitFor();
-      const seen = {
-        labels,
-        newButton: await dialog.getByRole("button", { name: "New workspace…" }).count(),
-        rename: await dialog.getByRole("button", { name: "Rename", exact: true }).count(),
-        remove: await dialog.getByRole("button", { name: "Delete workspace" }).count(),
-        rows: await dialog.locator("[data-workspace-row] button").allInnerTexts(),
-      };
+      const rows = await page.getByRole("menuitemradio").count();
       await page.keyboard.press("Escape");
       return {
         ok:
-          labels.includes("Manage workspaces…") &&
-          !labels.includes("New workspace…") &&
-          seen.newButton === 0 &&
-          seen.rename === 0 &&
-          seen.remove === 0 &&
-          seen.rows.length === 1,
-        detail: JSON.stringify(seen),
+          !labels.includes("Manage workspaces…") && !labels.includes("New workspace…") && rows >= 1,
+        detail: JSON.stringify({ labels, rows }),
       };
     },
   );

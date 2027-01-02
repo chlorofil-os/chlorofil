@@ -11,6 +11,17 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+### Changed
+
+- The workspace menu leaves out Manage workspaces… when its dialog could only list the workspaces
+  the menu already shows: a directory that does not manage workspaces, no Members tab and one
+  tenant (decision 330).
+
+### Fixed
+
+- A locked card's menu no longer shows Move to… disabled: it is left out, as the spec says for a
+  lock (05-shell §4.5). Rename, Size and Delete stay disabled with "This card is locked".
+
 ## [0.8.0] - 2026-12-31
 
 ### Added

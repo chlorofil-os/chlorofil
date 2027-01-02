@@ -2,6 +2,7 @@
  * The click-to-rename title and the card menu's History against a type's `controls` and the card's
  * state (decision 326): the title follows the menu's Rename (`controls.rename: "never"`, a lock,
  * the bin), and `controls.history: "never"` leaves History out of the card menu and the palette.
+ * A lock leaves Move to… out of the card menu and disables Rename and Delete (spec 05-shell §4.5).
  */
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID, type WorkspaceState } from "@/core/model";
@@ -44,7 +45,7 @@ describe("the click-to-rename title (decision 326)", () => {
   });
 });
 
-describe("controls.history (decision 326)", () => {
+describe("controls.history (decision 326) and a lock on the card menu", () => {
   const actions: CardMenuActions = {
     open: vi.fn(),
     beginRename: vi.fn(),
@@ -57,14 +58,14 @@ describe("controls.history (decision 326)", () => {
     openHistory: vi.fn(),
     requestDelete: vi.fn(),
   };
-  const menuKeys = (id: string) => {
-    const { registry } = harness(base);
+  const menu = (id: string, state: WorkspaceState = base) => {
+    const { registry } = harness(state);
     return cardMenuEntries(
       {
         registry,
         strings: S,
-        tree: base.tree,
-        node: card(base, id),
+        tree: state.tree,
+        node: card(state, id),
         focusId: ROOT_ID,
         pinned: [],
         pinnedRow: false,
@@ -73,8 +74,10 @@ describe("controls.history (decision 326)", () => {
         cardIdShown: false,
       },
       actions,
-    ).flatMap((entry) => (entry.kind === "item" ? [entry.key] : []));
+    ).flatMap((entry) => (entry.kind === "item" ? [entry] : []));
   };
+  const menuKeys = (id: string, state: WorkspaceState = base) =>
+    menu(id, state).map((entry) => entry.key);
   const paletteTools = (id: string) => {
     const state = { ...base, ui: { ...base.ui, focusId: id } };
     const { registry } = harness(state);
@@ -92,5 +95,15 @@ describe("controls.history (decision 326)", () => {
     expect(menuKeys("h")).not.toContain("history");
     expect(paletteTools("n")).toContain("workspace.card.history");
     expect(paletteTools("h")).not.toContain("workspace.card.history");
+  });
+
+  it("a lock leaves Move to… out, Rename and Delete disabled with the reason (spec 05-shell §4.5)", () => {
+    expect(menuKeys("l")).toContain("move");
+    const shut = apply(base, { type: "setData", id: "l", data: { shut: true }, stamp: STAMP });
+    const items = menu("l", shut);
+    expect(items.map((entry) => entry.key)).not.toContain("move");
+    const reason = (key: string) => items.find((entry) => entry.key === key)?.disabledReason;
+    expect(reason("rename")).toBe("This card is locked");
+    expect(reason("delete")).toBe("This card is locked");
   });
 });

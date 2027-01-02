@@ -161,16 +161,19 @@ describe("system card items without their type (decision 323)", () => {
   });
 });
 
-describe("workspace menu options of the mount and the directory (decisions 324, 325)", () => {
-  const workspaces = (manages: boolean) => ({
+describe("workspace menu options of the mount and the directory (decisions 324, 325, 330)", () => {
+  const tenant = (id: string) => ({ id, name: id });
+  const workspaces = (manages: boolean, tenants: ReturnType<typeof tenant>[] = []) => ({
     directory: [{ id: "w1", tenantId: "local", title: "One", createdAt: "", openedAt: "" }],
     manages,
     active: "w1",
     manage: () => undefined,
-    tenants: [],
+    tenants,
     activeTenant: "local",
     me: { id: "ada", name: "Ada" },
   });
+  const noMembers = (name: string) =>
+    name !== "workspace.members.setRole" || { code: "refused", reason: "No members here" };
 
   it("offers New workspace only while the directory manages workspaces", () => {
     expect(keysWith(() => true, { workspaces: workspaces(true) })["workspaces"]).toEqual([
@@ -179,6 +182,20 @@ describe("workspace menu options of the mount and the directory (decisions 324, 
       "manage-workspaces",
     ]);
     expect(keysWith(() => true, { workspaces: workspaces(false) })["workspaces"]).toEqual([
+      "ws-w1",
+      "manage-workspaces",
+    ]);
+  });
+
+  it("leaves out Manage workspaces when its dialog would only list the workspaces again", () => {
+    expect(keysWith(noMembers, { workspaces: workspaces(false) })["workspaces"]).toEqual(["ws-w1"]);
+    expect(keysWith(noMembers, { workspaces: workspaces(true) })["workspaces"]).toEqual([
+      "ws-w1",
+      "new-workspace",
+      "manage-workspaces",
+    ]);
+    const two = workspaces(false, [tenant("local"), tenant("acme")]);
+    expect(keysWith(noMembers, { workspaces: two })["workspaces"]).toEqual([
       "ws-w1",
       "manage-workspaces",
     ]);
