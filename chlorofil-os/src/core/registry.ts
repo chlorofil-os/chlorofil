@@ -162,7 +162,8 @@ export type RecommendedAction = {
 
 /**
  * Toolbar buttons and card-menu items a type may override. `share` covers every share entry: the
- * toolbar's Share button and the menu's Copy link; `history` the menu's History (decision 326).
+ * toolbar's Share button and the menu's Copy link; `history` the menu's History (decision 326);
+ * `resize` the menu's Size and, with `never`, the tile's resize handle (decision 331).
  */
 export type ControlAction =
   | "add"
@@ -175,7 +176,8 @@ export type ControlAction =
   | "delete"
   | "history"
   | "open"
-  | "zoomOut";
+  | "zoomOut"
+  | "resize";
 
 /**
  * A type's override of a control: `disable` keeps it visible with the reason while the card cannot

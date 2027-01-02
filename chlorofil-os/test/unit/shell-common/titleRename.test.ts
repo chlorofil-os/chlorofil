@@ -2,7 +2,8 @@
  * The click-to-rename title and the card menu's History against a type's `controls` and the card's
  * state (decision 326): the title follows the menu's Rename (`controls.rename: "never"`, a lock,
  * the bin), and `controls.history: "never"` leaves History out of the card menu and the palette.
- * A lock leaves Move to… out of the card menu and disables Rename and Delete (spec 05-shell §4.5).
+ * A lock leaves Move to… out of the card menu and disables Rename and Delete (spec 05-shell §4.5);
+ * `controls.resize` hides Size (decision 331).
  */
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID, type WorkspaceState } from "@/core/model";
@@ -22,13 +23,23 @@ if (note) {
   registerCardType({ ...note, type: "fixed-name", controls: { rename: "never" } });
   registerCardType({ ...note, type: "no-history", controls: { history: "never" } });
 }
+const latch = getCardType("latch");
+if (latch) {
+  registerCardType({ ...latch, type: "latch-size-hide", controls: { resize: "hide" } });
+  registerCardType({ ...latch, type: "latch-size-never", controls: { resize: "never" } });
+}
 
 const base = build(
   ["n", ROOT_ID, "note"],
   ["f", ROOT_ID, "fixed-name"],
   ["h", ROOT_ID, "no-history"],
   ["l", ROOT_ID, "latch"],
+  ["sh", ROOT_ID, "latch-size-hide"],
+  ["sn", ROOT_ID, "latch-size-never"],
 );
+const TILES = shellConfigOf({
+  tiles: { resize: { menu: true, handle: true }, presets: [{ label: "Wide", cols: 2, rows: 1 }] },
+}).tiles;
 
 const editable = (state: WorkspaceState, id: string) =>
   titleEditable(harness(state).registry, state, id);
@@ -86,6 +97,7 @@ describe("controls.history (decision 326) and a lock on the card menu", () => {
         watches: EMPTY_WATCHES,
         shareOpens: false,
         cardIdShown: false,
+        tiles: TILES,
       },
       actions,
     ).flatMap((entry) => (entry.kind === "item" ? [entry] : []));
@@ -119,5 +131,16 @@ describe("controls.history (decision 326) and a lock on the card menu", () => {
     const reason = (key: string) => items.find((entry) => entry.key === key)?.disabledReason;
     expect(reason("rename")).toBe("This card is locked");
     expect(reason("delete")).toBe("This card is locked");
+  });
+
+  it("controls.resize: hide leaves Size out while locked, never always (decision 331)", () => {
+    const shut = (state: WorkspaceState, id: string) =>
+      apply(state, { type: "setData", id, data: { shut: true }, stamp: STAMP });
+    const size = (id: string, state: WorkspaceState) =>
+      menu(id, state, true).find((entry) => entry.key === "size");
+    expect(size("l", shut(base, "l"))?.disabledReason).toBe("This card is locked");
+    expect(size("sh", base)?.disabledReason).toBeNull();
+    expect(size("sh", shut(base, "sh"))).toBeUndefined();
+    expect(size("sn", base)).toBeUndefined();
   });
 });

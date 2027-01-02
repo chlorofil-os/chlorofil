@@ -11,6 +11,11 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 ## [Unreleased]
 
+### Added
+
+- `controls.resize` on a card type: `"hide"` leaves the card menu's Size out while a resize is
+  refused (a lock), `"never"` always, and also removes the tile's resize handle (decision 331).
+
 ### Changed
 
 - The workspace menu leaves out Manage workspaces… when its dialog could only list the workspaces
@@ -21,6 +26,8 @@ The public API is `@chlorofil-os/<name>` of each package plus the deep modules n
 
 - A locked card's menu no longer shows Move to… disabled: it is left out, as the spec says for a
   lock (05-shell §4.5). Rename, Size and Delete stay disabled with "This card is locked".
+- The navigation panel's and the dock's resize grip is invisible until hover or keyboard focus, as
+  the spec says (05-shell §2.3); at rest its three dots looked like a row's `⋮`.
 
 ## [0.8.0] - 2026-12-31
 

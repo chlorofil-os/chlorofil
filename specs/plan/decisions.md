@@ -1133,6 +1133,12 @@ a maintainer may override. Spec references name files in [../spec/](../spec/); `
      tenant, the dialog would list the same workspaces the menu's radio items already open, so the
      workspace menu leaves Manage workspaces… out. Any one of management, the Members tab or a
      second tenant brings it back; the menu reads them when it opens — 05-shell §1.3.
+331. **A type can hide Size** (amends 326's list of controls). `ControlAction` gains `resize`: the
+     card menu's Size follows it like the other items (`hide` leaves it out while
+     `workspace.card.setTile` is refused, a lock included; `disable` keeps it disabled; `never`
+     always leaves it out and also removes the tile's resize handle). Without an entry Size keeps
+     decision 67's rule. An app whose cards are all locked can then show a menu of what works —
+     02-card-types §2.8, 05-shell §3.1.
 
 ## 06 Persistence and sync
 

@@ -36,7 +36,8 @@ interface TileGeometry {
 
 /**
  * Whether `node`'s tile in `grid` shows a resize handle. `accepts` is the registry's check of
- * `workspace.card.setTile`, so a locked card or bin item has none.
+ * `workspace.card.setTile`, so a locked card or bin item has none; a type with `resizable: false`
+ * or `controls.resize: "never"` has none either (decision 331).
  */
 export function tileHandleShown(
   tiles: TileConfig,
@@ -45,7 +46,8 @@ export function tileHandleShown(
   accepts: (args: { cardId: string }) => boolean,
 ): boolean {
   if (!grid || !tiles.resize.handle) return false;
-  if (getCardType(node.type)?.resizable === false) return false;
+  const def = getCardType(node.type);
+  if (def?.resizable === false || def?.controls?.resize === "never") return false;
   if (!spansHonoured(tiles, grid)) return false;
   return accepts({ cardId: node.id });
 }

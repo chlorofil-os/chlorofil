@@ -128,6 +128,7 @@ const CONTROL_OF: Readonly<Record<string, ControlAction>> = {
   settings: "settings",
   history: "history",
   delete: "delete",
+  size: "resize",
 };
 
 const SHAPE_LABEL = {
