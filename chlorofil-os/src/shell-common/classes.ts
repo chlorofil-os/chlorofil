@@ -619,17 +619,19 @@ export const readMark = "mt-1.5 size-2 shrink-0";
 
 /**
  * A resize handle's grip (three dots, on whole pixels) and the line along the border edge on hover.
- * Focus fills the strip, so the dots take `primary-foreground`.
+ * Both are invisible at rest and show on hover or keyboard focus (spec 05-shell §2.3, DS: the
+ * strip is transparent until then), so the dots are not taken for a row's `⋮`. Focus fills the
+ * strip, so the dots take `primary-foreground`.
  */
 const resizeGripBase =
-  "before:absolute before:top-[calc(round(down,50%,1px)-2px)] before:size-[3px] before:rounded-full before:bg-muted-foreground before:shadow-[0_-5px_0_hsl(var(--muted-foreground)),0_5px_0_hsl(var(--muted-foreground))] before:content-[''] hover:before:bg-primary hover:before:shadow-[0_-5px_0_hsl(var(--primary)),0_5px_0_hsl(var(--primary))] focus-visible:before:bg-primary-foreground focus-visible:before:shadow-[0_-5px_0_hsl(var(--primary-foreground)),0_5px_0_hsl(var(--primary-foreground))] after:absolute after:inset-y-0 after:w-px after:content-[''] hover:after:bg-primary";
+  "before:opacity-0 hover:before:opacity-100 focus-visible:before:opacity-100 before:absolute before:top-[calc(round(down,50%,1px)-2px)] before:size-[3px] before:rounded-full before:bg-muted-foreground before:shadow-[0_-5px_0_hsl(var(--muted-foreground)),0_5px_0_hsl(var(--muted-foreground))] before:content-[''] hover:before:bg-primary hover:before:shadow-[0_-5px_0_hsl(var(--primary)),0_5px_0_hsl(var(--primary))] focus-visible:before:bg-primary-foreground focus-visible:before:shadow-[0_-5px_0_hsl(var(--primary-foreground)),0_5px_0_hsl(var(--primary-foreground))] after:absolute after:inset-y-0 after:w-px after:content-[''] hover:after:bg-primary";
 
 /** The dock's resize handle: a strip on the frame's left edge, wider under a coarse pointer. */
 export const dockResizeHandle = `absolute inset-y-0 left-0 z-10 w-2 cursor-col-resize touch-none focus-visible:bg-primary focus-visible:outline-none [@media(pointer:coarse)]:w-3 ${resizeGripBase} before:left-[2px] after:left-0`;
 
 /** `resizeGripBase` turned a quarter, for a horizontal edge. */
 const resizeGripRow =
-  "before:absolute before:left-[calc(round(down,50%,1px)-2px)] before:size-[3px] before:rounded-full before:bg-muted-foreground before:shadow-[-5px_0_0_hsl(var(--muted-foreground)),5px_0_0_hsl(var(--muted-foreground))] before:content-[''] hover:before:bg-primary hover:before:shadow-[-5px_0_0_hsl(var(--primary)),5px_0_0_hsl(var(--primary))] focus-visible:before:bg-primary-foreground focus-visible:before:shadow-[-5px_0_0_hsl(var(--primary-foreground)),5px_0_0_hsl(var(--primary-foreground))] after:absolute after:inset-x-0 after:h-px after:content-[''] hover:after:bg-primary";
+  "before:opacity-0 hover:before:opacity-100 focus-visible:before:opacity-100 before:absolute before:left-[calc(round(down,50%,1px)-2px)] before:size-[3px] before:rounded-full before:bg-muted-foreground before:shadow-[-5px_0_0_hsl(var(--muted-foreground)),5px_0_0_hsl(var(--muted-foreground))] before:content-[''] hover:before:bg-primary hover:before:shadow-[-5px_0_0_hsl(var(--primary)),5px_0_0_hsl(var(--primary))] focus-visible:before:bg-primary-foreground focus-visible:before:shadow-[-5px_0_0_hsl(var(--primary-foreground)),5px_0_0_hsl(var(--primary-foreground))] after:absolute after:inset-x-0 after:h-px after:content-[''] hover:after:bg-primary";
 
 /** The bottom dock's resize handle, on the frame's top edge. */
 export const dockResizeHandleTop = `absolute inset-x-0 top-0 z-10 h-2 cursor-row-resize touch-none focus-visible:bg-primary focus-visible:outline-none [@media(pointer:coarse)]:h-3 ${resizeGripRow} before:top-[2px] after:top-0`;

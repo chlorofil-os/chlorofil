@@ -196,7 +196,7 @@ interface CardTypeDef<D = unknown> {
     full: Lazy<CardView<FullContext<D>>>; settings?: Lazy<CardView<FullContext<D>>> };
 }
 type ControlAction = "add" | "rename" | "move" | "copy" | "settings" | "share" | "pin" | "delete"
-  | "open" | "zoomOut" | "history";
+  | "open" | "zoomOut" | "history" | "resize";
 type SettingsRow = "uuid" | "type" | "number" | "homePath" | "childCount" | "links";
 type RecommendedAction = { label: string; icon: IconRef; intent?: "primary" | "secondary" }
   & ({ onClick(ctx: FullContext): Refusal | undefined }
@@ -304,6 +304,8 @@ type CommandEntries = { menu?: CommandEntry[]; toolbar?: CommandEntry[]; palette
   also blocks drag, Alt-drop, Ctrl/Cmd+D (still `preventDefault`ed) and Alt+Shift+←/→. `controls`
   never enables what `canCall` rejects.
 - `move` / `copy: "never"` refuse every caller `notMovable` / `notCopyable` (decision 95).
+- `resize` (decision 331) acts on the card menu's Size; `never` also removes the tile's resize
+  handle. A locked card's Size is disabled by default; `resize: "hide"` leaves it out while refused.
 - `history` (decision 326) acts on the card menu's History and its palette entry. The
   click-to-rename title follows `rename` and Rename's refusals (05-shell §4.1).
 - Permanent refusals (`notMovable`, `cannotLeave`, `childrenLocked`, `childrenKept`, `notCopyable`,
