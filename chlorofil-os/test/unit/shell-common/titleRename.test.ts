@@ -8,10 +8,12 @@ import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_LAYOUT_OPTIONS, ROOT_ID, type WorkspaceState } from "@/core/model";
 import { getCardType, registerCardType } from "@/core/registry";
 import { EMPTY_WATCHES } from "@/core/notifications";
+import { createPanelState } from "@/core/panel";
 import { cardMenuEntries, type CardMenuActions } from "@/shell-common/cardMenu";
 import { titleEditable } from "@/shell-common/controls";
 import { shellConfigOf, DEFAULT_SHELL_STRINGS as S } from "@/shell-common/strings";
 import { switcherCommands } from "@/shell-common/switcher";
+import { registerUiTools } from "@/shell-common/tools/ui";
 import { apply, build, card, harness, registerTestTypes, STAMP } from "../core/fixtures";
 
 registerTestTypes();
@@ -58,8 +60,20 @@ describe("controls.history (decision 326) and a lock on the card menu", () => {
     openHistory: vi.fn(),
     requestDelete: vi.fn(),
   };
-  const menu = (id: string, state: WorkspaceState = base) => {
-    const { registry } = harness(state);
+  const menu = (id: string, state: WorkspaceState = base, uiTools = false) => {
+    const { registry, store } = harness(state);
+    if (uiTools) {
+      registerUiTools(registry, {
+        layout: DEFAULT_LAYOUT_OPTIONS,
+        panel: createPanelState(store, DEFAULT_LAYOUT_OPTIONS, true),
+        hasTitle: () => true,
+        beginRename: () => false,
+        openSwitcher: () => undefined,
+        openCardMenu: () => false,
+        openSettings: () => undefined,
+        openPicker: () => undefined,
+      });
+    }
     return cardMenuEntries(
       {
         registry,
@@ -98,9 +112,9 @@ describe("controls.history (decision 326) and a lock on the card menu", () => {
   });
 
   it("a lock leaves Move to… out, Rename and Delete disabled with the reason (spec 05-shell §4.5)", () => {
-    expect(menuKeys("l")).toContain("move");
+    expect(menu("l", base, true).map((entry) => entry.key)).toContain("move");
     const shut = apply(base, { type: "setData", id: "l", data: { shut: true }, stamp: STAMP });
-    const items = menu("l", shut);
+    const items = menu("l", shut, true);
     expect(items.map((entry) => entry.key)).not.toContain("move");
     const reason = (key: string) => items.find((entry) => entry.key === key)?.disabledReason;
     expect(reason("rename")).toBe("This card is locked");
